@@ -14,9 +14,9 @@ The primary journey starts inside the application without a file. Offer a blank 
 <a id="doc-002"></a>
 ### DOC-002 · M0 · draft · Edit structure
 
-Add, move, nest, split and merge sections and clauses. Support definitions, lists, tables and schedules. Renumber structured references automatically. Preserve lineage through splits and merges and ask users to resolve ambiguous targets.
+Add, move, nest, split and merge sections and clauses. Support definitions, lists, tables and schedules. Renumber structured references automatically. Preserve lineage through splits and merges and ask users to resolve ambiguous targets. In the continuous editor, move the caret and extend a text selection between clauses using standard editing keys. Enter creates a paragraph within the current clause.
 
-**Acceptance.** Inserting before clause 4 moves its reference to 5 with the same ID. Deletion flags the broken reference. Undo restores it.
+**Acceptance.** Inserting before clause 4 moves its reference to 5 with the same ID. Deletion flags the broken reference. Undo restores it. Cross a clause boundary using the keyboard, edit a paragraph and undo without changing clause identifiers.
 
 <a id="doc-003"></a>
 ### DOC-003 · M0 · draft · Save without losing work

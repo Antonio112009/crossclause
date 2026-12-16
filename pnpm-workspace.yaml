@@ -1,0 +1,4 @@
+minimumReleaseAgeExclude:
+  - lucide-react@1.93.0
+overrides:
+  'next@16.5.2>sharp:optional': '-'

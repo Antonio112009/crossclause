@@ -49,7 +49,7 @@ Combine full-text and vector retrieval. Explain matches and display index versio
 <a id="lnk-007"></a>
 ### LNK-007 · M0 · draft · Inspect references without losing position
 
-In editing and reading views, hover or focus for an excerpt or a defined term’s expansion. Click, tap or press Enter for full text on the right, or an overlay on narrow screens. Open nested links in the same panel. Back restores the previous passage and panel scroll position. Closing returns focus to the source. Print ordinary references with current numbering.
+In editing and reading views, hover or focus for an excerpt or a defined term’s expansion. Click, tap or press Enter for full text on the right, or an overlay on narrow screens. Open nested links in the same panel. Back restores the previous passage and panel scroll position. Keep the initiating reference visually marked while its inspector is open. Keep the excerpt inside the viewport. Closing returns focus to the source and preserves the document selection. Print ordinary references with current numbering.
 
 **Acceptance.** From clause 3 open 20, then a definition in 1. Return to 20 and close. Preserve main scroll and cursor. Print no panel controls. Never show cached excerpts for inaccessible targets.
 

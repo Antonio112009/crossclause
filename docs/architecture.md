@@ -30,6 +30,12 @@ do
 done
 ```
 
+### Editor prototype dependency decisions
+
+The direct packages in the first editor manifest were compared with the npm latest tags on 16 December 2026. Node 26.15.0 and pnpm 12.29.0 are the tested toolchain. The [dependency review](dependency-review.md) records the prototype's transitive licence decisions separately from version selection.
+
+The editor does not use Next.js Image Optimisation. The optional Sharp dependency is removed from this version of Next.js through a pinned pnpm override. Revisit this decision if a feature uses server-side image processing or the deployment changes to Next.js standalone output. See the [framework's Sharp requirements](https://nextjs.org/docs/messages/sharp-missing-in-production).
+
 ## Process boundaries
 
 Use one TypeScript repository initially. Next.js serves the browser, HTTP API and [MCP](https://modelcontextprotocol.io/specification/latest/basic/transports). All three invoke the same domain commands with user context. Consider a separate Hono API if independent scaling needs are measured or transport compatibility requires it. At present it would duplicate routing and access control.

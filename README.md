@@ -11,7 +11,18 @@ A self-hosted workspace for people who draft, negotiate and review commercial co
 [Product roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Versioning](VERSIONING.md) · [Workspace walkthrough](docs/workspace.md) · [Requirements](docs/requirements/README.md) · [Sustainability](SUSTAINABILITY.md) · [Contributing](CONTRIBUTING.md)
 
 > [!IMPORTANT]
-> **Design stage.** You can explore the specification and run the verification tools today. The contract editor, AI services, MCP server and deployment images are planned. There is no application to install yet.
+> **Local prototype.** Try the editor with a sample Services Agreement. Use the outline to jump between clauses or open a blue reference to read the target beside the document. Changes stay in your browser. Use synthetic text while the prototype is being evaluated.
+
+## Run the editor locally
+
+Use Node.js 26 and pnpm 12.29.0.
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+pnpm dev
+```
+
+Open [the local editor](http://127.0.0.1:3000). Try clause 4, then follow its reference to clause 3 and the Business Day definition. Edit a sentence and reload to check the local draft. The [editor trial](docs/editor.md) records the current scope.
 
 ## Why we started Crossclause
 
@@ -66,7 +77,7 @@ The first practical goal is straightforward. Two people should be able to draft 
 
 ## What you can run today
 
-Use **Node.js 26** from the repository root. The current tools have no package dependencies.
+Use **Node.js 26** from the repository root. The requirements tracker runs without installing the application dependencies.
 
 ```sh
 node scripts/check-requirements.mjs
