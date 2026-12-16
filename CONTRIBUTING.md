@@ -27,3 +27,5 @@ Run `node scripts/check-requirements.mjs` to check local document links, uniquen
 ## Iteration evidence
 
 Follow the [verification guide](docs/verification.md) for the required suite link, digest and gates. Run `node scripts/verify-cycle.mjs` at each handover, including automated ones. When changing the catalogue, assign each active ID to exactly one package in the [roadmap](docs/roadmap.md). Run `node --test scripts/tests/*.test.mjs` after changing the checker or cycle runner.
+
+Include the generated README and roadmap updates from the cycle in the same commit as the evidence. Never tick a generated checkbox by hand. GitHub Actions checks the committed snapshot against a fresh run.

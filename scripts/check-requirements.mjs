@@ -20,7 +20,8 @@ for (const [,prefix,file] of catalog.matchAll(/^\| ([A-Z]+) \| \[.*?\]\(([^)]+)\
 if (!groups.size) errors.push('Empty catalog')
 const counts = {M0:0,M1:0,M2:0}
 for (const [path,raw] of docs) {
-  const body = prose(raw)
+  // Derived links are rebuilt from the current catalogue, even after a file moves.
+  const body = prose(raw).replace(/<!-- progress:start -->[\s\S]*?<!-- progress:end -->/g,'')
   const anchors = [...body.matchAll(/<a id="([^"]+)"><\/a>/g)].map(m=>m[1])
   if (anchors.length !== new Set(anchors).size) errors.push(path+' duplicate anchor')
   for (const [,link] of body.matchAll(/\]\(([^)]+)\)/g)) {
@@ -63,6 +64,7 @@ if (plan !== undefined) {
   const assignments = new Map()
   for (const match of plan.matchAll(/^\| ([A-R]) · [^|]+\|[^|]+\|([^|]+)\|/gm)) {
     const [,work,items] = match
+    const label = match[0].split('|')[1].trim()
     const stage = work <= 'F' ? 'M0' : work <= 'N' ? 'M1' : 'M2'
     for (const item of items.trim().split(/,\s*/)) {
       const range = /^([A-Z]+)-(\d{3})(?:–(\d{3}))?$/.exec(item)
@@ -72,12 +74,13 @@ if (plan !== undefined) {
       for (let n=Number(first); n<=Number(last); n++) {
         const id=prefix+'-'+String(n).padStart(3,'0')
         if (assignments.has(id) || !ids.has(id)) errors.push('Duplicate or unknown roadmap ID '+id)
-        assignments.set(id,stage)
+        assignments.set(id,{stage,label})
       }
     }
   }
   for(const entry of requirements) {
-    if(entry.status!=='retired' && assignments.get(entry.id)!==entry.stage)
+    entry.workPackage = assignments.get(entry.id)?.label
+    if(entry.status!=='retired' && assignments.get(entry.id)?.stage!==entry.stage)
       errors.push('Missing or incorrect roadmap milestone '+entry.id)
   }
 }

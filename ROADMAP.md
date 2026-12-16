@@ -6,30 +6,32 @@ Our first goal is a contract that two people can edit, explain and export confid
 
 ![Crossclause delivery sequence from design through independent extensions](docs/assets/roadmap.svg)
 
+[View the verification checklist ↓](#progress)
+
 **Current phase — design and verification.** The milestones describe intended outcomes. Their order reflects dependencies. Dates will follow evidence from the editor prototype and the first end-to-end trials.
 
 | Stage | What success looks like | Status |
 | --- | --- | --- |
 | [Design](#design) | Every requirement has an owner in the delivery plan and a way to test it | Specification and verification tools available |
-| [M0](#m0) | A team drafts and exports an agreement on its own infrastructure | Planned |
-| [M1](#m1) | Reviewers can test a deal, inspect evidence and negotiate revisions | Planned |
-| [M2](#m2) | Teams can extend legal coverage and document handling independently | Planned |
+| [M0](#m0) | A team drafts and exports an agreement on its own infrastructure | [Track progress](#progress) |
+| [M1](#m1) | Reviewers can test a deal, inspect evidence and negotiate revisions | [Track progress](#progress) |
+| [M2](#m2) | Teams can extend legal coverage and document handling independently | [Track progress](#progress) |
 
 <a id="design"></a>
 ## Now · Prove the editor design
 
 **Available in this repository**
 
-- [x] [Requirements catalogue](docs/requirements/README.md) with stable IDs and acceptance criteria
-- [x] [Screen walkthrough](docs/workspace.md) and [design tokens](docs/design-system.md)
-- [x] [Technical design](docs/architecture.md) and [data model](docs/database.md)
-- [x] [Verification runner](docs/verification.md), local history and milestone gates
+- [Requirements catalogue](docs/requirements/README.md) with stable IDs and acceptance criteria
+- [Screen walkthrough](docs/workspace.md) and [design tokens](docs/design-system.md)
+- [Technical design](docs/architecture.md) and [data model](docs/database.md)
+- [Verification runner](docs/verification.md), local history and milestone gates
 
 **Next experiments**
 
-- [ ] Have two editors replace the same price and reconnect after a network interruption. Keep both versions available for resolution.
-- [ ] Move a clause with an open comment, follow a nested definition and undo one author’s change without erasing someone else’s work.
-- [ ] Export a branded agreement with tables, footnotes and schedules. Inspect the PDF and DOCX for lost meaning, broken links and private metadata.
+- Have two editors replace the same price and reconnect after a network interruption. Keep both versions available for resolution.
+- Move a clause with an open comment, follow a nested definition and undo one author’s change without erasing someone else’s work.
+- Export a branded agreement with tables, footnotes and schedules. Inspect the PDF and DOCX for lost meaning, broken links and private metadata.
 
 The [editor evaluation](docs/editor.md) sets out the candidates, test fixtures and reasons to reject a prototype. The technology choice stays provisional until those trials are recorded.
 
@@ -52,11 +54,11 @@ The [editor evaluation](docs/editor.md) sets out the candidates, test fixtures a
 
 **Target demonstration:** A client returns a revised contract. The author can explain what changed, test a dispute from both sides and prepare a response grounded in the right version.
 
-- [ ] Compare returned changes with the sent snapshot, earlier promises and company policy.
-- [ ] Ask **What If**, run **Attack My Contract** and replay a saved scenario after an edit.
-- [ ] Trace a legal finding to a dated source for England and Wales. Show uncertainty when coverage is incomplete.
-- [ ] Inspect each AI action, the context it used and its cost. Give external tools scoped access through MCP.
-- [ ] Prepare a counterproposal and a dated consolidated view of amendments.
+- Compare returned changes with the sent snapshot, earlier promises and company policy.
+- Ask **What If**, run **Attack My Contract** and replay a saved scenario after an edit.
+- Trace a legal finding to a dated source for England and Wales. Show uncertainty when coverage is incomplete.
+- Inspect each AI action, the context it used and its cost. Give external tools scoped access through MCP.
+- Prepare a counterproposal and a dated consolidated view of amendments.
 
 **Exit test.** Run the full [acceptance suite](docs/acceptance.md), including isolation, incomplete evidence, budget limits and [independent quality assessment](docs/acceptance.md#f). Pass the cumulative M1 gate before a real-data pilot.
 
@@ -71,6 +73,264 @@ The [editor evaluation](docs/editor.md) sets out the candidates, test fixtures a
 | Scanned documents | Clear uncertainty markers and human confirmation of ambiguous text and figures |
 | Semantic search | A measured improvement on paraphrased queries while preserving access boundaries |
 | Executable plugins | Enforced permissions, resource limits and failure containment |
+
+<a id="progress"></a>
+## Verified requirements
+
+Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
+
+<!-- progress:start -->
+**0 of 135 requirements verified.**
+
+| Milestone | Confirmed | Remaining |
+| --- | ---: | ---: |
+| M0 | 0 / 60 | 60 |
+| M1 | 0 / 71 | 71 |
+| M2 | 0 / 4 | 4 |
+
+<details>
+<summary>M0 · A · Installation and identity — 0/10</summary>
+
+- [ ] [OPS-001](docs/requirements/operations.md#ops-001) Self-host the service · `draft` · `untested`
+- [ ] [OPS-002](docs/requirements/operations.md#ops-002) Protect data · `draft` · `untested`
+- [ ] [OPS-003](docs/requirements/operations.md#ops-003) Keep an audit trail · `draft` · `untested`
+- [ ] [OPS-004](docs/requirements/operations.md#ops-004) Restore an installation · `draft` · `untested`
+- [ ] [OPS-005](docs/requirements/operations.md#ops-005) Manage retention · `draft` · `untested`
+- [ ] [ORG-001](docs/requirements/workspace.md#org-001) Create and switch organisations · `draft` · `untested`
+- [ ] [ORG-002](docs/requirements/workspace.md#org-002) Manage membership and permissions · `draft` · `untested`
+- [ ] [ORG-003](docs/requirements/workspace.md#org-003) Organise project material · `draft` · `untested`
+- [ ] [ORG-004](docs/requirements/workspace.md#org-004) Enforce access boundaries · `draft` · `untested`
+- [ ] [ORG-006](docs/requirements/workspace.md#org-006) Control organisation isolation · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M0 · B · Workspace — 0/10</summary>
+
+- [ ] [OPS-006](docs/requirements/operations.md#ops-006) Support comfortable reading · `draft` · `untested`
+- [ ] [ORG-007](docs/requirements/workspace.md#org-007) Maintain company details · `draft` · `untested`
+- [ ] [ORG-009](docs/requirements/workspace.md#org-009) Reuse client records · `draft` · `untested`
+- [ ] [ORG-011](docs/requirements/workspace.md#org-011) Organise documents in nested project folders · `draft` · `untested`
+- [ ] [ORG-012](docs/requirements/workspace.md#org-012) Browse, favourite and pin documents · `draft` · `untested`
+- [ ] [UX-001](docs/requirements/interface.md#ux-001) Choose interface language and appearance · `draft` · `untested`
+- [ ] [UX-003](docs/requirements/interface.md#ux-003) Use tabs and compare documents · `draft` · `untested`
+- [ ] [UX-004](docs/requirements/interface.md#ux-004) Use shortcuts and the command palette · `draft` · `untested`
+- [ ] [UX-005](docs/requirements/interface.md#ux-005) Start on a personal Home page · `draft` · `untested`
+- [ ] [UX-010](docs/requirements/interface.md#ux-010) Keep the contract visually prominent · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M0 · C · Document core — 0/14</summary>
+
+- [ ] [DOC-001](docs/requirements/drafting.md#doc-001) Start a draft · `draft` · `untested`
+- [ ] [DOC-002](docs/requirements/drafting.md#doc-002) Edit structure · `draft` · `untested`
+- [ ] [DOC-003](docs/requirements/drafting.md#doc-003) Save without losing work · `draft` · `untested`
+- [ ] [DOC-004](docs/requirements/drafting.md#doc-004) Compare and restore snapshots · `draft` · `untested`
+- [ ] [DOC-010](docs/requirements/drafting.md#doc-010) Explain terms and abbreviations · `draft` · `untested`
+- [ ] [DOC-011](docs/requirements/drafting.md#doc-011) Duplicate a contract · `draft` · `untested`
+- [ ] [DOC-012](docs/requirements/drafting.md#doc-012) Switch document views · `draft` · `untested`
+- [ ] [DOC-014](docs/requirements/drafting.md#doc-014) Trace authorship and label versions · `draft` · `untested`
+- [ ] [DOC-017](docs/requirements/drafting.md#doc-017) Undo an individual change safely · `draft` · `untested`
+- [ ] [LAW-001](docs/requirements/evidence.md#law-001) Set the scope of analysis · `draft` · `untested`
+- [ ] [UX-006](docs/requirements/interface.md#ux-006) Navigate the editor from the left · `draft` · `untested`
+- [ ] [UX-007](docs/requirements/interface.md#ux-007) Inspect references alongside work in progress · `draft` · `untested`
+- [ ] [UX-008](docs/requirements/interface.md#ux-008) Choose how to start a contract · `draft` · `untested`
+- [ ] [UX-012](docs/requirements/interface.md#ux-012) Insert structured content with slash commands · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M0 · D · Collaboration — 0/6</summary>
+
+- [ ] [COL-001](docs/requirements/collaboration.md#col-001) Share an internal document link · `draft` · `untested`
+- [ ] [COL-002](docs/requirements/collaboration.md#col-002) See who is working in the document · `draft` · `untested`
+- [ ] [COL-003](docs/requirements/collaboration.md#col-003) Co-edit a shared draft · `draft` · `untested`
+- [ ] [COL-004](docs/requirements/collaboration.md#col-004) Discuss clauses in threads · `draft` · `untested`
+- [ ] [COL-005](docs/requirements/collaboration.md#col-005) Use the in-app Notification Centre · `draft` · `untested`
+- [ ] [DOC-013](docs/requirements/drafting.md#doc-013) Flag text for colleagues · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M0 · E · Templates and rendering — 0/7</summary>
+
+- [ ] [DOC-006](docs/requirements/drafting.md#doc-006) Export a contract and report · `draft` · `untested`
+- [ ] [DOC-009](docs/requirements/drafting.md#doc-009) Preview layout while drafting · `draft` · `untested`
+- [ ] [TPL-001](docs/requirements/templates.md#tpl-001) Create and choose a contract template · `draft` · `untested`
+- [ ] [TPL-002](docs/requirements/templates.md#tpl-002) Separate presentation from content · `draft` · `untested`
+- [ ] [TPL-004](docs/requirements/templates.md#tpl-004) Insert contract variables · `draft` · `untested`
+- [ ] [TPL-007](docs/requirements/templates.md#tpl-007) Browse the bundled starter library · `draft` · `untested`
+- [ ] [TPL-008](docs/requirements/templates.md#tpl-008) Design document branding visually · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M0 · F · Local review and search — 0/13</summary>
+
+- [ ] [DOC-005](docs/requirements/drafting.md#doc-005) Approve a revision · `draft` · `untested`
+- [ ] [DOC-015](docs/requirements/drafting.md#doc-015) Record external signing · `draft` · `untested`
+- [ ] [LNK-001](docs/requirements/connections.md#lnk-001) Trace dependencies · `draft` · `untested`
+- [ ] [LNK-002](docs/requirements/connections.md#lnk-002) Assess the impact of an edit · `draft` · `untested`
+- [ ] [LNK-003](docs/requirements/connections.md#lnk-003) Find comparable clauses · `draft` · `untested`
+- [ ] [LNK-007](docs/requirements/connections.md#lnk-007) Inspect references without losing position · `draft` · `untested`
+- [ ] [LNK-009](docs/requirements/connections.md#lnk-009) Search the workspace · `draft` · `untested`
+- [ ] [OPS-007](docs/requirements/operations.md#ops-007) Measure performance · `draft` · `untested`
+- [ ] [REV-001](docs/requirements/review.md#rev-001) Run checks · `draft` · `untested`
+- [ ] [REV-002](docs/requirements/review.md#rev-002) Check integrity · `draft` · `untested`
+- [ ] [REV-003](docs/requirements/review.md#rev-003) Triage findings · `draft` · `untested`
+- [ ] [REV-010](docs/requirements/review.md#rev-010) Ask proactive drafting questions · `draft` · `untested`
+- [ ] [REV-011](docs/requirements/review.md#rev-011) Turn answers into decisions · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M1 · G · Data boundaries and profiles — 0/8</summary>
+
+- [ ] [API-010](docs/requirements/integrations.md#api-010) Populate Companies House details · `draft` · `untested`
+- [ ] [LNK-004](docs/requirements/connections.md#lnk-004) Curate reusable wording · `draft` · `untested`
+- [ ] [LNK-008](docs/requirements/connections.md#lnk-008) Search and transfer across organisations · `draft` · `untested`
+- [ ] [OPS-008](docs/requirements/operations.md#ops-008) Control external processing · `draft` · `untested`
+- [ ] [OPS-009](docs/requirements/operations.md#ops-009) Handle untrusted data · `draft` · `untested`
+- [ ] [ORG-005](docs/requirements/workspace.md#org-005) Describe the parties · `draft` · `untested`
+- [ ] [ORG-008](docs/requirements/workspace.md#org-008) Link parent companies and subsidiaries · `draft` · `untested`
+- [ ] [ORG-010](docs/requirements/workspace.md#org-010) Build an evidence-based client profile · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M1 · H · Model services — 0/10</summary>
+
+- [ ] [API-009](docs/requirements/integrations.md#api-009) Share agent activity between the app and MCP · `draft` · `untested`
+- [ ] [AST-001](docs/requirements/assistant.md#ast-001) Ask, suggest and draft within any session · `draft` · `untested`
+- [ ] [AST-003](docs/requirements/assistant.md#ast-003) Manage memory · `draft` · `untested`
+- [ ] [AST-005](docs/requirements/assistant.md#ast-005) Resume or start scoped chat sessions · `draft` · `untested`
+- [ ] [AST-006](docs/requirements/assistant.md#ast-006) Mention sources with @ · `draft` · `untested`
+- [ ] [AST-007](docs/requirements/assistant.md#ast-007) Inspect and reverse AI actions · `draft` · `untested`
+- [ ] [MDL-001](docs/requirements/models.md#mdl-001) Connect providers and discover models · `draft` · `untested`
+- [ ] [MDL-002](docs/requirements/models.md#mdl-002) Select default and task-specific models · `draft` · `untested`
+- [ ] [MDL-003](docs/requirements/models.md#mdl-003) Estimate and limit spending · `draft` · `untested`
+- [ ] [MDL-004](docs/requirements/models.md#mdl-004) Inspect consumption · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M1 · I · Legal evidence — 0/9</summary>
+
+- [ ] [LAW-002](docs/requirements/evidence.md#law-002) Register a source · `draft` · `untested`
+- [ ] [LAW-003](docs/requirements/evidence.md#law-003) Validate and publish a rule · `draft` · `untested`
+- [ ] [LAW-004](docs/requirements/evidence.md#law-004) Refresh the collection · `draft` · `untested`
+- [ ] [LAW-005](docs/requirements/evidence.md#law-005) Provide verifiable citations · `draft` · `untested`
+- [ ] [LAW-007](docs/requirements/evidence.md#law-007) Configure sources independently · `draft` · `untested`
+- [ ] [LAW-008](docs/requirements/evidence.md#law-008) Collect transaction evidence · `draft` · `untested`
+- [ ] [LAW-009](docs/requirements/evidence.md#law-009) Notify users of potential legal changes · `draft` · `untested`
+- [ ] [LAW-010](docs/requirements/evidence.md#law-010) Assess implications and prepare updates · `draft` · `untested`
+- [ ] [LAW-011](docs/requirements/evidence.md#law-011) Collect lawyer and user feedback · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M1 · J · Import and adaptive drafting — 0/5</summary>
+
+- [ ] [AST-002](docs/requirements/assistant.md#ast-002) Create a contract by interview · `draft` · `untested`
+- [ ] [DOC-007](docs/requirements/drafting.md#doc-007) Import an existing agreement · `draft` · `untested`
+- [ ] [TPL-003](docs/requirements/templates.md#tpl-003) Import a Word template · `draft` · `untested`
+- [ ] [TPL-005](docs/requirements/templates.md#tpl-005) Calculate amounts and validate instalments · `draft` · `untested`
+- [ ] [TPL-006](docs/requirements/templates.md#tpl-006) Adapt sections to answers · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M1 · K · Contextual review — 0/15</summary>
+
+- [ ] [AST-004](docs/requirements/assistant.md#ast-004) Resolve contradictions on instruction · `draft` · `untested`
+- [ ] [LNK-005](docs/requirements/connections.md#lnk-005) Explore the link map · `draft` · `untested`
+- [ ] [REV-004](docs/requirements/review.md#rev-004) Compare obligations · `draft` · `untested`
+- [ ] [REV-005](docs/requirements/review.md#rev-005) Assess completeness · `draft` · `untested`
+- [ ] [REV-006](docs/requirements/review.md#rev-006) Review independently · `draft` · `untested`
+- [ ] [REV-007](docs/requirements/review.md#rev-007) Summarise the agreement · `draft` · `untested`
+- [ ] [REV-008](docs/requirements/review.md#rev-008) Edit language · `draft` · `untested`
+- [ ] [REV-009](docs/requirements/review.md#rev-009) Compare company policy and deal terms · `draft` · `untested`
+- [ ] [REV-017](docs/requirements/review.md#rev-017) Check alignment with earlier agreements · `draft` · `untested`
+- [ ] [REV-018](docs/requirements/review.md#rev-018) Assess balance and compare alternatives · `draft` · `untested`
+- [ ] [REV-019](docs/requirements/review.md#rev-019) Inspect a revision in Contract Overview · `draft` · `untested`
+- [ ] [UX-002](docs/requirements/interface.md#ux-002) Discuss and translate independently of document language · `draft` · `untested`
+- [ ] [UX-009](docs/requirements/interface.md#ux-009) Explain suggestions in context · `draft` · `untested`
+- [ ] [UX-011](docs/requirements/interface.md#ux-011) Act on selected wording · `draft` · `untested`
+- [ ] [UX-013](docs/requirements/interface.md#ux-013) Use natural language in the Command Centre · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M1 · L · Scenarios — 0/11</summary>
+
+- [ ] [REV-012](docs/requirements/review.md#rev-012) Attack My Contract · `draft` · `untested`
+- [ ] [REV-013](docs/requirements/review.md#rev-013) Clarify contextual risks and replay scenarios · `draft` · `untested`
+- [ ] [REV-014](docs/requirements/review.md#rev-014) Ask What If · `draft` · `untested`
+- [ ] [REV-015](docs/requirements/review.md#rev-015) Change one assumption in conversation · `draft` · `untested`
+- [ ] [REV-016](docs/requirements/review.md#rev-016) Map scenario coverage · `draft` · `untested`
+- [ ] [SIM-001](docs/requirements/scenarios.md#sim-001) Simulate multiple rounds · `draft` · `untested`
+- [ ] [SIM-002](docs/requirements/scenarios.md#sim-002) Assess both positions · `draft` · `untested`
+- [ ] [SIM-003](docs/requirements/scenarios.md#sim-003) Run a scenario collection · `draft` · `untested`
+- [ ] [SIM-004](docs/requirements/scenarios.md#sim-004) Turn experience into future checks · `draft` · `untested`
+- [ ] [SIM-005](docs/requirements/scenarios.md#sim-005) Identify affected scenarios · `draft` · `untested`
+- [ ] [SIM-006](docs/requirements/scenarios.md#sim-006) Choose manual or automatic reruns · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M1 · M · Negotiations — 0/4</summary>
+
+- [ ] [DOC-016](docs/requirements/drafting.md#doc-016) Consolidate amendments as at a date · `draft` · `untested`
+- [ ] [NEG-001](docs/requirements/negotiation.md#neg-001) Record the sent version and receive a response · `draft` · `untested`
+- [ ] [NEG-002](docs/requirements/negotiation.md#neg-002) Assess client changes · `draft` · `untested`
+- [ ] [NEG-003](docs/requirements/negotiation.md#neg-003) Prepare a counterproposal and reply · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M1 · N · External tools — 0/9</summary>
+
+- [ ] [API-001](docs/requirements/integrations.md#api-001) Provide a versioned API · `draft` · `untested`
+- [ ] [API-002](docs/requirements/integrations.md#api-002) Expose read-only MCP tools · `draft` · `untested`
+- [ ] [API-003](docs/requirements/integrations.md#api-003) Manage connections · `draft` · `untested`
+- [ ] [API-004](docs/requirements/integrations.md#api-004) Propose external edits · `draft` · `untested`
+- [ ] [API-005](docs/requirements/integrations.md#api-005) Search concurrently · `draft` · `untested`
+- [ ] [API-006](docs/requirements/integrations.md#api-006) Install a skill · `draft` · `untested`
+- [ ] [API-008](docs/requirements/integrations.md#api-008) Scope MCP connections · `draft` · `untested`
+- [ ] [API-011](docs/requirements/integrations.md#api-011) Configure individual MCP tools · `draft` · `untested`
+- [ ] [API-012](docs/requirements/integrations.md#api-012) Perform work through MCP · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M2 · O · Additional jurisdictions — 0/1</summary>
+
+- [ ] [LAW-006](docs/requirements/evidence.md#law-006) Add a jurisdiction · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M2 · P · OCR — 0/1</summary>
+
+- [ ] [DOC-008](docs/requirements/drafting.md#doc-008) Recognise scanned contracts · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M2 · Q · Semantic search — 0/1</summary>
+
+- [ ] [LNK-006](docs/requirements/connections.md#lnk-006) Search by meaning · `draft` · `untested`
+
+</details>
+
+<details>
+<summary>M2 · R · Executable plugins — 0/1</summary>
+
+- [ ] [API-007](docs/requirements/integrations.md#api-007) Isolate plugins · `draft` · `untested`
+
+</details>
+<!-- progress:end -->
 
 ## How to read progress
 

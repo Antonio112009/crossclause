@@ -2,6 +2,10 @@
 
 # Crossclause
 
+<!-- progress:start -->
+[![Verification](https://img.shields.io/github/actions/workflow/status/Antonio112009/crossclause/verify.yml?branch=main&label=checks&logo=githubactions&logoColor=white)](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) [![Verified requirements: 0 of 135](https://img.shields.io/badge/verified-0%20of%20135-315d9d)](ROADMAP.md#progress) [![Node.js 26](https://img.shields.io/badge/Node.js-26-367642?logo=nodedotjs&logoColor=white)](docs/verification.md) [![Last commit](https://img.shields.io/github/last-commit/Antonio112009/crossclause?color=315d9d)](https://github.com/Antonio112009/crossclause/commits/main/)
+<!-- progress:end -->
+
 A self-hosted workspace for people who draft, negotiate and review commercial contracts across multiple companies.
 
 [Product roadmap](ROADMAP.md) · [Workspace walkthrough](docs/workspace.md) · [Requirements](docs/requirements/README.md) · [Contributing](CONTRIBUTING.md)
@@ -58,7 +62,7 @@ The proposed workspace would surface the inspection period, link to the payment 
 
 The first practical goal is straightforward. Two people should be able to draft together, resolve a conflicting change, follow a reference and export the same approved revision without sending the contract to a model.
 
-[Explore milestones and release criteria](ROADMAP.md) · [See the engineering work packages](docs/roadmap.md)
+[See verified requirements by package](ROADMAP.md#progress) · [Explore milestones and release criteria](ROADMAP.md) · [See the engineering work packages](docs/roadmap.md)
 
 ## What you can run today
 

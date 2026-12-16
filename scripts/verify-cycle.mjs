@@ -1,3 +1,4 @@
+import { refreshProgress } from './public-progress.mjs'
 import { createHash, randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -92,6 +93,7 @@ function run() {
       r.title.replaceAll('|','&#124;'),r.stage,r.status,r.state,r.confirmed?'yes':'no',
       (r.regression?'REGRESSION ':'')+r.changes.join(', ')].join(' | ')+' |'), ''
   ].join('\n')
+  refreshProgress(root,rows)
   publish('history/'+runId+'.json',json)
   publish('latest.json',json)
   publish('latest.md',md)
