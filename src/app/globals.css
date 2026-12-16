@@ -65,7 +65,8 @@ button:not([disabled]) { cursor: pointer; }
 .outline-item span:first-child { color: #576d8a; font-size: 11px; font-variant-numeric: tabular-nums; }
 .outline-item:hover { background: #f3f6fb; }
 .outline-item[aria-current] { background: #eaf1ff; color: #184588; font-weight: 680; }
-.outline-footer { margin-top: auto; min-height: 46px; border-top: 1px solid var(--border); padding: 14px 16px; display: flex; align-items: center; gap: 7px; color: var(--soft); font-size: 12px; }
+.outline-footer { margin-top: auto; min-height: 46px; border-top: 1px solid var(--border); padding: 8px 11px 8px 16px; display: flex; justify-content: space-between; align-items: center; gap: 7px; color: var(--soft); font-size: 12px; }
+.outline-count, .outline-move { display: flex; align-items: center; gap: 5px; }
 
 .editor-area { min-width: 0; display: grid; grid-template-rows: 49px minmax(0, 1fr); }
 .editor-bar { display: flex; align-items: center; justify-content: space-between; background: #fafbfd; border-bottom: 1px solid var(--border); padding-inline: 17px; color: var(--soft); font-size: 12px; }

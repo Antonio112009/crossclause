@@ -3,7 +3,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { getSchema } from "@tiptap/core"
 import {
-  clauseAt, clauses, clauseStart, draftFromEditor, editorDocument, extensions, readDraft, sample,
+  clauseAt, clauses, clauseStart, draftFromEditor, editorDocument, extensions, initialOrder, moveClause, readDraft, sample, targetLabel,
 } from "../../src/lib/contract.ts"
 
 const schema = getSchema(extensions)
@@ -17,11 +17,11 @@ test("DOC-003 previous-format drafts preserve paragraphs, marks and references o
   const restored = readDraft(JSON.stringify({version: 1, clauses: saved}))
   const document = schema.nodeFromJSON(editorDocument(restored))
   document.check()
-  assert.deepEqual(JSON.parse(JSON.stringify(draftFromEditor(document))), saved)
+  assert.deepEqual(JSON.parse(JSON.stringify(draftFromEditor(document))), { order: initialOrder, clauses: saved })
 })
 
 test("UX-006 each outline anchor points at the first editable position in its clause", () => {
-  const document = schema.nodeFromJSON(editorDocument(sample))
+  const document = schema.nodeFromJSON(editorDocument({ order: initialOrder, clauses: sample }))
   for (const {id} of clauses) {
     const position = document.resolve(clauseStart(document, id))
     assert.equal(clauseAt(position), id)
@@ -31,10 +31,29 @@ test("UX-006 each outline anchor points at the first editable position in its cl
 })
 
 test("DOC-002 the fixture rejects missing or duplicated clause anchors", () => {
-  const missing = editorDocument(sample)
+  const missing = editorDocument({ order: initialOrder, clauses: sample })
   missing.content.pop()
   assert.throws(() => draftFromEditor(schema.nodeFromJSON(missing)), /Invalid clause structure/)
-  const duplicate = editorDocument(sample)
+  const duplicate = editorDocument({ order: initialOrder, clauses: sample })
   duplicate.content[1].attrs.id = duplicate.content[0].attrs.id
   assert.throws(() => draftFromEditor(schema.nodeFromJSON(duplicate)), /Invalid clause structure/)
+})
+
+test("DOC-002 swapping clauses changes the projection and retains reference identity", () => {
+  const draft = { order: initialOrder, clauses: sample }
+  assert.equal(moveClause(draft, "definitions", -1), undefined)
+  assert.equal(moveClause(draft, "termination", 1), undefined)
+  const moved = moveClause(draft, "acceptance", -1)
+  assert(moved)
+  assert.equal(targetLabel("acceptance", moved.order), "Clause 2")
+  const projected = editorDocument(moved)
+  assert.equal(projected.content[1].attrs.id, "acceptance")
+  const inlineRef = projected.content[3].content[0].content.find(node => node.type === "reference")
+  assert.deepEqual(inlineRef.attrs, { target: "acceptance", label: "Clause 2" })
+  const restored = readDraft(JSON.stringify({version: 2, ...moved}))
+  assert.deepEqual(restored.order, moved.order)
+  assert.equal(restored.clauses.payment.content[0].content.find(node => node.type === "reference").attrs.target,
+    "acceptance")
+  assert.throws(() => readDraft(JSON.stringify({version: 2, ...moved, order: [...moved.order].reverse().slice(1)})),
+    /Invalid clause order/)
 })
