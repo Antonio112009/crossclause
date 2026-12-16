@@ -139,3 +139,66 @@ button:not([disabled]) { cursor: pointer; }
 
 .inline-reference[data-unresolved] { color: #a22637; text-decoration-color: #ba5968; text-decoration-style: dashed; }
 .inline-reference[data-unresolved]:hover, .inline-reference[data-unresolved][data-inspecting] { background: #fae9ed; }
+
+.print-draft { display: none; }
+
+@media (max-width: 430px) {
+  .print-control { width: 32px; padding: 0; }
+  .print-control span { display: none; }
+}
+
+@page {
+  size: A4;
+  margin: 22mm;
+  @bottom-right {
+    content: counter(page) " / " counter(pages);
+    color: #52637b;
+    font: 9pt system-ui, sans-serif;
+  }
+}
+
+@media print {
+  html, body { height: auto; overflow: visible; background: white; }
+  .workspace, .work-area, .work-area[data-inspector="false"], .editor-area, .canvas {
+    display: block;
+    min-height: 0;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+    background: white;
+  }
+  .topbar, .document-bar, .outline-pane, .outline-pane[data-open="true"], .editor-bar, .inspector,
+  .inspector[data-open="true"], .work-area[data-inspector="false"] .inspector[data-open="true"],
+  .reference-hint, .recovery { display: none; }
+  .print-draft { display: inline; }
+  .editor-document .tiptap { caret-color: transparent; }
+  .paper ::selection { background: transparent; color: inherit; }
+  .paper {
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    min-height: 0;
+    border: 0;
+    box-shadow: none;
+    color: #141414;
+  }
+  .paper-header { margin-bottom: 15pt; padding-bottom: 14pt; break-inside: avoid; }
+  .paper-header h2 { font-size: 30pt; }
+  .clause { margin-block: 13pt; }
+  .clause h3 { break-after: avoid; font-size: 13pt; }
+  .clause h3 span { color: inherit; }
+  .clause-body { font-size: 11.5pt; line-height: 1.55; }
+  .clause-body p { orphans: 3; widows: 3; }
+  .inline-reference, .inline-reference:hover, .inline-reference[data-inspecting] {
+    appearance: none;
+    display: inline;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    text-decoration: none;
+  }
+  .inline-reference[data-unresolved] { font-style: italic; }
+}

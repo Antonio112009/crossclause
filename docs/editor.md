@@ -32,6 +32,10 @@ Add a titled clause after the current outline selection. Focus its empty body im
 
 Remove a clause from the outline. Keep at least one clause in the draft and preserve links to the removed identifier as unresolved references. The inspector explains the missing target and keeps the originating reference visible. Undo restores the original clause and resolves its references. Saving and reopening preserve the unresolved state. Chrome covered removal, inspection of the broken reference, undo and redo, persistence across reload and protection of the final clause.
 
+## Print layout trial
+
+Open the browser print preview from the editor. Use A4 and the current clause order, and label the result as a draft. Print the text, headings and reference labels from the document while excluding workspace controls, the outline and inspector. The browser's Save as PDF option exercises the printable document for [DOC-006](requirements/drafting.md#doc-006) and [DOC-009](requirements/drafting.md#doc-009). Chrome produced a one-page fixture and a three-page fixture at A4 size, with page counters, searchable text and the updated clause number. Visual inspection and text extraction confirmed the editor controls were excluded. Production export still requires a selectable snapshot, reproducible fonts and a verified in-app preview.
+
 ## Compare the same risks
 
 | Criterion | Tiptap with Yjs | Lexical with Yjs | Server-ordered editing without a CRDT |

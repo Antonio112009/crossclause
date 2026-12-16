@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type Synt
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, FileText,
-  Italic, Link2, ListTree, PanelRight, Plus, Redo2, Trash2, Undo2, X,
+  Italic, Link2, ListTree, PanelRight, Plus, Printer, Redo2, Trash2, Undo2, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -296,6 +296,8 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
           {saveState === "ready" ? "Local draft" : saveState === "saved" ? "Saved locally" : saveState === "failed" ? "Could not save" : "Sample loaded"}
         </span>
         {saveState === "failed" && <Button variant="outline" onClick={() => save(latest.current)}>Retry</Button>}
+        <Button className="print-control" variant="outline" aria-label="Print draft" title="Print draft"
+          disabled={!editor} onClick={() => window.print()}><Printer /><span>Print</span></Button>
         <Button className="outline-toggle" variant="outline" size="icon" aria-label="Toggle outline" aria-expanded={outlineVisible}
           onClick={() => { setOutlineVisible(!outlineVisible); setMobileInspector(false) }}><ListTree /></Button>
         <Button variant="outline" size="icon" aria-label="Toggle inspector" title="Toggle inspector"
@@ -362,7 +364,7 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
             onClick={openFromDocument} onMouseOver={showHint} onFocus={showHint}
             onMouseOut={() => setHint(null)} onBlur={() => setHint(null)}>
             <header className="paper-header">
-              <p className="paper-kicker">Commercial agreement</p>
+              <p className="paper-kicker">Commercial agreement<span className="print-draft"> · Draft</span></p>
               <h2>Services Agreement</h2>
               <p className="parties">Northbank Studio Ltd <span>and</span> Alder Works Ltd</p>
             </header>
