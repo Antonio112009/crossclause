@@ -29,3 +29,8 @@ jobs:
           echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Check installed dependency licences
         run: node scripts/check-licences.mjs
+      - name: Test and build the application
+        if: hashFiles('package.json') != ''
+        run: |
+          node --test tests/prototype/*.test.mjs
+          pnpm build
