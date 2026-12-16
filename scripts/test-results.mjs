@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 // The test runner streams diagnostics too. Persist only aggregate counts.
 export default async function* results(events) {
   const id = process.env.CROSSCLAUSE_REQUIREMENT_ID

@@ -27,7 +27,7 @@ The [index](requirements/README.md) links to the milestone assigned to each requ
 - Start with B2B services, including master agreements and statements of work. British English is the default for contracts and the interface. Requirements use British English throughout. Russian is supported in the interface and discussions.
 - A single multi-user server suffices initially. One person may own several organisations. A counterparty need not have an organisation.
 - Pilot legal coverage is England and Wales. Refer consumer, employment and cross-border issues to specialists. See [LAW-001](requirements/evidence.md#law-001) for future jurisdictions.
-- Before the pilot choose the legal pack owner, permitted providers, retention periods and an anonymised benchmark. Until then use synthetic data and local processing. A licence decision remains open. Record it before distributing a licensed release.
+- Before the pilot choose the legal pack owner, permitted providers, retention periods and an anonymised benchmark. Until then use synthetic data and local processing. Review third-party rights against the [licensing policy](../LICENSING.md) before distributing a release.
 
 ## Principal risks
 

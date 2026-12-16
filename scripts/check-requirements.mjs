@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -5,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const read = path => readFileSync(join(root, path), 'utf8').replaceAll('\r\n','\n')
 const prose = value => value.replace(/^```[^\n]*\n[\s\S]*?^```[ \t]*$/gm, '')
-const files = ['README.md', ...(existsSync(join(root,'ROADMAP.md')) ? ['ROADMAP.md'] : []), 'AGENTS.md', 'CLAUDE.md', 'CONTRIBUTING.md',
+const files = [...readdirSync(root).filter(p => p.endsWith('.md')),
   ...readdirSync(join(root, 'docs'), {recursive:true}).filter(p => p.endsWith('.md')).map(p => join('docs',p))]
 const docs = new Map(files.map(p => [p,read(p)]))
 export const requirements = []
@@ -32,6 +33,7 @@ for (const [path,raw] of docs) {
       continue
     }
     const target = file ? relative(root,resolve(root,path,'..',file)) : path
+    if (target === 'LICENSE' && !id && existsSync(join(root,target))) continue
     if (/^docs\/assets\/[a-z0-9-]+\.svg$/.test(target) && !id && existsSync(join(root,target))) continue
     if (!docs.has(target) || (id && !docs.get(target).includes('<a id="'+id+'"></a>')))
       errors.push(path+' broken link '+link)

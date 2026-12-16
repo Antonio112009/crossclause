@@ -2,6 +2,14 @@
 
 # Contribution workflow
 
+## Current contribution terms
+
+Contribute only material you are authorised to submit. Identify third-party content and its licence. Check employer permissions where relevant. Unless a separate agreement applies, contributions are submitted under the [licence applicable to the material](LICENSING.md), consistent with [GitHub’s contribution terms](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#6-contributions-under-repository-license). Software contributions use AGPL-3.0-only and original documentation contributions use CC BY 4.0.
+
+Contributors retain their existing rights. No copyright assignment or additional commercial relicensing permission is requested. The [CLA discussion draft](CLA.md) is inactive and requires no signature. See [sustainability](SUSTAINABILITY.md) for payment expectations and [governance](GOVERNANCE.md) for review and decisions.
+
+## Working on a change
+
 Use British English for the canonical documentation. Translate decisions from the conversation into the relevant section without maintaining a parallel translation. Describe user needs and Crossclause behaviour. Omit competitor names, links and comparisons. Retain legal and technical references.
 
 1. Find the user or system action in the index and search the whole tree. Read dependencies including permissions, audit and failure behaviour. Mark assumptions and open questions explicitly. Distinguish proposals from decisions.

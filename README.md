@@ -3,12 +3,12 @@
 # Crossclause
 
 <!-- progress:start -->
-[![Verification](https://img.shields.io/github/actions/workflow/status/Antonio112009/crossclause/verify.yml?branch=main&label=checks&logo=githubactions&logoColor=white)](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) [![Verified requirements: 0 of 135](https://img.shields.io/badge/verified-0%20of%20135-315d9d)](ROADMAP.md#progress) [![Node.js 26](https://img.shields.io/badge/Node.js-26-367642?logo=nodedotjs&logoColor=white)](docs/verification.md) [![Last commit](https://img.shields.io/github/last-commit/Antonio112009/crossclause?color=315d9d)](https://github.com/Antonio112009/crossclause/commits/main/)
+[![Verification](https://img.shields.io/github/actions/workflow/status/Antonio112009/crossclause/verify.yml?branch=main&label=checks&logo=githubactions&logoColor=white)](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) [![Verified requirements: 0 of 135](https://img.shields.io/badge/verified-0%20of%20135-315d9d)](ROADMAP.md#progress) [![Licence: AGPL-3.0-only](https://img.shields.io/badge/licence-AGPL--3.0--only-183765)](LICENSE) [![Node.js 26](https://img.shields.io/badge/Node.js-26-367642?logo=nodedotjs&logoColor=white)](docs/verification.md) [![Last commit](https://img.shields.io/github/last-commit/Antonio112009/crossclause?color=315d9d)](https://github.com/Antonio112009/crossclause/commits/main/)
 <!-- progress:end -->
 
 A self-hosted workspace for people who draft, negotiate and review commercial contracts across multiple companies.
 
-[Product roadmap](ROADMAP.md) · [Workspace walkthrough](docs/workspace.md) · [Requirements](docs/requirements/README.md) · [Contributing](CONTRIBUTING.md)
+[Product roadmap](ROADMAP.md) · [Workspace walkthrough](docs/workspace.md) · [Requirements](docs/requirements/README.md) · [Sustainability](SUSTAINABILITY.md) · [Contributing](CONTRIBUTING.md)
 
 > [!IMPORTANT]
 > **Design stage.** You can explore the specification and run the verification tools today. The contract editor, AI services, MCP server and deployment images are planned. There is no application to install yet.
@@ -94,4 +94,12 @@ The most useful feedback right now is a **fictional contract scenario** that exp
 
 Please keep actual contracts, client identities, private correspondence, credentials and confidential legal advice out of public issues and pull requests. Read the [contribution workflow](CONTRIBUTING.md) before proposing a change.
 
-**Licence status.** A project licence has not yet been selected.
+## Funding and stewardship
+
+We want teams to run Crossclause on their own infrastructure and contributors to be able to earn a living around it. Managed hosting, support and paid maintenance are possible funding routes. Read [how funding could work](SUSTAINABILITY.md) and [how decisions are made](GOVERNANCE.md).
+
+## Licence
+
+Crossclause software is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). Original documentation is available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [licensing and attribution](LICENSING.md) for scope, template policy and private client material.
+
+The [contributor agreement discussion draft](CLA.md) is inactive. No signature is required.
