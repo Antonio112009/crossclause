@@ -1,1 +1,50 @@
-[]
+[
+  {
+    "name": "caniuse-lite",
+    "version": "1.0.30001834",
+    "license": "CC-BY-4.0",
+    "reason": "Unmodified browser support data installed from upstream. Preserve attribution for redistribution.",
+    "review": "https://github.com/Antonio112009/crossclause/blob/main/docs/dependency-review.md",
+    "expires": "2027-06-16"
+  },
+  {
+    "name": "graceful-fs",
+    "version": "4.2.12",
+    "license": "BlueOak-1.0.0",
+    "reason": "Unmodified package installed from upstream. Preserve its licence notice for redistribution.",
+    "review": "https://github.com/Antonio112009/crossclause/blob/main/docs/dependency-review.md",
+    "expires": "2027-06-16"
+  },
+  {
+    "name": "lightningcss",
+    "version": "1.33.0",
+    "license": "MPL-2.0",
+    "reason": "Unmodified build tool installed from upstream. Review executable-form source availability and notices before redistribution.",
+    "review": "https://github.com/Antonio112009/crossclause/blob/main/docs/dependency-review.md",
+    "expires": "2027-06-16"
+  },
+  {
+    "name": "lightningcss-darwin-arm64",
+    "version": "1.33.0",
+    "license": "MPL-2.0",
+    "reason": "Unmodified build tool installed from upstream. Review executable-form source availability and notices before redistribution.",
+    "review": "https://github.com/Antonio112009/crossclause/blob/main/docs/dependency-review.md",
+    "expires": "2027-06-16"
+  },
+  {
+    "name": "lightningcss-linux-arm64-gnu",
+    "version": "1.33.0",
+    "license": "MPL-2.0",
+    "reason": "Unmodified build tool installed from upstream. Review executable-form source availability and notices before redistribution.",
+    "review": "https://github.com/Antonio112009/crossclause/blob/main/docs/dependency-review.md",
+    "expires": "2027-06-16"
+  },
+  {
+    "name": "lightningcss-linux-x64-gnu",
+    "version": "1.33.0",
+    "license": "MPL-2.0",
+    "reason": "Unmodified build tool installed from upstream. Review executable-form source availability and notices before redistribution.",
+    "review": "https://github.com/Antonio112009/crossclause/blob/main/docs/dependency-review.md",
+    "expires": "2027-06-16"
+  }
+]

@@ -1,0 +1,13 @@
+[Architecture](architecture.md) · [Contribution workflow](../CONTRIBUTING.md) · [Third-party notices](../THIRD_PARTY_NOTICES.md)
+
+# Dependency review for the editor prototype
+
+Reviewed on 16 December 2026 for the exact versions in the first editor lockfile. The scope is the public source checkout and its local and CI installations. Users install these packages from their upstream distributions. A published binary, bundle or container needs a separate inventory of what it actually ships and evidence that the applicable distribution obligations are met.
+
+| Package | Reviewed use and distribution condition |
+| --- | --- |
+| caniuse-lite 1.0.30001834 | Next.js consumes browser support data. Preserve attribution, the licence link and modification notices where applicable if a release distributes this data. See the [package](https://www.npmjs.com/package/caniuse-lite/v/1.0.30001834) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). |
+| graceful-fs 4.2.12 | Transitive filesystem helper. Its package contains the Blue Oak licence. Include its required licence notice if redistributed. See the [package](https://www.npmjs.com/package/graceful-fs/v/4.2.12) and [licence](https://blueoakcouncil.org/license/1.0.0). |
+| lightningcss 1.33.0 and named native packages at 1.33.0 | Tailwind's toolchain invokes unmodified packages. Check executable-form transfers against section 3.2 and preserve notices and corresponding source access if the tools themselves are shipped. See the [upstream licence](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) and [Mozilla distribution guidance](https://www.mozilla.org/en-US/MPL/2.0/FAQ/). |
+
+The exception entries cover the reviewed package versions and the distributions used on the supported runners. Renew an entry only after rechecking the version and distribution scope. Sharp and its native libvips packages are excluded from the editor lockfile while the image optimisation feature is unused.
