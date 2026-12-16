@@ -4,14 +4,14 @@
 import { useEffect, useRef, useState, type MouseEvent, type SyntheticEvent } from "react"
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
 import {
-  ArrowDown, ArrowLeft, ArrowRight, Bold, Check, ChevronRight, CircleAlert, FileText,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, FileText,
   Italic, Link2, ListTree, PanelRight, Redo2, Undo2, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
-  clauseAt, clauses, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
-  readDraft, references, sample, storageKey, targets,
-  type ClauseId, type Draft, type Target,
+  clauseAt, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
+  initialOrder, moveClauseInEditor, readDraft, references, sample, storageKey, targetLabel, targets,
+  type ClauseId, type OrderedDraft, type Target,
 } from "@/lib/contract"
 
 type SaveState = "ready" | "saved" | "failed" | "recover"
@@ -45,13 +45,13 @@ function Toolbar({ editor }: { editor: Editor | null }) {
   </div>
 }
 
-function RestoreDraft({ children }: { children: (draft: Draft, recovered: boolean) => React.ReactNode }) {
-  const [restored, setRestored] = useState<{ draft: Draft; recovered: boolean } | null>(null)
+function RestoreDraft({ children }: { children: (draft: OrderedDraft, recovered: boolean) => React.ReactNode }) {
+  const [restored, setRestored] = useState<{ draft: OrderedDraft; recovered: boolean } | null>(null)
   useEffect(() => {
     try {
       setRestored({ draft: readDraft(localStorage.getItem(storageKey)), recovered: false })
     } catch {
-      setRestored({ draft: sample, recovered: true })
+      setRestored({ draft: { order: initialOrder, clauses: sample }, recovered: true })
     }
   }, [])
 
@@ -62,10 +62,10 @@ export function ContractWorkspace() {
   return <RestoreDraft>{(draft, recovered) => <Workspace initial={draft} recovered={recovered} />}</RestoreDraft>
 }
 
-function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean }) {
+function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: boolean }) {
   const [draft, setDraft] = useState(initial)
   const [saveState, setSaveState] = useState<SaveState>(recovered ? "recover" : "ready")
-  const [active, setActive] = useState<ClauseId>(clauses[0].id)
+  const [active, setActive] = useState<ClauseId>(initial.order[0])
   const [trail, setTrail] = useState<Target[]>([])
   const [hint, setHint] = useState<Hint | null>(null)
   const [inspectorVisible, setInspectorVisible] = useState(true)
@@ -112,9 +112,9 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
     }
   }, [trail])
 
-  function save(next: Draft) {
+  function save(next: OrderedDraft) {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ version: 1, clauses: next }))
+      localStorage.setItem(storageKey, JSON.stringify({ version: 2, ...next }))
       setSaveState("saved")
     } catch {
       setSaveState("failed")
@@ -211,7 +211,11 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
     editor.commands.setTextSelection(position)
     editor.view.focus()
     setActive(id)
+    scrollToClause(id)
+  }
 
+  function scrollToClause(id: ClauseId) {
+    if (!editor) return
     const scroller = canvas.current
     const section = editor.view.dom.querySelector('[data-clause="' + id + '"]')
     if (scroller && section) {
@@ -219,9 +223,22 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
     }
   }
 
+  function reorder(direction: -1 | 1) {
+    if (!editor || !moveClauseInEditor(editor, active, direction)) return
+    if (source.current) delete source.current.dataset.inspecting
+    source.current = null
+    setTrail([])
+    setHint(null)
+    setOutlineVisible(false)
+    setMobileInspector(false)
+    editor.view.focus()
+    scrollToClause(active)
+  }
+
   const context = viewed ? targets[viewed].clause : active
-  const related = references(draft[context]).filter(target => target !== viewed)
-  const contextTitle = clauses.find(clause => clause.id === context)?.title
+  const related = references(draft.clauses[context]).filter(target => target !== viewed)
+  const contextTitle = targets[context].title
+  const activeIndex = draft.order.indexOf(active)
 
   return <div className="workspace"
     onKeyDown={event => {
@@ -264,12 +281,20 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
       <nav className="outline-pane" aria-label="Document outline" data-open={outlineVisible}>
         <div className="pane-label"><ListTree size={16} /><h2>Outline</h2></div>
         <div className="outline-items">
-          {clauses.map(({ id, number, title }) => <button key={id} type="button" className="outline-item"
+          {draft.order.map((id, index) => <button key={id} type="button" className="outline-item"
             aria-current={active === id ? "location" : undefined} onClick={() => selectClause(id)}>
-            <span>{String(number).padStart(2, "0")}</span><span>{title}</span>
+            <span>{String(index + 1).padStart(2, "0")}</span><span>{targets[id].title}</span>
           </button>)}
         </div>
-        <div className="outline-footer"><FileText size={15} />{clauses.length} clauses</div>
+        <div className="outline-footer">
+          <span className="outline-count"><FileText size={15} />{draft.order.length} clauses</span>
+          <div className="outline-move" aria-label="Move the selected clause">
+            <Button size="icon-sm" variant="ghost" disabled={!editor || activeIndex <= 0}
+              aria-label="Move selected clause up" title="Move selected clause up" onClick={() => reorder(-1)}><ArrowUp /></Button>
+            <Button size="icon-sm" variant="ghost" disabled={!editor || activeIndex >= draft.order.length - 1}
+              aria-label="Move selected clause down" title="Move selected clause down" onClick={() => reorder(1)}><ArrowDown /></Button>
+          </div>
+        </div>
       </nav>
 
       <main className="editor-area" aria-label="Contract editor">
@@ -307,9 +332,9 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
         <div className="inspector-body">
           {viewed ? <>
             <Button className="-ml-2 mb-4" variant="ghost" size="sm" onClick={back}><ArrowLeft />Back</Button>
-            <p className="eyebrow">{targets[viewed].label}</p>
+            <p className="eyebrow">{targetLabel(viewed, draft.order)}</p>
             <h3 ref={heading} tabIndex={-1}>{targets[viewed].title}</h3>
-            <p className="passage">{excerpt(draft[context])}</p>
+            <p className="passage">{excerpt(draft.clauses[context], draft.order)}</p>
             <Button variant="outline" onClick={() => selectClause(context)}><ArrowDown />Go to clause</Button>
           </> : <>
             <p className="eyebrow">Current clause</p>
@@ -320,7 +345,7 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
             {related.length === 0 && <p className="empty-links">No outgoing references.</p>}
             {related.map(target => <button key={target} type="button" className="reference-card" data-target={target}
               onClick={event => openTarget(target, event.currentTarget)}>
-              <span className="reference-card-label">{targets[target].label}</span>
+              <span className="reference-card-label">{targetLabel(target, draft.order)}</span>
               <span className="reference-card-title">{targets[target].title}<ArrowRight size={16} /></span>
             </button>)}
           </div>
@@ -328,8 +353,8 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
       </aside>
     </div>
     {hint && hint.target !== trail[0] && <div className="reference-hint" style={{ [hint.above ? "bottom" : "top"]: hint.edge, left: hint.left }} aria-hidden="true">
-      <span className="reference-hint-label">{targets[hint.target].label}</span>
-      <strong>{targets[hint.target].title}</strong><p>{excerpt(draft[targets[hint.target].clause])}</p>
+      <span className="reference-hint-label">{targetLabel(hint.target, draft.order)}</span>
+      <strong>{targets[hint.target].title}</strong><p>{excerpt(draft.clauses[targets[hint.target].clause], draft.order)}</p>
     </div>}
   </div>
 }

@@ -18,6 +18,12 @@ This trial covers portions of [DOC-002](requirements/drafting.md#doc-002), [DOC-
 
 The regression checks in `node --test tests/prototype/*.test.mjs` cover browser draft format round-trips, clause positions and malformed clause sequences. Chrome checks cover all six outline entries, left and vertical arrow movement across a boundary, selection extension, paragraph editing and undo, reference traversal and the outline at phone width.
 
+## Reordering trial
+
+Use the outline controls to move a selected clause up or down. Save the new order and preserve the original clause identifiers, text, terms and reference targets. Check displayed numbers in the outline, editor links and reference inspector. Undo restores the previous order and numbering. The browser draft reader accepts the earlier format with its original order.
+
+This trial exercises the move and renumber behaviour of [DOC-002](requirements/drafting.md#doc-002). It uses the same fixed set of clauses. The Chrome trial moved Delivery and acceptance from clause 3 to clause 2, followed the updated link from Fees and payment, undid and redid the move and reopened the saved order.
+
 ## Compare the same risks
 
 | Criterion | Tiptap with Yjs | Lexical with Yjs | Server-ordered editing without a CRDT |
