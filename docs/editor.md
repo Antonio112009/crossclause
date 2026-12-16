@@ -10,6 +10,14 @@ Open the synthetic Services Agreement in an English workspace. Edit the body of 
 
 This trial exercises parts of [DOC-003](requirements/drafting.md#doc-003), [LNK-007](requirements/connections.md#lnk-007), [UX-006](requirements/interface.md#ux-006) and [UX-007](requirements/interface.md#ux-007). The fixture uses fixed clause identifiers and browser storage. A failed save keeps the current edit open and offers retry. Collaboration, shared storage, authorisation, editing the clause hierarchy, pagination and exports remain separate trials. Use the fixture for local testing only.
 
+## Continuous editing trial
+
+The local fixture uses one editor with six fixed clause nodes. Use arrow keys to cross clause boundaries, Enter to add a paragraph and Undo across the whole draft. The outline places the caret in the selected clause and follows the current caret. Click a reference to open the inspector and mark its source. Closing it restores focus without moving the caret. Preserve the existing browser draft format when loading and saving the unified editor.
+
+This trial covers portions of [DOC-002](requirements/drafting.md#doc-002), [DOC-003](requirements/drafting.md#doc-003), [UX-006](requirements/interface.md#ux-006) and [LNK-007](requirements/connections.md#lnk-007). Adding, removing and rearranging clauses require the later structure controls.
+
+The regression checks in `node --test tests/prototype/*.test.mjs` cover browser draft format round-trips, clause positions and malformed clause sequences. Chrome checks cover all six outline entries, left and vertical arrow movement across a boundary, selection extension, paragraph editing and undo, reference traversal and the outline at phone width.
+
 ## Compare the same risks
 
 | Criterion | Tiptap with Yjs | Lexical with Yjs | Server-ordered editing without a CRDT |

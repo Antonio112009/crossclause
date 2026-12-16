@@ -79,15 +79,15 @@ button:not([disabled]) { cursor: pointer; }
 .paper-header h2 { font: 400 clamp(29px, 4vw, 47px)/1.1 var(--serif); letter-spacing: -.045em; margin: 9px 0 12px; }
 .parties { font: 14px/1.45 var(--serif); }
 .parties span { font-style: italic; color: var(--soft); padding-inline: 2px; }
-.clause { scroll-margin-block: 20px; margin-block: 20px; }
+.editor-document .tiptap { min-height: 25px; outline: none; }
+.clause { margin-block: 20px; }
 .clause h3 { font: bold 17px/1.35 var(--serif); margin-bottom: 5px; }
 .clause h3 span { color: #35588c; font-variant-numeric: tabular-nums; margin-right: 4px; }
-.clause-body { font: 15px/1.67 var(--serif); min-height: 25px; }
-.clause-body .tiptap { padding: 3px 4px; margin: -3px -4px; border-radius: 3px; overflow-wrap: anywhere; min-height: 25px; }
-.clause-body .tiptap:focus { outline: 1px solid #a7bee4; background: #f9fbff; }
+.clause-body { font: 15px/1.67 var(--serif); min-height: 25px; overflow-wrap: anywhere; }
 .clause-body p + p { margin-top: .5em; }
 .inline-reference { color: #194fac; text-decoration: underline; text-underline-offset: 3px; border-radius: 2px; text-decoration-color: #9eb4d5; }
-.inline-reference:hover, .inline-reference:focus-visible { background: #edf3ff; text-decoration-color: currentColor; }
+.inline-reference:hover, .inline-reference:focus-visible, .inline-reference[data-inspecting] { background: #e6efff; text-decoration-color: currentColor; }
+.inline-reference[data-inspecting] { box-shadow: 0 0 0 2px #e6efff; }
 .recovery { margin-bottom: 15px; padding: 8px; background: #fff5e0; color: #803900; }
 
 .inspector-body { padding: 21px 17px; }
@@ -103,6 +103,7 @@ button:not([disabled]) { cursor: pointer; }
 .reference-card-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; }
 .reference-card-title svg { color: var(--primary); flex: none; }
 .reference-hint { position: fixed; z-index: 4; width: min(292px, calc(100vw - 24px)); background: #162944; color: white; border-radius: 8px; padding: 11px 13px; font-size: 12px; box-shadow: 0 5px 19px #16294430; pointer-events: none; }
+.reference-hint-label { display: block; color: #b7ccef; font-size: 10px; margin-bottom: 2px; }
 .reference-hint p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 4px; overflow-wrap: anywhere; color: #e2ebfb; }
 
 @media (max-width: 1049px) {

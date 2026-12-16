@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { getSchema, Node, type JSONContent } from "@tiptap/core"
+import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model"
+import { Plugin } from "@tiptap/pm/state"
 import StarterKit from "@tiptap/starter-kit"
 
 export const clauses = [
@@ -42,8 +44,80 @@ export const sample: Draft = {
   termination: doc("This Agreement continues until the services are complete. Either party may terminate it on written notice if a material breach remains unremedied for 14 days after written notice of the breach."),
 }
 
+const clauseById = new Map(clauses.map(clause => [clause.id, clause]))
+
+export function isClauseId(value: unknown): value is ClauseId {
+  return typeof value === "string" && clauseById.has(value as ClauseId)
+}
+
+function hasFixtureStructure(document: ProseMirrorNode) {
+  return document.childCount === clauses.length && clauses.every(({ id }, index) => {
+    const clause = document.child(index)
+    return clause.type.name === "clause" && clause.attrs.id === id
+  })
+}
+
+const Clause = Node.create({
+  name: "clause",
+  content: "paragraph+",
+  defining: true,
+  isolating: true,
+  addAttributes: () => ({ id: { default: null } }),
+  parseHTML: () => [{
+    tag: "section[data-clause]",
+    contentElement: ".clause-body",
+    getAttrs: node => {
+      const id = node.getAttribute("data-clause")
+      return isClauseId(id) ? { id } : false
+    },
+  }],
+  renderHTML: ({ node }) => {
+    const clause = clauseById.get(node.attrs.id)
+    return ["section", { class: "clause", "data-clause": clause?.id },
+      ["h3", { contenteditable: "false" }, ["span", {}, (clause?.number ?? "") + "."], " " + (clause?.title ?? "")],
+      ["div", { class: "clause-body" }, 0],
+    ]
+  },
+  addProseMirrorPlugins: () => [new Plugin({
+    // The prototype stores fixed clause bodies. Allow all text edits that preserve their anchors.
+    filterTransaction: transaction => !transaction.docChanged || hasFixtureStructure(transaction.doc),
+  })],
+})
+
+export function editorDocument(draft: Draft): JSONContent {
+  return { type: "doc", content: clauses.map(({ id }) => ({
+    type: "clause", attrs: { id }, content: draft[id].content,
+  })) }
+}
+
+export function draftFromEditor(document: ProseMirrorNode): Draft {
+  if (!hasFixtureStructure(document)) throw Error("Invalid clause structure")
+  return Object.fromEntries(clauses.map(({ id }, index) => [
+    id, { type: "doc", content: document.child(index).toJSON().content },
+  ])) as Draft
+}
+
+export function clauseAt(position: ResolvedPos): ClauseId | undefined {
+  for (let depth = position.depth; depth > 0; depth--) {
+    const node = position.node(depth)
+    if (node.type.name === "clause" && isClauseId(node.attrs.id)) return node.attrs.id
+  }
+}
+
+export function clauseStart(document: ProseMirrorNode, id: ClauseId) {
+  let start: number | undefined
+  document.forEach((node, offset) => {
+    // The clause and its opening paragraph each contribute one position.
+    if (node.attrs.id === id) start = offset + 2
+  })
+  return start
+}
+
 export const extensions = [
+  Node.create({ name: "doc", topNode: true, content: "clause+" }),
+  Clause,
   StarterKit.configure({
+    document: false,
     blockquote: false, bulletList: false, orderedList: false, codeBlock: false,
     heading: false, horizontalRule: false, link: false, listItem: false,
     listKeymap: false, trailingNode: false,
@@ -80,15 +154,17 @@ export function readDraft(value: string | null): Draft {
   if (value === null) return sample
   const parsed = JSON.parse(value) as { version: number; clauses: Draft }
   if (parsed.version !== 1) throw Error("Unsupported draft format")
-  return Object.fromEntries(clauses.map(({ id }) => {
-    const node = schema.nodeFromJSON(parsed.clauses[id])
-    node.check()
-    if (node.type !== schema.topNodeType) throw Error("Invalid clause document")
-    node.descendants(child => {
-      if (child.type.name === "reference" && !isTarget(child.attrs.target)) throw Error("Invalid target")
-    })
-    return [id, node.toJSON()]
-  })) as Draft
+  for (const { id } of clauses) {
+    if (parsed.clauses[id]?.type !== "doc" || !Array.isArray(parsed.clauses[id]?.content)) {
+      throw Error("Invalid clause document")
+    }
+  }
+  const node = schema.nodeFromJSON(editorDocument(parsed.clauses))
+  node.check()
+  node.descendants(child => {
+    if (child.type.name === "reference" && !isTarget(child.attrs.target)) throw Error("Invalid target")
+  })
+  return draftFromEditor(node)
 }
 
 export function references(content: JSONContent): Target[] {

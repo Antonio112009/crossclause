@@ -2,43 +2,25 @@
 "use client"
 
 import { useEffect, useRef, useState, type MouseEvent, type SyntheticEvent } from "react"
-import { EditorContent, useEditor, useEditorState, type Editor, type JSONContent } from "@tiptap/react"
+import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
 import {
   ArrowDown, ArrowLeft, ArrowRight, Bold, Check, ChevronRight, CircleAlert, FileText,
   Italic, Link2, ListTree, PanelRight, Redo2, Undo2, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
-  clauses, excerpt, extensions, isTarget, readDraft, references, sample, storageKey, targets,
+  clauseAt, clauses, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
+  readDraft, references, sample, storageKey, targets,
   type ClauseId, type Draft, type Target,
 } from "@/lib/contract"
 
 type SaveState = "ready" | "saved" | "failed" | "recover"
-type Hint = { target: Target; top: number; left: number }
+type Hint = { target: Target; edge: number; left: number; above: boolean }
 
 function referenceButton(event: SyntheticEvent) {
   return event.target instanceof Element
     ? event.target.closest<HTMLButtonElement>("button[data-reference]")
     : null
-}
-
-function ClauseEditor({ id, title, initial, onUpdate, onFocus }: {
-  id: ClauseId
-  title: string
-  initial: JSONContent
-  onUpdate: (id: ClauseId, content: JSONContent) => void
-  onFocus: (id: ClauseId, editor: Editor) => void
-}) {
-  const editor = useEditor({
-    content: initial,
-    extensions,
-    immediatelyRender: false,
-    editorProps: { attributes: { "aria-label": "Edit " + title, role: "textbox", "aria-multiline": "true" } },
-    onUpdate: ({ editor }) => onUpdate(id, editor.getJSON()),
-    onFocus: ({ editor }) => onFocus(id, editor),
-  })
-
-  return <EditorContent editor={editor} className="clause-body" />
 }
 
 function Toolbar({ editor }: { editor: Editor | null }) {
@@ -83,8 +65,7 @@ export function ContractWorkspace() {
 function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean }) {
   const [draft, setDraft] = useState(initial)
   const [saveState, setSaveState] = useState<SaveState>(recovered ? "recover" : "ready")
-  const [active, setActive] = useState<ClauseId>("payment")
-  const [activeEditor, setActiveEditor] = useState<Editor | null>(null)
+  const [active, setActive] = useState<ClauseId>(clauses[0].id)
   const [trail, setTrail] = useState<Target[]>([])
   const [hint, setHint] = useState<Hint | null>(null)
   const [inspectorVisible, setInspectorVisible] = useState(true)
@@ -92,11 +73,30 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
   const [outlineVisible, setOutlineVisible] = useState(false)
   const latest = useRef(initial)
   const source = useRef<HTMLElement | null>(null)
+  const canvas = useRef<HTMLDivElement>(null)
   const inspector = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const inspectorScroll = useRef<number[]>([])
   const pendingScroll = useRef(0)
   const viewed = trail.at(-1)
+  const editor = useEditor({
+    content: editorDocument(initial),
+    extensions,
+    immediatelyRender: false,
+    editorProps: { attributes: { "aria-label": "Agreement text", role: "textbox", "aria-multiline": "true" } },
+    onUpdate: ({ editor }) => {
+      latest.current = draftFromEditor(editor.state.doc)
+      setDraft(latest.current)
+      save(latest.current)
+    },
+    onSelectionUpdate: ({ editor }) => syncOutline(editor),
+    onFocus: ({ editor }) => syncOutline(editor),
+  })
+
+  function syncOutline(editor: Editor) {
+    const id = clauseAt(editor.state.selection.$head)
+    if (id) setActive(id)
+  }
 
   useEffect(() => {
     if (saveState !== "failed") return
@@ -121,12 +121,6 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
     }
   }
 
-  function update(id: ClauseId, content: JSONContent) {
-    latest.current = { ...latest.current, [id]: content }
-    setDraft(latest.current)
-    save(latest.current)
-  }
-
   function openTarget(target: Target, origin?: HTMLElement) {
     setHint(null)
     setInspectorVisible(true)
@@ -134,6 +128,7 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
     setOutlineVisible(false)
     if (origin && !trail.length) {
       source.current = origin
+      if (origin.dataset.reference) origin.dataset.inspecting = "true"
       inspectorScroll.current = []
     } else {
       inspectorScroll.current.push(inspector.current?.scrollTop ?? 0)
@@ -155,6 +150,7 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
     const origin = source.current
     source.current = null
     if (!origin) return
+    delete origin.dataset.inspecting
 
     const card = origin.dataset.target
     requestAnimationFrame(() => {
@@ -181,9 +177,15 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
   function showHint(event: SyntheticEvent) {
     const button = referenceButton(event)
     const target = button?.dataset.reference
-    if (!button || !isTarget(target)) return
+    if (!button || button.dataset.inspecting || !isTarget(target)) return
     const box = button.getBoundingClientRect()
-    setHint({ target, top: box.bottom + 8, left: Math.max(12, Math.min(box.left, window.innerWidth - 306)) })
+    const above = window.innerHeight - box.bottom < 132
+    setHint({
+      target,
+      above,
+      edge: above ? window.innerHeight - box.top + 8 : box.bottom + 8,
+      left: Math.max(12, Math.min(box.left, window.innerWidth - 304)),
+    })
   }
 
   function openFromDocument(event: MouseEvent) {
@@ -196,12 +198,25 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
   }
 
   function selectClause(id: ClauseId) {
-    setActive(id)
+    if (!editor) return
+    const position = clauseStart(editor.state.doc, id)
+    if (position === undefined) return
+
+    if (source.current) delete source.current.dataset.inspecting
+    source.current = null
+    setTrail([])
+    setHint(null)
     setOutlineVisible(false)
-    const section = document.getElementById("clause-" + id)
-    section?.scrollIntoView({ block: "start" })
-    section?.focus({ preventScroll: true })
-    setActiveEditor(null)
+    setMobileInspector(false)
+    editor.commands.setTextSelection(position)
+    editor.view.focus()
+    setActive(id)
+
+    const scroller = canvas.current
+    const section = editor.view.dom.querySelector('[data-clause="' + id + '"]')
+    if (scroller && section) {
+      scroller.scrollTop += section.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 18
+    }
   }
 
   const context = viewed ? targets[viewed].clause : active
@@ -258,8 +273,8 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
       </nav>
 
       <main className="editor-area" aria-label="Contract editor">
-        <div className="editor-bar"><Toolbar editor={activeEditor} /><span>Editing</span></div>
-        <div className="canvas" onScroll={() => setHint(null)} data-testid="canvas">
+        <div className="editor-bar"><Toolbar editor={editor} /><span>Editing</span></div>
+        <div className="canvas" ref={canvas} onScroll={() => setHint(null)} data-testid="canvas">
           <article className="paper"
             onMouseDown={event => { if (referenceButton(event)) event.preventDefault() }}
             onKeyDownCapture={event => {
@@ -279,14 +294,7 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
               <p className="parties">Northbank Studio Ltd <span>and</span> Alder Works Ltd</p>
             </header>
             {saveState === "recover" && <p className="recovery">The browser draft could not be opened. Editing this sample will replace the previous local draft.</p>}
-            {clauses.map(({ id, title, number }) => <section key={id} id={"clause-" + id} className="clause"
-              tabIndex={-1} data-current={active === id}>
-              <h3><span>{number}.</span> {title}</h3>
-              <ClauseEditor id={id} title={title} initial={initial[id]} onUpdate={update} onFocus={(id, editor) => {
-                setActive(id)
-                setActiveEditor(editor)
-              }} />
-            </section>)}
+            <EditorContent editor={editor} className="editor-document" />
           </article>
         </div>
       </main>
@@ -302,7 +310,7 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
             <p className="eyebrow">{targets[viewed].label}</p>
             <h3 ref={heading} tabIndex={-1}>{targets[viewed].title}</h3>
             <p className="passage">{excerpt(draft[context])}</p>
-            <Button variant="outline" onClick={() => { closeInspector(); selectClause(context) }}><ArrowDown />Go to clause</Button>
+            <Button variant="outline" onClick={() => selectClause(context)}><ArrowDown />Go to clause</Button>
           </> : <>
             <p className="eyebrow">Current clause</p>
             <h3>{contextTitle}</h3>
@@ -319,7 +327,8 @@ function Workspace({ initial, recovered }: { initial: Draft; recovered: boolean 
         </div>
       </aside>
     </div>
-    {hint && <div className="reference-hint" style={{ top: hint.top, left: hint.left }} aria-hidden="true">
+    {hint && hint.target !== trail[0] && <div className="reference-hint" style={{ [hint.above ? "bottom" : "top"]: hint.edge, left: hint.left }} aria-hidden="true">
+      <span className="reference-hint-label">{targets[hint.target].label}</span>
       <strong>{targets[hint.target].title}</strong><p>{excerpt(draft[targets[hint.target].clause])}</p>
     </div>}
   </div>
