@@ -4,6 +4,12 @@
 
 **Proposed first prototype, 16 December 2026.** Start with Tiptap’s structured editor and Yjs integration, self-host the collaboration channel, and keep the contract model and export pipeline independent. This is a desk evaluation. No candidate has yet passed the Crossclause fixtures. Do not select paid components or commit to a storage format before the trial.
 
+## First local trial
+
+Open the synthetic Services Agreement in an English workspace. Edit the body of a clause and reload the same browser origin to check persistence. The outline identifies clauses by number and title. Focus or hover a reference to see an excerpt and activate it to inspect the full passage, follow a nested definition and return. Verify that opening and closing preserves the source and main reading position. At tablet width the inspector is an overlay.
+
+This trial exercises parts of [DOC-003](requirements/drafting.md#doc-003), [LNK-007](requirements/connections.md#lnk-007), [UX-006](requirements/interface.md#ux-006) and [UX-007](requirements/interface.md#ux-007). The fixture uses fixed clause identifiers and browser storage. A failed save keeps the current edit open and offers retry. Collaboration, shared storage, authorisation, editing the clause hierarchy, pagination and exports remain separate trials. Use the fixture for local testing only.
+
 ## Compare the same risks
 
 | Criterion | Tiptap with Yjs | Lexical with Yjs | Server-ordered editing without a CRDT |
@@ -39,3 +45,9 @@ An example fixture uses clause C4 with field paymentDays and a reference to C3. 
 | Large agreement and simultaneous background work | [OPS-007](requirements/operations.md#ops-007), timings and memory | Lost edits or unexplained target misses |
 
 Record dependency versions, platform, test artefacts, failure severity, remediation and decision owner. A failed trial must lead to a revised adapter or a comparison using identical fixtures before implementation proceeds.
+
+## Local trial results
+
+The synthetic agreement ran with Next.js 16.5.2, React 19.3.1, Tailwind 4.3.5 and Tiptap 3.35.2 on Node.js 26.15.0. Chrome automation exercised nested reference navigation and focus return, the tablet inspector, saving across reload and retry after a simulated storage failure. These checks cover the local fixture only. The linked product requirements retain their existing status.
+
+The macOS dependency scan requested review for the libvips distribution, caniuse-lite, graceful-fs and two Lightning CSS packages. Review their actual licence texts and expected distribution before merging or releasing the prototype. The separate Linux dependency inventory is pending.
