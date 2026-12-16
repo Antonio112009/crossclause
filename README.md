@@ -8,7 +8,7 @@
 
 A self-hosted workspace for people who draft, negotiate and review commercial contracts across multiple companies.
 
-[Product roadmap](ROADMAP.md) · [Workspace walkthrough](docs/workspace.md) · [Requirements](docs/requirements/README.md) · [Sustainability](SUSTAINABILITY.md) · [Contributing](CONTRIBUTING.md)
+[Product roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Versioning](VERSIONING.md) · [Workspace walkthrough](docs/workspace.md) · [Requirements](docs/requirements/README.md) · [Sustainability](SUSTAINABILITY.md) · [Contributing](CONTRIBUTING.md)
 
 > [!IMPORTANT]
 > **Design stage.** You can explore the specification and run the verification tools today. The contract editor, AI services, MCP server and deployment images are planned. There is no application to install yet.

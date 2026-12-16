@@ -1,0 +1,115 @@
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      edge:
+        type: boolean
+        description: Publish a test image from current main instead of running Release Please
+        default: false
+
+concurrency:
+  group: crossclause-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  readiness:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.app.outputs.ready }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: app
+        run: |
+          for file in package.json pnpm-lock.yaml Dockerfile; do
+            if ! test -s "$file"; then
+              echo "Design stage. Waiting for $file before releasing." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: readiness
+    if: needs.readiness.outputs.ready == 'true' && !inputs.edge
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      tag: ${{ steps.please.outputs.tag_name }}
+      created: ${{ steps.please.outputs.release_created }}
+    steps:
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+        id: please
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          target-branch: main
+
+  distribution:
+    needs: [readiness, release]
+    if: >-
+      ${{ !cancelled() && needs.readiness.outputs.ready == 'true' &&
+          (inputs.edge || (needs.release.result == 'success' && needs.release.outputs.created == 'true')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      packages: write
+    env:
+      TAG: ${{ inputs.edge && 'edge' || needs.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.edge && github.sha || format('refs/tags/{0}', needs.release.outputs.tag) }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - name: Validate release snapshot and prepare aliases
+        run: |
+          IMAGE_SHA=$(git rev-parse HEAD)
+          export IMAGE_SHA
+          node scripts/release-history.mjs "$TAG" --image-tags > "$RUNNER_TEMP/aliases"
+          if [[ "$TAG" != edge ]]; then
+            test "v$(cat version.txt)" = "$TAG"
+            node scripts/release-history.mjs "$TAG" > "$RUNNER_TEMP/requirements.json"
+          fi
+      - name: Attach evidence to the exact release
+        if: inputs.edge != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          if ! grep -Fxq requirements.json <<< "$assets"; then
+            gh release upload "$TAG" "$RUNNER_TEMP/requirements.json"
+          fi
+      - name: Publish image and SBOM
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use --driver docker-container
+          args=()
+          while read -r alias; do args+=(-t "$image:$alias"); done < "$RUNNER_TEMP/aliases"
+          docker buildx build --push --sbom=true --provenance=mode=min "${args[@]}" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+            --metadata-file "$RUNNER_TEMP/image.json" .
+          jq -r '."containerimage.digest"' "$RUNNER_TEMP/image.json" >> "$GITHUB_STEP_SUMMARY"
