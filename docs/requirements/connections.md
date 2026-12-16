@@ -7,7 +7,7 @@
 <a id="lnk-001"></a>
 ### LNK-001 · M0 · draft · Trace dependencies
 
-Show incoming and outgoing references, definitions, exceptions, precedence and obligation dependencies in the side panel. Editors add and reject links. Distinguish explicit numbers and defined terms from inferred links.
+Show incoming and outgoing references, definitions, exceptions, precedence and obligation dependencies in the side panel. If a target is removed, show the unresolved reference in the text and inspector until the author resolves it or restores the target. Editors add and reject links. Distinguish explicit numbers and defined terms from inferred links.
 
 **Acceptance.** Navigate from payment to the business day definition and back without losing the cursor. Ask about ambiguous titles. Terminate cycles safely.
 
