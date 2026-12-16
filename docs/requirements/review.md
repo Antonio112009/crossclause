@@ -1,0 +1,172 @@
+[Home](../../README.md) / [Requirements](README.md)
+
+# Checks and review
+
+Analyse a [snapshot](drafting.md#doc-004) with explicitly selected schedules. See [LAW](evidence.md) for legal evidence.
+
+## Example finding
+
+**Payment · possible discrepancy · clarification required.** Clause 4.2 allows 30 calendar days from invoice receipt. Schedule A clause 2 allows 14 from the same event. If both concern one payment the difference is 16 days. Check precedence and schedule scope. Choose one period or state the exception. The evidence comes from the transaction text.
+
+<a id="rev-001"></a>
+### REV-001 · M0 · draft · Run checks
+
+Editors choose snapshot, schedules and checks. Show queue, progress, cancellation and retry of failed parts. Record rule, parameter and executor versions. Distinguish completed, inapplicable with reason, missing data, failed and cancelled checks.
+
+**Acceptance.** Edits during analysis leave inputs fixed. Show partial failure alongside successes. Retries do not duplicate findings.
+
+<a id="rev-002"></a>
+### REV-002 · M0 · draft · Check integrity
+
+Without a model detect broken references, blank fields, repeated numbers and missing sections required by the template. Report coverage by section and schedule.
+
+**Acceptance.** Show a missing price and reference to absent clause 9 separately. Flag an omitted schedule as a coverage gap.
+
+<a id="rev-003"></a>
+### REV-003 · M0 · draft · Triage findings
+
+Show basis, clauses, excerpts, impact, reasoned severity, certainty, question or proposed edit and assignee. Filter by party, type, status and severity. Reviewers confirm, dismiss, accept risk with reasons or refer to a specialist.
+
+**Acceptance.** Open highlighted text from the summary. Closure preserves history. Carry decisions forward only after verifying that grounds and dependencies remain unchanged.
+
+<a id="rev-004"></a>
+### REV-004 · M1 · draft · Compare obligations
+
+Extract party, action, subject, trigger, time limit, unit, currency, conditions and exceptions with supporting text. Compare within the agreement, across schedules and against agreed terms. Check precedence, scope and calendar versus business days.
+
+**Acceptance.** Show both passages from the example. Separate 14 days for deposits and 30 for balances do not constitute a direct conflict. Ask about unclear precedence.
+
+<a id="rev-005"></a>
+### REV-005 · M1 · draft · Assess completeness
+
+Mark topics found, partial, missing, inapplicable or unknown. For services start with scope, acceptance, payment, changes, IP rights, data, confidentiality, liability, termination and disputes. Give reasons, applicability and sample wording for recommendations.
+
+**Acceptance.** Find an assignment in a schedule even without an IP heading. An inaccessible schedule yields uncertainty. Historical statistics include sample size and filters.
+
+<a id="rev-006"></a>
+### REV-006 · M1 · draft · Review independently
+
+Run isolated parallel reviews of one snapshot from author and generic counterparty perspectives. Optionally select individual clients, one run per profile version. Provide only role-authorised facts. Withhold other findings and private author deliberations until completion.
+
+**Acceptance.** For unilateral termination show effects on both parties, objection, response and compromise. Generic clients lack private goals. Profiles never exchange facts. Disclose use of a single model.
+
+<a id="rev-007"></a>
+### REV-007 · M1 · draft · Summarise the agreement
+
+Summarise section readiness, critical questions, disputed interpretations, allocation of obligations, breach scenarios, missing evidence and questions for counsel. Retain reviewer disagreement. Separate gaps, legal risks, commercial concessions and style.
+
+**Acceptance.** A failed reviewer leaves coverage visibly incomplete. Neither consensus nor an empty findings list guarantees legality or predicts court outcomes.
+
+<a id="rev-008"></a>
+### REV-008 · M1 · draft · Edit language
+
+On request suggest natural British English for a selection or entire document. Show clause-level diffs. Check definitions, modality, negatives, parties, references, amounts, deadlines and exceptions. Apply only explicitly accepted edits to the matching version.
+
+**Acceptance.** Changing may to must or 30 to 14 blocks routine style acceptance. Review substantive edits separately and rerun checks. Rejection preserves wording. Make no detector-evasion promises.
+
+<a id="rev-009"></a>
+### REV-009 · M1 · draft · Compare company policy and deal terms
+
+Owners define preferred terms, acceptable alternatives and deviations requiring approval by transaction and role. Editors independently select template, policy and agreed-term versions. Compare clauses against each basis and flag omissions and deviations. Refer conflicting sources to a [reviewer](#rev-003) without replacing text automatically.
+
+**Acceptance.** A 30-day draft matches a 30-day template and a 45-day policy maximum but conflicts with a 14-day agreement. Updating policy leaves the report unchanged.
+
+<a id="rev-010"></a>
+### REV-010 · M0 · draft · Ask proactive drafting questions
+
+On creation, section completion, related edits and before approval, evaluate template prompts against role, fields and structured references. Normally show the highest-priority unresolved question in the side panel with rationale, consequence and a link. List the rest. Silent runs on request, Essential surfaces material issues, Balanced adds suggestions, Thorough covers all topics and Deep Review explicitly explores exceptions and related documents. Include omitted topics such as post-delivery support. Muting never disables approval checks.
+
+Offer a guided interview for a section or document covering ordinary performance, exceptions, missed deadlines, evidence and consequences for each party. Adapt the next question, show remaining topics and allow return to brief mode. Never interrupt typing or steal focus. Allow collapse until the next check.
+
+**Acceptance.** Where payment follows acceptance ask how long the client has to inspect, explaining the effect on payment. If a linked schedule field answers it, show that source. In detailed mode ask what starts the period and how to prove it when unknown. Preserve answers across modes. Remove the dependency question after changing to full prepayment.
+
+<a id="rev-011"></a>
+### REV-011 · M0 · draft · Turn answers into decisions
+
+“I don’t know yet” leaves an open question with options to [assign a task](drafting.md#doc-013) or defer until before signing. Authors answer, link a clause, defer or mark inapplicable with reasons. Record author, version and dependencies within the project. Allow follow-ups. Separate decisions still absent from the draft. Require editor preview and confirmation for insertion. List unresolved and deferred items before approval.
+
+**Acceptance.** After “five business days”, ask about silence after expiry. Avoid repeating answered questions unless relevant inputs change. Explain why a changed trigger requires reconsideration. Declining insertion preserves answer and original. Deferred items stay listed without repeated pop-ups.
+
+<a id="rev-012"></a>
+### REV-012 · M1 · draft · Attack My Contract
+
+Editors select a clause or package, protected party and generic or specific opponent under [independent review rules](#rev-006). Choose whose position to test, who challenges it (including our side), the objective, context and rationale. Explain profiles before launch.
+
+Profile | Focus
+--- | ---
+Difficult client | Extra demands and scope boundaries
+Non-paying client | Delay or challenge payment
+Aggressive negotiator | Concessions and weak positions
+Opposing counsel | Competing readings and evidence
+Compliance reviewer | Applicability of verified rules
+Neutral reviewer | Reciprocity and balance
+Future dispute | Long-term effects
+
+Allow extra profiles independently of plugin format. Model adverse events including acceptance delays, scope disputes, unilateral price changes, termination before payment and inability to prove notice. Include linked definitions, exceptions and schedule precedence even for one clause.
+
+Record event, opponent objective, sequence, strongest cited argument, author response, missing evidence and consequences for both sides. Separate assumptions from facts. Show the decisive question, minimum edit and compromise with cost to the author. Create a [finding](#rev-003). Cite existing protection or disclose insufficient evidence.
+
+**Acceptance.** Switch side and profile on one clause and verify distinct arguments, goals and perspectives. For written acceptance before payment, model silence and possible payment-date uncertainty. Check alternative acceptance in schedules. Never claim inevitable delay or attribute intent to a real client.
+
+<a id="rev-013"></a>
+### REV-013 · M1 · draft · Clarify contextual risks and replay scenarios
+
+Extend [template prompts](#rev-010) to free text, schedules and permitted deal facts. Search all accessible material first. Link clear answers, show conflicting passages and ask what parties intended, or request missing material. Merge prompts about one decision. Respect [processing limits](operations.md#ops-008).
+
+After edits apply [rerun settings](scenarios.md#sim-006) to offer or execute the same scenario on a new snapshot with identical assumptions. Compare resolved, remaining, newly introduced and unverified risks.
+
+**Acceptance.** Cite a deadline found only in schedule prose without asking again. Adding a deadline without consequences for silence leaves risk open. Model failure preserves template questions and marks contextual checks skipped.
+
+<a id="rev-014"></a>
+### REV-014 · M1 · draft · Ask What If
+
+Editors ask in everyday language from a document, selection or [prompt](#rev-010). One sentence suffices without naming a case, choosing an opponent, completing a form or saving a scenario. Identify revision and schedules. A selection narrows focus without excluding linked terms.
+
+Lead with what happens next, who acts and when under the text. Expand cited passages, exceptions and gaps. Separate hypothetical conditions from confirmed facts. Show alternatives and ask the single most consequential clarification when needed. Never invent deadlines. Apply [citation rules](evidence.md#law-005) to legal conclusions.
+
+**Acceptance.** For mid-project cancellation distinguish notice from payment for completed work. If only notice is covered, flag the gap. If rates are inaccessible, disclose that calculation is unverified. Leave the agreement and library unchanged.
+
+<a id="rev-015"></a>
+### REV-015 · M1 · draft · Change one assumption in conversation
+
+Interpret short follow-ups in context. Offer specific variations behind “What about the opposite?” and “What else changes the answer?”. Preserve the original for comparison. Identify changed assumptions, unchanged consequences and decisive clauses. Reset for a new topic or send a variant to an [attack](#rev-012).
+
+**Acceptance.** “What if stage one was already paid?” retains parties and cancellation timing. Never infer refundability without terms. On revision change mark the answer stale and offer [comparison](#rev-013). Hypothetical payments never update the profile or follow into unrelated topics.
+
+<a id="rev-016"></a>
+### REV-016 · M1 · draft · Map scenario coverage
+
+Editors optionally save a question and selected assumptions from chat or an attack to the project. Preview data and edit the suggested title. Show subquestions, clauses and reasons with statuses Covered, Partial, Not found, Conflict or Insufficient information. Navigate both ways. Identify affected interests. Coverage alone establishes neither favourable terms nor complete protection.
+
+**Acceptance.** Where clause 8 covers cancellation notice and payment covers only completed stages, explain partial coverage of unfinished work. Mark affected results stale after editing clause 8 and offer batch rechecks. Preserve previous results. Enforce [source access](workspace.md#org-004) and avoid overall protection percentages based on selected examples.
+
+<a id="rev-017"></a>
+### REV-017 · M1 · draft · Check alignment with earlier agreements
+
+On creation or import suggest related client agreements, schedules and earlier arrangements within scope. Confirm selection, versions, applicability, precedence and purpose. Distinguish historical examples from active obligations. Separate internal conflicts, differences between documents, [policy](#rev-009) deviations and [legal grounds](evidence.md#law-005). Show excerpts together, reasons, impact, unknowns and a route to [correction](assistant.md#ast-004).
+
+**Acceptance.** For 30 days in a master agreement and 14 in a work order, identify explicit exceptions or ask about unknown precedence. A 60-day term in an unrelated deal is no breach. Source updates invalidate comparisons.
+
+<a id="rev-018"></a>
+### REV-018 · M1 · draft · Assess balance and compare alternatives
+
+Select our side on new or imported documents. Explain beneficiary, burdens and risks by clause and topic. Classify as favouring us, favouring the counterparty, balanced, mixed or uncertain. Warn about excessive asymmetry, negotiation risks and objections even when we benefit. Discuss possible court challenges conditionally with [verifiable authority](evidence.md#law-005). Weigh exceptions and reciprocal concessions. On request compare alternatives favouring either side, balanced wording and a negotiation compromise with consequences and diffs.
+
+**Acceptance.** Switching sides changes perspective. Flag possible objections to favourable unilateral termination without predicting judgment. Neutral clauses cannot mask a material risk. Balance never substitutes for legal review. Selecting an alternative alone leaves the draft unchanged.
+
+<a id="rev-019"></a>
+### REV-019 · M1 · draft · Inspect a revision in Contract Overview
+
+Provide a dedicated page accessible from the document and project. Show the selected revision, included schedules, governing law, our role and last analysis time. Use [review results](#rev-007) and local document data to populate the page. Opening the page does not trigger a paid run.
+
+| Area | Measures and destinations |
+| --- | --- |
+| Structure | Clause and definition counts, [topic completeness](#rev-005), unchecked sections and missing schedules |
+| Obligations | Duties by party, financial amounts, currency, due dates or triggers and contingent payments |
+| Attention | Contradictions, open questions, material risks and unresolved decisions |
+| Perspectives | [Balance of interests](#rev-018) and [scenario coverage](#rev-016) with explanations |
+| Review history | Latest run, coverage, status and [permitted cost breakdown](models.md#mdl-004) |
+
+Each indicator opens its filtered supporting list and relevant passages, or the check record for operational measures. Identify missing clauses by the topic or rule that expected them. Keep unavailable, unchecked, stale and zero results distinct. Do not combine different currencies or treat contingent liabilities as payments due.
+
+**Acceptance.** Open an unreviewed revision and see structure counts without a false zero-risk result. After review, select an obligation, jump to its exact clause and return with the same filters. Editing a dependency marks affected results stale. Previously authorised costs or restricted findings must disappear after revocation. A failed check remains visible as a coverage gap.

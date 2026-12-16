@@ -1,0 +1,124 @@
+[Home](../../README.md) / [Requirements](README.md)
+
+# Contracts and revisions
+
+Clauses have stable IDs and position-dependent numbers. A snapshot fixes the text, structure, parameters and schedule versions.
+
+<a id="doc-001"></a>
+### DOC-001 · M0 · draft · Start a draft
+
+The primary journey starts inside the application without a file. Offer a blank document, a versioned [template](templates.md#tpl-001), a [duplicate](#doc-011), [import](#doc-007) or an [AI interview](assistant.md#ast-002) within a project. Record parties, our role, transaction type, language, governing law and separately the forum or dispute process. Show missing amounts, currency, dates and agreed terms in a preparation checklist.
+
+**Acceptance.** Save without a forum or price. Template substitutions leave the original intact. Never infer governing law from location without confirmation.
+
+<a id="doc-002"></a>
+### DOC-002 · M0 · draft · Edit structure
+
+Add, move, nest, split and merge sections and clauses. Support definitions, lists, tables and schedules. Renumber structured references automatically. Preserve lineage through splits and merges and ask users to resolve ambiguous targets.
+
+**Acceptance.** Inserting before clause 4 moves its reference to 5 with the same ID. Deletion flags the broken reference. Undo restores it.
+
+<a id="doc-003"></a>
+### DOC-003 · M0 · draft · Save without losing work
+
+Show autosave state and last confirmed save time. Check the base revision on write. On disconnection retain unsynchronised text in the open tab, warn before leaving and allow retry and manual comparison.
+
+**Acceptance.** During [live co-editing](collaboration.md#col-003), merge independent changes. For incompatible edits show both versions and prevent silent overwrites. Retrying with the same key creates no duplicate.
+
+<a id="doc-004"></a>
+### DOC-004 · M0 · draft · Compare and restore snapshots
+
+Editors name immutable snapshots. Capture a revision before review, submission for approval and export. Distinguish additions, deletions, moves, text changes and parameter changes. Restoration creates a revision.
+
+**Acceptance.** Identify moves without edits separately. Restoring the first of three versions preserves the others and their attribution.
+
+<a id="doc-005"></a>
+### DOC-005 · M0 · draft · Approve a revision
+
+Editors submit snapshots. A reviewer or owner comments on ranges, returns for revision or approves with reasons for exceptions. Unresolved critical findings block approval. Disclose overlapping roles.
+
+**Acceptance.** Editing an approved version creates a draft. Keep approval and discussion on the original snapshot. List orphaned comments separately.
+
+<a id="doc-006"></a>
+### DOC-006 · M0 · draft · Export a contract and report
+
+Editors select a snapshot, open [preview](#doc-009) and choose editable DOCX or print-ready PDF with reproducible fonts and numbering. Offer a separate Markdown report with revision ID, scope, evidence, decisions and gaps. Mark drafts clearly.
+
+**Acceptance.** Match text, numbering, links and footnotes across formats. Exclude internal notes, answers, What If conversations, saved situations, dispute scenarios, profiles and history even from metadata. Test DOCX in Word or LibreOffice and PDF against paginated preview. Preserve long table rows and searchable PDF text. Never deliver partial files after failure.
+
+<a id="doc-007"></a>
+### DOC-007 · M1 · draft · Import an existing agreement
+
+Accept DOCX and text-layer PDF. Compare the original with parsed structure before saving. Warn about loss, tracked changes and ambiguous tables. Let editors correct boundaries and confirm.
+
+**Acceptance.** Explain image-only scans, protected files and unsupported revisions. Unrecognised pages never count as reviewed.
+
+<a id="doc-008"></a>
+### DOC-008 · M2 · draft · Recognise scanned contracts
+
+Offer optical character recognition with page-by-page confirmation.
+
+**Acceptance.** Require confirmation for low-confidence amounts. Flag unchecked pages in the import list.
+
+<a id="doc-009"></a>
+### DOC-009 · M0 · draft · Preview layout while drafting
+
+Open paginated client preview from any clause without exporting. Show selected [presentation](templates.md#tpl-002), page breaks, headers, footers, numbering, tables and footnotes. Refresh after edits or mark stale. Warn when font availability or format may alter pagination in Word.
+
+**Acceptance.** Insert a paragraph before a table and check flow and footnote placement. Return to the editing position. Exclude internal findings and tooltips. A failed refresh never presents old layout as current.
+
+<a id="doc-010"></a>
+### DOC-010 · M0 · draft · Explain terms and abbreviations
+
+Link selected words or abbreviations to definitions or add footnotes. Use the chosen source for [in-app reading](connections.md#lnk-007). Ask which expansion applies if ambiguous. Preserve the author’s chosen explanation in print. Update numbering and anchors when paragraphs move.
+
+**Acceptance.** Link SLA to clause 1 and footnote another word. DOCX links the first without a duplicate footnote and numbers the second with its text. Internal comments remain private. Removing the definition flags a broken link.
+
+<a id="doc-011"></a>
+### DOC-011 · M0 · draft · Duplicate a contract
+
+Create an independent draft from a snapshot. Offer to replace parties, dates, amounts and schedules. Remap internal references to new IDs. Exclude approvals, discussions and reviews. Apply [transfer rules](connections.md#lnk-008) across organisations.
+
+**Acceptance.** Editing a copy leaves the original intact. Flag omitted schedules and list unconfirmed substitutions before export.
+
+<a id="doc-012"></a>
+### DOC-012 · M0 · draft · Switch document views
+
+In Write, edit the rendered content directly (WYSIWYG). Reflect styles, lists, tables and variables immediately in place or in a synchronised preview on the right. Update the outline on heading changes. Offer continuous, paginated and structured clause views. [Read](operations.md#ops-006) and [Print Preview](#doc-009) show the same revision. Preserve position and selection.
+
+**Acceptance.** Heading styles update without refresh. Move a clause in structure view and open both text views. Links retain their target. Switching views creates no edit.
+
+<a id="doc-013"></a>
+### DOC-013 · M0 · draft · Flag text for colleagues
+
+Editors and reviewers select a range or clause and add an internal note or flag it as unresolved, investigate, check with client, discuss with partner or seek legal review. Show yellow highlighting with a text label, discussion, assignee and status in the project question list. Authorised colleagues can jump to the text, close and reopen items.
+
+**Acceptance.** Test shared notes, moved clauses and orphaned flags after deletion. Exclude highlighting, names and notes from client exports.
+
+<a id="doc-014"></a>
+### DOC-014 · M0 · draft · Trace authorship and label versions
+
+Group consecutive edits by author, clause and session into meaningful changes. Record author, time, origin (editor, AI, MCP or import), initiator and diff. Separate authors and manual checkpoints. Allow manual versions, audited label changes and insertion of a chosen version label via a [template field](templates.md#tpl-004).
+
+**Acceptance.** Two people and an agent edit one clause. Show three attributable changes without logging keystrokes. Moving a label cannot replace a previously exported snapshot. Restoration creates a new version.
+
+<a id="doc-015"></a>
+### DOC-015 · M0 · draft · Record external signing
+
+An editor can mark a snapshot as signed with a date and explanation without uploading the signed original. Attribute the user declaration and audit corrections. Distinguish internal approval from external signing.
+
+**Acceptance.** Mark V2 while V3 exists. V3 stays a draft. The marker neither authenticates the signature nor copies the original. Duplication drops the marker.
+
+<a id="doc-016"></a>
+### DOC-016 · M1 · draft · Consolidate amendments as at a date
+
+Link multiple amendments to the original snapshot. Record execution and effective dates, status, precedence and confirmed replacements, insertions and repeals. Show the original, individual amendments, comparison and a consolidated view with sources for every change. Model drafts separately. Label consolidated text for reference only.
+
+**Acceptance.** With three differently dated amendments, check original, intermediate and current views. Surface unknown dates and conflicting precedence without silently choosing. Renumbering retains lineage.
+
+<a id="doc-017"></a>
+### DOC-017 · M0 · draft · Undo an individual change safely
+
+Track every accepted content, formatting and structural change within [attributed history](#doc-014). Group typing into meaningful edits. Local undo and redo target the current author’s actions. Authorised editors can separately select a historical change, preview its inverse against the current draft and confirm a new, attributed revision linked to the original. Preserve intervening contributions. Where later edits depend on the target, show the conflict and require manual reconciliation.
+
+**Acceptance.** A changes a deadline and B edits a separate sentence. Undoing A’s deadline preserves B’s work and both original entries. If B subsequently changed that same deadline, show the conflicting versions before any reversal. Recheck affected references and findings. An approved snapshot remains immutable.

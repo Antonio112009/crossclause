@@ -1,0 +1,39 @@
+[Home](../README.md) / [Requirements](requirements/README.md)
+
+# Product scope and delivery plan
+
+The **primary user** manages several companies and drafts on behalf of different parties. They need to explain why wording was chosen, which risks remain and what was checked on the decision date. A second user reviews the text without silently rewriting it.
+
+## Product boundaries
+
+Crossclause is an internal workspace for templates, drafting, negotiation and revision analysis. The project is intended for public release. Installation data stays private. Users choose whether to share feedback.
+
+The current scope excludes a client portal, automatic sending, electronic signing, a dedicated signed-original archive, an obligations calendar and invoicing. Support [external signing records and amendments](requirements/drafting.md#doc-015). Users may import working copies under normal retention rules. Before import, disclose which files will be retained and recommend storing originals externally.
+
+## Pilot hypothesis
+
+Check whether showing dependencies, evidence and both parties’ arguments together helps authors edit faster and more accurately. Compare time to resolve a conflict and missed dependencies against manual review on comparable tasks.
+
+## Delivery sequence
+
+The [index](requirements/README.md) links to the milestone assigned to each requirement. The sequence below describes dependencies.
+
+1. **M0 · First complete journey.** Isolation controls, organisation and client profiles, editor, live collaboration, internal notifications, starter templates, visual branding, snapshots, manual links, search, deterministic checks, template questions, audit, DOCX and PDF export and restoration on a clean server. Demonstrate [scenario A](acceptance.md#a) without a model first.
+2. **M1 · Reviewed pilot.** Versioned sources and validated rules, import, cross-organisation work, [drafting assistant](requirements/assistant.md), term comparisons, contextual questions, [What If](requirements/review.md#rev-014), disputes, independent perspectives, negotiation, amendments, language editing, models, costs and MCP. Include natural-language commands and AI action history. Complete [scenarios B–S](acceptance.md#b) and specialist assessment before using real contracts in the pilot.
+3. **M2 · Extensions.** Add legal packs, scan recognition, semantic search and plugins one module at a time after measuring pilot quality.
+
+## Working assumptions
+
+- Start with B2B services, including master agreements and statements of work. British English is the default for contracts and the interface. Requirements use British English throughout. Russian is supported in the interface and discussions.
+- A single multi-user server suffices initially. One person may own several organisations. A counterparty need not have an organisation.
+- Pilot legal coverage is England and Wales. Refer consumer, employment and cross-border issues to specialists. See [LAW-001](requirements/evidence.md#law-001) for future jurisdictions.
+- Before the pilot choose the legal pack owner, permitted providers, retention periods and an anonymised benchmark. Until then use synthetic data and local processing. A licence decision remains open. Record it before distributing a licensed release.
+
+## Principal risks
+
+Prioritise accidental cross-company disclosure, confident conclusions from outdated law and silent changes of meaning. Test isolation before search, validate authorities before legal conclusions and compare revisions before applying suggestions.
+
+## Open editor questions
+
+- Must [template import](requirements/templates.md#tpl-003) reproduce Word layout exactly? The proposal imports supported styles with visible differences.
+- Should [abbreviations](requirements/drafting.md#doc-010) expand automatically on first use? The current proposal leaves the explanation method to the author.

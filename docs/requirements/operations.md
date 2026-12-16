@@ -1,0 +1,68 @@
+[Home](../../README.md) / [Requirements](README.md)
+
+# Operations and quality
+
+Pilot targets are provisional pending initial load tests. See the [operator guide](../guides/hosting.md).
+
+<a id="ops-001"></a>
+### OPS-001 · M0 · draft · Self-host the service
+
+Ship Docker Compose, versioned images, sample configuration without secrets, migrations, readiness checks and first-owner setup without public registration. Separate migration and application accounts.
+
+**Acceptance.** On a clean server without SaaS create a contract, restart and reopen the same version. Missing required secrets block service and identify the missing setting by name.
+
+<a id="ops-002"></a>
+### OPS-002 · M0 · draft · Protect data
+
+Encrypt connections, storage and backups. Provide owner MFA, session expiry and revocation. Prohibit public file access, limit login attempts and verify the origin of modifying requests.
+
+**Acceptance.** Revoked sessions cannot open files. Reject external writes without valid verification. Diagnostics contain no contract text.
+
+<a id="ops-003"></a>
+### OPS-003 · M0 · draft · Keep an audit trail
+
+For access, permission changes, imports, exports, decisions, agent calls and transfers, record actor, UTC time, organisation, operation, result, resource and revision IDs and requestId. Give owners read-only access within their organisation.
+
+**Acceptance.** Trace an export to its initiator and revision without content, keys or full prompts. The ordinary application role cannot rewrite history.
+
+<a id="ops-004"></a>
+### OPS-004 · M0 · draft · Restore an installation
+
+Automate daily consistent backups of database, files and configuration. Store keys independently. Pilot targets are at most 24 hours of data loss and four hours to recover. Take a separate pre-upgrade backup.
+
+**Acceptance.** Restore revisions, permissions, attachments and audit trail in isolation. Verify hashes, elapsed time and denial to an unrelated user. Notify operators on backup failure.
+
+<a id="ops-005"></a>
+### OPS-005 · M0 · draft · Manage retention
+
+Owners set retention by data type and explicitly confirm deletion after reviewing dependencies. Legal holds block purging. Clear indices, caches, derived data and files on deletion. Account for backup expiry.
+
+**Acceptance.** Archiving is reversible. Purged content disappears from search. Replay deletion records before reopening a restored installation. Show when the last affected backup expires.
+
+<a id="ops-006"></a>
+### OPS-006 · M0 · draft · Support comfortable reading
+
+Prioritise desktop, then tablet. Phones focus on reading and references. Full mobile editing is deferred. See [themes](interface.md#ux-001). Wide screens show the outline on the left, a white page with limited line length centrally and findings or a [linked clause](connections.md#lnk-007) on the right. Read hides panels and editing controls while retaining links. Restore panels and position on return. Preserve position on narrow screens. Support keyboard navigation, visible focus, screen reader labels, 200% zoom and non-colour status cues.
+
+**Acceptance.** At 768 and 1440 px toggle Read halfway through a long contract, inspect a finding, compare passages and return to the selection without mouse or lost text. At 360 px read a clause and return from a link.
+
+<a id="ops-007"></a>
+### OPS-007 · M0 · draft · Measure performance
+
+After warm-up on 4 vCPUs, 8 GB RAM, SSD, 100,000 clauses and ten concurrent users, target server p95 of one second for search, 500 ms for clause saves and two seconds for queueing a check.
+
+**Acceptance.** Publish workload and 15-minute results. Check latency, errors and lost writes during background review.
+
+<a id="ops-008"></a>
+### OPS-008 · M1 · draft · Control external processing
+
+Block external contract transfers by default. Owners approve providers, purposes, projects, fields, retention and spending limits. Show destination and volume before sending. Offer local inference separately. Include external MCP clients.
+
+**Acceptance.** Observe no outbound contract data without permission. Local failures never silently fall back to cloud. Explain stops at limits.
+
+<a id="ops-009"></a>
+### OPS-009 · M1 · draft · Handle untrusted data
+
+Validate file types and sizes before and after unpacking, isolate parsers and block active content. Restrict URL destinations including redirects. Treat source text and tool output as data.
+
+**Acceptance.** Embedded instructions cannot trigger a tool. Block disallowed redirects and automatic loading of external DOCX links.

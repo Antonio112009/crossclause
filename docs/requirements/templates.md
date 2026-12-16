@@ -1,0 +1,72 @@
+[Home](../../README.md) / [Requirements](README.md)
+
+# Templates and presentation
+
+<a id="tpl-001"></a>
+### TPL-001 · M0 · draft · Create and choose a contract template
+
+Editors start from scratch or save selected clauses and structure. Set a name, description, transaction type, party role, required sections and fields. Show examples, purpose and a structural preview. The [starter library](#tpl-007) supplies initial choices. Owners select projects for each published version.
+
+**Acceptance.** Replace client details and prices with fields and preview before publication. Exclude profiles, attachments, discussions and history. Verify a new contract contains no previous client data. Template updates leave existing documents unchanged.
+
+<a id="tpl-002"></a>
+### TPL-002 · M0 · draft · Separate presentation from content
+
+Owners configure multiple letterheads with logos, page size, margins, fonts, heading, list and footnote styles, headers and footers. Editors compare [previews](drafting.md#doc-009) and select a letterhead. Pin its version in snapshots.
+
+**Acceptance.** Switch between plain and branded layouts without changing text, parties, clause IDs or link targets. Preserve old snapshots. Exclude other organisations’ letterheads.
+
+<a id="tpl-003"></a>
+### TPL-003 · M1 · draft · Import a Word template
+
+During [DOCX import](drafting.md#doc-007), let editors retain structure, supported styles or both. Compare against the original and list substitutions and unsupported features before confirmation. Publish separately.
+
+**Acceptance.** Test a header, multilevel numbering and a missing font. Show substitution before saving. Style-only imports exclude source text. Cancellation leaves the catalogue unchanged.
+
+<a id="tpl-004"></a>
+### TPL-004 · M0 · draft · Insert contract variables
+
+Use typed company, client, transaction and clause fields. Show value sources and every use. Preview downstream effects, then update the draft in one undoable step. Confirm refreshes from newer profiles.
+
+**Acceptance.** A price change updates linked occurrences, preserves manually entered figures and leaves snapshots untouched. Flag missing values.
+
+<a id="tpl-005"></a>
+### TPL-005 · M1 · draft · Calculate amounts and validate instalments
+
+Offer optional formulae using permitted operations on typed values. Account for currency, rounding and remainders. Show calculations and explain discrepancies. Detect cycles and incompatible units.
+
+**Acceptance.** For £20,000 split 30/40/30, show £6,000, £8,000 and £6,000, with a 150% cap of £30,000. Warn on 95% totals. Division by zero invalidates the displayed result.
+
+<a id="tpl-006"></a>
+### TPL-006 · M1 · draft · Adapt sections to answers
+
+Authors link sections and prompts to fields and interview answers. Suggest a schedule for data processing, terms for subcontracting, renewal terms for subscriptions and a transfer date question for IP rights. Leave unknowns open. Explain the trigger and preview changes to existing text.
+
+**Acceptance.** Repeating answers cannot duplicate sections. When a condition ceases to apply after manual editing, offer retention or removal, show affected links and preserve history.
+
+<a id="tpl-007"></a>
+### TPL-007 · M0 · draft · Browse the bundled starter library
+
+Ship versioned starter templates for the following documents. Each entry identifies purpose, intended parties, applicable jurisdiction, revision, review status, assumptions, required inputs and interview questions. Use [template creation](#tpl-001) for custom versions. Make unanswered questions usable without a model and connect them to the [AI interview](assistant.md#ast-002) when available. Clearly identify unreviewed content.
+
+- Non-Disclosure Agreement (NDA)
+- Master Services Agreement (MSA)
+- Statement of Work (SOW)
+- Software Development Agreement
+- Consultancy Agreement
+- Maintenance and Support Agreement
+- Data Processing Agreement
+- Intellectual Property Assignment
+- SaaS Agreement
+- Licence Agreement
+- Contract Amendment
+- Termination Agreement
+
+**Acceptance.** A fresh installation lists all twelve starters. Preview questions and jurisdiction before creating a draft. Flag mismatches with the selected law. Editing a local copy or updating the library cannot alter an existing contract or imply legal approval.
+
+<a id="tpl-008"></a>
+### TPL-008 · M0 · draft · Design document branding visually
+
+Extend [versioned letterheads](#tpl-002) with a visual designer. Expose all page and typography controls alongside live sample pages. Configure hierarchical clause numbering, first and subsequent page headers and footers, logo placement, Draft and Confidential watermarks, cover page, generated contents, signature blocks and dynamic page counts such as Page 1 of 12. Allow preview, undo, reset and save as a new version. Signature blocks are printable layout elements only.
+
+**Acceptance.** Create a branded multi-page layout. Insert a section and check numbering, cross-references, contents and total pages after repagination. Verify the cover, logos, watermark choices and signature blocks in preview, DOCX and PDF. Flag clipping and font substitutions before export. A draft remains visibly identified under [DOC-006](drafting.md#doc-006).

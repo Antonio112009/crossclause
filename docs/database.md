@@ -1,0 +1,81 @@
+[System architecture](architecture.md) / [Requirements](requirements/README.md) / [Delivery](roadmap.md)
+
+# PostgreSQL database design
+
+Proposed relational model for the first migrations. Names here describe logical storage. No migrations have been applied. Use UUID identifiers, UTC timestamps for events, dates for contractual effective periods, decimal amounts with explicit currency and integer token counters. Maintain versioned validation schemas for structured JSON. Database constraints protect identities and ownership even if application validation fails.
+
+## Ownership and key paths
+
+For organisation tables include organisation_id in every primary or unique key used by a foreign key. For project-owned rows carry project_id through the same chain. The following table abbreviates those common columns. Uniqueness is scoped to the owner unless explicitly global.
+
+| Tables | Key fields and relationships | Integrity rule or index |
+| --- | --- | --- |
+| account, session, membership, invitation | account_id, organisation_id, role, revoked_at, expires_at | Global account ID, unique membership pair, hashed single-use invitation token |
+| organisation, exchange_grant, company_profile_version | isolation, policy_version, actor, direction, action, version | Explicit source and destination, revalidate both policies. Unique profile version |
+| project, project_grant, folder, document_tag, favourite, pin | project_id, account_id, parent_folder_id, document_id | Recursive cycle check under a project lock. Index folder and modified time. Personal favourites, shared pins |
+| party, party_version, project_party | party_id, version, permitted attributes | Many-to-many links inside one organisation. No global unique client name |
+| document, draft_head, change_event, checkpoint | document_id, head_seq, base_seq, actor_id, operation_id, origin, payload | Unique document sequence and operation ID. Index events after checkpoint. Presence is ephemeral |
+| revision, clause, clause_version, clause_lineage | revision_id, document_id, clause_id, parent_id, position, content_hash | Unique revision number per document. Unique clause per revision. Composite parent FK within revision. Ordered siblings |
+| schedule_link, reference_edge, discussion, comment | source and target revision and clause keys, range anchor, quoted text digest | Explicit same-scope FKs. Index each edge direction. Orphan unresolved anchors rather than reattaching by number |
+| template_version, style_version, field_definition, field_value | version, type, expression, origin, display format | Immutable version pins, dependency cycle validation and typed decimal arithmetic |
+| snapshot_manifest, file_object, export_job | revision_id, style_version, immutable dependency manifest, object key, checksum | Private storage with unique opaque keys. Downloads recheck grants. No public object address |
+| source_version, rule_version, rule_source, pack_member | jurisdiction, effective period, source locator, checksum, release status | Unique source version, reverse index on source for legal alerts |
+| review_run, check_run, finding, finding_source, decision | revision_id, manifest_hash, check_id, rule_version, actor_id | Unique run step, index open findings by revision and priority. Decisions append only |
+| scenario_version, scenario_dependency, simulation_round | run_id, role, input_version, referenced clause or field, round | Reverse dependency index. Unique run, side and round. Restrict each role’s context |
+| conversation, message, context_source, preference, agent_action | scope, owner_id, revision, initiator, resulting change | Link each derived artefact to restricted inputs. Check all grants on retrieval |
+| model_binding, budget_period, reservation, usage_event | provider, requested and resolved model, tariff version, currency, call_id | Unique provider call per connection. Lock budget period before reserving |
+| negotiation_round, incoming_change, amendment_effect | sent_revision, received_file, target_clause, effective_from, precedence | Compare with sent snapshot. Index effects by document and date. Preserve conflicting evidence |
+| connection, tool_grant, job, outbox, notification, audit_event | actor, scope, request_id, lease_until, action, recipient, delivered_at | Index ready jobs by available time. Deduplicate deliveries by recipient and event. Restrict audit mutations |
+
+## Physical slice for a revision
+
+The following illustrative SQL shows the required key shape. The project and document parent tables must exist first. Application migrations must also install policies, grants, deferred tree validation and retention handling.
+
+```sql
+CREATE TABLE revision (
+  organisation_id uuid NOT NULL,
+  project_id uuid NOT NULL,
+  document_id uuid NOT NULL,
+  revision_id uuid NOT NULL,
+  revision_no bigint NOT NULL CHECK (revision_no > 0),
+  head_seq bigint NOT NULL CHECK (head_seq >= 0),
+  manifest jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (organisation_id, project_id, document_id, revision_id),
+  UNIQUE (organisation_id, project_id, document_id, revision_no),
+  FOREIGN KEY (organisation_id, project_id, document_id)
+    REFERENCES document (organisation_id, project_id, document_id)
+);
+CREATE TABLE clause_version (
+  organisation_id uuid NOT NULL,
+  project_id uuid NOT NULL,
+  document_id uuid NOT NULL,
+  revision_id uuid NOT NULL,
+  clause_id uuid NOT NULL,
+  parent_id uuid,
+  position integer NOT NULL CHECK (position >= 0),
+  body jsonb NOT NULL,
+  search_text tsvector NOT NULL,
+  PRIMARY KEY (organisation_id, project_id, document_id, revision_id, clause_id),
+  FOREIGN KEY (organisation_id, project_id, document_id, revision_id)
+    REFERENCES revision,
+  FOREIGN KEY (organisation_id, project_id, document_id, revision_id, parent_id)
+    REFERENCES clause_version DEFERRABLE INITIALLY DEFERRED,
+  UNIQUE NULLS NOT DISTINCT
+    (organisation_id, project_id, document_id, revision_id, parent_id, position),
+  CHECK (parent_id IS DISTINCT FROM clause_id)
+);
+CREATE INDEX clause_search ON clause_version USING gin (search_text);
+```
+
+## Transaction boundaries
+
+- **Write.** Resolve the authenticated actor and set transaction-local context. Lock the draft head. Return the original result for an identical operation ID and payload digest. Reject changed payloads under the same ID. Validate the base sequence, transform safe concurrent changes, append events, update the head and enqueue outbox rows in one commit.
+- **Freeze.** Lock the head long enough to pin the sequence and all input versions. Materialise the immutable revision and references consistently. Publish only after validation. If materialisation runs asynchronously, mark the revision pending until the full manifest is ready. Review, approval and export refuse pending or conflicted input.
+- **Search.** Resolve project grants before ranking, snippets, counts or suggestion generation. Index current revisions separately from archival versions. Scope cache keys by organisation, project, effective permissions and policy version. Evaluate each authorised organisation separately.
+- **Transfers.** Exchange grants permit a controlled service to read an authorised source and create an independent target after field preview. Do not create a foreign key that grants target users access to protected source rows. Maintain restricted provenance and local target identifiers.
+- **Spend.** Reserve funds under a row lock before dispatch. Settle reported usage idempotently and retain uncertain charges for reconciliation. Never repeat an ambiguous provider call solely because a lease expired.
+
+## Migration and recovery tests
+
+Apply schema, constraints and deny-by-default policies together. Test missing context, reader writes, a cross-organisation FK, revoked access, pooled connection reuse, concurrent duplicate writes, out-of-order replay and simultaneous reservations. Migrate by adding compatible structures, backfilling in batches and reconciling counts and hashes before switching reads. Defer destructive removal until a tested restore and rollback window exist. Rebuild search projections and replay the deletion register before reopening restored data. Record results under [OPS-004](requirements/operations.md#ops-004).

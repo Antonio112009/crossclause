@@ -1,0 +1,103 @@
+[Home](../../README.md) / [Requirements](README.md)
+
+# Interface and personalisation
+
+See [OPS-006](operations.md#ops-006) for devices and accessibility and [DOC-012](drafting.md#doc-012) for document views.
+
+<a id="ux-001"></a>
+### UX-001 · M0 · draft · Choose interface language and appearance
+
+Default to British English and support Russian. Store user language separately from contract language and governing law. Offer light and dark themes. Print preview uses actual document colours, including background, logo and styling.
+
+**Acceptance.** Switching to Russian and dark mode preserves the English original, jurisdiction, print colours, DOCX, PDF and reading position.
+
+<a id="ux-002"></a>
+### UX-002 · M1 · draft · Discuss and translate independently of document language
+
+Let users choose a conversation language or write naturally. Allow Russian explanations alongside proposed clauses in the contract language. On request translate a selection, section or document beside the original, with synchronised scrolling and clause anchors. Apply [processing controls](operations.md#ops-008) to reference translations.
+
+**Acceptance.** Compare figures, numbering and terminology in a Russian discussion of an English clause. Mark translations stale after edits. Never replace or export the original with a reference translation.
+
+<a id="ux-003"></a>
+### UX-003 · M0 · draft · Use tabs and compare documents
+
+Open contracts and revisions in internal tabs. Compare two documents side by side across authorised projects. Remember panel positions, editor preferences, active tab and document positions per user. Enforce [isolation](workspace.md#org-006) across organisations.
+
+**Acceptance.** Compare an agreement and statement of work on desktop. Rearrange or switch between them on tablet. Recheck permissions before restoring titles or text. Warn before closing unsaved work.
+
+<a id="ux-004"></a>
+### UX-004 · M0 · draft · Use shortcuts and the command palette
+
+Open the palette with Cmd+K or Ctrl+K. Support search, section and tab navigation, undo, redo, version creation and preview. Display hints, shortcuts and role-appropriate commands. Offer touch equivalents on tablets.
+
+**Acceptance.** In both keyboard layouts, open the palette and reach a clause without a mouse. Restore focus on dismissal. Readers cannot edit. Shortcuts do not interfere with typing.
+
+<a id="ux-005"></a>
+### UX-005 · M0 · draft · Start on a personal Home page
+
+After sign-in show a card for each accessible organisation with a direct route to its workspace. Lead with documents awaiting my review and open questions. Show recent activity with document title, actor, change summary and time. A review count represents distinct documents awaiting the signed-in user, even across several findings. Label the scope of open questions. Selecting a count opens the corresponding filtered list.
+
+**Acceptance.** Two pending findings on one assigned document count once. Selecting an activity opens the relevant revision. Show a clear empty state for a new organisation. For [isolated organisations](workspace.md#org-006), show only the workspace entry outside it and reveal activity and counts inside. Recheck access on opening and restoring Home. A failed load never looks like zero work.
+
+<a id="ux-006"></a>
+### UX-006 · M0 · draft · Navigate the editor from the left
+
+Keep the document central. Switch the collapsible left panel between page thumbnails and a hierarchical outline. Highlight the current page or clause and support two-way navigation by keyboard, mouse and touch. Provide a separate route to projects without losing the document. Use current pagination for thumbnails and flag pending layout updates.
+
+**Acceptance.** Select a page, switch to the outline, move a heading and return to thumbnails. Both views follow the same clause even after repagination. Collapsing the panel preserves selection and reading position.
+
+<a id="ux-007"></a>
+### UX-007 · M0 · draft · Inspect references alongside work in progress
+
+The right panel hosts contextual tools such as findings, [linked clauses](connections.md#lnk-007), preview, chat and legal source search as they become available. Proposed layout: keep a pinned tool visible beside a second inspector only where the document remains comfortably readable. Otherwise temporarily replace the active tool. Back restores its draft message, scroll, selection and context. Use an overlay on narrow screens.
+
+**Acceptance.** With an unsent message, inspect two nested references and return to the same draft. Resize from a wide display to tablet without losing work. Switching organisations never carries over private panel content.
+
+<a id="ux-008"></a>
+### UX-008 · M0 · draft · Choose how to start a contract
+
+New contract opens a chooser with the [five creation methods](drafting.md#doc-001), one short example each and recently used authorised templates. Show the destination organisation and project before creating anything. Make unavailable methods clear during staged rollout. Do not select a different method silently.
+
+**Acceptance.** In a full installation all five routes work from the same chooser. A new user sees helpful examples without recent templates. A withdrawn template disappears. Cancelling leaves no empty contract.
+
+<a id="ux-009"></a>
+### UX-009 · M1 · draft · Explain suggestions in context
+
+Underline text with a relevant AI suggestion. Click, tap or focus and activate to open the explanation, evidence, impact and proposed change. Use accessible labels and distinguish suggestions from references and team flags. For missing content, propose a marker at the nearest heading or a document-level question if there is no suitable anchor. Respect [prompt intensity](review.md#rev-010).
+
+**Acceptance.** Typing retains focus. Opening an underline never applies an edit. A missing clause is discoverable without inventing source text. Resolving a suggestion clears its marker. Print preview, DOCX and PDF contain no review decorations.
+
+<a id="ux-010"></a>
+### UX-010 · M0 · draft · Keep the contract visually prominent
+
+Use a restrained corporate style with the typographic hierarchy of a legal document. In light mode place a white document on pale grey surfaces with navy headings and limited blue accents for actions, focus and selection. Use readable body type, clear clause numbering and consistent spacing. Keep toolbars compact and secondary controls visually quiet. Preserve [theme and print separation](#ux-001).
+
+**Acceptance.** On desktop and tablet, distinguish the active document, current clause, primary action and focused control without relying on colour alone. Check dense tables and long definitions at 200% zoom. Interface colours must not override a company’s printed letterhead.
+
+<a id="ux-011"></a>
+### UX-011 · M1 · draft · Act on selected wording
+
+Offer a compact selection toolbar and a full context menu on right-click, keyboard invocation or the touch actions button. Preserve the selection when opening the menu. Group actions by intent and expose only permitted operations.
+
+| Group | Actions |
+| --- | --- |
+| Understand | [Ask AI](assistant.md#ast-005), Explain, [Translate](#ux-002), [Show references](connections.md#lnk-007) |
+| Draft | Rewrite, [Compare alternatives](review.md#rev-018) |
+| Review | [Check legal basis](evidence.md#law-001), [Find contradictions](review.md#rev-017), [Attack this clause](review.md#rev-012) |
+| Collaborate | [Add comment or mark for review](drafting.md#doc-013) |
+
+**Acceptance.** Right-click a selected sentence without replacing the selection. Ask AI opens a session anchored to that sentence. A clause-wide check labels the wider scope before execution. Opening or dismissing the menu makes no model call or edit. Escape restores focus. Readers cannot rewrite text. Keep standard copy and paste available where permitted.
+
+<a id="ux-012"></a>
+### UX-012 · M0 · draft · Insert structured content with slash commands
+
+At an insertion point, type / to open a searchable command menu. Support /heading, /clause, /definition, /reference, /table, /variable, /formula, /footnote, /page-break, /signature and /ai as their underlying features become available. Show English aliases with localised descriptions, keyboard navigation and a touch equivalent. Open the corresponding editor or picker at the cursor. /ai opens the assistant for the current context without automatically submitting text.
+
+**Acceptance.** Insert a definition and link to it with /reference. Undo the insertion as a single action. Escape permits a literal slash, and typing dates, fractions or URLs does not unexpectedly invoke a command. Hide unavailable actions and enforce permissions on execution.
+
+<a id="ux-013"></a>
+### UX-013 · M1 · draft · Use natural language in the Command Centre
+
+Extend the [command palette](#ux-004) with English and Russian requests for navigation, search, comparisons and permitted actions. Show interpreted scope, filters, revision selection and proposed operation. Clarify ambiguous terms such as active contracts when status is not recorded. Use [workspace search](connections.md#lnk-009) and current permissions. Link results to evidence and distinguish verified absence from incomplete review. Prefer local lookups for structured queries. Preview changes and require confirmation for writes. Apply [budget controls](models.md#mdl-003) before model calls.
+
+**Acceptance.** Find agreements missing liability caps, payment periods over 30 days and clauses the user flagged for client discussion. Compare termination terms across the selected company’s confirmed active agreements. Distinguish business from calendar days and missing data from a negative result. Do not mix isolated organisations, broaden permissions or make changes on an ambiguous request.

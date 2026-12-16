@@ -1,0 +1,41 @@
+[Home](../README.md) / [Requirements](requirements/README.md) / [Roadmap](roadmap.md)
+
+# Verification on every development cycle
+
+This is a repository workflow. Product requirements remain in their topic files. A clean documentation check verifies structure only. Each cycle must discover the current catalogue, execute the mapped checks again, preserve an independent run record and report regressions. Never infer completion from a task description, commit message, test name or old green report.
+
+## Commands
+
+Run from the repository root with Node.js 26. No package installation, model or external service is required for the tracker itself. Only run suites from a trusted checkout. Test files execute local code.
+
+```sh
+node scripts/check-requirements.mjs
+node scripts/verify-cycle.mjs
+node scripts/verify-cycle.mjs --gate M0
+node scripts/verify-cycle.mjs --gate all
+node --test scripts/tests/*.test.mjs
+```
+
+The ordinary cycle permits unfinished drafts. It fails on a failing suite, a regression from a previously passing check, an unsupported verified claim or an invalid run. A gate additionally requires every active ID through the selected milestone to be confirmed. M1 includes M0. Use the same command after each automatic iteration and immediately before claiming completion. No background timer is required.
+
+## Evidence contract
+
+1. Read the acceptance paragraph and linked constraints. Place executable Node test files under `tests/requirements/<ID>/*.test.mjs`. Each suite owns one ID. It may invoke a shared browser, integration or manual-evidence validator. Start every test name with its ID and a space, for example `DOC-003 reconnection preserves edits`. Unlabelled tests count as incomplete. The timeout is 120 seconds per requirement. A passing assertion on a placeholder is never sufficient. Review coverage of success, failure, permissions and retry before sign-off.
+2. Run the cycle. Each row has a SHA-256 digest of the title, behaviour and acceptance criteria. After checking coverage, record that digest as plain text in the suite directory’s `spec.sha256`. Never refresh it automatically. Any substantive edit requires renewed review. Check dependent requirements and fixtures too.
+3. For manual checks, keep a dated, attributable report outside the history folder. A suite must validate its scope, exact build, requirement digest, outcome and freshness. A prose link alone cannot satisfy an automated gate. Link the reviewed suite from the requirement using an **Evidence.** line with a relative Markdown link to the suite, for instance `../../tests/requirements/DOC-003/save.test.mjs`, then set the declared status to verified. A reviewer controls that status. The cycle never edits requirements.
+4. A confirmed row requires declared verified, a matching fingerprint and a current successful suite. Passing while still draft, ready or implemented is visible separately. Retired IDs retain their history and are outside active totals. Removing a requirement without retirement is an error.
+
+| Observed state | Interpretation |
+| --- | --- |
+| untested | No mapped executable suite |
+| incomplete | Empty suite, skipped test or TODO |
+| stale | Passing checks lack a matching reviewed requirement digest |
+| failed | Assertion, load, timeout or test process failure |
+| passed | All executed checks passed against the reviewed text |
+| retired | Historical entry only |
+
+## Records and handover
+
+Each valid run writes a unique JSON record under `.verification/history/`, a machine-readable `.verification/latest.json` and a human-readable `.verification/latest.md`. Compare the previous local run by ID, including changes in declared status, observed result and text. Never commit generated history or customer data. Preserve this directory between iterations on a persistent worker. On ephemeral CI, restore the previous trusted history and archive each new run even after a failed gate. Use separate directories per checkout. A lock prevents overlapping runs. After an interrupted process, verify it is no longer active before clearing its lock. Invalid input or an interrupted run cannot authorise release. Always inspect the current exit status and run ID.
+
+Use the report to select the next dependency-ready item in the [roadmap](roadmap.md). A failed check takes priority over new scope. Do not retry endlessly, weaken tests, change budgets or mark items verified merely to turn a gate green. Record the blocker and stop the affected work if it cannot be resolved within scope.

@@ -1,0 +1,68 @@
+[Home](../../README.md) / [Requirements](README.md)
+
+# Clause links and reuse
+
+[Access controls](workspace.md#org-004) apply throughout traversal. Record each link’s type, direction, origin, source and target ranges and confirmation state.
+
+<a id="lnk-001"></a>
+### LNK-001 · M0 · draft · Trace dependencies
+
+Show incoming and outgoing references, definitions, exceptions, precedence and obligation dependencies in the side panel. Editors add and reject links. Distinguish explicit numbers and defined terms from inferred links.
+
+**Acceptance.** Navigate from payment to the business day definition and back without losing the cursor. Ask about ambiguous titles. Terminate cycles safely.
+
+<a id="lnk-002"></a>
+### LNK-002 · M0 · draft · Assess the impact of an edit
+
+List directly and indirectly affected passages, including schedules, with dependency paths. Mark related findings stale. Leave unstructured text unchanged.
+
+**Acceptance.** Changing a time definition highlights dependent payment and penalty terms. Preserve closed findings with their original text.
+
+<a id="lnk-003"></a>
+### LNK-003 · M0 · draft · Find comparable clauses
+
+Search project words and exact phrases by default. Explicitly extend to authorised projects or [multiple organisations](#lnk-008). Find clauses by catalogue purpose regardless of heading. Filter by topic, date, approval status, party role and law. Show context, source, revision and approval.
+
+**Acceptance.** Find tagged Fees and Invoicing clauses by payment deadline. Compare days and triggering events side by side. Suggest adjusting filters on empty results.
+
+<a id="lnk-004"></a>
+### LNK-004 · M1 · draft · Curate reusable wording
+
+Owners publish reviewed, anonymised copies to selected projects with topic, purpose, permitted alternatives and review date. Owners select recommended examples. Show exceptional concessions and rejected proposals only through explicit filters with reasons. Insertion creates an independent copy with provenance and terminology checks.
+
+**Acceptance.** Users without source access see only published material without private metadata. Of standard, exceptional and rejected terms, recommend only the standard one by default. Withdrawal removes search results but preserves inserted text.
+
+<a id="lnk-005"></a>
+### LNK-005 · M1 · draft · Explore the link map
+
+Expand from a clause by type and depth. Distinguish model suggestions and let users confirm or reject after comparing both passages.
+
+**Acceptance.** Graph and keyboard-accessible list show identical paths. Rejected hypotheses cannot act as confirmed exceptions.
+
+<a id="lnk-006"></a>
+### LNK-006 · M2 · draft · Search by meaning
+
+Combine full-text and vector retrieval. Explain matches and display index version. Apply data transfer controls to embeddings.
+
+**Acceptance.** Compare the first five results with hand-labelled paraphrased queries. Text search remains available without the model.
+
+<a id="lnk-007"></a>
+### LNK-007 · M0 · draft · Inspect references without losing position
+
+In editing and reading views, hover or focus for an excerpt or a defined term’s expansion. Click, tap or press Enter for full text on the right, or an overlay on narrow screens. Open nested links in the same panel. Back restores the previous passage and panel scroll position. Closing returns focus to the source. Print ordinary references with current numbering.
+
+**Acceptance.** From clause 3 open 20, then a definition in 1. Return to 20 and close. Preserve main scroll and cursor. Print no panel controls. Never show cached excerpts for inaccessible targets.
+
+<a id="lnk-008"></a>
+### LNK-008 · M1 · draft · Search and transfer across organisations
+
+Explicitly select multiple [permitted organisations](workspace.md#org-006) from local search. Label results by organisation. Preview clause, template and document copies and check write access. Keep personal template versions and links to authorised organisation material in a personal library. Check provenance each time. Require separate approval to publish an independent copy.
+
+**Acceptance.** Isolation blocks linked material even through old library links. Before transfer show remaining details and dependencies, exclude internal discussions and allow field replacement and link repair. Colleagues have no personal library access by default.
+
+<a id="lnk-009"></a>
+### LNK-009 · M0 · draft · Search the workspace
+
+Cover every available content type as introduced, including projects, clients, agreements, clauses, definitions, templates, attachments, notes, discussions, questions, scenarios and sources. Default to the current organisation. Extend through [LNK-008](#lnk-008). Group by type and source. Filter by project, party, date, version and status. Open the exact match.
+
+**Acceptance.** Editors find a term in a clause and note. Readers see no trace of restricted notes in suggestions or counts. Include archives and past revisions only on request.

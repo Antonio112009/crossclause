@@ -1,0 +1,93 @@
+![Crossclause — two clauses give the same payment different deadlines](docs/assets/crossclause.svg)
+
+# Crossclause
+
+A self-hosted workspace for people who draft, negotiate and review commercial contracts across multiple companies.
+
+[Product roadmap](ROADMAP.md) · [Workspace walkthrough](docs/workspace.md) · [Requirements](docs/requirements/README.md) · [Contributing](CONTRIBUTING.md)
+
+> [!IMPORTANT]
+> **Design stage.** You can explore the specification and run the verification tools today. The contract editor, AI services, MCP server and deployment images are planned. There is no application to install yet.
+
+## Why we started Crossclause
+
+A client asks for 14-day payment terms. You update the schedule, but the main agreement still says 30 days. A month later, someone asks which deadline applies. The answer depends on what the schedule covers, which document takes priority and what the parties actually agreed.
+
+That small edit captures the problem we want to solve. When you draft for several companies, the reasoning behind a clause can be spread across a previous agreement, a project brief, an email and a colleague’s memory. Copying good wording is easy. Knowing whether it still fits the deal is harder.
+
+We want the person drafting a contract to be able to answer three questions without losing their place in the document.
+
+- **Where did this wording come from?** Follow it to an approved example, a negotiation decision or a dated source.
+- **What else changes if I edit it?** Trace definitions, obligations, exceptions and schedules that depend on the wording.
+- **What happens if the deal goes wrong?** Test a concrete situation from both parties’ perspectives and see what the text leaves unanswered.
+
+We are publishing the design early so practitioners and developers can challenge the assumptions while the workflows are still easy to change.
+
+## A contract review in practice
+
+Consider a supplier who gets paid after the client accepts the work. The draft gives the client five business days to inspect delivery.
+
+> **What if the client never replies?**
+
+The proposed workspace would surface the inspection period, link to the payment trigger and check the schedules for an exception. If the agreement never explains what silence means, the reviewer would see that gap. Adding a deadline alone might still leave the payment date uncertain.
+
+| Step | What the author would see |
+| --- | --- |
+| [Draft](docs/requirements/assistant.md#ast-002) | A guided interview, an editable template or a blank document. Unanswered questions stay visible. |
+| [Inspect](docs/requirements/connections.md#lnk-007) | The linked definition or schedule opens beside the clause. Back returns to the original passage. |
+| [Challenge](docs/requirements/scenarios.md#sim-001) | Each side argues its interpretation. A reviewer identifies missing evidence and possible compromises. |
+| [Revise](docs/requirements/scenarios.md#sim-005) | The change highlights affected scenarios. The author can see the estimated cost before rerunning them. |
+| [Negotiate](docs/requirements/negotiation.md#neg-001) | Returned edits are compared with the exact revision sent to the client, even if the team has moved on. |
+| [Export](docs/requirements/drafting.md#doc-006) | The client receives a clean DOCX or PDF through the author’s chosen channel. Private discussions stay in the workspace. |
+
+[Follow this example through the acceptance criteria →](docs/acceptance.md#g)
+
+## Principles behind the design
+
+**Keep the draft usable without a model.** The first milestone covers editing, collaboration, structural checks, search and export on your own server. AI-assisted review comes later. External processing will require an explicit policy.
+
+**Keep organisations separate by default.** Managing two companies should not silently give one access to the other’s agreements. Reusing material across organisations requires permission on both sides. [Sharing rules](docs/requirements/workspace.md#org-006)
+
+**Show the basis of every finding.** An internal policy, a commercial concession and a legal requirement carry different weight. The initial legal research covers B2B services under the law of England and Wales. Other jurisdictions need independently reviewed packs. [Legal sources and scope](docs/requirements/evidence.md)
+
+**Leave decisions with people.** A reviewer should be able to inspect a citation, disagree with an assessment, accept a risk or reverse an edit. Crossclause is intended to support professional judgement. It cannot certify compliance or predict a court outcome.
+
+## Roadmap
+
+![Current design phase followed by local drafting, assisted review and extensions](docs/assets/roadmap.svg)
+
+The first practical goal is straightforward. Two people should be able to draft together, resolve a conflicting change, follow a reference and export the same approved revision without sending the contract to a model.
+
+[Explore milestones and release criteria](ROADMAP.md) · [See the engineering work packages](docs/roadmap.md)
+
+## What you can run today
+
+Use **Node.js 26** from the repository root. The current tools have no package dependencies.
+
+```sh
+node scripts/check-requirements.mjs
+node --test scripts/tests/*.test.mjs
+node scripts/verify-cycle.mjs
+```
+
+The first command validates the catalogue, local links and milestone assignments. The second tests the verification tooling. The last creates a local report in `.verification/latest.md` and a JSON record for automation.
+
+A successful development cycle can still list untested features. To check whether the first milestone is ready, run `node scripts/verify-cycle.mjs --gate M0`. Expect this gate to fail while the application is being designed. [How verification works](docs/verification.md)
+
+## Explore the project
+
+| If you are interested in… | Start here |
+| --- | --- |
+| Product decisions and boundaries | [Scope](docs/product.md) · [Screen map](docs/workspace.md) · [Design system](docs/design-system.md) |
+| The contract editor | [Editor evaluation](docs/editor.md) · [Templates](docs/requirements/templates.md) · [Live collaboration](docs/requirements/collaboration.md) |
+| Engineering | [System architecture](docs/architecture.md) · [PostgreSQL design](docs/database.md) · [Acceptance scenarios](docs/acceptance.md) |
+| AI and integrations | [Model costs](docs/requirements/models.md) · [MCP permissions](docs/requirements/integrations.md#api-011) · [Draft client guide](docs/guides/clients.md) |
+| Running your own installation | [Proposed deployment procedure](docs/guides/hosting.md) · [Operational requirements](docs/requirements/operations.md) |
+
+## Help shape Crossclause
+
+The most useful feedback right now is a **fictional contract scenario** that exposes a gap. Open an issue describing the relevant clauses, the event, what you would expect the workspace to show and which question remains unanswered. Reference an existing [requirement ID](docs/requirements/README.md) where possible.
+
+Please keep actual contracts, client identities, private correspondence, credentials and confidential legal advice out of public issues and pull requests. Read the [contribution workflow](CONTRIBUTING.md) before proposing a change.
+
+**Licence status.** A project licence has not yet been selected.

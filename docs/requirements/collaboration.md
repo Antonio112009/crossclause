@@ -1,0 +1,40 @@
+[Home](../../README.md) / [Requirements](README.md)
+
+# Team collaboration and notifications
+
+Use [project roles](workspace.md#org-002) for collaboration. The initial scope covers authenticated colleagues inside Crossclause.
+
+<a id="col-001"></a>
+### COL-001 · M0 · draft · Share an internal document link
+
+Copy a link to the current draft, an immutable revision or a specific clause. Clearly label live and fixed links. Recipients sign in with their own accounts. A link neither grants access nor changes roles. Apply [access checks](workspace.md#org-004) before returning previews or joining a live session.
+
+**Acceptance.** An editor opens the linked draft, a reader sees the same text without editing rights and an unauthorised account sees no document details. A revision link stays fixed. Removed clauses never redirect silently to a different clause with the same number.
+
+<a id="col-002"></a>
+### COL-002 · M0 · draft · See who is working in the document
+
+Show the names of connected colleagues, viewing or editing state, arrival and departure, and labelled live cursors and selections. Distinguish the working draft from historical views. Let users hide cursor overlays without hiding changes. Keep transient presence separate from [revision history](drafting.md#doc-014).
+
+**Acceptance.** Two editors see each other’s names and positions without relying on colour. Reconnection does not duplicate participants. A disconnected participant expires after a bounded timeout. Revocation ends live access and removes presence. No presence data enters client files.
+
+<a id="col-003"></a>
+### COL-003 · M0 · draft · Co-edit a shared draft
+
+Stream authorised changes to everyone viewing the same draft without manual refresh. Merge independent edits, including edits in different spans of one clause. Preserve structural IDs, references and anchored discussions. Flag incompatible replacements and deletion-versus-edit conflicts for explicit resolution. Display local pending, synchronising, saved and conflict states under [autosave](drafting.md#doc-003).
+
+**Acceptance.** Edit different sentences at once and verify both clients converge after reconnecting. Concurrent replacement of the same price exposes both values without concatenating or silently choosing one. Readers receive changes but cannot write. Disconnecting or retrying never duplicates a confirmed edit.
+
+<a id="col-004"></a>
+### COL-004 · M0 · draft · Discuss clauses in threads
+
+Extend [internal notes and assignments](drafting.md#doc-013) with replies, reactions, @mentions of eligible colleagues, reassignment, resolution and reopening. Show author and time per contribution. Anchor threads to a clause or text range and retain the original revision for context. Reactions never constitute approval. A mention triggers an [internal notification](#col-005) without changing permissions.
+
+**Acceptance.** Reply to a clause comment, mention a reviewer, assign the question and react. Move the clause, resolve and reopen the discussion. If its anchor disappears, retain it in the orphan list. Exclude unauthorised recipients from suggestions and block direct mentions. Keep threads out of client exports.
+
+<a id="col-005"></a>
+### COL-005 · M0 · draft · Use the in-app Notification Centre
+
+Show unread counts and a chronological inbox with filters for organisation, project, urgency and event type. Support read, unread and mark-all-read within the selected scope. Include colleague edits, mentions, replies, assignments and approval requests. As modules become available, include completed or failed analyses, new contradictions, material risks, [legal source changes](evidence.md#law-009) and [budget warnings](models.md#mdl-003). Explain impact and link to the relevant clause, change, task or run. Group routine edits, deduplicate retries and keep urgent warnings distinct. Delivery is internal only.
+
+**Acceptance.** A burst of edits creates a grouped update, while a new material risk remains separately visible with a reason and suggested action. Reading an alert does not resolve its finding. Respect [isolation](workspace.md#org-006) even in counts and recheck permissions before display and navigation. No email, Telegram, Slack or other external notification is sent.

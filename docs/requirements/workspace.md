@@ -1,0 +1,89 @@
+[Home](../../README.md) / [Requirements](README.md)
+
+# Organisations and access
+
+An organisation owns its data. Projects group contracts by transaction or business area. A counterparty record grants no access. Combining data across organisations requires [sharing permission](#org-006).
+
+<a id="org-001"></a>
+### ORG-001 · M0 · draft · Create and switch organisations
+
+Users sign in with personal accounts and own the organisations they create. List only accessible organisations. Keep the organisation, project and our party’s role visible in the editor header.
+
+**Acceptance.** Create identically named projects in two companies. On switching, offer to save edits in the original company first, then clear search, workspace history and selected files.
+
+<a id="org-002"></a>
+### ORG-002 · M0 · draft · Manage membership and permissions
+
+Owners manage membership, settings, project grants and ownership transfers. Editors create, edit, run checks and export. Reviewers read, comment and resolve findings. Readers can only view and search. Internal discussions are visible to owners and the project’s editors and reviewers. Non-owners need explicit project grants. Invitations are single-use, time-limited and recipient-specific.
+
+**Acceptance.** Prevent removal of the last owner. Reject revoked invitations and direct write requests from readers. Membership alone never opens existing projects.
+
+<a id="org-003"></a>
+### ORG-003 · M0 · draft · Organise project material
+
+Owners create, rename, archive and restore projects. Editors [organise and tag documents](#org-011), filter by status, party and type, and link agreements to specific schedule revisions. Archives are read-only.
+
+**Acceptance.** Exclude archives from ordinary results. Restore IDs and links unchanged. Reject links to another organisation’s schedules.
+
+<a id="org-004"></a>
+### ORG-004 · M0 · draft · Enforce access boundaries
+
+Check actor, organisation, project, operation and resource server-side on every read and write, including files, indices, graph, cache, events and background results. Revocation applies from the next request. Derived content requires access to every restricted input.
+
+**Acceptance.** An unauthorised ID looks absent. Revocation hides names, excerpts, counts and previously generated reports even via old links.
+
+<a id="org-005"></a>
+### ORG-005 · M1 · draft · Describe the parties
+
+Editors record legal entities, roles, business facts, goals, constraints and the source of each fact. Select one or more parties and profile versions per transaction. Leave unknowns blank.
+
+**Acceptance.** Profile updates leave old reports intact. Offer to confirm the new version before rerunning. Analysis cannot reveal a restricted profile.
+
+<a id="org-006"></a>
+### ORG-006 · M0 · draft · Control organisation isolation
+
+Owners toggle isolation. Proposed default is on. Both organisations must permit sharing. Only a user’s own organisations participate by default. Invitees need the owner’s explicit permission per action and direction. Enforce [project permissions](#org-004) separately. Isolation blocks cross-organisation search, copying, shared memory, examples, comparison, personal library access and background exchange in both directions.
+
+**Acceptance.** Recheck permissions before returning results. On isolation, remove shared results and AI context and stop synchronisation. Local work continues. Explain that existing authorised independent copies cannot be recalled and the system clipboard is outside the application’s control.
+
+<a id="org-007"></a>
+### ORG-007 · M0 · draft · Maintain company details
+
+Version legal and trading names, country of registration, registration number and mandatory registered address. Adapt tax identifiers and validation by country, including VAT where applicable. Support [branding](templates.md#tpl-002), optional payment terms and bank details. Grant separate rights to view bank details and include them in contracts. Select a legal entity and profile version per contract.
+
+**Acceptance.** A profile without an address remains a draft. VAT is optional for unregistered companies. Account changes neither alter snapshots nor automatically expose details to the assistant.
+
+<a id="org-008"></a>
+### ORG-008 · M1 · draft · Link parent companies and subsidiaries
+
+Give each legal entity its own profile and permissions. Both owners confirm the relationship. Show accessible group structure and allow selection of the contracting party. Relationships confer no access, details or authority.
+
+**Acceptance.** Reject cycles. Parent membership alone grants no subsidiary documents or private profile. Isolation hides cross-organisation relationships.
+
+<a id="org-009"></a>
+### ORG-009 · M0 · draft · Reuse client records
+
+Clients exist independently of projects. Link each client to multiple projects and vice versa, showing only permitted links. With [sharing enabled](#org-006), transfer selected fields without retyping. Keep descriptions and versions local. Matching names or registration numbers never create automatic links.
+
+**Acceptance.** Independently created records remain separate. Preview fields before transfer. Exclude history, assessments and notes. Updates in one company cannot overwrite another’s record.
+
+<a id="org-010"></a>
+### ORG-010 · M1 · draft · Build an evidence-based client profile
+
+Start with internal transaction notes and verified facts. With separate permission and on request, search public business information, matching registry, country and company number. Present dated sources and supporting and conflicting evidence for each proposed addition. Distinguish facts, opinions, unverified reports and corrections. Allow correction, deletion and rechecking. Exclude personal details unrelated to the transaction.
+
+**Acceptance.** Namesakes and unverified negative reviews cannot change profiles or terms. For confirmed late payment, let the author select a negotiation goal and compare payment options for both parties. Use only the authorised profile version and never assign an automatic trust score.
+
+<a id="org-011"></a>
+### ORG-011 · M0 · draft · Organise documents in nested project folders
+
+Owners and editors can create, rename and nest folders within a project, apply custom tags and move documents between folders by drag and drop or an accessible Move command. Show the destination path before committing a move. Folder structure does not change project permissions. Keep cross-organisation transfers subject to [LNK-008](connections.md#lnk-008).
+
+**Acceptance.** Move a tagged agreement into a nested folder with the mouse, then move it back using the keyboard. Its ID, revision history, open tabs, tags and clause links survive both moves. Reject cyclic nesting, unauthorised destinations and moves from a read-only archive without losing the original.
+
+<a id="org-012"></a>
+### ORG-012 · M0 · draft · Browse, favourite and pin documents
+
+Offer list and card views with the same folder, filters, sort order and selection. Users can add or remove personal favourites. Proposed pinning policy for the pilot — owners and editors manage a shared pinned section for the project. Display each document once per result set even when both pinned and favourited.
+
+**Acceptance.** Switch from a filtered list to cards, reopen the project and check the remembered view. A colleague sees shared pins but cannot inspect another user’s favourites. Moving a document keeps both shortcuts valid. Revoking access removes its title and thumbnail from both.

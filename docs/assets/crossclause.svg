@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-labelledby="title desc">
+<title id="title">Crossclause</title>
+<desc id="desc">A contract clause and a schedule give different deadlines for the same payment.</desc>
+<defs>
+ <linearGradient id="navy" x2="1" y2=".3"><stop stop-color="#101e36"/><stop offset="1" stop-color="#183d74"/></linearGradient>
+ <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.2" fill="#6996d3" opacity=".45"/></pattern>
+</defs>
+<rect width="1200" height="340" rx="18" fill="url(#navy)"/>
+<rect x="630" y="12" width="550" height="314" fill="url(#grid)"/>
+<g font-family="Arial, Helvetica, sans-serif">
+ <path d="M66 68h34v34H66z M82 84h34v34H82z" fill="none" stroke="#90c4ff" stroke-width="4"/>
+ <text x="140" y="101" font-size="16" letter-spacing="3.5" font-weight="bold" fill="#aacffe">CONTRACT WORKSPACE</text>
+ <text x="60" y="205" font-family="Georgia, serif" font-size="88" letter-spacing="-3" fill="#fff">Crossclause</text>
+ <text x="66" y="260" font-size="25" fill="#d6e5fa">Trace a clause. Test a change.</text>
+ <path d="M753 102H677q-21 0-21 21v96q0 21 21 21h123" stroke="#96c3ff" fill="none" stroke-width="3"/>
+ <circle cx="656" cy="171" r="18" fill="#aad3ff"/><text x="656" y="179" font-size="24" font-weight="bold" text-anchor="middle" fill="#13294c">?</text>
+ <rect x="722" y="47" width="372" height="110" rx="12" fill="#fbfcff"/>
+ <rect x="778" y="185" width="374" height="110" rx="12" fill="#fbfcff"/>
+ <g fill="#315181" font-weight="bold" font-size="15" letter-spacing="1.4">
+ <text x="750" y="82">§ 4.2  /  PAYMENT</text><text x="806" y="220">SCHEDULE A  /  § 2</text></g>
+ <rect x="822" y="98" width="94" height="34" rx="5" fill="#d4e6ff"/><rect x="878" y="236" width="94" height="34" rx="5" fill="#ffebbc"/>
+ <g fill="#152945" font-family="Georgia, serif" font-size="24">
+ <text x="750" y="123">Due in</text><text x="830" y="123">30 days</text><text x="806" y="261">Due in</text><text x="886" y="261">14 days</text></g>
+ <g fill="#aad3ff" stroke="#1b4279" stroke-width="3"><circle cx="722" cy="102" r="7"/><circle cx="778" cy="240" r="7"/></g>
+</g></svg>

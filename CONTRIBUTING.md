@@ -1,0 +1,29 @@
+[Home](README.md) / [Requirements](docs/requirements/README.md)
+
+# Contribution workflow
+
+Use British English for the canonical documentation. Translate decisions from the conversation into the relevant section without maintaining a parallel translation. Describe user needs and Crossclause behaviour. Omit competitor names, links and comparisons. Retain legal and technical references.
+
+1. Find the user or system action in the index and search the whole tree. Read dependencies including permissions, audit and failure behaviour. Mark assumptions and open questions explicitly. Distinguish proposals from decisions.
+2. **Update requirements before implementation.** Cover controls, APIs, jobs, permissions, checks and changes to failure behaviour in one authoritative file. Reuse an accurate ID. For internal refactoring, identify the IDs whose behaviour must be preserved.
+3. Choose an unused number and stable anchor. Register new sections and prefixes in the index. Use relative links elsewhere. Avoid copying rules into the README, schemas or model prompts.
+4. For parallel work record IDs, paths, shared interface owner and dependencies in the task. Agree input, result and error examples first. Divide ownership by file. Before merging, review neighbouring changes and resolve duplicate numbers and overlapping meanings.
+5. Include the ID in test names. Cover success, access denial, failure and retry. Update scenarios and guides. Run the checker below and relevant tests. In the change description record IDs, evidence, data impact, migration and rollback.
+6. Mark verified only with a link to a passing test or manual report for current behaviour. Return changed behaviour to draft and reassess dependent checks. Retain replaced IDs as retired with successor links. Never reuse IDs.
+
+## Entry format
+
+```md
+<a id="abc-001"></a>
+### ABC-001 · M0 · draft · Action
+Actor, preconditions, observable outcome and constraints.
+**Acceptance.** Inputs, action and expected result, including rejection.
+```
+
+See the [delivery plan](docs/product.md) for milestones. Status values are draft (proposed), ready (agreed), implemented, verified and retired. Milestones do not imply completion.
+
+Run `node scripts/check-requirements.mjs` to check local document links, uniqueness and entry structure. Reviewers assess semantic duplication, completeness and legal accuracy. Make this command a required check when introducing CI.
+
+## Iteration evidence
+
+Follow the [verification guide](docs/verification.md) for the required suite link, digest and gates. Run `node scripts/verify-cycle.mjs` at each handover, including automated ones. When changing the catalogue, assign each active ID to exactly one package in the [roadmap](docs/roadmap.md). Run `node --test scripts/tests/*.test.mjs` after changing the checker or cycle runner.

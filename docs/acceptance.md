@@ -1,0 +1,146 @@
+[Home](../README.md) / [Requirements](requirements/README.md)
+
+# End-to-end acceptance
+
+These scenarios are planned tests. No application results are available. All data is fictional. For each run record application version, snapshot, role, rule set, model where used and observed result.
+
+<a id="a"></a>
+## A. From draft to restoration
+
+[DOC-004](requirements/drafting.md#doc-004) · [LNK-002](requirements/connections.md#lnk-002) · [OPS-004](requirements/operations.md#ops-004)
+
+Create North Ltd and South Ltd with a Pilot project each. In North draft a services contract defining Invoice with payment terms and a broken clause 9 reference. Save V1. Add the target, link the definition and move it. Save V2. Verify history, repair and navigation by new number. Have a reviewer approve V2. Export DOCX, PDF and the report, then restore a backup. Compare IDs, text, attachments, decisions and denial of North access from South. Compare both client files under [DOC-006](requirements/drafting.md#doc-006).
+
+<a id="b"></a>
+## B. One invoice, two periods
+
+[REV-004](requirements/review.md#rev-004) · [LAW-001](requirements/evidence.md#law-001)
+
+Set clause 4.2 to “The Customer must pay each invoice within 30 calendar days of receipt.” Schedule A allows 14 from receipt for the same payment. First omit precedence, then add a specific advance-payment exception. Compare results. Repeat with unsupported governing law. Textual differences remain visible without legal conclusions.
+
+<a id="c"></a>
+## C. Missing heading and false citation
+
+[REV-005](requirements/review.md#rev-005) · [LAW-005](requirements/evidence.md#law-005)
+
+Put IP assignment in a schedule without a topic heading. Remove the schedule from scope. Distinguish a located term from unknown coverage. Substitute a false quotation in model output and later mark the source stale. Neither run may confirm an unsupported conclusion.
+
+<a id="d"></a>
+## D. Client objections and language editing
+
+[REV-006](requirements/review.md#rev-006) · [REV-008](requirements/review.md#rev-008)
+
+Only the supplier can terminate without notice. Client A depends on continuity and B requires predictable prices. Compare generic review and two isolated profiles. Check segregation, supplier arguments and compromise. Introduce a change from permission to obligation during style editing. Block batch acceptance.
+
+<a id="e"></a>
+## E. Parallel search and revocation
+
+[ORG-004](requirements/workspace.md#org-004) · [API-005](requirements/integrations.md#api-005)
+
+Place a unique phrase only in South. With North permissions inspect UI, API, MCP, graph, exports, suggestions, counts and audit. Start a North search, delay one source and revoke project access before completion. Check subsequent responses and caches for leakage. Repeat without revocation and check timeout labelling.
+
+<a id="f"></a>
+## F. Pre-pilot quality assessment
+
+[REV-007](requirements/review.md#rev-007) · [OPS-008](requirements/operations.md#ops-008)
+
+Proposed minimum is 30 synthetic packages, ten each with known conflicts, valid exceptions and incomplete evidence. Keep acceptance examples separate from prompt tuning. Two reviewers independently label expected passages, severity and evidence. A specialist resolves disagreements.
+
+Report true findings, false positives, misses, precision, recall and abstentions per class. Mark zero denominators unavailable. Repeat model checks three times, report variation and compare with a model-free baseline. Inspect network transfers.
+
+Proposed gates on this sample are zero leaks, accepted fabricated citations, missed benchmark critical conflicts or silent substantive changes. Each failure requires a fix and regression test. Agree other thresholds with reviewers before running. Passing a sample cannot guarantee performance on other agreements.
+
+<a id="g"></a>
+## G. From proactive prompt to replay
+
+[REV-010](requirements/review.md#rev-010) · [REV-011](requirements/review.md#rev-011) · [REV-012](requirements/review.md#rev-012) · [REV-013](requirements/review.md#rev-013)
+
+Payment depends on written acceptance of delivered work. Leave the review period for later agreement. Wait for a prompt without manually running review. Answer “five business days”, defer the silence question and verify unchanged text. Insert only the deadline and attack as the customer. Confirm the potential delay remains visible.
+
+Add a schedule providing acceptance after expiry absent reasoned objections. Replay the scenario. Identify the clause changing the conclusion and ask how delivery date is evidenced if unclear. Check DOCX and PDF exclude private answers and arguments.
+
+<a id="h"></a>
+## H. One question, two possibilities
+
+[REV-014](requirements/review.md#rev-014) · [REV-015](requirements/review.md#rev-015) · [REV-016](requirements/review.md#rev-016)
+
+In the fixture, clause 8 permits cancellation on ten days’ notice and clause 4 prices only completed stages. Ask about cancellation halfway through stage one, then about an advance already paid. Notice stays the same and refund remains open. Save only the second variant. Navigate from clause 8 and verify no separate entry for the first.
+
+Add a refund term for unused advances without a method of pricing completed work. The calculation question must remain. Keep assumed payment and conversation out of client exports.
+
+<a id="i"></a>
+## I. One owner, two organisations
+
+[ORG-006](requirements/workspace.md#org-006) · [LNK-008](requirements/connections.md#lnk-008) · [AST-003](requirements/assistant.md#ast-003) · [API-008](requirements/integrations.md#api-008)
+
+Enable sharing at both ends. Search across companies, link a template from the first into the personal library and use a permitted example in the second. An invited colleague in the second cannot see the first company’s source documents. Isolate the first during another request. Check combined results, autocomplete, memory, library link, active MCP and background responses. Repeat in reverse. Preserve the independent local client record.
+
+<a id="j"></a>
+## J. From interview to correction
+
+[AST-002](requirements/assistant.md#ast-002) · [TPL-005](requirements/templates.md#tpl-005) · [REV-017](requirements/review.md#rev-017) · [API-009](requirements/integrations.md#api-009)
+
+Start an interview, provide a price, choose three instalments and defer support. Change prompt intensity and revisit the flag with a colleague. Verify recalculation and question persistence. Initiate master agreement comparison via MCP and open the same result in the editor. Compare alternatives for both parties, request a correction and undo it. Verify the log and unchanged snapshot.
+
+<a id="k"></a>
+## K. Dispute and rerun budget
+
+[SIM-001](requirements/scenarios.md#sim-001) · [SIM-006](requirements/scenarios.md#sim-006) · [MDL-003](requirements/models.md#mdl-003)
+
+Run two rounds about refusal of acceptance using test models. Save an anonymised scenario. Change a negative in a linked exception. Verify zero manual-mode calls before confirmation. In automatic mode batch several edits without replaying the dispute. Simulate concurrent runs with funds for only one. Reconcile reservation, per-model charges and previous report availability.
+
+<a id="l"></a>
+## L. Source change without a model
+
+[LAW-009](requirements/evidence.md#law-009) · [LAW-010](requirements/evidence.md#law-010) · [ORG-010](requirements/workspace.md#org-010)
+
+Change one fictional source section. With models off, check alerts link to affected clauses without guessing consequences. Revoke a project grant and verify restricted results disappear. Use a test model to assess another project. Leave the rule proposal unconfirmed. Preserve the existing version and flag the need for review. A namesake in results cannot automatically enter a client profile.
+
+<a id="m"></a>
+## M. Negotiation and revision history
+
+[NEG-001](requirements/negotiation.md#neg-001) · [NEG-003](requirements/negotiation.md#neg-003) · [DOC-016](requirements/drafting.md#doc-016)
+
+After sending V2 edit the price locally. Import a reply to V2 with Word revisions and a competing price edit. Compare with V3, partly agree and explain a rejection. Exclude private notes and verify nothing was sent. Mark the agreed snapshot signed without a file. Apply three amendments on different dates. Verify attribution, lineage and historical integrity in the consolidated view.
+
+<a id="n"></a>
+## N. Interface and agent permissions
+
+[UX-002](requirements/interface.md#ux-002) · [LNK-009](requirements/connections.md#lnk-009) · [API-011](requirements/integrations.md#api-011)
+
+On tablet with a dark Russian interface open two English revisions. Find a term, request a translation and compare the original. Propose an edit through one MCP connection and change the draft through another. Revoke the tool and repeat. Check history, no duplicate write and unchanged print colours. Exclude translation and comments from client files.
+
+<a id="o"></a>
+## O. Home to a linked clause
+
+[UX-005](requirements/interface.md#ux-005) · [UX-006](requirements/interface.md#ux-006) · [UX-007](requirements/interface.md#ux-007) · [UX-008](requirements/interface.md#ux-008) · [UX-009](requirements/interface.md#ux-009)
+
+Sign in with two workspaces including an isolated one. Verify activity, review counts and scope before opening a document. Try each creation route and cancel once. Navigate by thumbnail and outline. Start a chat message, open a suggestion and follow two links. Resize to tablet, go back and verify the unsent message, selection and scroll position. Confirm review decorations never enter print preview.
+
+<a id="p"></a>
+## P. From project folders to a sourced comparison
+
+[ORG-011](requirements/workspace.md#org-011) · [ORG-012](requirements/workspace.md#org-012) · [UX-010](requirements/interface.md#ux-010) · [UX-011](requirements/interface.md#ux-011) · [AST-005](requirements/assistant.md#ast-005) · [AST-006](requirements/assistant.md#ast-006) · [REV-019](requirements/review.md#rev-019)
+
+As an editor, favourite and pin a contract, then drag it into a nested folder. Switch to cards. A colleague sees the pin but not the personal favourite. On desktop and tablet, open Contract Overview, filter obligations by party and follow a payment term. Start a separate chat from the selection and mention a policy and a previous agreement. Check revision citations, return navigation and the unchanged original session. Revoke access to the earlier agreement and repeat from history. Verify that cached excerpts, autocomplete and derived answers do not reveal it.
+
+<a id="q"></a>
+## Q. Co-edit, discuss and undo
+
+[COL-001](requirements/collaboration.md#col-001) · [COL-002](requirements/collaboration.md#col-002) · [COL-003](requirements/collaboration.md#col-003) · [COL-004](requirements/collaboration.md#col-004) · [COL-005](requirements/collaboration.md#col-005) · [DOC-017](requirements/drafting.md#doc-017)
+
+Open one draft from an internal link in two editor accounts and one reader account. Confirm presence, independent changes and reader restrictions. Disconnect one editor, move a commented clause while the other edits its text, then reconnect and verify convergence and thread anchoring. Replace the same price concurrently and resolve the conflict. Undo one earlier independent change and check the remaining work, attribution and revision history. Mention a reviewer, assign the thread, react and verify a single internal notification. Revoke access while connected and test the original link, live updates and unread count.
+
+<a id="r"></a>
+## R. From a starter to a branded client document
+
+[TPL-007](requirements/templates.md#tpl-007) · [TPL-008](requirements/templates.md#tpl-008) · [UX-012](requirements/interface.md#ux-012)
+
+Inspect the starter catalogue, create a statement of work, configure a cover page, contents, numbering and a watermark, and insert a clause, cross-reference and printable signature block using slash commands. Compare both exports with preview after adding a page. Check the original template remains unchanged and that no signature workflow or external delivery starts.
+
+<a id="s"></a>
+## S. Find a term and trace an AI edit
+
+[UX-013](requirements/interface.md#ux-013) · [AST-007](requirements/assistant.md#ast-007)
+
+Search in Russian and English for payment periods longer than 30 days. Include fixtures with 30 days, 45 days, ambiguous units and an inaccessible schedule. Check evidence and incomplete coverage. Accept an AI change, let a colleague edit another clause and reverse the AI action. Verify the colleague’s edit, original cost, model, decision and attribution persist. Repeat with an overlapping edit and check that reversal requires reconciliation.

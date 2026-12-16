@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
+<title id="title">Crossclause product roadmap</title>
+<desc id="desc">Now designing and verifying the specification. Next, local drafting, assisted review and independent extensions.</desc>
+<rect width="1200" height="320" rx="18" fill="#f1f5fb"/>
+<path d="M52 93H1145" stroke="#a9bedb" stroke-width="3"/>
+<g font-family="Arial,Helvetica,sans-serif">
+<rect x="24" y="21" width="269" height="278" rx="13" fill="#183765"/>
+<path d="M53 93H293" stroke="#78abef" stroke-width="3"/>
+<circle cx="53" cy="93" r="10" fill="#a9d5ff"/><circle cx="53" cy="93" r="17" stroke="#78abef" fill="none"/>
+<g fill="#f1f5fb" stroke="#315d9d" stroke-width="4"><circle cx="338" cy="93" r="9"/><circle cx="628" cy="93" r="9"/><circle cx="918" cy="93" r="9"/></g>
+<g font-size="16" font-weight="bold" letter-spacing="2" fill="#345b95">
+<text x="48" y="59" fill="#b9ddff">NOW</text><text x="334" y="59">M0  /  PLANNED</text><text x="624" y="59">M1  /  PLANNED</text><text x="914" y="59">M2  /  PLANNED</text></g>
+<g font-family="Georgia,serif" font-size="30" fill="#172944">
+<text x="48" y="153" fill="#fff">Design</text><text x="333" y="153">Draft locally</text><text x="623" y="153">Test the terms</text><text x="913" y="153">Extend</text></g>
+<g font-size="20" fill="#3c526f">
+<g fill="#daeaff"><text x="48" y="198">Requirements</text><text x="48" y="232">Acceptance scenarios</text><text x="48" y="266">Verification tools</text></g>
+<text x="333" y="198">Shared editor</text><text x="333" y="232">Clause references</text><text x="333" y="266">DOCX and PDF</text>
+<text x="623" y="198">Evidence and review</text><text x="623" y="232">Dispute simulation</text><text x="623" y="266">Negotiation and MCP</text>
+<text x="913" y="198">More jurisdictions</text><text x="913" y="232">Scans and search</text><text x="913" y="266">Isolated plugins</text></g>
+</g></svg>

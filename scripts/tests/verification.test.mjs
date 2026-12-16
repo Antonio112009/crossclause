@@ -1,0 +1,95 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtempSync, mkdirSync, cpSync, writeFileSync, readFileSync, readdirSync, rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {spawnSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
+
+function fixture(t) {
+  const cwd = mkdtempSync(join(tmpdir(),'crossclause-cycle-'))
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}))
+  cpSync(fileURLToPath(new URL('../',import.meta.url)),join(cwd,'scripts'),{recursive:true})
+  const put = (path,body) => writeFileSync(join(cwd,path),body)
+  for(const name of ['README','AGENTS','CLAUDE','CONTRIBUTING']) put(name+'.md','')
+  mkdirSync(join(cwd,'docs/requirements'),{recursive:true})
+  mkdirSync(join(cwd,'tests/requirements/ABC-001'),{recursive:true})
+  put('docs/requirements/README.md','| ABC | [Test](one.md) |')
+  const spec = (status='draft',criteria='Example')=>put('docs/requirements/one.md',
+    '<a id="abc-001"></a>\n### ABC-001 · M0 · '+status+' · Example\n\nBody\n\n**Acceptance.** '+criteria+'\n'+
+    (status==='verified'?'\n**Evidence.** [Tests](../../tests/requirements/ABC-001/unit.test.mjs)\n':''))
+  spec()
+  const run = (expected=0,...args)=>{
+    const r=spawnSync(process.execPath,['scripts/verify-cycle.mjs',...args],{cwd,encoding:'utf8'})
+    assert.equal(r.status,expected,r.stdout+r.stderr)
+    if(expected!==2) return JSON.parse(readFileSync(join(cwd,'.verification/latest.json'))).rows[0]
+  }
+  const suite = body=>put('tests/requirements/ABC-001/unit.test.mjs',"import { test } from 'node:test'\n"+body)
+  return {run,spec,put,suite,cwd}
+}
+
+test('approval, milestone gate, regression, recovery and changed acceptance',t=>{
+  const {run,spec,put,suite,cwd}=fixture(t)
+  const initial=run(1,'--gate','M0')
+  assert.equal(initial.state,'untested')
+  suite("test('ABC-001 works',()=>{})")
+  assert.equal(run().state,'stale')
+  put('tests/requirements/ABC-001/spec.sha256',initial.digest)
+  assert.equal(run().confirmed,false)
+  spec('verified')
+  assert.equal(run(0,'--gate','all').confirmed,true)
+  suite("test('ABC-001 fails',()=>{throw Error('failure')})")
+  assert.equal(run(1).regression,true)
+  suite("test('ABC-001 works',()=>{})")
+  assert.equal(run().confirmed,true)
+  spec('verified','Different')
+  assert.equal(run(1).state,'stale')
+  assert.equal(readdirSync(join(cwd,'.verification/history')).length,7)
+})
+
+test('empty, skipped, todo and mislabelled tests cannot pass',t=>{
+  const {suite,run}=fixture(t)
+  for (const body of ['', "test.skip('ABC-001 ignored',()=>{})","test.todo('ABC-001 todo')",
+    "test('Other',()=>{})","test('ABC-001 ok',()=>{});test.skip('ABC-001 skipped',()=>{})"]) {
+    suite(body)
+    assert.equal(run(1,'--gate','M0').state,'incomplete')
+  }
+})
+
+test('invalid inputs never replace the latest valid report',t=>{
+  const {run,put,cwd,spec}=fixture(t)
+  run()
+  spec('verified')
+  run(2)
+  spec()
+  run(2,'--gate','unknown')
+  put('.verification/cycle.lock','busy')
+  run(2)
+  assert.equal(readdirSync(join(cwd,'.verification/history')).length,1)
+})
+
+test('roadmap catches missing, duplicate and wrong-stage assignments',t=>{
+  const {run,put}=fixture(t)
+  const entry='| A · Example | None | ABC-001 | Proof |'
+  put('docs/roadmap.md',entry)
+  run()
+  for (const invalid of ['',entry+'\n'+entry,entry.replace('A ·','G ·')]) {
+    put('docs/roadmap.md',invalid)
+    run(2)
+  }
+})
+
+test('verified never survives a missing or skipped suite',t=>{
+  const {run,put,suite,spec}=fixture(t)
+  const row=run()
+  put('tests/requirements/ABC-001/spec.sha256',row.digest)
+  suite("test('ABC-001 works',()=>{})")
+  spec('verified')
+  assert.equal(run().confirmed,true)
+  suite("test.skip('ABC-001 deferred',()=>{})")
+  assert.equal(run(1).confirmed,false)
+  assert.equal(run(1).state,'incomplete')
+  spec('implemented')
+  put('docs/requirements/one.md','<a id="abc-002"></a>\n### ABC-002 · M0 · draft · Different\n\n**Acceptance.** Test')
+  run(2)
+})
