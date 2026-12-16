@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useRef, useState, type MouseEvent, type SyntheticEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type SyntheticEvent } from "react"
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, FileText,
-  Italic, Link2, ListTree, PanelRight, Redo2, Undo2, X,
+  Italic, Link2, ListTree, PanelRight, Plus, Redo2, Undo2, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
-  clauseAt, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
-  initialOrder, moveClauseInEditor, readDraft, references, sample, storageKey, targetLabel, targets,
+  addClauseInEditor, clauseAt, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
+  initialOrder, moveClauseInEditor, readDraft, references, sample, storageKey, targetClause, targetLabel, targetTitle,
   type ClauseId, type OrderedDraft, type Target,
 } from "@/lib/contract"
 
@@ -71,6 +71,9 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
   const [inspectorVisible, setInspectorVisible] = useState(true)
   const [mobileInspector, setMobileInspector] = useState(false)
   const [outlineVisible, setOutlineVisible] = useState(false)
+  const [addingClause, setAddingClause] = useState(false)
+  const [clauseTitleError, setClauseTitleError] = useState(false)
+  const addControl = useRef<HTMLButtonElement>(null)
   const latest = useRef(initial)
   const source = useRef<HTMLElement | null>(null)
   const canvas = useRef<HTMLDivElement>(null)
@@ -114,7 +117,7 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
 
   function save(next: OrderedDraft) {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ version: 2, ...next }))
+      localStorage.setItem(storageKey, JSON.stringify({ version: 3, ...next }))
       setSaveState("saved")
     } catch {
       setSaveState("failed")
@@ -122,6 +125,7 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
   }
 
   function openTarget(target: Target, origin?: HTMLElement) {
+    if (!draft.order.includes(targetClause(target))) return
     setHint(null)
     setInspectorVisible(true)
     setMobileInspector(true)
@@ -177,7 +181,7 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
   function showHint(event: SyntheticEvent) {
     const button = referenceButton(event)
     const target = button?.dataset.reference
-    if (!button || button.dataset.inspecting || !isTarget(target)) return
+    if (!button || button.dataset.inspecting || !isTarget(target) || !draft.order.includes(targetClause(target))) return
     const box = button.getBoundingClientRect()
     const above = window.innerHeight - box.bottom < 132
     setHint({
@@ -235,15 +239,36 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
     scrollToClause(active)
   }
 
-  const context = viewed ? targets[viewed].clause : active
-  const related = references(draft.clauses[context]).filter(target => target !== viewed)
-  const contextTitle = targets[context].title
+  function insertClause(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!editor) return
+    const title = String(new FormData(event.currentTarget).get("clause-title") ?? "")
+    const id = `clause-${crypto.randomUUID()}` as const
+    if (!addClauseInEditor(editor, active, id, title)) {
+      setClauseTitleError(true)
+      return
+    }
+    setAddingClause(false)
+    setClauseTitleError(false)
+    selectClause(id)
+  }
+
+  function cancelClause() {
+    setAddingClause(false)
+    setClauseTitleError(false)
+    addControl.current?.focus()
+  }
+
+  const context = viewed ? targetClause(viewed) : active
+  const related = references(draft.clauses[context]).filter(target => target !== viewed && draft.order.includes(targetClause(target)))
+  const contextTitle = targetTitle(context, draft.clauses)
   const activeIndex = draft.order.indexOf(active)
 
   return <div className="workspace"
     onKeyDown={event => {
       if (event.key !== "Escape") return
-      if (viewed || mobileInspector) closeInspector()
+      if (addingClause) cancelClause()
+      else if (viewed || mobileInspector) closeInspector()
       else if (outlineVisible) setOutlineVisible(false)
       setHint(null)
     }}>
@@ -279,13 +304,27 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
 
     <div className="work-area" data-inspector={inspectorVisible}>
       <nav className="outline-pane" aria-label="Document outline" data-open={outlineVisible}>
-        <div className="pane-label"><ListTree size={16} /><h2>Outline</h2></div>
+        <div className="pane-label">
+          <ListTree size={16} /><h2>Outline</h2>
+          <Button ref={addControl} size="icon-sm" variant="ghost" aria-label="Add clause" title="Add clause"
+            aria-expanded={addingClause} onClick={() => addingClause ? cancelClause() : setAddingClause(true)}><Plus /></Button>
+        </div>
         <div className="outline-items">
           {draft.order.map((id, index) => <button key={id} type="button" className="outline-item"
             aria-current={active === id ? "location" : undefined} onClick={() => selectClause(id)}>
-            <span>{String(index + 1).padStart(2, "0")}</span><span>{targets[id].title}</span>
+            <span>{String(index + 1).padStart(2, "0")}</span><span>{targetTitle(id, draft.clauses)}</span>
           </button>)}
         </div>
+        {addingClause && <form className="outline-add" onSubmit={insertClause}>
+          <label htmlFor="clause-title">Clause title</label>
+          <input id="clause-title" name="clause-title" maxLength={96} required autoFocus
+            aria-invalid={clauseTitleError} aria-describedby={clauseTitleError ? "clause-title-error" : undefined} />
+          {clauseTitleError && <p id="clause-title-error" role="alert">Enter a title for the clause.</p>}
+          <div className="outline-add-actions">
+            <Button type="submit" size="sm">Add</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={cancelClause}>Cancel</Button>
+          </div>
+        </form>}
         <div className="outline-footer">
           <span className="outline-count"><FileText size={15} />{draft.order.length} clauses</span>
           <div className="outline-move" aria-label="Move the selected clause">
@@ -333,7 +372,7 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
           {viewed ? <>
             <Button className="-ml-2 mb-4" variant="ghost" size="sm" onClick={back}><ArrowLeft />Back</Button>
             <p className="eyebrow">{targetLabel(viewed, draft.order)}</p>
-            <h3 ref={heading} tabIndex={-1}>{targets[viewed].title}</h3>
+            <h3 ref={heading} tabIndex={-1}>{targetTitle(viewed, draft.clauses)}</h3>
             <p className="passage">{excerpt(draft.clauses[context], draft.order)}</p>
             <Button variant="outline" onClick={() => selectClause(context)}><ArrowDown />Go to clause</Button>
           </> : <>
@@ -346,7 +385,7 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
             {related.map(target => <button key={target} type="button" className="reference-card" data-target={target}
               onClick={event => openTarget(target, event.currentTarget)}>
               <span className="reference-card-label">{targetLabel(target, draft.order)}</span>
-              <span className="reference-card-title">{targets[target].title}<ArrowRight size={16} /></span>
+              <span className="reference-card-title">{targetTitle(target, draft.clauses)}<ArrowRight size={16} /></span>
             </button>)}
           </div>
         </div>
@@ -354,7 +393,7 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
     </div>
     {hint && hint.target !== trail[0] && <div className="reference-hint" style={{ [hint.above ? "bottom" : "top"]: hint.edge, left: hint.left }} aria-hidden="true">
       <span className="reference-hint-label">{targetLabel(hint.target, draft.order)}</span>
-      <strong>{targets[hint.target].title}</strong><p>{excerpt(draft.clauses[targets[hint.target].clause], draft.order)}</p>
+      <strong>{targetTitle(hint.target, draft.clauses)}</strong><p>{excerpt(draft.clauses[targetClause(hint.target)], draft.order)}</p>
     </div>}
   </div>
 }

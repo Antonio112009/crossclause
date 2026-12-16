@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { getSchema, Node, type Editor, type JSONContent } from "@tiptap/core"
+import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history"
 import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model"
-import { Plugin, TextSelection } from "@tiptap/pm/state"
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state"
 import StarterKit from "@tiptap/starter-kit"
 
 export const clauses = [
@@ -13,29 +14,48 @@ export const clauses = [
   { id: "termination", title: "Term and termination" },
 ] as const
 
-export type ClauseId = typeof clauses[number]["id"]
+type FixtureId = typeof clauses[number]["id"]
+type AddedId = `clause-${string}`
+export type ClauseId = FixtureId | AddedId
 export type Target = ClauseId | "business-day"
 export type Draft = Record<ClauseId, JSONContent>
 export type OrderedDraft = { order: ClauseId[]; clauses: Draft }
 export const initialOrder = clauses.map(clause => clause.id)
 
-export const targets = {
-  ...Object.fromEntries(clauses.map(({ id, title }) => [id, {
-    title, clause: id,
-  }])),
-  "business-day": { title: "Business Day", clause: "definitions" },
-} as Record<Target, { title: string; clause: ClauseId }>
+const fixtureTitles = new Map(clauses.map(({ id, title }) => [id, title]))
+const structureChange = new PluginKey("crossclauseStructure")
+
+export function targetClause(target: Target): ClauseId {
+  return target === "business-day" ? "definitions" : target
+}
+
+export function targetTitle(target: Target, draft: Draft) {
+  if (target === "business-day") return "Business Day"
+  return fixtureTitles.get(target as FixtureId) ?? readTitle(draft[target]?.attrs?.title) ?? "Untitled clause"
+}
 
 export function targetLabel(target: Target, order: readonly ClauseId[]) {
-  return target === "business-day" ? "Defined term" : "Clause " + (order.indexOf(target) + 1)
+  if (target === "business-day") return "Defined term"
+  const index = order.indexOf(target)
+  return index < 0 ? "Unresolved reference" : "Clause " + (index + 1)
 }
 
 function referenceText(target: Target, order: readonly ClauseId[]) {
-  return target === "business-day" ? targets[target].title : targetLabel(target, order)
+  return target === "business-day" ? "Business Day" : targetLabel(target, order)
 }
 
 export function isTarget(value: unknown): value is Target {
-  return typeof value === "string" && Object.hasOwn(targets, value)
+  return value === "business-day" || isClauseId(value)
+}
+
+function isAddedId(value: unknown): value is AddedId {
+  return typeof value === "string" && /^clause-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value)
+}
+
+function readTitle(value: unknown) {
+  if (typeof value !== "string") return
+  const title = value.trim()
+  if (title && title.length <= 96 && !/[\r\n]/.test(title)) return title
 }
 
 const text = (value: string): JSONContent => ({ type: "text", text: value })
@@ -54,18 +74,24 @@ export const sample: Draft = {
   termination: doc("This Agreement continues until the services are complete. Either party may terminate it on written notice if a material breach remains unremedied for 14 days after written notice of the breach."),
 }
 
-const clauseById = new Map(clauses.map(clause => [clause.id, clause]))
-
 export function isClauseId(value: unknown): value is ClauseId {
-  return typeof value === "string" && clauseById.has(value as ClauseId)
+  return isAddedId(value) || (typeof value === "string" && fixtureTitles.has(value as FixtureId))
+}
+
+function validOrder(order: unknown): order is ClauseId[] {
+  return Array.isArray(order) && order.every(isClauseId) &&
+    new Set(order).size === order.length && initialOrder.every(id => order.includes(id))
 }
 
 function documentOrder(document: ProseMirrorNode): ClauseId[] | undefined {
   const order: ClauseId[] = []
   document.forEach(node => {
-    if (node.type.name === "clause" && isClauseId(node.attrs.id)) order.push(node.attrs.id)
+    const id = node.attrs.id
+    if (node.type.name === "clause" && isClauseId(id) && (!isAddedId(id) || readTitle(node.attrs.title))) {
+      order.push(id)
+    }
   })
-  if (order.length === document.childCount && new Set(order).size === clauses.length && order.length === clauses.length) {
+  if (order.length === document.childCount && validOrder(order)) {
     return order
   }
 }
@@ -83,24 +109,32 @@ const Clause = Node.create({
   content: "paragraph+",
   defining: true,
   isolating: true,
-  addAttributes: () => ({ id: { default: null }, number: { default: null } }),
+  addAttributes: () => ({ id: { default: null }, number: { default: null }, title: { default: null } }),
   parseHTML: () => [{
     tag: "section[data-clause]",
     contentElement: ".clause-body",
     getAttrs: node => {
       const id = node.getAttribute("data-clause")
-      return isClauseId(id) ? { id } : false
+      return isClauseId(id) ? { id, title: node.querySelector("h3")?.getAttribute("data-clause-title") } : false
     },
   }],
   renderHTML: ({ node }) => {
-    const clause = clauseById.get(node.attrs.id)
-    return ["section", { class: "clause", "data-clause": clause?.id },
-      ["h3", { contenteditable: "false" }, ["span", {}, (node.attrs.number ?? "") + "."], " " + (clause?.title ?? "")],
+    const title = fixtureTitles.get(node.attrs.id) ?? node.attrs.title ?? ""
+    return ["section", { class: "clause", "data-clause": node.attrs.id },
+      ["h3", { contenteditable: "false", "data-clause-title": title }, ["span", {}, (node.attrs.number ?? "") + "."], " " + title],
       ["div", { class: "clause-body" }, 0],
     ]
   },
   addProseMirrorPlugins: () => [new Plugin({
-    filterTransaction: transaction => !transaction.docChanged || Boolean(documentOrder(transaction.doc)),
+    filterTransaction: (transaction, state) => {
+      if (!transaction.docChanged) return true
+      const next = documentOrder(transaction.doc)
+      if (!next) return false
+      if (transaction.getMeta(structureChange) || isHistoryTransaction(transaction)) return true
+      const before = documentOrder(state.doc)
+      // Only a structural command or its history may create or remove an anchor.
+      return before?.length === next.length && before.every(id => next.includes(id))
+    },
     appendTransaction: (transactions, _, state) => {
       if (!transactions.some(transaction => transaction.docChanged)) return
       const order = documentOrder(state.doc)
@@ -115,6 +149,7 @@ const Clause = Node.create({
           if (node.attrs.label !== label) tr.setNodeMarkup(pos, undefined, { ...node.attrs, label })
         }
       })
+      if (transactions.some(transaction => transaction.getMeta(structureChange))) return closeHistory(tr)
       return tr.docChanged ? tr : undefined
     },
   })],
@@ -122,7 +157,7 @@ const Clause = Node.create({
 
 export function editorDocument(draft: OrderedDraft): JSONContent {
   return { type: "doc", content: draft.order.map((id, index) => ({
-    type: "clause", attrs: { id, number: index + 1 },
+    type: "clause", attrs: { id, number: index + 1, title: targetTitle(id, draft.clauses) },
     content: projectReferences(draft.clauses[id], draft.order).content,
   })) }
 }
@@ -130,9 +165,12 @@ export function editorDocument(draft: OrderedDraft): JSONContent {
 export function draftFromEditor(document: ProseMirrorNode): OrderedDraft {
   const order = documentOrder(document)
   if (!order) throw Error("Invalid clause structure")
-  const bodies = Object.fromEntries(order.map((id, index) => [
-    id, projectReferences({ type: "doc", content: document.child(index).toJSON().content }),
-  ])) as Draft
+  const bodies = Object.fromEntries(order.map((id, index) => {
+    const node = document.child(index)
+    const body = projectReferences({ type: "doc", content: node.toJSON().content })
+    if (isAddedId(id)) body.attrs = { title: node.attrs.title }
+    return [id, body]
+  })) as Draft
   return { order, clauses: bodies }
 }
 
@@ -145,6 +183,30 @@ export function moveClause(draft: OrderedDraft, id: ClauseId, direction: -1 | 1)
   order[destination] = id
   order[current] = neighbour
   return { ...draft, order }
+}
+
+export function addClause(draft: OrderedDraft, after: ClauseId, id: ClauseId, value: string): OrderedDraft | undefined {
+  const title = readTitle(value)
+  const index = draft.order.indexOf(after)
+  if (!title || !isAddedId(id) || index < 0 || draft.order.includes(id)) return
+  const order = [...draft.order]
+  order.splice(index + 1, 0, id)
+  const body: JSONContent = { type: "doc", attrs: { title }, content: [{ type: "paragraph" }] }
+  return { order, clauses: { ...draft.clauses, [id]: body } }
+}
+
+export function addClauseInEditor(editor: Editor, after: ClauseId, id: ClauseId, title: string) {
+  return editor.commands.command(({ state, tr }) => {
+    const next = addClause(draftFromEditor(state.doc), after, id, title)
+    if (!next) return false
+    const replacement = state.schema.nodeFromJSON(editorDocument(next))
+    closeHistory(tr).setMeta(structureChange, true)
+    tr.replaceWith(0, state.doc.content.size, replacement.content)
+    const start = clauseStart(tr.doc, id)
+    if (start === undefined) throw Error("Inserted clause is missing")
+    tr.setSelection(TextSelection.create(tr.doc, start))
+    return true
+  })
 }
 
 export function moveClauseInEditor(editor: Editor, id: ClauseId, direction: -1 | 1) {
@@ -219,15 +281,14 @@ export const storageKey = "crossclause:local-editor:services-agreement:v1"
 export function readDraft(value: string | null): OrderedDraft {
   if (value === null) return { order: initialOrder, clauses: sample }
   const parsed = JSON.parse(value) as { version: number; clauses: Draft; order?: ClauseId[] }
-  if (parsed.version !== 1 && parsed.version !== 2) throw Error("Unsupported draft format")
-  for (const id of initialOrder) {
-    if (parsed.clauses[id]?.type !== "doc" || !Array.isArray(parsed.clauses[id]?.content)) {
+  if (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3) throw Error("Unsupported draft format")
+  const order = parsed.version === 1 ? initialOrder : parsed.order
+  if (!validOrder(order)) throw Error("Invalid clause order")
+  for (const id of order) {
+    const body = parsed.clauses[id]
+    if (body?.type !== "doc" || !Array.isArray(body.content) || (isAddedId(id) && !readTitle(body.attrs?.title))) {
       throw Error("Invalid clause document")
     }
-  }
-  const order = parsed.version === 1 ? initialOrder : parsed.order
-  if (!Array.isArray(order) || order.length !== clauses.length || !order.every(isClauseId) || new Set(order).size !== clauses.length) {
-    throw Error("Invalid clause order")
   }
   const node = schema.nodeFromJSON(editorDocument({ order, clauses: parsed.clauses }))
   node.check()
