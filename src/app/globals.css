@@ -130,3 +130,9 @@ button:not([disabled]) { cursor: pointer; }
   .canvas { padding: 13px 8px 26px; }
   .paper { padding: 23px 17px; }
 }
+
+.outline-add { padding: 8px 13px 15px; }
+.outline-add label { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 650; }
+.outline-add input { width: 100%; padding: 7px 8px; border: 1px solid #8192aa; border-radius: 6px; background: white; }
+.outline-add p { color: #a22637; margin-top: 5px; font-size: 12px; }
+.outline-add-actions { display: flex; gap: 5px; margin-top: 8px; }

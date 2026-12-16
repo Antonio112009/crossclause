@@ -24,6 +24,10 @@ Use the outline controls to move a selected clause up or down. Save the new orde
 
 This trial exercises the move and renumber behaviour of [DOC-002](requirements/drafting.md#doc-002). It uses the same fixed set of clauses. The Chrome trial moved Delivery and acceptance from clause 3 to clause 2, followed the updated link from Fees and payment, undid and redid the move and reopened the saved order.
 
+## Insertion trial
+
+Add a titled clause after the current outline selection. Focus its empty body immediately and adjust subsequent numbers in the outline and references. Titles may repeat because links address stable identifiers. Test blank titles, undo and redo across an insertion, and reopening an older local draft. This exercises the insertion portion of [DOC-002](requirements/drafting.md#doc-002).
+
 ## Compare the same risks
 
 | Criterion | Tiptap with Yjs | Lexical with Yjs | Server-ordered editing without a CRDT |

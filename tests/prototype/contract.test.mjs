@@ -3,7 +3,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { getSchema } from "@tiptap/core"
 import {
-  clauseAt, clauses, clauseStart, draftFromEditor, editorDocument, extensions, initialOrder, moveClause, readDraft, sample, targetLabel,
+  addClause, clauseAt, clauses, clauseStart, draftFromEditor, editorDocument, extensions, initialOrder, moveClause, readDraft, sample, targetLabel,
 } from "../../src/lib/contract.ts"
 
 const schema = getSchema(extensions)
@@ -56,4 +56,20 @@ test("DOC-002 swapping clauses changes the projection and retains reference iden
     "acceptance")
   assert.throws(() => readDraft(JSON.stringify({version: 2, ...moved, order: [...moved.order].reverse().slice(1)})),
     /Invalid clause order/)
+})
+
+test("DOC-002 inserting a titled clause preserves stable targets across save and reopening", () => {
+  const draft = { order: initialOrder, clauses: sample }
+  const id = "clause-43bb85dd-4f69-4f09-aa47-377a63c0763e"
+  assert.equal(addClause(draft, "services", id, "   "), undefined)
+  const updated = addClause(draft, "services", id, "  Subcontracting ")
+  assert(updated)
+  assert.equal(updated.order[2], id)
+  assert.equal(updated.order[3], "acceptance")
+  assert.equal(targetLabel("acceptance", updated.order), "Clause 4")
+  assert.equal(addClause(updated, "services", id, "Duplicate identifier"), undefined)
+  const restored = readDraft(JSON.stringify({version: 3, ...updated}))
+  assert.equal(restored.clauses[id].attrs.title, "Subcontracting")
+  assert.equal(restored.clauses.payment.content[0].content.find(node => node.type === "reference").attrs.target,
+    "acceptance")
 })
