@@ -28,6 +28,10 @@ This trial exercises the move and renumber behaviour of [DOC-002](requirements/d
 
 Add a titled clause after the current outline selection. Focus its empty body immediately and adjust subsequent numbers in the outline and references. Titles may repeat because links address stable identifiers. Test blank titles, undo and redo across an insertion, and reopening an older local draft. This exercises the insertion portion of [DOC-002](requirements/drafting.md#doc-002).
 
+## Removal trial
+
+Remove a clause from the outline. Keep at least one clause in the draft and preserve links to the removed identifier as unresolved references. The inspector explains the missing target and keeps the originating reference visible. Undo restores the original clause and resolves its references. Saving and reopening preserve the unresolved state. Chrome covered removal, inspection of the broken reference, undo and redo, persistence across reload and protection of the final clause.
+
 ## Compare the same risks
 
 | Criterion | Tiptap with Yjs | Lexical with Yjs | Server-ordered editing without a CRDT |

@@ -136,3 +136,6 @@ button:not([disabled]) { cursor: pointer; }
 .outline-add input { width: 100%; padding: 7px 8px; border: 1px solid #8192aa; border-radius: 6px; background: white; }
 .outline-add p { color: #a22637; margin-top: 5px; font-size: 12px; }
 .outline-add-actions { display: flex; gap: 5px; margin-top: 8px; }
+
+.inline-reference[data-unresolved] { color: #a22637; text-decoration-color: #ba5968; text-decoration-style: dashed; }
+.inline-reference[data-unresolved]:hover, .inline-reference[data-unresolved][data-inspecting] { background: #fae9ed; }

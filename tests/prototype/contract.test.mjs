@@ -3,7 +3,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { getSchema } from "@tiptap/core"
 import {
-  addClause, clauseAt, clauses, clauseStart, draftFromEditor, editorDocument, extensions, initialOrder, moveClause, readDraft, sample, targetLabel,
+  addClause, clauseAt, clauses, clauseStart, draftFromEditor, editorDocument, extensions, initialOrder, moveClause, readDraft, removeClause, sample, targetLabel,
 } from "../../src/lib/contract.ts"
 
 const schema = getSchema(extensions)
@@ -30,9 +30,9 @@ test("UX-006 each outline anchor points at the first editable position in its cl
   }
 })
 
-test("DOC-002 the fixture rejects missing or duplicated clause anchors", () => {
+test("DOC-002 the fixture rejects empty documents and duplicated clause anchors", () => {
   const missing = editorDocument({ order: initialOrder, clauses: sample })
-  missing.content.pop()
+  missing.content.length = 0
   assert.throws(() => draftFromEditor(schema.nodeFromJSON(missing)), /Invalid clause structure/)
   const duplicate = editorDocument({ order: initialOrder, clauses: sample })
   duplicate.content[1].attrs.id = duplicate.content[0].attrs.id
@@ -49,7 +49,7 @@ test("DOC-002 swapping clauses changes the projection and retains reference iden
   const projected = editorDocument(moved)
   assert.equal(projected.content[1].attrs.id, "acceptance")
   const inlineRef = projected.content[3].content[0].content.find(node => node.type === "reference")
-  assert.deepEqual(inlineRef.attrs, { target: "acceptance", label: "Clause 2" })
+  assert.deepEqual(inlineRef.attrs, { target: "acceptance", label: "Clause 2", unresolved: false })
   const restored = readDraft(JSON.stringify({version: 2, ...moved}))
   assert.deepEqual(restored.order, moved.order)
   assert.equal(restored.clauses.payment.content[0].content.find(node => node.type === "reference").attrs.target,
@@ -72,4 +72,17 @@ test("DOC-002 inserting a titled clause preserves stable targets across save and
   assert.equal(restored.clauses[id].attrs.title, "Subcontracting")
   assert.equal(restored.clauses.payment.content[0].content.find(node => node.type === "reference").attrs.target,
     "acceptance")
+})
+
+test("DOC-002 removal preserves unresolved reference identities and the remaining clause", () => {
+  const draft = { order: initialOrder, clauses: sample }
+  const removed = removeClause(draft, "acceptance")
+  assert(removed)
+  const restored = readDraft(JSON.stringify({version: 3, ...removed}))
+  assert.equal(restored.order.includes("acceptance"), false)
+  const node = editorDocument(restored).content.find(clause => clause.attrs.id === "payment")
+  const ref = node.content[0].content.find(content => content.type === "reference")
+  assert.deepEqual(ref.attrs, {target: "acceptance", label: "Unresolved reference", unresolved: true})
+  assert.equal(targetLabel("business-day", removeClause(draft, "definitions").order), "Unresolved reference")
+  assert.equal(removeClause({ ...draft, order: ["definitions"] }, "definitions"), undefined)
 })

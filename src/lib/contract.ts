@@ -35,13 +35,19 @@ export function targetTitle(target: Target, draft: Draft) {
 }
 
 export function targetLabel(target: Target, order: readonly ClauseId[]) {
-  if (target === "business-day") return "Defined term"
-  const index = order.indexOf(target)
-  return index < 0 ? "Unresolved reference" : "Clause " + (index + 1)
+  const index = order.indexOf(targetClause(target))
+  if (index < 0) return "Unresolved reference"
+  return target === "business-day" ? "Defined term" : "Clause " + (index + 1)
+}
+
+function referenceAttributes(target: Target, order: readonly ClauseId[]) {
+  const unresolved = !order.includes(targetClause(target))
+  const label = unresolved || target !== "business-day" ? targetLabel(target, order) : "Business Day"
+  return { target, label, unresolved }
 }
 
 function referenceText(target: Target, order: readonly ClauseId[]) {
-  return target === "business-day" ? "Business Day" : targetLabel(target, order)
+  return referenceAttributes(target, order).label
 }
 
 export function isTarget(value: unknown): value is Target {
@@ -79,8 +85,7 @@ export function isClauseId(value: unknown): value is ClauseId {
 }
 
 function validOrder(order: unknown): order is ClauseId[] {
-  return Array.isArray(order) && order.every(isClauseId) &&
-    new Set(order).size === order.length && initialOrder.every(id => order.includes(id))
+  return Array.isArray(order) && order.length > 0 && order.every(isClauseId) && new Set(order).size === order.length
 }
 
 function documentOrder(document: ProseMirrorNode): ClauseId[] | undefined {
@@ -99,7 +104,7 @@ function documentOrder(document: ProseMirrorNode): ClauseId[] | undefined {
 function projectReferences(node: JSONContent, order?: readonly ClauseId[]): JSONContent {
   if (node.type === "reference" && isTarget(node.attrs?.target)) {
     const { target } = node.attrs
-    return { ...node, attrs: order ? { target, label: referenceText(target, order) } : { target } }
+    return { ...node, attrs: order ? referenceAttributes(target, order) : { target } }
   }
   return node.content ? { ...node, content: node.content.map(child => projectReferences(child, order)) } : node
 }
@@ -145,8 +150,10 @@ const Clause = Node.create({
           tr.setNodeMarkup(pos, undefined, { ...node.attrs, number: index + 1 })
         }
         if (node.type.name === "reference" && isTarget(node.attrs.target)) {
-          const label = referenceText(node.attrs.target, order)
-          if (node.attrs.label !== label) tr.setNodeMarkup(pos, undefined, { ...node.attrs, label })
+          const attrs = referenceAttributes(node.attrs.target, order)
+          if (node.attrs.label !== attrs.label || node.attrs.unresolved !== attrs.unresolved) {
+            tr.setNodeMarkup(pos, undefined, attrs)
+          }
         }
       })
       if (transactions.some(transaction => transaction.getMeta(structureChange))) return closeHistory(tr)
@@ -209,6 +216,29 @@ export function addClauseInEditor(editor: Editor, after: ClauseId, id: ClauseId,
   })
 }
 
+export function removeClause(draft: OrderedDraft, id: ClauseId): OrderedDraft | undefined {
+  if (draft.order.length <= 1 || !draft.order.includes(id)) return
+  const bodies = { ...draft.clauses }
+  delete bodies[id]
+  return { order: draft.order.filter(clause => clause !== id), clauses: bodies }
+}
+
+export function removeClauseInEditor(editor: Editor, id: ClauseId) {
+  return editor.commands.command(({ state, tr }) => {
+    const current = draftFromEditor(state.doc)
+    const next = removeClause(current, id)
+    if (!next) return false
+    const index = Math.min(current.order.indexOf(id), next.order.length - 1)
+    const replacement = state.schema.nodeFromJSON(editorDocument(next))
+    closeHistory(tr).setMeta(structureChange, true)
+    tr.replaceWith(0, state.doc.content.size, replacement.content)
+    const start = clauseStart(tr.doc, next.order[index])
+    if (start === undefined) throw Error("Next clause is missing")
+    tr.setSelection(TextSelection.create(tr.doc, start))
+    return true
+  })
+}
+
 export function moveClauseInEditor(editor: Editor, id: ClauseId, direction: -1 | 1) {
   return editor.commands.command(({ state, tr }) => {
     const next = moveClause(draftFromEditor(state.doc), id, direction)
@@ -256,7 +286,7 @@ export const extensions = [
     inline: true,
     atom: true,
     selectable: false,
-    addAttributes: () => ({ target: { default: null }, label: { default: null } }),
+    addAttributes: () => ({ target: { default: null }, label: { default: null }, unresolved: { default: false } }),
     parseHTML: () => [{
       tag: "button[data-reference]",
       getAttrs: node => {
@@ -269,6 +299,7 @@ export const extensions = [
       if (!isTarget(target)) return ["span", {}, "Unresolved reference"]
       return ["button", {
         type: "button", "data-reference": target, class: "inline-reference",
+        "data-unresolved": node.attrs.unresolved ? "true" : undefined,
         contenteditable: "false",
       }, node.attrs.label ?? referenceText(target, initialOrder)]
     },
@@ -283,7 +314,9 @@ export function readDraft(value: string | null): OrderedDraft {
   const parsed = JSON.parse(value) as { version: number; clauses: Draft; order?: ClauseId[] }
   if (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3) throw Error("Unsupported draft format")
   const order = parsed.version === 1 ? initialOrder : parsed.order
-  if (!validOrder(order)) throw Error("Invalid clause order")
+  if (!validOrder(order) || (parsed.version !== 3 && (
+    order.length !== initialOrder.length || !initialOrder.every(id => order.includes(id))
+  ))) throw Error("Invalid clause order")
   for (const id of order) {
     const body = parsed.clauses[id]
     if (body?.type !== "doc" || !Array.isArray(body.content) || (isAddedId(id) && !readTitle(body.attrs?.title))) {

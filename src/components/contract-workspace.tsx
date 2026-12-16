@@ -5,12 +5,12 @@ import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type Synt
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, FileText,
-  Italic, Link2, ListTree, PanelRight, Plus, Redo2, Undo2, X,
+  Italic, Link2, ListTree, PanelRight, Plus, Redo2, Trash2, Undo2, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   addClauseInEditor, clauseAt, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
-  initialOrder, moveClauseInEditor, readDraft, references, sample, storageKey, targetClause, targetLabel, targetTitle,
+  initialOrder, moveClauseInEditor, readDraft, references, removeClauseInEditor, sample, storageKey, targetClause, targetLabel, targetTitle,
   type ClauseId, type OrderedDraft, type Target,
 } from "@/lib/contract"
 
@@ -125,7 +125,6 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
   }
 
   function openTarget(target: Target, origin?: HTMLElement) {
-    if (!draft.order.includes(targetClause(target))) return
     setHint(null)
     setInspectorVisible(true)
     setMobileInspector(true)
@@ -181,7 +180,7 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
   function showHint(event: SyntheticEvent) {
     const button = referenceButton(event)
     const target = button?.dataset.reference
-    if (!button || button.dataset.inspecting || !isTarget(target) || !draft.order.includes(targetClause(target))) return
+    if (!button || button.dataset.inspecting || !isTarget(target)) return
     const box = button.getBoundingClientRect()
     const above = window.innerHeight - box.bottom < 132
     setHint({
@@ -259,10 +258,18 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
     addControl.current?.focus()
   }
 
+  function removeSelected() {
+    if (!editor || !removeClauseInEditor(editor, active)) return
+    const next = clauseAt(editor.state.selection.$head)
+    if (next) selectClause(next)
+  }
+
   const context = viewed ? targetClause(viewed) : active
-  const related = references(draft.clauses[context]).filter(target => target !== viewed && draft.order.includes(targetClause(target)))
+  const contextBody = draft.clauses[context]
+  const related = contextBody ? references(contextBody).filter(target => target !== viewed) : []
   const contextTitle = targetTitle(context, draft.clauses)
   const activeIndex = draft.order.indexOf(active)
+  const hintedBody = hint ? draft.clauses[targetClause(hint.target)] : undefined
 
   return <div className="workspace"
     onKeyDown={event => {
@@ -332,6 +339,8 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
               aria-label="Move selected clause up" title="Move selected clause up" onClick={() => reorder(-1)}><ArrowUp /></Button>
             <Button size="icon-sm" variant="ghost" disabled={!editor || activeIndex >= draft.order.length - 1}
               aria-label="Move selected clause down" title="Move selected clause down" onClick={() => reorder(1)}><ArrowDown /></Button>
+            <Button size="icon-sm" variant="ghost" disabled={!editor || draft.order.length <= 1}
+              aria-label="Remove selected clause" title="Remove selected clause" onClick={removeSelected}><Trash2 /></Button>
           </div>
         </div>
       </nav>
@@ -373,8 +382,10 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
             <Button className="-ml-2 mb-4" variant="ghost" size="sm" onClick={back}><ArrowLeft />Back</Button>
             <p className="eyebrow">{targetLabel(viewed, draft.order)}</p>
             <h3 ref={heading} tabIndex={-1}>{targetTitle(viewed, draft.clauses)}</h3>
-            <p className="passage">{excerpt(draft.clauses[context], draft.order)}</p>
-            <Button variant="outline" onClick={() => selectClause(context)}><ArrowDown />Go to clause</Button>
+            {contextBody ? <>
+              <p className="passage">{excerpt(contextBody, draft.order)}</p>
+              <Button variant="outline" onClick={() => selectClause(context)}><ArrowDown />Go to clause</Button>
+            </> : <p className="passage">The linked clause was removed.</p>}
           </> : <>
             <p className="eyebrow">Current clause</p>
             <h3>{contextTitle}</h3>
@@ -393,7 +404,7 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
     </div>
     {hint && hint.target !== trail[0] && <div className="reference-hint" style={{ [hint.above ? "bottom" : "top"]: hint.edge, left: hint.left }} aria-hidden="true">
       <span className="reference-hint-label">{targetLabel(hint.target, draft.order)}</span>
-      <strong>{targetTitle(hint.target, draft.clauses)}</strong><p>{excerpt(draft.clauses[targetClause(hint.target)], draft.order)}</p>
+      <strong>{targetTitle(hint.target, draft.clauses)}</strong><p>{hintedBody ? excerpt(hintedBody, draft.order) : "The linked clause was removed."}</p>
     </div>}
   </div>
 }
