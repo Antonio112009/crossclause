@@ -5,10 +5,10 @@ import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
+import { buttonVariants } from "@/components/ui/button"
 import { contractLink } from "@/lib/contract-links"
-import { checkDraftIntegrity, integrityRulesVersion } from "@/lib/draft-integrity"
-import { readContractSnapshot } from "@/server/contract-snapshots"
-import { readContract } from "@/server/contracts"
+import { integrityCoverageGaps, integrityFindingLabel, integrityRulesVersion } from "@/lib/draft-integrity"
+import { readSnapshotIntegrity } from "@/server/snapshot-integrity"
 import { validUuid } from "@/server/organisations"
 
 export default async function IntegrityPage({ params, searchParams }: {
@@ -22,16 +22,10 @@ export default async function IntegrityPage({ params, searchParams }: {
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
-  const pool = identity.runtime.applicationPool
-  const snapshot = await readContractSnapshot(pool, scope, snapshotId).catch(() => undefined)
-  if (snapshot === undefined) return <IdentityUnavailable />
-  if (!snapshot) notFound()
-  const contract = await readContract(pool, scope, snapshot.revision).catch(() => undefined)
-  if (contract === undefined) return <IdentityUnavailable />
-  if (!contract?.canEdit) notFound()
-
-  const contractHref = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
-  const { coveredClauses, findings } = checkDraftIntegrity(contract.draft)
+  const report = await readSnapshotIntegrity(identity.runtime.applicationPool, scope, snapshotId).catch(() => undefined)
+  if (report === undefined) return <IdentityUnavailable />
+  if (!report) notFound()
+  const { contractHref, snapshot, title, governingLaw, coveredClauses, findings } = report
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={`${contractHref}/versions#snapshot-${snapshot.id}`} className="workspace-back">
@@ -39,24 +33,26 @@ export default async function IntegrityPage({ params, searchParams }: {
     </Link>
     <header className="workspace-intro">
       <h1>Integrity check</h1>
-      <p>{contract.title} · {snapshot.name} · Revision {snapshot.revision} · Rules version {integrityRulesVersion}</p>
+      <p>{title} · {snapshot.name} · Revision {snapshot.revision} · Rules version {integrityRulesVersion}</p>
+      <p>Governing law · {governingLaw ?? "To be selected"}</p>
+      <a href={contractHref + "/checks/report?snapshot=" + snapshot.id} download
+        className={buttonVariants({ variant: "outline", className: "mt-3" })}>Download Markdown report</a>
     </header>
     <section className="workspace-projects" aria-labelledby="integrity-coverage-title">
       <h2 id="integrity-coverage-title">Coverage</h2>
       <p>{coveredClauses} {coveredClauses === 1 ? "clause" : "clauses"} checked for empty bodies and unresolved internal references.</p>
-      <p className="projects-empty">Coverage gaps include schedule contents, structured fields and required template sections.</p>
+      <p className="projects-empty">{integrityCoverageGaps}</p>
     </section>
     <section className="workspace-projects" aria-labelledby="integrity-findings-title">
       <h2 id="integrity-findings-title">Findings</h2>
       {findings.length ? <ul className="organisation-list">
         {findings.map(finding => <li key={`${finding.clause}:${finding.kind}`} className="version-row">
           <div className="organisation-title">
-            <strong>{finding.kind === "empty-clause" ? "Empty clause" :
-              `${finding.count} unresolved internal ${finding.count === 1 ? "reference" : "references"}`}</strong>
+            <strong>{integrityFindingLabel(finding)}</strong>
             <span>{finding.heading}</span>
           </div>
-          <Link href={contractLink(contractHref, { revision: contract.revision, clause: finding.clause })}
-            aria-label={`Open ${finding.heading} in revision ${contract.revision}`}>Open clause</Link>
+          <Link href={contractLink(contractHref, { revision: snapshot.revision, clause: finding.clause })}
+            aria-label={`Open ${finding.heading} in revision ${snapshot.revision}`}>Open clause</Link>
         </li>)}
       </ul> : <p className="projects-empty">All checked clauses contain content and all internal references resolve.</p>}
     </section>

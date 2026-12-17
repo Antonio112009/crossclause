@@ -8,6 +8,13 @@ type IntegrityFinding = {
   heading: string
 } & ({ kind: "empty-clause" } | { kind: "broken-reference"; count: number })
 
+export const integrityCoverageGaps = "Coverage gaps include schedule contents, structured fields and required template sections."
+
+export function integrityFindingLabel(finding: IntegrityFinding) {
+  if (finding.kind === "empty-clause") return "Empty clause"
+  return finding.count + " unresolved internal " + (finding.count === 1 ? "reference" : "references")
+}
+
 export function checkDraftIntegrity(draft: OrderedDraft) {
   const findings: IntegrityFinding[] = []
   const present = new Set(draft.order)
