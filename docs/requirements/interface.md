@@ -103,6 +103,8 @@ Offer a compact selection toolbar and a full context menu on right-click, keyboa
 
 At an insertion point, type / to open a searchable command menu. Support /heading, /clause, /definition, /reference, /table, /variable, /formula, /footnote, /page-break, /signature and /ai as their underlying features become available. Show English aliases with localised descriptions, keyboard navigation and a touch equivalent. Open the corresponding editor or picker at the cursor. /ai opens the assistant for the current context without automatically submitting text.
 
+The first commands open the existing clause reference and footnote forms at a caret in an editable paragraph. Open the menu on a slash at the start of a paragraph or after whitespace, or through the editing toolbar. Keep the document unchanged while searching and on cancelling a form. Escape from the slash search inserts the typed slash and query as text. Escape from the toolbar-opened menu cancels it. Ignore slashes inside words, dates, fractions and web addresses.
+
 **Acceptance.** Insert a definition and link to it with /reference. Undo the insertion as a single action. Escape permits a literal slash, and typing dates, fractions or URLs does not unexpectedly invoke a command. Hide unavailable actions and enforce permissions on execution.
 
 <a id="ux-013"></a>

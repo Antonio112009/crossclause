@@ -14,11 +14,10 @@ import { SnapshotDialog } from "@/components/snapshot-dialog"
 import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
 import { ClauseImpact } from "@/components/clause-impact"
-import { ClauseLinkDialog } from "@/components/clause-link-dialog"
 import { DraftConflict } from "@/components/draft-conflict"
 import { DraftColleagues } from "@/components/draft-colleagues"
 import { DraftingQuestions } from "@/components/drafting-questions"
-import { FootnoteDialog } from "@/components/footnote-dialog"
+import { InsertCommands } from "@/components/insert-commands"
 import { DraftCursorOverlays, showDraftCursors } from "@/components/draft-cursors"
 import { IdentityShell } from "@/components/identity-shell"
 import { InspectorPassage } from "@/components/inspector-passage"
@@ -79,10 +78,7 @@ function Toolbar({ editor, draft }: { editor: Editor | null; draft: OrderedDraft
       aria-pressed={state?.bold ?? false} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold /></Button>
     <Button size="icon-sm" variant="ghost" aria-label="Italic" title="Italic" disabled={!editor}
       aria-pressed={state?.italic ?? false} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic /></Button>
-    {editor && <>
-      <ClauseLinkDialog editor={editor} draft={draft} />
-      <FootnoteDialog editor={editor} />
-    </>}
+    {editor && <InsertCommands editor={editor} draft={draft} />}
   </div>
 }
 

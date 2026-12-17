@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react"
+import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from "react"
 import type { Editor } from "@tiptap/react"
+import { closeHistory } from "@tiptap/pm/history"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import { Link2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -10,7 +11,7 @@ import { isClauseId, referenceWording, targetTitle, type OrderedDraft } from "@/
 
 type LinkSelection = { doc: ProseMirrorNode; from: number; to: number; wording?: string }
 
-export function ClauseLinkDialog({ editor, draft }: { editor: Editor; draft: OrderedDraft }) {
+export function ClauseLinkDialog({ editor, draft, triggerRef }: { editor: Editor; draft: OrderedDraft; triggerRef?: Ref<HTMLButtonElement> }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [selection, setSelection] = useState<LinkSelection | null>(null)
   const [shown, setShown] = useState(false)
@@ -22,6 +23,7 @@ export function ClauseLinkDialog({ editor, draft }: { editor: Editor; draft: Ord
   }, [shown])
 
   function show() {
+    if (!editor.isEditable) return
     const { doc, selection: selected } = editor.state
     const { from, to, $from, $to } = selected
     setMessage("")
@@ -39,6 +41,7 @@ export function ClauseLinkDialog({ editor, draft }: { editor: Editor; draft: Ord
 
   function insert(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!editor.isEditable) return
     const chosen = selection
     if (!chosen || !editor.state.doc.eq(chosen.doc)) {
       setMessage("Reopen the link picker to use the current selection.")
@@ -52,18 +55,19 @@ export function ClauseLinkDialog({ editor, draft }: { editor: Editor; draft: Ord
     }
 
     const attrs = { target, wording: form.get("keepWording") === "on" ? chosen.wording : undefined }
-    editor.commands.insertContentAt({ from: chosen.from, to: chosen.to }, { type: "reference", attrs })
+    editor.chain().command(({ tr }) => { closeHistory(tr); return true }).insertContentAt({ from: chosen.from, to: chosen.to }, { type: "reference", attrs }).run()
     if (editor.state.doc.eq(chosen.doc)) {
       setMessage("Could not insert a link at this selection.")
       return
     }
+    editor.view.dispatch(closeHistory(editor.state.tr))
     dialog.current?.close()
     if (!editor.isDestroyed) editor.view.focus()
   }
 
   const wording = selection?.wording
   return <>
-    <Button size="icon-sm" variant="ghost" type="button" aria-label="Insert clause reference" title="Insert clause reference" onClick={show}>
+    <Button ref={triggerRef} size="icon-sm" variant="ghost" type="button" aria-label="Insert clause reference" title="Insert clause reference" onClick={show}>
       <Link2 aria-hidden="true" />
     </Button>
     <dialog aria-labelledby={`${id}-title`} className="snapshot-dialog contract-share-dialog" ref={dialog}

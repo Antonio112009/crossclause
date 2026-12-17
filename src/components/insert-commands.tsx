@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+"use client"
+
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
+import type { Editor } from "@tiptap/react"
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
+import { Slash, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { ClauseLinkDialog } from "@/components/clause-link-dialog"
+import { FootnoteDialog } from "@/components/footnote-dialog"
+import type { OrderedDraft } from "@/lib/contract"
+
+const commands = [
+  { id: "reference", label: "Link to a clause" },
+  { id: "footnote", label: "Add a footnote" },
+] as const
+
+type Anchor = { doc: ProseMirrorNode; position: number; typed: boolean }
+
+export function InsertCommands({ editor, draft }: { editor: Editor; draft: OrderedDraft }) {
+  const panel = useRef<HTMLDialogElement>(null)
+  const search = useRef<HTMLInputElement>(null)
+  const reference = useRef<HTMLButtonElement>(null)
+  const footnote = useRef<HTMLButtonElement>(null)
+  const anchor = useRef<Anchor | null>(null)
+  const [query, setQuery] = useState("")
+  const heading = useId()
+  const matches = commands.filter(command =>
+    `/${command.id} ${command.label.toLowerCase()}`.includes(query.trim().toLowerCase()))
+
+  const open = useCallback((typed: boolean) => {
+    const dialog = panel.current
+    if (!dialog || dialog.open || !editor.isEditable) return false
+    const { doc, selection } = editor.state
+    const { $from, empty, from } = selection
+    if (!empty || !$from.parent.inlineContent) return false
+    if (typed && $from.parentOffset > 0) {
+      const prefix = $from.parent.textBetween($from.parentOffset - 1, $from.parentOffset, undefined, "\uFFFC")
+      if (!/\s$/.test(prefix)) return false
+    }
+    const position = editor.view.coordsAtPos(from)
+    const above = window.innerHeight - position.bottom < 185 && position.top > window.innerHeight / 2
+    dialog.dataset.above = String(above)
+    dialog.style.setProperty("--insert-x", `${position.left}px`)
+    dialog.style.setProperty("--insert-y", `${above ? window.innerHeight - position.top + 6 : position.bottom + 6}px`)
+    anchor.current = { doc, position: from, typed }
+    setQuery("")
+    dialog.showModal()
+    search.current?.focus({ preventScroll: true })
+    return true
+  }, [editor])
+
+  useEffect(() => {
+    const target = editor.view.dom
+    function onSlash(event: globalThis.KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.repeat || event.key !== "/" ||
+        event.altKey || event.ctrlKey || event.metaKey || event.target !== target) return
+      if (open(true)) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }
+    target.addEventListener("keydown", onSlash, true)
+    return () => target.removeEventListener("keydown", onSlash, true)
+  }, [editor, open])
+
+  function finish(action?: (position: number) => void) {
+    const origin = anchor.current
+    anchor.current = null
+    panel.current?.close()
+    if (!origin || !editor.isEditable) return
+    editor.view.focus()
+    if (!editor.state.doc.eq(origin.doc)) return
+    const { selection } = editor.state
+    if (!selection.empty || selection.from !== origin.position) editor.commands.setTextSelection(origin.position)
+    action?.(origin.position)
+  }
+
+  function literal(value: string) {
+    const typed = anchor.current?.typed
+    finish(typed ? position => {
+      editor.commands.insertContentAt(position, { type: "text", text: `/${value}` })
+    } : undefined)
+  }
+
+  function select(id: typeof commands[number]["id"]) {
+    finish(() => (id === "reference" ? reference : footnote).current?.click())
+  }
+
+  function navigate(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === "Escape") {
+      event.preventDefault()
+      event.stopPropagation()
+      literal(query)
+      return
+    }
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const inSearch = event.target === search.current
+    if (inSearch && event.key === "Backspace" && !query) {
+      event.preventDefault()
+      finish()
+    } else if (inSearch && event.key === "Enter" && matches[0]) {
+      event.preventDefault()
+      select(matches[0].id)
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-command-result]"))
+      const current = buttons.findIndex(button => button === event.target)
+      if (!inSearch && current < 0) return
+      const next = event.key === "ArrowUp" ? (inSearch ? buttons.at(-1) : buttons[current - 1]) : buttons[current + 1]
+      event.preventDefault()
+      const destination = next ?? search.current
+      destination?.focus()
+    }
+  }
+
+  return <>
+    <ClauseLinkDialog editor={editor} draft={draft} triggerRef={reference} />
+    <FootnoteDialog editor={editor} triggerRef={footnote} />
+    <Button size="icon-sm" variant="ghost" type="button" aria-label="Insert content" aria-haspopup="dialog"
+      title="Insert content (/)" onClick={() => open(false)}><Slash aria-hidden="true" /></Button>
+    <dialog ref={panel} className="snapshot-dialog insert-commands" aria-labelledby={heading} onKeyDown={navigate}
+      onCancel={event => { event.preventDefault(); finish() }}>
+      <header className="snapshot-header">
+        <h2 id={heading}>Insert at cursor</h2>
+        <Button size="icon-sm" variant="ghost" type="button" aria-label="Close insertion commands" onClick={() => finish()}><X /></Button>
+      </header>
+      <label className="contract-command-search">
+        <input ref={search} type="text" aria-label="Search insertion commands" placeholder="Search insertion commands"
+          value={query} onChange={event => {
+            const value = event.currentTarget.value
+            if (anchor.current?.typed && /[0-9/.:]/.test(value)) literal(value)
+            else setQuery(value)
+          }} />
+      </label>
+      <div className="contract-command-results">
+        {matches.map(command => <button key={command.id} data-command-result type="button" onClick={() => select(command.id)}>
+          <span>/{command.id}</span>{command.label}
+        </button>)}
+        {!matches.length && <p role="status">No matching insertion commands.</p>}
+      </div>
+    </dialog>
+  </>
+}
