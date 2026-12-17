@@ -11,6 +11,8 @@ Show incoming and outgoing references, definitions, exceptions, precedence and o
 
 When inserting a clause link, an editor can identify it as a cross-reference, definition, exception, rule of precedence or obligation dependency. Store that choice with the explicit link. Show the recorded link type with outgoing links and direct incoming references in the inspector. Multiple link types between the same two clauses remain distinguishable. Copying or renumbering a draft preserves the type. Client copies use the author’s link text or current clause number.
 
+From an inline reference’s inspector, an editor can change its destination, relationship and displayed wording, or remove the link while retaining custom wording. An unresolved link always allows reselection of its destination. If headings repeat, show numbered destinations and ask the editor to choose by clause number. Apply the edit to the source reference as one undoable change. Reopen the link if the document has changed since the editor opened the form.
+
 **Acceptance.** Navigate from payment to the business day definition and back without losing the cursor. Ask about ambiguous titles. Terminate cycles safely.
 
 <a id="lnk-002"></a>
