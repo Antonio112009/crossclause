@@ -145,8 +145,8 @@ export default async function VersionsPage({ params, searchParams }: {
           <div className="organisation-title">
             <strong>Revision {revision.revision}{revision.revision === head.revision && " · Current"}</strong>
             <span>
+              {revision.authorName}{revision.authorId === identity.actor.id && " (you)"} ·{" "}
               <time dateTime={revision.savedAt.toISOString()}>{utcDate.format(revision.savedAt)} UTC</time>
-              {revision.authorId === identity.actor.id && " · You"}
             </span>
             {revision.restoredFrom !== null && <span>Restored from revision {revision.restoredFrom}</span>}
             {revision.undoesRevision !== null &&

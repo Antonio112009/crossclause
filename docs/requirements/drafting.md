@@ -130,6 +130,8 @@ Open the internal notes for a working draft from the current clause. An owner, e
 
 Group consecutive edits by author, clause and session into meaningful changes. Record author, time, origin (editor, AI, MCP or import), initiator and diff. Separate authors and manual checkpoints. Allow manual versions, audited label changes and insertion of a chosen version label via a [template field](templates.md#tpl-004).
 
+Show the recorded author's display name and save time beside each revision in the contract's version history. Capture the name when a new revision is committed, including restoration and reversal. For older revisions populate the name from their stored author account during migration. Keep the original account identifier and display name when project access changes. Exclude revision attribution from client copies.
+
 **Acceptance.** Two people and an agent edit one clause. Show three attributable changes without logging keystrokes. Moving a label cannot replace a previously exported snapshot. Restoration creates a new version.
 
 <a id="doc-015"></a>

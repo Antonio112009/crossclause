@@ -236,4 +236,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (24);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 25
+) AS apply_revision_author_names \gset
+
+\if :apply_revision_author_names
+  \ir migrations/0025_revision_author_names.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (25);
+\endif
+
 COMMIT;

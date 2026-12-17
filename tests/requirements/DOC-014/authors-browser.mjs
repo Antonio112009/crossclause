@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { randomUUID } from "node:crypto"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { Pool } from "pg"
+import { chromium } from "playwright"
+import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { listContractRevisions } from "../../../src/server/contracts.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const browser = await chromium.launch()
+const scratch = await mkdtemp(join(tmpdir(), "crossclause-author-copy-"))
+
+try {
+  const page = await browser.newPage()
+  const editor = await browser.newPage()
+  for (const browserPage of [page, editor]) browserPage.setDefaultTimeout(7500)
+  const button = (root, name) => root.getByRole("button", { name, exact: true })
+  await enrolFirstSession(page, { origin, email: "owner@example.test", password })
+  await page.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await page.getByLabel("Project name").fill("Version authors project")
+  await button(page, "Create project").click()
+  await page.getByRole("heading", { name: "Version authors project", level: 1 }).waitFor()
+  const project = page.url()
+  await page.getByLabel("Contract title", { exact: true }).fill("Synthetic version authors")
+  await button(page, "Create blank draft").click()
+  await page.waitForURL(/\/contracts\/[a-f0-9-]+$/)
+  const contract = page.url()
+  const [, , organisationId, , projectId, , contractId] = new URL(contract).pathname.split("/")
+  const scope = { organisationId, projectId, contractId, actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID }
+  await page.goto(project + "/people")
+  const invitee = { email: "editor@example.test", name: "History Editor", role: "editor", password }
+  await registerColleague(page, editor, invitee)
+  await enrolFirstSession(editor, { origin, ...invitee })
+  await editor.goto(contract)
+
+  const clause = editor.getByTestId("canvas").locator(".tiptap .clause-body p").first()
+  await clause.click()
+  const commit = editor.waitForResponse(response => response.request().method() === "POST" && response.url() === contract)
+  const wording = "Synthetic evidence of the second author's work."
+  await editor.keyboard.insertText(wording)
+  assert((await commit).ok())
+  await editor.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
+
+  const versions = contract + "/versions"
+  await page.goto(versions)
+  const history = page.getByRole("region", { name: "Version history" })
+  const author = name => history.getByText(name, { exact: false })
+  await author("Browser Owner (you)").waitFor()
+  await author(invitee.name).waitFor()
+  const { revisions } = await listContractRevisions(pool, scope)
+  assert.deepEqual(revisions.map(({ revision, authorName }) => [revision, authorName]),
+    [[2, invitee.name], [1, "Browser Owner"]])
+  assert.notEqual(revisions[0].authorId, revisions[1].authorId)
+
+  const snapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Client draft" })
+  assert(snapshot)
+  const print = versions + "/" + snapshot.id + "/print"
+  const preview = await page.request.get(print + "/content")
+  assert.equal(preview.status(), 200)
+  const html = await preview.text()
+  assert(html.includes("Synthetic evidence of the second author"))
+  assert(!html.includes(invitee.name) && !html.includes("Browser Owner"))
+  const docx = await page.request.get(print + "/word")
+  assert.equal(docx.status(), 200)
+  const file = join(scratch, "client.docx")
+  await writeFile(file, await docx.body())
+  const content = execFileSync("unzip", ["-p", file, "word/document.xml", "docProps/core.xml"], { encoding: "utf8" })
+  assert(content.includes("Synthetic evidence of the second author"))
+  assert(!content.includes(invitee.name) && !content.includes("Browser Owner"))
+
+  await page.goto(project + "/people")
+  await button(page, "Remove access for " + invitee.name).click()
+  await button(page, "Remove access for " + invitee.name).waitFor({ state: "hidden" })
+  assert.equal((await editor.request.get(versions)).status(), 404)
+  await page.goto(versions)
+  await author(invitee.name).waitFor()
+} finally {
+  await Promise.all([browser.close(), pool.end(), rm(scratch, { recursive: true, force: true })])
+}
