@@ -64,7 +64,8 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
           FROM blocks AS paragraph
           CROSS JOIN LATERAL (
             SELECT string_agg(CASE inline.node ->> 'type' WHEN 'text' THEN inline.node ->> 'text'
-                WHEN 'footnote' THEN ' ' || (inline.node #>> '{attrs,text}') || ' ' ELSE ' ' END,
+                WHEN 'footnote' THEN ' ' || (inline.node #>> '{attrs,text}') || ' '
+                WHEN 'textVariable' THEN inline.node #>> '{attrs,value}' ELSE ' ' END,
               '' ORDER BY inline.position) AS body
             FROM jsonb_array_elements(paragraph.document -> 'content') WITH ORDINALITY AS inline(node, position)
           ) AS block

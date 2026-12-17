@@ -6,6 +6,7 @@ import { Plugin, PluginKey, Selection, TextSelection } from "@tiptap/pm/state"
 import StarterKit from "@tiptap/starter-kit"
 import { noteText } from "./clause-notes.ts"
 import { Footnote } from "./document-footnotes.ts"
+import { readTextVariable, textVariables, TextVariable } from "./text-variables.ts"
 
 export const clauses = [
   { id: "definitions", title: "Definitions" },
@@ -147,6 +148,11 @@ function projectInline(node: JSONContent, order?: readonly ClauseId[], nextFootn
     const text = noteText(node.attrs?.text)
     if (!text) throw Error("Invalid footnote")
     return { type: "footnote", attrs: nextFootnote ? { text, number: nextFootnote() } : { text } }
+  }
+  if (node.type === "textVariable") {
+    const field = readTextVariable(node.attrs)
+    if (!field) throw Error("Invalid text variable")
+    return { ...node, attrs: field }
   }
   if (node.type === "orderedList") {
     return { type: "orderedList", attrs: listNumbering(node), content: node.content?.map(child => projectInline(child, order, nextFootnote)) }
@@ -414,6 +420,7 @@ export const extensions = [
   Node.create({ name: "doc", topNode: true, content: "clause+" }),
   Clause,
   Footnote,
+  TextVariable,
   StarterKit.configure({
     document: false,
     blockquote: false, codeBlock: false,
@@ -471,6 +478,7 @@ export function readDraft(value: string | null): OrderedDraft {
   node.descendants(child => {
     if (child.type.name === "reference" && !isTarget(child.attrs.target)) throw Error("Invalid target")
   })
+  textVariables(node)
   return draftFromEditor(node)
 }
 
@@ -503,6 +511,7 @@ export function excerpt(content: JSONContent, order: readonly ClauseId[]): strin
       return referenceText(node.attrs.target, order, node.attrs.wording)
     }
     if (node.type === "footnote") return ` [${noteText(node.attrs?.text) ?? "Footnote"}]`
+    if (node.type === "textVariable") return readTextVariable(node.attrs)?.value ?? ""
     return node.type === "hardBreak" ? " " : node.text ?? ""
   }).join("")).join(" ")
 }
@@ -557,13 +566,14 @@ function clientInline(node: JSONContent, order: readonly ClauseId[]): ClientInli
       target: order.includes(target) ? target : undefined,
     }
   }
-  if (node.type === "text" && typeof node.text === "string") {
+  const text = node.type === "textVariable" ? readTextVariable(node.attrs)?.value : node.type === "text" ? node.text : undefined
+  if (typeof text === "string") {
     const marks = (node.marks ?? []).map(mark => {
       const match = exportMarks.find(supported => supported === mark.type)
       if (!match) throw Error("Unsupported contract formatting")
       return match
     })
-    return { kind: "text", text: exportText(node.text), marks }
+    return { kind: "text", text: exportText(text), marks }
   }
   throw Error("Unsupported contract content")
 }
