@@ -62,16 +62,28 @@ try {
 
   const level = prompts.getByLabel("Guidance level", { exact: true })
   assert.equal(await level.inputValue(), "Balanced")
+  await level.selectOption("Essential")
+  const currentQuestion = prompts.locator(":scope > .drafting-question")
+  await currentQuestion.getByText(scopePrompt, { exact: true }).waitFor()
+  assert.equal(await prompts.getByText(changesPrompt, { exact: true }).count(), 0)
+  await acceptance.click()
+  await currentQuestion.getByText(acceptancePrompt, { exact: true }).waitFor()
+  await owner.reload()
+  await owner.waitForFunction(() => document.querySelector('.drafting-question-settings select')?.value === "Essential")
+  await outline.getByRole("button", { name: /Change control$/ }).click()
   await level.selectOption("Thorough")
   await prompts.getByText(scopePrompt, { exact: true }).waitFor()
   await prompts.getByText(acceptancePrompt, { exact: true }).waitFor()
 
-  const currentQuestion = prompts.locator(":scope > .drafting-question")
   await currentQuestion.getByText("Record a decision", { exact: true }).click()
   const decision = "The parties will agree changes in the weekly meeting."
   await currentQuestion.getByLabel("Answer or reason", { exact: true }).fill(decision)
   await button(currentQuestion, "Save answer").click()
   await prompts.getByText("Saved decisions (1)", { exact: true }).waitFor()
+  await level.selectOption("Essential")
+  await prompts.getByText("Saved decisions (1)", { exact: true }).click()
+  await prompts.locator(".clause-note-body").filter({ hasText: decision }).waitFor()
+  await prompts.getByText("Saved decisions (1)", { exact: true }).click()
   await level.selectOption("Silent")
   await prompts.getByText(scopePrompt, { exact: true }).waitFor({ state: "hidden" })
   await prompts.getByText("Saved decisions (1)", { exact: true }).click()
@@ -85,6 +97,15 @@ try {
   assert.equal(await level.inputValue(), "Silent")
   await level.selectOption("Balanced")
   await prompts.getByText(scopePrompt, { exact: true }).waitFor()
+
+  await level.selectOption("Essential")
+  for (const prompt of [scopePrompt, acceptancePrompt]) {
+    await currentQuestion.getByText(prompt, { exact: true }).waitFor()
+    await currentQuestion.getByText("Record a decision", { exact: true }).click()
+    await button(currentQuestion, "Defer").click()
+  }
+  await prompts.getByText("Every question has a recorded decision.", { exact: true }).waitFor()
+  await prompts.getByText("Saved decisions (3)", { exact: true }).waitFor()
 
   await reader.goto(contract)
   await canvas(reader).getByText(answer, { exact: true }).waitFor()
