@@ -13,11 +13,19 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
   const contract = await readContract(pool, scope, snapshot.revision)
   if (!contract?.canExport) return null
 
+  const governingLaw = governingLawName(contract.governingLaw)
   return {
     contractHref: "/workspace/" + scope.organisationId + "/projects/" + scope.projectId + "/contracts/" + scope.contractId,
     snapshot,
     title: contract.title,
-    governingLaw: governingLawName(contract.governingLaw),
+    governingLaw,
+    reviewScope: {
+      checks: "Contract structure",
+      legalPack: "Unavailable",
+      nextInput: governingLaw
+        ? "Confirm the intended execution date and assessment date for legal review."
+        : "Choose the governing law and confirm the intended execution date and assessment date for legal review.",
+    },
     starter: checkStarterSections(contract.draft, findStarterVersion(contract.starterId, contract.starterVersion)),
     ...checkDraftIntegrity(contract.draft),
   }
@@ -28,7 +36,7 @@ function markdownText(value: string) {
 }
 
 export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof readSnapshotIntegrity>>>, origin: string) {
-  const { contractHref, snapshot, title, governingLaw, coveredClauses, findings, starter } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter } = report
   const jurisdiction = governingLaw ? markdownText(governingLaw) : "To be selected"
   const evidenceLink = (clause?: typeof findings[number]["clause"]) =>
     new URL(contractLink(contractHref, { revision: snapshot.revision, clause }), origin).href
@@ -42,7 +50,17 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
     "- Snapshot ID: " + snapshot.id,
     "- Revision: [" + snapshot.revision + "](" + evidenceLink() + ")",
     "- Integrity rules version: " + integrityRulesVersion,
+    "",
+    "## Review scope",
+    "",
     "- Governing law: " + jurisdiction,
+    "- Review scope: " + reviewScope.checks,
+    "- Legal pack: " + reviewScope.legalPack,
+    "",
+    reviewScope.nextInput,
+    "",
+    "## Checks performed",
+    "",
     "- Clauses checked: " + coveredClauses,
     "- Checks: Empty clause bodies and unresolved internal references",
     starter
@@ -64,7 +82,6 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
     "## Coverage gaps",
     "",
     integrityCoverageGaps,
-    "The checks are textual. Legal analysis is unavailable.",
     "",
   ].join("\n")
 }
