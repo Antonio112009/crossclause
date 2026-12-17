@@ -37,6 +37,8 @@ try {
     return { project, contract }
   }
 
+  await owner.goto(directory)
+  assert.equal(new URL(owner.url()).pathname, "/sign-in")
   await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
   await company(owner, firstName).click()
   await heading(owner, firstName).waitFor()
@@ -51,6 +53,7 @@ try {
   await heading(owner, secondName).waitFor()
   const secondOrganisation = owner.url()
   assert.notEqual(firstOrganisation, secondOrganisation)
+  await owner.locator(".organisation-facts").getByText(/^owner$/i).waitFor()
   assert(await owner.getByRole("checkbox", { name: "Keep this organisation isolated", exact: true }).isChecked())
   const secondTitle = "Synthetic second company contract"
   const second = await createProjectAndDraft(secondTitle, "The second company keeps its delivery record.")
@@ -68,6 +71,45 @@ try {
   await owner.getByTestId("canvas").getByText(firstWording, { exact: true }).waitFor()
   assert.equal(await owner.getByRole("link", { name: secondTitle, exact: true }).count(), 0)
 
+  const role = "Synthetic supplying party"
+  await owner.goto(first.contract + "/settings")
+  await owner.getByLabel("Our party’s role", { exact: true }).fill(role)
+  await button(owner, "Save drafting brief").click()
+  await owner.waitForURL(first.contract)
+  await owner.getByRole("banner").getByText(`· Our role · ${role}`, { exact: true }).waitFor()
+  await button(owner.getByRole("banner"), "Switch organisation").getByText(firstName, { exact: true }).waitFor()
+  await owner.getByRole("banner").getByText(projectName, { exact: true }).waitFor()
+
+  await owner.goto(firstOrganisation + "/search")
+  const query = owner.getByRole("searchbox", { name: "Words or quoted phrase", exact: true })
+  await query.fill('"proof of payment"')
+  await button(owner, "Search").click()
+  const sourceResults = owner.getByRole("region", { name: "Clauses", exact: true })
+  const previousSelection = sourceResults.getByRole("checkbox", { name: /Compare/ })
+  await previousSelection.check()
+  assert(await previousSelection.isChecked())
+  await owner.goto(first.contract)
+
+  await button(owner, "Switch organisation").click()
+  const switcher = owner.getByRole("dialog", { name: "Switch organisation", exact: true })
+  await button(switcher, secondName).click()
+  await owner.waitForURL(secondOrganisation)
+  await heading(owner, secondName).waitFor()
+  assert.equal(await owner.getByText(firstTitle, { exact: true }).count(), 0)
+  assert.equal(await owner.getByRole("navigation", { name: "Open contracts", exact: true }).count(), 0)
+  await owner.getByRole("link", { name: "Search organisation", exact: true }).click()
+  await query.waitFor()
+  assert.equal(await query.inputValue(), "")
+  assert.equal(await previousSelection.count(), 0)
+  await query.fill('"proof of payment"')
+  await button(owner, "Search").click()
+  await owner.getByText("No matches. Try different words or another project.", { exact: true }).waitFor()
+  await owner.goto(second.contract)
+  const tabs = owner.getByRole("navigation", { name: "Open contracts", exact: true })
+  await tabs.getByRole("link", { name: secondTitle, exact: true }).waitFor()
+  assert.equal(await tabs.getByRole("link", { name: firstTitle, exact: true }).count(), 0)
+  assert.equal(await owner.getByText(role, { exact: false }).count(), 0)
+
   await owner.goto(first.project + "/people")
   const colleague = { email: "reader@example.test", name: "Synthetic directory reader", role: "reader", password }
   await registerColleague(owner, reader, colleague)
@@ -76,6 +118,11 @@ try {
   assert.equal(await company(reader, secondName).count(), 0)
   assert.equal((await reader.request.get(secondOrganisation)).status(), 404)
   assert.equal((await reader.request.get(second.contract)).status(), 404)
+  await reader.goto(first.contract)
+  await button(reader, "Switch organisation").click()
+  const restrictedSwitcher = reader.getByRole("dialog", { name: "Switch organisation", exact: true })
+  await restrictedSwitcher.getByText("No other organisations available.", { exact: true }).waitFor()
+  assert.equal(await button(restrictedSwitcher, secondName).count(), 0)
 } finally {
   await browser.close()
 }

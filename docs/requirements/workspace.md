@@ -5,15 +5,15 @@
 An organisation owns its data. Projects group contracts by transaction or business area. A counterparty record grants no access. Combining data across organisations requires [sharing permission](#org-006).
 
 <a id="org-001"></a>
-### ORG-001 · M0 · draft · Create and switch organisations
+### ORG-001 · M0 · verified · Create and switch organisations
 
 Users sign in with personal accounts and own the organisations they create. List only organisations backed by an active membership for the authenticated actor. Show sign-in and second-factor enrolment or challenge before opening the private workspace. Keep the organisation, project and our party’s role visible in the editor header.
 
 An authenticated account can create an additional organisation from the directory. Create the organisation and its first owner membership together. Start with isolation enabled. Show the new organisation alongside existing memberships and offer to open it immediately.
 
-From a stored contract, open a switcher that loads current organisation memberships. Open the selected organisation’s workspace without carrying over the original project filters or tabs. If the editor has unsaved wording, ask them to save and switch or return to editing. Wait for a confirmed save before navigating. If the save fails or conflicts, keep the current document open and allow recovery. Check access again when opening the destination.
+From a stored contract, open a switcher that loads current organisation memberships. Open the selected organisation’s landing page and clear the active search, comparison selection and project filters. Only the destination’s history and open contracts are available there. Keep each account’s saved tabs separate by organisation as specified in [UX-003](interface.md#ux-003). If the editor has unsaved wording, ask them to save and switch or return to editing. Wait for a confirmed save before navigating. If the save fails or conflicts, keep the current document open and allow recovery. Check access again when opening the destination.
 
-**Acceptance.** Create identically named projects in two companies. On switching, offer to save edits in the original company first, then clear search, workspace history and selected files.
+**Acceptance.** Create identically named projects in two companies. On switching, offer to save edits in the original company first, then open the destination without the original workspace’s search, history or selected documents.
 
 **Evidence.** [Create and switch between isolated companies with identically named projects](../../tests/requirements/ORG-001/organisation-directory.test.mjs) and [save-confirmed switching from the editor](../../tests/requirements/ORG-001/organisation-switch.test.mjs).
 
