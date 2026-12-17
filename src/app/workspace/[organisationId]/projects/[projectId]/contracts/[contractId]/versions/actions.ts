@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use server"
 
+import { revalidatePath } from "next/cache"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { pageIdentity } from "@/app/_identity"
@@ -9,6 +10,7 @@ import { validUuid } from "@/server/organisations"
 import { applyHistoricalUndo } from "@/server/historical-undo"
 import { nameContractSnapshot, restoreContractSnapshot } from "@/server/contract-snapshots"
 import { contractTitle, duplicateContractSnapshot } from "@/server/contracts"
+import { submitSnapshotForReview } from "@/server/snapshot-review-requests"
 import { recordSigningDeclaration, signingDate } from "@/server/snapshot-signing"
 import { noteText } from "@/lib/clause-notes"
 import { validSnapshotName } from "@/lib/snapshots"
@@ -83,4 +85,15 @@ export async function undoRevision(organisationId: string, projectId: string, co
   if (result?.status === "blocked") return "This undo needs manual review. Reopen version history for the details."
   if (result?.status !== "saved") return "Could not undo this revision. Try again."
   redirect(identity.href + "/versions#revision-" + result.revision)
+}
+
+export async function requestSnapshotReview(organisationId: string, projectId: string, contractId: string,
+  snapshotId: string, _previous: string | null) {
+  const identity = await writeScope(organisationId, projectId, contractId)
+  if (!identity) return "Could not verify this request."
+  const request = await submitSnapshotForReview(identity.pool, identity.scope, snapshotId).catch(() => undefined)
+  if (request === null) return "Review submission requires edit access to an active project and an available snapshot."
+  if (!request) return "Could not submit this snapshot. Try again."
+  revalidatePath(`${identity.href}/versions`)
+  redirect(`${identity.href}/versions#snapshot-${request.snapshotId}`)
 }

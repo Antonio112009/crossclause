@@ -168,7 +168,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 <details>
 <summary>M0 · F · Local review and search — 2/13</summary>
 
-- [ ] [DOC-005](docs/requirements/drafting.md#doc-005) Approve a revision · `draft` · `untested`
+- [ ] [DOC-005](docs/requirements/drafting.md#doc-005) Approve a revision · `draft` · `partial`
 - [x] [DOC-015](docs/requirements/drafting.md#doc-015) Record external signing · `verified` · `passed`
 - [ ] [LNK-001](docs/requirements/connections.md#lnk-001) Trace dependencies · `draft` · `untested`
 - [ ] [LNK-002](docs/requirements/connections.md#lnk-002) Assess the impact of an edit · `draft` · `partial`
