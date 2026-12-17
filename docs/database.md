@@ -37,6 +37,8 @@ The server adapter acquires one pooled client for each organisation lookup and k
 
 Project reads and writes reuse the same transaction scope. Project grants reference both a project and a membership in the same organisation. Row policies keep project reads scoped to owners and active grant holders, and restrict project insertion to owners. A repeated creation with the same project ID, owner and name returns the existing record. Independent projects can share a name.
 
+Company profiles use one append-only history per organisation. An owner submits the displayed base version with a request ID. The organisation and version key serialises concurrent saves and makes earlier details stable. The request ID ties a repeated submission to its original fields and author. Row policies scope profile reads and appends to active owners.
+
 The pilot client directory uses organisation-owned records and a project association with composite foreign keys to both sides. Client names carry no uniqueness constraint. The organisation owner creates records and links. The project row policy limits which associations a colleague can read.
 
 Project folders use an optional parent key in the same project. Creation takes an idempotency identifier. Renames check a folder settings version while keeping its identifier and parent. The application role has permission to update the name and settings version.
