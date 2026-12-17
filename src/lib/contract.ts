@@ -46,7 +46,7 @@ function referenceAttributes(target: Target, order: readonly ClauseId[]) {
   return { target, label, unresolved }
 }
 
-function referenceText(target: Target, order: readonly ClauseId[]) {
+export function referenceText(target: Target, order: readonly ClauseId[]) {
   return referenceAttributes(target, order).label
 }
 

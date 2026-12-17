@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
 import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
+import { InspectorPassage } from "@/components/inspector-passage"
 import { useDraftSave } from "@/components/use-draft-save"
 import type { StoredDraft } from "@/lib/draft-save"
 import {
@@ -186,22 +187,27 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     }
   }
 
-  function openTarget(target: Target, origin?: HTMLElement) {
+  function openTarget(target: Target, origin?: HTMLElement, fromDocument = false) {
     setHint(null)
     setInspectorVisible(true)
     setMobileInspector(true)
     setOutlineVisible(false)
-    if (origin && !trail.length) {
+    if (origin && (fromDocument || !trail.length)) {
+      if (source.current) delete source.current.dataset.inspecting
       source.current = origin
       if (origin.dataset.reference) origin.dataset.inspecting = "true"
       inspectorScroll.current = []
-    } else {
-      inspectorScroll.current.push(inspector.current?.scrollTop ?? 0)
+      pendingScroll.current = 0
+      setTrail([target])
+      return
     }
+
+    inspectorScroll.current.push(inspector.current?.scrollTop ?? 0)
     pendingScroll.current = 0
     const previous = trail.indexOf(target)
     if (previous < 0) setTrail([...trail, target])
     else {
+      pendingScroll.current = inspectorScroll.current[previous] ?? 0
       inspectorScroll.current.length = previous
       setTrail(trail.slice(0, previous + 1))
     }
@@ -231,10 +237,6 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   }
 
   function back() {
-    if (trail.length < 2) {
-      closeInspector()
-      return
-    }
     pendingScroll.current = inspectorScroll.current.pop() ?? 0
     setTrail(trail => trail.slice(0, -1))
   }
@@ -258,7 +260,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     const target = button?.dataset.reference
     if (button && isTarget(target)) {
       event.preventDefault()
-      openTarget(target, button)
+      openTarget(target, button, true)
       return
     }
 
@@ -455,7 +457,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               if (button && isTarget(target) && (event.key === "Enter" || event.key === " ")) {
                 event.preventDefault()
                 event.stopPropagation()
-                openTarget(target, button)
+                openTarget(target, button, true)
               }
             }}
             onClick={openFromDocument} onMouseOver={showHint} onFocus={showHint}
@@ -484,26 +486,26 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </div>
         <div className="inspector-body">
           {viewed ? <>
-            <Button className="-ml-2 mb-4" variant="ghost" size="sm" onClick={back}><ArrowLeft />Back</Button>
+            {trail.length > 1 && <Button className="-ml-2 mb-4" variant="ghost" size="sm" onClick={back}><ArrowLeft />Back</Button>}
             <p className="eyebrow">{targetLabel(viewed, draft.order)}</p>
             <h3 ref={heading} tabIndex={-1}>{targetTitle(viewed, draft.clauses)}</h3>
             {contextBody ? <>
-              <p className="passage">{excerpt(contextBody, draft.order)}</p>
+              <InspectorPassage body={contextBody} order={draft.order} open={openTarget} />
               <Button variant="outline" onClick={() => selectClause(context)}><ArrowDown />Go to clause</Button>
             </> : <p className="passage">The linked clause was removed.</p>}
           </> : <>
             <p className="eyebrow">Current clause</p>
             <h3>{contextTitle}</h3>
+            <div className="linked">
+              <h4>Linked from this clause</h4>
+              {related.length === 0 && <p className="empty-links">No outgoing references.</p>}
+              {related.map(target => <button key={target} type="button" className="reference-card" data-target={target}
+                onClick={event => openTarget(target, event.currentTarget)}>
+                <span className="reference-card-label">{targetLabel(target, draft.order)}</span>
+                <span className="reference-card-title">{targetTitle(target, draft.clauses)}<ArrowRight size={16} /></span>
+              </button>)}
+            </div>
           </>}
-          <div className="linked">
-            <h4>Linked from this clause</h4>
-            {related.length === 0 && <p className="empty-links">No outgoing references.</p>}
-            {related.map(target => <button key={target} type="button" className="reference-card" data-target={target}
-              onClick={event => openTarget(target, event.currentTarget)}>
-              <span className="reference-card-label">{targetLabel(target, draft.order)}</span>
-              <span className="reference-card-title">{targetTitle(target, draft.clauses)}<ArrowRight size={16} /></span>
-            </button>)}
-          </div>
         </div>
       </aside>
     </div>
