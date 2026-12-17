@@ -9,7 +9,7 @@ Candidates reflect npm latest tags with Node on branch 26. The workstation has N
 | Component | Candidate | Purpose |
 | --- | --- | --- |
 | [Node.js](https://nodejs.org/en/about/previous-releases) / pnpm | 26.15.0 / 12.29.0 | Runtime and lockfile |
-| [Next.js](https://nextjs.org/docs/app/getting-started/installation) | 16.5.2 | App Router, Server Components and Route Handlers |
+| [Next.js](https://nextjs.org/docs/app/getting-started/installation) | 16.5.3 | App Router, Server Components and Route Handlers |
 | React / react-dom | 19.3.1 | Interactive editor and inspector |
 | TypeScript | 7.0.2 | Strict mode and separate type checking |
 | [Tailwind CSS](https://tailwindcss.com/docs/installation/framework-guides/nextjs) and @tailwindcss/postcss | 4.3.5 | Styling |
