@@ -20,4 +20,22 @@ The indexed application adapters at commit dcc18f3147d1891baf6908212ad488ae5869f
 | Search | 248 ms | 974.9 ms | 1,000 ms | Within target |
 | Save | 22 ms | 38.4 ms | 500 ms | Within target |
 
-Both runs measure database adapters. HTTP processing, client rendering and concurrent review remain open under OPS-007.
+## Repeat with concurrent saved checks
+
+The application adapters at commit `b77ee36e836aff133a64b15a6fcce2ac6ac22a66` used the same PostgreSQL, Node.js, fixture and resource limits. The ten editors also submitted structural checks on their fixed snapshots during the same search and save cycles. A concurrent worker claimed runs from PostgreSQL and read the revision recorded by each request.
+
+The run warmed up for 30 seconds and measured 900.5 seconds. The worker completed all 2,122 queued checks across warm-up and measurement. Each result retained its fixed revision and coverage of 100 clauses. The ten working drafts reopened at the expected revisions with the last acknowledged wording.
+
+| Operation | Measured samples | Errors | p50 | p95 | Target p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Search | 20,489 | 0 | 269.4 ms | 954.1 ms | 1,000 ms |
+| Save | 20,489 | 0 | 23.7 ms | 39.1 ms | 500 ms |
+| Submit check | 2,054 | 0 | 21 ms | 35.6 ms | 2,000 ms |
+
+Run the same workload with the disposable database fixture.
+
+```sh
+CROSSCLAUSE_BENCHMARK_REVIEW=1 bash scripts/test-postgres.sh --benchmark
+```
+
+All three runs measure the server adapters and PostgreSQL. HTTP and browser rendering remain open under OPS-007.
