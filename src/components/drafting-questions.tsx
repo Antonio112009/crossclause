@@ -12,7 +12,7 @@ import { draftingDecisionLabels, draftingQuestions, type DraftingDecision, type 
 type Question = ReturnType<typeof draftingQuestions>[number]
 type DecisionAction = NonNullable<DraftingGuidance["actions"]>[string]
 const decisionTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
-const levels = ["Silent", "Balanced", "Thorough"] as const
+const levels = ["Silent", "Essential", "Balanced", "Thorough"] as const
 type Level = typeof levels[number]
 
 function questionLevel(value: string | null): Level {
@@ -115,7 +115,8 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
 
   const ranked = draftingQuestions(guidance.questions, draft, active)
   const decisions = new Map(guidance.decisions.map(decision => [decision.question, decision]))
-  const open = ranked.filter(question => !decisions.has(question.id) || decisions.get(question.id)?.state === "reopened")
+  const unanswered = ranked.filter(question => !decisions.has(question.id) || decisions.get(question.id)?.state === "reopened")
+  const open = level === "Essential" ? unanswered.filter(question => question.material) : unanswered
   const stored = ranked.filter(question => decisions.has(question.id) && decisions.get(question.id)?.state !== "reopened")
   const [first, ...others] = open
   const card = (question: Question, hidden?: boolean) => <QuestionCard key={question.id} question={question} hidden={hidden}
@@ -134,7 +135,9 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
     {first && level === "Silent" && <Button variant="outline" size="sm" onClick={() => setRequested(!requested)}>
       {requested ? "Hide open questions" : "Show open questions"}
     </Button>}
-    {first ? card(first, !showOpen) : <p className="projects-empty">Every question has a recorded decision.</p>}
+    {first ? card(first, !showOpen) : <p className="projects-empty">
+      {unanswered.length ? "No essential questions remain. Choose Balanced or Thorough to see other open questions." : "Every question has a recorded decision."}
+    </p>}
     {!guidance.actions && <p className="projects-empty">Decision storage is unavailable. Reopen this draft to retry.</p>}
     {others.length > 0 && <details className="drafting-questions-more" hidden={!showOpen} open={level === "Thorough" || moreOpen}
       onToggle={event => { if (level !== "Thorough") setMoreOpen(event.currentTarget.open) }}>
