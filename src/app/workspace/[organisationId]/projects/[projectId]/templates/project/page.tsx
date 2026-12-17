@@ -7,7 +7,9 @@ import { workspaceIdentity } from "@/app/_identity"
 import { DraftCreationForm } from "@/components/draft-creation-form"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { contractTitleLimit } from "@/server/contracts"
+import { targetTitle } from "@/lib/contract"
+import { readContractSnapshot } from "@/server/contract-snapshots"
+import { contractTitleLimit, readContract } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
 import { listProjectTemplates } from "@/server/project-templates"
@@ -16,12 +18,15 @@ import { TemplateOutlineForm } from "./form"
 
 export default async function ProjectOutlineLibrary({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
-  searchParams: Promise<{ template?: string | string[] }>
+  searchParams: Promise<{ template?: string | string[]; contract?: string | string[]; snapshot?: string | string[] }>
 }) {
   const { organisationId, projectId } = await params
-  const requested = (await searchParams).template
+  const { template: requested, contract: sourceContract, snapshot: sourceSnapshot } = await searchParams
+  const fromSnapshot = sourceContract !== undefined || sourceSnapshot !== undefined
   if (![organisationId, projectId].every(validUuid) ||
-    (requested !== undefined && (typeof requested !== "string" || !validUuid(requested)))) notFound()
+    (requested !== undefined && (typeof requested !== "string" || !validUuid(requested))) ||
+    (fromSnapshot && (requested !== undefined || typeof sourceContract !== "string" || typeof sourceSnapshot !== "string" ||
+      !validUuid(sourceContract) || !validUuid(sourceSnapshot)))) notFound()
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
 
@@ -31,7 +36,19 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
   if (!access) return <IdentityUnavailable />
   const [project, organisation] = access
   if (!project || project.archivedAt || (organisation?.role !== "owner" && organisation?.role !== "editor")) notFound()
-  const templates = await listProjectTemplates(pool, scope).catch(() => undefined)
+  let source: { id: string; name: string; revision: number; headings: string[] } | null = null
+  if (typeof sourceContract === "string" && typeof sourceSnapshot === "string") {
+    const sourceScope = { ...scope, contractId: sourceContract }
+    const snapshot = await readContractSnapshot(pool, sourceScope, sourceSnapshot).catch(() => undefined)
+    if (snapshot === undefined) return <IdentityUnavailable />
+    if (!snapshot) notFound()
+    const saved = await readContract(pool, sourceScope, snapshot.revision).catch(() => undefined)
+    if (saved === undefined) return <IdentityUnavailable />
+    if (!saved?.canEdit) notFound()
+    source = { id: snapshot.id, name: snapshot.name, revision: snapshot.revision,
+      headings: saved.draft.order.map(clause => targetTitle(clause, saved.draft.clauses)) }
+  }
+  const templates = source ? [] : await listProjectTemplates(pool, scope).catch(() => undefined)
   if (!templates) return <IdentityUnavailable />
   const selected = requested === undefined ? templates[0] : templates.find(item => item.id === requested.toLowerCase())
   if (requested !== undefined && !selected) notFound()
@@ -39,6 +56,16 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
   const projectHref = `/workspace/${organisationId}/projects/${projectId}`
   const library = projectHref + "/templates/project"
   const formId = randomUUID()
+  const save = saveProjectTemplate.bind(null, organisationId, projectId, formId)
+  if (source) return <IdentityShell wide actions={<SignOutButton />}>
+    <Link href={library} className="workspace-back">
+      <ArrowLeft size={16} aria-hidden="true" /> Project templates
+    </Link>
+    <header className="workspace-intro"><h1>Create an outline from a snapshot</h1>
+      <p>{source.name} · Revision {source.revision}</p>
+    </header>
+    <TemplateOutlineForm key={source.id} action={save} sourceHeadings={source.headings} />
+  </IdentityShell>
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={projectHref + "/templates"} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> Starter templates
@@ -64,7 +91,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
     </div> : <p className="projects-empty">No project templates yet.</p>}
     <details className="workspace-projects">
       <summary>Create a template outline</summary>
-      <TemplateOutlineForm key={formId} action={saveProjectTemplate.bind(null, organisationId, projectId, formId)} />
+      <TemplateOutlineForm key={formId} action={save} />
     </details>
   </IdentityShell>
 }
