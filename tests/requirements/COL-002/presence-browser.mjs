@@ -66,15 +66,24 @@ async function select(page, start, end) {
   await paragraph(page).evaluate((node, range) => {
     const tiptap = node.closest(".tiptap").editor
     const base = tiptap.view.posAtDOM(node, 0)
+    const end = range.end === undefined ? tiptap.view.posAtDOM(node, node.childNodes.length) : base + range.end
     tiptap.view.focus()
-    tiptap.commands.setTextSelection({ from: base + range.start, to: base + (range.end ?? node.textContent.length) })
+    tiptap.commands.setTextSelection({ from: base + range.start, to: end })
   }, { start, end })
+}
+
+async function waitForPassage(page, expected) {
+  await page.waitForFunction(value => {
+    const passage = document.querySelector(".clause-body p")?.cloneNode(true)
+    passage?.querySelectorAll(".draft-caret").forEach(marker => marker.remove())
+    return passage?.textContent === value
+  }, expected)
 }
 
 async function change(page, value) {
   await select(page, 0)
   await page.keyboard.insertText(value)
-  await text(page.locator(".clause-body"), value).waitFor()
+  await waitForPassage(page, value)
   await page.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
 }
 
@@ -177,10 +186,10 @@ async function exercise(browser) {
   await text(row(reader, editorName), "Clause 1").waitFor()
   const updated = "Pay £30 within five days."
   await change(owner, updated)
-  await text(reader.locator(".clause-body"), updated).waitFor()
+  await waitForPassage(reader, updated)
   assert.equal(await reader.locator(".draft-caret").count(), 0)
   await toggle.check()
-  await text(editor.locator(".clause-body"), updated).waitFor()
+  await waitForPassage(editor, updated)
   await select(editor, 4, 7)
   await caret(reader, editorName).waitFor()
 
