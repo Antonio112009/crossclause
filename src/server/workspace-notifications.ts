@@ -7,10 +7,10 @@ import {
 } from "./reply-notifications.ts"
 
 type CheckNotificationType = "check-completed" | "check-failed"
-export type WorkspaceNotificationType = DiscussionNotificationType | CheckNotificationType
+export type WorkspaceNotificationType = DiscussionNotificationType | CheckNotificationType | "review-request"
 
 export function validWorkspaceNotificationType(type: unknown): type is WorkspaceNotificationType {
-  return validDiscussionNotificationType(type) || type === "check-completed" || type === "check-failed"
+  return validDiscussionNotificationType(type) || type === "check-completed" || type === "check-failed" || type === "review-request"
 }
 
 export type WorkspaceNotificationKey = {
@@ -18,7 +18,7 @@ export type WorkspaceNotificationKey = {
   contractId: string
   subjectId: string
   eventId: string
-  source: "discussion" | "check"
+  source: "discussion" | "check" | "review"
 }
 
 type WorkspaceNotification = WorkspaceNotificationKey & {
@@ -43,6 +43,12 @@ export function listWorkspaceNotifications(pool: Pool, scope: OrganisationScope,
         FROM crossclause.integrity_run_notification AS run
         LEFT JOIN crossclause.integrity_run_receipt AS receipt
           USING (organisation_id, project_id, contract_id, run_id, recipient_id)
+        UNION ALL
+        SELECT organisation_id, project_id, contract_id, snapshot_id, snapshot_id, author, event_type,
+          occurred_at, receipt.read_at, 'review'
+        FROM crossclause.snapshot_review_notification
+        LEFT JOIN crossclause.snapshot_review_receipt AS receipt
+          USING (organisation_id, project_id, contract_id, revision, recipient_id)
       )
       SELECT project_id AS "projectId", contract_id AS "contractId", subject_id AS "subjectId", event_id AS "eventId",
         contract.title AS "contractTitle", project.name AS "projectTitle", author, source, occurred_at AS at,
@@ -66,19 +72,24 @@ export function setWorkspaceNotificationRead(pool: Pool, scope: OrganisationScop
   if (source === "discussion") return setReplyNotificationRead(pool, scope, {
     projectId, contractId, noteId: subjectId, activityId: eventId,
   }, read)
-  if (source !== "check") return Promise.resolve(false)
+  if (source !== "check" && source !== "review") return Promise.resolve(false)
+  const receipt = source === "review" ? "snapshot_review_receipt" : "integrity_run_receipt"
+  const notification = source === "review" ? "snapshot_review_notification" : "integrity_run_notification"
+  const recordId = source === "review" ? "revision" : "run_id"
+  const eventColumn = source === "review" ? "snapshot_id" : "run_id"
+  const keyColumns = `organisation_id, project_id, contract_id, ${recordId}, recipient_id`
   const mutation = read
-    ? `INSERT INTO crossclause.integrity_run_receipt (organisation_id, project_id, contract_id, run_id, recipient_id)
-       SELECT organisation_id, project_id, contract_id, run_id, recipient_id FROM eligible ON CONFLICT DO NOTHING`
-    : `DELETE FROM crossclause.integrity_run_receipt AS receipt USING eligible
-       WHERE (receipt.organisation_id, receipt.project_id, receipt.contract_id, receipt.run_id, receipt.recipient_id)
-         = (eligible.organisation_id, eligible.project_id, eligible.contract_id, eligible.run_id, eligible.recipient_id)`
+    ? `INSERT INTO crossclause.${receipt} (${keyColumns})
+       SELECT ${keyColumns} FROM eligible ON CONFLICT DO NOTHING`
+    : `DELETE FROM crossclause.${receipt} AS receipt USING eligible
+       WHERE (receipt.organisation_id, receipt.project_id, receipt.contract_id, receipt.${recordId}, receipt.recipient_id)
+         = (eligible.organisation_id, eligible.project_id, eligible.contract_id, eligible.${recordId}, eligible.recipient_id)`
   return withOrganisationWrite(pool, scope, async client => {
     const { rows } = await client.query<{ found: boolean }>(`
       WITH eligible AS MATERIALIZED (
-        SELECT organisation_id, project_id, contract_id, run_id, recipient_id
-        FROM crossclause.integrity_run_notification
-        WHERE (organisation_id, project_id, contract_id, snapshot_id, run_id) = ($1, $2, $3, $4, $5)
+        SELECT ${keyColumns}
+        FROM crossclause.${notification}
+        WHERE (organisation_id, project_id, contract_id, snapshot_id, ${eventColumn}) = ($1, $2, $3, $4, $5)
       ), applied AS (${mutation})
       SELECT EXISTS (SELECT FROM eligible) AS found
     `, [scope.organisationId, projectId, contractId, subjectId, eventId])
@@ -96,6 +107,14 @@ export function markWorkspaceNotificationsRead(pool: Pool, scope: OrganisationSc
       INSERT INTO crossclause.integrity_run_receipt (organisation_id, project_id, contract_id, run_id, recipient_id)
       SELECT organisation_id, project_id, contract_id, run_id, recipient_id
       FROM crossclause.integrity_run_notification
+      WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
+        AND ($3::text IS NULL OR event_type = $3)
+      ON CONFLICT DO NOTHING
+    `, values)
+    await client.query(`
+      INSERT INTO crossclause.snapshot_review_receipt (organisation_id, project_id, contract_id, revision, recipient_id)
+      SELECT organisation_id, project_id, contract_id, revision, recipient_id
+      FROM crossclause.snapshot_review_notification
       WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
         AND ($3::text IS NULL OR event_type = $3)
       ON CONFLICT DO NOTHING
