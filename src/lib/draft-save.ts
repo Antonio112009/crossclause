@@ -3,6 +3,7 @@ import type { ClauseId, OrderedDraft } from "./contract"
 
 export type DraftSave = { requestId: string; base: number; draft: OrderedDraft }
 export type ConfirmedDraft = { revision: number; draft: OrderedDraft; savedAt?: string }
+export type DraftParticipant = { id: string; name: string; mode: "viewing" | "editing" }
 type DraftSaveResult =
   | { status: "saved"; revision: number; savedAt: string }
   | { status: "conflict"; revision: number; current?: ConfirmedDraft }

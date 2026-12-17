@@ -18,6 +18,8 @@ The editor can copy a link to the saved working draft, the currently displayed s
 
 Show the names of connected colleagues, viewing or editing state, arrival and departure, and labelled live cursors and selections. Distinguish the working draft from historical views. Let users hide cursor overlays without hiding changes. Keep transient presence separate from [revision history](drafting.md#doc-014).
 
+List colleagues connected to the same working draft and show whether each is editing or viewing. Show an account once, even if it has several tabs open. Historical views do not enter the list. Renew presence while the authorised connection is active and remove it when the connection closes or its lease expires.
+
 **Acceptance.** Two editors see each other’s names and positions without relying on colour. Reconnection does not duplicate participants. A disconnected participant expires after a bounded timeout. Revocation ends live access and removes presence. No presence data enters client files.
 
 <a id="col-003"></a>

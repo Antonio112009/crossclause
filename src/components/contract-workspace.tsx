@@ -12,6 +12,7 @@ import { SnapshotDialog } from "@/components/snapshot-dialog"
 import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
 import { DraftConflict } from "@/components/draft-conflict"
+import { DraftColleagues } from "@/components/draft-colleagues"
 import { IdentityShell } from "@/components/identity-shell"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { useDraftSave } from "@/components/use-draft-save"
@@ -84,10 +85,11 @@ export function ContractWorkspace(props: { initial?: OrderedDraft; stored?: Stor
 function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; recovered: boolean; stored?: StoredDraft }) {
   const [draft, setDraft] = useState(initial)
   const remote = useDraftSave(initial, draft, stored)
-  const live = useDraftEvents(stored && !stored.fixed ? `${stored.contractHref}/events?after=${stored.revision}` : undefined)
   const canWrite = stored?.canEdit ?? true
   const [reading, setReading] = useState(false)
   const editable = canWrite && !reading
+  const live = useDraftEvents(stored && !stored.fixed ? `${stored.contractHref}/events?after=${stored.revision}` : undefined,
+    editable ? "editing" : "viewing")
   const exportable = stored?.canExport ?? true
   const agreement = stored
     ? { title: stored.title, supplier: "", client: "", draftFilename: "contract-draft.docx" }
@@ -495,11 +497,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             </div>}
             {editable && <Toolbar editor={editor} />}
           </div>
-          <span role="status" className="export-status" data-error={exportState === "failed"}>
-            {exportState === "idle" ? live.status === "reconnecting" ? "Reconnecting live updates…" : editable ? "Editing" : "Reading"
-              : exportState === "preparing" ? "Preparing DOCX…"
-              : exportState === "started" ? "DOCX download started" : "Could not export DOCX. Try again."}
-          </span>
+          <div className="editor-status">
+            <span role="status" className="export-status" data-error={exportState === "failed"}>
+              {exportState === "idle" ? live.status === "reconnecting" ? "Reconnecting live updates…" : editable ? "Editing" : "Reading"
+                : exportState === "preparing" ? "Preparing DOCX…"
+                : exportState === "started" ? "DOCX download started" : "Could not export DOCX. Try again."}
+            </span>
+            <DraftColleagues people={live.colleagues} />
+          </div>
         </div>
         <div className="canvas" ref={canvas} onScroll={() => setHint(null)} data-testid="canvas">
           <article className="paper"

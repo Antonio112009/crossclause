@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises"
 import { contractRevisionNumber } from "../lib/contract-links.ts"
 import { hasConfirmedFactor, readSession, type AuthRuntime } from "./auth.ts"
 import { readContractUpdate, type ContractScope } from "./contracts.ts"
+import { joinDraft } from "./draft-presence.ts"
 import { validUuid } from "./organisations.ts"
 
 const noCache = { "cache-control": "private, no-store" }
@@ -17,21 +18,40 @@ export async function workingDraftEvents(runtime: AuthRuntime, request: Request,
   if (!session) return new Response(null, { status: 401, headers: noCache })
   if (!hasConfirmedFactor(session)) return new Response(null, { status: 403, headers: noCache })
   const scope = { ...contract, actorId: session.user.id }
+  const query = new URL(request.url).searchParams
   let latest = contractRevisionNumber(request.headers.get("last-event-id")) ??
-    contractRevisionNumber(new URL(request.url).searchParams.get("after")) ?? 0
+    contractRevisionNumber(query.get("after")) ?? 0
   const probe = request.method === "HEAD"
   const initial = await readContractUpdate(runtime.applicationPool, scope, probe ? 2_147_483_647 : latest)
   if (!initial) return new Response(null, { status: 404, headers: noCache })
   if (probe) return new Response(null, { status: 204, headers: noCache })
 
   const encode = new TextEncoder()
+  const tab = query.get("tab")
+  const wantsToEdit = query.get("mode") === "editing"
+  const mode = (canEdit: boolean) => canEdit && wantsToEdit ? "editing" : "viewing"
+  const presence = tab && validUuid(tab) && !request.signal.aborted
+    ? joinDraft(scope, tab, session.user.name, mode(initial.canEdit))
+    : undefined
+  let lastColleagues: string | undefined
+  function revisionFrame(current: NonNullable<typeof initial>) {
+    let frame = current.update ? `id: ${current.revision}\nevent: revision\ndata: ${JSON.stringify(current.update)}\n\n` : ""
+    if (presence) {
+      const colleagues = JSON.stringify(presence.colleagues())
+      if (lastColleagues !== colleagues) {
+        lastColleagues = colleagues
+        frame += `event: presence\ndata: ${colleagues}\n\n`
+      }
+    }
+    return encode.encode(frame || ": current\n\n")
+  }
+
   let cancelled = false
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
-      const event = initial.update
       latest = initial.revision
       controller.enqueue(encode.encode("retry: 1500\n\n"))
-      if (event) controller.enqueue(encode.encode(`id: ${event.revision}\nevent: revision\ndata: ${JSON.stringify(event)}\n\n`))
+      controller.enqueue(revisionFrame(initial))
     },
     async pull(controller) {
       try {
@@ -43,23 +63,28 @@ export async function workingDraftEvents(runtime: AuthRuntime, request: Request,
           : null
         if (cancelled) return
         if (request.signal.aborted) {
+          presence?.close()
           controller.close()
           return
         }
         if (!current) {
+          presence?.close()
           controller.enqueue(encode.encode("event: unavailable\ndata: {}\n\n"))
           controller.close()
           return
         }
         latest = current.revision
-        controller.enqueue(encode.encode(current.update
-          ? `id: ${latest}\nevent: revision\ndata: ${JSON.stringify(current.update)}\n\n`
-          : ": current\n\n"))
+        presence?.renew(mode(current.canEdit))
+        controller.enqueue(revisionFrame(current))
       } catch {
+        presence?.close()
         if (!cancelled) controller.close()
       }
     },
-    cancel() { cancelled = true },
+    cancel() {
+      cancelled = true
+      presence?.close()
+    },
   })
   return new Response(body, {
     headers: {
