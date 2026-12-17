@@ -34,3 +34,6 @@ jobs:
         run: |
           node --test tests/prototype/*.test.mjs
           pnpm build
+      - name: Test the PostgreSQL adapter against the database fixture
+        if: hashFiles('src/server/organisations.ts') != ''
+        run: bash scripts/test-postgres.sh --with-adapter

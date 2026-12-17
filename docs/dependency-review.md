@@ -16,3 +16,7 @@ The exception entries cover the reviewed package versions and the distributions 
 ## DOCX export
 
 The [docx 9.17.0 release](https://github.com/dolanmiu/docx/releases/tag/9.17.0) is the registry's latest stable version checked for this iteration. It supports browser use and Node.js 16 or newer and declares no peer dependencies. The new runtime packages in the lockfile are docx 9.17.0, fflate 0.8.4 and nanoid 6.0.2, all MIT. The exporter is loaded when requested. Preserve their upstream copyright and licence notices with distribution, including browser bundles. The locked @types/node version 26.6.12 also satisfies the package's type dependency.
+
+## PostgreSQL driver
+
+The first server adapter pins pg 8.23.1 and @types/pg 8.23.1, the registry's latest stable versions checked for this iteration. Both declare MIT. The optional pg-native peer is not used. The pinned Node.js 26.15.0 and PostgreSQL 19.0 images passed the real single-client pool test. See the [node-postgres transaction guide](https://node-postgres.com/features/transactions) for the requirement to keep all statements on one checked-out client.

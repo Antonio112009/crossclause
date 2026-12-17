@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { Pool, PoolClient } from "pg"
+
+type DatabasePool = Pick<Pool, "connect">
+
+export type OrganisationScope = {
+  actorId: string
+  organisationId: string
+}
+
+export type Organisation = {
+  id: string
+  name: string
+  isolated: boolean
+  role: "owner" | "editor" | "reviewer" | "reader"
+}
+
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
+// App callers must build this scope from server-verified identity and the requested organisation.
+export async function withOrganisationRead<T>(
+  pool: DatabasePool,
+  scope: OrganisationScope,
+  read: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  const { actorId, organisationId } = scope
+  if (!uuid.test(actorId) || !uuid.test(organisationId)) throw Error("Invalid organisation scope")
+
+  const client = await pool.connect()
+  let destroy = false
+  try {
+    await client.query("BEGIN READ ONLY")
+    await client.query(
+      "SELECT set_config('crossclause.actor_id', $1, true), set_config('crossclause.organisation_id', $2, true)",
+      [actorId, organisationId],
+    )
+    const result = await read(client)
+    await client.query("COMMIT")
+    return result
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK")
+    } catch {
+      destroy = true
+    }
+    throw error
+  } finally {
+    client.release(destroy)
+  }
+}
+
+export function readOrganisation(pool: DatabasePool, scope: OrganisationScope): Promise<Organisation | null> {
+  const { actorId, organisationId } = scope
+  return withOrganisationRead(pool, { actorId, organisationId }, async client => {
+    const result = await client.query<Organisation>(`
+      SELECT o.organisation_id AS id, o.name, o.isolated, m.permission_role AS role
+      FROM crossclause.organisation AS o
+      JOIN crossclause.membership AS m USING (organisation_id)
+      WHERE o.organisation_id = $1 AND m.account_id = $2
+    `, [organisationId, actorId])
+    return result.rows[0] ?? null
+  })
+}
