@@ -41,24 +41,24 @@ second_migrator=$!
 wait "$first_migrator"
 wait "$second_migrator"
 run_sql crossclause_migrator -f /crossclause-db/migrate.sql
-test "$(run_sql crossclause_migrator -Atc 'SELECT version FROM crossclause.schema_migration ORDER BY version')" = $'1\n2\n3'
+test "$(run_sql crossclause_migrator -Atc 'SELECT version FROM crossclause.schema_migration ORDER BY version')" = $'1\n2\n3\n4'
 run_sql postgres -f /crossclause-db/test/seed.sql
 run_sql crossclause_app -f /crossclause-db/test/access.sql
 if [[ -n "$mode" ]]; then
+  run_sql postgres -f /crossclause-db/test/projects.sql
   node_image=docker.io/library/node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
-  http_args=()
+  adapter_args=(--env PGHOST=127.0.0.1 --env PGDATABASE=crossclause --env PGUSER=crossclause_app
+    --env PGPASSWORD=crossclause-adapter-fixture)
   if [[ "$mode" == "--with-http" ]]; then
-    http_args+=(--mount "type=bind,source=$root/.next,target=/workspace/.next,readonly"
+    adapter_args+=(--mount "type=bind,source=$root/.next,target=/workspace/.next,readonly"
       --env CROSSCLAUSE_NEXT_TEST=1 --env NEXT_TELEMETRY_DISABLED=1)
   fi
   docker run --rm --network "container:$container" \
-    "${http_args[@]}" \
+    "${adapter_args[@]}" \
     --mount "type=bind,source=$root/node_modules,target=/workspace/node_modules,readonly" \
     --mount "type=bind,source=$root/package.json,target=/workspace/package.json,readonly" \
     --mount "type=bind,source=$root/src/server,target=/workspace/src/server,readonly" \
     --mount "type=bind,source=$root/tests/integration,target=/workspace/tests/integration,readonly" \
-    --env PGHOST=127.0.0.1 --env PGDATABASE=crossclause --env PGUSER=crossclause_app \
-    --env PGPASSWORD=crossclause-adapter-fixture \
     --workdir /workspace "$node_image" node --test tests/integration/*.test.mjs
 fi
 run_sql postgres -c "UPDATE crossclause.membership SET revoked_at = now() WHERE account_id = '10000000-0000-4000-8000-000000000001'"

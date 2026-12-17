@@ -17,13 +17,14 @@ export type Organisation = {
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
-export const validOrganisationId = (id: string) => uuid.test(id)
+export const validUuid = (id: string) => uuid.test(id)
 
-async function withReadContext<T>(
+async function withContext<T>(
   pool: DatabasePool,
   actorId: string,
   organisationId: string | null,
-  read: (client: PoolClient) => Promise<T>,
+  mode: "read" | "write",
+  operation: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
   if (!uuid.test(actorId) || (organisationId !== null && !uuid.test(organisationId))) {
     throw Error("Invalid organisation scope")
@@ -31,12 +32,12 @@ async function withReadContext<T>(
   const client = await pool.connect()
   let destroy = false
   try {
-    await client.query("BEGIN READ ONLY")
+    await client.query(mode === "read" ? "BEGIN READ ONLY" : "BEGIN READ WRITE")
     await client.query(
       "SELECT set_config('crossclause.actor_id', $1, true), set_config('crossclause.organisation_id', $2, true)",
       [actorId, organisationId ?? ""],
     )
-    const result = await read(client)
+    const result = await operation(client)
     await client.query("COMMIT")
     return result
   } catch (error) {
@@ -57,11 +58,19 @@ export function withOrganisationRead<T>(
   scope: OrganisationScope,
   read: (client: PoolClient) => Promise<T>,
 ) {
-  return withReadContext(pool, scope.actorId, scope.organisationId, read)
+  return withContext(pool, scope.actorId, scope.organisationId, "read", read)
+}
+
+export function withOrganisationWrite<T>(
+  pool: DatabasePool,
+  scope: OrganisationScope,
+  write: (client: PoolClient) => Promise<T>,
+) {
+  return withContext(pool, scope.actorId, scope.organisationId, "write", write)
 }
 
 export function listOrganisations(pool: DatabasePool, actorId: string): Promise<Organisation[]> {
-  return withReadContext(pool, actorId, null, async client => {
+  return withContext(pool, actorId, null, "read", async client => {
     const result = await client.query<Organisation>(`
       SELECT id, name, isolated, role FROM crossclause.visible_organisations()
       ORDER BY name, id

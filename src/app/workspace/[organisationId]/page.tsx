@@ -1,23 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, ArrowRight, Folder } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { workspaceIdentity } from "@/app/_identity"
-import { readOrganisation, validOrganisationId } from "@/server/organisations"
+import { readOrganisation, validUuid } from "@/server/organisations"
+import { listProjects, projectNameLimit } from "@/server/projects"
+import { ProjectForm } from "./project-form"
 
 export default async function OrganisationPage({ params }: { params: Promise<{ organisationId: string }> }) {
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
   const { organisationId } = await params
-  if (!validOrganisationId(organisationId)) notFound()
+  if (!validUuid(organisationId)) notFound()
 
-  const organisation = await readOrganisation(identity.runtime.applicationPool, {
-    actorId: identity.actor.id, organisationId,
-  }).catch(() => undefined)
+  const pool = identity.runtime.applicationPool
+  const scope = { actorId: identity.actor.id, organisationId }
+  const organisation = await readOrganisation(pool, scope).catch(() => undefined)
   if (organisation === undefined) return <IdentityUnavailable />
   if (!organisation) notFound()
+  const projects = await listProjects(pool, scope).catch(() => null)
+  if (!projects) return <IdentityUnavailable />
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href="/workspace" className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Organisations</Link>
@@ -26,5 +31,18 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
       <div><dt>Your role</dt><dd className="role-label">{organisation.role}</dd></div>
       <div><dt>Isolation</dt><dd>{organisation.isolated ? "On" : "Off"}</dd></div>
     </dl>
+    <section className="workspace-projects" aria-labelledby="projects-title">
+      <h2 id="projects-title">Projects</h2>
+      {organisation.role === "owner" && <ProjectForm organisationId={organisationId} requestId={randomUUID()} nameLimit={projectNameLimit} />}
+      {projects.length ? <ul className="organisation-list">
+        {projects.map(project => <li key={project.id}>
+          <Link href={`/workspace/${organisationId}/projects/${project.id}`} className="organisation-link">
+            <span className="file-icon" aria-hidden="true"><Folder size={20} /></span>
+            <span className="organisation-title"><strong>{project.name}</strong></span>
+            <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+        </li>)}
+      </ul> : <p className="projects-empty">No projects available.</p>}
+    </section>
   </IdentityShell>
 }
