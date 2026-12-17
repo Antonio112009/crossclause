@@ -25,7 +25,7 @@ export function InspectorPassage({ body, order, open }: {
       {paragraph.content?.map((node, run) => {
         const target = node.attrs?.target
         if (node.type === "reference" && isTarget(target)) {
-          const label = referenceText(target, order)
+          const label = referenceText(target, order, node.attrs?.wording)
           return open ? <button key={run} className="inline-reference" type="button" onClick={() => open(target)}>{label}</button>
             : <span key={run}>{label}</span>
         }

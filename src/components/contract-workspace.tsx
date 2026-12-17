@@ -12,6 +12,7 @@ import { SnapshotDialog } from "@/components/snapshot-dialog"
 import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
 import { ClauseImpact } from "@/components/clause-impact"
+import { ClauseLinkDialog } from "@/components/clause-link-dialog"
 import { DraftConflict } from "@/components/draft-conflict"
 import { DraftColleagues } from "@/components/draft-colleagues"
 import { DraftingQuestions } from "@/components/drafting-questions"
@@ -48,7 +49,7 @@ function scrollToClause(editor: Editor, scroller: HTMLDivElement | null, id: Cla
   }
 }
 
-function Toolbar({ editor }: { editor: Editor | null }) {
+function Toolbar({ editor, draft }: { editor: Editor | null; draft: OrderedDraft }) {
   const state = useEditorState({
     editor,
     selector: ({ editor }) => editor && ({
@@ -67,6 +68,7 @@ function Toolbar({ editor }: { editor: Editor | null }) {
       aria-pressed={state?.bold ?? false} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold /></Button>
     <Button size="icon-sm" variant="ghost" aria-label="Italic" title="Italic" disabled={!editor}
       aria-pressed={state?.italic ?? false} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic /></Button>
+    {editor && <ClauseLinkDialog editor={editor} draft={draft} />}
   </div>
 }
 
@@ -553,7 +555,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               <Button size="sm" variant="ghost" aria-pressed={reading} disabled={!editor}
                 onClick={() => changeReadingMode(true)}>Read</Button>
             </div>}
-            {editable && <Toolbar editor={editor} />}
+            {editable && <Toolbar editor={editor} draft={draft} />}
           </div>
           <div className="editor-status">
             <span role="status" className="export-status" data-error={exportState === "failed"}>
