@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { chromium } from "playwright"
+import { Pool } from "pg"
+import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { withOrganisationWrite } from "../../../src/server/organisations.ts"
+import { listProjectAccess } from "../../../src/server/project-access.ts"
+import { setProjectArchived } from "../../../src/server/projects.ts"
+import { listSnapshotReviewRequests, submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const browser = await chromium.launch()
+const button = (parent, name) => parent.getByRole("button", { name, exact: true })
+const status = page => page.getByText("Awaiting review", { exact: true })
+const snapshotRow = (page, name) => page.locator(".snapshot-version").filter({ has: page.getByText(name, { exact: true }) })
+
+try {
+  const owner = await browser.newPage()
+  await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
+  await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await owner.getByLabel("Project name").fill("Internal review fixture")
+  await button(owner, "Create project").click()
+  await owner.getByRole("heading", { name: "Internal review fixture", exact: true }).waitFor()
+  const project = owner.url()
+  const [, , organisationId, , projectId] = new URL(project).pathname.split("/")
+  const scope = { organisationId, projectId, contractId: randomUUID(), actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID }
+  assert(await createContract(pool, scope, "Synthetic review agreement"))
+  const versions = project + "/contracts/" + scope.contractId + "/versions"
+  const first = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 1, name: "Review this first" })
+  const alias = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 1, name: "Another name for the first revision" })
+  assert(first && alias)
+  await owner.goto(versions)
+  await button(snapshotRow(owner, first.name), "Submit for review").click()
+  await status(snapshotRow(owner, first.name)).waitFor({ timeout: 7500 })
+  assert.equal(await status(owner).count(), 1)
+  const alternate = snapshotRow(owner, alias.name)
+  assert.equal(await button(alternate, "Submit for review").count(), 0)
+  assert.equal(await alternate.getByRole("link", { name: "Review request for revision 1" }).getAttribute("href"),
+    new URL(versions).pathname + "#snapshot-" + first.id)
+  assert.deepEqual(await submitSnapshotForReview(pool, scope, alias.id), { snapshotId: first.id })
+  const requests = await listSnapshotReviewRequests(pool, scope)
+  assert.equal(requests.size, 1)
+  assert.equal(requests.get(1).author, "Browser Owner")
+  assert(requests.get(1).submittedAt instanceof Date)
+
+  const reviewer = await browser.newPage()
+  const reader = await browser.newPage()
+  const reviewerInfo = { email: "reviewer@example.test", name: "Fixture Reviewer", role: "reviewer", password }
+  const readerInfo = { email: "reader@example.test", name: "Fixture Reader", role: "reader", password }
+  for (const [page, colleague] of [[reviewer, reviewerInfo], [reader, readerInfo]]) {
+    await owner.goto(project + "/people")
+    await registerColleague(owner, page, colleague)
+    await enrolFirstSession(page, { origin, ...colleague })
+    await page.goto(versions)
+    await page.getByRole("heading", { name: "Named snapshots", exact: true }).waitFor()
+    assert.equal(await button(page, "Submit for review").count(), 0)
+  }
+  await status(reviewer).waitFor()
+  assert.equal(await status(reader).count(), 0)
+  const access = await listProjectAccess(pool, scope)
+  const readerId = access.find(person => person.email === readerInfo.email)?.id
+  const reviewerId = access.find(person => person.email === reviewerInfo.email)?.id
+  assert(readerId && reviewerId)
+  assert.equal((await listSnapshotReviewRequests(pool, { ...scope, actorId: readerId })).size, 0)
+  assert.equal(await submitSnapshotForReview(pool, { ...scope, actorId: reviewerId }, first.id), null)
+  assert.equal(await submitSnapshotForReview(pool, { ...scope, actorId: readerId }, first.id), null)
+
+  const { draft } = await readContract(pool, scope)
+  draft.clauses[draft.order[0]].content = [{ type: "paragraph", content: [{ type: "text", text: "New working draft." }] }]
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).status, "saved")
+  assert.deepEqual(await listSnapshotReviewRequests(pool, scope), requests)
+  const second = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Second draft" })
+  const secondAlias = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Second draft alternate" })
+  assert(second && secondAlias)
+  const competing = await Promise.all([submitSnapshotForReview(pool, scope, second.id), submitSnapshotForReview(pool, scope, secondAlias.id)])
+  assert.deepEqual(competing[0], competing[1])
+  assert([second.id, secondAlias.id].includes(competing[0].snapshotId))
+  assert.equal((await listSnapshotReviewRequests(pool, scope)).size, 2)
+  await assert.rejects(withOrganisationWrite(pool, scope, client => client.query(`
+    UPDATE crossclause.snapshot_review_request SET revision = 2 WHERE revision = 1
+  `)), { code: "42501" })
+
+  await owner.goto(project + "/people")
+  await button(owner, "Remove access for " + reviewerInfo.name).click()
+  await button(owner, "Remove access for " + reviewerInfo.name).waitFor({ state: "hidden" })
+  assert.equal((await reviewer.request.get(versions)).status(), 404)
+  assert.equal((await listSnapshotReviewRequests(pool, { ...scope, actorId: reviewerId })).size, 0)
+
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft })).status, "saved")
+  const third = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 3, name: "Unsubmitted draft" })
+  assert(third)
+  assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
+  assert.equal(await submitSnapshotForReview(pool, scope, third.id), null)
+  await owner.goto(versions)
+  await status(snapshotRow(owner, first.name)).waitFor()
+  assert.equal(await button(owner, "Submit for review").count(), 0)
+} finally {
+  await Promise.all([browser.close(), pool.end()])
+}

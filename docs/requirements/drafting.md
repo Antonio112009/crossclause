@@ -51,6 +51,8 @@ Choose the comparison target from the available saved revisions or the current s
 
 Editors submit snapshots. A reviewer or owner comments on ranges, returns for revision or approves with reasons for exceptions. Unresolved critical findings block approval. Disclose overlapping roles.
 
+An owner or editor can submit a named snapshot for internal review from version history. Record the selected snapshot, exact revision, submitter and time. Submit a revision once even if it has several snapshot names or the request is retried. Show the pending request on its original revision for authorised owners, editors and reviewers. Subsequent changes to the draft leave the requested revision and its status in place. Readers cannot inspect the review request. Archived projects retain existing requests for authorised viewing and prevent further submissions.
+
 **Acceptance.** Editing an approved version creates a draft. Keep approval and discussion on the original snapshot. List orphaned comments separately.
 
 <a id="doc-006"></a>

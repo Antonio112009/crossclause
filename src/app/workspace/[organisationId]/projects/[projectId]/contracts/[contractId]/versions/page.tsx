@@ -13,9 +13,11 @@ import { findStarterVersion } from "@/lib/starter-templates"
 import { listContractSnapshots } from "@/server/contract-snapshots"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { contractTitleLimit, listContractRevisions, readContract } from "@/server/contracts"
+import { listSnapshotReviewRequests } from "@/server/snapshot-review-requests"
 import { listSigningDeclarations, type SigningDeclaration } from "@/server/snapshot-signing"
 import { validUuid } from "@/server/organisations"
-import { declareSnapshotSigned, duplicateSnapshot, nameSnapshot, restoreSnapshot, undoRevision } from "./actions"
+import { declareSnapshotSigned, duplicateSnapshot, nameSnapshot, requestSnapshotReview, restoreSnapshot, undoRevision } from "./actions"
+import { ReviewRequestForm } from "./review-request-form"
 import { RestoreSnapshotForm } from "./restore-form"
 import { SigningForm } from "./signing-form"
 import { UndoPreview } from "./undo-preview"
@@ -65,9 +67,10 @@ export default async function VersionsPage({ params, searchParams }: {
     listContractSnapshots(pool, scope),
     listSigningDeclarations(pool, scope),
     against === undefined ? null : readContract(pool, scope, against),
+    listSnapshotReviewRequests(pool, scope),
   ]).catch(() => null)
   if (!history) return <IdentityUnavailable />
-  const [head, { revisions, olderThan }, selected, snapshots, signing, target] = history
+  const [head, { revisions, olderThan }, selected, snapshots, signing, target, reviewRequests] = history
   if (!head || (compare !== undefined && !selected) || (against !== undefined && !target)) notFound()
   let undoPreview = null
   if (undo !== undefined) {
@@ -108,11 +111,18 @@ export default async function VersionsPage({ params, searchParams }: {
       {snapshots.length ? <ul className="organisation-list">
         {snapshots.map(snapshot => {
           const [current, ...earlier] = signing.get(snapshot.id) ?? []
+          const review = reviewRequests.get(snapshot.revision)
           const declarationId = randomUUID()
           return <li key={snapshot.id} id={`snapshot-${snapshot.id}`} className="version-row snapshot-version">
             <div className="organisation-title">
               <strong>{snapshot.name}</strong>
               <span>Revision {snapshot.revision} · <time dateTime={snapshot.namedAt.toISOString()}>{utcDate.format(snapshot.namedAt)} UTC</time></span>
+              {review?.snapshotId === snapshot.id && <p>
+                <strong>Awaiting review</strong> · {review.author} ·{" "}
+                <time dateTime={review.submittedAt.toISOString()}>{utcDate.format(review.submittedAt)} UTC</time>
+              </p>}
+              {review && review.snapshotId !== snapshot.id &&
+                <Link href={`${versionsHref}#snapshot-${review.snapshotId}`}>Review request for revision {review.revision}</Link>}
               {current && <SigningDetails item={current} />}
               {earlier.length > 0 && <details className="snapshot-signing-form">
                 <summary>Earlier declarations</summary>
@@ -137,6 +147,8 @@ export default async function VersionsPage({ params, searchParams }: {
                 aria-label={`Print view for snapshot ${snapshot.name}`}>Print view</Link>}
               {head.canExport && <Link href={`${contractHref}/checks?snapshot=${snapshot.id}`}
                 aria-label={`Check integrity of snapshot ${snapshot.name}`}>Check integrity</Link>}
+              {head.canEdit && !review && <ReviewRequestForm
+                action={requestSnapshotReview.bind(null, organisationId, projectId, contractId, snapshot.id)} />}
               {head.canEdit && <RestoreSnapshotForm name={snapshot.name}
                 action={restoreSnapshot.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID(), head.revision)} />}
             </div>
