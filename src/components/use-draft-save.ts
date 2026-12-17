@@ -3,13 +3,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { OrderedDraft } from "@/lib/contract"
-import type { DraftSave, StoredDraft } from "@/lib/draft-save"
+import { sameDraft } from "@/lib/draft-merge"
+import type { ConfirmedDraft, DraftSave, StoredDraft } from "@/lib/draft-save"
 
 type Status = "saved" | "pending" | "saving" | "retry" | "conflict" | "unavailable"
 
 export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, stored?: StoredDraft) {
   const [status, setStatus] = useState<Status>("saved")
-  const [confirmed, setConfirmed] = useState({ savedAt: stored?.savedAt, revision: stored?.revision ?? 0, draft: initial })
+  const [confirmed, setConfirmed] = useState<ConfirmedDraft>({ savedAt: stored?.savedAt, revision: stored?.revision ?? 0, draft: initial })
+  const [conflict, setConflict] = useState<ConfirmedDraft>()
   const latest = useRef(initial)
   const acknowledged = useRef(initial)
   const revision = useRef(stored?.revision ?? 0)
@@ -31,6 +33,7 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
     try {
       const result = await stored.save(request)
       if (result.status !== "saved") {
+        if (result.status === "conflict") setConflict(result.current)
         setStatus(result.status)
         return
       }
@@ -54,5 +57,17 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
     return () => window.clearTimeout(timer)
   }, [stored, current, save, status])
 
-  return { status, confirmed, save, edited }
+  function resolve(next: OrderedDraft) {
+    if (!conflict) return
+    revision.current = conflict.revision
+    acknowledged.current = conflict.draft
+    const unchanged = sameDraft(next, conflict.draft)
+    latest.current = unchanged ? conflict.draft : next
+    attempt.current = undefined
+    setConfirmed(conflict)
+    setConflict(undefined)
+    setStatus(unchanged ? "saved" : "pending")
+  }
+
+  return { status, confirmed, conflict, save, edited, resolve }
 }

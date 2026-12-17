@@ -224,6 +224,20 @@ button:not([disabled]) { cursor: pointer; }
   box-shadow: 0 24px 80px #17243a2e;
 }
 .snapshot-dialog::backdrop { background: #17243a66; }
+.draft-conflict-dialog { width: min(720px, calc(100vw - 24px)); }
+.draft-conflict-field { min-width: 0; margin-top: 16px; }
+.draft-conflict-field legend { margin-bottom: 6px; font-size: 15px; font-weight: 680; }
+.draft-conflict-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.draft-conflict-choice { padding: 9px; overflow-wrap: anywhere; border: 1px solid var(--border); border-radius: 6px; }
+.draft-conflict-choice[data-chosen="true"] { border-color: var(--primary); background: var(--muted); }
+.draft-conflict-choice label { display: flex; align-items: center; gap: 6px; font-weight: 650; }
+.draft-conflict-choice .passage { margin: 8px 0 0; }
+.draft-conflict-choice ol { margin: 6px 0 0; padding-inline-start: 22px; list-style: decimal; }
+.draft-conflict-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.draft-conflict-actions a { text-decoration: underline; }
+.draft-conflict-dialog .draft-conflict-actions { justify-content: flex-end; margin-top: 16px; }
+@media (max-width: 480px) { .draft-conflict-choices { grid-template-columns: minmax(0, 1fr); } }
+@media print { .draft-conflict-dialog { display: none; } }
 .contract-commands { width: min(475px, calc(100vw - 24px)); }
 .contract-command-search {
   display: flex;

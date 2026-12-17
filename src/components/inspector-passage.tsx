@@ -16,7 +16,7 @@ function formatText(node: JSONContent) {
 export function InspectorPassage({ body, order, open }: {
   body: JSONContent
   order: readonly ClauseId[]
-  open: (target: Target) => void
+  open?: (target: Target) => void
 }) {
   if (!body.content?.some(paragraph => paragraph.content?.length)) return <p className="passage">This clause has no text.</p>
 
@@ -25,9 +25,9 @@ export function InspectorPassage({ body, order, open }: {
       {paragraph.content?.map((node, run) => {
         const target = node.attrs?.target
         if (node.type === "reference" && isTarget(target)) {
-          return <button key={run} className="inline-reference" type="button" onClick={() => open(target)}>
-            {referenceText(target, order)}
-          </button>
+          const label = referenceText(target, order)
+          return open ? <button key={run} className="inline-reference" type="button" onClick={() => open(target)}>{label}</button>
+            : <span key={run}>{label}</span>
         }
         if (node.type === "hardBreak") return <br key={run} />
         return <Fragment key={run}>{formatText(node)}</Fragment>

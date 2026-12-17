@@ -42,6 +42,10 @@ test("DOC-001 DOC-003 project drafts open at their saved revision and reject con
   assert.deepEqual(results.map(result => result.status).sort(), ["conflict", "saved"])
   const winnerIndex = results.findIndex(result => result.status === "saved")
   const winner = [first, second][winnerIndex]
+  const conflict = results.find(result => result.status === "conflict")
+  assert.equal(conflict.current.revision, 2)
+  assert.equal(conflict.current.savedAt.toISOString(), results[winnerIndex].savedAt.toISOString())
+  assert.deepEqual(conflict.current.draft, winner.draft)
   assert.deepEqual(await saveContract(pool, owner, winner), results[winnerIndex])
   const saved = await readContract(pool, reader)
   assert.equal(saved.revision, 2)

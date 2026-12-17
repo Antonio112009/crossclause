@@ -100,7 +100,7 @@ export async function createContract(pool: Pool, scope: ContractScope, value: st
 
 export type SaveResult =
   | ({ status: "saved" } & Revision)
-  | { status: "conflict"; revision: number }
+  | { status: "conflict"; revision: number; current?: Revision & { draft: OrderedDraft } }
   | { status: "unavailable" }
 
 export async function saveContract(
@@ -134,7 +134,18 @@ export async function saveContract(
     `, [...keys, requestId, base + 1, actorId, draft, restoredFrom])
     const prior = replay.rows[0]
     if (prior?.exact) return { status: "saved", revision: prior.revision, savedAt: prior.savedAt }
-    if (prior || head !== base) return { status: "conflict", revision: head }
+    if (prior || head !== base) {
+      if (restoredFrom !== null) return { status: "conflict", revision: head }
+      const { rows } = await client.query<Revision & { draft: unknown }>(`
+        SELECT revision, created_at AS "savedAt", draft FROM crossclause.contract_revision
+        WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = $4
+      `, [...keys, head])
+      const latest = rows[0]
+      return {
+        status: "conflict", revision: head,
+        current: latest && { ...latest, draft: readDraft(JSON.stringify(latest.draft)) },
+      }
+    }
 
     const revision = head + 1
     const saved = await client.query<Revision>(`

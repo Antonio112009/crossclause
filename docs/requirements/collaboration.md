@@ -25,6 +25,8 @@ Show the names of connected colleagues, viewing or editing state, arrival and de
 
 Stream authorised changes to everyone viewing the same draft without manual refresh. Merge independent edits, including edits in different spans of one clause. Preserve structural IDs, references and anchored discussions. Flag incompatible replacements and deletion-versus-edit conflicts for explicit resolution. Display local pending, synchronising, saved and conflict states under [autosave](drafting.md#doc-003).
 
+When a save encounters a newer revision, the editor can compare their text with the saved text without leaving the draft. Carry forward edits to independent clauses. When both sides changed a clause incompatibly, show the two versions, including any removed clause, and require a choice. If both sides moved the same set of clauses into different orders, show both orders and require a choice. Save the resolution against the revision displayed in the comparison.
+
 **Acceptance.** Edit different sentences at once and verify both clients converge after reconnecting. Concurrent replacement of the same price exposes both values without concatenating or silently choosing one. Readers receive changes but cannot write. Disconnecting or retrying never duplicates a confirmed edit.
 
 <a id="col-004"></a>
