@@ -158,7 +158,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [DOC-006](docs/requirements/drafting.md#doc-006) Export a contract and report · `draft` · `partial`
 - [ ] [DOC-009](docs/requirements/drafting.md#doc-009) Preview layout while drafting · `draft` · `partial`
 - [ ] [TPL-001](docs/requirements/templates.md#tpl-001) Create and choose a contract template · `draft` · `partial`
-- [ ] [TPL-002](docs/requirements/templates.md#tpl-002) Separate presentation from content · `draft` · `untested`
+- [ ] [TPL-002](docs/requirements/templates.md#tpl-002) Separate presentation from content · `draft` · `partial`
 - [ ] [TPL-004](docs/requirements/templates.md#tpl-004) Insert contract variables · `draft` · `partial`
 - [x] [TPL-007](docs/requirements/templates.md#tpl-007) Browse the bundled starter library · `verified` · `passed`
 - [ ] [TPL-008](docs/requirements/templates.md#tpl-008) Design document branding visually · `draft` · `partial`

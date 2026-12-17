@@ -16,7 +16,7 @@ export async function GET(_request: Request, { params }: {
   try {
     const source = await readClientSnapshot(identity.runtime.applicationPool, scope, snapshotId)
     if (!source) return new Response(null, { status: 404, headers })
-    return printDocumentResponse(source.draft)
+    return printDocumentResponse(source.draft, source.letterhead)
   } catch {
     return new Response(null, { status: 503, headers })
   }

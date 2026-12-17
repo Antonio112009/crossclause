@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { LetterheadStyle } from "../lib/letterheads.ts"
 import type { ClientDraft } from "../lib/contract.ts"
 import { renderPrintDocument } from "../lib/print-document.ts"
 
@@ -9,8 +10,8 @@ export const printDocumentHeaders = {
   "X-Content-Type-Options": "nosniff",
 }
 
-export function printDocumentResponse(draft: ClientDraft) {
-  return new Response(renderPrintDocument(draft), {
+export function printDocumentResponse(draft: ClientDraft, letterhead?: LetterheadStyle) {
+  return new Response(renderPrintDocument(draft, letterhead), {
     headers: { ...printDocumentHeaders, "Content-Type": "text/html; charset=utf-8" },
   })
 }

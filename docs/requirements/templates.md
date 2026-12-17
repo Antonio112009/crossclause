@@ -18,6 +18,8 @@ From a named snapshot, start an outline using its saved clause headings. Show th
 
 Owners configure multiple letterheads with logos, page size, margins, fonts, heading, list and footnote styles, headers and footers. Editors compare [previews](drafting.md#doc-009) and select a letterhead. Pin its version in snapshots.
 
+In an editable contract, choose Plain or a saved letterhead version from the same organisation. Preview the selected layout with the current saved contract before applying it. Changing the layout saves an attributed revision with the selected version and its settings. Keep clause content, identifiers, parties and governing law unchanged. Use the pinned settings in saved preview and Word export. Later letterhead versions leave earlier revisions unchanged. Restoring or duplicating a snapshot retains its layout. If a newer draft revision exists, let its author review it before applying the layout.
+
 **Acceptance.** Switch between plain and branded layouts without changing text, parties, clause IDs or link targets. Preserve old snapshots. Exclude other organisations’ letterheads.
 
 <a id="tpl-003"></a>

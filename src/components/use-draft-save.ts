@@ -11,7 +11,7 @@ type Status = "saved" | "pending" | "saving" | "retry" | "conflict" | "unavailab
 export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, stored: StoredDraft | undefined, writeAllowed: boolean) {
   const [status, setStatus] = useState<Status>("saved")
   const [confirmed, setConfirmed] = useState<ConfirmedDraft>({
-    savedAt: stored?.savedAt, revision: stored?.revision ?? 0, draft: initial, governingLaw: stored?.governingLaw,
+    savedAt: stored?.savedAt, revision: stored?.revision ?? 0, draft: initial, governingLaw: stored?.governingLaw, letterhead: stored?.letterhead,
   })
   const [conflict, setConflict] = useState<ConfirmedDraft>()
   const latest = useRef(initial)

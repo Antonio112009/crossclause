@@ -69,6 +69,12 @@ try {
   assert.equal(await document.getByText(note, { exact: true }).count(), 0)
   assert.equal(await document.getByRole("link", { name: "Clause " + (draft.order.indexOf(last) + 1), exact: true }).getAttribute("href"), "#clause-" + last)
   await owner.waitForFunction(() => document.querySelector('iframe[title="Saved client document"]')?.contentDocument?.scrollingElement?.scrollTop > 0)
+  const frame = modal.locator('iframe[title="Saved client document"]')
+  await frame.evaluate(element => {
+    element.contentWindow.print = () => { element.dataset.printed = element.contentDocument.title }
+  })
+  await button(modal, "Open print dialog").click()
+  assert.equal(await frame.getAttribute("data-printed"), "Synthetic preview agreement")
   await button(modal, "Close client preview").click()
   await modal.waitFor({ state: "hidden" })
   assert(await open.evaluate(element => document.activeElement === element))
@@ -87,6 +93,7 @@ try {
   await button(modal, "Refresh preview").click()
   await modal.getByRole("alert").filter({ hasText: "Could not load the saved preview." }).waitFor()
   assert.equal(await modal.locator("iframe").isVisible(), false)
+  assert(await button(modal, "Open print dialog").isDisabled())
   await owner.unroute(nextHref)
   await button(modal, "Refresh preview").click()
   await document.getByText(updated, { exact: false }).waitFor()

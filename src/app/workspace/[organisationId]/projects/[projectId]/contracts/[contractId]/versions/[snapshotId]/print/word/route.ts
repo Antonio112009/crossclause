@@ -27,7 +27,7 @@ export async function GET(request: Request, { params }: {
       "content-disposition": 'attachment; filename="crossclause-draft-revision-' + source.snapshot.revision + '.docx"',
     }
     if (request.method === "HEAD") return new Response(null, { headers: downloadHeaders })
-    const archive = await writeDraftDocx(source.draft)
+    const archive = await writeDraftDocx(source.draft, source.letterhead)
     const requestId = randomUUID()
     if (!await recordWordExport(pool, scope, source.snapshot, requestId)) return new Response(null, { status: 404, headers })
     return new Response(archive, { headers: { ...downloadHeaders, "x-request-id": requestId } })

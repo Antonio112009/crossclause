@@ -50,6 +50,8 @@ Choose the comparison target from the available saved revisions or the current s
 
 When the compared revisions record different governing law, show both selections beside their revision numbers. Distinguish an open selection and a custom legal system from a built-in selection. Show a change in governing law even when the clause text matches. Use the metadata from the chosen revisions when a newer draft exists.
 
+When a compared revision pins a different client layout, show its letterhead name and version or Plain beside the exact revision number. Report the layout change even when all wording matches.
+
 **Acceptance.** Identify moves without edits separately. Restoring the first of three versions preserves the others and their attribution.
 
 <a id="doc-005"></a>
@@ -97,7 +99,7 @@ Open paginated client preview from any clause without exporting. Show selected [
 
 Open the print view for a named snapshot from version history. Identify the selected revision and render an isolated client document with headings, internal links and numbered explanations. Keep the saved view fixed as colleagues edit the draft. Offer the browser's print preview for this view.
 
-Open a client preview of the last confirmed revision from the editor toolbar without creating a named snapshot. Start at the current clause when it exists in that revision. Render the saved content with the same client layout and links as the snapshot print view, using an isolated frame. Show the revision and disclose unsaved edits or a newer revision while the preview is open. Refresh on request and keep failed loads visible. Closing the preview returns to the editor without changing its selection or scroll position. Require the current export permission for each preview load.
+Open a client preview of the last confirmed revision from the editor toolbar without creating a named snapshot. Start at the current clause when it exists in that revision. Render the saved content with the same client layout and links as the snapshot print view, using an isolated frame. Show the revision and disclose unsaved edits or a newer revision while the preview is open. Refresh on request and keep failed loads visible. Closing the preview returns to the editor without changing its selection or scroll position. Require the current export permission for each preview load. Open the browser’s print dialog from the loaded client preview so it uses that saved revision and layout.
 
 **Acceptance.** Insert a paragraph before a table and check flow and footnote placement. Return to the editing position. Exclude internal findings and tooltips. A failed refresh never presents old layout as current.
 

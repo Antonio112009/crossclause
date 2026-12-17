@@ -8,8 +8,8 @@ export const letterheadPaper = {
 } as const
 
 export const letterheadTypefaces = {
-  serif: { label: "Serif", css: 'Georgia, "Liberation Serif", serif' },
-  sans: { label: "Sans-serif", css: 'Arial, "Liberation Sans", sans-serif' },
+  serif: { label: "Serif", word: "Georgia", css: 'Georgia, "Liberation Serif", serif' },
+  sans: { label: "Sans-serif", word: "Arial", css: 'Arial, "Liberation Sans", sans-serif' },
 } as const
 
 export type LetterheadStyle = {
@@ -25,6 +25,18 @@ export const plainLetterhead: Readonly<LetterheadStyle> = {
 }
 
 export type LetterheadDetails = LetterheadStyle & { name: string }
+
+export type RevisionLetterhead = LetterheadDetails & { id: string; version: number }
+
+export function readRevisionLetterhead(input: RevisionLetterhead | null): RevisionLetterhead | null {
+  if (input === null) return null
+  const parsed = parseLetterhead(input)
+  if (!parsed || typeof input.id !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(input.id) ||
+    !Number.isInteger(input.version) || input.version < 1 || input.version > 2_147_483_647) {
+    throw Error("Invalid saved letterhead")
+  }
+  return { ...parsed, id: input.id, version: input.version }
+}
 
 function singleLine(value: unknown, limit: number) {
   if (typeof value !== "string" || /[\u0000-\u001f\u007f]/u.test(value)) return null

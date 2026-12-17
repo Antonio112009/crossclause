@@ -5,6 +5,8 @@ import {
 } from "docx"
 import type { ClauseId, ClientBlock, ClientDraft, ClientInline } from "./contract"
 
+import { letterheadPaper, letterheadTypefaces, plainLetterhead, type LetterheadStyle } from "./letterheads.ts"
+
 function bookmarkName(id: ClauseId) {
   // Word bookmark names have a 40-character limit. Added clause IDs carry a UUID.
   return "cc_" + (id.startsWith("clause-") ? id.slice(7).replaceAll("-", "") : id)
@@ -39,19 +41,23 @@ function writeInline(inline: ClientInline, footnotes: Paragraph[][]): ParagraphC
   }
 }
 
-// A4 and 22 mm margins match the prototype's print stylesheet.
-const margins = { top: 1247, bottom: 1247, left: 1247, right: 1247 }
-const bodyFont = { font: "Georgia", size: 23, color: "141414", language: { value: "en-GB" } }
+function twips(millimetres: number) {
+  return Math.round(millimetres * 1440 / 25.4)
+}
 
 const listFormats = {
   "1": LevelFormat.DECIMAL, a: LevelFormat.LOWER_LETTER, A: LevelFormat.UPPER_LETTER,
   i: LevelFormat.LOWER_ROMAN, I: LevelFormat.UPPER_ROMAN,
 } as const
 
-export function writeDraftDocx(draft: ClientDraft): Promise<Blob> {
+export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadStyle> = plainLetterhead): Promise<Blob> {
+  const size = letterheadPaper[style.paper]
+  const margin = twips(style.margin)
+  const colour = style.colour.slice(1).toUpperCase()
+  const bodyFont = { font: letterheadTypefaces[style.typeface].word, size: 23, color: "141414", language: { value: "en-GB" } }
   const title = new Paragraph({
     heading: HeadingLevel.TITLE,
-    children: [new TextRun({ text: draft.title, size: 50, color: "141414" })],
+    children: [new TextRun({ text: draft.title, size: 50, color: colour })],
   })
   const parties = [draft.supplier, draft.client].filter(Boolean).join(" and ")
   const footnotes: Paragraph[][] = []
@@ -90,7 +96,7 @@ export function writeDraftDocx(draft: ClientDraft): Promise<Blob> {
       heading: HeadingLevel.HEADING_1,
       children: [new Bookmark({
         id: bookmarkName(clause.id),
-        children: [new TextRun({ text: clause.heading, bold: true, size: 26, color: "141414" })],
+        children: [new TextRun({ text: clause.heading, bold: true, size: 26, color: colour })],
       })],
     }),
     ...clause.blocks.flatMap(block => writeBlock(block)),
@@ -106,12 +112,15 @@ export function writeDraftDocx(draft: ClientDraft): Promise<Blob> {
       heading1: { run: bodyFont, paragraph: { keepNext: true, spacing: { before: 240, after: 80 } } },
     } },
     sections: [{
-      properties: { page: { size: { width: 11906, height: 16838 }, margin: margins } },
+      properties: { page: { size: { width: twips(size.width), height: twips(size.height) },
+        margin: { top: margin, bottom: margin, left: margin, right: margin } } },
       footers: { default: new Footer({ children: [new Paragraph({
         alignment: AlignmentType.RIGHT,
         children: [new TextRun({ size: 18, children: [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES] })],
       })] }) },
       children: [
+        ...(style.heading ? [new Paragraph({ keepNext: true, spacing: { after: 160 },
+          children: [new TextRun({ text: style.heading, bold: true, color: colour })] })] : []),
         new Paragraph({ keepNext: true, children: [new TextRun({ text: "Draft", bold: true, size: 20 })] }),
         title,
         ...(parties ? [new Paragraph({ text: parties })] : []),

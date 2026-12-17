@@ -333,7 +333,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     try {
       const draft = clientDraftFromEditor(snapshot ?? draftFromEditor(editor.state.doc), agreement)
       const { writeDraftDocx } = await import("@/lib/docx")
-      const file = await writeDraftDocx(draft)
+      const file = await writeDraftDocx(draft, remote.confirmed.letterhead ?? undefined)
       const url = URL.createObjectURL(file)
       const download = document.createElement("a")
       try {
@@ -667,7 +667,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         }
         {!stored && <SnapshotDialog draft={draft} capture={editor ? () => draftFromEditor(editor.state.doc) : undefined}
           download={downloadDocx} exportBusy={exportState === "preparing"} />}
-        {exportable && <Button className="print-control" variant="outline" aria-label="Print draft" title="Print draft"
+        {!stored && exportable && <Button className="print-control" variant="outline" aria-label="Print draft" title="Print draft"
           disabled={!editor} onClick={() => window.print()}><Printer /><span>Print</span></Button>}
         <Button ref={outlineControl} className="outline-toggle" variant="outline" size="icon" aria-label="Toggle outline" aria-expanded={outlineVisible}
           onClick={() => {
