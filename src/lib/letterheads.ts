@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export const letterheadNameLimit = 120
 export const letterheadHeadingLimit = 120
+export const letterheadFooterLimit = 64
 
 export const letterheadPaper = {
   a4: { label: "A4", width: 210, height: 297 },
@@ -19,6 +20,7 @@ export type LetterheadStyle = {
   colour: string
   heading: string
   cover?: boolean
+  footer?: string
 }
 
 export const plainLetterhead: Readonly<LetterheadStyle> = {
@@ -52,13 +54,15 @@ function darkInk(colour: string) {
   return 1.05 / (0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05) >= 4.5
 }
 
-export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover">, unknown> & { cover?: unknown }): LetterheadDetails | null {
+export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover" | "footer">, unknown> & { cover?: unknown; footer?: unknown }): LetterheadDetails | null {
   const name = singleLine(input.name, letterheadNameLimit)
   const heading = singleLine(input.heading, letterheadHeadingLimit)
+  const footer = singleLine(input.footer === undefined ? "" : input.footer, letterheadFooterLimit)
+  const invalidFooter = footer === null || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(footer)
   const { paper, typeface, colour, cover } = input
   const margin = typeof input.margin === "string" && /^\d{2}$/.test(input.margin) ? Number(input.margin) : input.margin
-  if (!name || heading === null || (paper !== "a4" && paper !== "letter") || (typeface !== "serif" && typeface !== "sans") ||
+  if (!name || heading === null || invalidFooter || (paper !== "a4" && paper !== "letter") || (typeface !== "serif" && typeface !== "sans") ||
     typeof margin !== "number" || !Number.isInteger(margin) || margin < 15 || margin > 35 ||
     typeof colour !== "string" || !darkInk(colour) || (cover !== undefined && typeof cover !== "boolean")) return null
-  return { name, paper, margin, typeface, colour: colour.toLowerCase(), heading, ...(cover && { cover }) }
+  return { name, paper, margin, typeface, colour: colour.toLowerCase(), heading, ...(cover && { cover }), ...(footer && { footer }) }
 }

@@ -5,7 +5,7 @@ import { useActionState, useState } from "react"
 import { Button } from "@/components/ui/button"
 import type { ClientDraft } from "@/lib/contract"
 import {
-  letterheadHeadingLimit, letterheadNameLimit, letterheadPaper, letterheadTypefaces, parseLetterhead, type LetterheadDetails,
+  letterheadFooterLimit, letterheadHeadingLimit, letterheadNameLimit, letterheadPaper, letterheadTypefaces, parseLetterhead, type LetterheadDetails,
 } from "@/lib/letterheads"
 import { renderPrintDocument } from "@/lib/print-document"
 
@@ -36,17 +36,18 @@ type SaveLetterhead = (_previous: string | null, form: FormData) => Promise<stri
 export function LetterheadDesigner({ initial, action, editing }: {
   initial: LetterheadDetails; action?: SaveLetterhead; editing: boolean
 }) {
-  const [values, setValues] = useState({ ...initial, cover: Boolean(initial.cover) })
+  const saved = { ...initial, cover: Boolean(initial.cover), footer: initial.footer ?? "" }
+  const [values, setValues] = useState(saved)
   const [marginText, setMarginText] = useState(String(initial.margin))
   const [message, submit, pending] = useActionState(action ?? (async () => null), null)
   const style = parseLetterhead({ ...values, name: "Sample", margin: marginText })
   const changed = marginText !== String(initial.margin) ||
-    Object.entries(values).some(([key, value]) => (key === "cover" ? Boolean(initial.cover) : initial[key as keyof LetterheadDetails]) !== value)
+    Object.entries(values).some(([key, value]) => saved[key as keyof LetterheadDetails] !== value)
   const field = <K extends keyof LetterheadDetails>(key: K, value: LetterheadDetails[K]) =>
     setValues(current => ({ ...current, [key]: value }))
 
   function reset() {
-    setValues({ ...initial, cover: Boolean(initial.cover) })
+    setValues(saved)
     setMarginText(String(initial.margin))
   }
 
@@ -87,6 +88,11 @@ export function LetterheadDesigner({ initial, action, editing }: {
           <label htmlFor="letterhead-heading">First-page heading line</label>
           <input id="letterhead-heading" name="heading" maxLength={letterheadHeadingLimit}
             value={values.heading} onChange={event => field("heading", event.target.value)} />
+        </div>
+        <div className="identity-input">
+          <label htmlFor="letterhead-footer">Footer line</label>
+          <input id="letterhead-footer" name="footer" maxLength={letterheadFooterLimit}
+            value={values.footer} onChange={event => field("footer", event.target.value)} />
         </div>
         <label className="flex items-center gap-2">
           <input type="checkbox" name="cover" checked={values.cover} onChange={event => field("cover", event.target.checked)} />

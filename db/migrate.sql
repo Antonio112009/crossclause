@@ -506,4 +506,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (54);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 55
+) AS apply_letterhead_footer \gset
+
+\if :apply_letterhead_footer
+  \ir migrations/0055_letterhead_footer.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (55);
+\endif
+
 COMMIT;
