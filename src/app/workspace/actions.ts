@@ -4,9 +4,10 @@
 import { cookies, headers } from "next/headers"
 import { getTranslations } from "next-intl/server"
 import { redirect } from "next/navigation"
-import { workspaceIdentity } from "@/app/_identity"
+import { pageIdentity, workspaceIdentity } from "@/app/_identity"
 import { interfaceLanguageCookie, isInterfaceLocale } from "@/i18n/locales"
-import { createOrganisation, organisationName, organisationNameLimit, validUuid } from "@/server/organisations"
+import { hasConfirmedFactor } from "@/server/auth"
+import { createOrganisation, listOrganisations, organisationName, organisationNameLimit, validUuid } from "@/server/organisations"
 
 export async function addOrganisation(requestId: string, _previous: string | null, form: FormData) {
   const [t, preference] = await Promise.all([getTranslations("home"), getTranslations("language")])
@@ -38,4 +39,12 @@ export async function saveInterfaceLanguage(_previous: string | null, form: Form
     path: "/", maxAge: 60 * 60 * 24 * 365,
   })
   return null
+}
+
+export async function listSwitchableOrganisations() {
+  const identity = await pageIdentity()
+  const session = identity?.session
+  if (!identity || !session || !hasConfirmedFactor(session) || (await headers()).get("origin") !== identity.runtime.origin) return null
+  return listOrganisations(identity.runtime.applicationPool, session.user.id)
+    .then(items => items.map(({ id, name }) => ({ id, name }))).catch(() => null)
 }
