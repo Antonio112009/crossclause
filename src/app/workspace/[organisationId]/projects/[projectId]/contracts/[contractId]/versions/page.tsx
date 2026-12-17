@@ -16,7 +16,7 @@ import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { contractTitleLimit, listContractRevisions, readContract } from "@/server/contracts"
 import { listSnapshotReviewRequests } from "@/server/snapshot-review-requests"
 import { listSigningDeclarations, type SigningDeclaration } from "@/server/snapshot-signing"
-import { validUuid } from "@/server/organisations"
+import { readOrganisation, validUuid } from "@/server/organisations"
 import { declareSnapshotSigned, duplicateSnapshot, nameSnapshot, requestSnapshotReview, restoreSnapshot, returnSnapshotReview, undoRevision } from "./actions"
 import { ReturnReviewForm } from "./return-review-form"
 import { ReviewRequestForm } from "./review-request-form"
@@ -75,9 +75,10 @@ export default async function VersionsPage({ params, searchParams }: {
     listSigningDeclarations(pool, scope),
     against === undefined ? null : readContract(pool, scope, against),
     listSnapshotReviewRequests(pool, scope),
+    readOrganisation(pool, scope),
   ]).catch(() => null)
   if (!history) return <IdentityUnavailable />
-  const [head, { revisions, olderThan }, selected, snapshots, signing, target, reviewRequests] = history
+  const [head, { revisions, olderThan }, selected, snapshots, signing, target, reviewRequests, organisation] = history
   if (!head || (compare !== undefined && !selected) || (against !== undefined && !target)) notFound()
   let undoPreview = null
   if (undo !== undefined) {
@@ -163,7 +164,7 @@ export default async function VersionsPage({ params, searchParams }: {
               <Link href={`${versionsHref}?compare=${snapshot.revision}`} aria-label={`Compare snapshot ${snapshot.name}`}>Compare</Link>
               {head.canExport && <Link href={`${versionsHref}/${snapshot.id}/print`}
                 aria-label={`Print view for snapshot ${snapshot.name}`}>Print view</Link>}
-              {head.canExport && <Link href={`${contractHref}/checks?snapshot=${snapshot.id}`}
+              {(head.canExport || organisation?.role === "reviewer") && <Link href={`${contractHref}/checks?snapshot=${snapshot.id}`}
                 aria-label={`Check integrity of snapshot ${snapshot.name}`}>Check integrity</Link>}
               {head.canEdit && !review && <ReviewRequestForm
                 action={requestSnapshotReview.bind(null, organisationId, projectId, contractId, snapshot.id)} />}
