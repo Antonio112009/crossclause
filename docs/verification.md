@@ -30,6 +30,8 @@ On Linux, use `pnpm exec playwright install --with-deps chromium` to install the
 
 GitHub Actions builds the production bundle once in its clean checkout. It runs the migrations, PostgreSQL adapters and HTTP integration against this bundle before running browser acceptance against the same Next.js build ID. Each browser scenario still gets its own database and server. The Compose walkthrough builds and tests the deployable image separately.
 
+The cycle runs one requirement suite at a time by default. With a matching production bundle, set `CROSSCLAUSE_VERIFY_WORKERS` to a number from 2 to 4 and `CROSSCLAUSE_EXPECTED_BUILD_ID` to its build ID to run suites concurrently. GitHub Actions uses two workers. Each browser suite uses its own database, server and synthetic account. All suites retain their own time limits. The cycle waits for every outcome before publishing one sorted report and releasing its checkout lock.
+
 Set `CROSSCLAUSE_REQUIREMENT_DIAGNOSTICS=1` to print failed assertions in the terminal. The public verification job enables this setting. Use synthetic data in automated acceptance suites and keep failure messages free of credentials. The local run records retain aggregate counts and outcomes.
 
 The self-hosting walkthrough runs with `bash scripts/test-compose.sh` after installing the browser. It builds the Compose image, starts a new installation with generated test secrets, provisions the first owner, saves a draft and shuts down the stack. A second start uses the same database volume. The browser opens the saved revision and inspects a new DOCX download before the fixture removes its own volume and image. The **Verify** workflow runs this walkthrough.

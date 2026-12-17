@@ -135,3 +135,39 @@ test('roadmap and badge follow evidence through sign-off and regression',t=>{
   assert.doesNotMatch(snapshot('ROADMAP'),/private data/)
   assert.match(snapshot('README'),/verified-0%20of%201-/)
 })
+
+test('parallel verification requires the production build and publishes every outcome',t=>{
+  const {cwd,put,suite}=fixture(t)
+  const specification=readFileSync(join(cwd,'docs/requirements/one.md'),'utf8')
+  put('docs/requirements/one.md',specification+'\n<a id="abc-002"></a>\n### ABC-002 · M0 · draft · Another\n\n**Acceptance.** Another check\n')
+  mkdirSync(join(cwd,'tests/requirements/ABC-002'))
+  suite(`import {existsSync} from 'node:fs'
+    test('ABC-001 overlaps the second suite',async()=>{
+      for(let attempt=0;attempt<80&&!existsSync('running-second');attempt++) {
+        await new Promise(resolve=>setTimeout(resolve,25))
+      }
+      if(!existsSync('running-second')) throw Error('the second suite did not run concurrently')
+    })
+  `)
+  put('tests/requirements/ABC-002/unit.test.mjs',`import {test} from 'node:test'
+    import {writeFileSync} from 'node:fs'
+    test('ABC-002 reports its own failure',()=>{
+      writeFileSync('running-second','')
+      throw Error('independent failure')
+    })
+  `)
+  const run = (expected, options) => {
+    const result = spawnSync(process.execPath,['scripts/verify-cycle.mjs'],
+      {cwd,encoding:'utf8',env:{...process.env,...options}})
+    assert.equal(result.status,expected,result.stdout+result.stderr)
+  }
+  const parallel = {CROSSCLAUSE_VERIFY_WORKERS:'2',CROSSCLAUSE_EXPECTED_BUILD_ID:'fixture-build'}
+  run(2,parallel)
+  mkdirSync(join(cwd,'.next'))
+  put('.next/BUILD_ID','fixture-build')
+  run(2,{...parallel,CROSSCLAUSE_VERIFY_WORKERS:'5'})
+  run(1,parallel)
+  const {rows, blocked}=JSON.parse(readFileSync(join(cwd,'.verification/latest.json'),'utf8'))
+  assert.deepEqual(rows.map(({id,state})=>[id,state]),[['ABC-001','partial'],['ABC-002','failed']])
+  assert.deepEqual(blocked,['ABC-002'])
+})

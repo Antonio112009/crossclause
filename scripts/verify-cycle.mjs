@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { refreshProgress } from './public-progress.mjs'
 import { createHash, randomUUID } from 'node:crypto'
-import { spawnSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
@@ -15,26 +16,49 @@ const args = process.argv.slice(2)
 const gate = args[1] ?? null
 const read = path => readFileSync(path, 'utf8').trim()
 const hash = text => createHash('sha256').update(text).digest('hex')
+const exec = promisify(execFile)
 
-function evaluate(row) {
+function suiteWorkers() {
+  const value = process.env.CROSSCLAUSE_VERIFY_WORKERS ?? '1'
+  if (!/^[1-4]$/.test(value)) throw Error('CROSSCLAUSE_VERIFY_WORKERS must be between 1 and 4.')
+  const workers = Number(value)
+  if (workers > 1) {
+    const expected = process.env.CROSSCLAUSE_EXPECTED_BUILD_ID
+    const actual = join(root,'.next','BUILD_ID')
+    if (!expected || !existsSync(actual) || read(actual) !== expected) {
+      throw Error('Parallel verification requires a matching production build ID.')
+    }
+  }
+  return workers
+}
+
+async function evaluate(row) {
   if (row.status === 'retired') return {state:'retired'}
   const dir = join(suites, row.id)
   const files = existsSync(dir) ? readdirSync(dir).filter(f => f.endsWith('.test.mjs')).sort() : []
   if (!files.length) return {state:'untested'}
   const env = {...process.env, CROSSCLAUSE_REQUIREMENT_ID:row.id}
   delete env.NODE_TEST_CONTEXT
-  const result = spawnSync(process.execPath, [
-    '--test', '--test-reporter=./scripts/test-results.mjs',
-    ...files.map(f => join(dir,f))
-  ], {cwd:root, env, encoding:'utf8', timeout:120000, killSignal:'SIGKILL'})
+  let result
+  let failure
+  try {
+    result = await exec(process.execPath, [
+      '--test', '--test-reporter=./scripts/test-results.mjs',
+      ...files.map(f => join(dir,f))
+    ], {cwd:root, env, encoding:'utf8', timeout:120000, killSignal:'SIGKILL'})
+  } catch (error) {
+    failure = error
+    result = error
+  }
   let counts
   try { counts = JSON.parse(result.stdout) } catch { /* invalid reporter output fails closed */ }
   const details = {files, counts}
-  if (result.status !== 0 || !Number.isInteger(counts?.pass) || counts.fail !== 0) {
+  if (failure || !Number.isInteger(counts?.pass) || counts.fail !== 0) {
     if (env.CROSSCLAUSE_REQUIREMENT_DIAGNOSTICS === '1' && result.stderr) {
       process.stderr.write(row.id + '\n' + result.stderr)
     }
-    return {...details,state:'failed', reason:result.error?.code ?? 'suite or reporter error'}
+    const reason = typeof failure?.code === 'string' ? failure.code : failure?.killed ? 'ETIMEDOUT' : 'suite or reporter error'
+    return {...details,state:'failed', reason}
   }
   if (!counts.pass || counts.skipped) return {...details,state:'incomplete'}
   const digest = join(dir,'spec.sha256')
@@ -49,7 +73,7 @@ function publish(file, content) {
   renameSync(tmp,target)
 }
 
-function run() {
+async function run(workers) {
   const started = new Date().toISOString()
   const runId = started.replaceAll(':','-')+'-'+randomUUID()
   const prior = readdirSync(history).filter(f=>f.endsWith('.json')).sort().at(-1)
@@ -62,16 +86,22 @@ function run() {
       if (entry.isDirectory() && !ids.has(entry.name)) throw Error('Unknown requirement suite '+entry.name)
     }
   }
-  const rows = requirements.map(({text,...item}) => {
-    const row = {...item,digest:hash(text)}
-    Object.assign(row,evaluate(row))
-    row.confirmed = row.status==='verified' && row.state==='passed'
-    const old = byId.get(row.id)
-    row.changes = old ? ['stage','status','state','digest'].filter(k=>old[k]!==row[k]) : ['new']
-    row.regression = Boolean(old && row.state!=='retired' &&
-      ((old.state==='passed' && row.state!=='passed') || (old.confirmed && !row.confirmed)))
-    return row
-  }).sort((a,b)=>a.id.localeCompare(b.id))
+  const rows = requirements.map(({text,...item}) => ({...item,digest:hash(text)}))
+  let next = 0
+  async function checkRows() {
+    for (let row = rows[next++]; row; row = rows[next++]) {
+      Object.assign(row,await evaluate(row))
+      row.confirmed = row.status==='verified' && row.state==='passed'
+      const old = byId.get(row.id)
+      row.changes = old ? ['stage','status','state','digest'].filter(k=>old[k]!==row[k]) : ['new']
+      row.regression = Boolean(old && row.state!=='retired' &&
+        ((old.state==='passed' && row.state!=='passed') || (old.confirmed && !row.confirmed)))
+    }
+  }
+  const outcomes = await Promise.allSettled(Array.from({length:workers},checkRows))
+  const failure = outcomes.find(result=>result.status==='rejected')
+  if (failure) throw failure.reason
+  rows.sort((a,b)=>a.id.localeCompare(b.id))
 
   const active = rows.filter(r=>r.state!=='retired')
   const blocked = active.filter(r=>r.state==='failed' || r.regression ||
@@ -106,17 +136,18 @@ function run() {
   if (blocked.length) process.exitCode = 1
 }
 
-function main() {
+async function main() {
   if (process.exitCode || (args.length && (args.length!==2 || args[0]!=='--gate' ||
     !['M0','M1','M2','all'].includes(gate)))) {
     throw Error('Invalid specification or arguments. Use --gate M0|M1|M2|all or no arguments.')
   }
+  const workers = suiteWorkers()
   mkdirSync(history,{recursive:true})
   const lock = join(output,'cycle.lock')
   writeFileSync(lock,String(process.pid),{flag:'wx'})
-  try { run() } finally { unlinkSync(lock) }
+  try { await run(workers) } finally { unlinkSync(lock) }
 }
-try { main() } catch (error) {
+try { await main() } catch (error) {
   console.error(error.message)
   process.exitCode = 2
 }
