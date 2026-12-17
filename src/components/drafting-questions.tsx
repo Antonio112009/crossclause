@@ -64,7 +64,7 @@ function QuestionCard({ question, decision, action, revision, contractHref, goTo
     <p>{question.text}</p>
     <p className="drafting-question-reason">{question.reason}</p>
     {target && <Button variant="ghost" size="sm" onClick={() => goToClause(target)}>
-      <ArrowDown aria-hidden="true" /> Go to {question.clause}
+      <ArrowDown aria-hidden="true" /> Go to {question.heading}
     </Button>}
     {decision && <div className="drafting-decision">
       <p><strong>{draftingDecisionLabels[decision.state]}</strong> · {decision.author}</p>

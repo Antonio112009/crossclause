@@ -34,8 +34,12 @@ export function isDraftingDecisionState(value: unknown): value is DraftingDecisi
 
 export function draftingQuestions(questions: readonly StarterQuestion[], draft: OrderedDraft, active: ClauseId) {
   const ranked = questions.map(question => {
-    const matches = draft.order.filter(clause => targetTitle(clause, draft.clauses) === question.clause)
-    return { ...question, target: matches.length === 1 ? matches[0] : undefined }
+    const matches = draft.order.filter(clause => {
+      const initialTitle = draft.clauses[clause].attrs?.originalTitle ?? targetTitle(clause, draft.clauses)
+      return initialTitle === question.clause
+    })
+    const target = matches.length === 1 ? matches[0] : undefined
+    return { ...question, target, heading: target ? targetTitle(target, draft.clauses) : question.clause }
   })
   const first = ranked.find(question => question.target === active)
   return first ? [first, ...ranked.filter(question => question !== first)] : ranked

@@ -84,7 +84,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 
 | Milestone | Confirmed | Partial evidence | Other open |
 | --- | ---: | ---: | ---: |
-| M0 | 8 / 60 | 16 | 36 |
+| M0 | 8 / 60 | 17 | 35 |
 | M1 | 0 / 71 | 0 | 71 |
 | M2 | 0 / 4 | 0 | 4 |
 
@@ -124,7 +124,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 <summary>M0 · C · Document core — 2/14</summary>
 
 - [ ] [DOC-001](docs/requirements/drafting.md#doc-001) Start a draft · `draft` · `untested`
-- [ ] [DOC-002](docs/requirements/drafting.md#doc-002) Edit structure · `draft` · `untested`
+- [ ] [DOC-002](docs/requirements/drafting.md#doc-002) Edit structure · `draft` · `partial`
 - [x] [DOC-003](docs/requirements/drafting.md#doc-003) Save without losing work · `verified` · `passed`
 - [ ] [DOC-004](docs/requirements/drafting.md#doc-004) Compare and restore snapshots · `draft` · `untested`
 - [x] [DOC-010](docs/requirements/drafting.md#doc-010) Explain terms and abbreviations · `verified` · `passed`

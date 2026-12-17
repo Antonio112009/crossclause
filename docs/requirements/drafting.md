@@ -18,6 +18,8 @@ A blank draft starts with a title and an empty editable clause. Persist the draf
 
 Add, move, nest, split and merge sections and clauses. Support definitions, lists, tables and schedules. Renumber structured references automatically. Preserve lineage through splits and merges and ask users to resolve ambiguous targets. In the continuous editor, move the caret and extend a text selection between clauses using standard editing keys. Enter creates a paragraph within the current clause. Add a titled clause after the current clause from the outline, then place the caret in the new clause body. Moving a clause changes its displayed number and the numbers in references to it. Keep the same clause identifier and content in the outline and inspector.
 
+Rename the selected clause from the outline. The document heading, outline and inspector show the new name immediately. Preserve the stable clause identifier, content, references and existing starter question links. Undo treats the rename as one editor action. Historical revisions retain their saved headings.
+
 **Acceptance.** Inserting before clause 4 moves its reference to 5 with the same ID. Deletion flags the broken reference. Undo restores it. Cross a clause boundary using the keyboard, edit a paragraph and undo without changing clause identifiers.
 
 <a id="doc-003"></a>
