@@ -14,6 +14,7 @@ type HistoryEntry = Revision & { authorId: string; authorName: string; restoredF
 type ContractRow = ContractSummary & Revision & {
   draft: unknown
   canEdit: boolean
+  canExport: boolean
   starterId: string | null
   starterVersion: number | null
   lawCode: string | null
@@ -55,6 +56,7 @@ export function readContract(pool: Pool, scope: ContractScope, revision?: number
     const result = await client.query<ContractRow>(`
       SELECT c.contract_id AS id, c.title, r.revision, r.draft, r.created_at AS "savedAt",
         crossclause.can_edit_project(c.organisation_id, c.project_id) AS "canEdit",
+        crossclause.has_project_editor_grant(c.organisation_id, c.project_id) AS "canExport",
         c.starter_template_id AS "starterId", c.starter_template_version AS "starterVersion",
         r.governing_law_code AS "lawCode", r.governing_law_custom_name AS "lawCustomName"
       FROM crossclause.contract AS c JOIN crossclause.contract_revision AS r

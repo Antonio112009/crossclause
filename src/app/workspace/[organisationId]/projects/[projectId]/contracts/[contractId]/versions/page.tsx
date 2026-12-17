@@ -126,9 +126,9 @@ export default async function VersionsPage({ params, searchParams }: {
             <div className="version-actions">
               <Link href={contractLink(contractHref, { revision: snapshot.revision })} aria-label={`Open snapshot ${snapshot.name}`}>Open</Link>
               <Link href={`${versionsHref}?compare=${snapshot.revision}`} aria-label={`Compare snapshot ${snapshot.name}`}>Compare</Link>
-              {head.canEdit && <Link href={`${versionsHref}/${snapshot.id}/print`}
+              {head.canExport && <Link href={`${versionsHref}/${snapshot.id}/print`}
                 aria-label={`Print view for snapshot ${snapshot.name}`}>Print view</Link>}
-              {head.canEdit && <Link href={`${contractHref}/checks?snapshot=${snapshot.id}`}
+              {head.canExport && <Link href={`${contractHref}/checks?snapshot=${snapshot.id}`}
                 aria-label={`Check integrity of snapshot ${snapshot.name}`}>Check integrity</Link>}
               {head.canEdit && <RestoreSnapshotForm name={snapshot.name}
                 action={restoreSnapshot.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID(), head.revision)} />}

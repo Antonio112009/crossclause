@@ -13,7 +13,7 @@ import { createClauseNote, recordClauseActivity, type ClauseActivityInput } from
 import { contractTitle, contractTitleLimit, createContract, saveContract } from "@/server/contracts"
 import { recordDraftingDecision } from "@/server/drafting-decisions"
 import { validUuid } from "@/server/organisations"
-import { projectName, projectNameLimit, renameProject } from "@/server/projects"
+import { projectName, projectNameLimit, renameProject, setProjectArchived } from "@/server/projects"
 import type { DraftSave } from "@/lib/draft-save"
 import { isClauseId } from "@/lib/contract"
 import { contractTagLabel, contractTagLimit } from "@/lib/contract-tags"
@@ -46,6 +46,22 @@ export async function saveProjectName(organisationId: string, projectId: string,
   if (renamed === "unavailable") return "This project is unavailable."
   if (!renamed) return "Could not rename the project. Try again."
   redirect(`/workspace/${organisationId}/projects/${projectId}`)
+}
+
+export async function saveProjectArchive(organisationId: string, projectId: string, version: number,
+  archived: boolean, _previous: string | null) {
+  if (![organisationId, projectId].every(validUuid)) return "This project is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const result = await setProjectArchived(identity.runtime.applicationPool, {
+    organisationId, projectId, actorId: identity.actor.id,
+  }, version, archived).catch(() => undefined)
+  if (result === "conflict") return "The project changed. Reload settings before changing its archive state."
+  if (result === "unavailable") return "This project is unavailable."
+  if (result !== "saved") return "Could not update the project archive. Try again."
+  const workspace = `/workspace/${organisationId}`
+  revalidatePath(workspace)
+  redirect(workspace + "/projects/" + projectId + "/settings")
 }
 
 async function createProjectDraft(organisationId: string, projectId: string, requestId: string, form: FormData, starter?: StarterReference) {

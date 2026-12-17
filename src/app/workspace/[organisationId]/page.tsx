@@ -16,6 +16,18 @@ import { addProject, saveOrganisationIsolation } from "./actions"
 import { IsolationForm } from "./isolation-form"
 import { RecentActivity } from "./recent-activity"
 
+function ProjectLinks({ organisationId, projects }: { organisationId: string; projects: { id: string; name: string }[] }) {
+  return <ul className="organisation-list">
+    {projects.map(project => <li key={project.id}>
+      <Link href={`/workspace/${organisationId}/projects/${project.id}`} className="organisation-link">
+        <span className="file-icon" aria-hidden="true"><Folder size={20} /></span>
+        <span className="organisation-title"><strong>{project.name}</strong></span>
+        <ArrowRight size={18} aria-hidden="true" />
+      </Link>
+    </li>)}
+  </ul>
+}
+
 export default async function OrganisationPage({ params }: { params: Promise<{ organisationId: string }> }) {
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
@@ -29,11 +41,12 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
   if (!organisation) notFound()
   const content = await Promise.all([
     listProjects(pool, scope),
+    listProjects(pool, scope, true),
     organisation.role === "owner" ? readOrganisationIsolation(pool, scope) : null,
     recentOrganisationActivity(pool, scope).catch(() => null),
   ]).catch(() => null)
   if (!content) return <IdentityUnavailable />
-  const [projects, isolation, activity] = content
+  const [projects, archivedProjects, isolation, activity] = content
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href="/workspace" className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Organisations</Link>
@@ -57,16 +70,13 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
       <h2 id="projects-title">Projects</h2>
       {organisation.role === "owner" && <NameForm action={addProject.bind(null, organisationId, randomUUID())}
         label="Project name" createLabel="Create project" nameLimit={projectNameLimit} />}
-      {projects.length ? <ul className="organisation-list">
-        {projects.map(project => <li key={project.id}>
-          <Link href={`/workspace/${organisationId}/projects/${project.id}`} className="organisation-link">
-            <span className="file-icon" aria-hidden="true"><Folder size={20} /></span>
-            <span className="organisation-title"><strong>{project.name}</strong></span>
-            <ArrowRight size={18} aria-hidden="true" />
-          </Link>
-        </li>)}
-      </ul> : <p className="projects-empty">No projects available.</p>}
+      {projects.length ? <ProjectLinks organisationId={organisationId} projects={projects} />
+        : <p className="projects-empty">No active projects.</p>}
     </section>
+    {archivedProjects.length > 0 && <details className="workspace-projects">
+      <summary>Archived projects</summary>
+      <ProjectLinks organisationId={organisationId} projects={archivedProjects} />
+    </details>}
     <RecentActivity organisationId={organisationId} activity={activity} />
   </IdentityShell>
 }

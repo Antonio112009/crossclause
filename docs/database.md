@@ -49,6 +49,8 @@ Contract tags reference the stable contract key in the same project. Project rea
 
 The project settings version protects a rename from overwriting a newer name. Only an owner can update the name and settings version. Project identity and foreign keys stay fixed.
 
+Project archive state uses the settings version and an archive timestamp. Ordinary listings and text search select active projects. Existing project grants retain read access to archived material. Content writes require an active project, and the same project grant governs access to saved client copies.
+
 Project invitations store a digest and their project, recipient and issuer. The proposal and revocation path uses the owner's existing organisation scope. Redemption locks the pending invitation while it creates or checks the recipient's membership and adds the explicit project grant. The signup path creates the authentication identity, credential and application account in the same transaction. The database functions do not update a pre-existing credential.
 
 The owner views project grants through a scoped read function. Revocation locks pending invitations before the matching grant, in the same order used for redemption. It checks the grant's original timestamp at database precision. This lets a repeat request recognise the same revoked grant and protects a grant issued later.

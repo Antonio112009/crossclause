@@ -13,7 +13,7 @@ export function recordWordExport(pool: Pool, scope: ContractScope, snapshot: { i
       FROM crossclause.contract_snapshot AS snapshot
       WHERE snapshot.organisation_id = $1 AND snapshot.project_id = $2 AND snapshot.contract_id = $3
         AND snapshot.snapshot_id = $4 AND snapshot.revision = $5
-        AND crossclause.can_edit_project(snapshot.organisation_id, snapshot.project_id)
+        AND crossclause.has_project_editor_grant(snapshot.organisation_id, snapshot.project_id)
     `, [scope.organisationId, scope.projectId, scope.contractId, snapshot.id, snapshot.revision, requestId])
     return result.rowCount === 1
   })

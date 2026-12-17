@@ -58,7 +58,7 @@ export async function linkProjectClient(pool: Pool, scope: ProjectScope, clientI
       INSERT INTO crossclause.project_client (organisation_id, project_id, client_id, linked_by)
       SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid
       WHERE EXISTS (SELECT FROM crossclause.membership WHERE organisation_id = $1 AND permission_role = 'owner')
-        AND EXISTS (SELECT FROM crossclause.project WHERE organisation_id = $1 AND project_id = $2)
+        AND crossclause.project_is_active($1, $2)
         AND EXISTS (SELECT FROM crossclause.organisation_client WHERE organisation_id = $1 AND client_id = $3)
       ON CONFLICT (organisation_id, project_id, client_id) DO NOTHING
     `, [...keys, scope.actorId])
@@ -66,6 +66,7 @@ export async function linkProjectClient(pool: Pool, scope: ProjectScope, clientI
     const retry = await client.query(`
       SELECT FROM crossclause.project_client AS pc JOIN crossclause.membership AS m USING (organisation_id)
       WHERE pc.organisation_id = $1 AND pc.project_id = $2 AND pc.client_id = $3 AND m.permission_role = 'owner'
+        AND crossclause.project_is_active($1, $2)
     `, keys)
     return retry.rowCount === 1
   })

@@ -43,7 +43,7 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
   const { path, folders } = result
   const current = path.at(-1)
   const projectHref = "/workspace/" + organisationId + "/projects/" + projectId
-  const canEdit = organisation.role === "owner" || organisation.role === "editor"
+  const canEdit = !project.archivedAt && (organisation.role === "owner" || organisation.role === "editor")
   const content = await Promise.all([
     listFolderContracts(pool, scope, current?.id ?? null),
     canEdit ? listFolderDestinations(pool, scope) : [],

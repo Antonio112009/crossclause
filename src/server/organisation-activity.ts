@@ -22,7 +22,8 @@ export function recentOrganisationActivity(pool: Pool, scope: OrganisationScope)
       FROM crossclause.contract AS c JOIN crossclause.contract_revision AS r
         ON (c.organisation_id, c.project_id, c.contract_id, c.head_revision) =
           (r.organisation_id, r.project_id, r.contract_id, r.revision)
-      WHERE c.organisation_id = $1
+      JOIN crossclause.project AS project ON (project.organisation_id, project.project_id) = (c.organisation_id, c.project_id)
+      WHERE c.organisation_id = $1 AND project.archived_at IS NULL
       ORDER BY r.created_at DESC, c.project_id, c.contract_id
       LIMIT 6
     `, [scope.organisationId])
