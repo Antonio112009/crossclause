@@ -14,6 +14,7 @@ import { SnapshotDialog } from "@/components/snapshot-dialog"
 import { ContractTabs } from "@/components/contract-tabs"
 import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
+import { ClauseLinkDialog } from "@/components/clause-link-dialog"
 import { ClauseImpact } from "@/components/clause-impact"
 import { DraftConflict } from "@/components/draft-conflict"
 import { List, ListOrdered } from "lucide-react"
@@ -127,6 +128,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [saveState, setSaveState] = useState<SaveState>(recovered ? "recover" : "ready")
   const [active, setActive] = useState<ClauseId>(stored?.linkedClause ?? initial.order[0])
   const [trail, setTrail] = useState<Target[]>([])
+  const [documentReference, setDocumentReference] = useState<HTMLButtonElement | null>(null)
   const [footnote, setFootnote] = useState<{ number: number; text: string } | null>(null)
   const [exportState, setExportState] = useState<ExportState>("idle")
   const [hint, setHint] = useState<Hint | null>(null)
@@ -360,6 +362,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     if (origin && (fromDocument || !trail.length)) {
       if (source.current) delete source.current.dataset.inspecting
       source.current = origin
+      setDocumentReference(fromDocument && origin instanceof HTMLButtonElement ? origin : null)
       if (origin.dataset.reference) origin.dataset.inspecting = "true"
       inspectorScroll.current = []
       pendingScroll.current = 0
@@ -380,6 +383,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
   function closeInspector() {
     setTrail([])
+    setDocumentReference(null)
     setFootnote(null)
     setMobileInspector(false)
     const desktop = !reading && window.matchMedia("(min-width: 1050px)").matches
@@ -836,6 +840,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               <InspectorPassage body={contextBody} order={draft.order} open={openTarget} />
               <Button variant="outline" onClick={() => selectClause(context)}><ArrowDown />Go to clause</Button>
             </> : <p className="passage">The linked clause was removed.</p>}
+            {editable && editor && documentReference && trail.length === 1 && <ClauseLinkDialog editor={editor} draft={draft}
+              editing={{ source: documentReference, onChange: () => {
+                if (source.current) delete source.current.dataset.inspecting
+                source.current = null
+                setDocumentReference(null)
+                setTrail([])
+                setMobileInspector(false)
+              } }} />}
           </> : <>
             <p className="eyebrow">Current clause</p>
             <h3>{contextTitle}</h3>
