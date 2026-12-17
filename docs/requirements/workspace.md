@@ -95,6 +95,8 @@ Open the project folder browser at its root or a named folder. Show the path bac
 
 The project folder browser lists the contracts in the selected folder or project root. An editor can choose Move and review a complete destination path before confirming. Preserve the document identifier, saved revisions and links. If another editor moved the contract since the current list loaded, ask for a fresh view. Check permission for the document and destination again on submission. A repeated submission of the same move succeeds once.
 
+An editor can drag a contract onto a visible folder or an ancestor in the folder path. Use the same Move confirmation with the destination preselected. Cancelling leaves the placement intact. The keyboard Move action stays available.
+
 **Acceptance.** Move a tagged agreement into a nested folder with the mouse, then move it back using the keyboard. Its ID, revision history, open tabs, tags and clause links survive both moves. Reject cyclic nesting, unauthorised destinations and moves from a read-only archive without losing the original.
 
 <a id="org-012"></a>

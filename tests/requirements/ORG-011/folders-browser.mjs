@@ -77,6 +77,14 @@ try {
 
   await owner.goto(root)
   const row = contractRow(owner)
+  const drag = row.locator('[draggable="true"]')
+  const visibleFolder = owner.getByRole("region", { name: "Folders", exact: true })
+    .getByRole("link", { name: "Agreement material", exact: true })
+  await drag.dragTo(visibleFolder)
+  await row.getByText("Destination · Project root / Agreement material", { exact: true }).waitFor()
+  await button(row, "Cancel").click()
+  assert.equal(owner.url(), root)
+  await row.getByRole("link", { name: title, exact: true }).waitFor()
   await row.getByText("Move", { exact: true }).press("Enter")
   const destination = "Project root / Agreement material / Invoice records"
   await row.getByLabel("Destination folder", { exact: true }).selectOption({ label: destination })
@@ -92,9 +100,9 @@ try {
     .getByText("No contracts in this folder.", { exact: true }).waitFor()
 
   await owner.goto(child)
-  await row.getByText("Move", { exact: true }).press("Enter")
-  await row.getByLabel("Destination folder", { exact: true }).selectOption({ label: "Project root" })
-  await button(row, "Move contract").press("Enter")
+  await drag.dragTo(crumb.getByRole("link", { name: "Folders", exact: true }))
+  await row.getByText("Destination · Project root", { exact: true }).waitFor()
+  await button(row, "Move contract").click()
   await owner.waitForURL(root)
   await row.getByRole("link", { name: title, exact: true }).waitFor()
   assert.deepEqual(await readContract(pool, contractScope), original)
@@ -115,6 +123,7 @@ try {
   await reader.goto(root)
   await contractRow(reader).getByRole("link", { name: title, exact: true }).waitFor()
   assert.equal(await contractRow(reader).getByText("Move", { exact: true }).count(), 0)
+  assert.equal(await contractRow(reader).locator("[draggable]").count(), 0)
   assert.equal(await moveContractToFolder(pool, { ...scope, actorId: readerId }, { contractId, folderId: childId, version: 3 }), "unavailable")
 
   await reader.goto(organisation + "/search")
