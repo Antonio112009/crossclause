@@ -37,7 +37,7 @@ export function targetClause(target: Target): ClauseId {
 
 export function targetTitle(target: Target, draft: Draft) {
   if (!isClauseId(target)) return "Business Day"
-  return fixtureTitles.get(target as FixtureId) ?? readTitle(draft[target]?.attrs?.title) ?? "Untitled clause"
+  return readTitle(draft[target]?.attrs?.title) ?? fixtureTitles.get(target as FixtureId) ?? "Untitled clause"
 }
 
 export function targetLabel(target: Target, order: readonly ClauseId[]) {
@@ -80,10 +80,12 @@ function isAddedId(value: unknown): value is AddedId {
   return typeof value === "string" && /^clause-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value)
 }
 
+export const clauseTitleLimit = 96
+
 function readTitle(value: unknown) {
   if (typeof value !== "string") return
   const title = value.trim()
-  if (title && title.length <= 96 && !/[\r\n]/.test(title)) return title
+  if (title && title.length <= clauseTitleLimit && !/[\0\r\n]/.test(title)) return title
 }
 
 const text = (value: string): JSONContent => ({ type: "text", text: value })
@@ -148,7 +150,8 @@ export function remapDraftAnchors(draft: OrderedDraft, anchor: (id: ClauseId) =>
   }
 
   const clauses = Object.fromEntries(draft.order.map(id => {
-    const body: JSONContent = { ...remap(draft.clauses[id]), attrs: { title: targetTitle(id, draft.clauses) } }
+    const original = remap(draft.clauses[id])
+    const body: JSONContent = { ...original, attrs: { ...original.attrs, title: targetTitle(id, draft.clauses) } }
     return [anchor(id), body]
   })) as Draft
   return { order: draft.order.map(anchor), clauses }
@@ -159,7 +162,7 @@ const Clause = Node.create({
   content: "paragraph+",
   defining: true,
   isolating: true,
-  addAttributes: () => ({ id: { default: null }, number: { default: null }, title: { default: null } }),
+  addAttributes: () => ({ id: { default: null }, number: { default: null }, title: { default: null }, originalTitle: { default: null } }),
   parseHTML: () => [{
     tag: "section[data-clause]",
     contentElement: ".clause-body",
@@ -169,7 +172,7 @@ const Clause = Node.create({
     },
   }],
   renderHTML: ({ node }) => {
-    const title = fixtureTitles.get(node.attrs.id) ?? node.attrs.title ?? ""
+    const title = readTitle(node.attrs.title) ?? fixtureTitles.get(node.attrs.id) ?? ""
     return ["section", { class: "clause", "data-clause": node.attrs.id },
       ["h3", { contenteditable: "false", "data-clause-title": title }, ["span", {}, (node.attrs.number ?? "") + "."], " " + title],
       ["div", { class: "clause-body" }, 0],
@@ -216,7 +219,10 @@ export function editorDocument(draft: OrderedDraft): JSONContent {
   let footnote = 0
   const nextFootnote = () => ++footnote
   return { type: "doc", content: draft.order.map((id, index) => ({
-    type: "clause", attrs: { id, number: index + 1, title: targetTitle(id, draft.clauses) },
+    type: "clause", attrs: {
+      id, number: index + 1, title: targetTitle(id, draft.clauses),
+      originalTitle: readTitle(draft.clauses[id].attrs?.originalTitle),
+    },
     content: projectInline(draft.clauses[id], draft.order, nextFootnote).content,
   })) }
 }
@@ -227,7 +233,11 @@ export function draftFromEditor(document: ProseMirrorNode): OrderedDraft {
   const bodies = Object.fromEntries(order.map((id, index) => {
     const node = document.child(index)
     const body = projectInline({ type: "doc", content: node.toJSON().content })
-    if (isAddedId(id)) body.attrs = { title: node.attrs.title }
+    const fallback = fixtureTitles.get(id as FixtureId)
+    const title = readTitle(node.attrs.title) ?? fallback
+    const original = readTitle(node.attrs.originalTitle)
+    if (title && title !== fallback) body.attrs = { title }
+    if (original && original !== title) body.attrs = { ...body.attrs, originalTitle: original }
     return [id, body]
   })) as Draft
   return { order, clauses: bodies }
@@ -283,6 +293,23 @@ export function addClauseInEditor(editor: Editor, after: ClauseId, id: ClauseId,
     const start = clauseStart(tr.doc, id)
     if (start === undefined) throw Error("Inserted clause is missing")
     tr.setSelection(TextSelection.create(tr.doc, start))
+    return true
+  })
+}
+
+export function renameClauseInEditor(editor: Editor, id: ClauseId, value: string) {
+  return editor.commands.command(({ state, tr }) => {
+    const title = readTitle(value)
+    const start = clauseStart(state.doc, id)
+    if (!title || start === undefined) return false
+    const position = state.doc.resolve(start).before(1)
+    const clause = state.doc.nodeAt(position)
+    if (!clause) return false
+    if (clause.attrs.title === title) return true
+    const original = readTitle(clause.attrs.originalTitle) ?? readTitle(clause.attrs.title)
+    closeHistory(tr)
+    tr.setNodeAttribute(position, "title", title)
+    tr.setNodeAttribute(position, "originalTitle", original === title ? null : original)
     return true
   })
 }

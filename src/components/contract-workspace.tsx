@@ -7,7 +7,7 @@ import {
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, Download, FileText,
-  Italic, Link2, ListTree, Moon, PanelRight, Plus, Printer, Redo2, Sun, Trash2, Undo2, X,
+  Italic, Link2, ListTree, Moon, PanelRight, Pencil, Plus, Printer, Redo2, Sun, Trash2, Undo2, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
@@ -30,11 +30,12 @@ import { clauseImpact } from "@/lib/clause-impact"
 import { documentFootnotes } from "@/lib/document-footnotes"
 import type { StoredDraft } from "@/lib/draft-save"
 import {
-  addClauseInEditor, clauseAt, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
-  initialOrder, moveClauseInEditor, readDraft, references, removeClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
+  addClauseInEditor, clauseAt, clauseTitleLimit, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
+  initialOrder, moveClauseInEditor, readDraft, references, removeClauseInEditor, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
   type ClauseId, type OrderedDraft, type Target,
 } from "@/lib/contract"
 
+type ClauseForm = { kind: "add" } | { kind: "rename"; clause: ClauseId; heading: string }
 type ExportState = "idle" | "preparing" | "started" | "failed"
 type SaveState = "ready" | "saved" | "failed" | "recover"
 type Hint = { target: Target; edge: number; left: number; above: boolean }
@@ -128,9 +129,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [mobileInspector, setMobileInspector] = useState(false)
   const [outlineVisible, setOutlineVisible] = useState(false)
   const [outlineFocus, setOutlineFocus] = useState<ClauseId | null>(null)
-  const [addingClause, setAddingClause] = useState(false)
-  const [clauseTitleError, setClauseTitleError] = useState(false)
+  const [clauseForm, setClauseForm] = useState<ClauseForm | null>(null)
+  const [clauseTitleError, setClauseTitleError] = useState<string | null>(null)
   const addControl = useRef<HTMLButtonElement>(null)
+  const renameControl = useRef<HTMLButtonElement>(null)
   const outlineControl = useRef<HTMLButtonElement>(null)
   const writePanes = useRef({ outline: false, inspector: true, overlay: false })
   const readingAnchor = useRef<{ position: number; offset: number } | null>(null)
@@ -506,24 +508,51 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     scrollToClause(editor, canvas.current, active)
   }
 
-  function insertClause(event: FormEvent<HTMLFormElement>) {
+  function submitClauseTitle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!editor) return
+    if (!editor || !clauseForm || !editable) return
     const title = String(new FormData(event.currentTarget).get("clause-title") ?? "")
-    const id = `clause-${crypto.randomUUID()}` as const
-    if (!addClauseInEditor(editor, active, id, title)) {
-      setClauseTitleError(true)
+    const error = "Enter a title for the clause."
+    if (clauseForm.kind === "rename") {
+      const { clause, heading } = clauseForm
+      if (!draft.clauses[clause] || targetTitle(clause, draft.clauses) !== heading) {
+        setClauseTitleError("This clause changed. Reopen Rename and review its current title.")
+        return
+      }
+      if (!renameClauseInEditor(editor, clause, title)) {
+        setClauseTitleError(error)
+        return
+      }
+      setClauseForm(null)
+      setClauseTitleError(null)
+      setOutlineVisible(false)
+      editor.view.focus()
       return
     }
-    setAddingClause(false)
-    setClauseTitleError(false)
+    const id = `clause-${crypto.randomUUID()}` as const
+    if (!addClauseInEditor(editor, active, id, title)) {
+      setClauseTitleError(error)
+      return
+    }
+    setClauseForm(null)
+    setClauseTitleError(null)
     selectClause(id)
   }
 
+  function showClauseForm(next: ClauseForm) {
+    if (clauseForm?.kind === next.kind) {
+      cancelClause()
+      return
+    }
+    setClauseTitleError(null)
+    setClauseForm(next)
+  }
+
   function cancelClause() {
-    setAddingClause(false)
-    setClauseTitleError(false)
-    addControl.current?.focus()
+    setClauseForm(null)
+    setClauseTitleError(null)
+    const control = clauseForm?.kind === "rename" ? renameControl : addControl
+    control.current?.focus()
   }
 
   function removeSelected() {
@@ -568,7 +597,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   return <div className="workspace" data-reading={reading} data-appearance={darkAppearance ? "dark" : "light"}
     onKeyDown={event => {
       if (event.key !== "Escape") return
-      if (editable && addingClause) cancelClause()
+      if (editable && clauseForm) cancelClause()
       else if (viewed || footnote || mobileInspector) closeInspector()
       else if (outlineVisible) {
         setOutlineVisible(false)
@@ -646,8 +675,13 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       <nav className="outline-pane" aria-label="Document outline" data-open={outlineVisible}>
         <div className="pane-label">
           <ListTree size={16} /><h2>Outline</h2>
-          {editable && <Button ref={addControl} size="icon-sm" variant="ghost" aria-label="Add clause" title="Add clause"
-            aria-expanded={addingClause} onClick={() => addingClause ? cancelClause() : setAddingClause(true)}><Plus /></Button>}
+          {editable && <>
+            <Button ref={addControl} size="icon-sm" variant="ghost" aria-label="Add clause" title="Add clause"
+              aria-expanded={clauseForm?.kind === "add"} onClick={() => showClauseForm({ kind: "add" })}><Plus /></Button>
+            <Button ref={renameControl} size="icon-sm" variant="ghost" aria-label="Rename selected clause" title="Rename selected clause"
+              aria-expanded={clauseForm?.kind === "rename"} disabled={!editor || activeIndex < 0}
+              onClick={() => showClauseForm({ kind: "rename", clause: active, heading: targetTitle(active, draft.clauses) })}><Pencil /></Button>
+          </>}
         </div>
         <div className="outline-items" onKeyDown={navigateOutline} onBlur={event => {
           if (!event.currentTarget.contains(event.relatedTarget)) setOutlineFocus(null)
@@ -659,13 +693,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             <span>{String(index + 1).padStart(2, "0")}</span><span>{targetTitle(id, draft.clauses)}</span>
           </button>)}
         </div>
-        {addingClause && <form className="outline-add" hidden={!editable} onSubmit={insertClause}>
+        {clauseForm && <form className="outline-add" key={clauseForm.kind} hidden={!editable} onSubmit={submitClauseTitle}>
           <label htmlFor="clause-title">Clause title</label>
-          <input id="clause-title" name="clause-title" maxLength={96} required autoFocus
-            aria-invalid={clauseTitleError} aria-describedby={clauseTitleError ? "clause-title-error" : undefined} />
-          {clauseTitleError && <p id="clause-title-error" role="alert">Enter a title for the clause.</p>}
+          <input id="clause-title" name="clause-title" maxLength={clauseTitleLimit} required autoFocus
+            defaultValue={clauseForm.kind === "rename" ? clauseForm.heading : ""}
+            aria-invalid={Boolean(clauseTitleError)} aria-describedby={clauseTitleError ? "clause-title-error" : undefined} />
+          {clauseTitleError && <p id="clause-title-error" role="alert">{clauseTitleError}</p>}
           <div className="outline-add-actions">
-            <Button type="submit" size="sm">Add</Button>
+            <Button type="submit" size="sm">{clauseForm.kind === "rename" ? "Save title" : "Add"}</Button>
             <Button type="button" size="sm" variant="ghost" onClick={cancelClause}>Cancel</Button>
           </div>
         </form>}
