@@ -11,7 +11,7 @@ test("TPL-008 letterhead values are bounded and enter client markup as literal t
   const parsed = parseLetterhead(values)
   assert.deepEqual(parsed, { ...values, name: "Durable layout", margin: 27, colour: "#1e4f71" })
   for (const change of [{ paper: "custom" }, { margin: "28.1" }, { margin: 8 }, { typeface: "external" },
-    { colour: "#ffffff" }, { colour: "#151515\n" }, { colour: "</style>" }, { heading: "First\nSecond" }]) {
+    { colour: "#ffffff" }, { colour: "#151515\n" }, { colour: "</style>" }, { heading: "First\nSecond" }, { cover: "yes" }]) {
     assert.equal(parseLetterhead({ ...values, ...change }), null)
   }
   const rendered = renderPrintDocument({ title: "Test", supplier: "", client: "", clauses: [] }, parsed)

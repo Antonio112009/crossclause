@@ -97,7 +97,7 @@ try {
   assert.match(word(draftWord, "document"), /Example Studio &amp; Partners/)
   assert.match(word(draftWord, "document"), /w:w="12240" w:h="15840"/)
 
-  const next = { ...details, heading: "Later Studio Letterhead" }
+  const next = { ...details, heading: "Later Studio Letterhead", cover: true }
   assert.equal(await saveLetterhead(pool, scope, { id, base: 1, requestId: randomUUID(), details: next }), "saved")
   assert.deepEqual((await readContract(pool, scope)).letterhead, branded.letterhead)
   const printable = await editor.request.get(printHref + "/content")
@@ -132,6 +132,30 @@ try {
   const copyId = randomUUID()
   assert(await duplicateContractSnapshot(pool, editorScope, { snapshotId: snapshot.id, copyId, title: "Independent branded copy" }))
   assert.deepEqual((await readContract(pool, { ...scope, contractId: copyId })).letterhead, branded.letterhead)
+  const pageCount = pdf => [...pdf.toString("latin1").matchAll(/\/Type\s*\/Page\b/g)].length
+  await editor.goto(printHref + "/content")
+  const beforeCover = pageCount(await editor.pdf({ preferCSSPageSize: true }))
+  assert.equal(await editor.locator(".client-cover").count(), 0)
+  assert.equal((await changeContractLetterhead(pool, editorScope, {
+    base: 5, requestId: randomUUID(), selection: { id, version: 2 },
+  })).status, "saved")
+  const newLayout = await nameContractSnapshot(pool, editorScope, { id: randomUUID(), revision: 6, name: "With a cover" })
+  const withCover = contract + "/versions/" + newLayout.id + "/print"
+  await editor.goto(withCover + "/content")
+  await editor.locator(".client-cover").getByRole("heading", { name: "Synthetic branded agreement" }).waitFor()
+  await editor.locator(".client-cover").getByText("Draft", { exact: true }).waitFor()
+  assert.equal(pageCount(await editor.pdf({ preferCSSPageSize: true })), beforeCover + 1)
+
+  const coverDownload = editor.waitForEvent("download")
+  await editor.goto(withCover)
+  await editor.getByRole("link", { name: "Download Word draft", exact: true }).click()
+  const coverXml = word(await (await coverDownload).path(), "document")
+  const breakAt = coverXml.indexOf('<w:br w:type="page"/>')
+  assert(breakAt > 0)
+  assert(coverXml.slice(0, breakAt).includes("Synthetic branded agreement"))
+  assert(coverXml.slice(0, breakAt).includes("Later Studio Letterhead"))
+  assert(coverXml.slice(breakAt).includes(body))
+  assert(!xml.includes('<w:br w:type="page"/>'))
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

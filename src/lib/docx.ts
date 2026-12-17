@@ -55,8 +55,10 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
   const margin = twips(style.margin)
   const colour = style.colour.slice(1).toUpperCase()
   const bodyFont = { font: letterheadTypefaces[style.typeface].word, size: 23, color: "141414", language: { value: "en-GB" } }
+  const coverAlignment = style.cover ? AlignmentType.CENTER : undefined
+  const coverSpacing = style.cover ? twips(40) : undefined
   const title = new Paragraph({
-    heading: HeadingLevel.TITLE,
+    heading: HeadingLevel.TITLE, alignment: coverAlignment,
     children: [new TextRun({ text: draft.title, size: 50, color: colour })],
   })
   const parties = [draft.supplier, draft.client].filter(Boolean).join(" and ")
@@ -134,11 +136,15 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
         children: [new TextRun({ size: 18, children: [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES] })],
       })] }) },
       children: [
-        ...(style.heading ? [new Paragraph({ keepNext: true, spacing: { after: 160 },
+        ...(style.heading ? [new Paragraph({ keepNext: true, alignment: coverAlignment,
+          spacing: { before: coverSpacing, after: 160 },
           children: [new TextRun({ text: style.heading, bold: true, color: colour })] })] : []),
-        new Paragraph({ keepNext: true, children: [new TextRun({ text: "Draft", bold: true, size: 20 })] }),
+        new Paragraph({ keepNext: true, alignment: coverAlignment,
+          spacing: !style.heading && coverSpacing ? { before: coverSpacing } : undefined,
+          children: [new TextRun({ text: "Draft", bold: true, size: 20 })] }),
         title,
-        ...(parties ? [new Paragraph({ text: parties })] : []),
+        ...(parties ? [new Paragraph({ text: parties, alignment: coverAlignment })] : []),
+        ...(style.cover && content.length ? [new Paragraph({ children: [new PageBreak()] })] : []),
         ...content,
       ],
     }],
