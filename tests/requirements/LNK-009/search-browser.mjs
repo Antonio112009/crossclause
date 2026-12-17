@@ -62,6 +62,19 @@ try {
     { type: "text", text: "Use staged del" }, { type: "text", text: "ivery approval", marks: [{ type: "bold" }] },
     { type: "text", text: " before issuing an invoice." },
   ]
+  current.clauses[clause].content.push({
+    type: "orderedList", attrs: { start: 5, type: "A" }, content: [{
+      type: "listItem", content: [
+        { type: "paragraph", content: [{ type: "text", text: "Confirm inspection before signing." }] },
+        { type: "bulletList", content: [{ type: "listItem", content: [
+          { type: "paragraph", content: [
+            { type: "text", text: "Keep the inspection docket" },
+            { type: "footnote", attrs: { text: "Repository reference number" } },
+          ] },
+        ] }] },
+      ],
+    }],
+  })
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft: current })).status, "saved")
   const noteText = "Internal staged delivery approval depends on a private corkboard."
   const note = await createClauseNote(pool, scope, { id: randomUUID(), revision: 3, clause, reason: "client", body: noteText })
@@ -103,6 +116,14 @@ try {
   await reader.getByRole("status").getByText("2 matches found.", { exact: true }).waitFor()
   assert.equal(await results(reader, "Internal notes").count(), 0)
   assert.equal(await reader.getByText(/private corkboard/).count(), 0)
+  await search(reader, '"inspection docket"')
+  const nestedMatch = results(reader, "Clauses").getByRole("link", { name: /Delivery and payment/ })
+  await nestedMatch.getByText(/inspection docket/).waitFor()
+  assert.equal(await nestedMatch.getAttribute("href"), new URL(project).pathname + `/contracts/${contractId}?revision=3&clause=${clause}`)
+  await search(reader, '"repository reference"')
+  await nestedMatch.getByText(/Repository reference/).waitFor()
+  await search(reader, '"docket inspection"')
+  await noMatches(reader)
   await search(reader, "corkboard")
   await noMatches(reader)
   await search(reader, "lantern")

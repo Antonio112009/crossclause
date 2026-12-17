@@ -75,6 +75,8 @@ Cover every available content type as introduced, including projects, clients, a
 
 Search project and contract names, current saved clause text and internal notes from the organisation workspace. Accept words or an exact phrase in quotation marks. Offer an optional project filter from the user's visible projects. Group the results by type, identify their sources and link to the matched clause revision or note. Apply the same project and note permissions to matching text, snippets and result counts.
 
+Search ordered and unordered lists inside saved clauses, including nested items and their footnotes. Preserve reading order for quoted phrases, with the same project access and revision links as other clause text.
+
 Include accessible project folder names with a link to the matching folder. Include accessible client names. A project filter includes clients linked to that project. Return each matching client record once and link to its visible directory or project entry.
 
 **Acceptance.** Editors find a term in a clause and note. Readers see no trace of restricted notes in suggestions or counts. Include archives and past revisions only on request.

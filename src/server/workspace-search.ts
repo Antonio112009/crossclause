@@ -50,14 +50,25 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
             ($1, c.project_id, c.contract_id, c.head_revision)
         CROSS JOIN LATERAL jsonb_each(revision.draft -> 'clauses') AS clause(id, document)
         CROSS JOIN LATERAL (
-          SELECT string_agg(block.body, ' ' ORDER BY paragraph.position) AS body
-          FROM jsonb_array_elements(clause.document -> 'content') WITH ORDINALITY AS paragraph(document, position)
+          WITH RECURSIVE blocks(document, path) AS (
+            SELECT block.document, ARRAY[block.position]
+            FROM jsonb_array_elements(clause.document -> 'content') WITH ORDINALITY AS block(document, position)
+            UNION ALL
+            SELECT child.document, parent.path || child.position
+            FROM blocks AS parent CROSS JOIN LATERAL jsonb_array_elements(
+              CASE WHEN parent.document ->> 'type' IN ('orderedList', 'bulletList', 'listItem')
+                THEN parent.document -> 'content' END
+            ) WITH ORDINALITY AS child(document, position)
+          )
+          SELECT string_agg(block.body, ' ' ORDER BY paragraph.path) AS body
+          FROM blocks AS paragraph
           CROSS JOIN LATERAL (
             SELECT string_agg(CASE inline.node ->> 'type' WHEN 'text' THEN inline.node ->> 'text'
                 WHEN 'footnote' THEN ' ' || (inline.node #>> '{attrs,text}') || ' ' ELSE ' ' END,
               '' ORDER BY inline.position) AS body
             FROM jsonb_array_elements(paragraph.document -> 'content') WITH ORDINALITY AS inline(node, position)
           ) AS block
+          WHERE paragraph.document ->> 'type' = 'paragraph'
         ) AS passage
         UNION ALL
         SELECT 'note', c.project_id, c.project_name, c.contract_id, c.title, note.anchor_revision, note.clause_id, note.note_id,
