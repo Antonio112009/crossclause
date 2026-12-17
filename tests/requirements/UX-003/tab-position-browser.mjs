@@ -42,7 +42,21 @@ try {
   const exact = contract + "?revision=2"
   const storageKey = "crossclause:tab-position:" + actorId + ":" + new URL(contract).pathname
 
+  const inspectorKey = "crossclause:editor-appearance:" + actorId + ":inspector"
+  const inspector = owner.locator(".inspector")
+  const toggleInspector = owner.getByRole("button", { name: "Toggle inspector", exact: true })
   await owner.goto(contract)
+  await inspector.waitFor()
+  await toggleInspector.click()
+  await inspector.waitFor({ state: "hidden" })
+  await owner.getByRole("button", { name: "Read", exact: true }).click()
+  await toggleInspector.click()
+  await inspector.waitFor()
+  await owner.getByRole("button", { name: "Write", exact: true }).click()
+  await inspector.waitFor({ state: "hidden" })
+  await owner.reload()
+  await owner.locator('.work-area[data-inspector="false"]').waitFor()
+  assert.equal(await owner.evaluate(key => localStorage.getItem(key), inspectorKey), "hidden")
   await select(owner, "Term and termination")
   await owner.waitForFunction(key => localStorage.getItem(key) === "termination", storageKey)
   await owner.goto(exact)
@@ -58,7 +72,7 @@ try {
   await owner.goto(contract + "?clause=services")
   await active(owner).getByText("Scope of services", { exact: true }).waitFor()
   await owner.waitForFunction(key => localStorage.getItem(key) === "services", storageKey)
-  const records = await owner.evaluate(keys => keys.map(key => [key, localStorage.getItem(key)]), [storageKey, exactKey])
+  const records = await owner.evaluate(keys => keys.map(key => [key, localStorage.getItem(key)]), [storageKey, exactKey, inspectorKey])
 
   await owner.goto(project + "/people")
   const invitee = { email: "position-reader@example.test", name: "Synthetic Position Reader", role: "reader", password }
@@ -69,6 +83,7 @@ try {
   await reader.waitForFunction(href => Object.keys(localStorage).some(key => key.startsWith("crossclause:tab-position:") &&
     key.endsWith(href) && localStorage.getItem(key) === "definitions"), new URL(contract).pathname)
   await active(reader).getByText("Definitions", { exact: true }).waitFor()
+  await reader.locator(".inspector").waitFor()
   assert.equal(await reader.evaluate(key => localStorage.getItem(key), storageKey), "services")
 
   const { services, ...clauses } = draft.clauses
