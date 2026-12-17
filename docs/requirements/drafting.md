@@ -69,7 +69,7 @@ When the selected revisions record different review dates, show the intended exe
 **Acceptance.** Identify moves without edits separately. Restoring the first of three versions preserves the others and their attribution.
 
 <a id="doc-005"></a>
-### DOC-005 · M0 · draft · Approve a revision
+### DOC-005 · M0 · verified · Approve a revision
 
 Editors submit snapshots. A reviewer or owner comments on ranges, returns for revision or approves with reasons for exceptions. Unresolved critical findings block approval. Disclose overlapping roles.
 
@@ -79,7 +79,11 @@ An authorised reviewer or owner can return a submitted snapshot for revision wit
 
 Owners and authorised reviewers can record an internal approval with a reason when the submitted revision has no structural findings under the current integrity rules, or all remaining findings are review-level risks explicitly accepted with reasons. Action-required findings block approval. Recheck the latest decisions when approving. Record the approving actor, time, rule version and exact accepted risk decisions on the request. Later changes to finding decisions preserve the approval record. Show approval beside the original named snapshot and remove it from the review queue. Approval and return are mutually exclusive decisions. If another decision wins or the project becomes read-only, ask the reviewer to reopen the history.
 
+In a snapshot’s integrity view, show notes separately when their original clause is missing from that snapshot. Include notes recorded against that revision or an earlier one. Link each note to its original internal discussion and clause revision. Use the existing discussion permissions. Display the reason and author in the list and keep the note text in the discussion.
+
 **Acceptance.** Editing an approved version creates a draft. Keep approval and discussion on the original snapshot. List orphaned comments separately.
+
+**Evidence.** [Scoped review requests and decisions](../../tests/requirements/DOC-005/review-request.test.mjs), [accepted risks and action-required findings](../../tests/requirements/DOC-005/review-exceptions.test.mjs) and [approval history and notes on removed clauses](../../tests/requirements/DOC-005/removed-notes.test.mjs).
 
 <a id="doc-006"></a>
 ### DOC-006 · M0 · draft · Export a contract and report

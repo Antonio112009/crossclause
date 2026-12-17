@@ -87,6 +87,21 @@ export function listContractNotes(pool: Pool, scope: ContractScope) {
   })
 }
 
+export function listNotesOnRemovedClauses(pool: Pool, scope: ContractScope, revision: number) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<Pick<ClauseNote, "id" | "clause" | "revision" | "reason" | "author"> & { hasSelection: boolean }>(`
+      SELECT note.note_id AS id, note.clause_id AS clause, note.anchor_revision AS revision,
+        note.reason, note.author_name AS author, note.selection_start IS NOT NULL AS "hasSelection"
+      FROM crossclause.clause_note AS note
+      JOIN crossclause.contract_revision AS reviewed USING (organisation_id, project_id, contract_id)
+      WHERE (note.organisation_id, note.project_id, note.contract_id, reviewed.revision) = ($1, $2, $3, $4)
+        AND note.anchor_revision <= reviewed.revision AND NOT ((reviewed.draft -> 'clauses') ? note.clause_id)
+      ORDER BY note.anchor_revision DESC, note.created_at DESC, note.note_id
+    `, [scope.organisationId, scope.projectId, scope.contractId, revision])
+    return rows
+  })
+}
+
 export async function createClauseNote(pool: Pool, scope: ContractScope,
   input: { id: string; revision: number; clause: ClauseId; reason: NoteReason; body: string; range?: ClauseNoteRange }) {
   const body = noteText(input.body)
