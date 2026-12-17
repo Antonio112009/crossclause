@@ -4,13 +4,15 @@ import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { readDraft } from "../../../src/lib/contract.ts"
-import { saveContract } from "../../../src/server/contracts.ts"
+import { createContract, saveContract } from "../../../src/server/contracts.ts"
+import { createOrganisation } from "../../../src/server/organisations.ts"
+import { createProject } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
-const desktop = { width: 1440, height: 900 }
+const desktop = { width: 1440, height: 720 }
 const tablet = { width: 820, height: 850 }
 const browser = await chromium.launch()
 
@@ -34,6 +36,13 @@ try {
   const [, , organisationId, , projectId, , contractId] = new URL(contract).pathname.split("/")
   const scope = { organisationId, projectId, contractId, actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID }
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft: readDraft(null) })).status, "saved")
+  const otherScope = { actorId: scope.actorId, organisationId: randomUUID(), projectId: randomUUID(), contractId: randomUUID() }
+  const otherName = "SecondSyntheticOrganisationNameWithNoSpaces".repeat(2)
+  const otherProject = "Independent consultancy project"
+  const otherTitle = "Independent consultancy agreement"
+  assert(await createOrganisation(pool, otherScope, otherName))
+  assert(await createProject(pool, otherScope, otherScope.projectId, otherProject))
+  assert(await createContract(pool, otherScope, otherTitle))
   await page.goto(contract + "?clause=payment")
 
   const canvas = page.getByTestId("canvas")
@@ -43,11 +52,17 @@ try {
   })
   const panel = page.getByRole("complementary", { name: "Reference inspector", exact: true })
   await panel.getByRole("heading", { name: "Fees and payment", exact: true }).waitFor()
+  await panel.getByLabel("Guidance level", { exact: true }).selectOption("Thorough")
   const question = panel.locator(".drafting-questions > .drafting-question").first()
   await question.getByText("Record a decision", { exact: true }).click()
   const answer = question.getByLabel("Answer or reason", { exact: true })
   const unsaved = "Confirm the delivery receipt at the next synthetic meeting."
   await answer.fill(unsaved)
+  const toolScroll = await panel.evaluate(element => {
+    element.scrollTop = Math.min(120, element.scrollHeight - element.clientHeight)
+    return element.scrollTop
+  })
+  assert(toolScroll > 0, "The drafting tools must overflow to prove scroll restoration")
 
   const source = button(canvas.locator('[data-clause="payment"]'), "Clause 3")
   await source.focus()
@@ -72,14 +87,23 @@ try {
   await page.waitForFunction(() => document.activeElement?.getAttribute("data-reference") === "acceptance")
   assert.deepEqual(await position(), original)
   assert.equal(await answer.inputValue(), unsaved)
+  await panel.evaluate((element, top) => {
+    if (Math.abs(element.scrollTop - top) > 1) throw Error(`Expected tools to restore scroll ${top}, got ${element.scrollTop}`)
+  }, toolScroll)
   assert.equal(await canvas.getByText(unsaved, { exact: true }).count(), 0)
 
-  await page.goto(origin + "/workspace")
-  await page.getByLabel("Organisation name", { exact: true }).fill("Second synthetic workspace")
-  await button(page, "Create organisation").click()
-  await page.getByRole("heading", { name: "Second synthetic workspace", exact: true }).waitFor()
-  assert.equal(await page.getByLabel("Answer or reason", { exact: true }).count(), 0)
+  await button(page, "Switch organisation").click()
+  const switcher = page.getByRole("dialog", { name: "Switch organisation", exact: true })
+  await button(switcher, otherName).click()
+  await page.waitForURL(origin + "/workspace/" + otherScope.organisationId)
+  await page.getByRole("link", { name: otherProject, exact: true }).click()
+  await page.getByRole("link", { name: new RegExp(otherTitle) }).click()
+  await canvas.getByRole("heading", { name: otherTitle, exact: true }).waitFor()
+  await panel.getByText("Record a decision", { exact: true }).first().click()
+  assert.equal(await panel.getByLabel("Answer or reason", { exact: true }).first().inputValue(), "")
+  assert.equal(await panel.getByRole("heading", { name: "Delivery and acceptance", exact: true }).count(), 0)
   assert(!await page.locator("body").textContent().then(body => body.includes(unsaved)))
+  assert.equal((await page.request.get(contract + "?clause=payment")).status(), 200)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
