@@ -19,7 +19,7 @@ import { isDraftingDecisionState } from "@/lib/drafting-questions"
 import { findStarterTemplate, type StarterReference } from "@/lib/starter-templates"
 import { parseGoverningLaw } from "@/lib/governing-law"
 import { projectFoldersHref } from "@/lib/project-folders"
-import { createProjectFolder, renameProjectFolder } from "@/server/project-folders"
+import { createProjectFolder, moveContractToFolder, renameProjectFolder } from "@/server/project-folders"
 
 async function writeIdentity() {
   const identity = await pageIdentity()
@@ -196,4 +196,25 @@ export async function updateProjectFolderName(organisationId: string, projectId:
   const project = "/workspace/" + organisationId + "/projects/" + projectId
   revalidatePath(projectFoldersHref(project))
   redirect(projectFoldersHref(project, folderId))
+}
+
+export async function moveProjectContract(organisationId: string, projectId: string, contractId: string, version: number,
+  _previous: string | null, form: FormData) {
+  const selected = form.get("folder")
+  const folderId = selected === "root" ? null : selected
+  if (![organisationId, projectId, contractId].every(validUuid) ||
+    (folderId !== null && (typeof folderId !== "string" || !validUuid(folderId))) || selected === null) {
+    return "Choose a destination folder."
+  }
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const moved = await moveContractToFolder(identity.runtime.applicationPool, {
+    organisationId, projectId, actorId: identity.actor.id,
+  }, { contractId, folderId, version }).catch(() => undefined)
+  if (moved === "conflict") return "The contract moved. Reopen this folder and choose a destination again."
+  if (moved === "unavailable") return "This contract or destination is unavailable."
+  if (moved !== "saved") return "Could not move the contract. Try again."
+  const projectHref = "/workspace/" + organisationId + "/projects/" + projectId
+  revalidatePath(projectFoldersHref(projectHref))
+  redirect(projectFoldersHref(projectHref, folderId ?? undefined))
 }

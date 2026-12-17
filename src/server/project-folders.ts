@@ -78,3 +78,68 @@ export async function renameProjectFolder(pool: Pool, scope: ProjectScope, folde
     return "conflict"
   })
 }
+
+export function listFolderContracts(pool: Pool, scope: ProjectScope, folderId: string | null) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<{ id: string; title: string; folderVersion: number }>(`
+      SELECT contract_id AS id, title, folder_version AS "folderVersion"
+      FROM crossclause.contract
+      WHERE organisation_id = $1 AND project_id = $2 AND folder_id IS NOT DISTINCT FROM $3::uuid
+      ORDER BY title, contract_id
+    `, [scope.organisationId, scope.projectId, folderId])
+    return rows
+  })
+}
+
+export function listFolderDestinations(pool: Pool, scope: ProjectScope) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<{ id: string; path: string[] }>(`
+      WITH RECURSIVE tree AS (
+        SELECT folder_id, ARRAY[name] AS names, ARRAY[folder_id] AS visited
+        FROM crossclause.project_folder
+        WHERE organisation_id = $1 AND project_id = $2 AND parent_folder_id IS NULL
+        UNION ALL
+        SELECT f.folder_id, tree.names || f.name, tree.visited || f.folder_id
+        FROM crossclause.project_folder AS f JOIN tree ON f.parent_folder_id = tree.folder_id
+        WHERE f.organisation_id = $1 AND f.project_id = $2 AND NOT f.folder_id = ANY(tree.visited)
+      )
+      SELECT folder_id AS id, names AS path FROM tree ORDER BY names, folder_id
+    `, [scope.organisationId, scope.projectId])
+    return rows
+  })
+}
+
+export async function moveContractToFolder(pool: Pool, scope: ProjectScope, input: {
+  contractId: string; folderId: string | null; version: number
+}) {
+  const { contractId, folderId, version } = input
+  if (!validUuid(contractId) || (folderId !== null && !validUuid(folderId)) || !Number.isInteger(version) ||
+    version < 1 || version >= 2_147_483_647) return "unavailable"
+  return withOrganisationWrite(pool, scope, async client => {
+    const keys = [scope.organisationId, scope.projectId, contractId]
+    const update = await client.query(`
+      UPDATE crossclause.contract SET folder_id = $4, folder_version = folder_version + 1
+      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3
+        AND folder_id IS DISTINCT FROM $4::uuid AND folder_version = $5
+        AND crossclause.can_edit_project($1, $2)
+        AND ($4::uuid IS NULL OR EXISTS (
+          SELECT FROM crossclause.project_folder WHERE organisation_id = $1 AND project_id = $2 AND folder_id = $4
+        ))
+    `, [...keys, folderId, version])
+    if (update.rowCount === 1) return "saved"
+
+    const { rows } = await client.query<{ version: number; sameFolder: boolean }>(`
+      SELECT folder_version AS version, folder_id IS NOT DISTINCT FROM $4::uuid AS "sameFolder"
+      FROM crossclause.contract
+      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3
+        AND crossclause.can_edit_project($1, $2)
+        AND ($4::uuid IS NULL OR EXISTS (
+          SELECT FROM crossclause.project_folder WHERE organisation_id = $1 AND project_id = $2 AND folder_id = $4
+        ))
+    `, [...keys, folderId])
+    const current = rows[0]
+    if (!current) return "unavailable"
+    if (current.sameFolder && (current.version === version || current.version === version + 1)) return "saved"
+    return "conflict"
+  })
+}

@@ -9,9 +9,10 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { NameForm } from "@/components/name-form"
 import { projectFoldersHref } from "@/lib/project-folders"
 import { readOrganisation, validUuid } from "@/server/organisations"
-import { browseProjectFolders } from "@/server/project-folders"
+import { browseProjectFolders, listFolderContracts, listFolderDestinations } from "@/server/project-folders"
 import { projectNameLimit, readProject } from "@/server/projects"
-import { addProjectFolder, updateProjectFolderName } from "../actions"
+import { addProjectFolder, moveProjectContract, updateProjectFolderName } from "../actions"
+import { MoveContractForm } from "./move-contract-form"
 
 export default async function ProjectFoldersPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
@@ -37,6 +38,16 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
   const current = path.at(-1)
   const projectHref = "/workspace/" + organisationId + "/projects/" + projectId
   const canEdit = organisation.role === "owner" || organisation.role === "editor"
+  const content = await Promise.all([
+    listFolderContracts(pool, scope, current?.id ?? null),
+    canEdit ? listFolderDestinations(pool, scope) : [],
+  ]).catch(() => undefined)
+  if (!content) return <IdentityUnavailable />
+  const [contracts, paths] = content
+  const destinations = [
+    { id: "root", path: "Project root" },
+    ...paths.map(option => ({ id: option.id, path: ["Project root", ...option.path].join(" / ") })),
+  ].filter(option => option.id !== (current?.id ?? "root"))
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={projectHref} className="workspace-back">
@@ -64,6 +75,16 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
           </Link>
         </li>)}
       </ul> : <p className="projects-empty">No folders here.</p>}
+    </section>
+    <section className="workspace-projects" aria-labelledby="folder-contracts-title">
+      <h2 id="folder-contracts-title">Contracts</h2>
+      {contracts.length ? <ul className="organisation-list">
+        {contracts.map(contract => <li key={contract.id} className="version-row">
+          <Link href={projectHref + "/contracts/" + contract.id}>{contract.title}</Link>
+          {canEdit && destinations.length > 0 && <MoveContractForm destinations={destinations}
+            action={moveProjectContract.bind(null, organisationId, projectId, contract.id, contract.folderVersion)} />}
+        </li>)}
+      </ul> : <p className="projects-empty">No contracts in this folder.</p>}
     </section>
     {canEdit && current && <section className="workspace-projects" aria-labelledby="folder-rename-title">
       <h2 id="folder-rename-title">Rename folder</h2>
