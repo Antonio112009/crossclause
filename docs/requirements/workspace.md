@@ -9,6 +9,8 @@ An organisation owns its data. Projects group contracts by transaction or busine
 
 Users sign in with personal accounts and own the organisations they create. List only organisations backed by an active membership for the authenticated actor. Show sign-in and second-factor enrolment or challenge before opening the private workspace. Keep the organisation, project and our party’s role visible in the editor header.
 
+An authenticated account can create an additional organisation from the directory. Create the organisation and its first owner membership together. Start with isolation enabled. Show the new organisation alongside existing memberships and offer to open it immediately.
+
 **Acceptance.** Create identically named projects in two companies. On switching, offer to save edits in the original company first, then clear search, workspace history and selected files.
 
 <a id="org-002"></a>
