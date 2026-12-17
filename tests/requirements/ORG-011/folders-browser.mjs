@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
+import { chromium } from "playwright"
+import { listProjectAccess } from "../../../src/server/project-access.ts"
+import { createProjectFolder, renameProjectFolder } from "../../../src/server/project-folders.ts"
+import { createProject } from "../../../src/server/projects.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
+const button = (page, name) => page.getByRole("button", { name, exact: true })
+const browser = await chromium.launch()
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+
+async function createFolder(page, name) {
+  await page.getByLabel("New folder name", { exact: true }).fill(name)
+  await button(page, "Create folder").click()
+  await page.getByRole("heading", { name, level: 1, exact: true }).waitFor()
+  return page.url()
+}
+
+try {
+  const owner = await browser.newPage()
+  const reader = await browser.newPage()
+  for (const page of [owner, reader]) page.setDefaultTimeout(7500)
+  await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
+  await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await owner.getByRole("heading", { name: "Browser Fixture Studio", exact: true }).waitFor()
+  const organisation = owner.url()
+  const [, , organisationId] = new URL(organisation).pathname.split("/")
+  const scope = { organisationId, actorId, projectId: randomUUID() }
+  const other = { ...scope, projectId: randomUUID() }
+  assert(await createProject(pool, scope, scope.projectId, "Folder fixture project"))
+  assert(await createProject(pool, other, other.projectId, "Inaccessible folder project"))
+  const project = organisation + "/projects/" + scope.projectId
+  await owner.goto(project)
+  await owner.getByRole("link", { name: "Folders", exact: true }).click()
+  await owner.getByRole("heading", { name: "Project folders", exact: true }).waitFor()
+  const root = owner.url()
+  const parent = await createFolder(owner, "Agreement material")
+  const parentId = new URL(parent).searchParams.get("folder")
+  assert.equal((await createProjectFolder(pool, scope, parentId, null, "Agreement material")).id, parentId)
+  assert.equal(await createProjectFolder(pool, scope, parentId, null, "Changed retry"), null)
+
+  const child = await createFolder(owner, "Receipts")
+  const childId = new URL(child).searchParams.get("folder")
+  const crumb = owner.getByRole("navigation", { name: "Folder path", exact: true })
+  assert.equal(await crumb.getByRole("link", { name: "Folders" }).getAttribute("href"), new URL(root).pathname)
+  assert.equal(new URL(await crumb.getByRole("link", { name: "Agreement material" }).getAttribute("href"), origin).href, parent)
+  await owner.getByLabel("Folder name", { exact: true }).fill("Invoice records")
+  await button(owner, "Save name").click()
+  await owner.getByRole("heading", { name: "Invoice records", level: 1, exact: true }).waitFor()
+  assert.equal(owner.url(), child)
+  assert.equal(await renameProjectFolder(pool, scope, childId, 1, "Stale override"), "conflict")
+  assert.equal(await renameProjectFolder(pool, scope, childId, 1, "Invoice records"), "saved")
+  assert.equal(await createProjectFolder(pool, other, randomUUID(), parentId, "Foreign folder"), null)
+  assert.equal((await owner.request.get(organisation + "/projects/" + other.projectId + "/folders?folder=" + childId)).status(), 404)
+
+  await owner.goto(project + "/people")
+  const invitee = { email: "reader@example.test", name: "Folder reader", role: "reader", password }
+  await registerColleague(owner, reader, invitee)
+  await enrolFirstSession(reader, { origin, ...invitee })
+  const access = await listProjectAccess(pool, scope)
+  const readerId = access.find(person => person.email === invitee.email)?.id
+  assert(readerId)
+  await reader.goto(child)
+  await reader.getByRole("heading", { name: "Invoice records", level: 1, exact: true }).waitFor()
+  assert.equal(await button(reader, "Create folder").count(), 0)
+  assert.equal(await createProjectFolder(pool, { ...scope, actorId: readerId }, randomUUID(), parentId, "Reader write"), null)
+  assert.equal(await renameProjectFolder(pool, { ...scope, actorId: readerId }, childId, 2, "Reader rename"), "unavailable")
+
+  await reader.goto(organisation + "/search")
+  await reader.getByLabel("Words or quoted phrase", { exact: true }).fill('"Invoice records"')
+  await button(reader, "Search").click()
+  const hit = reader.getByRole("region", { name: "Folders", exact: true }).getByRole("link", { name: /Invoice records/ })
+  await hit.click()
+  await reader.waitForURL(child)
+  await owner.goto(project + "/people")
+  await button(owner, "Remove access for Folder reader").click()
+  await button(owner, "Remove access for Folder reader").waitFor({ state: "hidden" })
+  assert.equal((await reader.request.get(child)).status(), 404)
+} finally {
+  await Promise.all([browser.close(), pool.end()])
+}

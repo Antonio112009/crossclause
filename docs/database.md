@@ -39,6 +39,8 @@ Project reads and writes reuse the same transaction scope. Project grants refere
 
 The pilot client directory uses organisation-owned records and a project association with composite foreign keys to both sides. Client names carry no uniqueness constraint. The organisation owner creates records and links. The project row policy limits which associations a colleague can read.
 
+Project folders use an optional parent key in the same project. Creation takes an idempotency identifier. Renames check a folder settings version while keeping its identifier and parent. The application role has permission to update the name and settings version.
+
 The project settings version protects a rename from overwriting a newer name. Only an owner can update the name and settings version. Project identity and foreign keys stay fixed.
 
 Project invitations store a digest and their project, recipient and issuer. The proposal and revocation path uses the owner's existing organisation scope. Redemption locks the pending invitation while it creates or checks the recipient's membership and adds the explicit project grant. The signup path creates the authentication identity, credential and application account in the same transaction. The database functions do not update a pre-existing credential.

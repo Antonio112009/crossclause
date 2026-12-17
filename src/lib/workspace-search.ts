@@ -6,6 +6,7 @@ export const searchResultLimit = 20
 export const searchKinds = {
   project: "Projects",
   client: "Clients",
+  folder: "Folders",
   contract: "Contracts",
   clause: "Clauses",
   note: "Internal notes",
@@ -32,6 +33,7 @@ export type WorkspaceSearchHit = {
   clause: ClauseId | null
   noteId: string | null
   clientId: string | null
+  folderId: string | null
   title: string
   snippet: string | null
 }
