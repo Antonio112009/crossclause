@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { useEditorState, type Editor } from "@tiptap/react"
 import { Command, Search, X } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { adjacentClauses, clauseSplitPoint, selectionForNote, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 
@@ -18,6 +19,7 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   openSplit: () => void
   openMerge: () => void
 }) {
+  const t = useTranslations("palette")
   const dialog = useRef<HTMLDialogElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState("")
@@ -50,15 +52,15 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
 
   const actions: { id: string; label: string; run: () => void }[] = []
   if (editor && editable) {
-    if (editing?.undo) actions.push({ id: "undo", label: "Undo edit", run: () => editor.chain().focus().undo().run() })
-    if (editing?.redo) actions.push({ id: "redo", label: "Redo edit", run: () => editor.chain().focus().redo().run() })
-    if (editing?.split) actions.push({ id: "split-clause", label: "Split clause at caret", run: openSplit })
-    if (editing?.merge) actions.push({ id: "merge-clause", label: "Merge with next clause", run: openMerge })
+    if (editing?.undo) actions.push({ id: "undo", label: t("undo"), run: () => editor.chain().focus().undo().run() })
+    if (editing?.redo) actions.push({ id: "redo", label: t("redo"), run: () => editor.chain().focus().redo().run() })
+    if (editing?.split) actions.push({ id: "split-clause", label: t("split"), run: openSplit })
+    if (editing?.merge) actions.push({ id: "merge-clause", label: t("merge"), run: openMerge })
   }
-  if (versionsHref) actions.push({ id: "versions", label: "Open version history", run: () => window.location.assign(versionsHref) })
-  if (notesHref) actions.push({ id: "notes", label: "Open internal notes", run: () => window.location.assign(notesHref) })
+  if (versionsHref) actions.push({ id: "versions", label: t("versions"), run: () => window.location.assign(versionsHref) })
+  if (notesHref) actions.push({ id: "notes", label: t("notes"), run: () => window.location.assign(notesHref) })
   if (notesHref && noteRevision && noteSelection) actions.push({
-    id: "flag-selection", label: "Flag selected wording", run: () => {
+    id: "flag-selection", label: t("flagSelection"), run: () => {
       const url = new URL(notesHref, window.location.origin)
       url.search = new URLSearchParams({
         clause: noteSelection.clause, revision: String(noteRevision),
@@ -67,18 +69,18 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
       window.location.assign(url)
     },
   })
-  if (searchHref) actions.push({ id: "search", label: "Search this project", run: () => window.location.assign(searchHref) })
+  if (searchHref) actions.push({ id: "search", label: t("searchProject"), run: () => window.location.assign(searchHref) })
   if (versionsHref && editable) actions.push({
-    id: "snapshot", label: "Name a snapshot", run: () => window.location.assign(versionsHref + "#item-name"),
+    id: "snapshot", label: t("snapshot"), run: () => window.location.assign(versionsHref + "#item-name"),
   })
-  if (canPrint && editor) actions.push({ id: "print", label: "Print preview", run: () => window.print() })
+  if (canPrint && editor) actions.push({ id: "print", label: t("print"), run: () => window.print() })
 
   const terms = query.toLowerCase().trim().split(/\s+/)
   const matches = (label: string) => terms.every(term => label.toLowerCase().includes(term))
   const matchingActions = actions.filter(action => matches(action.label))
   const matchingClauses = draft.order.map((id, index) => ({
     id, number: index + 1, title: targetTitle(id, draft.clauses),
-  })).filter(clause => matches(`Clause ${clause.number} ${clause.title}`))
+  })).filter(clause => matches(`Clause Пункт ${clause.number} ${clause.title}`))
 
   function run(action: () => void) {
     dialog.current?.close()
@@ -112,35 +114,35 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   }
 
   return <>
-    <Button size="sm" variant="outline" className="contract-commands-trigger" aria-label="Open commands"
-      aria-keyshortcuts="Meta+K Control+K" aria-haspopup="dialog" title="Commands (⌘K / Ctrl+K)" onClick={show}>
-      <Command /><span>Commands</span>
+    <Button size="sm" variant="outline" className="contract-commands-trigger" aria-label={t("open")}
+      aria-keyshortcuts="Meta+K Control+K" aria-haspopup="dialog" title={t("shortcut")} onClick={show}>
+      <Command /><span>{t("title")}</span>
     </Button>
     <dialog aria-labelledby="contract-commands-title" className="snapshot-dialog contract-commands" ref={dialog} onKeyDown={navigate}>
       <header className="snapshot-header">
-        <h2 id="contract-commands-title">Commands</h2>
-        <Button size="icon-sm" variant="ghost" aria-label="Close commands" onClick={() => dialog.current?.close()}><X /></Button>
+        <h2 id="contract-commands-title">{t("title")}</h2>
+        <Button size="icon-sm" variant="ghost" aria-label={t("close")} onClick={() => dialog.current?.close()}><X /></Button>
       </header>
       <label className="contract-command-search">
         <Search size={16} aria-hidden="true" />
-        <input ref={search} type="search" aria-label="Search commands and clauses" placeholder="Search commands and clauses"
+        <input ref={search} type="search" aria-label={t("searchInput")} placeholder={t("searchInput")}
           value={query} onChange={event => setQuery(event.target.value)} />
       </label>
       <div className="contract-command-results">
         {matchingActions.length > 0 && <section aria-labelledby="contract-command-actions">
-          <h3 id="contract-command-actions">Actions</h3>
+          <h3 id="contract-command-actions">{t("actions")}</h3>
           {matchingActions.map(action => <button key={action.id} type="button" data-command-result onClick={() => run(action.run)}>
             {action.label}
           </button>)}
         </section>}
         {matchingClauses.length > 0 && <section aria-labelledby="contract-command-clauses">
-          <h3 id="contract-command-clauses">Clauses</h3>
+          <h3 id="contract-command-clauses">{t("clauses")}</h3>
           {matchingClauses.map(clause => <button key={clause.id} type="button" data-command-result
             disabled={!editor} onClick={() => run(() => selectClause(clause.id))}>
-            <span>Clause {clause.number}</span>{clause.title}
+            <span>{t("clause", { number: clause.number })}</span>{clause.title}
           </button>)}
         </section>}
-        {!matchingActions.length && !matchingClauses.length && <p role="status">No matching commands or clauses.</p>}
+        {!matchingActions.length && !matchingClauses.length && <p role="status">{t("empty")}</p>}
       </div>
     </dialog>
   </>

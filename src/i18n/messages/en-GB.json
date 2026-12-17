@@ -130,5 +130,26 @@
     "table": "Insert a table",
     "page-break": "Insert a page break",
     "signature": "Insert a printable signature block"
+  },
+  "palette": {
+    "title": "Commands",
+    "open": "Open commands",
+    "close": "Close commands",
+    "shortcut": "Commands (⌘K / Ctrl+K)",
+    "searchInput": "Search commands and clauses",
+    "actions": "Actions",
+    "clauses": "Clauses",
+    "clause": "Clause {number}",
+    "empty": "No matching commands or clauses.",
+    "undo": "Undo edit",
+    "redo": "Redo edit",
+    "split": "Split clause at caret",
+    "merge": "Merge with next clause",
+    "versions": "Open version history",
+    "notes": "Open internal notes",
+    "flagSelection": "Flag selected wording",
+    "searchProject": "Search this project",
+    "snapshot": "Name a snapshot",
+    "print": "Print preview"
   }
 }
