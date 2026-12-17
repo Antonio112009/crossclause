@@ -26,6 +26,8 @@ A footnote in a list item uses the same document-wide number and opens its saved
 
 Insert a table in a clause with an optional header row. Edit cells as paragraphs, including inline links, footnotes and variables. Add or remove rows and columns, and remove the table through its controls. Preserve the table and links in saved revisions, client preview and editable Word output. Treat overlapping edits to a table as a conflict. An unsupported pasted grid leaves the existing draft unchanged.
 
+An editor can split a clause at the caret within a top-level paragraph if both portions contain content. Name the new clause before inserting it immediately after the source. Keep the original anchor, assign a new anchor to the second portion, and preserve inline formatting and subsequent blocks. Warn when existing references to the original clause may need review. Leave their destinations unchanged until the editor chooses an alternative. A concurrent change to the original clause requires reopening the split. Undo restores the previous structure in one action.
+
 **Acceptance.** Inserting before clause 4 moves its reference to 5 with the same ID. Deletion flags the broken reference. Undo restores it. Cross a clause boundary using the keyboard, edit a paragraph and undo without changing clause identifiers.
 
 <a id="doc-003"></a>
