@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-export const draftingBriefFields = [
+export const draftingContextFields = [
   { name: "ourParty", label: "Our party", limit: 200 },
   { name: "otherParty", label: "Other party", limit: 200 },
   { name: "ourRole", label: "Our party’s role", limit: 120 },
@@ -7,6 +7,15 @@ export const draftingBriefFields = [
   { name: "documentLanguage", label: "Document language", limit: 80 },
   { name: "disputeForum", label: "Dispute forum or process", limit: 240 },
 ] as const
+
+export const contractPreparationFields = [
+  { name: "paymentBasis", label: "Payment amounts or basis", limit: 240, hint: "Record the amounts, rate, cap or that no fee applies." },
+  { name: "paymentCurrency", label: "Currency", limit: 120, hint: "Record the currency, currencies or that none applies." },
+  { name: "commercialDates", label: "Key commercial dates or triggers", limit: 300, hint: "Record dates or triggers for delivery, payment or renewal." },
+  { name: "agreedTerms", label: "Agreed terms", limit: 500, hint: "Summarise the commercial terms both parties have agreed." },
+] as const
+
+export const draftingBriefFields = [...draftingContextFields, ...contractPreparationFields] as const
 
 type BriefField = typeof draftingBriefFields[number]["name"]
 export type DraftingBrief = Partial<Record<BriefField, string>>
