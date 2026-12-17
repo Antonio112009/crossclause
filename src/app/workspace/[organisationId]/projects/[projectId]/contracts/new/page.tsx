@@ -7,8 +7,7 @@ import { workspaceIdentity } from "@/app/_identity"
 import { DraftCreationForm } from "@/components/draft-creation-form"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
-import { findStarterTemplate } from "@/lib/starter-templates"
-import { projectSnapshotSources, recentProjectStarters } from "@/server/contract-creation"
+import { projectSnapshotSources, recentProjectTemplates } from "@/server/contract-creation"
 import { contractTitleLimit } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
@@ -61,7 +60,7 @@ export default async function NewContractPage({ params, searchParams }: {
   const projectHref = "/workspace/" + organisationId + "/projects/" + projectId
   const href = projectHref + "/contracts/new"
   const templatesHref = projectHref + "/templates"
-  const recent = method === undefined ? await recentProjectStarters(pool, scope).catch(() => undefined) : []
+  const recent = method === undefined ? await recentProjectTemplates(pool, scope).catch(() => undefined) : []
   const sources = method === "copy" ? await projectSnapshotSources(pool, scope).catch(() => undefined) : []
   if (!recent || !sources) return <IdentityUnavailable />
 
@@ -75,16 +74,21 @@ export default async function NewContractPage({ params, searchParams }: {
     </header>
     {method === undefined && <>
       <CreationMethods href={href} templatesHref={templatesHref} />
-      {recent.length > 0 && <section className="workspace-projects" aria-labelledby="recent-starters-title">
-        <h2 id="recent-starters-title">Recently used starters</h2>
+      {recent.length > 0 && <section className="workspace-projects" aria-labelledby="recent-templates-title">
+        <h2 id="recent-templates-title">Recently used templates</h2>
         <ul className="organisation-list">
-          {recent.map(({ id, version }) => <li key={id + ":" + version}>
-            <Link href={templatesHref + "?template=" + id} className="organisation-link">
-              <span className="file-icon" aria-hidden="true"><LayoutTemplate size={20} /></span>
-              <span className="organisation-title"><strong>{findStarterTemplate(id)?.title}</strong><span>Version {version}</span></span>
-              <ArrowRight size={18} aria-hidden="true" />
-            </Link>
-          </li>)}
+          {recent.map(({ kind, id, version, title }) => {
+            const source = kind === "project"
+              ? `${templatesHref}/project?${new URLSearchParams({ template: id, version: String(version) })}`
+              : `${templatesHref}?${new URLSearchParams({ template: id })}`
+            return <li key={`${kind}:${id}:${version}`}>
+              <Link href={source} className="organisation-link">
+                <span className="file-icon" aria-hidden="true"><LayoutTemplate size={20} /></span>
+                <span className="organisation-title"><strong>{title}</strong><span>Version {version}</span></span>
+                <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+            </li>
+          })}
         </ul>
       </section>}
     </>}
