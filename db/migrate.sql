@@ -218,4 +218,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (22);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 23
+) AS apply_personal_contract_favourites \gset
+
+\if :apply_personal_contract_favourites
+  \ir migrations/0023_personal_contract_favourites.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (23);
+\endif
+
 COMMIT;

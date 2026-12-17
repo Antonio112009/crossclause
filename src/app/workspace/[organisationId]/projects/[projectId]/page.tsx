@@ -12,9 +12,14 @@ import { workspaceIdentity } from "@/app/_identity"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
 import { contractTitleLimit, listContracts } from "@/server/contracts"
-import { addContract } from "./actions"
+import { listFavouriteContractIds } from "@/server/contract-favourites"
+import { addContract, updateContractFavourite } from "./actions"
+import { FavouriteContractForm } from "./favourite-contract-form"
 
-export default async function ProjectPage({ params }: { params: Promise<{ organisationId: string; projectId: string }> }) {
+export default async function ProjectPage({ params, searchParams }: {
+  params: Promise<{ organisationId: string; projectId: string }>
+  searchParams: Promise<{ view?: string | string[] }>
+}) {
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
   const { organisationId, projectId } = await params
@@ -26,8 +31,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ organi
   if (!parent) return <IdentityUnavailable />
   const [project, organisation] = parent
   if (!project || !organisation) notFound()
-  const contracts = await listContracts(pool, { ...scope, projectId }).catch(() => null)
-  if (!contracts) return <IdentityUnavailable />
+  const projectScope = { ...scope, projectId }
+  const results = await Promise.all([listContracts(pool, projectScope), listFavouriteContractIds(pool, projectScope)]).catch(() => null)
+  if (!results) return <IdentityUnavailable />
+  const [contracts, favouriteIds] = results
+  const favourites = new Set(favouriteIds)
+  const favouritesOnly = (await searchParams).view === "favourites"
+  const visible = favouritesOnly ? contracts.filter(contract => favourites.has(contract.id)) : contracts
   const projectHref = `/workspace/${organisationId}/projects/${projectId}`
   const canCreate = organisation.role === "owner" || organisation.role === "editor"
 
@@ -56,15 +66,21 @@ export default async function ProjectPage({ params }: { params: Promise<{ organi
           createLabel="Create blank draft" nameLimit={contractTitleLimit} />
         <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/templates"}>Browse starter templates</Link>
       </div>}
-      {contracts.length ? <ul className="organisation-list">
-        {contracts.map(contract => <li key={contract.id}>
+      <nav className="revision-navigation" aria-label="Contract list">
+        <Link href={projectHref} aria-current={favouritesOnly ? undefined : "page"}>All contracts</Link>
+        <Link href={projectHref + "?view=favourites"} aria-current={favouritesOnly ? "page" : undefined}>Favourites</Link>
+      </nav>
+      {visible.length ? <ul className="organisation-list">
+        {visible.map(contract => <li key={contract.id} className="project-contract-entry">
           <Link href={`${projectHref}/contracts/${contract.id}`} className="organisation-link">
             <span className="file-icon" aria-hidden="true"><FileText size={20} /></span>
             <span className="organisation-title"><strong>{contract.title}</strong></span>
             <ArrowRight size={18} aria-hidden="true" />
           </Link>
+          <FavouriteContractForm favourite={favourites.has(contract.id)} title={contract.title}
+            action={updateContractFavourite.bind(null, organisationId, projectId, contract.id, !favourites.has(contract.id))} />
         </li>)}
-      </ul> : <p className="projects-empty">No contracts yet.</p>}
+      </ul> : <p className="projects-empty">{favouritesOnly ? "No favourites in this project." : "No contracts yet."}</p>}
     </section>
   </IdentityShell>
 }

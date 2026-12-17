@@ -104,4 +104,6 @@ An editor can drag a contract onto a visible folder or an ancestor in the folder
 
 Offer list and card views with the same folder, filters, sort order and selection. Users can add or remove personal favourites. Proposed pinning policy for the pilot — owners and editors manage a shared pinned section for the project. Display each document once per result set even when both pinned and favourited.
 
+On the project contract list, each person with current access can add or remove a personal favourite and filter the list to their favourites. Store the shortcut by account and stable contract identifier. Other project members do not see its state. Check access again when reading the shortcut or changing it, and treat repeated requests for the same state as success. Favouriting a readable contract does not create or edit a revision.
+
 **Acceptance.** Switch from a filtered list to cards, reopen the project and check the remembered view. A colleague sees shared pins but cannot inspect another user’s favourites. Moving a document keeps both shortcuts valid. Revoking access removes its title and thumbnail from both.
