@@ -149,6 +149,8 @@ button:not([disabled]) { cursor: pointer; }
 .passage p:empty { min-block-size: 1.65em; }
 .linked { margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--border); }
 .linked h4 { color: var(--soft); font-weight: 650; font-size: 12px; margin-bottom: 11px; }
+.clause-impact summary { cursor: pointer; color: var(--primary); font-size: 13px; font-weight: 650; }
+.clause-impact ul, .clause-impact > p { margin-top: 9px; }
 .empty-links { color: var(--soft); font-size: 12px; }
 .reference-card { display: grid; width: 100%; gap: 4px; margin-bottom: 8px; text-align: left; border: 1px solid var(--border); padding: 10px 11px; border-radius: 8px; background: #fbfcfe; }
 .reference-card:hover { background: #eff5ff; border-color: #acc3e9; }

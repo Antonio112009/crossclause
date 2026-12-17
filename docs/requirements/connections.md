@@ -16,6 +16,8 @@ Show incoming and outgoing references, definitions, exceptions, precedence and o
 
 List directly and indirectly affected passages, including schedules, with dependency paths. Mark related findings stale. Leave unstructured text unchanged.
 
+The reference inspector shows which clauses depend on the selected clause through explicit internal links, including links to defined terms. List direct links before indirect dependencies and show a shortest path for each indirect result. Visit each clause once even when the document contains cyclic links. Open a dependent clause in the inspector and retain the original drafting position.
+
 **Acceptance.** Changing a time definition highlights dependent payment and penalty terms. Preserve closed findings with their original text.
 
 <a id="lnk-003"></a>

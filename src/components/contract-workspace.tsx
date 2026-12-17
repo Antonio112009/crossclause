@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
 import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
+import { ClauseImpact } from "@/components/clause-impact"
 import { DraftConflict } from "@/components/draft-conflict"
 import { DraftColleagues } from "@/components/draft-colleagues"
 import { DraftingQuestions } from "@/components/drafting-questions"
@@ -21,6 +22,7 @@ import { useDraftSave } from "@/components/use-draft-save"
 import { useDraftEvents } from "@/components/use-draft-events"
 import { reconcileDraft } from "@/lib/draft-merge"
 import { contractLink } from "@/lib/contract-links"
+import { clauseImpact } from "@/lib/clause-impact"
 import type { StoredDraft } from "@/lib/draft-save"
 import {
   addClauseInEditor, clauseAt, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
@@ -307,12 +309,13 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     if (!origin) return
     delete origin.dataset.inspecting
 
-    const card = origin.dataset.target
+    const attribute = origin.dataset.impactTarget ? "data-impact-target" : "data-target"
+    const card = origin.dataset.impactTarget ?? origin.dataset.target
     requestAnimationFrame(() => {
       if (origin.isConnected && origin.getClientRects().length) {
         origin.focus({ preventScroll: true })
       } else if (desktop && isTarget(card)) {
-        const restored = inspector.current?.querySelector<HTMLButtonElement>('[data-target="' + card + '"]')
+        const restored = inspector.current?.querySelector<HTMLButtonElement>(`[${attribute}="${card}"]`)
         restored?.focus({ preventScroll: true })
       } else {
         document.querySelector<HTMLButtonElement>('[aria-label="Toggle inspector"]')?.focus({ preventScroll: true })
@@ -412,6 +415,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
   const context = viewed ? targetClause(viewed) : active
   const contextBody = draft.clauses[context]
+  const affected = useMemo(() => clauseImpact(draft, context), [draft, context])
   const related = contextBody ? references(contextBody).filter(target => target !== viewed) : []
   const contextTitle = targetTitle(context, draft.clauses)
   const notesHref = stored?.notesHref ? contractLink(stored.notesHref, {
@@ -631,6 +635,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               </button>)}
             </div>
           </>}
+          {contextBody && <ClauseImpact affected={affected} draft={draft} inspect={openTarget} />}
         </div>
       </aside>
     </div>

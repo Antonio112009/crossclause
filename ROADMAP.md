@@ -171,7 +171,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [DOC-005](docs/requirements/drafting.md#doc-005) Approve a revision · `draft` · `untested`
 - [x] [DOC-015](docs/requirements/drafting.md#doc-015) Record external signing · `verified` · `passed`
 - [ ] [LNK-001](docs/requirements/connections.md#lnk-001) Trace dependencies · `draft` · `untested`
-- [ ] [LNK-002](docs/requirements/connections.md#lnk-002) Assess the impact of an edit · `draft` · `untested`
+- [ ] [LNK-002](docs/requirements/connections.md#lnk-002) Assess the impact of an edit · `draft` · `stale`
 - [ ] [LNK-003](docs/requirements/connections.md#lnk-003) Find comparable clauses · `draft` · `untested`
 - [ ] [LNK-007](docs/requirements/connections.md#lnk-007) Inspect references without losing position · `draft` · `untested`
 - [ ] [LNK-009](docs/requirements/connections.md#lnk-009) Search the workspace · `draft` · `stale`
