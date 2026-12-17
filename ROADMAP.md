@@ -178,7 +178,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [OPS-007](docs/requirements/operations.md#ops-007) Measure performance · `draft` · `untested`
 - [ ] [REV-001](docs/requirements/review.md#rev-001) Run checks · `draft` · `untested`
 - [ ] [REV-002](docs/requirements/review.md#rev-002) Check integrity · `draft` · `partial`
-- [ ] [REV-003](docs/requirements/review.md#rev-003) Triage findings · `draft` · `untested`
+- [ ] [REV-003](docs/requirements/review.md#rev-003) Triage findings · `draft` · `partial`
 - [ ] [REV-010](docs/requirements/review.md#rev-010) Ask proactive drafting questions · `draft` · `partial`
 - [ ] [REV-011](docs/requirements/review.md#rev-011) Turn answers into decisions · `draft` · `partial`
 

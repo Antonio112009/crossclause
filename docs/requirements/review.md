@@ -31,6 +31,8 @@ When a snapshot records a bundled starter version, compare its sections with the
 
 Show basis, clauses, excerpts, impact, reasoned severity, certainty, question or proposed edit and assignee. Filter by party, type, status and severity. Reviewers confirm, dismiss, accept risk with reasons or refer to a specialist.
 
+On a saved structural report, filter findings by type and severity. An unresolved reference requires action because the reader cannot reach its destination. An empty body or missing starter section needs review because the intended wording or omission requires an editor’s decision. Show the structural basis, possible consequence and next action for each finding. Keep its saved revision link and include the same details in the complete Markdown report. Filters affect only the visible list and distinguish no matching findings from a clean check.
+
 **Acceptance.** Open highlighted text from the summary. Closure preserves history. Carry decisions forward only after verifying that grounds and dependencies remain unchanged.
 
 <a id="rev-004"></a>

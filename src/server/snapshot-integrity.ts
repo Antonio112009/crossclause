@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
 import { contractLink } from "../lib/contract-links.ts"
-import { checkDraftIntegrity, checkStarterSections, integrityCoverageGaps, integrityFindingLabel, integrityRulesVersion } from "../lib/draft-integrity.ts"
+import { checkDraftIntegrity, checkStarterSections, integrityCoverageGaps, findingSeverities, integrityReviewFindings, integrityRulesVersion } from "../lib/draft-integrity.ts"
 import { governingLawName } from "../lib/governing-law.ts"
 import { findStarterVersion } from "../lib/starter-templates.ts"
 import { readContractSnapshot } from "./contract-snapshots.ts"
@@ -14,6 +14,8 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
   if (!contract?.canExport) return null
 
   const governingLaw = governingLawName(contract.governingLaw)
+  const starter = checkStarterSections(contract.draft, findStarterVersion(contract.starterId, contract.starterVersion))
+  const { coveredClauses, findings } = checkDraftIntegrity(contract.draft)
   return {
     contractHref: "/workspace/" + scope.organisationId + "/projects/" + scope.projectId + "/contracts/" + scope.contractId,
     snapshot,
@@ -26,8 +28,7 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
         ? "Confirm the intended execution date and assessment date for legal review."
         : "Choose the governing law and confirm the intended execution date and assessment date for legal review.",
     },
-    starter: checkStarterSections(contract.draft, findStarterVersion(contract.starterId, contract.starterVersion)),
-    ...checkDraftIntegrity(contract.draft),
+    starter, coveredClauses, findings: integrityReviewFindings(findings, starter?.missing ?? []),
   }
 }
 
@@ -69,11 +70,13 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
     "",
     "## Findings and evidence",
     "",
-    ...(findings.length ? findings.map(finding =>
-      "- " + integrityFindingLabel(finding) + " · [" + markdownText(finding.heading) + "](" + evidenceLink(finding.clause) + ")") :
-      ["All checked clauses contain content and all internal references resolve."]),
-    ...(starter?.missing.length ? starter.missing.map(heading =>
-      "- Missing starter section · " + markdownText(heading) + " · [Saved revision](" + evidenceLink() + ")") : []),
+    ...(findings.length ? findings.flatMap(finding => [
+      finding.clause
+        ? "- " + finding.label + " · [" + markdownText(finding.heading) + "](" + evidenceLink(finding.clause) + ")"
+        : "- " + finding.label + " · " + markdownText(finding.heading) + " · [Saved revision](" + evidenceLink() + ")",
+      "  - " + findingSeverities[finding.severity] + " · " + finding.consequence,
+      "  - " + finding.next,
+    ]) : ["All checked clauses contain content and all internal references resolve."]),
     "",
     "## Decisions",
     "",

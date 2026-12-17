@@ -46,3 +46,49 @@ export function checkStarterSections(draft: OrderedDraft, starter: StarterTempla
     missing: starter.clauses.filter(heading => !headings.has(heading)),
   }
 }
+
+export const findingCategories = {
+  "broken-reference": "Unresolved reference",
+  "empty-clause": "Empty clause",
+  "missing-section": "Missing starter section",
+} as const
+
+export const findingSeverities = {
+  action: "Action required",
+  review: "Needs review",
+} as const
+
+type FindingCategory = keyof typeof findingCategories
+const findingGuidance: Record<FindingCategory, { severity: keyof typeof findingSeverities; consequence: string; next: string }> = {
+  "broken-reference": {
+    severity: "action",
+    consequence: "The cited destination is absent from the saved revision. A reader cannot follow the reference.",
+    next: "Restore the destination or update the reference to the intended clause.",
+  },
+  "empty-clause": {
+    severity: "review",
+    consequence: "The saved heading has no body text. The reader cannot tell what the parties intended here.",
+    next: "Add the agreed wording or decide whether to remove the heading.",
+  },
+  "missing-section": {
+    severity: "review",
+    consequence: "This saved revision omits a heading from its starter outline. Check whether the agreement covers its subject elsewhere.",
+    next: "Restore the section or record why the agreement omits it.",
+  },
+}
+
+export function integrityReviewFindings(findings: IntegrityFinding[], missing: readonly string[]) {
+  return [
+    ...findings.map(finding => ({
+      ...finding,
+      id: `${finding.clause}:${finding.kind}`,
+      label: integrityFindingLabel(finding),
+      ...findingGuidance[finding.kind],
+    })),
+    ...missing.map(heading => ({
+      id: `missing:${heading}`, kind: "missing-section" as const, heading, clause: undefined,
+      label: findingCategories["missing-section"],
+      ...findingGuidance["missing-section"],
+    })),
+  ]
+}

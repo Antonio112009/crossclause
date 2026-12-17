@@ -7,18 +7,20 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { buttonVariants } from "@/components/ui/button"
 import { contractLink } from "@/lib/contract-links"
-import { integrityCoverageGaps, integrityFindingLabel, integrityRulesVersion } from "@/lib/draft-integrity"
+import { findingCategories, findingSeverities, integrityCoverageGaps, integrityRulesVersion } from "@/lib/draft-integrity"
 import { readSnapshotIntegrity } from "@/server/snapshot-integrity"
 import { validUuid } from "@/server/organisations"
 
 export default async function IntegrityPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
-  searchParams: Promise<{ snapshot?: string | string[] }>
+  searchParams: Promise<{ snapshot?: string | string[]; type?: string | string[]; severity?: string | string[] }>
 }) {
   const { organisationId, projectId, contractId } = await params
-  const { snapshot: snapshotId } = await searchParams
+  const { snapshot: snapshotId, type, severity } = await searchParams
   if (typeof snapshotId !== "string" || ![organisationId, projectId, contractId, snapshotId].every(validUuid)) notFound()
 
+  if ((type !== undefined && (typeof type !== "string" || (type && !Object.hasOwn(findingCategories, type)))) ||
+    (severity !== undefined && (typeof severity !== "string" || (severity && !Object.hasOwn(findingSeverities, severity))))) notFound()
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
@@ -26,6 +28,7 @@ export default async function IntegrityPage({ params, searchParams }: {
   if (report === undefined) return <IdentityUnavailable />
   if (!report) notFound()
   const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter } = report
+  const visible = findings.filter(finding => (!type || finding.kind === type) && (!severity || finding.severity === severity))
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={`${contractHref}/versions#snapshot-${snapshot.id}`} className="workspace-back">
@@ -52,24 +55,42 @@ export default async function IntegrityPage({ params, searchParams }: {
     </section>
     <section className="workspace-projects" aria-labelledby="integrity-findings-title">
       <h2 id="integrity-findings-title">Findings</h2>
-      {findings.length || starter?.missing.length ? <ul className="organisation-list">
-        {findings.map(finding => <li key={`${finding.clause}:${finding.kind}`} className="version-row">
+      {findings.length > 0 && <form method="get" className="integrity-filters">
+        <input type="hidden" name="snapshot" value={snapshot.id} />
+        <div className="identity-input">
+          <label htmlFor="integrity-type">Finding type</label>
+          <select id="integrity-type" name="type" defaultValue={type ?? ""}>
+            <option value="">All types</option>
+            {Object.entries(findingCategories).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </div>
+        <div className="identity-input">
+          <label htmlFor="integrity-severity">Severity</label>
+          <select id="integrity-severity" name="severity" defaultValue={severity ?? ""}>
+            <option value="">All severities</option>
+            {Object.entries(findingSeverities).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </div>
+        <button type="submit" className={buttonVariants({ variant: "outline" })}>Filter findings</button>
+      </form>}
+      {visible.length ? <ul className="organisation-list">
+        {visible.map(finding => <li key={finding.id} className="version-row">
           <div className="organisation-title">
-            <strong>{integrityFindingLabel(finding)}</strong>
+            <strong>{finding.label}</strong>
             <span>{finding.heading}</span>
+            <span className="integrity-finding-severity">{findingSeverities[finding.severity]}</span>
+            <p>{finding.consequence}</p>
+            <p>{finding.next}</p>
           </div>
           <Link href={contractLink(contractHref, { revision: snapshot.revision, clause: finding.clause })}
-            aria-label={`Open ${finding.heading} in revision ${snapshot.revision}`}>Open clause</Link>
+            aria-label={finding.clause ? `Open ${finding.heading} in revision ${snapshot.revision}` :
+              `Open revision ${snapshot.revision} for missing section ${finding.heading}`}>
+            {finding.clause ? "Open clause" : "Open revision"}
+          </Link>
         </li>)}
-        {starter?.missing.map(heading => <li key={heading} className="version-row">
-          <div className="organisation-title">
-            <strong>Missing starter section</strong>
-            <span>{heading}</span>
-          </div>
-          <Link href={contractLink(contractHref, { revision: snapshot.revision })}
-            aria-label={`Open revision ${snapshot.revision} for missing section ${heading}`}>Open revision</Link>
-        </li>)}
-      </ul> : <p className="projects-empty">All checked clauses contain content and all internal references resolve.</p>}
+      </ul> : <p className="projects-empty">{findings.length
+        ? "No findings match these filters."
+        : "All checked clauses contain content and all internal references resolve."}</p>}
     </section>
   </IdentityShell>
 }
