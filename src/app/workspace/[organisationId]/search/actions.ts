@@ -3,7 +3,7 @@
 
 import { headers } from "next/headers"
 import { workspaceIdentity } from "@/app/_identity"
-import { parseWorkspaceSearch, parseWorkspaceSearchLaw, type WorkspaceSearchState } from "@/lib/workspace-search"
+import { isWorkspaceSearchApproval, parseWorkspaceSearch, parseWorkspaceSearchLaw, type WorkspaceSearchState } from "@/lib/workspace-search"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { searchWorkspace } from "@/server/workspace-search"
 
@@ -22,11 +22,15 @@ export async function searchOrganisation(organisationId: string, _previous: Work
   }
   const law = parseWorkspaceSearchLaw(form.get("law"), form.get("lawName"))
   if (law === undefined) return { hits: null, error: "Choose a governing law or enter its full name." }
+  const approval = form.get("approval") || null
+  if (approval !== null && !isWorkspaceSearchApproval(approval)) return { hits: null, error: "Choose a review status from the list." }
   const scope = { organisationId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool
   try {
-    if (!await readOrganisation(pool, scope)) return { hits: null, error: "This organisation is unavailable." }
-    return { hits: await searchWorkspace(pool, scope, project, query, law) }
+    const organisation = await readOrganisation(pool, scope)
+    if (!organisation) return { hits: null, error: "This organisation is unavailable." }
+    if (approval && organisation.role === "reader") return { hits: null, error: "Review status requires access to internal reviews." }
+    return { hits: await searchWorkspace(pool, scope, project, query, law, approval) }
   } catch {
     return { hits: null, error: "Could not search this organisation. Try again." }
   }

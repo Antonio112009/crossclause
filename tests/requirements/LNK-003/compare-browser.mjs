@@ -3,7 +3,10 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
+import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { approveSnapshot, returnSnapshotForRevision, submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { searchWorkspace } from "../../../src/server/workspace-search.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -43,6 +46,10 @@ try {
     assert(await createContract(pool, scope, fixture.contract, { id: "sow", version: 1 }, choice))
     const { draft } = await readContract(pool, scope)
     const [clause, link] = draft.order
+    for (const id of draft.order) {
+      draft.clauses[id].content = [{ type: "paragraph", content: [{ type: "text", text: "The parties agreed the synthetic wording for this section." }] }]
+    }
+    draft.clauses[clause].attrs.originalTitle = draft.clauses[clause].attrs.title
     draft.clauses[clause].attrs.title = fixture.heading
     draft.clauses[clause].content = [
       { type: "paragraph", content: [{ type: "text", text: fixture.text, marks: [{ type: "bold" }] }] },
@@ -114,6 +121,49 @@ try {
   await submitSearch.click()
   await owner.getByRole("alert").getByText("Choose a governing law or enter its full name.", { exact: true }).waitFor()
 
+  await governingLaw.selectOption("")
+  const approval = owner.getByLabel("Internal review status", { exact: true })
+  const reviewed = await nameContractSnapshot(pool, renewals.scope, { id: randomUUID(), revision: 2, name: "Accepted renewal" })
+  assert(reviewed && await submitSnapshotForReview(pool, renewals.scope, reviewed.id))
+  await approval.selectOption("pending")
+  await submitSearch.click()
+  await clauses.getByText(/Awaiting review/).waitFor()
+  assert.equal(await clauses.getByRole("checkbox").count(), 1)
+  assert.equal(await approveSnapshot(pool, renewals.scope, reviewed.id, "The synthetic wording covers the agreed renewal."), "saved")
+  await approval.selectOption("approved")
+  await submitSearch.click()
+  await clauses.getByText(/Approved internally/).waitFor()
+  assert.equal(await approval.inputValue(), "approved")
+  const approvalLink = clauses.getByRole("link", { name: /When payment is due/ })
+  const pinned = new URL(await approvalLink.getAttribute("href"), origin)
+  assert.equal(pinned.searchParams.get("revision"), "2")
+  assert.equal(pinned.searchParams.get("clause"), renewals.clause)
+  const newer = structuredClone(renewals.draft)
+  newer.clauses[renewals.clause].content[0].content[0].text = "Payment deadline is 20 days after written acceptance."
+  assert.equal((await saveContract(pool, renewals.scope, { requestId: randomUUID(), base: 2, draft: newer })).status, "saved")
+  assert.equal((await readContract(pool, renewals.scope)).revision, 3)
+  assert.deepEqual(await searchWorkspace(pool, renewals.scope, null, { text: "payment deadline", phrase: true }, null, "approved"), [])
+  const refreshed = owner.waitForResponse(response => response.request().method() === "POST" &&
+    new URL(response.url()).pathname.endsWith("/search"))
+  await submitSearch.click()
+  await refreshed
+  await owner.getByText("No matches. Try different words or another project.", { exact: true }).waitFor().catch(async error => {
+    const alert = await owner.getByRole("alert").allTextContents()
+    const status = await owner.locator(".workspace-search-status").textContent()
+    throw new Error(`The refreshed approved search did not become empty. Status ${status}. Errors ${alert.join(", ")}.`, { cause: error })
+  })
+  await approval.selectOption("unsubmitted")
+  await submitSearch.click()
+  await clauses.getByText(/20 days after written acceptance/).waitFor()
+
+  const requested = await nameContractSnapshot(pool, delivery.scope, { id: randomUUID(), revision: 3, name: "Revised delivery" })
+  assert(requested && await submitSnapshotForReview(pool, delivery.scope, requested.id))
+  assert.equal(await returnSnapshotForRevision(pool, delivery.scope, requested.id, "Review the revised deadline."), "saved")
+  await words.fill('"newer working draft"')
+  await approval.selectOption("returned")
+  await submitSearch.click()
+  await clauses.getByText(/Returned for revision/).waitFor()
+
   const invitee = { email: "reader@example.test", name: "Comparison reader", role: "reader", password }
   await owner.goto(delivery.projectUrl + "/people")
   await registerColleague(owner, reader, invitee)
@@ -122,6 +172,7 @@ try {
   assert.equal(denied.status(), 404)
   assert(!(await denied.text()).includes(renewals.text))
   await reader.goto(workspace + "/search")
+  assert.equal(await reader.getByLabel("Internal review status", { exact: true }).count(), 0)
   await reader.getByLabel("Words or quoted phrase", { exact: true }).fill('"payment deadline"')
   await reader.getByLabel("Governing law", { exact: true }).selectOption("SC")
   await reader.getByRole("button", { name: "Search", exact: true }).click()

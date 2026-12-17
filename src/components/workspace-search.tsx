@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useActionState, useState } from "react"
+import { startTransition, useActionState, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { ArrowRight, Search } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { governingLawNameLimit, governingLaws } from "@/lib/governing-law"
 import { contractLink } from "@/lib/contract-links"
 import { projectFoldersHref } from "@/lib/project-folders"
-import { searchKinds, searchQueryLimit, searchResultLimit, type WorkspaceSearchHit, type WorkspaceSearchState } from "@/lib/workspace-search"
+import { searchApprovalLabels, searchKinds, searchQueryLimit, searchResultLimit, type WorkspaceSearchHit, type WorkspaceSearchState } from "@/lib/workspace-search"
 
 function hitHref(organisationId: string, hit: WorkspaceSearchHit) {
   const organisation = "/workspace/" + organisationId
@@ -18,7 +18,7 @@ function hitHref(organisationId: string, hit: WorkspaceSearchHit) {
   if (!hit.contractId) return project
   const contract = `${project}/contracts/${hit.contractId}`
   if (hit.noteId) return `${contract}/notes#note-${hit.noteId}`
-  return hit.clause ? contractLink(contract, { revision: hit.revision ?? undefined, clause: hit.clause }) : contract
+  return hit.clause || hit.approval ? contractLink(contract, { revision: hit.revision ?? undefined, clause: hit.clause ?? undefined }) : contract
 }
 
 function comparisonValue(hit: WorkspaceSearchHit) {
@@ -47,7 +47,8 @@ function SearchHits({ organisationId, hits, clauses, selectClause }: {
           {group.map(hit => {
             const href = hitHref(organisationId, hit)
             const source = [hit.kind !== "project" ? hit.projectName : undefined,
-              hit.clause ? hit.contractTitle : undefined, hit.clause ? `Revision ${hit.revision}` : undefined].filter(Boolean).join(" · ")
+              hit.clause ? hit.contractTitle : undefined, hit.clause || hit.approval ? `Revision ${hit.revision}` : undefined,
+              hit.approval ? searchApprovalLabels[hit.approval] : undefined].filter(Boolean).join(" · ")
             const value = comparisonValue(hit)
             const included = clauses.some(clause => clause.value === value)
             return <li className={value ? "clause-search-result" : undefined} key={href}>
@@ -73,10 +74,11 @@ function SearchHits({ organisationId, hits, clauses, selectClause }: {
   </div>
 }
 
-export function WorkspaceSearch({ organisationId, projects, project, action }: {
+export function WorkspaceSearch({ organisationId, projects, project, canFilterReview, action }: {
   organisationId: string
   projects: { id: string; name: string }[]
   project?: string
+  canFilterReview: boolean
   action: (_previous: WorkspaceSearchState, form: FormData) => Promise<WorkspaceSearchState>
 }) {
   const [state, submit, pending] = useActionState(action, { hits: null })
@@ -84,7 +86,14 @@ export function WorkspaceSearch({ organisationId, projects, project, action }: {
   const [selected, setSelected] = useState(project ?? "")
   const [law, setLaw] = useState("")
   const [lawName, setLawName] = useState("")
+  const [approval, setApproval] = useState("")
   const [clauses, setClauses] = useState<SelectedClause[]>([])
+
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    startTransition(() => submit(fields))
+  }
 
   function selectClause(clause: SelectedClause) {
     setClauses(previous => previous.some(item => item.value === clause.value)
@@ -95,7 +104,7 @@ export function WorkspaceSearch({ organisationId, projects, project, action }: {
   const compareHref = clauses.length === 2 ?
     `/workspace/${organisationId}/search/compare?${new URLSearchParams({ left: clauses[0].value, right: clauses[1].value })}` : null
   return <>
-    <form className="identity-form workspace-search-form" action={submit} role="search" aria-label="Organisation search">
+    <form className="identity-form workspace-search-form" action={submit} onSubmit={search} role="search" aria-label="Organisation search">
       <div className="identity-input">
         <label htmlFor="workspace-search-query">Words or quoted phrase</label>
         <input id="workspace-search-query" name="query" type="search" value={query} onChange={event => setQuery(event.target.value)}
@@ -121,6 +130,13 @@ export function WorkspaceSearch({ organisationId, projects, project, action }: {
         <label htmlFor="workspace-search-law-name">Name of governing law</label>
         <input id="workspace-search-law-name" name="lawName" value={lawName} onChange={event => setLawName(event.target.value)}
           maxLength={governingLawNameLimit} required />
+      </div>}
+      {canFilterReview && <div className="identity-input">
+        <label htmlFor="workspace-search-approval">Internal review status</label>
+        <select id="workspace-search-approval" name="approval" value={approval} onChange={event => setApproval(event.target.value)}>
+          <option value="">All review statuses</option>
+          {Object.entries(searchApprovalLabels).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+        </select>
       </div>}
       <Button type="submit" disabled={pending}><Search aria-hidden="true" /> {pending ? "Searching…" : "Search"}</Button>
     </form>

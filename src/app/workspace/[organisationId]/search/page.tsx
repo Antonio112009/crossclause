@@ -33,7 +33,7 @@ export default async function SearchPage({ params, searchParams }: {
       <ArrowLeft size={16} aria-hidden="true" /> {organisation.name}
     </Link>
     <header className="workspace-intro"><h1>Search {organisation.name}</h1></header>
-    <WorkspaceSearch organisationId={organisationId} projects={projects} project={project}
+    <WorkspaceSearch organisationId={organisationId} projects={projects} project={project} canFilterReview={organisation.role !== "reader"}
       action={searchOrganisation.bind(null, organisationId)} />
   </IdentityShell>
 }
