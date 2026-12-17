@@ -49,6 +49,8 @@ Authors link sections and prompts to fields and interview answers. Suggest a sch
 
 Ship versioned starter templates for the following documents. Each entry identifies purpose, intended parties, applicable jurisdiction, revision, review status, assumptions, required inputs and interview questions. Use [template creation](#tpl-001) for custom versions. Make unanswered questions usable without a model and connect them to the [AI interview](assistant.md#ast-002) when available. Clearly identify unreviewed content.
 
+The project library previews the initial England and Wales starter entries. Each preview presents the clause outline, required inputs and interview questions for that version. The first entries contain structural prompts and carry an unreviewed status. An editor can confirm a title and open a working draft with an empty body under each starter heading. Record the starter ID and version with the draft. Assign fresh clause IDs on each creation and keep unanswered inputs available in the library.
+
 - Non-Disclosure Agreement (NDA)
 - Master Services Agreement (MSA)
 - Statement of Work (SOW)
