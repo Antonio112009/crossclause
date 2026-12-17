@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
-  AlignmentType, Bookmark, Document, Footer, FootnoteReferenceRun, HeadingLevel, InternalHyperlink, PageNumber, Packer, Paragraph, TextRun,
-  type ParagraphChild,
+  AlignmentType, Bookmark, Document, Footer, FootnoteReferenceRun, HeadingLevel, InternalHyperlink, LevelFormat, LevelSuffix, PageNumber, Packer, Paragraph, TextRun,
+  type NumberingDefinition, type ParagraphChild,
 } from "docx"
-import type { ClauseId, ClientDraft, ClientInline } from "./contract"
+import type { ClauseId, ClientBlock, ClientDraft, ClientInline } from "./contract"
 
 function bookmarkName(id: ClauseId) {
   // Word bookmark names have a 40-character limit. Added clause IDs carry a UUID.
@@ -43,6 +43,11 @@ function writeInline(inline: ClientInline, footnotes: Paragraph[][]): ParagraphC
 const margins = { top: 1247, bottom: 1247, left: 1247, right: 1247 }
 const bodyFont = { font: "Georgia", size: 23, color: "141414", language: { value: "en-GB" } }
 
+const listFormats = {
+  "1": LevelFormat.DECIMAL, a: LevelFormat.LOWER_LETTER, A: LevelFormat.UPPER_LETTER,
+  i: LevelFormat.LOWER_ROMAN, I: LevelFormat.UPPER_ROMAN,
+} as const
+
 export function writeDraftDocx(draft: ClientDraft): Promise<Blob> {
   const title = new Paragraph({
     heading: HeadingLevel.TITLE,
@@ -50,6 +55,36 @@ export function writeDraftDocx(draft: ClientDraft): Promise<Blob> {
   })
   const parties = [draft.supplier, draft.client].filter(Boolean).join(" and ")
   const footnotes: Paragraph[][] = []
+  let listId = 0
+
+  function writeText(content: ClientInline[], depth: number, reference?: NumberingDefinition) {
+    return new Paragraph({
+      children: content.map(inline => writeInline(inline, footnotes)), widowControl: true,
+      numbering: reference && { reference, level: depth },
+      indent: !reference && depth > 0 ? { left: depth * 360 } : undefined,
+    })
+  }
+
+  function writeBlock(block: ClientBlock, depth = 0): Paragraph[] {
+    if (block.kind === "paragraph") return [writeText(block.content, depth)]
+    const ordered = block.kind === "orderedList"
+    const reference: NumberingDefinition = {
+      reference: `contract-list-${++listId}`,
+      levels: [{
+        level: depth,
+        format: ordered ? listFormats[block.type] : LevelFormat.BULLET,
+        text: ordered ? `%${depth + 1}.` : "•",
+        start: ordered ? block.start : 1,
+        suffix: LevelSuffix.SPACE,
+        style: { paragraph: { indent: { left: (depth + 1) * 360, hanging: 210 } } },
+      }],
+    }
+    return block.items.flatMap(([first, ...rest]) => {
+      if (first?.kind !== "paragraph") throw Error("A contract list item needs an opening paragraph")
+      return [writeText(first.content, depth, reference), ...rest.flatMap(child => writeBlock(child, depth + 1))]
+    })
+  }
+
   const content = draft.clauses.flatMap(clause => [
     new Paragraph({
       heading: HeadingLevel.HEADING_1,
@@ -58,9 +93,7 @@ export function writeDraftDocx(draft: ClientDraft): Promise<Blob> {
         children: [new TextRun({ text: clause.heading, bold: true, size: 26, color: "141414" })],
       })],
     }),
-    ...clause.paragraphs.map(paragraph => new Paragraph({
-      children: paragraph.map(inline => writeInline(inline, footnotes)), widowControl: true,
-    })),
+    ...clause.blocks.flatMap(block => writeBlock(block)),
   ])
 
   const document = new Document({

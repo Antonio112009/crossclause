@@ -329,7 +329,7 @@ test("DOC-011 DOC-015 a same-project snapshot copy keeps its text and links with
   assert.match(excerpt(draft.clauses[services], draft.order), /Unresolved reference/)
   assert.deepEqual(draft.clauses[definitions].content, snapshotDraft.clauses.definitions.content)
   const client = clientDraftFromEditor(draft, { title: input.title, supplier: "", client: "" })
-  assert.deepEqual(client.clauses[2].paragraphs[0].find(run => run.kind === "reference"), {
+  assert.deepEqual(client.clauses[2].blocks[0].content.find(run => run.kind === "reference"), {
     kind: "reference", label: "Business Day", target: definitions,
   })
   assert.deepEqual(await listContractSnapshots(pool, copy), [])

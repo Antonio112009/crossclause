@@ -16,6 +16,7 @@ import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
 import { ClauseImpact } from "@/components/clause-impact"
 import { DraftConflict } from "@/components/draft-conflict"
+import { List, ListOrdered } from "lucide-react"
 import { ContractPreview } from "@/components/contract-preview"
 import { DraftColleagues } from "@/components/draft-colleagues"
 import { DraftingQuestions } from "@/components/drafting-questions"
@@ -66,6 +67,7 @@ function Toolbar({ editor, draft }: { editor: Editor | null; draft: OrderedDraft
     editor,
     selector: ({ editor }) => editor && ({
       bold: editor.isActive("bold"), italic: editor.isActive("italic"),
+      bulleted: editor.isActive("bulletList"), numbered: editor.isActive("orderedList"),
       undo: editor.can().undo(), redo: editor.can().redo(),
     }),
   })
@@ -80,6 +82,10 @@ function Toolbar({ editor, draft }: { editor: Editor | null; draft: OrderedDraft
       aria-pressed={state?.bold ?? false} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold /></Button>
     <Button size="icon-sm" variant="ghost" aria-label="Italic" title="Italic" disabled={!editor}
       aria-pressed={state?.italic ?? false} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic /></Button>
+    <Button size="icon-sm" variant="ghost" aria-label="Bulleted list" title="Bulleted list" disabled={!editor}
+      aria-pressed={state?.bulleted ?? false} onClick={() => editor?.chain().focus().toggleBulletList().run()}><List /></Button>
+    <Button size="icon-sm" variant="ghost" aria-label="Numbered list" title="Numbered list" disabled={!editor}
+      aria-pressed={state?.numbered ?? false} onClick={() => editor?.chain().focus().toggleOrderedList().run()}><ListOrdered /></Button>
     {editor && <InsertCommands editor={editor} draft={draft} />}
   </div>
 }

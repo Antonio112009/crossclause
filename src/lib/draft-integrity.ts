@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { references, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "./contract.ts"
+import { contractParagraphs, references, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "./contract.ts"
 
 import type { StarterTemplate } from "./starter-templates.ts"
 
@@ -23,7 +23,7 @@ export function checkDraftIntegrity(draft: OrderedDraft) {
   for (const [index, clause] of draft.order.entries()) {
     const body = draft.clauses[clause]
     const heading = `${index + 1}. ${targetTitle(clause, draft.clauses)}`
-    const hasContent = body.content?.some(paragraph => paragraph.content?.some(inline =>
+    const hasContent = contractParagraphs(body).some(paragraph => paragraph.content?.some(inline =>
       inline.type === "reference" || (inline.type === "text" && inline.text?.trim()),
     ))
     if (!hasContent) findings.push({ kind: "empty-clause", clause, heading })

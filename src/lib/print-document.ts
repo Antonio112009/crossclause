@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { ClauseId, ClientDraft, ClientInline } from "./contract.ts"
+import type { ClauseId, ClientBlock, ClientDraft, ClientInline } from "./contract.ts"
 
 const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as const
 const marks = { bold: "strong", italic: "em", strike: "s", underline: "u", code: "code" } as const
@@ -29,6 +29,14 @@ function printInline(inline: ClientInline, footnotes: string[]) {
   }
 }
 
+function printBlock(block: ClientBlock, footnotes: string[]): string {
+  if (block.kind === "paragraph") {
+    return `<p>${block.content.map(inline => printInline(inline, footnotes)).join("") || "<br>"}</p>`
+  }
+  const items = block.items.map(item => `<li>${item.map(child => printBlock(child, footnotes)).join("")}</li>`).join("")
+  return block.kind === "bulletList" ? `<ul>${items}</ul>` : `<ol start="${block.start}" type="${block.type}">${items}</ol>`
+}
+
 const printStyle = `
   @page { size: A4; margin: 22mm; @bottom-right { content: counter(page) " / " counter(pages); font: 9pt system-ui; } }
   * { box-sizing: border-box; }
@@ -40,6 +48,7 @@ const printStyle = `
   h1 { font-size: 30pt; line-height: 1.16; margin: 6pt 0; }
   h2 { font-size: 13pt; margin-block: 14pt 4pt; break-after: avoid; }
   p { margin-block: 0 7pt; orphans: 3; widows: 3; }
+  ul, ol { padding-inline-start: 18pt; }
   a { color: inherit; text-decoration: none; }
   a:focus-visible { text-decoration: underline; }
   .footnotes { margin-block-start: 20pt; border-block-start: 1px solid #aeb8c5; font-size: 10pt; }
@@ -52,7 +61,7 @@ const printStyle = `
 export function renderPrintDocument(draft: ClientDraft) {
   const footnotes: string[] = []
   const clauses = draft.clauses.map(clause => {
-    const body = clause.paragraphs.map(paragraph => `<p>${paragraph.map(inline => printInline(inline, footnotes)).join("") || "<br>"}</p>`).join("")
+    const body = clause.blocks.map(block => printBlock(block, footnotes)).join("")
     return `<section id="${escapeHtml(printClauseAnchor(clause.id))}"><h2>${escapeHtml(clause.heading)}</h2>${body}</section>`
   }).join("\n")
   const notes = footnotes.map((text, index) => `<li id="footnote-${index + 1}">${escapeHtml(text)}</li>`).join("\n")

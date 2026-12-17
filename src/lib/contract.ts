@@ -135,6 +135,9 @@ function projectInline(node: JSONContent, order?: readonly ClauseId[], nextFootn
     if (!text) throw Error("Invalid footnote")
     return { type: "footnote", attrs: nextFootnote ? { text, number: nextFootnote() } : { text } }
   }
+  if (node.type === "orderedList") {
+    return { type: "orderedList", attrs: listNumbering(node), content: node.content?.map(child => projectInline(child, order, nextFootnote)) }
+  }
   return node.content ? { ...node, content: node.content.map(child => projectInline(child, order, nextFootnote)) } : node
 }
 
@@ -157,9 +160,35 @@ export function remapDraftAnchors(draft: OrderedDraft, anchor: (id: ClauseId) =>
   return { order: draft.order.map(anchor), clauses }
 }
 
+const listNodes = new Set(["bulletList", "orderedList"])
+export const contractListDepth = 9
+const numberingTypes = ["1", "a", "A", "i", "I"] as const
+export type ListNumberingType = typeof numberingTypes[number]
+
+export function listNumbering(node: JSONContent) {
+  const start = node.attrs?.start
+  const type = numberingTypes.find(value => value === node.attrs?.type) ?? "1"
+  return { start: Number.isInteger(start) && start >= 0 && start <= 2_147_483_647 ? start as number : 1, type }
+}
+
+function validListDepth(document: ProseMirrorNode) {
+  let valid = true
+  document.descendants((node, position) => {
+    if (!valid || !listNodes.has(node.type.name)) return valid
+    const resolved = document.resolve(position)
+    let level = 1
+    for (let depth = 1; depth <= resolved.depth; depth++) {
+      if (listNodes.has(resolved.node(depth).type.name)) level++
+    }
+    valid = level <= contractListDepth
+    return valid
+  })
+  return valid
+}
+
 const Clause = Node.create({
   name: "clause",
-  content: "paragraph+",
+  content: "(paragraph | bulletList | orderedList)+",
   defining: true,
   isolating: true,
   addAttributes: () => ({ id: { default: null }, number: { default: null }, title: { default: null }, originalTitle: { default: null } }),
@@ -182,7 +211,7 @@ const Clause = Node.create({
     filterTransaction: (transaction, state) => {
       if (!transaction.docChanged) return true
       const next = documentOrder(transaction.doc)
-      if (!next) return false
+      if (!next || !validListDepth(transaction.doc)) return false
       if (transaction.getMeta(structureChange) || isHistoryTransaction(transaction)) return true
       const before = documentOrder(state.doc)
       // Only a structural command or its history may create or remove an anchor.
@@ -363,8 +392,7 @@ export function clauseAt(position: ResolvedPos): ClauseId | undefined {
 export function clauseStart(document: ProseMirrorNode, id: ClauseId) {
   let start: number | undefined
   document.forEach((node, offset) => {
-    // The clause and its opening paragraph each contribute one position.
-    if (node.attrs.id === id) start = offset + 2
+    if (node.attrs.id === id) start = Selection.findFrom(document.resolve(offset + 1), 1, true)?.from
   })
   return start
 }
@@ -375,9 +403,9 @@ export const extensions = [
   Footnote,
   StarterKit.configure({
     document: false,
-    blockquote: false, bulletList: false, orderedList: false, codeBlock: false,
-    heading: false, horizontalRule: false, link: false, listItem: false,
-    listKeymap: false, trailingNode: false,
+    blockquote: false, codeBlock: false,
+    bulletList: { keepMarks: true }, orderedList: { keepMarks: true },
+    heading: false, horizontalRule: false, link: false, trailingNode: false,
   }),
   Node.create({
     name: "reference",
@@ -425,6 +453,7 @@ export function readDraft(value: string | null): OrderedDraft {
   }
   const node = schema.nodeFromJSON(editorDocument({ order, clauses: parsed.clauses }))
   node.check()
+  if (!validListDepth(node)) throw Error("Contract lists are nested too deeply")
   node.descendants(child => {
     if (child.type.name === "reference" && !isTarget(child.attrs.target)) throw Error("Invalid target")
   })
@@ -441,8 +470,12 @@ export function references(content: JSONContent): Target[] {
   return [...values]
 }
 
+export function contractParagraphs(content: JSONContent): JSONContent[] {
+  return content.type === "paragraph" ? [content] : (content.content ?? []).flatMap(contractParagraphs)
+}
+
 export function excerpt(content: JSONContent, order: readonly ClauseId[]): string {
-  return (content.content ?? []).map(block => (block.content ?? []).map(node => {
+  return contractParagraphs(content).map(block => (block.content ?? []).map(node => {
     if (node.type === "reference" && isTarget(node.attrs?.target)) {
       return referenceText(node.attrs.target, order, node.attrs.wording)
     }
@@ -467,11 +500,15 @@ export type ClientInline =
   | { kind: "reference"; label: string; target?: ClauseId }
   | { kind: "footnote"; text: string }
 
+export type ClientList = { kind: "bulletList"; items: ClientBlock[][] } |
+  { kind: "orderedList"; start: number; type: ListNumberingType; items: ClientBlock[][] }
+export type ClientBlock = { kind: "paragraph"; content: ClientInline[] } | ClientList
+
 export type ClientDraft = {
   title: string
   supplier: string
   client: string
-  clauses: { id: ClauseId; heading: string; paragraphs: ClientInline[][] }[]
+  clauses: { id: ClauseId; heading: string; blocks: ClientBlock[] }[]
 }
 
 function exportText(text: string) {
@@ -508,6 +545,17 @@ function clientInline(node: JSONContent, order: readonly ClauseId[]): ClientInli
   throw Error("Unsupported contract content")
 }
 
+function clientBlock(node: JSONContent, order: readonly ClauseId[]): ClientBlock {
+  if (node.type === "paragraph") {
+    return { kind: "paragraph", content: (node.content ?? []).map(inline => clientInline(inline, order)) }
+  }
+  if (node.type !== "bulletList" && node.type !== "orderedList") throw Error("Unsupported contract block")
+  const items = (node.content ?? []).map(item => (item.content ?? []).map(block => clientBlock(block, order)))
+  return node.type === "bulletList"
+    ? { kind: node.type, items }
+    : { kind: node.type, items, ...listNumbering(node) }
+}
+
 export function clientDraftFromEditor(
   draft: OrderedDraft,
   agreement: Pick<ClientDraft, "title" | "supplier" | "client">,
@@ -523,10 +571,7 @@ export function clientDraftFromEditor(
       return {
         id,
         heading: exportText((index + 1) + ". " + targetTitle(id, draft.clauses)),
-        paragraphs: body.content.map(node => {
-          if (node.type !== "paragraph") throw Error("Unsupported contract block")
-          return (node.content ?? []).map(inline => clientInline(inline, draft.order))
-        }),
+        blocks: body.content.map(node => clientBlock(node, draft.order)),
       }
     }),
   }
