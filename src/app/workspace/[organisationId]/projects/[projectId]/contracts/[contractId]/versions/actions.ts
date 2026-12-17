@@ -7,6 +7,8 @@ import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
 import { validUuid } from "@/server/organisations"
 import { nameContractSnapshot, restoreContractSnapshot } from "@/server/contract-snapshots"
+import { recordSigningDeclaration, signingDate } from "@/server/snapshot-signing"
+import { noteText } from "@/lib/clause-notes"
 import { validSnapshotName } from "@/lib/snapshots"
 
 async function writeScope(organisationId: string, projectId: string, contractId: string) {
@@ -40,4 +42,20 @@ export async function restoreSnapshot(organisationId: string, projectId: string,
   if (restored?.status === "conflict") return "The draft changed before the restore. Reopen version history and review the current revision."
   if (restored?.status !== "saved") return "Could not restore this snapshot. Try again."
   redirect(identity.href)
+}
+
+export async function declareSnapshotSigned(organisationId: string, projectId: string, contractId: string,
+  snapshot: string, id: string, corrects: string | null, _previous: string | null, form: FormData) {
+  const identity = await writeScope(organisationId, projectId, contractId)
+  if (!identity) return "Could not verify this request."
+  const signedOn = signingDate(form.get("signedOn"))
+  const explanation = noteText(form.get("explanation"))
+  if (!signedOn || !explanation) return "Enter the signing date and an explanation."
+  const result = await recordSigningDeclaration(identity.pool, identity.scope, {
+    snapshot, id, corrects, signedOn, explanation,
+  }).catch(() => undefined)
+  if (result === "conflict") return "The signing declaration has changed. Reopen version history before trying again."
+  if (result === "unavailable") return "This snapshot is unavailable."
+  if (result !== "saved") return "Could not save the signing declaration. Try again."
+  redirect(`${identity.href}/versions#snapshot-${snapshot}`)
 }

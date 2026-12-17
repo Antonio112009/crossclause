@@ -47,6 +47,8 @@ Contract rows and their revisions reference the same project through composite k
 
 Named snapshots reference an immutable revision of the same contract. Readers with project access can open snapshots, and editors can name a saved revision or restore its content. A restoration appends a revision that records its source and author, using the same head check and request retry semantics as other saves.
 
+An external signing declaration references the named snapshot. A unique predecessor constraint serialises corrections against the declaration an editor saw. Declaration events are append-only and carry the signing date, explanation, author and recording time. The draft history stays independent.
+
 Internal clause notes keep their original revision, stable clause identifier, author and note reason. The database checks the selected clause against that revision and applies the project role on every access. The current head determines whether the note appears under current or removed clauses.
 
 Discussion actions append to the note with its full organisation, project and contract scope. A transaction lock orders actions per note. The request ID binds each result to the original payload and actor. A repeated state transition keeps its original outcome, and only replies and actual transitions appear in the discussion history.

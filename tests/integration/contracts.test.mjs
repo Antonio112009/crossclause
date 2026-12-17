@@ -6,6 +6,7 @@ import { Pool } from "pg"
 import { createContract, listContractRevisions, listContracts, readContract, saveContract } from "../../src/server/contracts.ts"
 import { createClauseNote, listContractNotes, recordClauseActivity } from "../../src/server/contract-notes.ts"
 import { listContractSnapshots, nameContractSnapshot, restoreContractSnapshot } from "../../src/server/contract-snapshots.ts"
+import { listSigningDeclarations, recordSigningDeclaration } from "../../src/server/snapshot-signing.ts"
 import { addClause, moveClause, removeClause } from "../../src/lib/contract.ts"
 
 test("DOC-001 DOC-003 project drafts open at their saved revision and reject conflicting writes", async t => {
@@ -99,6 +100,41 @@ test("DOC-001 DOC-003 project drafts open at their saved revision and reject con
     assert.equal(history[0].authorId, owner.actorId)
     assert.equal(history[1].revision, 32)
     assert.equal(history[1].authorId, owner.actorId)
+  })
+
+  await t.test("DOC-015 external signing stays on the named snapshot and stale corrections cannot overwrite it", async () => {
+    const [reviewed, original] = await listContractSnapshots(pool, owner)
+    const head = await readContract(pool, owner)
+    assert(head.revision > reviewed.revision)
+    const input = {
+      snapshot: original.id, id: randomUUID(), corrects: null, signedOn: "2026-03-16",
+      explanation: "The parties signed this version outside the workspace.",
+    }
+    assert.equal(await recordSigningDeclaration(pool, reader, input), "unavailable")
+    assert.equal(await recordSigningDeclaration(pool, otherOrganisation, input), "unavailable")
+    assert.equal(await recordSigningDeclaration(pool, owner, { ...input, snapshot: randomUUID() }), "unavailable")
+    assert.equal(await recordSigningDeclaration(pool, owner, { ...input, signedOn: "2026-02-29" }), "unavailable")
+    assert.deepEqual(await Promise.all([
+      recordSigningDeclaration(pool, owner, input),
+      recordSigningDeclaration(pool, owner, input),
+    ]), ["saved", "saved"])
+
+    const first = { ...input, id: randomUUID(), corrects: input.id, signedOn: "2026-03-17", explanation: "Corrected signing date." }
+    const second = { ...first, id: randomUUID(), signedOn: "2026-03-18" }
+    const results = await Promise.all([recordSigningDeclaration(pool, owner, first), recordSigningDeclaration(pool, owner, second)])
+    assert.deepEqual(results.toSorted(), ["conflict", "saved"])
+    const correction = [first, second][results.indexOf("saved")]
+    assert.equal(await recordSigningDeclaration(pool, owner, correction), "saved")
+    assert.equal(await recordSigningDeclaration(pool, owner, { ...input, explanation: "A stale replacement." }), "conflict")
+
+    const recorded = await listSigningDeclarations(pool, reader)
+    const [latest, previous] = recorded.get(original.id)
+    assert.deepEqual([latest.signedOn, previous.signedOn], [correction.signedOn, input.signedOn])
+    assert.deepEqual([latest.explanation, previous.explanation], [correction.explanation, input.explanation])
+    assert(latest.author && previous.author && latest.declaredAt instanceof Date && previous.declaredAt instanceof Date)
+    assert.equal(recorded.has(reviewed.id), false)
+    assert.equal((await listSigningDeclarations(pool, otherOrganisation)).size, 0)
+    assert.deepEqual(await readContract(pool, owner), head)
   })
 
   await t.test("DOC-013 internal notes retain the author and original clause after moves and deletion", async () => {
