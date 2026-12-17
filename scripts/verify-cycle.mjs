@@ -38,8 +38,8 @@ function evaluate(row) {
   }
   if (!counts.pass || counts.skipped) return {...details,state:'incomplete'}
   const digest = join(dir,'spec.sha256')
-  const current = existsSync(digest) && read(digest) === row.digest
-  return {...details,state:current ? 'passed' : 'stale'}
+  if (!existsSync(digest)) return {...details,state:row.status === 'verified' ? 'stale' : 'partial'}
+  return {...details,state:read(digest) === row.digest ? 'passed' : 'stale'}
 }
 
 function publish(file, content) {
@@ -80,7 +80,8 @@ function run() {
   const summary = Object.fromEntries(['M0','M1','M2','all'].map(stage=>{
     const group = active.filter(r=>stage==='all' || r.stage===stage)
     return [stage,{active:group.length,confirmed:group.filter(r=>r.confirmed).length,
-      untested:group.filter(r=>r.state==='untested').length,failed:group.filter(r=>r.state==='failed').length}]
+      partial:group.filter(r=>r.state==='partial').length,untested:group.filter(r=>r.state==='untested').length,
+      failed:group.filter(r=>r.state==='failed').length}]
   }))
   const report = {runId,started,finished:new Date().toISOString(),previous:previous?.runId ?? null,
     gate,summary,blocked:blocked.map(r=>r.id),rows}
@@ -89,8 +90,8 @@ function run() {
     '# Crossclause verification', '', 'Run '+runId, '',
     (gate ? 'Gate '+gate : 'Development cycle')+' · '+blocked.length+' blocking items · '+summary.all.confirmed+' of '+active.length+' confirmed',
     '', 'A clean development cycle may still have untested requirements. See the [verification guide](../docs/verification.md).','',
-    '| Stage | Active | Confirmed | Untested | Failed |','| --- | ---: | ---: | ---: | ---: |',
-    ...Object.entries(summary).map(([m,s])=>'| '+[m,s.active,s.confirmed,s.untested,s.failed].join(' | ')+' |'),
+    '| Stage | Active | Confirmed | Partial evidence | Untested | Failed |','| --- | ---: | ---: | ---: | ---: | ---: |',
+    ...Object.entries(summary).map(([m,s])=>'| '+[m,s.active,s.confirmed,s.partial,s.untested,s.failed].join(' | ')+' |'),
     '', '## Requirements', '', '| ID | Action | Stage | Declared | Observed | Confirmed | Changes |',
     '| --- | --- | --- | --- | --- | --- | --- |',
     ...rows.map(r=>'| ['+r.id+'](../'+r.path+'#'+r.id.toLowerCase()+') | '+[

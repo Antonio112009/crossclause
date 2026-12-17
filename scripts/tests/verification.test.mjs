@@ -34,7 +34,9 @@ test('approval, milestone gate, regression, recovery and changed acceptance',t=>
   const initial=run(1,'--gate','M0')
   assert.equal(initial.state,'untested')
   suite("test('ABC-001 works',()=>{})")
-  assert.equal(run().state,'stale')
+  const partial=run()
+  assert.equal(partial.state,'partial')
+  assert.equal(partial.confirmed,false)
   put('tests/requirements/ABC-001/spec.sha256',initial.digest)
   assert.equal(run().confirmed,false)
   spec('verified')
@@ -46,6 +48,20 @@ test('approval, milestone gate, regression, recovery and changed acceptance',t=>
   spec('verified','Different')
   assert.equal(run(1).state,'stale')
   assert.equal(readdirSync(join(cwd,'.verification/history')).length,7)
+})
+
+test('partial evidence is visible and cannot satisfy a gate or support a verified claim',t=>{
+  const {cwd,put,spec,suite,run}=fixture(t)
+  const markers='<!-- progress:start -->\n<!-- progress:end -->'
+  put('README.md',markers)
+  put('ROADMAP.md',markers)
+  put('docs/roadmap.md','| A · Example | None | ABC-001 | Proof |')
+  suite("test('ABC-001 exercises working behaviour',()=>{})")
+  assert.equal(run(1,'--gate','M0').state,'partial')
+  assert.match(readFileSync(join(cwd,'ROADMAP.md'),'utf8'),/\| M0 \| 0 \/ 1 \| 1 \| 0 \|/)
+  assert.match(readFileSync(join(cwd,'.verification/latest.md'),'utf8'),/\| M0 \| 1 \| 0 \| 1 \| 0 \| 0 \|/)
+  spec('verified')
+  assert.equal(run(1).state,'stale')
 })
 
 test('empty, skipped, todo and mislabelled tests cannot pass',t=>{
