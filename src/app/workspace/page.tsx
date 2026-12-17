@@ -7,6 +7,7 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { NameForm } from "@/components/name-form"
 import { workspaceIdentity } from "@/app/_identity"
 import { listOrganisations, organisationNameLimit } from "@/server/organisations"
+import { countOpenClauseFlags } from "@/server/open-clause-flags"
 import { openOrganisationDraftingQuestions } from "@/server/open-drafting-questions"
 import { recentOrganisationActivity } from "@/server/organisation-activity"
 import { pendingOrganisationSnapshotReviews } from "@/server/pending-snapshot-reviews"
@@ -22,15 +23,16 @@ export default async function WorkspacePage() {
   const organisations = await listOrganisations(pool, actorId).catch(() => null)
   if (!organisations) return <IdentityUnavailable />
   const cards = await Promise.all(organisations.map(async organisation => {
-    if (organisation.role !== "owner" || organisation.isolated) return { ...organisation, activity: null, questions: null, reviews: null }
+    if (organisation.role !== "owner" || organisation.isolated) return { ...organisation, activity: null, questions: null, flags: null, reviews: null }
     const scope = { actorId, organisationId: organisation.id }
-    const [activity, questions, reviews] = await Promise.all([
+    const [activity, questions, flags, reviews] = await Promise.all([
       recentOrganisationActivity(pool, scope, "home").catch(() => undefined),
       openOrganisationDraftingQuestions(pool, scope, "home").catch(() => undefined),
+      countOpenClauseFlags(pool, scope).catch(() => undefined),
       pendingOrganisationSnapshotReviews(pool, scope, "home").catch(() => undefined),
     ])
     const questionCount = questions == null ? questions : questions.reduce((total, draft) => total + draft.questions.length, 0)
-    return { ...organisation, activity, questions: questionCount, reviews: reviews == null ? reviews : reviews.length }
+    return { ...organisation, activity, questions: questionCount, flags, reviews: reviews == null ? reviews : reviews.length }
   }))
   return <IdentityShell wide actions={<><span className="identity-account">{identity.actor.name}</span><SignOutButton /></>}>
     <header className="workspace-intro"><h1>Organisations</h1></header>
@@ -58,6 +60,11 @@ export default async function WorkspacePage() {
           {organisation.questions} open drafting {organisation.questions === 1 ? "question" : "questions"}
         </Link>}
         {organisation.questions === undefined && <p className="home-workload-link" role="status">Open drafting questions are unavailable.</p>}
+        {typeof organisation.flags === "number" && <Link className="home-workload-link stored-project-link"
+          href={`/workspace/${organisation.id}/questions#open-clause-flags`} prefetch={false}>
+          {organisation.flags} open clause {organisation.flags === 1 ? "flag" : "flags"}
+        </Link>}
+        {organisation.flags === undefined && <p className="home-workload-link" role="status">Open clause flags are unavailable.</p>}
         {organisation.activity !== null && <RecentActivity organisationId={organisation.id} activity={organisation.activity ?? null} compact />}
       </li>)}
     </ul> : <section className="identity-card organisation-empty">
