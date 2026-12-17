@@ -28,3 +28,7 @@ The initial closed sign-in uses Better Auth 1.7.30. The current registry release
 ## Draft reconciliation
 
 The browser uses `diff` 9.0.0 to compare sequences from two revisions against their shared base. The package was the latest stable npm release on 17 December 2026. It supplies TypeScript declarations and declares no peers. The project exercises it on Node.js 26.15.0 and in Chromium. The [upstream release notes](https://github.com/kpdecker/jsdiff/blob/v9.0.0/release-notes.md#900) describe its modern browser support. The exact [BSD 3-Clause licence](https://github.com/kpdecker/jsdiff/blob/v9.0.0/LICENSE) is included in the [third-party notices](../THIRD_PARTY_NOTICES.md).
+
+## Browser verification
+
+The browser fixture pins `playwright` 1.66.0, the latest stable npm release checked on 17 December 2026, and the matching `playwright-core` 1.66.0. Both declare Apache-2.0 and support Node.js 20 or newer. Playwright has no peer dependencies and manages a compatible Chromium build. The packages and browser are installed only in development and verification environments. See the [Playwright 1.66 release notes](https://playwright.dev/docs/release-notes#version-166), [browser installation guide](https://playwright.dev/docs/browsers) and [upstream licence](https://github.com/microsoft/playwright/blob/v1.66.0/LICENSE).
