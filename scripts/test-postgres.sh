@@ -4,12 +4,25 @@ set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 mode=${1:-}
-if [[ "$#" -gt 1 || ( "$#" -eq 1 && "$mode" != "--with-adapter" && "$mode" != "--with-http" ) ]]; then
-  echo "Usage: bash scripts/test-postgres.sh [--with-adapter | --with-http]" >&2
+if [[ "$#" -gt 1 || ( "$#" -eq 1 && "$mode" != "--with-adapter" && "$mode" != "--with-http" && "$mode" != "--benchmark" ) ]]; then
+  echo "Usage: bash scripts/test-postgres.sh [--with-adapter | --with-http | --benchmark]" >&2
   exit 2
 fi
+benchmark_limits=()
+if [[ "$mode" == "--benchmark" ]]; then
+  benchmark_seconds=${CROSSCLAUSE_BENCHMARK_SECONDS:-900}
+  benchmark_warmup=${CROSSCLAUSE_BENCHMARK_WARMUP:-30}
+  benchmark_contracts=${CROSSCLAUSE_BENCHMARK_CONTRACTS:-1000}
+  if ! [[ "$benchmark_seconds" =~ ^[1-9][0-9]{0,2}$ && "$benchmark_seconds" -le 900 &&
+    "$benchmark_warmup" =~ ^[1-9][0-9]?$ && "$benchmark_warmup" -le 60 &&
+    "$benchmark_contracts" =~ ^[1-9][0-9]{1,3}$ && "$benchmark_contracts" -le 1000 ]]; then
+    echo "Choose 1–900 measurement seconds, 1–60 warm-up seconds and 10–1,000 contracts." >&2
+    exit 2
+  fi
+  benchmark_limits=(--cpuset-cpus 0-3 --memory 7500000000 --memory-swap 7500000000)
+fi
 image=docker.io/library/postgres:19.0-trixie@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553
-container=$(docker run --detach --rm --network none \
+container=$(docker run --detach --rm --network none ${benchmark_limits[@]+"${benchmark_limits[@]}"} \
   --env POSTGRES_DB=crossclause --env POSTGRES_PASSWORD=crossclause-synthetic-tests \
   --mount "type=bind,source=$root/db,target=/crossclause-db,readonly" "$image")
 trap 'docker stop --time 5 "$container" >/dev/null' EXIT
@@ -42,11 +55,24 @@ wait "$first_migrator"
 wait "$second_migrator"
 run_sql crossclause_migrator -f /crossclause-db/migrate.sql
 test "$(run_sql crossclause_migrator -Atc 'SELECT version FROM crossclause.schema_migration ORDER BY version')" = $'1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n32\n33\n34\n35\n36\n37\n38\n39'
+node_image=docker.io/library/node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
+if [[ "$mode" == "--benchmark" ]]; then
+  run_sql postgres -v contracts="$benchmark_contracts" -f /crossclause-db/test/benchmark-workspace.sql
+  docker run --rm --network "container:$container" --cpuset-cpus 0-3 --memory 500000000 --memory-swap 500000000 \
+    --env PGHOST=127.0.0.1 --env PGDATABASE=crossclause --env PGUSER=crossclause_app \
+    --env PGPASSWORD=crossclause-adapter-fixture --env CROSSCLAUSE_BENCHMARK_SECONDS="$benchmark_seconds" \
+    --env CROSSCLAUSE_BENCHMARK_WARMUP="$benchmark_warmup" --env CROSSCLAUSE_BENCHMARK_CONTRACTS="$benchmark_contracts" \
+    --mount "type=bind,source=$root/node_modules,target=/workspace/node_modules,readonly" \
+    --mount "type=bind,source=$root/package.json,target=/workspace/package.json,readonly" \
+    --mount "type=bind,source=$root/src,target=/workspace/src,readonly" \
+    --mount "type=bind,source=$root/tests/performance,target=/workspace/tests/performance,readonly" \
+    --workdir /workspace "$node_image" node tests/performance/workspace.mjs
+  exit
+fi
 run_sql postgres -f /crossclause-db/test/seed.sql
 run_sql crossclause_app -f /crossclause-db/test/access.sql
 if [[ -n "$mode" ]]; then
   run_sql postgres -f /crossclause-db/test/projects.sql
-  node_image=docker.io/library/node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
   adapter_args=(--env PGHOST=127.0.0.1 --env PGDATABASE=crossclause --env PGUSER=crossclause_app
     --env PGPASSWORD=crossclause-adapter-fixture)
   if [[ "$mode" == "--with-http" ]]; then
