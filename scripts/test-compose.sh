@@ -13,7 +13,7 @@ compose=(docker compose --env-file "$fixture" --project-name "$project" --file c
 clean_up() {
   local status=$?
   if (( status != 0 )); then
-    "${compose[@]}" logs --no-color db migrate web >&2 || true
+    "${compose[@]}" logs --no-color db migrate web integrity-worker >&2 || true
   fi
   "${compose[@]}" down --volumes --remove-orphans
   rm -f "$fixture"
@@ -53,6 +53,14 @@ test -z "$(docker inspect --format '{{range .HostConfig.PortBindings}}{{println 
   test "$(id -u)" -ne 0
   test -r /run/secrets/CROSSCLAUSE_AUTH_SECRET
   test ! -e /run/secrets/CROSSCLAUSE_DB_ADMIN_PASSWORD
+  test ! -e /run/secrets/CROSSCLAUSE_MIGRATOR_PASSWORD
+'
+
+"${compose[@]}" exec -T integrity-worker sh -ec '
+  test "$(id -u)" -ne 0
+  test -r /run/secrets/CROSSCLAUSE_APP_PASSWORD
+  test ! -e /run/secrets/CROSSCLAUSE_AUTH_PASSWORD
+  test ! -e /run/secrets/CROSSCLAUSE_AUTH_SECRET
   test ! -e /run/secrets/CROSSCLAUSE_MIGRATOR_PASSWORD
 '
 

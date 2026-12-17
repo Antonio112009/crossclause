@@ -13,6 +13,8 @@ Analyse a [snapshot](drafting.md#doc-004) with explicitly selected schedules. Se
 
 Editors choose snapshot, schedules and checks. Show queue, progress, cancellation and retry of failed parts. Record rule, parameter and executor versions. Distinguish completed, inapplicable with reason, missing data, failed and cancelled checks.
 
+Queue a structural check of a named snapshot with selected clause and starter checks. Record the requester, immutable revision, rule version, selected checks and run status. A self-hosted worker claims runs from PostgreSQL, checks project access again before reading the draft and discards results if a cancellation or a newer lease wins. Recover an interrupted run within a bounded number of attempts. Show the run and its covered checks in the authorised workspace.
+
 From the working editor, an editor can run the structural check on the last confirmed revision without naming a snapshot. Show its revision, rule version, coverage and exact links to affected clauses. A newer save leaves the displayed results intact and prompts the editor to run again. Label pending edits and preserve the result while the editor inspects a reference.
 
 **Acceptance.** Edits during analysis leave inputs fixed. Show partial failure alongside successes. Retries do not duplicate findings.

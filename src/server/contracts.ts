@@ -56,7 +56,7 @@ export function listContracts(pool: Pool, scope: ProjectScope): Promise<Contract
   })
 }
 
-export function readContract(pool: Pool, scope: ContractScope, revision?: number) {
+export function readContract(pool: Pool, scope: ContractScope, revision?: number, { requireEdit = false } = {}) {
   return withOrganisationRead(pool, scope, async client => {
     const result = await client.query<ContractRow>(`
       SELECT c.contract_id AS id, c.title, r.revision, r.draft, r.created_at AS "savedAt",
@@ -68,7 +68,8 @@ export function readContract(pool: Pool, scope: ContractScope, revision?: number
         ON (c.organisation_id, c.project_id, c.contract_id) = (r.organisation_id, r.project_id, r.contract_id)
         AND r.revision = COALESCE($4::integer, c.head_revision)
       WHERE c.organisation_id = $1 AND c.project_id = $2 AND c.contract_id = $3
-    `, [scope.organisationId, scope.projectId, scope.contractId, revision ?? null])
+        AND (NOT $5::boolean OR crossclause.can_edit_project(c.organisation_id, c.project_id))
+    `, [scope.organisationId, scope.projectId, scope.contractId, revision ?? null, requireEdit])
     const row = result.rows[0]
     if (!row) return null
     const { lawCode, lawCustomName, ...contract } = row

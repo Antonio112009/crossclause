@@ -58,15 +58,20 @@ SET LOCAL ROLE crossclause_app;
 SELECT set_config('crossclause.actor_id', :'original_actor', true) AS actor_context,
   set_config('crossclause.organisation_id', :'original_organisation', true) AS organisation_context \gset
 SELECT 'owner-visible=' || count(*) FROM crossclause.contract_revision;
+SELECT 'owner-completed-checks=' || count(*) FROM crossclause.integrity_run
+  WHERE status = 'completed' AND revision = 2 AND result->>'checkedClauses' = '1';
 SELECT set_config('crossclause.actor_id', '10000000-0000-4000-8000-000000000099', true) AS actor_context \gset
 SELECT 'outsider-visible=' || count(*) FROM crossclause.contract_revision;
+SELECT 'outsider-visible-checks=' || count(*) FROM crossclause.integrity_run;
 ROLLBACK;
 SQL
 inspect=(psql -X -Atq -v ON_ERROR_STOP=1 -d crossclause -U postgres)
 source_state=$("${compose[@]}" exec -T db "${inspect[@]}" < "$work/inspect.sql")
 restored_state=$(docker exec -i "$restored" "${inspect[@]}" < "$work/inspect.sql")
 test "$source_state" = "$restored_state"
-test "$(printf '%s\n' "$restored_state" | wc -l | tr -d '[:space:]')" = 4
+test "$(printf '%s\n' "$restored_state" | wc -l | tr -d '[:space:]')" = 6
 printf '%s\n' "$restored_state" | grep -Fxq 'owner-visible=2'
 printf '%s\n' "$restored_state" | grep -Fxq 'outsider-visible=0'
-echo "OPS-004 the isolated restore retained the draft revisions, ownership and access boundaries."
+printf '%s\n' "$restored_state" | grep -Fxq 'owner-completed-checks=1'
+printf '%s\n' "$restored_state" | grep -Fxq 'outsider-visible-checks=0'
+echo "OPS-004 the isolated restore retained draft revisions, check results, ownership and access boundaries."
