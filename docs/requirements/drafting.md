@@ -21,13 +21,15 @@ Add, move, nest, split and merge sections and clauses. Support definitions, list
 **Acceptance.** Inserting before clause 4 moves its reference to 5 with the same ID. Deletion flags the broken reference. Undo restores it. Cross a clause boundary using the keyboard, edit a paragraph and undo without changing clause identifiers.
 
 <a id="doc-003"></a>
-### DOC-003 · M0 · draft · Save without losing work
+### DOC-003 · M0 · verified · Save without losing work
 
 Show autosave state and last confirmed save time. Check the base revision on write. On disconnection retain unsynchronised text in the open tab, warn before leaving and allow retry and manual comparison.
 
 Store each accepted save as an attributed revision and advance the document head atomically. Serialise competing saves for the same document. If an authorised editor submits a stale base, report the current head while retaining their edits. A repeated save request with the same base and content returns the original revision.
 
 **Acceptance.** During [live co-editing](collaboration.md#col-003), merge independent changes. For incompatible edits show both versions and prevent silent overwrites. Retrying with the same key creates no duplicate.
+
+**Evidence.** [Lost acknowledgement and autosave retry in Chromium](../../tests/requirements/DOC-003/autosave.test.mjs) and [co-editing recovery](../../tests/requirements/COL-003/co-edit.test.mjs).
 
 <a id="doc-004"></a>
 ### DOC-004 · M0 · draft · Compare and restore snapshots

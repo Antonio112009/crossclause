@@ -29,7 +29,7 @@ Show an editor's name at their caret and mark their selection in the shared revi
 **Evidence.** [Presence lease and Chromium acceptance tests](../../tests/requirements/COL-002/presence.test.mjs).
 
 <a id="col-003"></a>
-### COL-003 · M0 · draft · Co-edit a shared draft
+### COL-003 · M0 · verified · Co-edit a shared draft
 
 Stream authorised changes to everyone viewing the same draft without manual refresh. Merge independent edits, including edits in different spans of one clause. Preserve structural IDs, references and anchored discussions. Flag incompatible replacements and deletion-versus-edit conflicts for explicit resolution. Display local pending, synchronising, saved and conflict states under [autosave](drafting.md#doc-003).
 
@@ -38,6 +38,8 @@ When a save encounters a newer revision, reconcile changes against their shared 
 The working draft receives newly saved content over a same-origin connection. Show updates to readers and editors whose local draft is up to date. Keep unsaved edits open and reconcile them against the newer revision on save. Reconnect after an interrupted connection and pick up the latest authorised draft. Keep historical views fixed. Recheck the session and project grant during the connection and remove the working view if access ends.
 
 **Acceptance.** Edit different sentences at once and verify both clients converge after reconnecting. Concurrent replacement of the same price exposes both values without concatenating or silently choosing one. Readers receive changes but cannot write. Disconnecting or retrying never duplicates a confirmed edit.
+
+**Evidence.** [Reconciliation and Chromium co-editing acceptance tests](../../tests/requirements/COL-003/co-edit.test.mjs).
 
 <a id="col-004"></a>
 ### COL-004 · M0 · draft · Discuss clauses in threads

@@ -80,11 +80,11 @@ The [editor evaluation](docs/editor.md) sets out the candidates, test fixtures a
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**4 of 135 requirements verified.**
+**6 of 135 requirements verified.**
 
 | Milestone | Confirmed | Remaining |
 | --- | ---: | ---: |
-| M0 | 4 / 60 | 56 |
+| M0 | 6 / 60 | 54 |
 | M1 | 0 / 71 | 71 |
 | M2 | 0 / 4 | 4 |
 
@@ -121,11 +121,11 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · C · Document core — 0/14</summary>
+<summary>M0 · C · Document core — 1/14</summary>
 
 - [ ] [DOC-001](docs/requirements/drafting.md#doc-001) Start a draft · `draft` · `untested`
 - [ ] [DOC-002](docs/requirements/drafting.md#doc-002) Edit structure · `draft` · `untested`
-- [ ] [DOC-003](docs/requirements/drafting.md#doc-003) Save without losing work · `draft` · `untested`
+- [x] [DOC-003](docs/requirements/drafting.md#doc-003) Save without losing work · `verified` · `passed`
 - [ ] [DOC-004](docs/requirements/drafting.md#doc-004) Compare and restore snapshots · `draft` · `untested`
 - [ ] [DOC-010](docs/requirements/drafting.md#doc-010) Explain terms and abbreviations · `draft` · `untested`
 - [ ] [DOC-011](docs/requirements/drafting.md#doc-011) Duplicate a contract · `draft` · `untested`
@@ -141,11 +141,11 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · D · Collaboration — 2/6</summary>
+<summary>M0 · D · Collaboration — 3/6</summary>
 
 - [x] [COL-001](docs/requirements/collaboration.md#col-001) Share an internal document link · `verified` · `passed`
 - [x] [COL-002](docs/requirements/collaboration.md#col-002) See who is working in the document · `verified` · `passed`
-- [ ] [COL-003](docs/requirements/collaboration.md#col-003) Co-edit a shared draft · `draft` · `untested`
+- [x] [COL-003](docs/requirements/collaboration.md#col-003) Co-edit a shared draft · `verified` · `passed`
 - [ ] [COL-004](docs/requirements/collaboration.md#col-004) Discuss clauses in threads · `draft` · `untested`
 - [ ] [COL-005](docs/requirements/collaboration.md#col-005) Use the in-app Notification Centre · `draft` · `untested`
 - [ ] [DOC-013](docs/requirements/drafting.md#doc-013) Flag text for colleagues · `draft` · `untested`
