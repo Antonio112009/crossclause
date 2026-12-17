@@ -395,6 +395,8 @@ button:not([disabled]) { cursor: pointer; }
 .organisation-create { margin-bottom: 16px; }
 .organisation-link { display: grid; grid-template-columns: 42px minmax(0, 1fr) max-content; align-items: center; gap: 12px; padding: 14px; text-decoration: none; border: 1px solid var(--border); border-radius: 10px; background: white; }
 .organisation-link:hover { border-color: var(--primary); }
+.creation-method-unavailable:hover { border-color: var(--border); }
+.creation-method-unavailable > span:last-child { color: var(--soft); font-size: 12px; }
 .organisation-link > svg { color: var(--primary); }
 .organisation-title { display: grid; gap: 2px; overflow-wrap: anywhere; }
 .role-label { text-transform: capitalize; }

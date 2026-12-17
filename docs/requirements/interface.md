@@ -60,6 +60,8 @@ The right panel hosts contextual tools such as findings, [linked clauses](connec
 
 New contract opens a chooser with the [five creation methods](drafting.md#doc-001), one short example each and recently used authorised templates. Show the destination organisation and project before creating anything. Make unavailable methods clear during staged rollout. Do not select a different method silently.
 
+Open the project’s New contract chooser with examples for a blank draft, starter template, copy, import and guided interview. Link each available method to its existing drafting flow. Copy lists contracts with named snapshots in the selected project. Show up to three starter versions the signed-in editor chose most recently in that project, provided those versions remain available to start a draft. Show import and interview availability explicitly. Leave the project unchanged when the editor cancels before creating a draft.
+
 **Acceptance.** In a full installation all five routes work from the same chooser. A new user sees helpful examples without recent templates. A withdrawn template disappears. Cancelling leaves no empty contract.
 
 <a id="ux-009"></a>
