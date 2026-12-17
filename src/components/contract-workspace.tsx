@@ -16,6 +16,7 @@ import { ClauseLinkDialog } from "@/components/clause-link-dialog"
 import { DraftConflict } from "@/components/draft-conflict"
 import { DraftColleagues } from "@/components/draft-colleagues"
 import { DraftingQuestions } from "@/components/drafting-questions"
+import { FootnoteDialog } from "@/components/footnote-dialog"
 import { DraftCursorOverlays, showDraftCursors } from "@/components/draft-cursors"
 import { IdentityShell } from "@/components/identity-shell"
 import { InspectorPassage } from "@/components/inspector-passage"
@@ -24,6 +25,7 @@ import { useDraftEvents } from "@/components/use-draft-events"
 import { reconcileDraft } from "@/lib/draft-merge"
 import { contractLink } from "@/lib/contract-links"
 import { clauseImpact } from "@/lib/clause-impact"
+import { documentFootnotes } from "@/lib/document-footnotes"
 import type { StoredDraft } from "@/lib/draft-save"
 import {
   addClauseInEditor, clauseAt, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
@@ -39,6 +41,12 @@ const editorExtensions = [...extensions, DraftCursorOverlays]
 function referenceButton(event: SyntheticEvent) {
   return event.target instanceof Element
     ? event.target.closest<HTMLButtonElement>("button[data-reference]")
+    : null
+}
+
+function footnoteButton(event: SyntheticEvent) {
+  return event.target instanceof Element
+    ? event.target.closest<HTMLButtonElement>(".document-footnote button")
     : null
 }
 
@@ -68,7 +76,10 @@ function Toolbar({ editor, draft }: { editor: Editor | null; draft: OrderedDraft
       aria-pressed={state?.bold ?? false} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold /></Button>
     <Button size="icon-sm" variant="ghost" aria-label="Italic" title="Italic" disabled={!editor}
       aria-pressed={state?.italic ?? false} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic /></Button>
-    {editor && <ClauseLinkDialog editor={editor} draft={draft} />}
+    {editor && <>
+      <ClauseLinkDialog editor={editor} draft={draft} />
+      <FootnoteDialog editor={editor} />
+    </>}
   </div>
 }
 
@@ -106,6 +117,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [saveState, setSaveState] = useState<SaveState>(recovered ? "recover" : "ready")
   const [active, setActive] = useState<ClauseId>(stored?.linkedClause ?? initial.order[0])
   const [trail, setTrail] = useState<Target[]>([])
+  const [footnote, setFootnote] = useState<{ number: number; text: string } | null>(null)
   const [exportState, setExportState] = useState<ExportState>("idle")
   const [hint, setHint] = useState<Hint | null>(null)
   const [inspectorVisible, setInspectorVisible] = useState(true)
@@ -234,11 +246,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   }, [editor, stored?.linkedClause])
 
   useEffect(() => {
-    if (trail.length) {
+    if (trail.length || footnote) {
       heading.current?.focus({ preventScroll: true })
       if (inspector.current) inspector.current.scrollTop = pendingScroll.current
     }
-  }, [trail])
+  }, [trail, footnote])
 
   function save(next: OrderedDraft) {
     try {
@@ -277,6 +289,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
   function openTarget(target: Target, origin?: HTMLElement, fromDocument = false) {
     setHint(null)
+    setFootnote(null)
     setInspectorVisible(true)
     setMobileInspector(true)
     setOutlineVisible(false)
@@ -303,9 +316,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
   function closeInspector() {
     setTrail([])
+    setFootnote(null)
     setMobileInspector(false)
     const desktop = window.matchMedia("(min-width: 1050px)").matches
-    if (desktop && !trail.length) setInspectorVisible(false)
+    if (desktop && !trail.length && !footnote) setInspectorVisible(false)
     const origin = source.current
     source.current = null
     if (!origin) return
@@ -323,6 +337,24 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         document.querySelector<HTMLButtonElement>('[aria-label="Toggle inspector"]')?.focus({ preventScroll: true })
       }
     })
+  }
+
+  function openFootnote(origin: HTMLButtonElement) {
+    const marker = origin.closest<HTMLElement>("[data-footnote]")
+    const number = Number(marker?.dataset.footnote)
+    const text = marker?.dataset.footnoteText
+    if (!Number.isInteger(number) || number < 1 || !text) return
+    if (source.current) delete source.current.dataset.inspecting
+    source.current = origin
+    origin.dataset.inspecting = "true"
+    inspectorScroll.current = []
+    pendingScroll.current = 0
+    setHint(null)
+    setTrail([])
+    setFootnote({ number, text })
+    setInspectorVisible(true)
+    setMobileInspector(true)
+    setOutlineVisible(false)
   }
 
   function back() {
@@ -345,6 +377,12 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   }
 
   function openFromDocument(event: MouseEvent) {
+    const note = footnoteButton(event)
+    if (note) {
+      event.preventDefault()
+      openFootnote(note)
+      return
+    }
     const button = referenceButton(event)
     const target = button?.dataset.reference
     if (button && isTarget(target)) {
@@ -368,6 +406,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     if (source.current) delete source.current.dataset.inspecting
     source.current = null
     setTrail([])
+    setFootnote(null)
     setHint(null)
     setOutlineVisible(false)
     setMobileInspector(false)
@@ -382,6 +421,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     if (source.current) delete source.current.dataset.inspecting
     source.current = null
     setTrail([])
+    setFootnote(null)
     setHint(null)
     setOutlineVisible(false)
     setMobileInspector(false)
@@ -418,6 +458,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const context = viewed ? targetClause(viewed) : active
   const contextBody = draft.clauses[context]
   const affected = useMemo(() => clauseImpact(draft, context), [draft, context])
+  const footnotes = useMemo(() => documentFootnotes(draft), [draft])
   const related = contextBody ? references(contextBody).filter(target => target !== viewed) : []
   const contextTitle = targetTitle(context, draft.clauses)
   const notesHref = stored?.notesHref ? contractLink(stored.notesHref, {
@@ -450,7 +491,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     onKeyDown={event => {
       if (event.key !== "Escape") return
       if (editable && addingClause) cancelClause()
-      else if (viewed || mobileInspector) closeInspector()
+      else if (viewed || footnote || mobileInspector) closeInspector()
       else if (outlineVisible) setOutlineVisible(false)
       setHint(null)
     }}>
@@ -570,11 +611,19 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </div>
         <div className="canvas" ref={canvas} onScroll={() => setHint(null)} data-testid="canvas">
           <article className="paper"
-            onMouseDown={event => { if (referenceButton(event)) event.preventDefault() }}
+            onMouseDown={event => { if (referenceButton(event) || footnoteButton(event)) event.preventDefault() }}
             onKeyDownCapture={event => {
+              if (event.key !== "Enter" && event.key !== " ") return
+              const note = footnoteButton(event)
+              if (note) {
+                event.preventDefault()
+                event.stopPropagation()
+                openFootnote(note)
+                return
+              }
               const button = referenceButton(event)
               const target = button?.dataset.reference
-              if (button && isTarget(target) && (event.key === "Enter" || event.key === " ")) {
+              if (button && isTarget(target)) {
                 event.preventDefault()
                 event.stopPropagation()
                 openTarget(target, button, true)
@@ -602,6 +651,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               Editing access has changed. Copy your unsaved text before leaving.
             </p>}
             <EditorContent editor={editor} className="editor-document" />
+            {footnotes.length > 0 && <section className="print-footnotes" aria-labelledby="print-footnotes-title">
+              <h3 id="print-footnotes-title">Footnotes</h3>
+              <ol>{footnotes.map((text, index) => <li key={index}>{text}</li>)}</ol>
+            </section>}
           </article>
         </div>
       </main>
@@ -614,9 +667,13 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </div>
         <div className="inspector-body">
           {canWrite && stored?.draftingGuidance && <DraftingQuestions guidance={stored.draftingGuidance} draft={draft}
-            active={active} hidden={Boolean(viewed)} goToClause={selectClause} contractHref={stored.contractHref}
+            active={active} hidden={Boolean(viewed || footnote)} goToClause={selectClause} contractHref={stored.contractHref}
             revision={remote.confirmed.revision} />}
-          {viewed ? <>
+          {footnote ? <>
+            <h3 ref={heading} tabIndex={-1}>Footnote {footnote.number}</h3>
+            <p className="passage footnote-passage">{footnotes[footnote.number - 1] === footnote.text
+              ? footnote.text : "This footnote changed. Open its marker again."}</p>
+          </> : viewed ? <>
             {trail.length > 1 && <Button className="-ml-2 mb-4" variant="ghost" size="sm" onClick={back}><ArrowLeft />Back</Button>}
             <p className="eyebrow">{targetLabel(viewed, draft.order)}</p>
             <h3 ref={heading} tabIndex={-1}>{targetTitle(viewed, draft.clauses)}</h3>
@@ -637,7 +694,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               </button>)}
             </div>
           </>}
-          {contextBody && <ClauseImpact affected={affected} draft={draft} inspect={openTarget} />}
+          {!footnote && contextBody && <ClauseImpact affected={affected} draft={draft} inspect={openTarget} />}
         </div>
       </aside>
     </div>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
-  AlignmentType, Bookmark, Document, Footer, HeadingLevel, InternalHyperlink, PageNumber, Packer, Paragraph, TextRun,
+  AlignmentType, Bookmark, Document, Footer, FootnoteReferenceRun, HeadingLevel, InternalHyperlink, PageNumber, Packer, Paragraph, TextRun,
   type ParagraphChild,
 } from "docx"
 import type { ClauseId, ClientDraft, ClientInline } from "./contract"
@@ -10,10 +10,16 @@ function bookmarkName(id: ClauseId) {
   return "cc_" + (id.startsWith("clause-") ? id.slice(7).replaceAll("-", "") : id)
 }
 
-function writeInline(inline: ClientInline): ParagraphChild {
+function writeInline(inline: ClientInline, footnotes: Paragraph[][]): ParagraphChild {
   switch (inline.kind) {
     case "break":
       return new TextRun({ break: 1 })
+    case "footnote": {
+      const entries = inline.text.split(/\r?\n/).map(line => new Paragraph({
+        children: [new TextRun({ text: line, size: 19 })],
+      }))
+      return new FootnoteReferenceRun(footnotes.push(entries))
+    }
     case "reference":
       return inline.target
         ? new InternalHyperlink({
@@ -43,6 +49,7 @@ export function writeDraftDocx(draft: ClientDraft): Promise<Blob> {
     children: [new TextRun({ text: draft.title, size: 50, color: "141414" })],
   })
   const parties = [draft.supplier, draft.client].filter(Boolean).join(" and ")
+  const footnotes: Paragraph[][] = []
   const content = draft.clauses.flatMap(clause => [
     new Paragraph({
       heading: HeadingLevel.HEADING_1,
@@ -51,12 +58,15 @@ export function writeDraftDocx(draft: ClientDraft): Promise<Blob> {
         children: [new TextRun({ text: clause.heading, bold: true, size: 26, color: "141414" })],
       })],
     }),
-    ...clause.paragraphs.map(inline => new Paragraph({ children: inline.map(writeInline), widowControl: true })),
+    ...clause.paragraphs.map(paragraph => new Paragraph({
+      children: paragraph.map(inline => writeInline(inline, footnotes)), widowControl: true,
+    })),
   ])
 
   const document = new Document({
     title: draft.title,
     creator: "Crossclause",
+    footnotes: footnotes.length ? Object.fromEntries(footnotes.map((children, index) => [index + 1, { children }])) : undefined,
     styles: { default: {
       document: { run: bodyFont, paragraph: { spacing: { after: 120, line: 335 } } },
       title: { run: bodyFont, paragraph: { keepNext: true, spacing: { after: 160 } } },

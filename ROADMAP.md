@@ -80,11 +80,11 @@ The [editor evaluation](docs/editor.md) sets out the candidates, test fixtures a
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**6 of 135 requirements verified.**
+**7 of 135 requirements verified.**
 
 | Milestone | Confirmed | Remaining |
 | --- | ---: | ---: |
-| M0 | 6 / 60 | 54 |
+| M0 | 7 / 60 | 53 |
 | M1 | 0 / 71 | 71 |
 | M2 | 0 / 4 | 4 |
 
@@ -121,13 +121,13 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · C · Document core — 1/14</summary>
+<summary>M0 · C · Document core — 2/14</summary>
 
 - [ ] [DOC-001](docs/requirements/drafting.md#doc-001) Start a draft · `draft` · `untested`
 - [ ] [DOC-002](docs/requirements/drafting.md#doc-002) Edit structure · `draft` · `untested`
 - [x] [DOC-003](docs/requirements/drafting.md#doc-003) Save without losing work · `verified` · `passed`
 - [ ] [DOC-004](docs/requirements/drafting.md#doc-004) Compare and restore snapshots · `draft` · `untested`
-- [ ] [DOC-010](docs/requirements/drafting.md#doc-010) Explain terms and abbreviations · `draft` · `stale`
+- [x] [DOC-010](docs/requirements/drafting.md#doc-010) Explain terms and abbreviations · `verified` · `passed`
 - [ ] [DOC-011](docs/requirements/drafting.md#doc-011) Duplicate a contract · `draft` · `untested`
 - [ ] [DOC-012](docs/requirements/drafting.md#doc-012) Switch document views · `draft` · `untested`
 - [ ] [DOC-014](docs/requirements/drafting.md#doc-014) Trace authorship and label versions · `draft` · `untested`

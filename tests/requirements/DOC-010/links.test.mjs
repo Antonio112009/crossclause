@@ -2,7 +2,8 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import test from "node:test"
-import { clientDraftFromEditor, excerpt, moveClause, readDraft, referenceWording, referenceWordingLimit, remapDraftAnchors, removeClause } from "../../../src/lib/contract.ts"
+import { clientDraftFromEditor, editorDocument, excerpt, moveClause, readDraft, referenceWording, referenceWordingLimit, remapDraftAnchors, removeClause } from "../../../src/lib/contract.ts"
+import { documentFootnotes } from "../../../src/lib/document-footnotes.ts"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
 test("DOC-010 a labelled link retains its wording through storage, numbering changes and an independent copy", () => {
@@ -28,5 +29,19 @@ test("DOC-010 a labelled link retains its wording through storage, numbering cha
   assert.equal(referenceWording("a".repeat(referenceWordingLimit + 1)), undefined)
 })
 
-test("DOC-010 an editor can create labelled and numbered links that keep their destinations in Word", () =>
+test("DOC-010 footnote content is stable and its marker follows the document order", () => {
+  const draft = structuredClone(readDraft(null))
+  draft.clauses.definitions.content[0].content.push({ type: "footnote", attrs: { text: "Definition detail." } })
+  draft.clauses.services.content[0].content.push({ type: "footnote", attrs: { text: "Service detail." } })
+  const moved = moveClause(draft, "definitions", 1)
+  assert.deepEqual(documentFootnotes(moved), ["Service detail.", "Definition detail."])
+  const projected = editorDocument(moved)
+  const first = projected.content[0].content[0].content.at(-1)
+  assert.deepEqual(first, { type: "footnote", attrs: { text: "Service detail.", number: 1 } })
+  moved.clauses.services.content[0].content.at(-1).attrs.number = 1
+  const saved = readDraft(JSON.stringify({ version: 3, ...moved }))
+  assert.deepEqual(saved.clauses.services.content[0].content.at(-1).attrs, { text: "Service detail." })
+})
+
+test("DOC-010 labelled links and numbered footnotes survive reordering and export to Word", () =>
   runBrowserFixture("tests/requirements/DOC-010/links-browser.mjs"))
