@@ -10,7 +10,7 @@ import { setContractPin } from "@/server/contract-pins"
 import { setContractFavourite } from "@/server/contract-favourites"
 import { setContractTag } from "@/server/contract-tags"
 import { createClauseNote, recordClauseActivity, type ClauseActivityInput } from "@/server/contract-notes"
-import { changeContractGoverningLaw, contractTitle, contractTitleLimit, createContract, saveContract } from "@/server/contracts"
+import { changeContractGoverningLaw, contractTitle, contractTitleLimit, createContract, createContractFromProjectTemplate, saveContract } from "@/server/contracts"
 import { recordDraftingDecision } from "@/server/drafting-decisions"
 import { validUuid } from "@/server/organisations"
 import { projectName, projectNameLimit, renameProject, setProjectArchived } from "@/server/projects"
@@ -20,7 +20,9 @@ import { contractTagLabel, contractTagLimit } from "@/lib/contract-tags"
 import { noteText, validNoteReason } from "@/lib/clause-notes"
 import { contractRevisionNumber } from "@/lib/contract-links"
 import { isDraftingDecisionState } from "@/lib/drafting-questions"
-import { findStarterTemplate, type StarterReference } from "@/lib/starter-templates"
+import { findStarterTemplate } from "@/lib/starter-templates"
+import { parseProjectTemplateOutline } from "@/lib/project-template-outlines"
+import { createProjectTemplate } from "@/server/project-templates"
 import { parseGoverningLaw } from "@/lib/governing-law"
 import { projectFoldersHref } from "@/lib/project-folders"
 import { createProjectFolder, moveContractToFolder, renameProjectFolder } from "@/server/project-folders"
@@ -67,7 +69,8 @@ export async function saveProjectArchive(organisationId: string, projectId: stri
   redirect(workspace + "/projects/" + projectId + "/settings")
 }
 
-async function createProjectDraft(organisationId: string, projectId: string, requestId: string, form: FormData, starter?: StarterReference) {
+async function createProjectDraft(organisationId: string, projectId: string, requestId: string, form: FormData,
+  template?: { kind: "starter" | "project"; id: string; version: number }) {
   if (![organisationId, projectId, requestId].every(validUuid)) return "This project is unavailable."
   const identity = await writeIdentity()
   if (!identity) return "Could not verify this request."
@@ -75,13 +78,15 @@ async function createProjectDraft(organisationId: string, projectId: string, req
   if (!title) return `Enter a contract title of up to ${contractTitleLimit} characters.`
   const law = parseGoverningLaw(form.get("governingLaw"), form.get("customLaw"))
   if (law === undefined) return "Choose a governing law, enter another legal system or leave it open."
-  if (starter && findStarterTemplate(starter.id)?.version !== starter.version) {
+  if (template?.kind === "starter" && findStarterTemplate(template.id)?.version !== template.version) {
     return "This starter version is unavailable. Reopen the catalogue and select a version."
   }
 
-  const contract = await createContract(identity.runtime.applicationPool, {
-    organisationId, projectId, contractId: requestId, actorId: identity.actor.id,
-  }, title, starter, law).catch(() => undefined)
+  const pool = identity.runtime.applicationPool
+  const scope = { organisationId, projectId, contractId: requestId, actorId: identity.actor.id }
+  const contract = await (template?.kind === "project"
+    ? createContractFromProjectTemplate(pool, scope, title, template, law)
+    : createContract(pool, scope, title, template, law)).catch(() => undefined)
   if (contract === undefined) return "Could not create the draft. Try again."
   if (!contract) return "This draft could not be created for this project."
   redirect(`/workspace/${organisationId}/projects/${projectId}/contracts/${contract.id}`)
@@ -140,7 +145,28 @@ export async function addContract(organisationId: string, projectId: string, req
 
 export async function addStarterContract(organisationId: string, projectId: string, requestId: string,
   starterId: string, starterVersion: number, _previous: string | null, form: FormData) {
-  return createProjectDraft(organisationId, projectId, requestId, form, { id: starterId, version: starterVersion })
+  return createProjectDraft(organisationId, projectId, requestId, form, { kind: "starter", id: starterId, version: starterVersion })
+}
+
+export async function addProjectTemplateContract(organisationId: string, projectId: string, requestId: string,
+  templateId: string, version: number, _previous: string | null, form: FormData) {
+  return createProjectDraft(organisationId, projectId, requestId, form, { kind: "project", id: templateId, version })
+}
+
+export async function saveProjectTemplate(organisationId: string, projectId: string, templateId: string,
+  _previous: string | null, form: FormData) {
+  if (![organisationId, projectId, templateId].every(validUuid)) return "This project is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const template = parseProjectTemplateOutline(form.get("name"), form.get("purpose"), form.get("headings"))
+  if (!template) return "Enter a template name and one to forty clause headings, one per line."
+  const saved = await createProjectTemplate(identity.runtime.applicationPool, {
+    organisationId, projectId, actorId: identity.actor.id,
+  }, templateId, template).catch(() => undefined)
+  if (!saved) return "Could not save this template. Check that you can edit the project and try again."
+  const library = `/workspace/${organisationId}/projects/${projectId}/templates/project`
+  revalidatePath(library)
+  redirect(library + "?template=" + saved.id)
 }
 
 export async function saveDraftingDecision(organisationId: string, projectId: string, contractId: string,

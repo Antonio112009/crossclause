@@ -7,6 +7,8 @@
 
 Editors start from scratch or save selected clauses and structure. Set a name, description, transaction type, party role, required sections and fields. Show examples, purpose and a structural preview. The [starter library](#tpl-007) supplies initial choices. Owners select projects for each published version.
 
+Inside an active project, owners and authorised editors can save a reusable outline with a name, optional purpose and ordered clause headings. Preview the saved outline before naming a new draft and selecting its governing law. A draft created from an outline starts with empty clause bodies, fresh clause IDs and the exact source template version recorded. Keep the outline scoped to that project and hide it when the project is archived.
+
 **Acceptance.** Replace client details and prices with fields and preview before publication. Exclude profiles, attachments, discussions and history. Verify a new contract contains no previous client data. Template updates leave existing documents unchanged.
 
 <a id="tpl-002"></a>
