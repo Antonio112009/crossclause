@@ -10,7 +10,9 @@ type Status = "saved" | "pending" | "saving" | "retry" | "conflict" | "unavailab
 
 export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, stored: StoredDraft | undefined, writeAllowed: boolean) {
   const [status, setStatus] = useState<Status>("saved")
-  const [confirmed, setConfirmed] = useState<ConfirmedDraft>({ savedAt: stored?.savedAt, revision: stored?.revision ?? 0, draft: initial })
+  const [confirmed, setConfirmed] = useState<ConfirmedDraft>({
+    savedAt: stored?.savedAt, revision: stored?.revision ?? 0, draft: initial, governingLaw: stored?.governingLaw,
+  })
   const [conflict, setConflict] = useState<ConfirmedDraft>()
   const latest = useRef(initial)
   const acknowledged = useRef(initial)
@@ -41,7 +43,7 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
       attempt.current = undefined
       revision.current = result.revision
       acknowledged.current = request.draft
-      setConfirmed({ savedAt: result.savedAt, revision: result.revision, draft: request.draft })
+      setConfirmed(previous => ({ ...previous, savedAt: result.savedAt, revision: result.revision, draft: request.draft }))
       setStatus(request.draft === latest.current ? "saved" : "pending")
     } catch {
       // The server may have committed the write before the response was lost.

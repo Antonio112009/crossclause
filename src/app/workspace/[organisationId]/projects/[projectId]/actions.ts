@@ -10,7 +10,7 @@ import { setContractPin } from "@/server/contract-pins"
 import { setContractFavourite } from "@/server/contract-favourites"
 import { setContractTag } from "@/server/contract-tags"
 import { createClauseNote, recordClauseActivity, type ClauseActivityInput } from "@/server/contract-notes"
-import { contractTitle, contractTitleLimit, createContract, saveContract } from "@/server/contracts"
+import { changeContractGoverningLaw, contractTitle, contractTitleLimit, createContract, saveContract } from "@/server/contracts"
 import { recordDraftingDecision } from "@/server/drafting-decisions"
 import { validUuid } from "@/server/organisations"
 import { projectName, projectNameLimit, renameProject, setProjectArchived } from "@/server/projects"
@@ -161,6 +161,24 @@ export async function saveDraftingDecision(organisationId: string, projectId: st
   if (result !== "saved") return "Could not save your decision. Try again."
   revalidatePath(`/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`)
   return null
+}
+
+export async function saveContractGoverningLaw(organisationId: string, projectId: string, contractId: string,
+  requestId: string, base: number, _previous: string | null, form: FormData) {
+  if (![organisationId, projectId, contractId, requestId].every(validUuid)) return "This draft is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const law = parseGoverningLaw(form.get("governingLaw"), form.get("customLaw"))
+  if (law === undefined) return "Choose a governing law, enter another legal system or leave it open."
+  const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
+  const result = await changeContractGoverningLaw(identity.runtime.applicationPool, scope, { requestId, base, law })
+    .catch(() => undefined)
+  if (result?.status === "conflict") return "The draft changed. Reopen these settings to review the current revision."
+  if (result?.status === "unavailable") return "Changing governing law requires edit access to an active project."
+  if (result?.status !== "saved") return "Could not save the governing law. Try again."
+  const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
+  revalidatePath(href)
+  redirect(href)
 }
 
 export async function writeContract(organisationId: string, projectId: string, contractId: string, input: DraftSave) {

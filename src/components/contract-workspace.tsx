@@ -24,7 +24,7 @@ import { IdentityShell } from "@/components/identity-shell"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { useDraftSave } from "@/components/use-draft-save"
 import { useDraftEvents } from "@/components/use-draft-events"
-import { reconcileDraft } from "@/lib/draft-merge"
+import { reconcileDraft, sameDraft } from "@/lib/draft-merge"
 import { contractLink } from "@/lib/contract-links"
 import { clauseImpact } from "@/lib/clause-impact"
 import { documentFootnotes } from "@/lib/document-footnotes"
@@ -236,7 +236,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
   useEffect(() => {
     if (!editor || !live.incoming || live.status === "unavailable" || !remote.follow(live.incoming)) return
-    replaceDraftInEditor(editor, live.incoming.draft)
+    if (!sameDraft(latest.current, live.incoming.draft)) replaceDraftInEditor(editor, live.incoming.draft)
     latest.current = live.incoming.draft
     setDraft(live.incoming.draft)
   }, [editor, live.incoming, live.status, remote.confirmed.revision, remote.status])
@@ -633,7 +633,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         <div>
           <h1>{agreement.title}</h1>
           {stored
-            ? <p>Governing law · {stored.governingLaw ?? "To be selected"}</p>
+            ? <p><span>Governing law · {remote.confirmed.governingLaw ?? "To be selected"}</span>
+              {canWrite && <>{" · "}<a className="stored-project-link" href={stored.contractHref + "/settings"}>Change governing law</a></>}
+            </p>
             : <p>{agreement.supplier} <span>·</span> {agreement.client}</p>}
         </div>
       </div>
