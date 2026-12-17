@@ -70,6 +70,9 @@ button:not([disabled]) { cursor: pointer; }
 
 .editor-area { min-width: 0; display: grid; grid-template-rows: 49px minmax(0, 1fr); }
 .editor-bar { display: flex; align-items: center; justify-content: space-between; background: #fafbfd; border-bottom: 1px solid var(--border); padding-inline: 17px; color: var(--soft); font-size: 12px; }
+.editor-controls, .view-controls { display: flex; align-items: center; gap: 5px; }
+.view-controls { gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; }
+.view-controls [aria-pressed="true"] { background: #e4edfc; color: #184588; }
 .toolbar-controls { display: flex; align-items: center; gap: 3px; }
 .toolbar-controls [aria-pressed="true"] { background: #e4edfc; color: #184588; }
 .tool-divider { display: inline-block; height: 16px; width: 1px; background: var(--border); margin-inline: 6px; }

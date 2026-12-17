@@ -80,7 +80,9 @@ export function ContractWorkspace(props: { initial?: OrderedDraft; stored?: Stor
 function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; recovered: boolean; stored?: StoredDraft }) {
   const [draft, setDraft] = useState(initial)
   const remote = useDraftSave(initial, draft, stored)
-  const editable = stored?.canEdit ?? true
+  const canWrite = stored?.canEdit ?? true
+  const [reading, setReading] = useState(false)
+  const editable = canWrite && !reading
   const exportable = stored?.canExport ?? true
   const agreement = stored
     ? { title: stored.title, supplier: "", client: "", draftFilename: "contract-draft.docx" }
@@ -123,6 +125,13 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   function syncOutline(editor: Editor) {
     const id = clauseAt(editor.state.selection.$head)
     if (id) setActive(id)
+  }
+
+  function changeReadingMode(next: boolean) {
+    if (!editor || !canWrite || reading === next) return
+    editor.setEditable(!next, false)
+    setReading(next)
+    if (!next) editor.view.focus()
   }
 
   const unsaved = stored ? remote.status !== "saved" : saveState === "failed"
@@ -334,7 +343,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const hintedBody = hint ? draft.clauses[targetClause(hint.target)] : undefined
   const localLabel = { ready: "Local draft", saved: "Saved locally", failed: "Could not save", recover: "Sample loaded" }[saveState]
   const remoteLabel = {
-    saved: stored?.fixed ? `Revision ${stored.revision} · Read only` : editable ? "Saved" : "Read only",
+    saved: stored?.fixed ? `Revision ${stored.revision} · Read only` : canWrite ? "Saved" : "Read only",
     pending: "Unsaved edits",
     saving: "Saving…",
     retry: "Could not save",
@@ -348,7 +357,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   return <div className="workspace"
     onKeyDown={event => {
       if (event.key !== "Escape") return
-      if (addingClause) cancelClause()
+      if (editable && addingClause) cancelClause()
       else if (viewed || mobileInspector) closeInspector()
       else if (outlineVisible) setOutlineVisible(false)
       setHint(null)
@@ -377,9 +386,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       </div>
       <div className="document-actions">
         <span className="save-status" role="status" data-error={saveError}>
-          {saveError ? <CircleAlert /> : !unsaved && (editable || !stored) ? <Check /> : null}
+          {saveError ? <CircleAlert /> : !unsaved && (canWrite || !stored) ? <Check /> : null}
           {stored ? remoteLabel : localLabel}
-          {stored && editable && remote.status === "saved" && remote.confirmed.savedAt &&
+          {stored && canWrite && remote.status === "saved" && remote.confirmed.savedAt &&
             <time dateTime={remote.confirmed.savedAt} className="saved-at">{remote.confirmed.savedAt.slice(11, 16)} UTC</time>}
         </span>
         {stored && remote.status === "retry" && <Button variant="outline" onClick={remote.save}>Retry</Button>}
@@ -417,7 +426,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             <span>{String(index + 1).padStart(2, "0")}</span><span>{targetTitle(id, draft.clauses)}</span>
           </button>)}
         </div>
-        {addingClause && <form className="outline-add" onSubmit={insertClause}>
+        {addingClause && <form className="outline-add" hidden={!editable} onSubmit={insertClause}>
           <label htmlFor="clause-title">Clause title</label>
           <input id="clause-title" name="clause-title" maxLength={96} required autoFocus
             aria-invalid={clauseTitleError} aria-describedby={clauseTitleError ? "clause-title-error" : undefined} />
@@ -442,7 +451,15 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
       <main className="editor-area" aria-label="Contract editor">
         <div className="editor-bar">
-          {editable && <Toolbar editor={editor} />}
+          <div className="editor-controls">
+            {canWrite && <div role="group" className="view-controls" aria-label="Document view">
+              <Button size="sm" variant="ghost" aria-pressed={!reading} disabled={!editor}
+                onClick={() => changeReadingMode(false)}>Write</Button>
+              <Button size="sm" variant="ghost" aria-pressed={reading} disabled={!editor}
+                onClick={() => changeReadingMode(true)}>Read</Button>
+            </div>}
+            {editable && <Toolbar editor={editor} />}
+          </div>
           <span role="status" className="export-status" data-error={exportState === "failed"}>
             {exportState === "idle" ? editable ? "Editing" : "Reading" : exportState === "preparing" ? "Preparing DOCX…"
               : exportState === "started" ? "DOCX download started" : "Could not export DOCX. Try again."}

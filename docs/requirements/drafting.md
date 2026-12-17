@@ -94,6 +94,8 @@ Create an independent draft from a snapshot. Offer to replace parties, dates, am
 
 In Write, edit the rendered content directly (WYSIWYG). Reflect styles, lists, tables and variables immediately in place or in a synchronised preview on the right. Update the outline on heading changes. Offer continuous, paginated and structured clause views. [Read](operations.md#ops-006) and [Print Preview](#doc-009) show the same revision. Preserve position and selection.
 
+An editor can switch the open draft between Write and Read without reloading. Read keeps the current text, outline and references available and suspends document editing. Returning to Write restores editing at the existing position. Switching modes does not create a revision or delay a pending save. Readers and fixed revisions open in Read.
+
 **Acceptance.** Heading styles update without refresh. Move a clause in structure view and open both text views. Links retain their target. Switching views creates no edit.
 
 <a id="doc-013"></a>
