@@ -2,7 +2,7 @@
 
 # Single-server hosting
 
-The Compose stack in `compose.yaml` runs the private workspace and saves project drafts to PostgreSQL. The complete setup will also cover worker startup, backups and the [M0 walkthrough](../acceptance.md#a).
+The Compose stack in `compose.yaml` runs the private workspace and saves project drafts to PostgreSQL. Follow the [M0 walkthrough](../acceptance.md#a) for the pilot checks.
 
 ## Preparation
 
@@ -76,6 +76,20 @@ unset owner_password
 ```
 
 ## Upgrade and recovery
+
+### Database backup
+
+Run the backup command against a running Compose database. Pass an existing directory on encrypted backup storage that the operator controls. The database archive contains contracts and authentication records, including recovery data. Restrict its storage permissions and keep credentials and configuration in a separate protected location.
+
+```sh
+bash scripts/backup-database.sh /mnt/crossclause-backups
+```
+
+The command prints the completed archive directory. It contains `database.dump`, `backup-info.txt` and `SHA256SUMS`. Verify the files with `sha256sum --check SHA256SUMS` from that directory. To select a different local Compose project, append its global options, for example `--env-file .env.staging --project-name crossclause-staging`. Run the command with a scheduler that reports non-zero exits to the operator.
+
+PostgreSQL captures a consistent database snapshot while the service runs. The archive retains object ownership and grants. Recreate the database roles with operator-supplied secrets before restoring to an empty, isolated PostgreSQL installation. See the [PostgreSQL database dump guide](https://www.postgresql.org/docs/19/backup-dump.html).
+
+### Upgrade rehearsal
 
 Pause writes and queue processing for a consistent backup. Save the database, files, configuration and version inventory. Restore to an isolated host to verify. Review schema changes and rehearse migrations on a copy before upgrading. Afterwards test permissions, saving, search and export.
 
