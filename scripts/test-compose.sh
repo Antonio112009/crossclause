@@ -73,3 +73,5 @@ if printf '%s\n' "$CROSSCLAUSE_FIXTURE_PASSWORD" | "${compose[@]}" "${owner[@]}"
 fi
 
 echo "OPS-001 the hosted stack retained its first owner and the saved contract after a restart."
+
+bash scripts/test-compose-backup.sh "$fixture" "$project"
