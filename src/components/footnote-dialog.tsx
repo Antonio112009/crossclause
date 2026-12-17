@@ -43,7 +43,7 @@ export function FootnoteDialog({ editor }: { editor: Editor }) {
       return
     }
     dialog.current?.close()
-    window.requestAnimationFrame(() => { if (!editor.isDestroyed) editor.view.focus() })
+    if (!editor.isDestroyed) editor.view.focus()
   }
 
   return <>
