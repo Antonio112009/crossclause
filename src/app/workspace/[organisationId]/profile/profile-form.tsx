@@ -19,7 +19,8 @@ export function ProfileForm({ action, initial, lookup }: {
     {lookup && <CompaniesHouseLookupForm action={lookup} initialNumber={fields.registrationNumber ?? ""} disabled={pending}
       useDetails={details => setFields(current => ({ ...current, ...details }))} />}
     <form className="identity-form" action={submit}>
-      {companyProfileFields.map(({ name, label, limit }) => {
+      {companyProfileFields.map(field => {
+        const { name, label, limit } = field
         const input = {
           id: name, name, maxLength: limit, value: fields[name] ?? "",
           onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -29,7 +30,7 @@ export function ProfileForm({ action, initial, lookup }: {
         }
         return <div key={name} className="identity-input">
           <label htmlFor={name}>{label}</label>
-          {name === "registeredAddress" ? <textarea {...input} rows={4} /> : <input {...input} />}
+          {"multiline" in field ? <textarea {...input} rows={4} /> : <input {...input} />}
         </div>
       })}
       <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save company profile"}</Button>

@@ -39,6 +39,7 @@ try {
   const original = await readCompanyProfile(pool, scope, 1)
   assert.equal(original.legalName, "Synthetic Engineering Ltd")
   assert.equal(original.registeredAddress, "")
+  assert.equal(original.paymentTerms, "")
   assert.equal(original.createdBy, actorId)
 
   const stale = await ownerContext.newPage()
@@ -47,18 +48,23 @@ try {
   await stale.getByLabel("Legal name", { exact: true }).fill("Stale name")
   const address = "1 Fixture Way\nTest Borough"
   await owner.getByLabel("Registered address", { exact: true }).fill(address)
+  const terms = "Payment is due after receipt of the invoice.\nNotify the accounts team of invoice queries."
+  const termsField = owner.getByLabel("Standard payment terms", { exact: true })
+  await termsField.fill(terms)
   await save(owner).click()
   await owner.getByRole("status").filter({ hasText: /Version 2 · Complete/ }).waitFor()
   await save(stale).click()
   await stale.getByRole("alert").filter({ hasText: /A newer profile was saved/ }).waitFor()
   assert.equal((await readCompanyProfile(pool, scope)).registeredAddress, address)
   assert.equal((await readCompanyProfile(pool, scope)).taxIdentifier, "")
+  assert.equal((await readCompanyProfile(pool, scope)).paymentTerms, terms)
   await owner.getByRole("link", { name: "Previous version" }).click()
   await owner.waitForURL(profile + "?version=1")
   await owner.getByText("Synthetic Engineering Ltd", { exact: true }).waitFor()
   await owner.getByRole("status").filter({ hasText: /Version 1 · Draft/ }).waitFor()
   assert.equal(await save(owner).count(), 0)
   assert.equal(await owner.getByText("Stale name", { exact: true }).count(), 0)
+  assert.equal(await owner.getByText("Notify the accounts team", { exact: false }).count(), 0)
 
   const other = await createOrganisation(pool, { ...scope, organisationId: randomUUID() }, "Other fixture entity")
   assert(other)
@@ -87,7 +93,19 @@ try {
   assert.deepEqual([...results].sort(), ["conflict", "saved"])
   const accepted = results[0] === "saved" ? attempt : concurrent
   assert.equal(await saveCompanyProfile(pool, scope, accepted), "saved")
+  assert.equal(await saveCompanyProfile(pool, scope, { ...accepted,
+    details: { ...accepted.details, paymentTerms: "Different synthetic terms" },
+  }), "conflict")
   assert.equal((await readCompanyProfile(pool, scope)).version, 3)
+  await owner.goto(profile)
+  assert.equal(await termsField.inputValue(), terms)
+  await termsField.fill("")
+  await save(owner).click()
+  await owner.getByRole("status").filter({ hasText: /Version 4 · Complete/ }).waitFor()
+  assert.equal((await readCompanyProfile(pool, scope)).paymentTerms, "")
+  await owner.getByRole("link", { name: "Previous version" }).click()
+  await owner.getByText("Notify the accounts team", { exact: false }).waitFor()
+  assert.equal((await readCompanyProfile(pool, scope, 3)).paymentTerms, terms)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

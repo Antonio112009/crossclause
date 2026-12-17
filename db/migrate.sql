@@ -461,4 +461,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (49);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 50
+) AS apply_company_profile_payment_terms \gset
+
+\if :apply_company_profile_payment_terms
+  \ir migrations/0050_company_profile_payment_terms.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (50);
+\endif
+
 COMMIT;
