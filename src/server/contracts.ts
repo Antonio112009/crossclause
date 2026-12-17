@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto"
 import type { Pool } from "pg"
 import { readDraft, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
+import { findStarterTemplate, type StarterReference } from "../lib/starter-templates.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import type { ProjectScope } from "./projects.ts"
 
@@ -9,7 +10,12 @@ export type ContractScope = ProjectScope & { contractId: string }
 type ContractSummary = { id: string; title: string }
 type Revision = { revision: number; savedAt: Date }
 type HistoryEntry = Revision & { authorId: string; restoredFrom: number | null }
-type ContractRow = ContractSummary & Revision & { draft: unknown; canEdit: boolean }
+type ContractRow = ContractSummary & Revision & {
+  draft: unknown
+  canEdit: boolean
+  starterId: string | null
+  starterVersion: number | null
+}
 
 export const contractTitleLimit = 160
 
@@ -19,12 +25,15 @@ export function contractTitle(value: unknown) {
   return title && title.length <= contractTitleLimit && !title.includes("\0") ? title : null
 }
 
-function blankDraft() {
-  const id: ClauseId = `clause-${randomUUID()}`
+function initialDraft(headings: readonly string[]) {
+  const clauses = headings.map(title => {
+    const id: ClauseId = `clause-${randomUUID()}`
+    return [id, { type: "doc", attrs: { title }, content: [{ type: "paragraph" }] }] as const
+  })
   return {
     version: 3,
-    order: [id],
-    clauses: { [id]: { type: "doc", attrs: { title: "Introduction" }, content: [{ type: "paragraph" }] } },
+    order: clauses.map(([id]) => id),
+    clauses: Object.fromEntries(clauses),
   }
 }
 
@@ -42,7 +51,8 @@ export function readContract(pool: Pool, scope: ContractScope, revision?: number
   return withOrganisationRead(pool, scope, async client => {
     const result = await client.query<ContractRow>(`
       SELECT c.contract_id AS id, c.title, r.revision, r.draft, r.created_at AS "savedAt",
-        crossclause.can_edit_project(c.organisation_id, c.project_id) AS "canEdit"
+        crossclause.can_edit_project(c.organisation_id, c.project_id) AS "canEdit",
+        c.starter_template_id AS "starterId", c.starter_template_version AS "starterVersion"
       FROM crossclause.contract AS c JOIN crossclause.contract_revision AS r
         ON (c.organisation_id, c.project_id, c.contract_id) = (r.organisation_id, r.project_id, r.contract_id)
         AND r.revision = COALESCE($4::integer, c.head_revision)
@@ -88,24 +98,28 @@ export function listContractRevisions(pool: Pool, scope: ContractScope, before?:
   })
 }
 
-export async function createContract(pool: Pool, scope: ContractScope, value: string): Promise<ContractSummary | null> {
+export async function createContract(pool: Pool, scope: ContractScope, value: string, starter?: StarterReference): Promise<ContractSummary | null> {
   const title = contractTitle(value)
   if (!title || !validUuid(scope.projectId) || !validUuid(scope.contractId)) throw Error("Invalid contract details")
+  const template = findStarterTemplate(starter?.id)
+  if (starter && (!template || template.version !== starter.version)) return null
   const { organisationId, projectId, contractId, actorId } = scope
+  const keys = [organisationId, projectId, contractId, actorId, title, template?.id ?? null, template?.version ?? null]
   return withOrganisationWrite(pool, scope, async client => {
     const result = await client.query<ContractSummary>(`
-      INSERT INTO crossclause.contract (organisation_id, project_id, contract_id, created_by, title)
-      SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5
+      INSERT INTO crossclause.contract (organisation_id, project_id, contract_id, created_by, title,
+        starter_template_id, starter_template_version)
+      SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7
       WHERE crossclause.can_edit_project($1, $2)
       ON CONFLICT (organisation_id, project_id, contract_id) DO NOTHING
       RETURNING contract_id AS id, title
-    `, [organisationId, projectId, contractId, actorId, title])
+    `, keys)
     if (result.rows[0]) {
       await client.query(`
         INSERT INTO crossclause.contract_revision
           (organisation_id, project_id, contract_id, revision, request_id, created_by, draft)
         VALUES ($1, $2, $3, 1, $3, $4, $5)
-      `, [organisationId, projectId, contractId, actorId, blankDraft()])
+      `, [organisationId, projectId, contractId, actorId, initialDraft(template?.clauses ?? ["Introduction"])])
       return result.rows[0]
     }
 
@@ -113,7 +127,8 @@ export async function createContract(pool: Pool, scope: ContractScope, value: st
       SELECT contract_id AS id, title FROM crossclause.contract
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND created_by = $4 AND title = $5
         AND crossclause.can_edit_project(organisation_id, project_id)
-    `, [organisationId, projectId, contractId, actorId, title])
+        AND starter_template_id IS NOT DISTINCT FROM $6::text AND starter_template_version IS NOT DISTINCT FROM $7::integer
+    `, keys)
     return previous.rows[0] ?? null
   })
 }

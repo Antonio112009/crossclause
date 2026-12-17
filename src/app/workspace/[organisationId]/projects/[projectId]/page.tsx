@@ -28,6 +28,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ organi
   const contracts = await listContracts(pool, { ...scope, projectId }).catch(() => null)
   if (!contracts) return <IdentityUnavailable />
   const projectHref = `/workspace/${organisationId}/projects/${projectId}`
+  const canCreate = organisation.role === "owner" || organisation.role === "editor"
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={`/workspace/${organisationId}`} className="workspace-back">
@@ -42,9 +43,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ organi
     </header>
     <section className="workspace-projects" aria-labelledby="project-contracts-title">
       <h2 id="project-contracts-title">Contracts</h2>
-      {(organisation.role === "owner" || organisation.role === "editor") &&
+      {canCreate && <div className="contract-create-actions">
         <NameForm action={addContract.bind(null, organisationId, projectId, randomUUID())}
-          label="Contract title" createLabel="Create blank draft" nameLimit={contractTitleLimit} />}
+          label="Contract title" createLabel="Create blank draft" nameLimit={contractTitleLimit} />
+        <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/templates"}>Browse starter templates</Link>
+      </div>}
       {contracts.length ? <ul className="organisation-list">
         {contracts.map(contract => <li key={contract.id}>
           <Link href={`${projectHref}/contracts/${contract.id}`} className="organisation-link">

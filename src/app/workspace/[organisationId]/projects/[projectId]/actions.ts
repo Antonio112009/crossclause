@@ -13,6 +13,7 @@ import { projectName, projectNameLimit, renameProject } from "@/server/projects"
 import type { DraftSave } from "@/lib/draft-save"
 import { isClauseId } from "@/lib/contract"
 import { noteText, validNoteReason } from "@/lib/clause-notes"
+import { findStarterTemplate, type StarterReference } from "@/lib/starter-templates"
 
 async function writeIdentity() {
   const identity = await pageIdentity()
@@ -37,19 +38,31 @@ export async function saveProjectName(organisationId: string, projectId: string,
   redirect(`/workspace/${organisationId}/projects/${projectId}`)
 }
 
-export async function addContract(organisationId: string, projectId: string, requestId: string, _previous: string | null, form: FormData) {
+async function createProjectDraft(organisationId: string, projectId: string, requestId: string, form: FormData, starter?: StarterReference) {
   if (![organisationId, projectId, requestId].every(validUuid)) return "This project is unavailable."
   const identity = await writeIdentity()
   if (!identity) return "Could not verify this request."
   const title = contractTitle(form.get("name"))
   if (!title) return `Enter a contract title of up to ${contractTitleLimit} characters.`
+  if (starter && findStarterTemplate(starter.id)?.version !== starter.version) {
+    return "This starter version is unavailable. Reopen the catalogue and select a version."
+  }
 
   const contract = await createContract(identity.runtime.applicationPool, {
     organisationId, projectId, contractId: requestId, actorId: identity.actor.id,
-  }, title).catch(() => undefined)
+  }, title, starter).catch(() => undefined)
   if (contract === undefined) return "Could not create the draft. Try again."
   if (!contract) return "This draft could not be created for this project."
   redirect(`/workspace/${organisationId}/projects/${projectId}/contracts/${contract.id}`)
+}
+
+export async function addContract(organisationId: string, projectId: string, requestId: string, _previous: string | null, form: FormData) {
+  return createProjectDraft(organisationId, projectId, requestId, form)
+}
+
+export async function addStarterContract(organisationId: string, projectId: string, requestId: string,
+  starterId: string, starterVersion: number, _previous: string | null, form: FormData) {
+  return createProjectDraft(organisationId, projectId, requestId, form, { id: starterId, version: starterVersion })
 }
 
 export async function writeContract(organisationId: string, projectId: string, contractId: string, input: DraftSave) {
