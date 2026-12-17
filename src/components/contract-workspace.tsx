@@ -698,9 +698,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       {stored ? <div className="breadcrumbs">
         <OrganisationSwitch organisationId={stored.tabs.organisationId} organisationName={stored.organisation}
           unsaved={unsaved} saving={remote.status === "saving"} canSave={canWrite && remote.status !== "conflict" && remote.status !== "unavailable"}
-          saveError={remote.status === "retry" ? "Could not save your edits. Try again before switching."
-            : remote.status === "conflict" ? "Resolve the revision conflict before switching."
-            : remote.status === "unavailable" ? "Editing access changed. Return to the draft to recover your text." : undefined}
+          saveError={remote.status === "retry" || remote.status === "conflict" || remote.status === "unavailable" ? remote.status : undefined}
           save={remote.save} />
         <ChevronRight /><span>{stored.project}</span>
       </div>

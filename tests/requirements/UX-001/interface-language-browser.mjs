@@ -5,6 +5,7 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { changeOrganisationIsolation, readOrganisationIsolation } from "../../../src/server/organisation-isolation.ts"
+import { createOrganisation } from "../../../src/server/organisations.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -112,6 +113,22 @@ try {
   await palette.waitFor({ state: "hidden" })
   await paragraph.waitFor()
   assert.equal((await readContract(pool, scope)).revision, 2)
+
+  const destinationName = "Synthetic alternative organisation"
+  const destination = await createOrganisation(pool, { actorId, organisationId: randomUUID() }, destinationName)
+  assert(destination)
+  const switcher = button(page, "Сменить организацию")
+  const switchDialog = page.getByRole("dialog", { name: "Сменить организацию", exact: true })
+  await switcher.click()
+  await button(switchDialog, destinationName).waitFor()
+  await button(switchDialog, "Закрыть список организаций").click()
+  await switchDialog.waitFor({ state: "hidden" })
+  await paragraph.waitFor()
+  await switcher.click()
+  await button(switchDialog, destinationName).click()
+  await page.waitForURL(home + "/" + destination.id)
+  await heading(page, destinationName).waitFor()
+  assert.equal(await page.locator("html").getAttribute("lang"), "ru")
 
   await page.goto(home)
   await button(page, "Выйти").click()

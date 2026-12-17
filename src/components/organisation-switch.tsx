@@ -2,6 +2,7 @@
 "use client"
 
 import { useEffect, useId, useRef, useState } from "react"
+import { useTranslations } from "next-intl"
 import { ChevronsUpDown, X } from "lucide-react"
 import { listSwitchableOrganisations } from "@/app/workspace/actions"
 import { Button } from "@/components/ui/button"
@@ -18,9 +19,10 @@ export function OrganisationSwitch({ organisationId, organisationName, unsaved, 
   unsaved: boolean
   saving: boolean
   canSave: boolean
-  saveError?: string
+  saveError?: "retry" | "conflict" | "unavailable"
   save: () => Promise<void>
 }) {
+  const t = useTranslations("organisationSwitch")
   const dialog = useRef<HTMLDialogElement>(null)
   const request = useRef(0)
   const heading = useId()
@@ -55,7 +57,7 @@ export function OrganisationSwitch({ organisationId, organisationName, unsaved, 
   }
 
   return <>
-    <Button size="sm" variant="ghost" type="button" className="min-w-0 max-w-48" aria-label="Switch organisation"
+    <Button size="sm" variant="ghost" type="button" className="min-w-0 max-w-48" aria-label={t("heading")}
       aria-haspopup="dialog" title={organisationName} onClick={show}>
       <span className="min-w-0 truncate">{organisationName}</span><ChevronsUpDown aria-hidden="true" />
     </Button>
@@ -65,24 +67,24 @@ export function OrganisationSwitch({ organisationId, organisationName, unsaved, 
         setSwitchWhenSaved(false)
       }} onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
       <header className="snapshot-header">
-        <h2 id={heading}>Switch organisation</h2>
-        <Button size="icon-sm" variant="ghost" type="button" aria-label="Close organisation switcher"
+        <h2 id={heading}>{t("heading")}</h2>
+        <Button size="icon-sm" variant="ghost" type="button" aria-label={t("close")}
           onClick={() => dialog.current?.close()}><X /></Button>
       </header>
       {selected ? <div className="snapshot-body identity-form">
-        <p>Save your changes before opening <strong>{selected.name}</strong>.</p>
-        {saveError && <p className="identity-error" role="status">{saveError}</p>}
+        <p>{t.rich("confirm", { name: selected.name, company: content => <strong>{content}</strong> })}</p>
+        {saveError && <p className="identity-error" role="status">{t(`errors.${saveError}`)}</p>}
         <div className="flex gap-2">
-          <Button type="button" variant="outline" onClick={() => dialog.current?.close()}>Return to draft</Button>
+          <Button type="button" variant="outline" onClick={() => dialog.current?.close()}>{t("return")}</Button>
           <Button type="button" onClick={saveAndSwitch} disabled={saving || (unsaved && !canSave)}>
-            {saving ? "Saving…" : "Save and switch"}
+            {saving ? t("saving") : t("save")}
           </Button>
         </div>
       </div> : <div className="contract-command-results">
         {choices?.map(choice => <button key={choice.id} type="button" onClick={() => select(choice)}>{choice.name}</button>)}
-        {choices === undefined && <p role="status">Loading organisations…</p>}
-        {choices === null && <p role="status">Could not load organisations. Close and reopen this menu to retry.</p>}
-        {choices?.length === 0 && <p role="status">No other organisations available.</p>}
+        {choices === undefined && <p role="status">{t("loading")}</p>}
+        {choices === null && <p role="status">{t("loadFailed")}</p>}
+        {choices?.length === 0 && <p role="status">{t("empty")}</p>}
       </div>}
     </dialog>
   </>

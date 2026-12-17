@@ -131,6 +131,22 @@
     "page-break": "Insert a page break",
     "signature": "Insert a printable signature block"
   },
+  "organisationSwitch": {
+    "heading": "Switch organisation",
+    "close": "Close organisation switcher",
+    "confirm": "Save your changes before opening <company>{name}</company>.",
+    "return": "Return to draft",
+    "save": "Save and switch",
+    "saving": "Saving…",
+    "loading": "Loading organisations…",
+    "loadFailed": "Could not load organisations. Close and reopen this menu to retry.",
+    "empty": "No other organisations available.",
+    "errors": {
+      "retry": "Could not save your edits. Try again before switching.",
+      "conflict": "Resolve the revision conflict before switching.",
+      "unavailable": "Editing access changed. Return to the draft to recover your text."
+    }
+  },
   "palette": {
     "title": "Commands",
     "open": "Open commands",
