@@ -5,6 +5,7 @@ import { startTransition, useActionState, useState, type FormEvent } from "react
 import Link from "next/link"
 import { ArrowRight, Search } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { draftingRoleLimit } from "@/lib/drafting-brief"
 import { governingLawNameLimit, governingLaws } from "@/lib/governing-law"
 import { contractLink } from "@/lib/contract-links"
 import { projectFoldersHref } from "@/lib/project-folders"
@@ -18,7 +19,7 @@ function hitHref(organisationId: string, hit: WorkspaceSearchHit) {
   if (!hit.contractId) return project
   const contract = `${project}/contracts/${hit.contractId}`
   if (hit.noteId) return `${contract}/notes#note-${hit.noteId}`
-  return hit.clause || hit.approval ? contractLink(contract, { revision: hit.revision ?? undefined, clause: hit.clause ?? undefined }) : contract
+  return hit.clause || hit.approval || hit.partyRole ? contractLink(contract, { revision: hit.revision ?? undefined, clause: hit.clause ?? undefined }) : contract
 }
 
 function comparisonValue(hit: WorkspaceSearchHit) {
@@ -29,13 +30,17 @@ function comparisonValue(hit: WorkspaceSearchHit) {
 
 type SelectedClause = { value: string; title: string; contract: string | null }
 
-function SearchHits({ organisationId, hits, clauses, selectClause }: {
+function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
   organisationId: string
   hits: WorkspaceSearchHit[]
   clauses: SelectedClause[]
   selectClause: (clause: SelectedClause) => void
+  filtered: boolean
 }) {
-  if (!hits.length) return <p className="projects-empty">No matches. Try different words or another project.</p>
+  if (!hits.length) return <>
+    <p className="projects-empty">No matches. Try different words or another project.</p>
+    {filtered && <p className="projects-empty">You can also remove a filter to broaden the search.</p>}
+  </>
   return <div className="workspace-search-results">
     {Object.entries(searchKinds).map(([kind, label]) => {
       const group = hits.filter(hit => hit.kind === kind)
@@ -47,8 +52,9 @@ function SearchHits({ organisationId, hits, clauses, selectClause }: {
           {group.map(hit => {
             const href = hitHref(organisationId, hit)
             const source = [hit.kind !== "project" ? hit.projectName : undefined,
-              hit.clause ? hit.contractTitle : undefined, hit.clause || hit.approval ? `Revision ${hit.revision}` : undefined,
-              hit.approval ? searchApprovalLabels[hit.approval] : undefined].filter(Boolean).join(" · ")
+              hit.clause ? hit.contractTitle : undefined, hit.clause || hit.approval || hit.partyRole ? `Revision ${hit.revision}` : undefined,
+              hit.approval ? searchApprovalLabels[hit.approval] : undefined,
+              hit.partyRole ? `Our role · ${hit.partyRole}` : undefined].filter(Boolean).join(" · ")
             const value = comparisonValue(hit)
             const included = clauses.some(clause => clause.value === value)
             return <li className={value ? "clause-search-result" : undefined} key={href}>
@@ -74,11 +80,12 @@ function SearchHits({ organisationId, hits, clauses, selectClause }: {
   </div>
 }
 
-export function WorkspaceSearch({ organisationId, projects, project, canFilterReview, action }: {
+export function WorkspaceSearch({ organisationId, projects, project, canFilterReview, canFilterRole, action }: {
   organisationId: string
   projects: { id: string; name: string }[]
   project?: string
   canFilterReview: boolean
+  canFilterRole: boolean
   action: (_previous: WorkspaceSearchState, form: FormData) => Promise<WorkspaceSearchState>
 }) {
   const [state, submit, pending] = useActionState(action, { hits: null })
@@ -87,11 +94,14 @@ export function WorkspaceSearch({ organisationId, projects, project, canFilterRe
   const [law, setLaw] = useState("")
   const [lawName, setLawName] = useState("")
   const [approval, setApproval] = useState("")
+  const [partyRole, setPartyRole] = useState("")
+  const [filtered, setFiltered] = useState(false)
   const [clauses, setClauses] = useState<SelectedClause[]>([])
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
+    setFiltered(Boolean(law || approval || partyRole.trim()))
     startTransition(() => submit(fields))
   }
 
@@ -138,6 +148,11 @@ export function WorkspaceSearch({ organisationId, projects, project, canFilterRe
           {Object.entries(searchApprovalLabels).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
         </select>
       </div>}
+      {canFilterRole && <div className="identity-input">
+        <label htmlFor="workspace-search-role">Our party’s role</label>
+        <input id="workspace-search-role" name="partyRole" value={partyRole} onChange={event => setPartyRole(event.target.value)}
+          maxLength={draftingRoleLimit} autoComplete="off" />
+      </div>}
       <Button type="submit" disabled={pending}><Search aria-hidden="true" /> {pending ? "Searching…" : "Search"}</Button>
     </form>
     <div role="status" className="workspace-search-status">
@@ -154,6 +169,6 @@ export function WorkspaceSearch({ organisationId, projects, project, canFilterRe
       {compareHref ? <Link className={buttonVariants()} href={compareHref} prefetch={false}>Compare selected clauses</Link>
         : <p role="status">Select one more clause to compare.</p>}
     </div>}
-    {state.hits && <SearchHits organisationId={organisationId} hits={state.hits} clauses={clauses} selectClause={selectClause} />}
+    {state.hits && <SearchHits organisationId={organisationId} hits={state.hits} clauses={clauses} selectClause={selectClause} filtered={filtered} />}
   </>
 }

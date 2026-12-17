@@ -5,8 +5,9 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { approveSnapshot, returnSnapshotForRevision, submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
-import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { changeContractDraftingBrief, createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { searchWorkspace } from "../../../src/server/workspace-search.ts"
+import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -164,6 +165,29 @@ try {
   await submitSearch.click()
   await clauses.getByText(/Returned for revision/).waitFor()
 
+  for (const [fixture, role] of [[delivery, "Distributor"], [renewals, "Supplier"]]) {
+    assert.equal((await changeContractDraftingBrief(pool, fixture.scope, {
+      requestId: randomUUID(), base: 3, brief: { ourRole: role },
+    })).revision, 4)
+  }
+  await words.fill('"payment deadline"')
+  await governingLaw.selectOption("SC")
+  await approval.selectOption("unsubmitted")
+  const partyRole = owner.getByLabel("Our party’s role", { exact: true })
+  await partyRole.fill(" SUPPLIER ")
+  await submitSearch.click()
+  await clauses.getByText(/Our role · Supplier/).waitFor()
+  assert.equal(await clauses.getByRole("checkbox").count(), 1)
+  const roleMatch = clauses.getByRole("link", { name: /When payment is due/ })
+  assert.equal(new URL(await roleMatch.getAttribute("href"), origin).searchParams.get("revision"), "4")
+  assert.equal(await partyRole.inputValue(), " SUPPLIER ")
+  assert.equal((await changeContractDraftingBrief(pool, renewals.scope, {
+    requestId: randomUUID(), base: 4, brief: { ourRole: "Sales agent" },
+  })).revision, 5)
+  await submitSearch.click()
+  await owner.getByText("You can also remove a filter to broaden the search.", { exact: true }).waitFor()
+  assert.equal(await roleMatch.count(), 0)
+
   const invitee = { email: "reader@example.test", name: "Comparison reader", role: "reader", password }
   await owner.goto(delivery.projectUrl + "/people")
   await registerColleague(owner, reader, invitee)
@@ -173,6 +197,12 @@ try {
   assert(!(await denied.text()).includes(renewals.text))
   await reader.goto(workspace + "/search")
   assert.equal(await reader.getByLabel("Internal review status", { exact: true }).count(), 0)
+  assert.equal(await reader.getByLabel("Our party’s role", { exact: true }).count(), 0)
+  const [readerGrant] = await listProjectAccess(pool, delivery.scope)
+  const readerScope = { organisationId, actorId: readerGrant.id }
+  const visibleQuery = { text: "newer working draft", phrase: true }
+  assert.equal((await searchWorkspace(pool, readerScope, delivery.scope.projectId, visibleQuery)).length, 1)
+  assert.deepEqual(await searchWorkspace(pool, readerScope, delivery.scope.projectId, visibleQuery, null, null, "Distributor"), [])
   await reader.getByLabel("Words or quoted phrase", { exact: true }).fill('"payment deadline"')
   await reader.getByLabel("Governing law", { exact: true }).selectOption("SC")
   await reader.getByRole("button", { name: "Search", exact: true }).click()

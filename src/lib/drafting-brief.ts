@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+export const draftingRoleLimit = 120
+
 export const draftingContextFields = [
   { name: "ourParty", label: "Our party", limit: 200 },
   { name: "otherParty", label: "Other party", limit: 200 },
-  { name: "ourRole", label: "Our party’s role", limit: 120 },
+  { name: "ourRole", label: "Our party’s role", limit: draftingRoleLimit },
   { name: "transactionType", label: "Transaction type", limit: 160 },
   { name: "documentLanguage", label: "Document language", limit: 80 },
   { name: "disputeForum", label: "Dispute forum or process", limit: 240 },
