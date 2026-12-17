@@ -645,6 +645,12 @@ button:not([disabled]) { cursor: pointer; }
 .workspace-search-results .workspace-projects { margin-top: 18px; }
 .workspace-search-result { grid-template-columns: minmax(0, 1fr) max-content; }
 .workspace-search-snippet { overflow-wrap: anywhere; }
+.contract-preview { width: min(940px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+.contract-preview-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-inline: 16px; }
+.contract-preview-status:not(:empty) { padding-block: 8px; }
+.contract-preview-status p { color: var(--soft); font-size: 13px; }
+.contract-preview iframe { width: 100%; height: min(72dvh, 760px); border: 0; background: #e9eef4; }
+@media print { .contract-preview { display: none; } }
 .snapshot-print-view { display: grid; gap: 12px; }
 .snapshot-print-launch { justify-self: start; }
 .snapshot-print-view iframe { width: 100%; height: max(360px, 72vh); border: 1px solid var(--border); border-radius: 8px; background: #e9eef4; }

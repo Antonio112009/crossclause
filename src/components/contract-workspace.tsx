@@ -16,6 +16,7 @@ import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
 import { ClauseImpact } from "@/components/clause-impact"
 import { DraftConflict } from "@/components/draft-conflict"
+import { ContractPreview } from "@/components/contract-preview"
 import { DraftColleagues } from "@/components/draft-colleagues"
 import { DraftingQuestions } from "@/components/drafting-questions"
 import { InsertCommands } from "@/components/insert-commands"
@@ -649,6 +650,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         {stored && canWrite && (remote.status === "retry" || remote.status === "unavailable") &&
           <Button variant="outline" onClick={remote.save}>Retry</Button>}
         {!stored && saveState === "failed" && <Button variant="outline" onClick={() => save(latest.current)}>Retry</Button>}
+        {stored && exportable && <ContractPreview href={stored.contractHref} revision={remote.confirmed.revision}
+          clause={remote.confirmed.draft.order.includes(active) ? active : undefined} unsaved={unsaved} />}
         {exportable && <Button className="print-control" variant="outline" aria-label="Download DOCX draft" title="Download DOCX draft"
           disabled={!editor || exportState === "preparing"} onClick={() => downloadDocx()}><Download /><span>DOCX</span></Button>
         }
