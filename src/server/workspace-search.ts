@@ -5,13 +5,13 @@ import { validUuid, withOrganisationRead, type OrganisationScope } from "./organ
 
 export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId: string | null,
   query: WorkspaceSearchQuery, law: WorkspaceSearchLaw | null = null, approval: WorkspaceSearchApproval | null = null,
-  partyRole: string | null = null) {
+  partyRole: string | null = null, includeArchived = false) {
   if (projectId !== null && !validUuid(projectId)) throw Error("Invalid project filter")
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<WorkspaceSearchHit>(`
       WITH visible_projects AS MATERIALIZED (
-        SELECT project_id, name FROM crossclause.project
-        WHERE organisation_id = $1 AND archived_at IS NULL AND ($2::uuid IS NULL OR project_id = $2)
+        SELECT project_id, name, archived_at IS NOT NULL AS archived FROM crossclause.project
+        WHERE organisation_id = $1 AND ($10::boolean OR archived_at IS NULL) AND ($2::uuid IS NULL OR project_id = $2)
       ), visible_contracts AS MATERIALIZED (
         SELECT c.project_id, project.name AS project_name, c.contract_id, c.title, c.head_revision,
           brief.drafting_brief->>'ourRole' AS party_role
@@ -41,14 +41,14 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
           ), 'unsubmitted') = $8::text
         ))
       ), client_projects AS (
-        SELECT pc.client_id, project.project_id, project.name
+        SELECT pc.client_id, project.project_id, project.name, project.archived
         FROM crossclause.project_client AS pc JOIN visible_projects AS project USING (project_id)
         WHERE pc.organisation_id = $1
       ), visible_clients AS (
         SELECT DISTINCT ON (oc.client_id) oc.client_id, cp.project_id, coalesce(cp.name, 'Client directory') AS project_name, oc.name
         FROM crossclause.organisation_client AS oc LEFT JOIN client_projects AS cp USING (client_id)
         WHERE oc.organisation_id = $1 AND ($2::uuid IS NULL OR cp.project_id IS NOT NULL)
-        ORDER BY oc.client_id, cp.name, cp.project_id
+        ORDER BY oc.client_id, cp.archived, cp.name, cp.project_id
       ), search_query AS (
         SELECT CASE WHEN $4::boolean THEN phraseto_tsquery('pg_catalog.simple', $3)
           ELSE plainto_tsquery('pg_catalog.simple', $3) END AS value
@@ -89,6 +89,7 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
         WHERE document.title @@ search_query.value OR document.body @@ search_query.value
       )
       SELECT kind, project_id AS "projectId", project_name AS "projectName", contract_id AS "contractId",
+        $10::boolean AND EXISTS (SELECT FROM visible_projects AS p WHERE p.project_id = ranked.project_id AND p.archived) AS archived,
         contract_title AS "contractTitle", revision, clause_id AS clause, note_id AS "noteId", client_id AS "clientId", folder_id AS "folderId", coalesce(title, 'Internal note') AS title,
         ts_headline('pg_catalog.simple', body, value, 'StartSel="", StopSel="", MaxFragments=1, MinWords=6, MaxWords=18') AS snippet,
         $8::text AS approval, CASE WHEN $9::text IS NOT NULL THEN (
@@ -97,7 +98,7 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
         ) END AS "partyRole"
       FROM ranked WHERE position <= $5 ORDER BY kind, position
     `, [scope.organisationId, projectId, query.text, query.phrase, searchResultLimit,
-      law === "unset" ? law : law?.code ?? null, law === "unset" ? null : law?.customName ?? null, approval, partyRole])
+      law === "unset" ? law : law?.code ?? null, law === "unset" ? null : law?.customName ?? null, approval, partyRole, includeArchived])
     return rows
   })
 }

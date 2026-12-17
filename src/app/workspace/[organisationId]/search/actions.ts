@@ -25,6 +25,7 @@ export async function searchOrganisation(organisationId: string, _previous: Work
   const approval = form.get("approval") || null
   if (approval !== null && !isWorkspaceSearchApproval(approval)) return { hits: null, error: "Choose a review status from the list." }
   const partyRole = parseWorkspaceSearchRole(form.get("partyRole"))
+  const includeArchived = form.get("includeArchived") === "on"
   if (partyRole === undefined) return { hits: null, error: "Enter a valid role from the drafting brief." }
   const scope = { organisationId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool
@@ -35,7 +36,7 @@ export async function searchOrganisation(organisationId: string, _previous: Work
     if (partyRole && organisation.role !== "owner" && organisation.role !== "editor") {
       return { hits: null, error: "The role filter requires access to edit drafting briefs." }
     }
-    return { hits: await searchWorkspace(pool, scope, project, query, law, approval, partyRole) }
+    return { hits: await searchWorkspace(pool, scope, project, query, law, approval, partyRole, includeArchived) }
   } catch {
     return { hits: null, error: "Could not search this organisation. Try again." }
   }
