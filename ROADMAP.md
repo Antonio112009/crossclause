@@ -127,7 +127,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [DOC-002](docs/requirements/drafting.md#doc-002) Edit structure · `draft` · `untested`
 - [x] [DOC-003](docs/requirements/drafting.md#doc-003) Save without losing work · `verified` · `passed`
 - [ ] [DOC-004](docs/requirements/drafting.md#doc-004) Compare and restore snapshots · `draft` · `untested`
-- [ ] [DOC-010](docs/requirements/drafting.md#doc-010) Explain terms and abbreviations · `draft` · `untested`
+- [ ] [DOC-010](docs/requirements/drafting.md#doc-010) Explain terms and abbreviations · `draft` · `stale`
 - [ ] [DOC-011](docs/requirements/drafting.md#doc-011) Duplicate a contract · `draft` · `untested`
 - [ ] [DOC-012](docs/requirements/drafting.md#doc-012) Switch document views · `draft` · `untested`
 - [ ] [DOC-014](docs/requirements/drafting.md#doc-014) Trace authorship and label versions · `draft` · `untested`

@@ -82,6 +82,8 @@ Open paginated client preview from any clause without exporting. Show selected [
 
 Link selected words or abbreviations to definitions or add footnotes. Use the chosen source for [in-app reading](connections.md#lnk-007). Ask which expansion applies if ambiguous. Preserve the author’s chosen explanation in print. Update numbering and anchors when paragraphs move.
 
+An editor can insert a cross-reference at the caret or replace a selection within one paragraph. Choose the destination by its current number and heading. Keep selected words for a definition link, or display the current destination number for a numbered reference. Store the destination's stable clause ID. Keep the chosen words and destination in the inspector and Word export, and flag a removed target.
+
 **Acceptance.** Link SLA to clause 1 and footnote another word. DOCX links the first without a duplicate footnote and numbers the second with its text. Internal comments remain private. Removing the definition flags a broken link.
 
 <a id="doc-011"></a>

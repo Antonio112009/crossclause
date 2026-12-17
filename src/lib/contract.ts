@@ -44,14 +44,28 @@ export function targetLabel(target: Target, order: readonly ClauseId[]) {
   return isClauseId(target) ? "Clause " + (index + 1) : "Defined term"
 }
 
-function referenceAttributes(target: Target, order: readonly ClauseId[]) {
-  const unresolved = !order.includes(targetClause(target))
-  const label = unresolved || isClauseId(target) ? targetLabel(target, order) : "Business Day"
-  return { target, label, unresolved }
+export const referenceWordingLimit = 120
+
+export function referenceWording(value: unknown) {
+  if (typeof value !== "string") return undefined
+  const wording = value.trim()
+  return wording && wording.length <= referenceWordingLimit && !/[\u0000-\u001f]/u.test(wording) ? wording : undefined
 }
 
-export function referenceText(target: Target, order: readonly ClauseId[]) {
-  return referenceAttributes(target, order).label
+function referenceSource(target: Target, value: unknown) {
+  const wording = referenceWording(value)
+  return wording ? { target, wording } : { target }
+}
+
+function referenceAttributes(target: Target, order: readonly ClauseId[], value: unknown) {
+  const source = referenceSource(target, value)
+  const unresolved = !order.includes(targetClause(target))
+  const label = unresolved ? "Unresolved reference" : source.wording ?? (isClauseId(target) ? targetLabel(target, order) : "Business Day")
+  return { ...source, label, unresolved }
+}
+
+export function referenceText(target: Target, order: readonly ClauseId[], wording?: unknown) {
+  return referenceAttributes(target, order, wording).label
 }
 
 export function isTarget(value: unknown): value is Target {
@@ -109,8 +123,8 @@ function documentOrder(document: ProseMirrorNode): ClauseId[] | undefined {
 
 function projectReferences(node: JSONContent, order?: readonly ClauseId[]): JSONContent {
   if (node.type === "reference" && isTarget(node.attrs?.target)) {
-    const { target } = node.attrs
-    return { ...node, attrs: order ? referenceAttributes(target, order) : { target } }
+    const { target, wording } = node.attrs
+    return { ...node, attrs: order ? referenceAttributes(target, order, wording) : referenceSource(target, wording) }
   }
   return node.content ? { ...node, content: node.content.map(child => projectReferences(child, order)) } : node
 }
@@ -120,7 +134,8 @@ export function remapDraftAnchors(draft: OrderedDraft, anchor: (id: ClauseId) =>
     const target = node.attrs?.target
     if (node.type === "reference" && isTarget(target)) {
       const clause = anchor(targetClause(target))
-      return { ...node, attrs: { target: isClauseId(target) ? clause : `${businessDayPrefix}${clause}` } }
+      const updated: Target = isClauseId(target) ? clause : `${businessDayPrefix}${clause}`
+      return { ...node, attrs: referenceSource(updated, node.attrs?.wording) }
     }
     return node.content ? { ...node, content: node.content.map(remap) } : node
   }
@@ -173,7 +188,7 @@ const Clause = Node.create({
           tr.setNodeMarkup(pos, undefined, { ...node.attrs, number: index + 1 })
         }
         if (node.type.name === "reference" && isTarget(node.attrs.target)) {
-          const attrs = referenceAttributes(node.attrs.target, order)
+          const attrs = referenceAttributes(node.attrs.target, order, node.attrs.wording)
           if (node.attrs.label !== attrs.label || node.attrs.unresolved !== attrs.unresolved) {
             tr.setNodeMarkup(pos, undefined, attrs)
           }
@@ -328,12 +343,12 @@ export const extensions = [
     inline: true,
     atom: true,
     selectable: false,
-    addAttributes: () => ({ target: { default: null }, label: { default: null }, unresolved: { default: false } }),
+    addAttributes: () => ({ target: { default: null }, wording: { default: null }, label: { default: null }, unresolved: { default: false } }),
     parseHTML: () => [{
       tag: "button[data-reference]",
       getAttrs: node => {
         const target = node.getAttribute("data-reference")
-        return isTarget(target) ? { target } : false
+        return isTarget(target) ? referenceSource(target, node.getAttribute("data-reference-wording")) : false
       },
     }],
     renderHTML: ({ node }) => {
@@ -341,9 +356,10 @@ export const extensions = [
       if (!isTarget(target)) return ["span", {}, "Unresolved reference"]
       return ["button", {
         type: "button", "data-reference": target, class: "inline-reference",
+        "data-reference-wording": referenceWording(node.attrs.wording),
         "data-unresolved": node.attrs.unresolved ? "true" : undefined,
         contenteditable: "false",
-      }, node.attrs.label ?? referenceText(target, initialOrder)]
+      }, node.attrs.label ?? referenceText(target, initialOrder, node.attrs.wording)]
     },
   }),
 ]
@@ -386,7 +402,7 @@ export function references(content: JSONContent): Target[] {
 export function excerpt(content: JSONContent, order: readonly ClauseId[]): string {
   return (content.content ?? []).map(block => (block.content ?? []).map(node => {
     if (node.type === "reference" && isTarget(node.attrs?.target)) {
-      return referenceText(node.attrs.target, order)
+      return referenceText(node.attrs.target, order, node.attrs.wording)
     }
     return node.type === "hardBreak" ? " " : node.text ?? ""
   }).join("")).join(" ")
@@ -428,7 +444,7 @@ function clientInline(node: JSONContent, order: readonly ClauseId[]): ClientInli
     const target = targetClause(node.attrs.target)
     return {
       kind: "reference",
-      label: referenceText(node.attrs.target, order),
+      label: referenceText(node.attrs.target, order, node.attrs.wording),
       target: order.includes(target) ? target : undefined,
     }
   }

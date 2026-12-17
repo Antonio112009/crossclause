@@ -474,6 +474,9 @@ button:not([disabled]) { cursor: pointer; }
 .contract-share-dialog { width: min(440px, calc(100vw - 32px)); }
 .contract-share-body { display: grid; gap: 10px; padding: 18px; }
 .contract-share-body > p { font-size: 13px; color: var(--soft); }
+.clause-link-form button { justify-self: start; }
+.clause-link-wording { display: flex; align-items: flex-start; gap: 8px; overflow-wrap: anywhere; font-size: 13px; }
+.clause-link-wording input { margin-top: 3px; }
 .snapshot-text h3 { font-size: 12px; font-weight: 650; color: var(--soft); margin-bottom: 4px; }
 @media (max-width: 540px) { .identity-topbar { padding-inline: 14px; } .identity-account { display: none; } }
 @media (max-width: 680px) { .saved-at { display: none; } }
