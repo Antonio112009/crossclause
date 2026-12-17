@@ -83,6 +83,23 @@ try {
   await heading(page, title).waitFor()
   await page.getByText(wording, { exact: true }).waitFor()
   await page.getByText(/Governing law · England and Wales/).waitFor()
+  const previewHref = contract + "/preview?revision=2"
+  const savedPreview = await page.request.get(previewHref)
+  assert.equal(savedPreview.status(), 200)
+  const savedDocument = await savedPreview.text()
+  await page.route(previewHref, route => route.fulfill({ status: 503, body: "Unavailable" }))
+  await button(page, "Открыть предпросмотр сохранённого договора").click()
+  const preview = page.getByRole("dialog", { name: "Предпросмотр для клиента", exact: true })
+  await preview.getByRole("alert").getByText("Не удалось загрузить сохранённый документ.", { exact: true }).waitFor()
+  await page.unroute(previewHref)
+  await button(preview, "Обновить предпросмотр").click()
+  const document = preview.frameLocator('iframe[title="Сохранённый документ для клиента"]')
+  await document.getByText(wording, { exact: true }).waitFor()
+  await preview.getByText("Сохранённая редакция 2", { exact: true }).waitFor()
+  await button(preview, "Открыть окно печати").waitFor()
+  await button(preview, "Закрыть предпросмотр").click()
+  await preview.waitFor({ state: "hidden" })
+
   const paragraph = page.getByTestId("canvas").locator(".tiptap p").filter({ hasText: wording })
   await paragraph.click()
   await button(page, "Вставить в договор").click()
@@ -153,6 +170,9 @@ try {
   await page.getByRole("heading", { name: "Contracts", exact: true }).waitFor()
   await page.locator("[data-layout=cards]").getByRole("link", { name: title, exact: true }).waitFor()
   assert.equal(await button(page, `Favourite ${title}`).getAttribute("aria-pressed"), "true")
+  assert.equal(await (await page.request.get(previewHref)).text(), savedDocument)
+  await page.goto(contract)
+  await button(page, "Preview saved contract").waitFor()
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

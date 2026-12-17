@@ -3,6 +3,7 @@
 
 import { useId, useRef, useState } from "react"
 import { Eye, Printer, X } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import type { ClauseId } from "@/lib/contract"
 import { printClauseAnchor } from "@/lib/print-document"
@@ -12,6 +13,7 @@ type Preview = { revision: number; clause?: ClauseId; attempt: number }
 export function ContractPreview({ href, revision, clause, unsaved }: {
   href: string; revision: number; clause?: ClauseId; unsaved: boolean
 }) {
+  const t = useTranslations("clientPreview")
   const heading = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
@@ -37,30 +39,30 @@ export function ContractPreview({ href, revision, clause, unsaved }: {
 
   const stale = preview && revision !== preview.revision
   return <>
-    <Button className="print-control" variant="outline" aria-haspopup="dialog" aria-label="Preview saved contract"
-      title="Preview saved contract" onClick={() => { load(); dialog.current?.showModal() }}>
-      <Eye aria-hidden="true" /><span>Preview</span>
+    <Button className="print-control" variant="outline" aria-haspopup="dialog" aria-label={t("open")}
+      title={t("open")} onClick={() => { load(); dialog.current?.showModal() }}>
+      <Eye aria-hidden="true" /><span>{t("button")}</span>
     </Button>
     <dialog aria-labelledby={heading} className="snapshot-dialog contract-preview" ref={dialog}
       onClose={() => setPreview(undefined)} onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
       <header className="snapshot-header">
-        <div><h2 id={heading}>Client preview</h2>{preview && <p>Saved revision {preview.revision}</p>}</div>
+        <div><h2 id={heading}>{t("title")}</h2>{preview && <p>{t("revision", { revision: preview.revision })}</p>}</div>
         <div className="version-actions">
           <Button size="sm" variant="outline" disabled={status !== "ready"}
-            onClick={() => frame.current?.contentWindow?.print()}><Printer aria-hidden="true" /> Open print dialog</Button>
-          <Button size="icon-sm" variant="ghost" aria-label="Close client preview" onClick={() => dialog.current?.close()}><X /></Button>
+            onClick={() => frame.current?.contentWindow?.print()}><Printer aria-hidden="true" /> {t("print")}</Button>
+          <Button size="icon-sm" variant="ghost" aria-label={t("close")} onClick={() => dialog.current?.close()}><X /></Button>
         </div>
       </header>
       {preview && <>
         <div className="contract-preview-status" aria-live="polite">
-          {status === "loading" && <p>Loading saved preview…</p>}
-          {status === "unavailable" && <p role="alert">Could not load the saved preview.</p>}
-          {stale && <p>A newer saved revision is available.</p>}
-          {unsaved && <p>The editor has unsaved changes.</p>}
-          {(stale || status === "unavailable") && <Button size="sm" variant="outline" onClick={load}>Refresh preview</Button>}
+          {status === "loading" && <p>{t("loading")}</p>}
+          {status === "unavailable" && <p role="alert">{t("unavailable")}</p>}
+          {stale && <p>{t("stale")}</p>}
+          {unsaved && <p>{t("unsaved")}</p>}
+          {(stale || status === "unavailable") && <Button size="sm" variant="outline" onClick={load}>{t("refresh")}</Button>}
         </div>
         <iframe key={preview.attempt} src={href + "/preview?revision=" + preview.revision} ref={frame}
-          title="Saved client document" sandbox="allow-same-origin allow-modals" onLoad={loaded}
+          title={t("frame")} sandbox="allow-same-origin allow-modals" onLoad={loaded}
           onError={() => setStatus("unavailable")} hidden={status === "unavailable"} />
       </>}
     </dialog>

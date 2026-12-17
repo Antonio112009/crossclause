@@ -15,6 +15,8 @@ On Home, a signed-in user can switch between British English and Russian. Rememb
 
 Use the selected language for the editor’s organisation switcher, including its confirmation, save and recovery feedback. Keep organisation names as entered.
 
+Localise the editor’s client preview controls, revision label, accessible frame title and recovery messages. The document inside the preview uses the same saved wording, metadata and print rendering in either interface language.
+
 **Acceptance.** Switching to Russian and dark mode preserves the English original, jurisdiction, print colours, DOCX, PDF and reading position.
 
 <a id="ux-002"></a>

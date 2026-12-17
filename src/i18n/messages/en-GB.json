@@ -120,6 +120,20 @@
     "pinDenied": "This draft cannot be pinned with your current access.",
     "pinFailed": "Could not update the shared pin. Try again."
   },
+  "clientPreview": {
+    "open": "Preview saved contract",
+    "button": "Preview",
+    "title": "Client preview",
+    "revision": "Saved revision {revision}",
+    "print": "Open print dialog",
+    "close": "Close client preview",
+    "loading": "Loading saved preview…",
+    "unavailable": "Could not load the saved preview.",
+    "stale": "A newer saved revision is available.",
+    "unsaved": "The editor has unsaved changes.",
+    "refresh": "Refresh preview",
+    "frame": "Saved client document"
+  },
   "insertion": {
     "open": "Insert content",
     "shortcut": "Insert content (/)",
