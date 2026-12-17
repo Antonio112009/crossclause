@@ -49,6 +49,8 @@ Inside the organisation workspace, show up to six recent document saves from the
 
 On Home, a non-isolated organisation’s owner sees up to three recent contract saves below its workspace entry. Each save opens the exact revision with its recorded author, action and time. Recheck ownership, isolation and project access in the activity read. Exclude archives. An isolated organisation or an organisation where the viewer is an invitee keeps the workspace entry without an activity summary. Distinguish an empty summary from an unavailable one.
 
+Show the number of open starter questions in the viewer’s editable drafts. The organisation’s question list groups unanswered and reopened questions by contract. Exclude answered, deferred and inapplicable questions from this count and exclude archived projects. Link each group to its working draft. On Home show this count only to the owner of a non-isolated organisation. Inside its workspace, editors can open the same list within their project grants. Distinguish an unavailable count from zero.
+
 **Acceptance.** Two pending findings on one assigned document count once. Selecting an activity opens the relevant revision. Show a clear empty state for a new organisation. For [isolated organisations](workspace.md#org-006), show only the workspace entry outside it and reveal activity and counts inside. Recheck access on opening and restoring Home. A failed load never looks like zero work.
 
 <a id="ux-006"></a>
