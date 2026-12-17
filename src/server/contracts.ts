@@ -10,7 +10,7 @@ import type { ProjectScope } from "./projects.ts"
 export type ContractScope = ProjectScope & { contractId: string }
 type ContractSummary = { id: string; title: string }
 type Revision = { revision: number; savedAt: Date }
-type HistoryEntry = Revision & { authorId: string; restoredFrom: number | null; undoesRevision: number | null }
+type HistoryEntry = Revision & { authorId: string; authorName: string; restoredFrom: number | null; undoesRevision: number | null }
 type ContractRow = ContractSummary & Revision & {
   draft: unknown
   canEdit: boolean
@@ -94,7 +94,8 @@ export function listContractRevisions(pool: Pool, scope: ContractScope, before?:
   const pageSize = 30
   return withOrganisationRead(pool, scope, async client => {
     const result = await client.query<HistoryEntry>(`
-      SELECT revision, created_at AS "savedAt", created_by AS "authorId", restored_from AS "restoredFrom",
+      SELECT revision, created_at AS "savedAt", created_by AS "authorId", author_name AS "authorName",
+        restored_from AS "restoredFrom",
         undoes_revision AS "undoesRevision"
       FROM crossclause.contract_revision
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3
