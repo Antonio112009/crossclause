@@ -8,11 +8,14 @@ import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
 import { createClauseNote, recordClauseActivity, type ClauseActivityInput } from "@/server/contract-notes"
 import { contractTitle, contractTitleLimit, createContract, saveContract } from "@/server/contracts"
+import { recordDraftingDecision } from "@/server/drafting-decisions"
 import { validUuid } from "@/server/organisations"
 import { projectName, projectNameLimit, renameProject } from "@/server/projects"
 import type { DraftSave } from "@/lib/draft-save"
 import { isClauseId } from "@/lib/contract"
 import { noteText, validNoteReason } from "@/lib/clause-notes"
+import { contractRevisionNumber } from "@/lib/contract-links"
+import { isDraftingDecisionState } from "@/lib/drafting-questions"
 import { findStarterTemplate, type StarterReference } from "@/lib/starter-templates"
 import { parseGoverningLaw } from "@/lib/governing-law"
 
@@ -66,6 +69,29 @@ export async function addContract(organisationId: string, projectId: string, req
 export async function addStarterContract(organisationId: string, projectId: string, requestId: string,
   starterId: string, starterVersion: number, _previous: string | null, form: FormData) {
   return createProjectDraft(organisationId, projectId, requestId, form, { id: starterId, version: starterVersion })
+}
+
+export async function saveDraftingDecision(organisationId: string, projectId: string, contractId: string,
+  question: string, id: string, _previous: string | null, form: FormData) {
+  if (![organisationId, projectId, contractId, id].every(validUuid)) return "This draft is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const revision = contractRevisionNumber(form.get("revision"))
+  const replaces = form.get("replaces") || null
+  const state = form.get("state")
+  const body = form.get("body")
+  if (revision === null || (replaces !== null && typeof replaces !== "string") || !isDraftingDecisionState(state) ||
+    (body !== null && typeof body !== "string")) return "Choose a decision for a saved revision."
+
+  const result = await recordDraftingDecision(identity.runtime.applicationPool, {
+    organisationId, projectId, contractId, actorId: identity.actor.id,
+  }, { question, id, replaces, revision, state, body }).catch(() => undefined)
+  if (result === "invalid") return "Enter an answer or reason for this decision."
+  if (result === "conflict") return "This question changed. Reopen the draft to see the latest decision."
+  if (result === "unavailable") return "This drafting question is unavailable."
+  if (result !== "saved") return "Could not save your decision. Try again."
+  revalidatePath(`/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`)
+  return null
 }
 
 export async function writeContract(organisationId: string, projectId: string, contractId: string, input: DraftSave) {

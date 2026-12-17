@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { Pool } from "pg"
+import { noteText } from "../lib/clause-notes.ts"
+import { draftingQuestions, isDraftingDecisionState, type DraftingDecision, type DraftingDecisionState } from "../lib/drafting-questions.ts"
+import { findStarterVersion } from "../lib/starter-templates.ts"
+import { readContract, type ContractScope } from "./contracts.ts"
+import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
+
+type DecisionInput = {
+  id: string
+  replaces: string | null
+  revision: number
+  question: string
+  state: DraftingDecisionState
+  body: string | null
+}
+
+export function listDraftingDecisions(pool: Pool, scope: ContractScope): Promise<DraftingDecision[]> {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<Omit<DraftingDecision, "recordedAt"> & { recordedAt: Date }>(`
+      SELECT DISTINCT ON (question_key) decision_id AS id, question_key AS question, state, revision,
+        clause_id AS clause, body, author_name AS author, recorded_at AS "recordedAt"
+      FROM crossclause.drafting_question_decision
+      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3
+      ORDER BY question_key, position DESC
+    `, [scope.organisationId, scope.projectId, scope.contractId])
+    return rows.map(({ recordedAt, ...decision }) => ({ ...decision, recordedAt: recordedAt.toISOString() }))
+  })
+}
+
+export async function recordDraftingDecision(pool: Pool, scope: ContractScope, input: DecisionInput) {
+  const { id, replaces, revision, state, question } = input
+  if (!validUuid(id) || (replaces !== null && (!validUuid(replaces) || replaces.toLowerCase() === id.toLowerCase())) ||
+    !isDraftingDecisionState(state) || (state === "reopened" && replaces === null) ||
+    !Number.isInteger(revision) || revision < 1 || revision > 2_147_483_647) return "unavailable"
+
+  const body = noteText(input.body)
+  if (!body && (state === "answered" || state === "inapplicable" || input.body?.trim())) return "invalid"
+
+  const contract = await readContract(pool, scope, revision)
+  if (!contract?.canEdit) return "unavailable"
+  const starter = findStarterVersion(contract.starterId, contract.starterVersion)
+  const selected = starter?.questions.find(item => item.id === question)
+  if (!selected) return "unavailable"
+  const [{ target }] = draftingQuestions([selected], contract.draft, contract.draft.order[0])
+
+  const { organisationId, projectId, contractId, actorId } = scope
+  const values = [organisationId, projectId, contractId, question, id, replaces, revision, target ?? null, state, body, actorId]
+  return withOrganisationWrite(pool, scope, async client => {
+    const written = await client.query(`
+      INSERT INTO crossclause.drafting_question_decision (organisation_id, project_id, contract_id, question_key, decision_id,
+        replaces_id, revision, clause_id, state, body, recorded_by, author_name)
+      SELECT $1::uuid, $2::uuid, $3::uuid, $4, $5::uuid, $6::uuid, $7::integer, $8, $9, $10,
+        actor.account_id, actor.display_name
+      FROM crossclause.account AS actor
+      WHERE actor.account_id = $11 AND crossclause.can_edit_project($1, $2)
+        AND ($6::uuid IS NULL OR EXISTS (
+          SELECT FROM crossclause.drafting_question_decision
+          WHERE (organisation_id, project_id, contract_id, question_key, decision_id) = ($1, $2, $3, $4, $6)
+        ))
+      ON CONFLICT DO NOTHING
+    `, values)
+    if (written.rowCount) return "saved"
+    const prior = await client.query(`
+      SELECT FROM crossclause.drafting_question_decision
+      WHERE (organisation_id, project_id, contract_id, question_key, decision_id) = ($1, $2, $3, $4, $5)
+        AND replaces_id IS NOT DISTINCT FROM $6::uuid AND revision = $7 AND clause_id IS NOT DISTINCT FROM $8::text
+        AND state = $9 AND body IS NOT DISTINCT FROM $10::text AND recorded_by = $11
+    `, values)
+    return prior.rowCount ? "saved" : "conflict"
+  })
+}
