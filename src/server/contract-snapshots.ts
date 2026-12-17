@@ -18,6 +18,17 @@ export function listContractSnapshots(pool: Pool, scope: ContractScope): Promise
   })
 }
 
+export function readContractSnapshot(pool: Pool, scope: ContractScope, snapshotId: string): Promise<Snapshot | null> {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<Snapshot>(`
+      SELECT snapshot_id AS id, name, revision, named_at AS "namedAt"
+      FROM crossclause.contract_snapshot
+      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND snapshot_id = $4
+    `, [scope.organisationId, scope.projectId, scope.contractId, snapshotId])
+    return rows[0] ?? null
+  })
+}
+
 export async function nameContractSnapshot(pool: Pool, scope: ContractScope, input: { id: string; revision: number; name: string }) {
   const name = input.name.trim()
   if (!validUuid(input.id) || !validSnapshotName(name) || name.includes("\0") ||
@@ -50,16 +61,9 @@ export async function restoreContractSnapshot(pool: Pool, scope: ContractScope, 
   requestId: string; base: number
 }): Promise<SaveResult> {
   if (!validUuid(snapshotId)) return { status: "unavailable" }
-  const revision = await withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<{ revision: number }>(`
-      SELECT revision FROM crossclause.contract_snapshot
-      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND snapshot_id = $4
-    `, [scope.organisationId, scope.projectId, scope.contractId, snapshotId])
-    return rows[0]?.revision
-  })
-  if (!revision) return { status: "unavailable" }
-
-  const source = await readContract(pool, scope, revision)
+  const snapshot = await readContractSnapshot(pool, scope, snapshotId)
+  if (!snapshot) return { status: "unavailable" }
+  const source = await readContract(pool, scope, snapshot.revision)
   if (!source?.canEdit) return { status: "unavailable" }
-  return saveContract(pool, scope, { ...input, draft: source.draft }, revision)
+  return saveContract(pool, scope, { ...input, draft: source.draft }, snapshot.revision)
 }
