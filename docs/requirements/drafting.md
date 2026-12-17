@@ -66,6 +66,8 @@ When a compared revision pins a different client layout, show its letterhead nam
 
 When the selected revisions record different review dates, show the intended execution date and assessment date separately for each side. Identify an unset date explicitly. Use the exact saved values even when a later draft exists and all wording matches.
 
+When two compared revisions differ in their drafting briefs, show the changed fields from each saved revision alongside its number. Mark an unanswered field as Open and preserve the value entered to record that a field does not apply. Show these private details only when the viewer is permitted to edit the brief. The client copy and the independent clause comparison exclude them.
+
 **Acceptance.** Identify moves without edits separately. Restoring the first of three versions preserves the others and their attribution.
 
 <a id="doc-005"></a>

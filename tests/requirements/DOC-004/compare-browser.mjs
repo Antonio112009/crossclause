@@ -5,7 +5,8 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { readDraft } from "../../../src/lib/contract.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
-import { changeContractReviewDates, changeContractGoverningLaw, listContractRevisions, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { changeContractDraftingBrief, changeContractReviewDates, changeContractGoverningLaw, listContractRevisions, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -112,6 +113,37 @@ try {
   await comparison.getByRole("heading", { name: "Revision 7 compared with 7", exact: true }).waitFor()
   assert.equal(await dates.count(), 0)
   assert.equal((await readContract(pool, scope)).revision, 10)
+
+  const firstBrief = { ourParty: "Fictional provider", paymentBasis: "Private fees agreed at 17 units" }
+  const secondBrief = { ourParty: "Fictional provider", paymentBasis: "Does not apply", paymentCurrency: "Synthetic credits" }
+  for (const [base, brief] of [[10, firstBrief], [11, secondBrief], [12, { paymentBasis: "Later private rate" }]]) {
+    assert.equal((await changeContractDraftingBrief(pool, scope, { requestId: randomUUID(), base, brief })).revision, base + 1)
+  }
+  const fixedComparison = versions + "?compare=11&against=12"
+  await page.goto(fixedComparison)
+  const brief = comparison.getByRole("region", { name: "Drafting brief changed", exact: true })
+  const briefFor = revision => brief.locator(".snapshot-text > div").filter({ has: page.getByRole("heading", { name: `Revision ${revision}`, exact: true }) })
+  await briefFor(11).getByText(firstBrief.paymentBasis, { exact: true }).waitFor()
+  await briefFor(11).getByText("Open", { exact: true }).waitFor()
+  await briefFor(12).getByText(secondBrief.paymentBasis, { exact: true }).waitFor()
+  await briefFor(12).getByText(secondBrief.paymentCurrency, { exact: true }).waitFor()
+  assert.equal(await brief.getByText("Our party", { exact: true }).count(), 0)
+  assert.equal(await brief.getByText("Later private rate", { exact: true }).count(), 0)
+  await comparison.getByText("The saved text matches.", { exact: true }).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, 13)
+
+  const reader = await browser.newPage()
+  reader.setDefaultTimeout(7500)
+  await page.goto(contract.split("/contracts/")[0] + "/people")
+  const invitee = { email: "reader@example.test", name: "Comparison Reader", role: "reader", password }
+  await registerColleague(page, reader, invitee)
+  await enrolFirstSession(reader, { origin, ...invitee })
+  const readerResult = await reader.goto(fixedComparison)
+  assert.equal(readerResult.status(), 200)
+  await reader.getByRole("heading", { name: "Revision 11 compared with 12", exact: true }).waitFor()
+  assert(!(await readerResult.text()).includes(firstBrief.paymentBasis))
+  assert.equal(await reader.getByRole("region", { name: "Drafting brief changed", exact: true }).count(), 0)
+
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
