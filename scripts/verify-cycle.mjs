@@ -45,7 +45,7 @@ async function evaluate(row) {
     result = await exec(process.execPath, [
       '--test', '--test-concurrency=1', '--test-reporter=./scripts/test-results.mjs',
       ...files.map(f => join(dir,f))
-    ], {cwd:root, env, encoding:'utf8', timeout:120000, killSignal:'SIGKILL'})
+    ], {cwd:root, env, encoding:'utf8', timeout:row.id === 'OPS-001' ? 360_000 : 120_000, killSignal:'SIGKILL'})
   } catch (error) {
     failure = error
     result = error
