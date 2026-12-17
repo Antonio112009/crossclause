@@ -40,6 +40,7 @@ button:not([disabled]) { cursor: pointer; }
 }
 .contract-tabs li[data-active="true"] { background: var(--background); border-color: var(--border); }
 .contract-tabs li > a { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
+.contract-tabs a[aria-current="page"] { font-weight: 650; }
 .contract-tabs li > a span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .contract-tabs li > a small { flex: 0 0 auto; color: var(--soft); }
 .contract-tabs > p { padding: 2px 12px 5px; font-size: 12px; }
