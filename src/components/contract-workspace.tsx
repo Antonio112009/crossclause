@@ -467,7 +467,12 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     <header className="document-bar">
       <div className="document-name">
         <span className="file-icon"><FileText size={21} /></span>
-        <div><h1>{agreement.title}</h1>{!stored && <p>{agreement.supplier} <span>·</span> {agreement.client}</p>}</div>
+        <div>
+          <h1>{agreement.title}</h1>
+          {stored
+            ? <p>Governing law · {stored.governingLaw ?? "To be selected"}</p>
+            : <p>{agreement.supplier} <span>·</span> {agreement.client}</p>}
+        </div>
       </div>
       <div className="document-actions">
         <span className="save-status" role="status" data-error={saveError}>

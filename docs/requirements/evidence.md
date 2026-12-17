@@ -19,6 +19,8 @@ These references require expert assessment of applicability, versions and except
 
 Show governing law, region and pack version in editor and report independently of language. Allow future US packs to distinguish states and applicable federal rules, and support other countries. Separate governing law, intended execution date, assessment date and transaction facts. For missing law, conflicting clauses or unavailable packs, show available textual checks and explain skipped legal analysis.
 
+At draft creation let the author explicitly select England and Wales, Scotland, Northern Ireland or another named legal system. The author can leave the selection open. Preserve the chosen governing law in the saved revision and retain it when reopening or restoring that revision. Show the selected law in the editor separately from its document text.
+
 **Acceptance.** Selecting Scotland cannot run EW. Ask for missing dates rather than assuming today.
 
 <a id="law-002"></a>

@@ -421,6 +421,11 @@ button:not([disabled]) { cursor: pointer; }
 @media (max-width: 700px) {
   .template-library { grid-template-columns: minmax(0, 1fr); }
 }
+.draft-creation-form { margin-top: 0; max-width: 640px; }
+.draft-creation-form fieldset { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 8px 12px; }
+.draft-creation-form button { grid-column: 1 / -1; justify-self: start; }
+.draft-creation-form p { grid-column: 1 / -1; }
+.draft-law-mismatch { padding: 8px 10px; border-radius: 6px; background: #fff3cc; color: #674910; font-size: 13px; }
 .projects-empty { padding-block: 4px; color: var(--soft); }
 .stored-project-link { display: inline-flex; gap: 5px; align-items: center; color: var(--primary); }
 .saved-at { color: var(--soft); }
