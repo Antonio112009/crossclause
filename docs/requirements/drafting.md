@@ -34,6 +34,8 @@ Store each accepted save as an attributed revision and advance the document head
 
 Editors name immutable snapshots. A named snapshot keeps the captured content even if the working draft changes, and editors can choose it for comparison and export. Capture a revision before review, submission for approval and export. Distinguish additions, deletions, moves, text changes and parameter changes. Restoration creates a revision.
 
+The revision history opens within the contract's project scope. Browse older saves in descending revision order and compare a selected revision with the current saved draft. A comparison leaves the editor content and both stored revisions intact.
+
 **Acceptance.** Identify moves without edits separately. Restoring the first of three versions preserves the others and their attribution.
 
 <a id="doc-005"></a>

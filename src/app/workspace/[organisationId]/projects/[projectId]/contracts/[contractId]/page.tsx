@@ -30,6 +30,7 @@ export default async function ContractPage({ params }: { params: Promise<{ organ
     organisation: organisation.name,
     project: project.name,
     projectHref: `/workspace/${organisationId}/projects/${projectId}`,
+    versionsHref: `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/versions`,
     revision: contract.revision,
     savedAt: contract.savedAt.toISOString(),
     canEdit: contract.canEdit,

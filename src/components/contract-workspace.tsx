@@ -343,7 +343,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       {stored ? <div className="breadcrumbs"><span>{stored.organisation}</span><ChevronRight /><span>{stored.project}</span></div>
         : <div className="breadcrumbs"><span>Studio workspace</span><ChevronRight /><span>Contracts</span></div>}
       <div className="header-end">{stored
-        ? <a href={stored.projectHref} className="stored-project-link"><ArrowLeft size={15} aria-hidden="true" /> Project</a>
+        ? <>
+          <a href={stored.versionsHref} className="stored-project-link">Versions</a>
+          <a href={stored.projectHref} className="stored-project-link"><ArrowLeft size={15} aria-hidden="true" /> Project</a>
+        </>
         : <><span className="sample-label">Sample workspace</span><span className="avatar" aria-label="Local workspace">CC</span></>}</div>
     </header>
 

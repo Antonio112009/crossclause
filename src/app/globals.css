@@ -291,5 +291,10 @@ button:not([disabled]) { cursor: pointer; }
 .stored-project-link { display: inline-flex; gap: 5px; align-items: center; color: var(--primary); }
 .saved-at { color: var(--soft); }
 .recovery a { text-decoration: underline; text-underline-offset: 3px; }
+.version-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: white; }
+.version-row time { color: var(--soft); font-size: 13px; }
+.version-row a, .revision-navigation a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.revision-navigation { display: flex; gap: 16px; }
+.snapshot-text h3 { font-size: 12px; font-weight: 650; color: var(--soft); margin-bottom: 4px; }
 @media (max-width: 540px) { .identity-topbar { padding-inline: 14px; } .identity-account { display: none; } }
 @media (max-width: 680px) { .saved-at { display: none; } }

@@ -12,6 +12,7 @@ export type StoredDraft = {
   organisation: string
   project: string
   projectHref: string
+  versionsHref: string
   revision: number
   savedAt: string
   canEdit: boolean

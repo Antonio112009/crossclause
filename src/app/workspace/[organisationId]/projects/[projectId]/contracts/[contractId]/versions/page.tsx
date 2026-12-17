@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import Link from "next/link"
+import { notFound } from "next/navigation"
+import { ArrowLeft } from "lucide-react"
+import { workspaceIdentity } from "@/app/_identity"
+import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { SignOutButton } from "@/components/identity-forms"
+import { compareSnapshots } from "@/lib/snapshots"
+import { listContractRevisions, readContract } from "@/server/contracts"
+import { validUuid } from "@/server/organisations"
+
+const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
+
+function revisionNumber(value: string | string[] | undefined) {
+  if (value === undefined) return undefined
+  if (typeof value !== "string" || !/^[1-9]\d{0,9}$/.test(value) || Number(value) > 2147483647) notFound()
+  return Number(value)
+}
+
+export default async function VersionsPage({ params, searchParams }: {
+  params: Promise<{ organisationId: string; projectId: string; contractId: string }>
+  searchParams: Promise<{ before?: string | string[]; compare?: string | string[] }>
+}) {
+  const identity = await workspaceIdentity()
+  if (!identity) return <IdentityUnavailable />
+  const { organisationId, projectId, contractId } = await params
+  if (![organisationId, projectId, contractId].every(validUuid)) notFound()
+
+  const query = await searchParams
+  const before = revisionNumber(query.before)
+  const compare = revisionNumber(query.compare)
+  const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
+  const pool = identity.runtime.applicationPool
+  const history = await Promise.all([
+    readContract(pool, scope),
+    listContractRevisions(pool, scope, before),
+    compare === undefined ? null : readContract(pool, scope, compare),
+  ]).catch(() => null)
+  if (!history) return <IdentityUnavailable />
+  const [head, { revisions, olderThan }, selected] = history
+  if (!head || (compare !== undefined && !selected)) notFound()
+
+  const contractHref = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
+  const versionsHref = contractHref + "/versions"
+  const changes = selected ? compareSnapshots(selected.draft, head.draft) : []
+
+  return <IdentityShell wide actions={<SignOutButton />}>
+    <Link href={contractHref} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
+    <header className="workspace-intro"><h1>{head.title}</h1></header>
+    <section className="workspace-projects" aria-labelledby="version-history-title">
+      <h2 id="version-history-title">Version history</h2>
+      {revisions.length > 0 ? <ul className="organisation-list">
+        {revisions.map(revision => <li key={revision.revision} className="version-row">
+          <div className="organisation-title">
+            <strong>Revision {revision.revision}{revision.revision === head.revision && " · Current"}</strong>
+            <span>
+              <time dateTime={revision.savedAt.toISOString()}>{utcDate.format(revision.savedAt)} UTC</time>
+              {revision.authorId === identity.actor.id && " · You"}
+            </span>
+          </div>
+          {revision.revision !== head.revision &&
+            <Link href={`${versionsHref}?compare=${revision.revision}${before ? "&before=" + before : ""}`}
+              aria-current={compare === revision.revision ? "location" : undefined}
+              aria-label={`Compare revision ${revision.revision}`}>Compare</Link>}
+        </li>)}
+      </ul> : <p className="projects-empty">No older revisions.</p>}
+      {(before || olderThan) && <nav className="revision-navigation" aria-label="Revision pages">
+        {before && <Link href={versionsHref}>Newest revisions</Link>}
+        {olderThan && <Link href={`${versionsHref}?before=${olderThan}`}>Older revisions</Link>}
+      </nav>}
+    </section>
+
+    {selected && <section className="workspace-projects snapshot-comparison" aria-labelledby="version-comparison-title">
+      <h2 id="version-comparison-title">Revision {selected.revision} compared with {head.revision}</h2>
+      {changes.length === 0 && <p className="projects-empty">The saved text matches.</p>}
+      {changes.map(change => <details key={change.id} open>
+        <summary>{change.title} <span>{change.kinds.join(", ")}</span></summary>
+        <div className="snapshot-text">
+          {change.previous && <div><h3>Earlier clause {change.previous.number}</h3><p>{change.previous.text || "Empty clause"}</p></div>}
+          {change.current && <div><h3>Current clause {change.current.number}</h3><p>{change.current.text || "Empty clause"}</p></div>}
+        </div>
+      </details>)}
+    </section>}
+  </IdentityShell>
+}

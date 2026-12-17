@@ -8,6 +8,7 @@ export type ProjectScope = OrganisationScope & { projectId: string }
 type ContractScope = ProjectScope & { contractId: string }
 type ContractSummary = { id: string; title: string }
 type Revision = { revision: number; savedAt: Date }
+type HistoryEntry = Revision & { authorId: string }
 type ContractRow = ContractSummary & Revision & { draft: unknown; canEdit: boolean }
 
 export const contractTitleLimit = 160
@@ -37,18 +38,33 @@ export function listContracts(pool: Pool, scope: ProjectScope): Promise<Contract
   })
 }
 
-export function readContract(pool: Pool, scope: ContractScope) {
+export function readContract(pool: Pool, scope: ContractScope, revision?: number) {
   return withOrganisationRead(pool, scope, async client => {
     const result = await client.query<ContractRow>(`
       SELECT c.contract_id AS id, c.title, r.revision, r.draft, r.created_at AS "savedAt",
         crossclause.can_edit_project(c.organisation_id, c.project_id) AS "canEdit"
       FROM crossclause.contract AS c JOIN crossclause.contract_revision AS r
-        ON (c.organisation_id, c.project_id, c.contract_id, c.head_revision)
-         = (r.organisation_id, r.project_id, r.contract_id, r.revision)
+        ON (c.organisation_id, c.project_id, c.contract_id) = (r.organisation_id, r.project_id, r.contract_id)
+        AND r.revision = COALESCE($4::integer, c.head_revision)
       WHERE c.organisation_id = $1 AND c.project_id = $2 AND c.contract_id = $3
-    `, [scope.organisationId, scope.projectId, scope.contractId])
+    `, [scope.organisationId, scope.projectId, scope.contractId, revision ?? null])
     const row = result.rows[0]
     return row ? { ...row, draft: readDraft(JSON.stringify(row.draft)) } : null
+  })
+}
+
+export function listContractRevisions(pool: Pool, scope: ContractScope, before?: number) {
+  const pageSize = 30
+  return withOrganisationRead(pool, scope, async client => {
+    const result = await client.query<HistoryEntry>(`
+      SELECT revision, created_at AS "savedAt", created_by AS "authorId"
+      FROM crossclause.contract_revision
+      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3
+        AND ($4::integer IS NULL OR revision < $4)
+      ORDER BY revision DESC LIMIT $5
+    `, [scope.organisationId, scope.projectId, scope.contractId, before ?? null, pageSize + 1])
+    const revisions = result.rows.slice(0, pageSize)
+    return { revisions, olderThan: result.rows.length > pageSize ? revisions.at(-1)?.revision : undefined }
   })
 }
 
