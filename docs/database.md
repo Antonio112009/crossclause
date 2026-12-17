@@ -69,6 +69,8 @@ Discussion actions append to the note with its full organisation, project and co
 
 Project access audit events are attached to invitation and grant changes by database triggers. The transaction's authenticated account supplies authorship. The application database role can read the project's events for an active owner of that organisation. It has no write privileges on the event table.
 
+Word export events capture the scoped contract, snapshot, revision, request ID, account and time. The export path appends under row security after generating the file. The insert checks the active edit grant again and reads the revision from the named snapshot. Only organisation owners can read their project's events. The application role can append specific fields and has no grants to rewrite history.
+
 Run `bash scripts/test-postgres.sh` to apply the migration concurrently and replay it in a disposable, network-isolated PostgreSQL instance. The pinned image uses the current supported PostgreSQL release on Debian Trixie. The two-company fixture tests positive reads, scoped membership, missing context, transaction reset, revoked membership and role separation. After installing the application dependencies, pass `--with-adapter` to exercise the Node.js pool against the same fixture. After `pnpm build`, pass `--with-http` to add a test of the production HTTP routes in the isolated container network. The test uses synthetic accounts and no production volumes.
 
 ## Authentication and first owner

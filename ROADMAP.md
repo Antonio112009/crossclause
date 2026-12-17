@@ -84,7 +84,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 
 | Milestone | Confirmed | Partial evidence | Other open |
 | --- | ---: | ---: | ---: |
-| M0 | 9 / 60 | 18 | 33 |
+| M0 | 9 / 60 | 19 | 32 |
 | M1 | 0 / 71 | 0 | 71 |
 | M2 | 0 / 4 | 0 | 4 |
 
@@ -93,7 +93,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 
 - [ ] [OPS-001](docs/requirements/operations.md#ops-001) Self-host the service · `draft` · `untested`
 - [ ] [OPS-002](docs/requirements/operations.md#ops-002) Protect data · `draft` · `untested`
-- [ ] [OPS-003](docs/requirements/operations.md#ops-003) Keep an audit trail · `draft` · `untested`
+- [ ] [OPS-003](docs/requirements/operations.md#ops-003) Keep an audit trail · `draft` · `partial`
 - [ ] [OPS-004](docs/requirements/operations.md#ops-004) Restore an installation · `draft` · `untested`
 - [ ] [OPS-005](docs/requirements/operations.md#ops-005) Manage retention · `draft` · `untested`
 - [ ] [ORG-001](docs/requirements/workspace.md#org-001) Create and switch organisations · `draft` · `untested`

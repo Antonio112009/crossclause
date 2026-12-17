@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from "node:crypto"
 import { workspaceIdentity } from "@/app/_identity"
 import { writeDraftDocx } from "@/lib/docx"
 import { readClientSnapshot } from "@/server/client-snapshot"
 import { validUuid } from "@/server/organisations"
+import { recordWordExport } from "@/server/word-export-events"
 
 const headers = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" }
 
-export async function GET(_request: Request, { params }: {
+export async function GET(request: Request, { params }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string; snapshotId: string }>
 }) {
   const { organisationId, projectId, contractId, snapshotId } = await params
@@ -16,17 +18,22 @@ export async function GET(_request: Request, { params }: {
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
 
   try {
-    const source = await readClientSnapshot(identity.runtime.applicationPool, scope, snapshotId)
+    const pool = identity.runtime.applicationPool
+    const source = await readClientSnapshot(pool, scope, snapshotId)
     if (!source) return new Response(null, { status: 404, headers })
+    const downloadHeaders = {
+      ...headers,
+      "content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "content-disposition": 'attachment; filename="crossclause-draft-revision-' + source.snapshot.revision + '.docx"',
+    }
+    if (request.method === "HEAD") return new Response(null, { headers: downloadHeaders })
     const archive = await writeDraftDocx(source.draft)
-    return new Response(archive, {
-      headers: {
-        ...headers,
-        "content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "content-disposition": 'attachment; filename="crossclause-draft-revision-' + source.snapshot.revision + '.docx"',
-      },
-    })
+    const requestId = randomUUID()
+    if (!await recordWordExport(pool, scope, source.snapshot, requestId)) return new Response(null, { status: 404, headers })
+    return new Response(archive, { headers: { ...downloadHeaders, "x-request-id": requestId } })
   } catch {
     return new Response(null, { status: 503, headers })
   }
 }
+
+export const HEAD = GET

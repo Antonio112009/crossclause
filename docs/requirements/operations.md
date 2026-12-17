@@ -27,6 +27,8 @@ For access, permission changes, imports, exports, decisions, agent calls and tra
 
 Record successful project invitation creation, acceptance and revocation, and removal of project access. Write each event in the same transaction as the change and show it to organisation owners on the project's access page. Record account, project and request references without email addresses, invitation secrets or document text. Retries retain a single event for each state change.
 
+When a Word copy is ready to return, record the authenticated account, UTC time, scope, contract, snapshot, saved revision and a server-generated request ID. Recheck project edit access when committing the event. Organisation owners can read the project's Word export history. An event records that the server prepared the copy. Contract content and authentication material stay outside this history.
+
 **Acceptance.** Trace an export to its initiator and revision without content, keys or full prompts. The ordinary application role cannot rewrite history.
 
 <a id="ops-004"></a>
