@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { isClauseId, type ClauseId } from "./contract.ts"
 
-export type ContractLinkTarget = { revision?: number; clause?: ClauseId }
-type LinkQuery = { revision?: string | string[]; clause?: string | string[] }
+export type ContractLinkTarget = { revision?: number; clause?: ClauseId; note?: string }
+type LinkQuery = { revision?: string | string[]; clause?: string | string[]; note?: string | string[] }
 
 const uuid = "[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"
+const notePattern = new RegExp(`^${uuid}$`)
 const contractPath = new RegExp(`^/workspace/${uuid}/projects/${uuid}/contracts/${uuid}$`)
 const maximumRevision = 2_147_483_647
 const localOrigin = "https://crossclause.invalid"
@@ -18,13 +19,16 @@ export function contractRevisionNumber(value: unknown) {
 export function parseContractLink(query: LinkQuery): ContractLinkTarget | null {
   const revision = query.revision === undefined ? undefined : contractRevisionNumber(query.revision)
   if (revision === null || (query.clause !== undefined && !isClauseId(query.clause))) return null
-  return { revision, clause: query.clause }
+  const note = query.note
+  if (note !== undefined && (!revision || !query.clause || typeof note !== "string" || !notePattern.test(note))) return null
+  return note ? { revision, clause: query.clause, note } : { revision, clause: query.clause }
 }
 
 export function contractLink(path: string, target: ContractLinkTarget = {}) {
   const query = new URLSearchParams()
   if (target.revision !== undefined) query.set("revision", String(target.revision))
   if (target.clause !== undefined) query.set("clause", target.clause)
+  if (target.note !== undefined) query.set("note", target.note)
   return query.size ? path + "?" + query.toString() : path
 }
 
@@ -32,11 +36,12 @@ export function contractContinuation(value: unknown) {
   if (typeof value !== "string" || value.length > 300 || !contractPath.test(value.split("?", 1)[0])) return undefined
   const destination = new URL(value, localOrigin)
   if (destination.origin !== localOrigin || destination.hash ||
-    [...destination.searchParams.keys()].some(key => key !== "revision" && key !== "clause")) return undefined
+    [...destination.searchParams.keys()].some(key => key !== "revision" && key !== "clause" && key !== "note")) return undefined
   const revisions = destination.searchParams.getAll("revision")
   const clauses = destination.searchParams.getAll("clause")
-  if (revisions.length > 1 || clauses.length > 1) return undefined
-  const target = parseContractLink({ revision: revisions[0], clause: clauses[0] })
+  const notes = destination.searchParams.getAll("note")
+  if (revisions.length > 1 || clauses.length > 1 || notes.length > 1) return undefined
+  const target = parseContractLink({ revision: revisions[0], clause: clauses[0], note: notes[0] })
   return target ? contractLink(destination.pathname, target) : undefined
 }
 

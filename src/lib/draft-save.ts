@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { ClauseNoteRange } from "./clause-notes"
 import type { ContractTabScope } from "./contract-tabs"
 import type { ClauseId, OrderedDraft } from "./contract"
 import type { IntegrityStarter } from "./draft-integrity"
@@ -43,6 +44,7 @@ export type StoredDraft = {
   savedAt: string
   fixed: boolean
   linkedClause?: ClauseId
+  noteRange?: ClauseNoteRange
   canEdit: boolean
   canExport: boolean
   save?: (input: DraftSave) => Promise<DraftSaveResult>

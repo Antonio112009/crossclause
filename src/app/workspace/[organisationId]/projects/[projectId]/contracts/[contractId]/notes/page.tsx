@@ -51,7 +51,7 @@ function Notes({ notes, reactions, draft, href, scope, writable, colleagues, rem
         <footer>
           <span>{note.author} · <DiscussionTime date={note.createdAt} /></span>
           {!removed && <Link href={contractLink(href, { clause: note.clause })}>Current clause</Link>}
-          <Link href={contractLink(href, { revision: note.revision, clause: note.clause })}>Original revision {note.revision}</Link>
+          <Link href={contractLink(href, { revision: note.revision, clause: note.clause, note: note.selection ? note.id : undefined })}>Original revision {note.revision}</Link>
         </footer>
         {note.activity.length > 0 && <ol className="discussion-history" aria-label="Discussion history">
           {note.activity.map(event => <li key={event.id}>

@@ -51,6 +51,17 @@ const projection = `note_id AS id, clause_id AS clause, anchor_revision AS revis
   CASE WHEN selection_start IS NULL THEN NULL ELSE
     jsonb_build_object('from', selection_start, 'to', selection_end, 'quote', selection_quote) END AS selection`
 
+export function readClauseNote(pool: Pool, scope: ContractScope, noteId: string) {
+  if (!validUuid(noteId)) return Promise.resolve(null)
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<ClauseNote>(`
+      SELECT ${projection} FROM crossclause.clause_note
+      WHERE (organisation_id, project_id, contract_id, note_id) = ($1, $2, $3, $4)
+    `, [scope.organisationId, scope.projectId, scope.contractId, noteId])
+    return rows[0] ?? null
+  })
+}
+
 export function listContractNotes(pool: Pool, scope: ContractScope) {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<ClauseDiscussion>(`
