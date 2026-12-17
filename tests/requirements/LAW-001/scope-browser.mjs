@@ -101,6 +101,24 @@ try {
       await owner.goto(endpoint + "?snapshot=" + snapshot.id)
       await review.getByText("Assessment date · To be supplied", { exact: true }).waitFor()
       await review.getByText(prompt, { exact: true }).waitFor()
+
+      await owner.goto(contract)
+      const integrity = owner.getByRole("region", { name: "Integrity check", exact: true })
+      await integrity.getByRole("button", { name: "Check saved revision", exact: true }).click()
+      await integrity.getByText("Review scope", { exact: true }).click()
+      await integrity.getByText("Scotland", { exact: true }).waitFor()
+      await integrity.getByText("Unavailable", { exact: true }).waitFor()
+      await integrity.getByText("2027-01-03", { exact: true }).waitFor()
+      await integrity.getByText("A legal pack is required to assess this scope.", { exact: true }).waitFor()
+      const available = await changeContractReviewDates(pool, scope, {
+        requestId: randomUUID(), base: 4, dates: { execution: "2028-02-29", assessment: null },
+      })
+      assert.equal(available.revision, 5)
+      await integrity.getByText("Revision 5 is available to check.", { exact: true }).waitFor()
+      await integrity.getByText("2027-01-03", { exact: true }).waitFor()
+      await integrity.getByRole("button", { name: "Run check again", exact: true }).click()
+      await integrity.getByText("Confirm the assessment date for legal review.", { exact: true }).waitFor()
+      assert.equal(await integrity.getByText("2027-01-03", { exact: true }).count(), 0)
     }
   }
 } finally {

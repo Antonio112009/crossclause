@@ -6,6 +6,7 @@ import { contractLink } from "../lib/contract-links.ts"
 import { checkDraftIntegrity, checkStarterSections, integrityCoverageGaps, findingSeverities, integrityReviewFindings, integrityRulesVersion } from "../lib/draft-integrity.ts"
 import { contractDraftingQuestions, draftingQuestions } from "../lib/drafting-questions.ts"
 import { governingLawName } from "../lib/governing-law.ts"
+import { localReviewScope } from "../lib/review-scope.ts"
 import { findStarterVersion } from "../lib/starter-templates.ts"
 import { readContractSnapshot } from "./contract-snapshots.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
@@ -21,12 +22,6 @@ async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: st
   if (!contract) return null
 
   const governingLaw = governingLawName(contract.governingLaw)
-  const { execution, assessment } = contract.reviewDates
-  const outstandingDates = [!execution && "intended execution date", !assessment && "assessment date"].filter(Boolean).join(" and ")
-  const datesPrompt = outstandingDates ? `the ${outstandingDates} for legal review.` : ""
-  const nextInput = !governingLaw
-    ? datesPrompt ? "Choose the governing law and confirm " + datesPrompt : "Choose the governing law for legal review."
-    : datesPrompt ? "Confirm " + datesPrompt : "A legal pack is required to assess this scope."
   const starter = checkStarterSections(contract.draft, findStarterVersion(contract.starterId, contract.starterVersion))
   const { coveredClauses, findings } = checkDraftIntegrity(contract.draft)
   return {
@@ -36,13 +31,7 @@ async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: st
     canRun: contract.canEdit,
     canDecide: !project.archivedAt && (organisation.role === "owner" || organisation.role === "reviewer"),
     governingLaw,
-    reviewScope: {
-      checks: "Contract structure",
-      legalPack: "Unavailable",
-      execution,
-      assessment,
-      nextInput,
-    },
+    reviewScope: localReviewScope(governingLaw, contract.reviewDates),
     starter, coveredClauses, findings: integrityReviewFindings(findings, starter?.missing ?? []),
     questionPrompts: contract.canEdit ? draftingQuestions(contractDraftingQuestions(contract.starterId, contract.starterVersion),
       contract.draft, contract.draft.order[0]) : null,

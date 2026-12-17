@@ -8,9 +8,12 @@ import {
   checkDraftIntegrity, checkStarterSections, integrityReviewFindings, integrityRulesVersion, type IntegrityStarter,
 } from "@/lib/draft-integrity"
 import type { ConfirmedDraft } from "@/lib/draft-save"
+import { localReviewScope } from "@/lib/review-scope"
 
 type Result = {
   revision: number
+  governingLaw?: string | null
+  scope: ReturnType<typeof localReviewScope>
   coveredClauses: number
   starter: ReturnType<typeof checkStarterSections>
   findings: ReturnType<typeof integrityReviewFindings>
@@ -27,7 +30,8 @@ export function SavedDraftCheck({ saved, starter, href, unsaved, hidden }: {
   function run() {
     const report = checkDraftIntegrity(saved.draft)
     const basis = checkStarterSections(saved.draft, starter)
-    setResult({ revision: saved.revision, coveredClauses: report.coveredClauses, starter: basis,
+    setResult({ revision: saved.revision, governingLaw: saved.governingLaw,
+      scope: localReviewScope(saved.governingLaw, saved.reviewDates), coveredClauses: report.coveredClauses, starter: basis,
       findings: integrityReviewFindings(report.findings, basis?.missing ?? []) })
   }
 
@@ -43,6 +47,16 @@ export function SavedDraftCheck({ saved, starter, href, unsaved, hidden }: {
       {result.revision !== saved.revision && <p role="status">Revision {saved.revision} is available to check.</p>}
       {unsaved && <p role="status">The editor has unsaved changes.</p>}
       <p>{result.coveredClauses} {result.coveredClauses === 1 ? "clause" : "clauses"} checked for empty bodies and unresolved references.</p>
+      <details className="space-y-2">
+        <summary className="cursor-pointer text-sm font-medium">Review scope</summary>
+        <dl className="space-y-1 text-sm">
+          <div><dt>Governing law</dt><dd>{result.governingLaw ?? "To be selected"}</dd></div>
+          <div><dt>Intended execution date</dt><dd>{result.scope.execution ?? "To be supplied"}</dd></div>
+          <div><dt>Assessment date</dt><dd>{result.scope.assessment ?? "To be supplied"}</dd></div>
+          <div><dt>Legal pack</dt><dd>{result.scope.legalPack}</dd></div>
+        </dl>
+        <p>{result.scope.nextInput}</p>
+      </details>
       {result.starter && <p>{result.starter.title} starter structure · Version {result.starter.version}</p>}
       {result.findings.length > 0 ? <ul>
         {result.findings.map(finding => <li key={finding.id}>
