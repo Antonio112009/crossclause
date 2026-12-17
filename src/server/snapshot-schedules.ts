@@ -30,7 +30,20 @@ export function readSnapshotScheduleRegister(pool: Pool, scope: ScheduleScope) {
         AND (link.link_id IS NOT NULL OR crossclause.can_edit_project(target.organisation_id, target.project_id))
       ORDER BY contract.title, target.revision DESC, target.name, target.snapshot_id
     `, keys)
-    return { agreement, links: schedules.rows.filter(item => item.linkId), candidates: schedules.rows.filter(item => !item.linkId) }
+    const usedBy = await client.query<Omit<Schedule, "linkId">>(`
+      SELECT source.contract_id AS "contractId", source.snapshot_id AS "snapshotId", contract.title, source.name, source.revision
+      FROM crossclause.snapshot_schedule_link AS link
+      JOIN crossclause.contract_snapshot AS source ON
+        (source.organisation_id, source.project_id, source.contract_id, source.snapshot_id) =
+        (link.organisation_id, link.project_id, link.agreement_contract_id, link.agreement_snapshot_id)
+      JOIN crossclause.contract AS contract ON (contract.organisation_id, contract.project_id, contract.contract_id) =
+        (source.organisation_id, source.project_id, source.contract_id)
+      WHERE (link.organisation_id, link.project_id, link.schedule_contract_id, link.schedule_snapshot_id) = ($1, $2, $3, $4)
+        AND link.removed_at IS NULL
+      ORDER BY contract.title, source.revision DESC, source.name, source.snapshot_id
+    `, keys)
+    return { agreement, links: schedules.rows.filter(item => item.linkId), candidates: schedules.rows.filter(item => !item.linkId),
+      usedBy: usedBy.rows }
   })
 }
 

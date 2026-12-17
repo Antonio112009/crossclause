@@ -28,6 +28,8 @@ The reference inspector shows which clauses depend on the selected clause throug
 
 Before removing a clause with dependent passages, show direct sources that will retain unresolved links and indirect dependencies with their paths. Cancelling leaves the document and its selection intact. If the working document changes while the warning is open, ask the editor to reopen it against the current wording. Confirmed removal preserves the referenced links for review and supports undo.
 
+From a named schedule snapshot, show the agreements that currently link to that exact snapshot. Open each agreement’s fixed revision and keep the association visible when either working draft changes. Use the same project access as the schedule register. Keep incoming links visible in read-only archives and remove them when the source link is removed.
+
 **Acceptance.** Changing a time definition highlights dependent payment and penalty terms. Preserve closed findings with their original text.
 
 <a id="lnk-003"></a>

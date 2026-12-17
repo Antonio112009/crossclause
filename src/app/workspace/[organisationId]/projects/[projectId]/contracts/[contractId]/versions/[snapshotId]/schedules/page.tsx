@@ -25,7 +25,7 @@ export default async function ScheduleRegisterPage({ params }: {
     { organisationId, projectId, contractId, snapshotId, actorId: identity.actor.id }).catch(() => undefined)
   if (register === undefined) return <IdentityUnavailable />
   if (!register) notFound()
-  const { agreement, links, candidates } = register
+  const { agreement, links, candidates, usedBy } = register
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={`${versionsHref}#snapshot-${snapshotId}`} className="workspace-back">
@@ -62,6 +62,19 @@ export default async function ScheduleRegisterPage({ params }: {
           </select>
         </div>
       </ScheduleForm> : <p className="projects-empty">No other named snapshots are available in this project.</p>)}
+    </section>
+    <section className="workspace-projects" aria-labelledby="agreements-using-schedule-title">
+      <h2 id="agreements-using-schedule-title">Agreements using this snapshot</h2>
+      {usedBy.length ? <ul className="organisation-list">
+        {usedBy.map(item => <li key={`${item.contractId}:${item.snapshotId}`} className="version-row">
+          <div className="organisation-title">
+            <strong>{item.title}</strong>
+            <span>{item.name} · Revision {item.revision}</span>
+          </div>
+          <Link href={contractLink(`${projectHref}/contracts/${item.contractId}`, { revision: item.revision })}
+            aria-label={`Open ${item.title}, revision ${item.revision}`}>Open agreement</Link>
+        </li>)}
+      </ul> : <p className="projects-empty">No agreements link to this snapshot.</p>}
     </section>
   </IdentityShell>
 }
