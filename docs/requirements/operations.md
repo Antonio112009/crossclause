@@ -9,6 +9,8 @@ Pilot targets are provisional pending initial load tests. See the [operator guid
 
 Ship Docker Compose, versioned images, sample configuration without secrets, migrations, readiness checks and first-owner setup without public registration. Separate migration, authentication and application database accounts. Provision the first owner and their first isolated organisation from an operator command. The first-owner operation is atomic and refuses repeats. Record successfully applied database migrations and make a repeated run safe for an already migrated database.
 
+The default single-host deployment publishes the web listener on loopback behind an HTTPS reverse proxy. Keep PostgreSQL on the internal network with a persistent volume. Mount only the secrets each service needs. Start the web service after migration succeeds and use a content-free readiness response to check both database roles and their required schema objects.
+
 **Acceptance.** On a clean server without SaaS create a contract, restart and reopen the same version. Missing required secrets block service and identify the missing setting by name.
 
 <a id="ops-002"></a>

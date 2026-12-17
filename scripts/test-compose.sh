@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$root"
+project="crossclause-smoke-$$"
+port=${CROSSCLAUSE_SMOKE_PORT:-33673}
+origin="http://127.0.0.1:$port"
+fixture=$(mktemp)
+compose=(docker compose --env-file "$fixture" --project-name "$project" --file compose.yaml)
+
+clean_up() {
+  local status=$?
+  if (( status != 0 )); then
+    "${compose[@]}" logs --no-color db migrate web >&2 || true
+  fi
+  "${compose[@]}" down --volumes --remove-orphans
+  rm -f "$fixture"
+}
+trap clean_up EXIT
+
+image="$project:local"
+{
+  printf 'CROSSCLAUSE_IMAGE=%s\nCROSSCLAUSE_ORIGIN=%s\nCROSSCLAUSE_WEB_PORT=%s\n' "$image" "$origin" "$port"
+  for setting in CROSSCLAUSE_DB_ADMIN_PASSWORD CROSSCLAUSE_MIGRATOR_PASSWORD CROSSCLAUSE_AUTH_PASSWORD CROSSCLAUSE_APP_PASSWORD CROSSCLAUSE_AUTH_SECRET; do
+    printf '%s=%s\n' "$setting" "$(openssl rand -hex 32)"
+  done
+} > "$fixture"
+
+docker build --tag "$image" .
+trap 'clean_up; docker image rm "$image" >/dev/null' EXIT
+if startup_output=$(docker run --rm --network none "$image" 2>&1); then
+  echo "The image unexpectedly started without identity settings" >&2
+  exit 1
+fi
+case "$startup_output" in
+  *"Missing required secret CROSSCLAUSE_AUTH_SECRET"*) ;;
+  *) printf '%s\n' "$startup_output" >&2; exit 1 ;;
+esac
+"${compose[@]}" config --quiet
+"${compose[@]}" up -d --wait --wait-timeout 90
+test "$(curl -fsS -o /dev/null -w '%{http_code}' "$origin/api/ready")" = 204
+test "$(curl -fsS -o /dev/null -w '%{redirect_url}' "$origin/")" = "$origin/workspace"
+test -z "$(docker inspect --format '{{range .HostConfig.PortBindings}}{{println .}}{{end}}' "$("${compose[@]}" ps -q db)")"
+"${compose[@]}" exec -T web sh -ec '
+  test "$(id -u)" -ne 0
+  test -r /run/secrets/CROSSCLAUSE_AUTH_SECRET
+  test ! -e /run/secrets/CROSSCLAUSE_DB_ADMIN_PASSWORD
+  test ! -e /run/secrets/CROSSCLAUSE_MIGRATOR_PASSWORD
+'
+
+owner=(run --rm -T --no-deps owner provision-owner owner@example.test "Synthetic Owner" "Synthetic Organisation")
+printf '%s\n' 'Synthetic-owner-53' | "${compose[@]}" "${owner[@]}"
+"${compose[@]}" run --rm -T --no-deps migrate
+"${compose[@]}" down
+"${compose[@]}" up -d --wait --wait-timeout 90
+if printf '%s\n' 'Synthetic-owner-53' | "${compose[@]}" "${owner[@]}"; then
+  echo "Repeated owner provisioning unexpectedly succeeded" >&2
+  exit 1
+fi
+
+node --input-type=module - "$origin" <<'JS'
+import assert from "node:assert/strict"
+const origin = process.argv[2]
+const response = await fetch(origin + "/api/auth/sign-in/email", {
+  method: "POST",
+  headers: { origin, "content-type": "application/json" },
+  body: JSON.stringify({ email: "owner@example.test", password: "Synthetic-owner-53" }),
+})
+assert.equal(response.status, 200)
+assert.deepEqual(await response.json(), { ok: true })
+assert(response.headers.getSetCookie().some(cookie => /;\s*httponly(?:;|$)/i.test(cookie)))
+JS
+echo "OPS-001 the hosted identity stack survived a restart with its original owner."
