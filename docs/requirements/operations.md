@@ -24,6 +24,8 @@ Encrypt connections, storage and backups. Require a confirmed second factor in t
 
 **Acceptance.** Revoked sessions cannot open files. Reject external writes without valid verification. Diagnostics contain no contract text.
 
+**Evidence.** [Current-session checks on a protected Word file](../../tests/requirements/OPS-002/protected-files.test.mjs).
+
 <a id="ops-003"></a>
 ### OPS-003 · M0 · draft · Keep an audit trail
 
@@ -45,6 +47,8 @@ Provide an operator command for the single-host Compose database. Capture one co
 **Acceptance.** Restore revisions, permissions, attachments and audit trail in isolation. Verify hashes, elapsed time and denial to an unrelated user. Notify operators on backup failure.
 
 In the self-hosted database walkthrough, restore draft hashes, a completed check and a fixed-revision Word export event to an isolated database. Compare the event’s revision, snapshot, actor, request and timestamp between the backup source and restore. Check that the restored owner can read the event and an unrelated account cannot. Report elapsed fixture recovery time.
+
+**Evidence.** [Backup publication and rollback on failure](../../tests/requirements/OPS-004/archive.test.mjs). The [Compose walkthrough](../../tests/requirements/OPS-001/compose.test.mjs) exercises the PostgreSQL restore in an isolated container.
 
 <a id="ops-005"></a>
 ### OPS-005 · M0 · draft · Manage retention
@@ -70,6 +74,8 @@ After warm-up on 4 vCPUs, 8 GB RAM, SSD, 100,000 clauses and ten concurrent user
 Provide an opt-in benchmark using a disposable database seeded with 100,000 fictional clauses and ten authorised editors. After warm-up, alternate scoped searches with saves to separate drafts. Report duration, sample count, p50, p95, error totals and final revision checks for each operation. Mark shorter smoke runs and the absence of the HTTP layer or review queue in adapter measurements. In the combined adapter workload each editor also enqueues selected structural checks on a fixed snapshot every tenth search and save cycle. Run a concurrent worker and report queue submission latency, successful completion on the exact revision and any jobs left pending.
 
 **Acceptance.** Publish workload and 15-minute results. Check latency, errors and lost writes during background review.
+
+**Evidence.** The [concurrent workload smoke test](../../tests/requirements/OPS-007/concurrent-workspace.test.mjs) checks the workload report, preserved drafts and drained review jobs on a smaller fixture. The [15-minute adapter report](../performance/2026-12-17-workspace.md) records the larger workload and its measurement scope.
 
 <a id="ops-008"></a>
 ### OPS-008 · M1 · draft · Control external processing

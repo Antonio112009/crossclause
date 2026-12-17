@@ -29,7 +29,12 @@ try {
     await page.getByLabel("Contract title", { exact: true }).fill(document)
     await button(page, "Create blank draft").click()
     await page.waitForURL(/\/contracts\/[a-f0-9-]+$/)
-    return { project: projectUrl, href: page.url(), path: new URL(page.url()).pathname }
+    const path = new URL(page.url()).pathname
+    await page.waitForFunction(current => {
+      const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:"))
+      return key && JSON.parse(localStorage.getItem(key)).includes(current)
+    }, path)
+    return { project: projectUrl, href: page.url(), path }
   }
   const mainTitle = "Synthetic principal agreement"
   const appendixTitle = "Synthetic restricted appendix"

@@ -92,14 +92,14 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 <summary>M0 · A · Installation and identity — 1/10</summary>
 
 - [ ] [OPS-001](docs/requirements/operations.md#ops-001) Self-host the service · `draft` · `partial`
-- [ ] [OPS-002](docs/requirements/operations.md#ops-002) Protect data · `draft` · `untested`
+- [ ] [OPS-002](docs/requirements/operations.md#ops-002) Protect data · `draft` · `partial`
 - [ ] [OPS-003](docs/requirements/operations.md#ops-003) Keep an audit trail · `draft` · `partial`
-- [ ] [OPS-004](docs/requirements/operations.md#ops-004) Restore an installation · `draft` · `untested`
+- [ ] [OPS-004](docs/requirements/operations.md#ops-004) Restore an installation · `draft` · `partial`
 - [ ] [OPS-005](docs/requirements/operations.md#ops-005) Manage retention · `draft` · `untested`
 - [x] [ORG-001](docs/requirements/workspace.md#org-001) Create and switch organisations · `verified` · `passed`
 - [ ] [ORG-002](docs/requirements/workspace.md#org-002) Manage membership and permissions · `draft` · `partial`
 - [ ] [ORG-003](docs/requirements/workspace.md#org-003) Organise project material · `draft` · `partial`
-- [ ] [ORG-004](docs/requirements/workspace.md#org-004) Enforce access boundaries · `draft` · `untested`
+- [ ] [ORG-004](docs/requirements/workspace.md#org-004) Enforce access boundaries · `draft` · `partial`
 - [ ] [ORG-006](docs/requirements/workspace.md#org-006) Control organisation isolation · `draft` · `partial`
 
 </details>
@@ -175,7 +175,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [LNK-003](docs/requirements/connections.md#lnk-003) Find comparable clauses · `draft` · `partial`
 - [x] [LNK-007](docs/requirements/connections.md#lnk-007) Inspect references without losing position · `verified` · `passed`
 - [ ] [LNK-009](docs/requirements/connections.md#lnk-009) Search the workspace · `draft` · `partial`
-- [ ] [OPS-007](docs/requirements/operations.md#ops-007) Measure performance · `draft` · `untested`
+- [ ] [OPS-007](docs/requirements/operations.md#ops-007) Measure performance · `draft` · `partial`
 - [ ] [REV-001](docs/requirements/review.md#rev-001) Run checks · `draft` · `partial`
 - [ ] [REV-002](docs/requirements/review.md#rev-002) Check integrity · `draft` · `partial`
 - [ ] [REV-003](docs/requirements/review.md#rev-003) Triage findings · `draft` · `partial`

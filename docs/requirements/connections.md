@@ -31,11 +31,15 @@ Before removing a clause with dependent passages, show direct sources that will 
 
 Search project words and exact phrases by default. Explicitly extend to authorised projects or [multiple organisations](#lnk-008). Find clauses by catalogue purpose regardless of heading. Filter by topic, date, approval status, party role and law. Show context, source, revision and approval.
 
-In organisation and project search, a governing-law filter limits results to contracts and clauses whose latest accessible revisions match the selected law. Offer the supported preset names, an exact named law and an option for drafts with no law selected. Search named laws without case sensitivity. Keep search and saved comparisons independent of the interface language.
+In organisation and project search, a governing-law filter limits results to contracts and clauses whose latest accessible revisions match the selected law. Offer the supported preset names, an exact named law and an option for drafts with no law selected. Search named laws without case sensitivity. Retain the query and selected filters after showing results so authors can run the same search again. Keep search and saved comparisons independent of the interface language.
+
+Owners, editors and reviewers can filter contracts and clauses by the internal approval status of the latest accessible saved revision. Distinguish approved, awaiting review, returned and unsubmitted revisions. Display the selected status and link matches to the exact saved revision. When a new draft revision exists, an earlier approval remains in its history and does not qualify the new revision. Apply the same [review permissions](drafting.md#doc-005) to eligibility and result metadata.
 
 Select two saved clause matches from workspace search and open them side by side. Keep the saved revisions fixed when the live drafts change. Show the project, contract, governing law and exact source link for each clause. Preserve the wording, paragraphs, lists, cross-references and footnotes. Check both sources in the current organisation and active projects on every comparison load. If either source is unavailable, withhold the comparison.
 
 **Acceptance.** Find tagged Fees and Invoicing clauses by payment deadline. Compare days and triggering events side by side. Suggest adjusting filters on empty results.
+
+**Evidence.** [Saved clause comparisons, law and internal approval filters](../../tests/requirements/LNK-003/compare.test.mjs).
 
 <a id="lnk-004"></a>
 ### LNK-004 · M1 · draft · Curate reusable wording

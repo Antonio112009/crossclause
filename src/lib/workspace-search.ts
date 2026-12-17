@@ -19,6 +19,19 @@ export function parseWorkspaceSearchLaw(code: unknown, name: unknown): Workspace
   return code === "unset" ? "unset" : parseGoverningLaw(code, name)
 }
 
+export const searchApprovalLabels = {
+  approved: "Approved internally",
+  pending: "Awaiting review",
+  returned: "Returned for revision",
+  unsubmitted: "Unsubmitted",
+} as const
+
+export type WorkspaceSearchApproval = keyof typeof searchApprovalLabels
+
+export function isWorkspaceSearchApproval(value: unknown): value is WorkspaceSearchApproval {
+  return typeof value === "string" && Object.hasOwn(searchApprovalLabels, value)
+}
+
 export type WorkspaceSearchQuery = { text: string; phrase: boolean }
 
 export function parseWorkspaceSearch(value: unknown): WorkspaceSearchQuery | null {
@@ -43,6 +56,7 @@ export type WorkspaceSearchHit = {
   folderId: string | null
   title: string
   snippet: string | null
+  approval: WorkspaceSearchApproval | null
 }
 
 export type WorkspaceSearchState = { hits: WorkspaceSearchHit[] | null; error?: string }
