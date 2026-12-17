@@ -73,6 +73,8 @@ Internal clause notes keep their original revision, stable clause identifier, au
 
 Discussion actions append to the note with its full organisation, project and contract scope. A transaction lock orders actions per note. The request ID binds each result to the original payload and actor. A repeated state transition keeps its original outcome, and only replies and actual transitions appear in the discussion history.
 
+The internal reply inbox uses existing discussion rows. A view runs with the caller's role and returns replies to their own notes under the existing project policies. Read receipts reference the reply and recipient. Receipt policies require the same eligible reply for reads and changes. The notification feed has one entry per qualifying discussion action.
+
 Project access audit events are attached to invitation and grant changes by database triggers. The transaction's authenticated account supplies authorship. The application database role can read the project's events for an active owner of that organisation. It has no write privileges on the event table.
 
 Word export events capture the scoped contract, snapshot, revision, request ID, account and time. The export path appends under row security after generating the file. The insert checks the active edit grant again and reads the revision from the named snapshot. Only organisation owners can read their project's events. The application role can append specific fields and has no grants to rewrite history.

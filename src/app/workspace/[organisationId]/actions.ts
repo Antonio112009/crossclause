@@ -11,10 +11,24 @@ import { changeOrganisationIsolation } from "@/server/organisation-isolation"
 import { createOrganisationClient, linkProjectClient } from "@/server/clients"
 import { organisationName, organisationNameLimit, validUuid } from "@/server/organisations"
 import { createProject, projectName, projectNameLimit } from "@/server/projects"
+import { setReplyNotificationRead, type ReplyNotificationKey } from "@/server/reply-notifications"
 
 async function writeIdentity() {
   const identity = await workspaceIdentity()
   return identity && (await headers()).get("origin") === identity.runtime.origin ? identity : null
+}
+
+export async function saveReplyNotification(organisationId: string, key: ReplyNotificationKey, read: boolean, _previous: string | null) {
+  if (!validUuid(organisationId)) return "This organisation is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const saved = await setReplyNotificationRead(identity.runtime.applicationPool, {
+    organisationId, actorId: identity.actor.id,
+  }, key, read).catch(() => undefined)
+  if (saved === false) return "This notification is unavailable."
+  if (!saved) return "Could not update the notification. Try again."
+  revalidatePath(`/workspace/${organisationId}/notifications`)
+  return null
 }
 
 export async function saveOrganisationProfile(organisationId: string, base: number, requestId: string,

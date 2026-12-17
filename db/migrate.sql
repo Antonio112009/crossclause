@@ -290,4 +290,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (30);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 31
+) AS apply_clause_reply_notifications \gset
+
+\if :apply_clause_reply_notifications
+  \ir migrations/0031_clause_reply_notifications.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (31);
+\endif
+
 COMMIT;
