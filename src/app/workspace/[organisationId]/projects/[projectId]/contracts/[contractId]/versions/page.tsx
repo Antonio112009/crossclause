@@ -105,6 +105,8 @@ export default async function VersionsPage({ params, searchParams }: {
     selected.governingLaw?.customName !== comparison.governingLaw?.customName)
   const letterheadChanged = selected && (selected.letterhead?.id !== comparison.letterhead?.id ||
     selected.letterhead?.version !== comparison.letterhead?.version)
+  const reviewDatesChanged = selected && (selected.reviewDates.execution !== comparison.reviewDates.execution ||
+    selected.reviewDates.assessment !== comparison.reviewDates.assessment)
   const layoutName = (letterhead: RevisionLetterhead | null) => letterhead
     ? letterhead.name + " · Version " + letterhead.version : "Plain"
   const changes = selected ? compareSnapshots(selected.draft, comparison.draft) : []
@@ -284,6 +286,20 @@ export default async function VersionsPage({ params, searchParams }: {
           <div><dt>Revision {selected.revision}</dt><dd>{layoutName(selected.letterhead)}</dd></div>
           <div><dt>Revision {comparison.revision}</dt><dd>{layoutName(comparison.letterhead)}</dd></div>
         </dl>
+      </section>}
+      {reviewDatesChanged && <section aria-labelledby="comparison-review-dates">
+        <h3 id="comparison-review-dates">Review dates changed</h3>
+        <div className="snapshot-text">
+          {[selected, comparison].map(({ revision, reviewDates }) => <div key={revision}>
+            <h4>Revision {revision}</h4>
+            <dl>
+              <dt>Intended execution date</dt>
+              <dd>{reviewDates.execution ? <time dateTime={reviewDates.execution}>{calendarDate.format(new Date(reviewDates.execution))}</time> : "To be decided"}</dd>
+              <dt>Assessment date</dt>
+              <dd>{reviewDates.assessment ? <time dateTime={reviewDates.assessment}>{calendarDate.format(new Date(reviewDates.assessment))}</time> : "To be decided"}</dd>
+            </dl>
+          </div>)}
+        </div>
       </section>}
       {changes.length === 0 && <p className="projects-empty">The saved text matches.</p>}
       {changes.map(change => <details key={change.id} open>

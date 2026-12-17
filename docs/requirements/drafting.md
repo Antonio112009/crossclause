@@ -58,6 +58,8 @@ When the compared revisions record different governing law, show both selections
 
 When a compared revision pins a different client layout, show its letterhead name and version or Plain beside the exact revision number. Report the layout change even when all wording matches.
 
+When the selected revisions record different review dates, show the intended execution date and assessment date separately for each side. Identify an unset date explicitly. Use the exact saved values even when a later draft exists and all wording matches.
+
 **Acceptance.** Identify moves without edits separately. Restoring the first of three versions preserves the others and their attribution.
 
 <a id="doc-005"></a>
