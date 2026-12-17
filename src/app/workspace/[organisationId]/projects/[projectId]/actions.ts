@@ -63,6 +63,7 @@ export async function saveProjectArchive(organisationId: string, projectId: stri
   revalidatePath("/workspace")
   revalidatePath(workspace)
   revalidatePath(workspace + "/questions")
+  revalidatePath(workspace + "/reviews")
   redirect(workspace + "/projects/" + projectId + "/settings")
 }
 

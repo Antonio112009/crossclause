@@ -51,6 +51,8 @@ On Home, a non-isolated organisation’s owner sees up to three recent contract 
 
 Show the number of open starter questions in the viewer’s editable drafts. The organisation’s question list groups unanswered and reopened questions by contract. Exclude answered, deferred and inapplicable questions from this count and exclude archived projects. Link each group to its working draft. On Home show this count only to the owner of a non-isolated organisation. Inside its workspace, editors can open the same list within their project grants. Distinguish an unavailable count from zero.
 
+Show an internal queue of pending snapshot reviews that the signed-in owner or reviewer can act on. Count each contract once and list every pending snapshot under it with its revision and an exact link to the request. Include reviews the viewer submitted and disclose the overlap. Returned snapshots and archived projects leave the queue. On Home show the count only to the owner of a non-isolated organisation. Inside its workspace reviewers see the queue within their current project grants. Distinguish an unavailable queue from an empty one.
+
 **Acceptance.** Two pending findings on one assigned document count once. Selecting an activity opens the relevant revision. Show a clear empty state for a new organisation. For [isolated organisations](workspace.md#org-006), show only the workspace entry outside it and reveal activity and counts inside. Recheck access on opening and restoring Home. A failed load never looks like zero work.
 
 <a id="ux-006"></a>
