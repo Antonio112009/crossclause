@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { listContractSnapshots, nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { listContractTags, setContractTag } from "../../../src/server/contract-tags.ts"
 import { createContract, readContract } from "../../../src/server/contracts.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProjectFolder, moveContractToFolder, renameProjectFolder } from "../../../src/server/project-folders.ts"
@@ -74,6 +75,19 @@ try {
   assert.equal(await moveContractToFolder(pool, scope, { contractId, folderId: foreignTarget.id, version: 1 }), "unavailable")
   const contractRow = page => page.getByRole("region", { name: "Contracts", exact: true })
     .getByRole("listitem").filter({ hasText: title })
+  const label = "Procurement review"
+
+  await owner.goto(contract)
+  await owner.getByRole("link", { name: "Tags", exact: true }).click()
+  await owner.getByRole("heading", { name: "Contract tags", exact: true }).waitFor()
+  await owner.getByLabel("Tag label", { exact: true }).fill(label)
+  await button(owner, "Add tag").click()
+  await owner.getByText(label, { exact: true }).waitFor()
+  assert.equal(await setContractTag(pool, contractScope, label.toLowerCase(), true), true)
+  assert.deepEqual((await listContractTags(pool, contractScope)).get(contractId), [label])
+  assert.equal(await setContractTag(pool, { ...other, contractId }, label, true), false)
+  await owner.goto(project)
+  await contractRow(owner).getByText(label, { exact: true }).waitFor()
 
   await owner.goto(root)
   const row = contractRow(owner)
@@ -92,6 +106,7 @@ try {
   await button(row, "Move contract").press("Enter")
   await owner.waitForURL(child)
   await row.getByRole("link", { name: title, exact: true }).waitFor()
+  await row.getByText(label, { exact: true }).waitFor()
   assert.equal(new URL(await row.getByRole("link", { name: title, exact: true }).getAttribute("href"), origin).href, contract)
   assert.equal(await moveContractToFolder(pool, scope, { contractId, folderId: childId, version: 1 }), "saved")
   assert.equal(await moveContractToFolder(pool, scope, { contractId, folderId: null, version: 1 }), "conflict")
@@ -105,6 +120,7 @@ try {
   await button(row, "Move contract").click()
   await owner.waitForURL(root)
   await row.getByRole("link", { name: title, exact: true }).waitFor()
+  await row.getByText(label, { exact: true }).waitFor()
   assert.deepEqual(await readContract(pool, contractScope), original)
   assert.deepEqual(await listContractSnapshots(pool, contractScope), [snapshot])
 
@@ -122,9 +138,15 @@ try {
   assert.equal(await renameProjectFolder(pool, { ...scope, actorId: readerId }, childId, 2, "Reader rename"), "unavailable")
   await reader.goto(root)
   await contractRow(reader).getByRole("link", { name: title, exact: true }).waitFor()
+  await contractRow(reader).getByText(label, { exact: true }).waitFor()
   assert.equal(await contractRow(reader).getByText("Move", { exact: true }).count(), 0)
   assert.equal(await contractRow(reader).locator("[draggable]").count(), 0)
   assert.equal(await moveContractToFolder(pool, { ...scope, actorId: readerId }, { contractId, folderId: childId, version: 3 }), "unavailable")
+  await reader.goto(contract + "/tags")
+  await reader.getByText(label, { exact: true }).waitFor()
+  assert.equal(await button(reader, "Add tag").count(), 0)
+  assert.equal(await button(reader, "Remove tag " + label).count(), 0)
+  assert.equal(await setContractTag(pool, { ...contractScope, actorId: readerId }, label, false), false)
 
   await reader.goto(organisation + "/search")
   await reader.getByLabel("Words or quoted phrase", { exact: true }).fill('"Invoice records"')
@@ -136,6 +158,13 @@ try {
   await button(owner, "Remove access for Folder reader").click()
   await button(owner, "Remove access for Folder reader").waitFor({ state: "hidden" })
   assert.equal((await reader.request.get(child)).status(), 404)
+  assert.equal((await reader.request.get(contract + "/tags")).status(), 404)
+  assert.deepEqual((await listContractTags(pool, { ...contractScope, actorId: readerId })).get(contractId), undefined)
+  await owner.goto(contract + "/tags")
+  await button(owner, "Remove tag " + label).click()
+  await owner.getByText("No tags on this contract.", { exact: true }).waitFor()
+  assert.equal(await setContractTag(pool, contractScope, label, false), true)
+  assert.deepEqual(await readContract(pool, contractScope), original)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

@@ -7,7 +7,9 @@ import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
 import { ContractListLayout } from "@/components/contract-list-layout"
 import { ContractCardThumbnail } from "@/components/contract-card-thumbnail"
+import { ContractTagLabels } from "@/components/contract-tag-labels"
 import { listContractCardPreviews } from "@/server/contract-card-previews"
+import { listContractTags } from "@/server/contract-tags"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { NameForm } from "@/components/name-form"
 import { projectFoldersHref } from "@/lib/project-folders"
@@ -45,9 +47,10 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
   const content = await Promise.all([
     listFolderContracts(pool, scope, current?.id ?? null),
     canEdit ? listFolderDestinations(pool, scope) : [],
+    listContractTags(pool, scope),
   ]).catch(() => undefined)
   if (!content) return <IdentityUnavailable />
-  const [contracts, paths] = content
+  const [contracts, paths, tags] = content
   const previews = contracts.length ? await listContractCardPreviews(pool, scope, contracts.map(contract => contract.id)).catch(() => null) : null
   const destinations = [
     { id: "root", path: "Project root" },
@@ -87,10 +90,15 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
           {contracts.map(contract => <li key={contract.id} className="version-row">
             <div className="folder-contract-title">
               {canEdit && destinations.length > 0 && <ContractDragHandle contract={contract.id} />}
-              <Link className="folder-contract-link" href={projectHref + "/contracts/" + contract.id}>
-              <span>{contract.title}</span>
-              {previews?.has(contract.id) && <ContractCardThumbnail title={contract.title} excerpt={previews.get(contract.id) ?? null} />}
-            </Link>
+              <Link className="folder-contract-link" href={projectHref + "/contracts/" + contract.id}
+                aria-labelledby={`contract-title-${contract.id}`}
+                aria-describedby={tags.has(contract.id) ? `contract-tags-${contract.id}` : undefined}>
+                <span>
+                  <span id={`contract-title-${contract.id}`}>{contract.title}</span>
+                  <ContractTagLabels id={`contract-tags-${contract.id}`} labels={tags.get(contract.id)} />
+                </span>
+                {previews?.has(contract.id) && <ContractCardThumbnail title={contract.title} excerpt={previews.get(contract.id) ?? null} />}
+              </Link>
             </div>
             {canEdit && destinations.length > 0 && <MoveContractForm contract={contract.id} destinations={destinations}
               action={moveProjectContract.bind(null, organisationId, projectId, contract.id, contract.folderVersion)} />}

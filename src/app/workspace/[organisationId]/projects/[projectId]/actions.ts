@@ -8,6 +8,7 @@ import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
 import { setContractPin } from "@/server/contract-pins"
 import { setContractFavourite } from "@/server/contract-favourites"
+import { setContractTag } from "@/server/contract-tags"
 import { createClauseNote, recordClauseActivity, type ClauseActivityInput } from "@/server/contract-notes"
 import { contractTitle, contractTitleLimit, createContract, saveContract } from "@/server/contracts"
 import { recordDraftingDecision } from "@/server/drafting-decisions"
@@ -15,6 +16,7 @@ import { validUuid } from "@/server/organisations"
 import { projectName, projectNameLimit, renameProject } from "@/server/projects"
 import type { DraftSave } from "@/lib/draft-save"
 import { isClauseId } from "@/lib/contract"
+import { contractTagLabel, contractTagLimit } from "@/lib/contract-tags"
 import { noteText, validNoteReason } from "@/lib/clause-notes"
 import { contractRevisionNumber } from "@/lib/contract-links"
 import { isDraftingDecisionState } from "@/lib/drafting-questions"
@@ -91,6 +93,25 @@ export async function updateContractPin(organisationId: string, projectId: strin
   if (result === "unavailable") return "This draft cannot be pinned with your current access."
   if (result !== "saved") return "Could not update the shared pin. Try again."
   revalidatePath(`/workspace/${organisationId}/projects/${projectId}`)
+  return null
+}
+
+export async function updateContractTag(organisationId: string, projectId: string, contractId: string,
+  removeLabel: string | null, _previous: string | null, form: FormData) {
+  if (![organisationId, projectId, contractId].every(validUuid)) return "This draft is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const label = contractTagLabel(removeLabel ?? form.get("name"))
+  if (!label) return `Enter a tag of up to ${contractTagLimit} characters.`
+  const result = await setContractTag(identity.runtime.applicationPool, {
+    organisationId, projectId, contractId, actorId: identity.actor.id,
+  }, label, removeLabel === null).catch(() => undefined)
+  if (result === false) return "Tags require edit access to this draft."
+  if (!result) return "Could not update tags. Try again."
+  const project = `/workspace/${organisationId}/projects/${projectId}`
+  revalidatePath(project)
+  revalidatePath(project + "/folders")
+  revalidatePath(project + "/contracts/" + contractId + "/tags")
   return null
 }
 
