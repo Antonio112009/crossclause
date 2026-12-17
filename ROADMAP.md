@@ -161,7 +161,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [TPL-002](docs/requirements/templates.md#tpl-002) Separate presentation from content · `draft` · `untested`
 - [ ] [TPL-004](docs/requirements/templates.md#tpl-004) Insert contract variables · `draft` · `partial`
 - [x] [TPL-007](docs/requirements/templates.md#tpl-007) Browse the bundled starter library · `verified` · `passed`
-- [ ] [TPL-008](docs/requirements/templates.md#tpl-008) Design document branding visually · `draft` · `untested`
+- [ ] [TPL-008](docs/requirements/templates.md#tpl-008) Design document branding visually · `draft` · `partial`
 
 </details>
 

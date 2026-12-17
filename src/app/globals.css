@@ -715,3 +715,20 @@ button:not([disabled]) { cursor: pointer; }
 @media (max-width: 540px) { .identity-topbar { padding-inline: 14px; } .identity-account { display: none; } }
 @media (max-width: 680px) { .saved-at { display: none; } }
 @media (max-width: 540px) { .contract-share-trigger span { display: none; } }
+
+.letterhead-links { display: flex; flex-wrap: wrap; gap: .5rem; }
+.letterhead-links [aria-current] { border-color: var(--primary); }
+.letterhead-version-list { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; color: var(--soft); }
+.letterhead-designer { display: grid; grid-template-columns: minmax(240px, 310px) minmax(0, 1fr); align-items: start; gap: 1rem; }
+.letterhead-controls { width: 100%; }
+.letterhead-controls fieldset { display: grid; gap: 12px; }
+.letterhead-controls legend { font-weight: 700; margin-bottom: 12px; }
+.letterhead-controls input[type="color"] { min-height: 38px; width: 100%; }
+.letterhead-sample { min-width: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--background); }
+.letterhead-sample header, .letterhead-sample > p { padding: .75rem; }
+.letterhead-sample h2 { font-weight: 700; }
+.letterhead-sample header p { color: var(--soft); }
+.letterhead-sample iframe { display: block; width: 100%; height: clamp(440px, 70dvh, 880px); border: 0; border-radius: 0 0 10px 10px; }
+@media (max-width: 760px) {
+  .letterhead-designer { grid-template-columns: 1fr; }
+}
