@@ -4,7 +4,9 @@ import { randomUUID } from "node:crypto"
 import test from "node:test"
 import { Pool } from "pg"
 import { createContract, listContractRevisions, listContracts, readContract, saveContract } from "../../src/server/contracts.ts"
+import { createClauseNote, listContractNotes } from "../../src/server/contract-notes.ts"
 import { listContractSnapshots, nameContractSnapshot, restoreContractSnapshot } from "../../src/server/contract-snapshots.ts"
+import { addClause, moveClause, removeClause } from "../../src/lib/contract.ts"
 
 test("DOC-001 DOC-003 project drafts open at their saved revision and reject conflicting writes", async t => {
   const pool = new Pool({ max: 2 })
@@ -97,5 +99,43 @@ test("DOC-001 DOC-003 project drafts open at their saved revision and reject con
     assert.equal(history[0].authorId, owner.actorId)
     assert.equal(history[1].revision, 32)
     assert.equal(history[1].authorId, owner.actorId)
+  })
+
+  await t.test("DOC-013 internal notes retain the author and original clause after moves and deletion", async () => {
+    const saved = await readContract(pool, owner)
+    const first = saved.draft.order[0]
+    const second = `clause-${randomUUID()}`
+    const draft = addClause(saved.draft, first, second, "Notices")
+    const extended = await saveContract(pool, owner, { requestId: randomUUID(), base: saved.revision, draft })
+    assert.equal(extended.status, "saved")
+    const input = {
+      id: randomUUID(), revision: extended.revision, clause: first, reason: "client", body: " Check this term with the client. ",
+    }
+
+    assert.equal(await createClauseNote(pool, reader, input), null)
+    assert.equal(await createClauseNote(pool, otherOrganisation, input), null)
+    assert.equal(await createClauseNote(pool, owner, { ...input, clause: second, revision: 1 }), null)
+    const created = await Promise.all([createClauseNote(pool, owner, input), createClauseNote(pool, owner, input)])
+    const note = created[0]
+    assert(note)
+    assert.deepEqual(created, [note, note])
+    assert.equal(note.body, "Check this term with the client.")
+    assert.equal(note.reason, "client")
+    assert.equal(note.clause, first)
+    assert(note.author)
+    assert.equal(await createClauseNote(pool, owner, { ...input, body: "Do not replace an existing note." }), null)
+    assert.deepEqual(await listContractNotes(pool, reader), [])
+    assert.deepEqual(await listContractNotes(pool, otherOrganisation), [])
+
+    const moved = moveClause(draft, first, 1)
+    const later = await saveContract(pool, owner, { requestId: randomUUID(), base: extended.revision, draft: moved })
+    assert.equal(later.status, "saved")
+    assert.equal((await readContract(pool, owner)).draft.order[1], first)
+    assert.deepEqual(await listContractNotes(pool, owner), [note])
+    const next = await saveContract(pool, owner, { requestId: randomUUID(), base: later.revision, draft: removeClause(moved, first) })
+    assert.equal(next.status, "saved")
+    assert(!(await readContract(pool, owner)).draft.order.includes(first))
+    assert.deepEqual(await listContractNotes(pool, owner), [note])
+    assert((await readContract(pool, owner, note.revision)).draft.order.includes(first))
   })
 })

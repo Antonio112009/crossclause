@@ -55,6 +55,7 @@ export default async function ContractPage({ params, searchParams }: {
     contractHref,
     projectHref,
     versionsHref: contractHref + "/versions",
+    notesHref: !fixed && organisation.role !== "reader" ? contractHref + "/notes" : undefined,
     revision: contract.revision,
     savedAt: contract.savedAt.toISOString(),
     fixed,

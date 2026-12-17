@@ -2,13 +2,17 @@
 "use server"
 
 import { headers } from "next/headers"
+import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
+import { createClauseNote } from "@/server/contract-notes"
 import { contractTitle, contractTitleLimit, createContract, saveContract } from "@/server/contracts"
 import { validUuid } from "@/server/organisations"
 import { projectName, projectNameLimit, renameProject } from "@/server/projects"
 import type { DraftSave } from "@/lib/draft-save"
+import { isClauseId } from "@/lib/contract"
+import { noteText, validNoteReason } from "@/lib/clause-notes"
 
 async function writeIdentity() {
   const identity = await pageIdentity()
@@ -65,4 +69,24 @@ export async function writeContract(organisationId: string, projectId: string, c
   } catch {
     return { status: "retry" } as const
   }
+}
+
+export async function addClauseNote(organisationId: string, projectId: string, contractId: string, id: string, revision: number,
+  _previous: string | null, form: FormData) {
+  if (![organisationId, projectId, contractId, id].every(validUuid)) return "This draft is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const clause = form.get("clause")
+  const reason = form.get("reason")
+  const body = noteText(form.get("body"))
+  if (!isClauseId(clause) || !validNoteReason(reason) || !body) return "Choose a clause and reason, and enter a note."
+
+  const note = await createClauseNote(identity.runtime.applicationPool, {
+    organisationId, projectId, contractId, actorId: identity.actor.id,
+  }, { id, revision, clause, reason, body }).catch(() => undefined)
+  if (note === undefined) return "Could not save your note. Try again."
+  if (!note) return "This note could not be saved for the selected clause."
+  const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/notes`
+  revalidatePath(href)
+  redirect(`${href}?clause=${note.clause}#note-${note.id}`)
 }

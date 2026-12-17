@@ -103,6 +103,8 @@ An editor can switch the open draft between Write and Read without reloading. Re
 
 Editors and reviewers select a range or clause and add an internal note or flag it as unresolved, investigate, check with client, discuss with partner or seek legal review. Show yellow highlighting with a text label, discussion, assignee and status in the project question list. Authorised colleagues can jump to the text, close and reopen items.
 
+Open the internal notes for a working draft from the current clause. An owner, editor or reviewer can flag a saved clause with a reason and a note. Record the author and original revision with the stable clause ID. Keep the note attached when a clause moves. When its clause is missing, show the note under Removed clauses and retain the original revision link. Limit the notes and their metadata to authorised owners, editors and reviewers.
+
 **Acceptance.** Test shared notes, moved clauses and orphaned flags after deletion. Exclude highlighting, names and notes from client exports.
 
 <a id="doc-014"></a>

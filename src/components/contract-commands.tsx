@@ -5,12 +5,13 @@ import { Command, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 
-export function ContractCommands({ draft, editor, editable, selectClause, versionsHref, canPrint }: {
+export function ContractCommands({ draft, editor, editable, selectClause, versionsHref, notesHref, canPrint }: {
   draft: OrderedDraft
   editor: Editor | null
   editable: boolean
   selectClause: (id: ClauseId) => void
   versionsHref?: string
+  notesHref?: string
   canPrint: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -45,6 +46,7 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
     if (history?.redo) actions.push({ id: "redo", label: "Redo edit", run: () => editor.chain().focus().redo().run() })
   }
   if (versionsHref) actions.push({ id: "versions", label: "Open version history", run: () => window.location.assign(versionsHref) })
+  if (notesHref) actions.push({ id: "notes", label: "Open internal notes", run: () => window.location.assign(notesHref) })
   if (versionsHref && editable) actions.push({
     id: "snapshot", label: "Name a snapshot", run: () => window.location.assign(versionsHref + "#item-name"),
   })
