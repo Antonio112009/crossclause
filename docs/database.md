@@ -53,6 +53,8 @@ Contract creation from a bundled starter saves the starter ID and version with t
 
 The first revision stores the selected governing law, or an empty value when the author leaves it open. Normal saves carry it forward. Restoring a snapshot carries forward the selection on the restored revision. Existing revisions retain their stored value.
 
+Drafting question decisions attach to a saved contract revision and, where available, a stable clause in it. The contract's starter version establishes the question catalogue. Owners and editors read and append decisions within the project. Each change points to the decision it replaces, so exact request retries can succeed and concurrent changes cannot overwrite the previous decision.
+
 Internal clause notes keep their original revision, stable clause identifier, author and note reason. The database checks the selected clause against that revision and applies the project role on every access. The current head determines whether the note appears under current or removed clauses.
 
 Discussion actions append to the note with its full organisation, project and contract scope. A transaction lock orders actions per note. The request ID binds each result to the original payload and actor. A repeated state transition keeps its original outcome, and only replies and actual transitions appear in the discussion history.

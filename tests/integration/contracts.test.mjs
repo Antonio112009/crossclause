@@ -7,6 +7,8 @@ import { createContract, duplicateContractSnapshot, listContractRevisions, listC
 import { createClauseNote, listContractNotes, recordClauseActivity } from "../../src/server/contract-notes.ts"
 import { listContractSnapshots, nameContractSnapshot, restoreContractSnapshot } from "../../src/server/contract-snapshots.ts"
 import { listSigningDeclarations, recordSigningDeclaration } from "../../src/server/snapshot-signing.ts"
+import { listDraftingDecisions, recordDraftingDecision } from "../../src/server/drafting-decisions.ts"
+import { withOrganisationRead } from "../../src/server/organisations.ts"
 import { addClause, clientDraftFromEditor, excerpt, moveClause, readDraft, references, removeClause, targetClause } from "../../src/lib/contract.ts"
 import { findStarterTemplate } from "../../src/lib/starter-templates.ts"
 
@@ -342,4 +344,57 @@ test("DOC-011 DOC-015 a same-project snapshot copy keeps its text and links with
   assert.deepEqual((await readContract(pool, source)).draft, newer)
   assert.deepEqual(await duplicateContractSnapshot(pool, source, input), summary)
   assert.deepEqual((await readContract(pool, copy)).draft, edited)
+})
+
+test("REV-011 saved and deferred drafting decisions retain their actor, revision and retry history", async t => {
+  const pool = new Pool({ max: 2 })
+  t.after(() => pool.end())
+  const owner = {
+    actorId: "10000000-0000-4000-8000-000000000001",
+    organisationId: "20000000-0000-4000-8000-000000000001",
+    projectId: "30000000-0000-4000-8000-000000000001",
+    contractId: randomUUID(),
+  }
+  const reader = { ...owner, actorId: "10000000-0000-4000-8000-000000000012" }
+  const otherOrganisation = { ...owner, organisationId: "20000000-0000-4000-8000-000000000002" }
+  assert(await createContract(pool, owner, "Decision fixture", { id: "sow", version: 1 }))
+  const original = await readContract(pool, owner)
+  const scopeClause = original.draft.order.find(id => original.draft.clauses[id].attrs.title === "Scope and deliverables")
+  const defer = { id: randomUUID(), replaces: null, revision: 1, question: "scope-exclusions", state: "deferred", body: null }
+  assert.equal(await recordDraftingDecision(pool, reader, defer), "unavailable")
+  assert.equal(await recordDraftingDecision(pool, otherOrganisation, defer), "unavailable")
+  assert.equal(await recordDraftingDecision(pool, owner, { ...defer, question: "unknown" }), "unavailable")
+  assert.equal(await recordDraftingDecision(pool, owner, { ...defer, revision: 99 }), "unavailable")
+  assert.equal(await recordDraftingDecision(pool, owner, { ...defer, state: "answered" }), "invalid")
+  assert.deepEqual(await Promise.all([
+    recordDraftingDecision(pool, owner, defer), recordDraftingDecision(pool, owner, defer),
+  ]), ["saved", "saved"])
+
+  const update = { ...defer, id: randomUUID(), replaces: defer.id, state: "answered", body: "Training is out of scope." }
+  const second = { ...update, id: randomUUID(), body: "Client testing is out of scope." }
+  const competing = await Promise.all([recordDraftingDecision(pool, owner, update), recordDraftingDecision(pool, owner, second)])
+  assert.deepEqual(competing.toSorted(), ["conflict", "saved"])
+  const chosen = [update, second][competing.indexOf("saved")]
+  assert.equal(await recordDraftingDecision(pool, owner, { ...chosen, body: "Changed request retry." }), "conflict")
+  assert.equal(await recordDraftingDecision(pool, owner, defer), "saved")
+  const decisions = await listDraftingDecisions(pool, owner)
+  assert.equal(decisions.length, 1)
+  assert.deepEqual([decisions[0].id, decisions[0].revision, decisions[0].clause, decisions[0].body],
+    [chosen.id, 1, scopeClause, chosen.body])
+  assert(decisions[0].author && Number.isFinite(Date.parse(decisions[0].recordedAt)))
+  assert.deepEqual(await listDraftingDecisions(pool, reader), [])
+  assert.deepEqual(await listDraftingDecisions(pool, otherOrganisation), [])
+
+  const reopen = { ...defer, id: randomUUID(), replaces: chosen.id, state: "reopened" }
+  assert.equal(await recordDraftingDecision(pool, owner, reopen), "saved")
+  assert.equal((await listDraftingDecisions(pool, owner))[0].id, reopen.id)
+  const history = await withOrganisationRead(pool, owner, async client => {
+    const { rows } = await client.query(`
+      SELECT decision_id AS id FROM crossclause.drafting_question_decision
+      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 ORDER BY position
+    `, [owner.organisationId, owner.projectId, owner.contractId])
+    return rows.map(({ id }) => id)
+  })
+  assert.deepEqual(history, [defer.id, chosen.id, reopen.id])
+  assert.deepEqual(await readContract(pool, owner), original)
 })

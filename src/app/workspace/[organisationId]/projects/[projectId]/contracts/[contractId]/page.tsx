@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from "node:crypto"
 import { notFound } from "next/navigation"
 import Link from "next/link"
 import { workspaceIdentity } from "@/app/_identity"
@@ -8,9 +9,10 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { contractLink, parseContractLink } from "@/lib/contract-links"
 import { findStarterVersion } from "@/lib/starter-templates"
 import { readContract } from "@/server/contracts"
+import { listDraftingDecisions } from "@/server/drafting-decisions"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
-import { writeContract } from "../../actions"
+import { saveDraftingDecision, writeContract } from "../../actions"
 
 export default async function ContractPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
@@ -49,6 +51,14 @@ export default async function ContractPage({ params, searchParams }: {
   }
   const canEdit = !fixed && contract.canEdit
   const starter = canEdit ? findStarterVersion(contract.starterId, contract.starterVersion) : undefined
+  const decisions = starter ? await listDraftingDecisions(pool, scope).catch(() => undefined) : undefined
+  const draftingGuidance = starter ? {
+    questions: starter.questions,
+    decisions: decisions ?? [],
+    actions: decisions && Object.fromEntries(starter.questions.map(question => [question.id,
+      saveDraftingDecision.bind(null, organisationId, projectId, contractId, question.id, randomUUID()),
+    ])),
+  } : undefined
 
   return <ContractWorkspace key={contractLink(contractHref, target)} initial={contract.draft} stored={{
     title: contract.title,
@@ -59,7 +69,7 @@ export default async function ContractPage({ params, searchParams }: {
     contractHref,
     projectHref,
     versionsHref: contractHref + "/versions",
-    starterQuestions: starter?.questions,
+    draftingGuidance,
     notesHref: !fixed && organisation.role !== "reader" ? contractHref + "/notes" : undefined,
     revision: contract.revision,
     savedAt: contract.savedAt.toISOString(),

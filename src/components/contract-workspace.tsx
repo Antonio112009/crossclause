@@ -607,8 +607,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           <Button size="icon-xs" variant="ghost" aria-label="Close inspector" onClick={closeInspector}><X /></Button>
         </div>
         <div className="inspector-body">
-          {canWrite && stored?.starterQuestions && <DraftingQuestions questions={stored.starterQuestions} draft={draft}
-            active={active} hidden={Boolean(viewed)} goToClause={selectClause} />}
+          {canWrite && stored?.draftingGuidance && <DraftingQuestions guidance={stored.draftingGuidance} draft={draft}
+            active={active} hidden={Boolean(viewed)} goToClause={selectClause} contractHref={stored.contractHref}
+            revision={remote.confirmed.revision} />}
           {viewed ? <>
             {trail.length > 1 && <Button className="-ml-2 mb-4" variant="ghost" size="sm" onClick={back}><ArrowLeft />Back</Button>}
             <p className="eyebrow">{targetLabel(viewed, draft.order)}</p>
