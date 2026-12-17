@@ -33,7 +33,7 @@ import { documentFootnotes } from "@/lib/document-footnotes"
 import type { StoredDraft } from "@/lib/draft-save"
 import {
   addClauseInEditor, clauseAt, clauseTitleLimit, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
-  initialOrder, moveClauseInEditor, readDraft, references, removeClauseInEditor, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
+  initialOrder, moveClauseInEditor, readDraft, referenceRelationshipLabels, referenceRelationships, removeClauseInEditor, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
   type ClauseId, type OrderedDraft, type Target,
 } from "@/lib/contract"
 
@@ -574,7 +574,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const contextBody = draft.clauses[context]
   const affected = useMemo(() => clauseImpact(draft, context), [draft, context])
   const footnotes = useMemo(() => documentFootnotes(draft), [draft])
-  const related = contextBody ? references(contextBody).filter(target => target !== viewed) : []
+  const related = contextBody ? [...referenceRelationships(contextBody)].filter(([target]) => target !== viewed) : []
   const contextTitle = targetTitle(context, draft.clauses)
   const notesHref = stored?.notesHref ? contractLink(stored.notesHref, {
     clause: remote.confirmed.draft.order.includes(active) ? active : undefined,
@@ -842,14 +842,17 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             <div className="linked">
               <h4>Linked from this clause</h4>
               {related.length === 0 && <p className="empty-links">No outgoing references.</p>}
-              {related.map(target => <button key={target} type="button" className="reference-card" data-target={target}
+              {related.map(([target, relationships]) => <button key={target} type="button" className="reference-card" data-target={target}
                 onClick={event => openTarget(target, event.currentTarget)}>
                 <span className="reference-card-label">{targetLabel(target, draft.order)}</span>
                 <span className="reference-card-title">{targetTitle(target, draft.clauses)}<ArrowRight size={16} /></span>
+                {[...relationships].some(type => type !== "cross-reference") && <span className="reference-card-label">
+                  {[...relationships].map(type => referenceRelationshipLabels[type]).join(" · ")}
+                </span>}
               </button>)}
             </div>
           </>}
-          {!footnote && contextBody && <ClauseImpact affected={affected} draft={draft} inspect={openTarget} />}
+          {!footnote && contextBody && <ClauseImpact affected={affected} draft={draft} target={context} inspect={openTarget} />}
         </div>
       </aside>
     </div>

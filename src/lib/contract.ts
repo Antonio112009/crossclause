@@ -54,13 +54,26 @@ export function referenceWording(value: unknown) {
   return wording && wording.length <= referenceWordingLimit && !/[\u0000-\u001f]/u.test(wording) ? wording : undefined
 }
 
-function referenceSource(target: Target, value: unknown) {
-  const wording = referenceWording(value)
-  return wording ? { target, wording } : { target }
+export const referenceRelationshipLabels = {
+  "cross-reference": "Cross-reference", definition: "Definition", exception: "Exception",
+  precedence: "Rule of precedence", obligation: "Obligation dependency",
+} as const
+
+export type ReferenceRelationship = keyof typeof referenceRelationshipLabels
+
+export function referenceRelationship(value: unknown): ReferenceRelationship {
+  return typeof value === "string" && Object.hasOwn(referenceRelationshipLabels, value)
+    ? value as ReferenceRelationship : "cross-reference"
 }
 
-function referenceAttributes(target: Target, order: readonly ClauseId[], value: unknown) {
-  const source = referenceSource(target, value)
+function referenceSource(target: Target, value: unknown, relation?: unknown) {
+  const wording = referenceWording(value)
+  const relationship = referenceRelationship(relation)
+  return { target, ...(wording ? { wording } : {}), ...(relationship === "cross-reference" ? {} : { relationship }) }
+}
+
+function referenceAttributes(target: Target, order: readonly ClauseId[], value: unknown, relation?: unknown) {
+  const source = referenceSource(target, value, relation)
   const unresolved = !order.includes(targetClause(target))
   const label = unresolved ? "Unresolved reference" : source.wording ?? (isClauseId(target) ? targetLabel(target, order) : "Business Day")
   return { ...source, label, unresolved }
@@ -127,8 +140,8 @@ function documentOrder(document: ProseMirrorNode): ClauseId[] | undefined {
 
 function projectInline(node: JSONContent, order?: readonly ClauseId[], nextFootnote?: () => number): JSONContent {
   if (node.type === "reference" && isTarget(node.attrs?.target)) {
-    const { target, wording } = node.attrs
-    return { ...node, attrs: order ? referenceAttributes(target, order, wording) : referenceSource(target, wording) }
+    const { target, wording, relationship } = node.attrs
+    return { ...node, attrs: order ? referenceAttributes(target, order, wording, relationship) : referenceSource(target, wording, relationship) }
   }
   if (node.type === "footnote") {
     const text = noteText(node.attrs?.text)
@@ -147,7 +160,7 @@ export function remapDraftAnchors(draft: OrderedDraft, anchor: (id: ClauseId) =>
     if (node.type === "reference" && isTarget(target)) {
       const clause = anchor(targetClause(target))
       const updated: Target = isClauseId(target) ? clause : `${businessDayPrefix}${clause}`
-      return { ...node, attrs: referenceSource(updated, node.attrs?.wording) }
+      return { ...node, attrs: referenceSource(updated, node.attrs?.wording, node.attrs?.relationship) }
     }
     return node.content ? { ...node, content: node.content.map(remap) } : node
   }
@@ -228,7 +241,7 @@ const Clause = Node.create({
           tr.setNodeMarkup(pos, undefined, { ...node.attrs, number: index + 1 })
         }
         if (node.type.name === "reference" && isTarget(node.attrs.target)) {
-          const attrs = referenceAttributes(node.attrs.target, order, node.attrs.wording)
+          const attrs = referenceAttributes(node.attrs.target, order, node.attrs.wording, node.attrs.relationship)
           if (node.attrs.label !== attrs.label || node.attrs.unresolved !== attrs.unresolved) {
             tr.setNodeMarkup(pos, undefined, attrs)
           }
@@ -413,12 +426,12 @@ export const extensions = [
     inline: true,
     atom: true,
     selectable: false,
-    addAttributes: () => ({ target: { default: null }, wording: { default: null }, label: { default: null }, unresolved: { default: false } }),
+    addAttributes: () => ({ target: { default: null }, wording: { default: null }, relationship: { default: null }, label: { default: null }, unresolved: { default: false } }),
     parseHTML: () => [{
       tag: "button[data-reference]",
       getAttrs: node => {
         const target = node.getAttribute("data-reference")
-        return isTarget(target) ? referenceSource(target, node.getAttribute("data-reference-wording")) : false
+        return isTarget(target) ? referenceSource(target, node.getAttribute("data-reference-wording"), node.getAttribute("data-reference-relationship")) : false
       },
     }],
     renderHTML: ({ node }) => {
@@ -427,6 +440,7 @@ export const extensions = [
       return ["button", {
         type: "button", "data-reference": target, class: "inline-reference",
         "data-reference-wording": referenceWording(node.attrs.wording),
+        "data-reference-relationship": referenceRelationship(node.attrs.relationship),
         "data-unresolved": node.attrs.unresolved ? "true" : undefined,
         contenteditable: "false",
       }, node.attrs.label ?? referenceText(target, initialOrder, node.attrs.wording)]
@@ -460,14 +474,23 @@ export function readDraft(value: string | null): OrderedDraft {
   return draftFromEditor(node)
 }
 
-export function references(content: JSONContent): Target[] {
-  const values = new Set<Target>()
+export function referenceRelationships(content: JSONContent) {
+  const targets = new Map<Target, Set<ReferenceRelationship>>()
   function visit(node: JSONContent) {
-    if (node.type === "reference" && isTarget(node.attrs?.target)) values.add(node.attrs.target)
+    if (node.type === "reference" && isTarget(node.attrs?.target)) {
+      const target = node.attrs.target
+      const relationships = targets.get(target) ?? new Set<ReferenceRelationship>()
+      relationships.add(referenceRelationship(node.attrs.relationship))
+      targets.set(target, relationships)
+    }
     node.content?.forEach(visit)
   }
   visit(content)
-  return [...values]
+  return targets
+}
+
+export function references(content: JSONContent): Target[] {
+  return [...referenceRelationships(content).keys()]
 }
 
 export function contractParagraphs(content: JSONContent): JSONContent[] {
