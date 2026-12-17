@@ -31,6 +31,8 @@ Opening a saved draft or an exact revision adds a tab for the current organisati
 
 When reopening a contract tab, restore the last selected clause in this browser for the signed-in account. Store its stable identifier separately for a working draft and each fixed revision. An explicit clause link opens its own target. If a previously selected clause is absent, open the first available clause. Remembering a position neither writes a revision nor stores document text.
 
+From an open contract, compare it with another authorised contract in the same organisation using its open tab. Keep the editor open while a separate browser tab shows two read-only copies side by side, with the project, governing law, clause numbers and exact saved revision on each side. Resolve working tabs to their current saved revisions and pin both versions in the comparison address. Stack the two copies in reading order on narrow screens. Open either original revision directly. If either source is unavailable, hide both copies. Allow archived projects where the actor still has read access.
+
 **Acceptance.** Compare an agreement and statement of work on desktop. Rearrange or switch between them on tablet. Recheck permissions before restoring titles or text. Warn before closing unsaved work.
 
 <a id="ux-004"></a>
@@ -117,7 +119,7 @@ Offer a compact selection toolbar and a full context menu on right-click, keyboa
 <a id="ux-012"></a>
 ### UX-012 · M0 · draft · Insert structured content with slash commands
 
-At an insertion point, type / to open a searchable command menu. Support /heading, /clause, /definition, /reference, /table, /variable, /formula, /footnote, /page-break, /signature and /ai as their underlying features become available. Show English aliases with localised descriptions, keyboard navigation and a touch equivalent. Open the corresponding editor or picker at the cursor. /ai opens the assistant for the current context without automatically submitting text.
+At an insertion point, type / to open a searchable command menu. Support /heading, /clause, /definition, /reference, /table, /variable, /formula, /footnote, /page-break, /signature and /ai as their underlying features become available. Show English aliases with localised descriptions, keyboard navigation and a touch equivalent. Localise the menu title, search, empty state and toolbar and close controls. Match searches against both the stable English alias and the current interface description. Keep generated contract wording independent of the interface language. Open the corresponding editor or picker at the cursor. /ai opens the assistant for the current context without automatically submitting text.
 
 The first commands open the existing clause reference and footnote forms at a caret in an editable paragraph. Open the menu on a slash at the start of a paragraph or after whitespace, or through the editing toolbar. Keep the document unchanged while searching and on cancelling a form. Escape from the slash search inserts the typed slash and query as text. Escape from the toolbar-opened menu cancels it. Ignore slashes inside words, dates, fractions and web addresses.
 

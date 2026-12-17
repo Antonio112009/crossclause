@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Metadata } from "next"
-import { getLocale } from "next-intl/server"
+import { NextIntlClientProvider } from "next-intl"
+import { getLocale, getMessages } from "next-intl/server"
 import "./globals.css"
 
 export const metadata: Metadata = {
@@ -9,5 +10,8 @@ export const metadata: Metadata = {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang={await getLocale()}><body>{children}</body></html>
+  const [{ insertion }, locale] = await Promise.all([getMessages(), getLocale()])
+  return <html lang={locale}><body>
+    <NextIntlClientProvider locale={locale} messages={{ insertion }}>{children}</NextIntlClientProvider>
+  </body></html>
 }

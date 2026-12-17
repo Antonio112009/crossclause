@@ -5,7 +5,7 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { readDraft } from "../../../src/lib/contract.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
-import { changeContractGoverningLaw, listContractRevisions, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { changeContractReviewDates, changeContractGoverningLaw, listContractRevisions, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -90,6 +90,28 @@ try {
   await page.goto(versions + "?compare=5")
   await law.getByText("Scotland", { exact: true }).waitFor()
   assert.equal((await readContract(pool, scope)).revision, 7)
+
+  const execution = "2027-01-24"
+  const assessment = "2027-01-30"
+  const laterAssessment = "2027-02-01"
+  for (const [base, date] of [[7, null], [8, assessment], [9, laterAssessment]]) {
+    assert.equal((await changeContractReviewDates(pool, scope, {
+      requestId: randomUUID(), base, dates: { execution, assessment: date },
+    })).revision, base + 1)
+  }
+  await page.goto(versions + "?compare=8&against=9")
+  await comparison.getByRole("heading", { name: "Revision 8 compared with 9", exact: true }).waitFor()
+  const dates = comparison.getByRole("region", { name: "Review dates changed", exact: true })
+  const datesFor = revision => dates.locator(".snapshot-text > div").filter({ has: page.getByRole("heading", { name: `Revision ${revision}`, exact: true }) })
+  await datesFor(8).getByText("To be decided", { exact: true }).waitFor()
+  assert.deepEqual(await datesFor(8).locator("time").evaluateAll(items => items.map(item => item.dateTime)), [execution])
+  assert.deepEqual(await datesFor(9).locator("time").evaluateAll(items => items.map(item => item.dateTime)), [execution, assessment])
+  assert.equal(await dates.locator(`time[datetime="${laterAssessment}"]`).count(), 0)
+  await comparison.getByText("The saved text matches.", { exact: true }).waitFor()
+  await page.goto(versions + "?compare=7&against=7")
+  await comparison.getByRole("heading", { name: "Revision 7 compared with 7", exact: true }).waitFor()
+  assert.equal(await dates.count(), 0)
+  assert.equal((await readContract(pool, scope)).revision, 10)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

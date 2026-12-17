@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 import type { Editor } from "@tiptap/react"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import { Slash, X } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { ClauseLinkDialog } from "@/components/clause-link-dialog"
 import { FootnoteDialog } from "@/components/footnote-dialog"
@@ -14,21 +15,14 @@ import { TableInsert, TableOptions } from "@/components/table-controls"
 import { insertContractTable, newContractTable } from "@/lib/contract-tables"
 import { clauseParagraphEnd, insertContractPageBreak, pageBreakInsertionPoint, type OrderedDraft } from "@/lib/contract"
 
-const commands = [
-  { id: "reference", label: "Link to a clause" },
-  { id: "definition", label: "Create a definition and link to it" },
-  { id: "footnote", label: "Add a footnote" },
-  { id: "variable", label: "Insert a text variable" },
-  { id: "table", label: "Insert a table" },
-  { id: "page-break", label: "Insert a page break" },
-  { id: "signature", label: "Insert a printable signature block" },
-] as const
-
-const topLevelCommands = new Set<typeof commands[number]["id"]>(["definition", "table", "signature"])
+const commands = ["reference", "definition", "footnote", "variable", "table", "page-break", "signature"] as const
+type InsertCommand = typeof commands[number]
+const topLevelCommands = new Set<InsertCommand>(["definition", "table", "signature"])
 
 type Anchor = { doc: ProseMirrorNode; position: number; typed: boolean }
 
 export function InsertCommands({ editor, draft }: { editor: Editor; draft: OrderedDraft }) {
+  const t = useTranslations("insertion")
   const panel = useRef<HTMLDialogElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const reference = useRef<HTMLButtonElement>(null)
@@ -40,10 +34,11 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
   const [definition, setDefinition] = useState<DefinitionLocation>()
   const heading = useId()
   const paragraphEnd = clauseParagraphEnd(editor.state.selection)
+  const term = query.trim().toLowerCase()
   const matches = commands.filter(command =>
-    (!topLevelCommands.has(command.id) || paragraphEnd !== undefined) &&
-      (command.id !== "page-break" || pageBreakInsertionPoint(editor.state.selection) !== undefined) &&
-      `/${command.id} ${command.label.toLowerCase()}`.includes(query.trim().toLowerCase()))
+    (!topLevelCommands.has(command) || paragraphEnd !== undefined) &&
+      (command !== "page-break" || pageBreakInsertionPoint(editor.state.selection) !== undefined) &&
+      `/${command} ${t(command).toLowerCase()}`.includes(term))
 
   const open = useCallback((typed: boolean) => {
     const dialog = panel.current
@@ -100,7 +95,7 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
     } : undefined)
   }
 
-  function select(id: typeof commands[number]["id"]) {
+  function select(id: InsertCommand) {
     if (id === "page-break") finish(() => { insertContractPageBreak(editor) })
     else if (id === "signature") finish(() => {
       const position = clauseParagraphEnd(editor.state.selection)
@@ -129,7 +124,7 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
       finish()
     } else if (inSearch && event.key === "Enter" && matches[0]) {
       event.preventDefault()
-      select(matches[0].id)
+      select(matches[0])
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-command-result]"))
       const current = buttons.findIndex(button => button === event.target)
@@ -148,16 +143,16 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
     <TextVariableDialog editor={editor} draft={draft} triggerRef={variable} />
     <TableInsert editor={editor} triggerRef={table} />
     <TableOptions editor={editor} />
-    <Button size="icon-sm" variant="ghost" type="button" aria-label="Insert content" aria-haspopup="dialog"
-      title="Insert content (/)" onClick={() => open(false)}><Slash aria-hidden="true" /></Button>
+    <Button size="icon-sm" variant="ghost" type="button" aria-label={t("open")} aria-haspopup="dialog"
+      title={t("shortcut")} onClick={() => open(false)}><Slash aria-hidden="true" /></Button>
     <dialog ref={panel} className="snapshot-dialog insert-commands" aria-labelledby={heading} onKeyDown={navigate}
       onCancel={event => { event.preventDefault(); finish() }}>
       <header className="snapshot-header">
-        <h2 id={heading}>Insert at cursor</h2>
-        <Button size="icon-sm" variant="ghost" type="button" aria-label="Close insertion commands" onClick={() => finish()}><X /></Button>
+        <h2 id={heading}>{t("title")}</h2>
+        <Button size="icon-sm" variant="ghost" type="button" aria-label={t("close")} onClick={() => finish()}><X /></Button>
       </header>
       <label className="contract-command-search">
-        <input ref={search} type="text" aria-label="Search insertion commands" placeholder="Search insertion commands"
+        <input ref={search} type="text" aria-label={t("search")} placeholder={t("search")}
           value={query} onChange={event => {
             const value = event.currentTarget.value
             if (anchor.current?.typed && /[0-9/.:]/.test(value)) literal(value)
@@ -165,10 +160,10 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
           }} />
       </label>
       <div className="contract-command-results">
-        {matches.map(command => <button key={command.id} data-command-result type="button" onClick={() => select(command.id)}>
-          <span>/{command.id}</span>{command.label}
+        {matches.map(command => <button key={command} data-command-result type="button" onClick={() => select(command)}>
+          <span>/{command}</span>{t(command)}
         </button>)}
-        {!matches.length && <p role="status">No matching insertion commands.</p>}
+        {!matches.length && <p role="status">{t("empty")}</p>}
       </div>
     </dialog>
   </>
