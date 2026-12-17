@@ -23,7 +23,7 @@ export default async function ContractSettingsPage({ params }: {
   const { organisationId, projectId, contractId } = await params
   if (![organisationId, projectId, contractId].every(validUuid)) notFound()
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
-  const identity = await workspaceIdentity(href + "/settings")
+  const identity = await workspaceIdentity(organisationId, href + "/settings")
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool

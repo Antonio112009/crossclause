@@ -4,10 +4,10 @@ import { SignInForm, SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
-import { contractContinuation, signInLocation } from "@/lib/contract-links"
+import { workspaceContinuation, signInLocation } from "@/lib/contract-links"
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
-  const destination = contractContinuation((await searchParams).next)
+  const destination = workspaceContinuation((await searchParams).next)
   const identity = await pageIdentity()
   if (!identity) return <IdentityUnavailable />
   if (identity.session) {

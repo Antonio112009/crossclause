@@ -11,7 +11,7 @@ export async function GET(request: Request, { params }: {
   const { organisationId, projectId, contractId } = await params
   const revision = contractRevisionNumber(new URL(request.url).searchParams.get("revision"))
   if (!revision || ![organisationId, projectId, contractId].every(validUuid)) return new Response(null, { status: 404, headers })
-  const identity = await workspaceIdentity()
+  const identity = await workspaceIdentity(organisationId)
   if (!identity) return new Response(null, { status: 503, headers })
 
   try {

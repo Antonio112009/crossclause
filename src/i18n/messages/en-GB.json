@@ -20,7 +20,9 @@
       "editor": "editor",
       "reviewer": "reviewer",
       "reader": "reader"
-    }
+    },
+    "createTrial": "Create trial organisation",
+    "setUpSecondFactor": "Set up two-factor authentication"
   },
   "language": {
     "label": "Interface language",
@@ -213,5 +215,22 @@
       "digit": "Digit",
       "symbol": "Symbol"
     }
+  },
+  "organisationSecurity": {
+    "later": "Set up later",
+    "title": "Security",
+    "twoFactor": "Two-factor authentication",
+    "statusOn": "Two-factor authentication is required for this organisation.",
+    "statusOff": "Accounts can sign in to this organisation with a password.",
+    "field": "Organisation requirement",
+    "required": "Require two-factor authentication",
+    "optional": "Allow password access",
+    "save": "Save requirement",
+    "saving": "Saving…",
+    "verifyFirst": "Confirm a second factor to change this requirement.",
+    "setUp": "Set up two-factor authentication",
+    "invalid": "Choose a valid authentication requirement.",
+    "unavailable": "These security settings are unavailable.",
+    "reopen": "Reopen security settings to review the latest requirement."
   }
 }

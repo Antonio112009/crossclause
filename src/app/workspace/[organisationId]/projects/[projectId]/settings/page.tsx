@@ -17,9 +17,9 @@ import { ProjectHoldForm } from "./hold-form"
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 
 export default async function ProjectSettingsPage({ params }: { params: Promise<{ organisationId: string; projectId: string }> }) {
-  const identity = await workspaceIdentity()
-  if (!identity) return <IdentityUnavailable />
   const { organisationId, projectId } = await params
+  const identity = await workspaceIdentity(organisationId)
+  if (!identity) return <IdentityUnavailable />
   if (!validUuid(organisationId) || !validUuid(projectId)) notFound()
   const scope = { organisationId, projectId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool

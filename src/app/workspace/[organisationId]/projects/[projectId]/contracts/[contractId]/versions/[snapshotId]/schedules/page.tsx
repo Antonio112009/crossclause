@@ -19,7 +19,7 @@ export default async function ScheduleRegisterPage({ params }: {
   if (![organisationId, projectId, contractId, snapshotId].every(validUuid)) notFound()
   const projectHref = `/workspace/${organisationId}/projects/${projectId}`
   const versionsHref = `${projectHref}/contracts/${contractId}/versions`
-  const identity = await workspaceIdentity(`${versionsHref}/${snapshotId}/schedules`)
+  const identity = await workspaceIdentity(organisationId, `${versionsHref}/${snapshotId}/schedules`)
   if (!identity) return <IdentityUnavailable />
   const register = await readSnapshotScheduleRegister(identity.runtime.applicationPool,
     { organisationId, projectId, contractId, snapshotId, actorId: identity.actor.id }).catch(() => undefined)

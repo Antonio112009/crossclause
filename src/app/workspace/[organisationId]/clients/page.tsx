@@ -14,9 +14,9 @@ import { addOrganisationClient } from "../actions"
 export default async function OrganisationClientsPage({ params }: {
   params: Promise<{ organisationId: string }>
 }) {
-  const identity = await workspaceIdentity()
-  if (!identity) return <IdentityUnavailable />
   const { organisationId } = await params
+  const identity = await workspaceIdentity(organisationId)
+  if (!identity) return <IdentityUnavailable />
   if (!validUuid(organisationId)) notFound()
 
   const pool = identity.runtime.applicationPool

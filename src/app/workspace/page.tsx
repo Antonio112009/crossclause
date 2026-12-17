@@ -6,7 +6,7 @@ import { ArrowRight, Building2 } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { NameForm } from "@/components/name-form"
-import { workspaceIdentity } from "@/app/_identity"
+import { accountIdentity } from "@/app/_identity"
 import { listOrganisations, organisationNameLimit } from "@/server/organisations"
 import { countOpenClauseFlags } from "@/server/open-clause-flags"
 import { openOrganisationDraftingQuestions } from "@/server/open-drafting-questions"
@@ -17,13 +17,13 @@ import { InterfaceLanguageForm } from "./interface-language-form"
 import { RecentActivity } from "./[organisationId]/recent-activity"
 
 export default async function WorkspacePage() {
-  const identity = await workspaceIdentity()
+  const identity = await accountIdentity()
   if (!identity) return <IdentityUnavailable />
 
   const [locale, t, language] = await Promise.all([getLocale(), getTranslations("home"), getTranslations("language")])
   const pool = identity.runtime.applicationPool
   const actorId = identity.actor.id
-  const organisations = await listOrganisations(pool, actorId).catch(() => null)
+  const organisations = await listOrganisations(pool, actorId, identity.factorConfirmed).catch(() => null)
   if (!organisations) return <IdentityUnavailable />
   const cards = await Promise.all(organisations.map(async organisation => {
     if (organisation.role !== "owner" || organisation.isolated) return { ...organisation, activity: null, questions: null, flags: null, reviews: null }
@@ -45,9 +45,12 @@ export default async function WorkspacePage() {
       <h1>{t("heading")}</h1>
       <InterfaceLanguageForm key={locale} locale={locale} label={language("label")} apply={language("apply")} saving={language("saving")} />
     </header>
+    {!identity.factorConfirmed && <p className="mb-4">
+      <Link href="/sign-in/second-factor" className="stored-project-link">{t("setUpSecondFactor")}</Link>
+    </p>}
     <div className="organisation-create">
       <NameForm action={addOrganisation.bind(null, randomUUID())} label={t("organisationName")}
-        createLabel={t("create")} pendingLabel={t("creating")} nameLimit={organisationNameLimit} />
+        createLabel={t(identity.factorConfirmed ? "create" : "createTrial")} pendingLabel={t("creating")} nameLimit={organisationNameLimit} />
     </div>
     {cards.length ? <ul className="organisation-list home-organisations">
       {cards.map(organisation => <li key={organisation.id}>

@@ -26,9 +26,9 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
   searchParams: Promise<{ folder?: string | string[]; tag?: string | string[] }>
 }) {
-  const identity = await workspaceIdentity()
-  if (!identity) return <IdentityUnavailable />
   const { organisationId, projectId } = await params
+  const identity = await workspaceIdentity(organisationId)
+  if (!identity) return <IdentityUnavailable />
   const { folder, tag } = await searchParams
   if (![organisationId, projectId].every(validUuid) || (folder !== undefined && (typeof folder !== "string" || !validUuid(folder)))) notFound()
 

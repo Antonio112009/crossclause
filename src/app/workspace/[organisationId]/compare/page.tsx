@@ -20,7 +20,7 @@ export default async function ContractComparisonPage({ params, searchParams }: {
   const left = readContractTab(query.left, organisationId)
   const right = readContractTab(query.right, organisationId)
   if (!validUuid(organisationId) || !left || !right) notFound()
-  const identity = await workspaceIdentity()
+  const identity = await workspaceIdentity(organisationId)
   if (!identity) return <IdentityUnavailable />
 
   const comparison = await readContractComparison(identity.runtime.applicationPool,

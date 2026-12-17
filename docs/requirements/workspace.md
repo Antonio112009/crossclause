@@ -7,7 +7,7 @@ An organisation owns its data. Projects group contracts by transaction or busine
 <a id="org-001"></a>
 ### ORG-001 · M0 · verified · Create and switch organisations
 
-Users sign in with personal accounts and own the organisations they create. List only organisations backed by an active membership for the authenticated actor. Show sign-in and second-factor enrolment or challenge before opening the private workspace. Keep the organisation, project and our party’s role visible in the editor header.
+Users sign in with personal accounts and own the organisations they create. List only organisations backed by an active membership for the authenticated actor. Require sign-in before opening the private workspace and follow the [organisation’s two-factor policy](operations.md#ops-002). Keep the organisation, project and our party’s role visible in the editor header.
 
 An authenticated account can create an additional organisation from the directory. Create the organisation and its first owner membership together. Start with isolation enabled. Show the new organisation alongside existing memberships and offer to open it immediately.
 
@@ -15,7 +15,7 @@ From a stored contract, open a switcher that loads current organisation membersh
 
 **Acceptance.** Create identically named projects in two companies. On switching, offer to save edits in the original company first, then open the destination without the original workspace’s search, history or selected documents.
 
-**Evidence.** [Create and switch between isolated companies with identically named projects](../../tests/requirements/ORG-001/organisation-directory.test.mjs) and [save-confirmed switching from the editor](../../tests/requirements/ORG-001/organisation-switch.test.mjs).
+**Evidence.** [Create and switch between isolated companies with identically named projects](../../tests/requirements/ORG-001/organisation-directory.test.mjs) and [save-confirmed switching from the editor](../../tests/requirements/ORG-001/organisation-switch.test.mjs). See also [trial enrolment and organisation access](../../tests/requirements/OPS-002/organisation-two-factor.test.mjs).
 
 <a id="org-002"></a>
 ### ORG-002 · M0 · draft · Manage membership and permissions

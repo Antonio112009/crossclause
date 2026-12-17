@@ -2,7 +2,7 @@
 "use server"
 
 import { redirect } from "next/navigation"
-import { workspaceIdentity } from "@/app/_identity"
+import { writableOrganisationIdentity } from "@/app/_identity"
 import { parseLetterhead } from "@/lib/letterheads"
 import { validUuid } from "@/server/organisations"
 import { saveLetterhead } from "@/server/letterheads"
@@ -16,7 +16,7 @@ export async function saveOrganisationLetterhead(organisationId: string, id: str
   })
   if (!details) return "Enter a name, choose margins between 15 and 35 mm, and use a dark heading colour."
   if (![organisationId, id, requestId].every(validUuid)) return "Could not save this letterhead."
-  const identity = await workspaceIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Your session has ended. Sign in again to save."
   const scope = { organisationId, actorId: identity.actor.id }
   const outcome = await saveLetterhead(identity.runtime.applicationPool, scope, { id, base, requestId, details }).catch(() => "unavailable")
