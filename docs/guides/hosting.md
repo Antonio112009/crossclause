@@ -54,6 +54,16 @@ Sign in at `/sign-in`, enrol a time-based authenticator on the first visit and s
 
 Open a project as its organisation owner and choose **Manage access**. Copy the invitation link and share it privately with the nominated recipient. The link opens the invitation on the configured Crossclause origin. The recipient can accept while signed in or create an account with the invited address. New accounts enrol a second factor before viewing the project. Remove a colleague's access from the same page. This also cancels their pending invitations to that project.
 
+## Optional Companies House lookup
+
+Create a REST API key for the public Companies House data service and place it in the private `.env` file as `CROSSCLAUSE_COMPANIES_HOUSE_API_KEY`. The Compose override mounts it for the web service. Apply the same override whenever you recreate that service with registry lookup enabled. [Companies House authentication](https://developer.company-information.service.gov.uk/authentication/).
+
+```sh
+docker compose -f compose.yaml -f compose.companies-house.yaml up -d --wait
+```
+
+Outside Compose, set `CROSSCLAUSE_COMPANIES_HOUSE_API_KEY` in the protected web configuration. Owners can then look up a public registration number from Company profile and choose which preview to apply before saving. Keep the optional key unset for a local-only installation.
+
 ## Run outside Compose
 
 Provision three database logins in a dedicated PostgreSQL database before running `psql -X -f db/migrate.sql` as `crossclause_migrator`. The web process uses `crossclause_auth_app` for authentication and `crossclause_app` for application data. Run operator actions with the migration credential in a separate process.

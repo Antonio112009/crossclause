@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+services:
+  web:
+    secrets: [CROSSCLAUSE_COMPANIES_HOUSE_API_KEY]
+
+secrets:
+  CROSSCLAUSE_COMPANIES_HOUSE_API_KEY:
+    environment: CROSSCLAUSE_COMPANIES_HOUSE_API_KEY

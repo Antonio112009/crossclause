@@ -67,6 +67,8 @@ Version legal and trading names, country of registration, registration number an
 
 Organisation owners can save the legal and trading names, country of registration, registration number, tax identifier and registered address from the organisation workspace. Keep incomplete details as a draft. The profile becomes complete once it records a legal name, country of registration and registered address. Each save appends an attributed version. Owners can open past versions and stale forms cannot replace a newer version.
 
+When the operator enables Companies House, an organisation owner can explicitly look up a public registration number. Send the number to the public company profile endpoint and preview the returned registered name, number, registered office and status. Applying the details fills the editable form. The existing profile save confirms the changes and creates a new version. Keep unavailable fields and manually managed details as entered.
+
 **Acceptance.** A profile without an address remains a draft. VAT is optional for unregistered companies. Account changes neither alter snapshots nor automatically expose details to the assistant.
 
 <a id="org-008"></a>
