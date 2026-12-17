@@ -37,6 +37,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ organi
     <header className="workspace-intro project-heading">
       <h1>{project.name}</h1>
       <div className="project-heading-actions">
+        {canCreate && <Link className={buttonVariants()} href={projectHref + "/contracts/new"}>New contract</Link>}
         <Link className={buttonVariants({ variant: "outline" })}
           href={`/workspace/${organisationId}/search?project=${projectId}`}>Search project</Link>
         {organisation.role === "owner" && <>
