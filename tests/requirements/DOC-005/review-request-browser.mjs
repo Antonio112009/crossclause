@@ -9,7 +9,7 @@ import { changeOrganisationIsolation } from "../../../src/server/organisation-is
 import { withOrganisationWrite } from "../../../src/server/organisations.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
-import { listSnapshotReviewRequests, returnSnapshotForRevision, submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
+import { approveSnapshot, listSnapshotReviewRequests, returnSnapshotForRevision, submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -101,6 +101,11 @@ try {
   const reviewerScope = { ...scope, actorId: reviewerId }
   assert.equal(await returnSnapshotForRevision(pool, { ...scope, actorId: readerId }, first.id, reason), "unavailable")
   const reviewerRow = snapshotRow(reviewer, first.name)
+  await reviewerRow.getByText("Approve internally", { exact: true }).click()
+  await reviewerRow.getByLabel("Reason for approving this snapshot", { exact: true }).fill("An incomplete revision.")
+  await button(reviewerRow, "Approve snapshot").click()
+  await reviewerRow.getByRole("alert").getByText(/Review the structural findings/).waitFor()
+  assert.equal((await listSnapshotReviewRequests(pool, scope)).get(1).outcome, null)
   await reviewerRow.getByText("Return for revision", { exact: true }).click()
   await reviewerRow.getByLabel("Reason for returning this snapshot", { exact: true }).fill(reason)
   await button(reviewerRow, "Return snapshot").click()
@@ -110,7 +115,7 @@ try {
   assert.equal(await returnSnapshotForRevision(pool, reviewerScope, first.id, reason), "saved")
   assert.equal(await returnSnapshotForRevision(pool, scope, first.id, "A competing decision."), "conflict")
   const reviewed = await listSnapshotReviewRequests(pool, scope)
-  assert.equal(reviewed.get(1).returnReason, reason)
+  assert.equal(reviewed.get(1).reason, reason)
   await reviewer.goto(queueUrl)
   await reviewer.getByText("No contracts are awaiting your review.", { exact: true }).waitFor()
   await owner.goto(homeUrl)
@@ -163,6 +168,26 @@ try {
   assert.equal(await reviewer.getByText(privateSnapshot.name, { exact: false }).count(), 0)
   assert.equal(await returnSnapshotForRevision(pool, differentProject, privateSnapshot.id, "Use the updated scope."), "saved")
 
+  const chosen = [second, secondAlias].find(item => item.id === competing[0].snapshotId)
+  assert(chosen)
+  const approvalReason = "The complete saved terms match the review request."
+  assert.equal(await approveSnapshot(pool, { ...scope, actorId: readerId }, chosen.id, approvalReason), "unavailable")
+  await reviewer.goto(versions + "#snapshot-" + chosen.id)
+  const approval = snapshotRow(reviewer, chosen.name)
+  await approval.getByText("Approve internally", { exact: true }).click()
+  await approval.getByLabel("Reason for approving this snapshot", { exact: true }).fill(approvalReason)
+  await button(approval, "Approve snapshot").click()
+  await approval.getByText("Approved internally", { exact: true }).waitFor()
+  await approval.getByText(approvalReason, { exact: true }).waitFor()
+  await approval.getByText(/Approved by Fixture Reviewer/).waitFor()
+  await approval.getByText("Integrity rules version 2", { exact: true }).waitFor()
+  assert.equal(await approveSnapshot(pool, reviewerScope, chosen.id, approvalReason), "saved")
+  assert.equal(await returnSnapshotForRevision(pool, scope, chosen.id, "A competing return."), "conflict")
+  assert.equal((await listSnapshotReviewRequests(pool, scope)).get(3).outcome, null)
+  await reviewer.goto(queueUrl)
+  await reviewer.getByRole("link", { name: "Revision 3 · " + laterSnapshot.name, exact: true }).waitFor()
+  assert.equal(await reviewer.getByRole("link", { name: /Revision 2 · Second draft/ }).count(), 0)
+
   await owner.goto(project + "/people")
   await button(owner, "Remove access for " + reviewerInfo.name).click()
   await button(owner, "Remove access for " + reviewerInfo.name).waitFor({ state: "hidden" })
@@ -182,6 +207,7 @@ try {
   assert.equal(await returnSnapshotForRevision(pool, scope, competing[0].snapshotId, reason), "unavailable")
   await owner.goto(versions)
   await snapshotRow(owner, first.name).getByText("Returned for revision", { exact: true }).waitFor()
+  await snapshotRow(owner, chosen.name).getByText("Approved internally", { exact: true }).waitFor()
   await snapshotRow(owner, first.name).getByText(reason, { exact: true }).waitFor()
   assert.equal(await button(owner, "Submit for review").count(), 0)
 } finally {

@@ -21,7 +21,7 @@ export async function GET() {
       applicationPool.query("SELECT FROM crossclause.word_export_event LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.project_template LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.snapshot_review_request LIMIT 0"),
-      applicationPool.query("SELECT FROM crossclause.snapshot_review_return LIMIT 0"),
+      applicationPool.query("SELECT outcome, rules_version FROM crossclause.snapshot_review_return LIMIT 0"),
     ])
     return new Response(null, { status: 204, headers })
   } catch {

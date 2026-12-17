@@ -59,6 +59,8 @@ An owner or editor can submit a named snapshot for internal review from version 
 
 An authorised reviewer or owner can return a submitted snapshot for revision with a reason. Record the decision, author and time on the original review request. Disclose when the signed-in reviewer submitted the same revision. Competing decisions preserve the first accepted event and ask the other reviewer to reopen the history. Keep returned revisions readable with their reasons. Editing their working draft does not change the returned status, and a later saved revision can be submitted separately.
 
+Owners and authorised reviewers can record an internal approval with a reason when the submitted revision has no structural findings under the current integrity rules. Record the approving actor, time and rule version on the request. Show approval beside the original named snapshot and remove it from the review queue. Approval and return are mutually exclusive decisions. If another decision wins or the project becomes read-only, ask the reviewer to reopen the history.
+
 **Acceptance.** Editing an approved version creates a draft. Keep approval and discussion on the original snapshot. List orphaned comments separately.
 
 <a id="doc-006"></a>
