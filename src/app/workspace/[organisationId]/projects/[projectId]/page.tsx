@@ -5,6 +5,8 @@ import { notFound } from "next/navigation"
 import { ArrowLeft, ArrowRight, FileText } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
 import { ContractListLayout } from "@/components/contract-list-layout"
+import { ContractCardThumbnail } from "@/components/contract-card-thumbnail"
+import { listContractCardPreviews } from "@/server/contract-card-previews"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { DraftCreationForm } from "@/components/draft-creation-form"
 import { buttonVariants } from "@/components/ui/button"
@@ -43,6 +45,7 @@ export default async function ProjectPage({ params, searchParams }: {
   const pinned = new Set(pinnedIds)
   const favouritesOnly = (await searchParams).view === "favourites"
   const visible = favouritesOnly ? contracts.filter(contract => favourites.has(contract.id)) : contracts
+  const previews = visible.length ? await listContractCardPreviews(pool, projectScope, visible.map(contract => contract.id)).catch(() => null) : null
   const groups = [
     { title: "Shared pins", items: visible.filter(contract => pinned.has(contract.id)) },
     { title: "", items: visible.filter(contract => !pinned.has(contract.id)) },
@@ -88,7 +91,8 @@ export default async function ProjectPage({ params, searchParams }: {
               <Link href={`${projectHref}/contracts/${contract.id}`} className="organisation-link">
                 <span className="file-icon" aria-hidden="true"><FileText size={20} /></span>
                 <span className="organisation-title"><strong>{contract.title}</strong></span>
-                <ArrowRight size={18} aria-hidden="true" />
+                <ArrowRight className="project-contract-arrow" size={18} aria-hidden="true" />
+                {previews?.has(contract.id) && <ContractCardThumbnail title={contract.title} excerpt={previews.get(contract.id) ?? null} />}
               </Link>
               <div className="project-contract-shortcuts">
                 <ContractShortcutForm type="favourite" selected={favourites.has(contract.id)} title={contract.title}
