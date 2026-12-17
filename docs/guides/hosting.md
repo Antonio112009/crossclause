@@ -25,6 +25,29 @@ docker compose ps
 
 Use the release’s one-time local command to create the first owner. Verify sign-in, MFA, disabled public registration, proxy access and worker readiness. Create a test project, run [scenario A](../acceptance.md#a), restart and compare the snapshot. Configure alerts for job failures, backup problems and disk usage.
 
+## Identity setup for the server trial
+
+Provision three database logins in the dedicated PostgreSQL database before running `psql -X -f db/migrate.sql` as `crossclause_migrator`. The two web-process connection URLs use `crossclause_auth_app` for authentication and `crossclause_app` for application data. Keep the migration credential outside the web process.
+
+| Setting | Server use |
+| --- | --- |
+| CROSSCLAUSE_ORIGIN | Exact HTTPS origin. Loopback HTTP is supported for local tests. |
+| CROSSCLAUSE_AUTH_SECRET | At least 32 bytes of cryptographically generated secret material. |
+| CROSSCLAUSE_AUTH_DATABASE_URL | Connection for the authentication login. |
+| CROSSCLAUSE_DATABASE_URL | Connection for the application login. |
+| CROSSCLAUSE_MIGRATION_DATABASE_URL | Operator-only connection for the first-owner command. |
+
+With the migration URL in a protected operator-only environment file, enter the owner's password through standard input. The command displays the new organisation ID and refuses subsequent runs. This Bash example assumes the shell is already in the repository.
+
+```bash
+read -r -s -p "First owner password: " owner_password
+printf '\n'
+printf '%s' "$owner_password" | node --env-file=.env.owner scripts/provision-owner.ts owner@example.test "First Owner" "Example Organisation"
+unset owner_password
+```
+
+The current trial exposes same-origin sign-in, TOTP enrolment and verification, recovery-code verification, sign-out and a protected organisation read. The fixture verifies account creation, MFA and session revocation in PostgreSQL. The browser sign-in interface, reverse-proxy integration and secure deployment walkthrough are separate iterations.
+
 ## Upgrade and recovery
 
 Pause writes and queue processing for a consistent backup. Save the database, files, configuration and version inventory. Restore to an isolated host to verify. Review schema changes and rehearse migrations on a copy before upgrading. Afterwards test permissions, saving, search and export.

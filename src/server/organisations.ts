@@ -56,7 +56,8 @@ export function readOrganisation(pool: DatabasePool, scope: OrganisationScope): 
       SELECT o.organisation_id AS id, o.name, o.isolated, m.permission_role AS role
       FROM crossclause.organisation AS o
       JOIN crossclause.membership AS m USING (organisation_id)
-      WHERE o.organisation_id = $1 AND m.account_id = $2
+      JOIN crossclause.account AS actor ON actor.account_id = m.account_id
+      WHERE o.organisation_id = $1 AND m.account_id = $2 AND actor.auth_user_id = $2
     `, [organisationId, actorId])
     return result.rows[0] ?? null
   })

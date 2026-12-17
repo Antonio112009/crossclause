@@ -20,3 +20,7 @@ The [docx 9.17.0 release](https://github.com/dolanmiu/docx/releases/tag/9.17.0) 
 ## PostgreSQL driver
 
 The first server adapter pins pg 8.23.1 and @types/pg 8.23.1, the registry's latest stable versions checked for this iteration. Both declare MIT. The optional pg-native peer is not used. The pinned Node.js 26.15.0 and PostgreSQL 19.0 images passed the real single-client pool test. See the [node-postgres transaction guide](https://node-postgres.com/features/transactions) for the requirement to keep all statements on one checked-out client.
+
+## Authentication
+
+The initial closed sign-in uses Better Auth 1.7.30. The current registry release declares MIT and compatible peers for Next.js 16, React 19 and pg 8. The pinned app, PostgreSQL and Node.js 26 fixture exercise the library's email and password, TOTP, recovery code and database session paths. See the [Better Auth database adapter guide](https://better-auth.com/docs/adapters/postgresql) and [two-factor documentation](https://better-auth.com/docs/plugins/2fa).
