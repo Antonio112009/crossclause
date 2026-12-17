@@ -42,7 +42,7 @@ export function writeDraftDocx(draft: ClientDraft): Promise<Blob> {
     heading: HeadingLevel.TITLE,
     children: [new TextRun({ text: draft.title, size: 50, color: "141414" })],
   })
-  const parties = new Paragraph({ text: draft.supplier + " and " + draft.client })
+  const parties = [draft.supplier, draft.client].filter(Boolean).join(" and ")
   const content = draft.clauses.flatMap(clause => [
     new Paragraph({
       heading: HeadingLevel.HEADING_1,
@@ -71,7 +71,7 @@ export function writeDraftDocx(draft: ClientDraft): Promise<Blob> {
       children: [
         new Paragraph({ keepNext: true, children: [new TextRun({ text: "Draft", bold: true, size: 20 })] }),
         title,
-        parties,
+        ...(parties ? [new Paragraph({ text: parties })] : []),
         ...content,
       ],
     }],

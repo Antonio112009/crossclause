@@ -288,4 +288,8 @@ button:not([disabled]) { cursor: pointer; }
 .project-form label { font-size: 13px; font-weight: 650; }
 .project-form-row { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 8px; }
 .projects-empty { padding-block: 4px; color: var(--soft); }
+.stored-project-link { display: inline-flex; gap: 5px; align-items: center; color: var(--primary); }
+.saved-at { color: var(--soft); }
+.recovery a { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 540px) { .identity-topbar { padding-inline: 14px; } .identity-account { display: none; } }
+@media (max-width: 680px) { .saved-at { display: none; } }

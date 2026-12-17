@@ -2,7 +2,7 @@
 
 # Single-server hosting
 
-The Compose stack in `compose.yaml` currently runs the identity and organisation workspace. The complete setup will also cover contract persistence, worker startup, backups and the [M0 walkthrough](../acceptance.md#a).
+The Compose stack in `compose.yaml` runs the private workspace and saves project drafts to PostgreSQL. The complete setup will also cover worker startup, backups and the [M0 walkthrough](../acceptance.md#a).
 
 ## Preparation
 
