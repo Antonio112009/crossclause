@@ -22,6 +22,8 @@ List directly and indirectly affected passages, including schedules, with depend
 
 The reference inspector shows which clauses depend on the selected clause through explicit internal links, including links to defined terms. List direct links before indirect dependencies and show a shortest path for each indirect result. Visit each clause once even when the document contains cyclic links. Open a dependent clause in the inspector and retain the original drafting position.
 
+Before removing a clause with dependent passages, show direct sources that will retain unresolved links and indirect dependencies with their paths. Cancelling leaves the document and its selection intact. If the working document changes while the warning is open, ask the editor to reopen it against the current wording. Confirmed removal preserves the referenced links for review and supports undo.
+
 **Acceptance.** Changing a time definition highlights dependent payment and penalty terms. Preserve closed findings with their original text.
 
 <a id="lnk-003"></a>

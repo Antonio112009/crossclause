@@ -7,7 +7,7 @@ import {
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, Download, FileText,
-  Italic, Link2, ListTree, Moon, PanelRight, Pencil, Plus, Printer, Redo2, Sun, Trash2, Undo2, X,
+  Italic, Link2, ListTree, Moon, PanelRight, Pencil, Plus, Printer, Redo2, Sun, Undo2, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
@@ -34,12 +34,13 @@ import { useDraftSave } from "@/components/use-draft-save"
 import { useDraftEvents } from "@/components/use-draft-events"
 import { reconcileDraft, sameDraft } from "@/lib/draft-merge"
 import { contractLink } from "@/lib/contract-links"
+import { RemoveClauseControl } from "@/components/remove-clause-control"
 import { clauseImpact } from "@/lib/clause-impact"
 import { documentFootnotes } from "@/lib/document-footnotes"
 import type { StoredDraft } from "@/lib/draft-save"
 import {
   addClauseInEditor, clauseAt, clauseTitleLimit, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
-  initialOrder, moveClauseInEditor, readDraft, referenceRelationshipLabels, referenceRelationships, removeClauseInEditor, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
+  initialOrder, moveClauseInEditor, readDraft, referenceRelationshipLabels, referenceRelationships, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
   isClauseId, type ClauseId, type OrderedDraft, type Target,
 } from "@/lib/contract"
 
@@ -647,12 +648,6 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     control.current?.focus()
   }
 
-  function removeSelected() {
-    if (!editor || !removeClauseInEditor(editor, active)) return
-    const next = clauseAt(editor.state.selection.$head)
-    if (next) selectClause(next)
-  }
-
   const context = viewed ? targetClause(viewed) : active
   const contextBody = draft.clauses[context]
   const affected = useMemo(() => clauseImpact(draft, context), [draft, context])
@@ -813,8 +808,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               aria-label="Move selected clause up" title="Move selected clause up" onClick={() => reorder(-1)}><ArrowUp /></Button>
             <Button size="icon-sm" variant="ghost" disabled={!editor || activeIndex >= draft.order.length - 1}
               aria-label="Move selected clause down" title="Move selected clause down" onClick={() => reorder(1)}><ArrowDown /></Button>
-            <Button size="icon-sm" variant="ghost" disabled={!editor || draft.order.length <= 1}
-              aria-label="Remove selected clause" title="Remove selected clause" onClick={removeSelected}><Trash2 /></Button>
+            <RemoveClauseControl clause={active} disabled={!editor || draft.order.length <= 1} editor={editor} selectClause={selectClause} />
           </div>}
         </div>
       </nav>

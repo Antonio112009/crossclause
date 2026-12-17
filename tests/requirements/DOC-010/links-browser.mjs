@@ -151,6 +151,8 @@ try {
   await page.goto(contract)
   await choose("Definitions").click()
   await button("Remove selected clause").click()
+  await page.getByRole("dialog", { name: "Review links before removing a clause", exact: true })
+    .getByRole("button", { name: "Remove clause", exact: true }).click()
   const broken = introduction.getByRole("button", { name: "Unresolved reference", exact: true })
   await broken.nth(1).waitFor()
   assert.equal(await broken.count(), 2)
