@@ -132,6 +132,8 @@ button:not([disabled]) { cursor: pointer; }
 .inspector-body h3:focus { outline-offset: 4px; }
 .drafting-questions { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; }
 .drafting-questions summary { cursor: pointer; color: var(--primary); font-size: 13px; font-weight: 650; }
+.drafting-question-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; margin-block: 9px; font-size: 12px; }
+.drafting-question-settings select { border: 1px solid var(--border); border-radius: 6px; padding: 3px 6px; background: white; }
 .drafting-question { margin-top: 8px; }
 .drafting-question > p { font-size: 13px; font-weight: 600; }
 .drafting-question > .drafting-question-reason { margin-top: 4px; color: var(--soft); font-weight: 400; }

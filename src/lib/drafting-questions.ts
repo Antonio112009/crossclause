@@ -22,6 +22,7 @@ export type DraftingDecision = {
 }
 
 export type DraftingGuidance = {
+  preferenceKey: string
   questions: readonly StarterQuestion[]
   decisions: readonly DraftingDecision[]
   actions?: Record<string, (previous: string | null, form: FormData) => Promise<string | null>>
