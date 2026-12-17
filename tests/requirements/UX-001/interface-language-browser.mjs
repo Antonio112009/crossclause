@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
+import { chromium } from "playwright"
+import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { changeOrganisationIsolation, readOrganisationIsolation } from "../../../src/server/organisation-isolation.ts"
+import { createProject } from "../../../src/server/projects.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
+const browser = await chromium.launch()
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const button = (root, name) => root.getByRole("button", { name, exact: true })
+const heading = (page, name) => page.getByRole("heading", { name, exact: true, level: 1 })
+
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  page.setDefaultTimeout(7500)
+  const recovery = await enrolFirstSession(page, { origin, email: "owner@example.test", password })
+  await heading(page, "Organisations").waitFor()
+  assert.equal(await page.locator("html").getAttribute("lang"), "en-GB")
+  const home = page.url()
+  await page.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await page.waitForURL(/\/workspace\/[a-f0-9-]+$/)
+  const workspace = page.url()
+  const scope = {
+    organisationId: new URL(workspace).pathname.split("/")[2], actorId, projectId: randomUUID(), contractId: randomUUID(),
+  }
+  assert(await createProject(pool, scope, scope.projectId, "English synthetic project"))
+  const title = "Synthetic English agreement"
+  assert(await createContract(pool, scope, title, undefined, { code: "EW" }))
+  const initial = await readContract(pool, scope)
+  const draft = initial.draft
+  const wording = "The parties will exchange signed copies."
+  draft.clauses[draft.order[0]].content = [{ type: "paragraph", content: [{ type: "text", text: wording }] }]
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).status, "saved")
+  const isolation = await readOrganisationIsolation(pool, scope)
+  if (isolation.isolated) assert.equal(await changeOrganisationIsolation(pool, scope, isolation.version, false), "saved")
+  const project = workspace + "/projects/" + scope.projectId
+  await page.goto(project + "/people")
+  const reader = { email: "ui-language-reader@example.test", name: "Synthetic Language Reader", role: "reader", password }
+  const register = await browser.newPage()
+  register.setDefaultTimeout(7500)
+  await registerColleague(page, register, reader)
+  await register.close()
+
+  await page.goto(home)
+  await page.getByLabel("Interface language", { exact: true }).selectOption("ru")
+  await button(page, "Apply language").click()
+  await heading(page, "Организации").waitFor()
+  assert.equal(await page.locator("html").getAttribute("lang"), "ru")
+  await page.getByText("0 открытых пометок к пунктам", { exact: true }).waitFor()
+  await page.getByText("Сохранены правки", { exact: true }).waitFor()
+  await page.getByText(title, { exact: true }).waitFor()
+  const [preference] = (await page.context().cookies()).filter(cookie => cookie.name.startsWith("crossclause_language_"))
+  assert.equal(preference.value, "ru")
+  assert.equal(preference.httpOnly, true)
+  await page.reload()
+  await heading(page, "Организации").waitFor()
+  await page.goto(workspace)
+  await page.getByRole("link", { name: "Поиск по организации", exact: true }).waitFor()
+  await page.getByRole("heading", { name: "Проекты", exact: true }).waitFor()
+  await page.getByRole("link", { name: "English synthetic project", exact: true }).waitFor()
+  const contract = project + "/contracts/" + scope.contractId
+  await page.goto(contract)
+  await heading(page, title).waitFor()
+  await page.getByText(wording, { exact: true }).waitFor()
+  await page.getByText(/Governing law · England and Wales/).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, 2)
+
+  await page.goto(home)
+  await button(page, "Выйти").click()
+  await page.waitForURL("**/sign-in")
+  await enrolFirstSession(page, { origin, ...reader })
+  await heading(page, "Organisations").waitFor()
+  assert.equal(await page.locator("html").getAttribute("lang"), "en-GB")
+  await button(page, "Sign out").click()
+  await page.waitForURL("**/sign-in")
+  await page.getByLabel("Email", { exact: true }).fill("owner@example.test")
+  await page.getByLabel("Password", { exact: true }).fill(password)
+  await button(page, "Sign in").click()
+  await button(page, "Use a recovery code").click()
+  await page.getByLabel("Recovery code", { exact: true }).fill(recovery)
+  await button(page, "Verify").click()
+  await heading(page, "Организации").waitFor()
+  await page.getByLabel("Язык интерфейса", { exact: true }).selectOption("en-GB")
+  await button(page, "Применить язык").click()
+  await heading(page, "Organisations").waitFor()
+  assert.equal(await page.locator("html").getAttribute("lang"), "en-GB")
+} finally {
+  await Promise.all([browser.close(), pool.end()])
+}

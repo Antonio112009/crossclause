@@ -4,6 +4,7 @@
 !pnpm-workspace.yaml
 !tsconfig.json
 !postcss.config.mjs
+!next.config.ts
 !LICENSE
 !THIRD_PARTY_NOTICES.md
 !src

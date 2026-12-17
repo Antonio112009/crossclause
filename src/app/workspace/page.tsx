@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
+import { getLocale, getTranslations } from "next-intl/server"
 import { ArrowRight, Building2 } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -12,12 +13,14 @@ import { openOrganisationDraftingQuestions } from "@/server/open-drafting-questi
 import { recentOrganisationActivity } from "@/server/organisation-activity"
 import { pendingOrganisationSnapshotReviews } from "@/server/pending-snapshot-reviews"
 import { addOrganisation } from "./actions"
+import { InterfaceLanguageForm } from "./interface-language-form"
 import { RecentActivity } from "./[organisationId]/recent-activity"
 
 export default async function WorkspacePage() {
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
 
+  const [locale, t, language] = await Promise.all([getLocale(), getTranslations("home"), getTranslations("language")])
   const pool = identity.runtime.applicationPool
   const actorId = identity.actor.id
   const organisations = await listOrganisations(pool, actorId).catch(() => null)
@@ -34,11 +37,17 @@ export default async function WorkspacePage() {
     const questionCount = questions == null ? questions : questions.reduce((total, draft) => total + draft.questions.length, 0)
     return { ...organisation, activity, questions: questionCount, flags, reviews: reviews == null ? reviews : reviews.length }
   }))
-  return <IdentityShell wide actions={<><span className="identity-account">{identity.actor.name}</span><SignOutButton /></>}>
-    <header className="workspace-intro"><h1>Organisations</h1></header>
+  return <IdentityShell wide language={locale} actions={<>
+    <span className="identity-account">{identity.actor.name}</span>
+    <SignOutButton label={t("signOut")} failureLabel={t("signOutFailed")} />
+  </>}>
+    <header className="workspace-intro project-heading">
+      <h1>{t("heading")}</h1>
+      <InterfaceLanguageForm key={locale} locale={locale} label={language("label")} apply={language("apply")} saving={language("saving")} />
+    </header>
     <div className="organisation-create">
-      <NameForm action={addOrganisation.bind(null, randomUUID())} label="Organisation name"
-        createLabel="Create organisation" nameLimit={organisationNameLimit} />
+      <NameForm action={addOrganisation.bind(null, randomUUID())} label={t("organisationName")}
+        createLabel={t("create")} pendingLabel={t("creating")} nameLimit={organisationNameLimit} />
     </div>
     {cards.length ? <ul className="organisation-list home-organisations">
       {cards.map(organisation => <li key={organisation.id}>
@@ -46,29 +55,29 @@ export default async function WorkspacePage() {
           <span className="file-icon" aria-hidden="true"><Building2 size={20} /></span>
           <span className="organisation-title">
             <strong>{organisation.name}</strong>
-            <span className="role-label">{organisation.role}</span>
+            <span className="role-label">{t(`roles.${organisation.role}`)}</span>
           </span>
           <ArrowRight size={18} aria-hidden="true" />
         </Link>
         {typeof organisation.reviews === "number" && <Link className="home-workload-link stored-project-link"
           href={`/workspace/${organisation.id}/reviews`} prefetch={false}>
-          {organisation.reviews} {organisation.reviews === 1 ? "contract" : "contracts"} awaiting my review
+          {t("reviewCount", { count: organisation.reviews })}
         </Link>}
-        {organisation.reviews === undefined && <p className="home-workload-link" role="status">The review queue is unavailable.</p>}
+        {organisation.reviews === undefined && <p className="home-workload-link" role="status">{t("reviewsUnavailable")}</p>}
         {typeof organisation.questions === "number" && <Link className="home-workload-link stored-project-link"
           href={`/workspace/${organisation.id}/questions`} prefetch={false}>
-          {organisation.questions} open drafting {organisation.questions === 1 ? "question" : "questions"}
+          {t("questionCount", { count: organisation.questions })}
         </Link>}
-        {organisation.questions === undefined && <p className="home-workload-link" role="status">Open drafting questions are unavailable.</p>}
+        {organisation.questions === undefined && <p className="home-workload-link" role="status">{t("questionsUnavailable")}</p>}
         {typeof organisation.flags === "number" && <Link className="home-workload-link stored-project-link"
           href={`/workspace/${organisation.id}/questions#open-clause-flags`} prefetch={false}>
-          {organisation.flags} open clause {organisation.flags === 1 ? "flag" : "flags"}
+          {t("flagCount", { count: organisation.flags })}
         </Link>}
-        {organisation.flags === undefined && <p className="home-workload-link" role="status">Open clause flags are unavailable.</p>}
+        {organisation.flags === undefined && <p className="home-workload-link" role="status">{t("flagsUnavailable")}</p>}
         {organisation.activity !== null && <RecentActivity organisationId={organisation.id} activity={organisation.activity ?? null} compact />}
       </li>)}
     </ul> : <section className="identity-card organisation-empty">
-      <h2>No organisations available</h2>
+      <h2>{t("empty")}</h2>
     </section>}
   </IdentityShell>
 }

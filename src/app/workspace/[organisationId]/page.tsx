@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { getLocale, getTranslations } from "next-intl/server"
 import { ArrowLeft, ArrowRight, Folder } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -34,6 +35,7 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
   const { organisationId } = await params
   if (!validUuid(organisationId)) notFound()
 
+  const [locale, t, home] = await Promise.all([getLocale(), getTranslations("organisation"), getTranslations("home")])
   const pool = identity.runtime.applicationPool
   const scope = { actorId: identity.actor.id, organisationId }
   const organisation = await readOrganisation(pool, scope).catch(() => undefined)
@@ -48,40 +50,41 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
   if (!content) return <IdentityUnavailable />
   const [projects, archivedProjects, isolation, activity] = content
 
-  return <IdentityShell wide actions={<SignOutButton />}>
-    <Link href="/workspace" className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Organisations</Link>
+  return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
+    <Link href="/workspace" className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {home("heading")}</Link>
     <header className="workspace-intro project-heading">
       <h1>{organisation.name}</h1>
       <div className="project-heading-actions">
-        <Link className={buttonVariants({ variant: "outline" })} href={`/workspace/${organisationId}/search`}>Search organisation</Link>
+        <Link className={buttonVariants({ variant: "outline" })} href={`/workspace/${organisationId}/search`}>{t("search")}</Link>
         {(organisation.role === "owner" || organisation.role === "reviewer") && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/reviews`}>Contracts awaiting my review</Link>}
+          href={`/workspace/${organisationId}/reviews`}>{t("reviews")}</Link>}
         {organisation.role !== "reader" && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/questions`}>Open drafting questions</Link>}
-        <Link className={buttonVariants({ variant: "outline" })} href={`/workspace/${organisationId}/notifications`}>Notifications</Link>
+          href={`/workspace/${organisationId}/questions`}>{t("questions")}</Link>}
+        <Link className={buttonVariants({ variant: "outline" })} href={`/workspace/${organisationId}/notifications`}>{t("notifications")}</Link>
         {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/profile`}>Company profile</Link>}
+          href={`/workspace/${organisationId}/profile`}>{t("profile")}</Link>}
         {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
-          href={"/workspace/" + organisationId + "/clients"}>Client directory</Link>}
+          href={"/workspace/" + organisationId + "/clients"}>{t("clients")}</Link>}
         {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
-          href={"/workspace/" + organisationId + "/letterheads"}>Letterheads</Link>}
+          href={"/workspace/" + organisationId + "/letterheads"}>{t("letterheads")}</Link>}
       </div>
     </header>
     <dl className="organisation-facts">
-      <div><dt>Your role</dt><dd className="role-label">{organisation.role}</dd></div>
-      <div><dt>Isolation</dt><dd>{(isolation?.isolated ?? organisation.isolated) ? "On" : "Off"}</dd></div>
+      <div><dt>{t("role")}</dt><dd className="role-label">{home(`roles.${organisation.role}`)}</dd></div>
+      <div><dt>{t("isolation")}</dt><dd>{t((isolation?.isolated ?? organisation.isolated) ? "on" : "off")}</dd></div>
     </dl>
-    {isolation && <IsolationForm key={isolation.version} isolated={isolation.isolated}
+    {isolation && <IsolationForm key={isolation.version} isolated={isolation.isolated} label={t("keepIsolated")}
+      save={t("saveIsolation")} saving={t("saving")}
       action={saveOrganisationIsolation.bind(null, organisationId, isolation.version)} />}
     <section className="workspace-projects" aria-labelledby="projects-title">
-      <h2 id="projects-title">Projects</h2>
+      <h2 id="projects-title">{t("projects")}</h2>
       {organisation.role === "owner" && <NameForm action={addProject.bind(null, organisationId, randomUUID())}
-        label="Project name" createLabel="Create project" nameLimit={projectNameLimit} />}
+        label={t("projectName")} createLabel={t("createProject")} pendingLabel={home("creating")} nameLimit={projectNameLimit} />}
       {projects.length ? <ProjectLinks organisationId={organisationId} projects={projects} />
-        : <p className="projects-empty">No active projects.</p>}
+        : <p className="projects-empty">{t("noProjects")}</p>}
     </section>
     {archivedProjects.length > 0 && <details className="workspace-projects">
-      <summary>Archived projects</summary>
+      <summary>{t("archives")}</summary>
       <ProjectLinks organisationId={organisationId} projects={archivedProjects} />
     </details>}
     <RecentActivity organisationId={organisationId} activity={activity} />
