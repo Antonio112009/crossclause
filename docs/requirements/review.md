@@ -94,6 +94,8 @@ Show the preparation questions from a working draft's starter version in a colla
 
 Offer Silent, Essential, Balanced and Thorough settings for local drafting questions. Essential shows open questions designated material in the draft’s question set and gives priority to the active clause among those questions. Indicate when no essential questions remain and keep all recorded decisions accessible. Balanced highlights the first open question and leaves the rest expandable. Thorough displays every open question in that set. Silent suppresses open prompts until the editor requests them. Store the setting for that editor and contract in the current browser session. Keep recorded decisions accessible at every level.
 
+When a question matches one clause, offer the explicit resolved references from that clause for inspection. Open the linked passage in the same inspector and return to the question, its unfinished answer and the document selection when closing it. Omit links to removed clauses and links back to the same clause. A link identifies a passage to consider. An editor decides whether it answers the question.
+
 **Acceptance.** Where payment follows acceptance ask how long the client has to inspect, explaining the effect on payment. If a linked schedule field answers it, show that source. In detailed mode ask what starts the period and how to prove it when unknown. Preserve answers across modes. Remove the dependency question after changing to full prepayment.
 
 <a id="rev-011"></a>

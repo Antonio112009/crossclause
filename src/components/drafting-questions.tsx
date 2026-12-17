@@ -5,7 +5,7 @@ import { useActionState, useEffect, useId, useState } from "react"
 import { ArrowDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { noteLength } from "@/lib/clause-notes"
-import type { ClauseId, OrderedDraft } from "@/lib/contract"
+import { references, targetClause, targetLabel, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
 import { contractLink } from "@/lib/contract-links"
 import { draftingDecisionLabels, draftingQuestions, type DraftingDecision, type DraftingGuidance } from "@/lib/drafting-questions"
 
@@ -50,8 +50,10 @@ function DecisionForm({ action, decision, revision }: {
   </details>
 }
 
-function QuestionCard({ question, decision, action, revision, contractHref, goToClause, hidden }: {
+function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden }: {
   question: Question
+  draft: OrderedDraft
+  inspect: (target: Target, origin: HTMLElement) => void
   hidden?: boolean
   decision?: DraftingDecision
   action?: DecisionAction
@@ -60,12 +62,24 @@ function QuestionCard({ question, decision, action, revision, contractHref, goTo
   goToClause: (clause: ClauseId) => void
 }) {
   const { target } = question
+  const linked = target ? references(draft.clauses[target]).filter(reference => {
+    const destination = targetClause(reference)
+    return destination !== target && draft.order.includes(destination)
+  }) : []
   return <div className="drafting-question" hidden={hidden}>
     <p>{question.text}</p>
     <p className="drafting-question-reason">{question.reason}</p>
     {target && <Button variant="ghost" size="sm" onClick={() => goToClause(target)}>
       <ArrowDown aria-hidden="true" /> Go to {question.heading}
     </Button>}
+    {linked.length > 0 && <ul aria-label="Linked passages to review">
+      {linked.map(reference => <li key={reference}>
+        <Button type="button" variant="ghost" size="sm" className="h-auto whitespace-normal text-left"
+          onClick={event => inspect(reference, event.currentTarget)}>
+          Inspect {targetLabel(reference, draft.order)} · {targetTitle(reference, draft.clauses)}
+        </Button>
+      </li>)}
+    </ul>}
     {decision && <div className="drafting-decision">
       <p><strong>{draftingDecisionLabels[decision.state]}</strong> · {decision.author}</p>
       <time dateTime={decision.recordedAt}>{decisionTime.format(new Date(decision.recordedAt))} UTC</time>
@@ -78,7 +92,7 @@ function QuestionCard({ question, decision, action, revision, contractHref, goTo
   </div>
 }
 
-export function DraftingQuestions({ guidance, draft, active, hidden, goToClause, contractHref, revision }: {
+export function DraftingQuestions({ guidance, draft, active, hidden, goToClause, inspect, contractHref, revision }: {
   guidance: DraftingGuidance
   draft: OrderedDraft
   active: ClauseId
@@ -86,6 +100,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   contractHref: string
   revision: number
   goToClause: (clause: ClauseId) => void
+  inspect: (target: Target, origin: HTMLElement) => void
 }) {
   const [expanded, setExpanded] = useState(true)
   const [level, setLevel] = useState<Level>("Balanced")
@@ -119,7 +134,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   const open = level === "Essential" ? unanswered.filter(question => question.material) : unanswered
   const stored = ranked.filter(question => decisions.has(question.id) && decisions.get(question.id)?.state !== "reopened")
   const [first, ...others] = open
-  const card = (question: Question, hidden?: boolean) => <QuestionCard key={question.id} question={question} hidden={hidden}
+  const card = (question: Question, hidden?: boolean) => <QuestionCard key={question.id} question={question} draft={draft} hidden={hidden} inspect={inspect}
     decision={decisions.get(question.id)}
     action={guidance.actions?.[question.id]} revision={revision} contractHref={contractHref} goToClause={goToClause} />
   if (!ranked.length) return null
