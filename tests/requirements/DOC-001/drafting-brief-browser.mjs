@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
+import { chromium } from "playwright"
+import { changeContractDraftingBrief, duplicateContractSnapshot, readContract, readContractUpdate, saveContract } from "../../../src/server/contracts.ts"
+import { nameContractSnapshot, restoreContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const browser = await chromium.launch()
+const button = (parent, name) => parent.getByRole("button", { name, exact: true })
+
+try {
+  const owner = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const reader = await browser.newPage()
+  for (const page of [owner, reader]) page.setDefaultTimeout(7500)
+  await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
+  await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await owner.getByLabel("Project name", { exact: true }).fill("Synthetic brief project")
+  await button(owner, "Create project").click()
+  await owner.getByRole("heading", { name: "Synthetic brief project", exact: true }).waitFor()
+  const project = owner.url()
+  await owner.getByLabel("Contract title", { exact: true }).fill("Synthetic blank agreement")
+  await button(owner, "Create blank draft").click()
+  await owner.waitForURL(/\/contracts\/[a-f0-9-]+$/)
+  const contract = owner.url()
+  const [, , organisationId, , projectId, , contractId] = new URL(contract).pathname.split("/")
+  const scope = { organisationId, projectId, contractId, actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID }
+  const original = await readContract(pool, scope)
+  assert.deepEqual(original.draftingBrief, {})
+  assert.equal(original.governingLaw, null)
+  await owner.goto(contract + "/settings")
+  const fields = owner.getByRole("region", { name: "Drafting brief", exact: true })
+  const brief = {
+    ourParty: "Synthetic North party", otherParty: "Synthetic South party", ourRole: "Synthetic supplier role",
+    transactionType: "Synthetic maintenance services", documentLanguage: "English (UK)",
+  }
+  await fields.getByLabel("Our party", { exact: true }).fill(brief.ourParty)
+  await fields.getByLabel("Other party", { exact: true }).fill(brief.otherParty)
+  await fields.getByLabel("Our party’s role", { exact: true }).fill(brief.ourRole)
+  await fields.getByLabel("Transaction type", { exact: true }).fill(brief.transactionType)
+  await fields.getByLabel("Document language", { exact: true }).fill(brief.documentLanguage)
+  assert.equal(await fields.getByLabel("Dispute forum or process", { exact: true }).inputValue(), "")
+  await button(fields, "Save drafting brief").click()
+  await owner.waitForURL(contract)
+  await owner.getByText(/Our role · Synthetic supplier role/).waitFor()
+  const confirmed = await readContract(pool, scope)
+  assert.equal(confirmed.revision, 2)
+  assert.deepEqual(confirmed.draft, original.draft)
+  assert.deepEqual(confirmed.draftingBrief, brief)
+  assert.equal(confirmed.governingLaw, null)
+  assert.equal((await changeContractDraftingBrief(pool, scope, { requestId: randomUUID(), base: 2, brief })).revision, 2)
+  const named = await nameContractSnapshot(pool, scope, { id: randomUUID(), name: "Prepared scope", revision: 2 })
+  assert(named)
+
+  const amended = { ...brief, ourRole: "Synthetic customer role", disputeForum: "Synthetic mediation first" }
+  const request = { requestId: randomUUID(), base: 2, brief: amended }
+  const saved = await changeContractDraftingBrief(pool, scope, request)
+  assert.equal(saved.revision, 3)
+  assert.deepEqual(await changeContractDraftingBrief(pool, scope, request), saved)
+  assert.equal((await changeContractDraftingBrief(pool, scope, { ...request, requestId: randomUUID() })).status, "conflict")
+  const live = (await readContractUpdate(pool, scope, 2)).update
+  assert.equal(live.briefRole, amended.ourRole)
+  assert.equal(Object.hasOwn(live, "draftingBrief"), false)
+  await owner.getByText(/Our role · Synthetic customer role/).waitFor()
+  await owner.goto(contract + "?revision=2")
+  await owner.getByText(/Our role · Synthetic supplier role/).waitFor()
+
+  const restore = await restoreContractSnapshot(pool, scope, named.id, { base: 3, requestId: randomUUID() })
+  assert.equal(restore.revision, 4)
+  assert.deepEqual((await readContract(pool, scope)).draftingBrief, brief)
+  assert.deepEqual((await readContract(pool, scope, 3)).draftingBrief, amended)
+  const copyId = randomUUID()
+  assert(await duplicateContractSnapshot(pool, scope, { snapshotId: named.id, copyId, title: "Synthetic new transaction" }))
+  assert.deepEqual((await readContract(pool, { ...scope, contractId: copyId })).draftingBrief, {})
+  const next = structuredClone(original.draft)
+  next.clauses[next.order[0]].content = [{ type: "paragraph", content: [{ type: "text", text: "The synthetic wording remains editable." }] }]
+  assert.equal((await saveContract(pool, scope, { base: 4, requestId: randomUUID(), draft: next })).revision, 5)
+  assert.deepEqual((await readContract(pool, scope)).draftingBrief, brief)
+  const download = owner.waitForEvent("download")
+  await button(owner, "Download DOCX draft").click()
+  const word = execFileSync("unzip", ["-p", await (await download).path(), "word/document.xml"], { encoding: "utf8" })
+  assert(!word.includes(brief.ourParty) && !word.includes(brief.ourRole))
+
+  await owner.goto(project + "/people")
+  const colleague = { email: "reader@example.test", name: "Synthetic brief reader", role: "reader", password }
+  await registerColleague(owner, reader, colleague)
+  await enrolFirstSession(reader, { origin, ...colleague })
+  const readerContract = await reader.goto(contract)
+  await reader.getByText(/Our role · Synthetic supplier role/).waitFor()
+  assert(!(await readerContract.text()).includes(brief.ourParty))
+  assert.equal((await reader.request.get(contract + "/settings")).status(), 404)
+} finally {
+  await Promise.all([browser.close(), pool.end()])
+}

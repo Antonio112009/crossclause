@@ -11,7 +11,8 @@ import { governingLawName } from "@/lib/governing-law"
 import { readContract } from "@/server/contracts"
 import { listProjectLetterheads } from "@/server/letterheads"
 import { validUuid } from "@/server/organisations"
-import { saveContractGoverningLaw, saveContractPresentation, saveContractReviewDates } from "../../../actions"
+import { saveContractDraftingBrief, saveContractGoverningLaw, saveContractPresentation, saveContractReviewDates } from "../../../actions"
+import { DraftingBriefForm } from "./drafting-brief-form"
 import { GoverningLawForm } from "./governing-law-form"
 import { LetterheadForm } from "./letterhead-form"
 import { ReviewDatesForm } from "./review-dates-form"
@@ -35,6 +36,11 @@ export default async function ContractSettingsPage({ params }: {
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
     <header className="workspace-intro"><h1>Contract settings</h1><p>{contract.title} · Revision {contract.revision}</p></header>
+    <section className="workspace-projects" aria-labelledby="drafting-brief-title">
+      <h2 id="drafting-brief-title">Drafting brief</h2>
+      <DraftingBriefForm key={contract.revision} brief={contract.draftingBrief}
+        action={saveContractDraftingBrief.bind(null, organisationId, projectId, contractId, randomUUID(), contract.revision)} />
+    </section>
     <section className="workspace-projects" aria-labelledby="governing-law-title">
       <h2 id="governing-law-title">Governing law</h2>
       <p>Current selection · {governingLawName(contract.governingLaw) ?? "To be selected"}</p>

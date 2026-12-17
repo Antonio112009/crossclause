@@ -13,6 +13,7 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
   const [confirmed, setConfirmed] = useState<ConfirmedDraft>({
     savedAt: stored?.savedAt, revision: stored?.revision ?? 0, draft: initial, governingLaw: stored?.governingLaw, letterhead: stored?.letterhead,
     reviewDates: stored?.reviewDates,
+    briefRole: stored?.briefRole,
   })
   const [conflict, setConflict] = useState<ConfirmedDraft>()
   const latest = useRef(initial)

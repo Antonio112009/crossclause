@@ -123,7 +123,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 <details>
 <summary>M0 · C · Document core — 2/14</summary>
 
-- [ ] [DOC-001](docs/requirements/drafting.md#doc-001) Start a draft · `draft` · `untested`
+- [ ] [DOC-001](docs/requirements/drafting.md#doc-001) Start a draft · `draft` · `partial`
 - [ ] [DOC-002](docs/requirements/drafting.md#doc-002) Edit structure · `draft` · `partial`
 - [x] [DOC-003](docs/requirements/drafting.md#doc-003) Save without losing work · `verified` · `passed`
 - [ ] [DOC-004](docs/requirements/drafting.md#doc-004) Compare and restore snapshots · `draft` · `partial`
