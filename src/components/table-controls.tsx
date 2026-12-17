@@ -5,11 +5,10 @@ import { useId, useRef, useState, type FormEvent, type Ref } from "react"
 import { useEditorState, type Editor } from "@tiptap/react"
 import { closeHistory } from "@tiptap/pm/history"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
-import { Selection } from "@tiptap/pm/state"
 import { Table2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { clauseParagraphEnd } from "@/lib/contract"
-import { contractTableColumns, contractTableRows, newContractTable } from "@/lib/contract-tables"
+import { contractTableColumns, contractTableRows, insertContractTable, newContractTable } from "@/lib/contract-tables"
 
 type Anchor = { position: number; document: ProseMirrorNode }
 
@@ -43,18 +42,10 @@ export function TableInsert({ editor, triggerRef }: { editor: Editor; triggerRef
       setMessage("Choose a valid number of rows and columns.")
       return
     }
-    editor.chain().command(({ tr }) => { closeHistory(tr); return true })
-      .insertContentAt(saved.position, newContractTable(rows, columns, form.has("header")), { updateSelection: false })
-      .command(({ tr }) => {
-        const caret = Selection.findFrom(tr.doc.resolve(saved.position), 1, true)
-        if (caret) tr.setSelection(caret)
-        return true
-      }).run()
-    if (editor.state.doc.eq(saved.document)) {
+    if (!insertContractTable(editor, saved.position, newContractTable(rows, columns, form.has("header")))) {
       setMessage("Could not insert a table here.")
       return
     }
-    editor.view.dispatch(closeHistory(editor.state.tr))
     dialog.current?.close()
     editor.view.focus()
   }

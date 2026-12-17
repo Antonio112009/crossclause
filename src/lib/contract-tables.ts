@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table"
-import type { JSONContent } from "@tiptap/core"
+import type { Editor, JSONContent } from "@tiptap/core"
+import { closeHistory } from "@tiptap/pm/history"
+import { Selection } from "@tiptap/pm/state"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 
 export const contractTableRows = 100
@@ -30,15 +32,33 @@ export function validContractTables(document: ProseMirrorNode) {
   return valid
 }
 
-export function newContractTable(rows: number, columns: number, header: boolean): JSONContent {
+export function newContractTable(rows: number, columns: number, header: boolean, values: readonly (readonly string[])[] = []): JSONContent {
   return {
     type: "table",
     content: Array.from({ length: rows }, (_, row) => ({
       type: "tableRow",
-      content: Array.from({ length: columns }, () => ({
-        type: row === 0 && header ? "tableHeader" : "tableCell",
-        content: [{ type: "paragraph" }],
-      })),
+      content: Array.from({ length: columns }, (_, column) => {
+        const value = values[row]?.[column]
+        return {
+          type: row === 0 && header ? "tableHeader" : "tableCell",
+          content: [{ type: "paragraph", ...(value && { content: [{ type: "text", text: value }] }) }],
+        }
+      }),
     })),
   }
+}
+
+export function insertContractTable(editor: Editor, position: number, table: JSONContent) {
+  if (!editor.isEditable) return false
+  const previous = editor.state.doc
+  editor.chain().command(({ tr }) => { closeHistory(tr); return true })
+    .insertContentAt(position, table, { updateSelection: false })
+    .command(({ tr }) => {
+      const caret = Selection.findFrom(tr.doc.resolve(position), 1, true)
+      if (caret) tr.setSelection(caret)
+      return true
+    }).run()
+  if (editor.state.doc.eq(previous)) return false
+  editor.view.dispatch(closeHistory(editor.state.tr))
+  return true
 }

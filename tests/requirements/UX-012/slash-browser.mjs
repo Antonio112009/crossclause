@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
@@ -110,6 +111,30 @@ try {
     return found
   })
   assert.equal(notePosition, tabletPosition)
+  const insertSignature = async () => {
+    await paragraph.evaluate(node => {
+      const editor = node.closest(".tiptap").editor
+      editor.commands.setTextSelection(editor.view.posAtDOM(node, 0))
+      editor.view.focus()
+    })
+    await page.keyboard.press("/")
+    await search.fill("signature")
+    await search.press("Enter")
+  }
+  await insertSignature()
+  const signature = editor.locator('section[data-clause="services"]').getByRole("table")
+  await signature.getByRole("cell", { name: "Signature", exact: true }).waitFor()
+  await button(page, "Undo").click()
+  assert.equal(await signature.count(), 0)
+  await insertSignature()
+  await signature.getByRole("cell", { name: "For and on behalf of", exact: true }).waitFor()
+  await page.keyboard.insertText("Example Signing Company")
+  await signature.getByRole("cell", { name: "Example Signing Company", exact: true }).waitFor()
+  await page.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
+  const download = page.waitForEvent("download")
+  await button(page, "Download DOCX draft").click()
+  const xml = execFileSync("unzip", ["-p", await (await download).path(), "word/document.xml"], { encoding: "utf8" })
+  for (const text of ["For and on behalf of", "Example Signing Company", "Signature", "Date"]) assert(xml.includes(text))
   await button(page, "Read").click()
   assert.equal(await button(page, "Insert content").count(), 0)
   await reader.goto(contract)

@@ -10,6 +10,7 @@ import { ClauseLinkDialog } from "@/components/clause-link-dialog"
 import { FootnoteDialog } from "@/components/footnote-dialog"
 import { TextVariableDialog } from "@/components/text-variable-dialog"
 import { TableInsert, TableOptions } from "@/components/table-controls"
+import { insertContractTable, newContractTable } from "@/lib/contract-tables"
 import { clauseParagraphEnd, insertContractPageBreak, pageBreakInsertionPoint, type OrderedDraft } from "@/lib/contract"
 
 const commands = [
@@ -18,6 +19,7 @@ const commands = [
   { id: "variable", label: "Insert a text variable" },
   { id: "table", label: "Insert a table" },
   { id: "page-break", label: "Insert a page break" },
+  { id: "signature", label: "Insert a printable signature block" },
 ] as const
 
 type Anchor = { doc: ProseMirrorNode; position: number; typed: boolean }
@@ -32,8 +34,9 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
   const anchor = useRef<Anchor | null>(null)
   const [query, setQuery] = useState("")
   const heading = useId()
+  const paragraphEnd = clauseParagraphEnd(editor.state.selection)
   const matches = commands.filter(command =>
-    (command.id !== "table" || clauseParagraphEnd(editor.state.selection) !== undefined) &&
+    ((command.id !== "table" && command.id !== "signature") || paragraphEnd !== undefined) &&
       (command.id !== "page-break" || pageBreakInsertionPoint(editor.state.selection) !== undefined) &&
       `/${command.id} ${command.label.toLowerCase()}`.includes(query.trim().toLowerCase()))
 
@@ -94,6 +97,14 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
 
   function select(id: typeof commands[number]["id"]) {
     if (id === "page-break") finish(() => { insertContractPageBreak(editor) })
+    else if (id === "signature") finish(() => {
+      const position = clauseParagraphEnd(editor.state.selection)
+      if (position === undefined) return
+      const fields = [["For and on behalf of"], ["Name"], ["Signature"], ["Date"]]
+      if (insertContractTable(editor, position, newContractTable(fields.length, 2, false, fields))) {
+        editor.commands.goToNextCell()
+      }
+    })
     else finish(() => ({ reference, footnote, variable, table })[id].current?.click())
   }
 
