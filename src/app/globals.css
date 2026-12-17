@@ -485,6 +485,7 @@ button:not([disabled]) { cursor: pointer; }
 .contract-layout-options { display: flex; gap: 6px; margin-block: 0 10px; }
 .contract-layout-options button { min-height: 36px; }
 .contract-layout-options [aria-pressed="true"] { border-color: var(--primary); background: var(--muted); }
+.contract-tag-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-block: 0 10px; }
 .contract-list-layout[data-layout="cards"] > .organisation-list,
 .contract-list-layout[data-layout="cards"] .contract-layout-group > .organisation-list {
   grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));

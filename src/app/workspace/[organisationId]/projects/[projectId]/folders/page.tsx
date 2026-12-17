@@ -7,11 +7,13 @@ import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
 import { ContractListLayout } from "@/components/contract-list-layout"
 import { ContractCardThumbnail } from "@/components/contract-card-thumbnail"
+import { ContractTagFilter } from "@/components/contract-tag-filter"
 import { ContractTagLabels } from "@/components/contract-tag-labels"
 import { listContractCardPreviews } from "@/server/contract-card-previews"
 import { listContractTags } from "@/server/contract-tags"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { NameForm } from "@/components/name-form"
+import { contractTagFilter } from "@/lib/contract-tags"
 import { projectFoldersHref } from "@/lib/project-folders"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { browseProjectFolders, listFolderContracts, listFolderDestinations } from "@/server/project-folders"
@@ -22,12 +24,12 @@ import { MoveContractForm } from "./move-contract-form"
 
 export default async function ProjectFoldersPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
-  searchParams: Promise<{ folder?: string | string[] }>
+  searchParams: Promise<{ folder?: string | string[]; tag?: string | string[] }>
 }) {
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
   const { organisationId, projectId } = await params
-  const { folder } = await searchParams
+  const { folder, tag } = await searchParams
   if (![organisationId, projectId].every(validUuid) || (folder !== undefined && (typeof folder !== "string" || !validUuid(folder)))) notFound()
 
   const pool = identity.runtime.applicationPool
@@ -50,7 +52,9 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
     listContractTags(pool, scope),
   ]).catch(() => undefined)
   if (!content) return <IdentityUnavailable />
-  const [contracts, paths, tags] = content
+  const [folderContracts, paths, tags] = content
+  const tagFilter = contractTagFilter(tags, tag)
+  const contracts = folderContracts.filter(contract => tagFilter.matches(contract.id))
   const previews = contracts.length ? await listContractCardPreviews(pool, scope, contracts.map(contract => contract.id)).catch(() => null) : null
   const destinations = [
     { id: "root", path: "Project root" },
@@ -85,6 +89,8 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
     </section>
     <section className="workspace-projects" aria-labelledby="folder-contracts-title">
       <h2 id="folder-contracts-title">Contracts</h2>
+      <ContractTagFilter action={projectFoldersHref(projectHref)} choices={tagFilter.choices} selected={tagFilter.selected}
+        context={current ? { name: "folder", value: current.id } : undefined} />
       <ContractListLayout key={projectId} storageKey={`crossclause:contract-layout:${identity.actor.id}:${projectId}`}>
         {contracts.length ? <ul className="organisation-list">
           {contracts.map(contract => <li key={contract.id} className="version-row">
@@ -103,7 +109,8 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
             {canEdit && destinations.length > 0 && <MoveContractForm contract={contract.id} destinations={destinations}
               action={moveProjectContract.bind(null, organisationId, projectId, contract.id, contract.folderVersion)} />}
           </li>)}
-        </ul> : <p className="projects-empty">No contracts in this folder.</p>}
+        </ul> : <p className="projects-empty">{tagFilter.selected ? "No contracts match the selected tag in this folder." :
+          "No contracts in this folder."}</p>}
       </ContractListLayout>
     </section>
     {canEdit && current && <section className="workspace-projects" aria-labelledby="folder-rename-title">

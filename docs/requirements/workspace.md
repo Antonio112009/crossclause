@@ -105,6 +105,8 @@ An editor can drag a contract onto a visible folder or an ancestor in the folder
 
 Owners and editors can apply and remove project tags on a contract. Show its tags to people with access in the project contract list and folder browser. Applying a matching label keeps a single tag. Tags follow the contract's stable identifier between folders and do not create a contract revision.
 
+Filter the accessible contracts in a project or the selected folder by a project tag. The project tag filter combines with Favourites, and list and card layouts show the same filtered contracts.
+
 **Acceptance.** Move a tagged agreement into a nested folder with the mouse, then move it back using the keyboard. Its ID, revision history, open tabs, tags and clause links survive both moves. Reject cyclic nesting, unauthorised destinations and moves from a read-only archive without losing the original.
 
 <a id="org-012"></a>

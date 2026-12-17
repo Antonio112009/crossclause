@@ -117,8 +117,7 @@ try {
   assert.deepEqual(await readContract(pool, contractScope), initial)
   assert.equal(await moveContractToFolder(pool, scope, { contractId, folderId: folder.id, version: 1 }), "saved")
   await owner.goto(`${project}/folders?folder=${folder.id}`)
-  await owner.getByRole("link", { name: title, exact: true }).waitFor()
-  await owner.getByText("Retained label", { exact: true }).waitFor()
+  await owner.getByRole("link", { name: title, exact: true }).getByText("Retained label", { exact: true }).waitFor()
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
