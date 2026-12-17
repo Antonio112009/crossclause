@@ -44,7 +44,6 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: '1'
           CROSSCLAUSE_REQUIREMENT_DIAGNOSTICS: '1'
-          CROSSCLAUSE_VERIFY_WORKERS: '2'
       - name: Publish the run summary
         if: always()
         run: |

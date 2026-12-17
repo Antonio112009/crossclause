@@ -16,9 +16,38 @@ function currentCode(key) {
 export async function enrolFirstSession(page, { origin, email, password, destination }) {
   const field = name => page.getByLabel(name, { exact: true })
   const button = name => page.getByRole("button", { name, exact: true })
-  await page.goto(destination ?? origin + "/sign-in")
-  await field("Email").fill(email)
-  await field("Password").fill(password)
+  const startupFailures = new Set()
+  function record(message) {
+    if (startupFailures.size < 8) startupFailures.add(message)
+  }
+  function failedResponse(response) {
+    if (response.request().resourceType() === "script" && !response.ok()) {
+      record(`Script ${new URL(response.url()).pathname} returned ${response.status()}.`)
+    }
+  }
+  function failedRequest(request) {
+    if (request.resourceType() === "script") {
+      record(`Script ${new URL(request.url()).pathname} failed: ${request.failure()?.errorText}.`)
+    }
+  }
+  function pageError(error) {
+    record(`${error.name}: ${error.message.slice(0, 200)}`)
+  }
+  page.on("response", failedResponse)
+  page.on("requestfailed", failedRequest)
+  page.on("pageerror", pageError)
+  try {
+    await page.goto(destination ?? origin + "/sign-in")
+    await field("Email").fill(email)
+    await field("Password").fill(password)
+  } catch (error) {
+    if (!startupFailures.size) throw error
+    throw new Error(["The sign-in form did not become ready.", ...startupFailures].join("\n"), { cause: error })
+  } finally {
+    page.off("response", failedResponse)
+    page.off("requestfailed", failedRequest)
+    page.off("pageerror", pageError)
+  }
   await button("Sign in").click()
   await page.waitForURL(url => url.pathname === "/sign-in/second-factor")
   await field("Password").fill(password)
