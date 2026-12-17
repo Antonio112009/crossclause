@@ -3,6 +3,10 @@
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+if [[ "$#" -gt 1 || ( "$#" -eq 1 && "$1" != "--with-adapter" ) ]]; then
+  echo "Usage: bash scripts/test-postgres.sh [--with-adapter]" >&2
+  exit 2
+fi
 image=docker.io/library/postgres:19.0-trixie@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553
 container=$(docker run --detach --rm --network none \
   --env POSTGRES_DB=crossclause --env POSTGRES_PASSWORD=crossclause-synthetic-tests \
@@ -39,6 +43,17 @@ run_sql crossclause_migrator -f /crossclause-db/migrate.sql
 test "$(run_sql crossclause_migrator -Atc 'SELECT version FROM crossclause.schema_migration')" = "1"
 run_sql postgres -f /crossclause-db/test/seed.sql
 run_sql crossclause_app -f /crossclause-db/test/access.sql
+if [[ "${1:-}" == "--with-adapter" ]]; then
+  node_image=docker.io/library/node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
+  docker run --rm --network "container:$container" \
+    --mount "type=bind,source=$root/node_modules,target=/workspace/node_modules,readonly" \
+    --mount "type=bind,source=$root/package.json,target=/workspace/package.json,readonly" \
+    --mount "type=bind,source=$root/src/server,target=/workspace/src/server,readonly" \
+    --mount "type=bind,source=$root/tests/integration,target=/workspace/tests/integration,readonly" \
+    --env PGHOST=127.0.0.1 --env PGDATABASE=crossclause --env PGUSER=crossclause_app \
+    --env PGPASSWORD=crossclause-adapter-fixture \
+    --workdir /workspace "$node_image" node --test tests/integration/postgres-pool.test.mjs
+fi
 run_sql postgres -c "UPDATE crossclause.membership SET revoked_at = now() WHERE account_id = '10000000-0000-4000-8000-000000000001'"
 run_sql crossclause_app -f /crossclause-db/test/revocation.sql
 echo "OPS-001 migration replay and ORG-004 two-company scope and revocation passed."

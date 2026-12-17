@@ -33,7 +33,9 @@ The first migration lives under `db/`. Use PostgreSQL 19.0 and run `psql -X -f d
 
 Application transactions must derive `crossclause.actor_id` from authenticated server identity and `crossclause.organisation_id` from the requested scope. Use bound values and transaction-local settings. The initial application role can read its own account and one organisation with an active membership. Membership and organisation rows require both context values. The role has no write or migration access. Future management operations need explicit authorisation and grants. An application login is a trusted service credential.
 
-Run `bash scripts/test-postgres.sh` to apply the migration concurrently and replay it in a disposable, network-isolated PostgreSQL instance. The pinned image uses the current supported PostgreSQL release on Debian Trixie. The two-company fixture tests positive reads, scoped membership, missing context, transaction reset, revoked membership and role separation. The test uses synthetic accounts and no production volumes.
+The server adapter acquires one pooled client for each organisation lookup and keeps the actor, organisation and read in the same read-only transaction. It uses parameterised transaction-local settings, rolls back failures and discards a client when rollback fails. The adapter exposes no public endpoint while sign-in and request identity are pending.
+
+Run `bash scripts/test-postgres.sh` to apply the migration concurrently and replay it in a disposable, network-isolated PostgreSQL instance. The pinned image uses the current supported PostgreSQL release on Debian Trixie. The two-company fixture tests positive reads, scoped membership, missing context, transaction reset, revoked membership and role separation. After installing the application dependencies, pass `--with-adapter` to exercise the real Node.js pool against the same fixture. The test uses synthetic accounts and no production volumes.
 
 ## Physical slice for a revision
 
