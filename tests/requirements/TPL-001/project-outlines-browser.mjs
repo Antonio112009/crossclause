@@ -3,7 +3,8 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { createContractFromProjectTemplate, readContract } from "../../../src/server/contracts.ts"
+import { createContractFromProjectTemplate, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { withOrganisationRead } from "../../../src/server/organisations.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
@@ -56,7 +57,8 @@ try {
   await owner.getByLabel("Governing law", { exact: true }).selectOption(law.code)
   await owner.getByRole("button", { name: "Create from this outline", exact: true }).click()
   await owner.waitForURL(/\/contracts\/[a-f0-9-]+$/)
-  const ownerScope = { ...scope, contractId: new URL(owner.url()).pathname.split("/").at(-1) }
+  const ownerContract = owner.url()
+  const ownerScope = { ...scope, contractId: new URL(ownerContract).pathname.split("/").at(-1) }
   const stored = await readContract(pool, ownerScope)
   assert.equal(stored.revision, 1)
   assert.deepEqual(stored.governingLaw, law)
@@ -86,6 +88,44 @@ try {
   const copied = await readContract(pool, { ...scope, contractId: new URL(editor.url()).pathname.split("/").at(-1) })
   assert.deepEqual(copied.draft.order.map(key => copied.draft.clauses[key].attrs.title), headers)
   assert(copied.draft.order.every(key => !stored.draft.order.includes(key)))
+
+  const originalOutline = await nameContractSnapshot(pool, ownerScope, { id: randomUUID(), revision: 1, name: "Original headings" })
+  const longer = structuredClone(stored.draft)
+  longer.clauses[longer.order[0]].content[0].content = [{ type: "text", text: "Internal body wording for the client only." }]
+  for (let index = 4; index <= 41; index++) {
+    const clause = `clause-${randomUUID()}`
+    longer.order.push(clause)
+    longer.clauses[clause] = { type: "doc", attrs: { title: "Optional section " + index }, content: [{ type: "paragraph" }] }
+  }
+  assert.equal((await saveContract(pool, ownerScope, { requestId: randomUUID(), base: 1, draft: longer })).status, "saved")
+  const largeOutline = await nameContractSnapshot(pool, ownerScope, { id: randomUUID(), revision: 2, name: "Extended headings" })
+  assert(originalOutline && largeOutline)
+
+  await owner.goto(ownerContract + "/versions")
+  await owner.getByRole("link", { name: "Create a template outline from Original headings", exact: true }).click()
+  const sourceHeading = owner.getByRole("heading", { name: "Create an outline from a snapshot", exact: true })
+  await sourceHeading.waitFor()
+  await owner.getByText("Original headings · Revision 1", { exact: true }).waitFor()
+  const input = owner.getByLabel("Clause headings, one per line", { exact: true })
+  assert.equal(await input.inputValue(), headers.join("\n"))
+  const privateRoute = owner.url()
+  assert.equal((await reader.request.get(privateRoute)).status(), 404)
+
+  await owner.goto(ownerContract + "/versions")
+  await owner.getByRole("link", { name: "Create a template outline from Extended headings", exact: true }).click()
+  await sourceHeading.waitFor()
+  await owner.getByText("Extended headings · Revision 2", { exact: true }).waitFor()
+  assert.equal(await owner.getByText("Internal body wording for the client only.", { exact: true }).count(), 0)
+  assert.equal(await input.inputValue(), "")
+  await owner.getByRole("checkbox", { name: "41. Optional section 41", exact: true }).check()
+  await owner.getByRole("checkbox", { name: "1. Service scope", exact: true }).check()
+  await owner.getByRole("button", { name: "Use selected headings", exact: true }).click()
+  assert.equal(await input.inputValue(), "Service scope\nOptional section 41")
+  await input.fill("General scope\nOptional section 41")
+  await owner.getByLabel("Template name", { exact: true }).fill("Selected project outline")
+  await owner.getByRole("button", { name: "Save template outline", exact: true }).click()
+  await owner.getByRole("heading", { name: "Selected project outline", exact: true }).waitFor()
+  assert.deepEqual(await owner.locator(".template-preview ol > li").allTextContents(), ["General scope", "Optional section 41"])
 
   assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
   assert.equal((await editor.request.get(library)).status(), 404)

@@ -166,6 +166,9 @@ export default async function VersionsPage({ params, searchParams }: {
                 aria-label={`Print view for snapshot ${snapshot.name}`}>Print view</Link>}
               {(head.canExport || organisation?.role === "reviewer") && <Link href={`${contractHref}/checks?snapshot=${snapshot.id}`}
                 aria-label={`Check integrity of snapshot ${snapshot.name}`}>Check integrity</Link>}
+              {head.canEdit && <Link href={`/workspace/${organisationId}/projects/${projectId}/templates/project?${new URLSearchParams({
+                contract: contractId, snapshot: snapshot.id,
+              })}`} aria-label={`Create a template outline from ${snapshot.name}`}>Use outline</Link>}
               {head.canEdit && !review && <ReviewRequestForm
                 action={requestSnapshotReview.bind(null, organisationId, projectId, contractId, snapshot.id)} />}
               {head.canEdit && <RestoreSnapshotForm name={snapshot.name}

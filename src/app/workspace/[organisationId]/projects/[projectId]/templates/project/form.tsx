@@ -3,15 +3,18 @@
 
 import { useActionState, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { projectTemplateNameLimit, projectTemplateOutlineLimit, projectTemplatePurposeLimit } from "@/lib/project-template-outlines"
+import { projectTemplateHeadingLimit, projectTemplateNameLimit, projectTemplateOutlineLimit, projectTemplatePurposeLimit } from "@/lib/project-template-outlines"
 
-export function TemplateOutlineForm({ action }: {
+export function TemplateOutlineForm({ action, sourceHeadings }: {
+  sourceHeadings?: string[]
   action: (_previous: string | null, form: FormData) => Promise<string | null>
 }) {
   const [message, submit, pending] = useActionState(action, null)
   const [name, setName] = useState("")
   const [purpose, setPurpose] = useState("")
-  const [headings, setHeadings] = useState("")
+  const largeOutline = sourceHeadings && sourceHeadings.length > projectTemplateHeadingLimit
+  const [headings, setHeadings] = useState(sourceHeadings && !largeOutline ? sourceHeadings.join("\n") : "")
+  const [selected, setSelected] = useState<number[]>([])
 
   return <form className="identity-form" action={submit}>
     <fieldset disabled={pending}>
@@ -25,6 +28,21 @@ export function TemplateOutlineForm({ action }: {
         <textarea id="outline-purpose" name="purpose" value={purpose} onChange={event => setPurpose(event.target.value)}
           rows={2} maxLength={projectTemplatePurposeLimit} />
       </div>
+      {largeOutline && <div className="outline-source-choices" role="group" aria-labelledby="outline-source-title">
+        <p id="outline-source-title">Choose up to {projectTemplateHeadingLimit} saved headings</p>
+        <ul>{sourceHeadings.map((heading, index) => {
+          const included = selected.includes(index)
+          return <li key={index}><label>
+            <input type="checkbox" checked={included} disabled={selected.length >= projectTemplateHeadingLimit && !included}
+              onChange={() => setSelected(previous => previous.includes(index) ? previous.filter(item => item !== index) : [...previous, index])} />
+            {index + 1}. {heading}
+          </label></li>
+        })}</ul>
+        <Button type="button" variant="outline" disabled={!selected.length}
+          onClick={() => setHeadings(sourceHeadings.filter((_, index) => selected.includes(index)).join("\n"))}>
+          {headings ? "Replace outline with selected headings" : "Use selected headings"}
+        </Button>
+      </div>}
       <div className="identity-input">
         <label htmlFor="outline-headings">Clause headings, one per line</label>
         <textarea id="outline-headings" name="headings" value={headings} onChange={event => setHeadings(event.target.value)}

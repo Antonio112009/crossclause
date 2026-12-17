@@ -620,6 +620,12 @@ button:not([disabled]) { cursor: pointer; }
 .template-preview h2 { font-size: 22px; font-weight: 680; }
 .template-preview h3 { margin-bottom: 6px; font-size: 15px; font-weight: 660; }
 .template-preview p { max-width: 62ch; }
+.outline-source-choices { display: grid; gap: 8px; }
+.outline-source-choices ul { max-height: 16rem; overflow: auto; padding: 4px; }
+.outline-source-choices label { display: flex; gap: 8px; align-items: baseline; padding-block: 4px; }
+.outline-source-choices input { accent-color: var(--primary); }
+.outline-source-choices button { justify-self: start; }
+
 .template-facts, .template-preparation { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr)); gap: 12px; }
 .template-facts { padding-block: 12px; border-block: 1px solid var(--border); }
 .template-facts dt { color: var(--soft); font-size: 12px; }

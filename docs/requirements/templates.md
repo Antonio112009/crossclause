@@ -9,6 +9,8 @@ Editors start from scratch or save selected clauses and structure. Set a name, d
 
 Inside an active project, owners and authorised editors can save a reusable outline with a name, optional purpose and ordered clause headings. Preview the saved outline before naming a new draft and selecting its governing law. A draft created from an outline starts with empty clause bodies, fresh clause IDs and the exact source template version recorded. Keep the outline scoped to that project and hide it when the project is archived.
 
+From a named snapshot, start an outline using its saved clause headings. Show the source revision and allow the editor to change the headings before saving. For a snapshot with more than 40 clauses, let the editor select up to 40 while keeping their original order. Carry only the chosen headings into the form.
+
 **Acceptance.** Replace client details and prices with fields and preview before publication. Exclude profiles, attachments, discussions and history. Verify a new contract contains no previous client data. Template updates leave existing documents unchanged.
 
 <a id="tpl-002"></a>
