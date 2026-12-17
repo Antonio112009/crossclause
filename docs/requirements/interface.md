@@ -123,6 +123,8 @@ The /variable command opens the text-variable form at the same caret as the edit
 
 The /table command opens the table insertion form from a clause paragraph. Choose a row and column count and whether to use the first row as headers. Insert the table after that paragraph. Cancelling leaves the paragraph and its cursor unchanged. The /page-break command inserts a manual break after the current clause paragraph. Move the caret to the next block and allow undo or selecting and deleting the break. Exclude the command from list items and table cells. From a clause paragraph, /signature adds an editable table for the party, name, signature and date, and puts the caret in the party’s blank field. The table survives saving and appears in client preview and editable Word. Undo removes the entire insertion.
 
+From a clause paragraph, /definition opens a term and meaning form. Saving adds a clause immediately after the current clause and inserts the term at the original caret as a link to the new definition. Undo reverses both changes together.
+
 **Acceptance.** Insert a definition and link to it with /reference. Undo the insertion as a single action. Escape permits a literal slash, and typing dates, fractions or URLs does not unexpectedly invoke a command. Hide unavailable actions and enforce permissions on execution.
 
 <a id="ux-013"></a>

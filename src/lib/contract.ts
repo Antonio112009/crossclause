@@ -530,6 +530,32 @@ export function clauseStart(document: ProseMirrorNode, id: ClauseId) {
   return start
 }
 
+export function insertClauseDefinition(editor: Editor, id: ClauseId, termInput: string, meaningInput: string) {
+  const term = referenceWording(termInput)
+  const meaning = noteText(meaningInput)
+  if (!editor.isEditable || !term || !meaning || !isAddedId(id)) return false
+  return editor.commands.command(({ state, tr }) => {
+    const { selection } = state
+    const order = documentOrder(state.doc)
+    const source = clauseAt(selection.$from)
+    if (!order || !source || order.includes(id) || clauseParagraphEnd(selection) === undefined) return false
+    const position = selection.from
+    const end = selection.$from.after(1)
+    const { clause, reference, paragraph } = state.schema.nodes
+    const explanation = meaning.split("\n").map(line => paragraph.create(null, line ? state.schema.text(line) : undefined))
+    const definition = clause.create({ id, title: term }, explanation)
+    order.splice(order.indexOf(source) + 1, 0, id)
+    const link = reference.create(referenceAttributes(id, order, term, "definition"))
+
+    closeHistory(tr).setMeta(structureChange, true)
+    tr.insert(end, definition)
+    tr.insert(position, link)
+    normaliseContractMarkup(tr, order)
+    tr.setSelection(TextSelection.create(tr.doc, position + link.nodeSize)).scrollIntoView()
+    return true
+  })
+}
+
 export function clauseParagraphEnd(selection: Selection) {
   const { $from, empty } = selection
   return empty && $from.depth === 2 && $from.parent.type.name === "paragraph" &&
