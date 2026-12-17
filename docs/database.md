@@ -45,6 +45,8 @@ Project folders use an optional parent key in the same project. Creation takes a
 
 A contract references its optional folder through the organisation and project key. The folder placement version is independent of the content revision. A move checks and advances the placement version in a single update.
 
+Contract tags reference the stable contract key in the same project. Project read grants expose the labels. Only the active editor or owner can add and remove them. A repeated label under the project's database collation leaves one association.
+
 The project settings version protects a rename from overwriting a newer name. Only an owner can update the name and settings version. Project identity and foreign keys stay fixed.
 
 Project invitations store a digest and their project, recipient and issuer. The proposal and revocation path uses the owner's existing organisation scope. Redemption locks the pending invitation while it creates or checks the recipient's membership and adds the explicit project grant. The signup path creates the authentication identity, credential and application account in the same transaction. The database functions do not update a pre-existing credential.

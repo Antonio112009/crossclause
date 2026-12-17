@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, FileText } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
 import { ContractListLayout } from "@/components/contract-list-layout"
 import { ContractCardThumbnail } from "@/components/contract-card-thumbnail"
+import { ContractTagLabels } from "@/components/contract-tag-labels"
 import { listContractCardPreviews } from "@/server/contract-card-previews"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { DraftCreationForm } from "@/components/draft-creation-form"
@@ -17,6 +18,7 @@ import { readProject } from "@/server/projects"
 import { contractTitleLimit, listContracts } from "@/server/contracts"
 import { listFavouriteContractIds } from "@/server/contract-favourites"
 import { listPinnedContractIds } from "@/server/contract-pins"
+import { listContractTags } from "@/server/contract-tags"
 import { addContract, updateContractFavourite, updateContractPin } from "./actions"
 import { ContractShortcutForm } from "./contract-shortcut-form"
 
@@ -38,9 +40,10 @@ export default async function ProjectPage({ params, searchParams }: {
   const projectScope = { ...scope, projectId }
   const results = await Promise.all([
     listContracts(pool, projectScope), listFavouriteContractIds(pool, projectScope), listPinnedContractIds(pool, projectScope),
+    listContractTags(pool, projectScope),
   ]).catch(() => null)
   if (!results) return <IdentityUnavailable />
-  const [contracts, favouriteIds, pinnedIds] = results
+  const [contracts, favouriteIds, pinnedIds, tags] = results
   const favourites = new Set(favouriteIds)
   const pinned = new Set(pinnedIds)
   const favouritesOnly = (await searchParams).view === "favourites"
@@ -88,9 +91,14 @@ export default async function ProjectPage({ params, searchParams }: {
           {group.title && <h3>{group.title}</h3>}
           <ul className="organisation-list">
             {group.items.map(contract => <li key={contract.id} className="project-contract-entry">
-              <Link href={`${projectHref}/contracts/${contract.id}`} className="organisation-link">
+              <Link href={`${projectHref}/contracts/${contract.id}`} className="organisation-link"
+                aria-labelledby={`contract-title-${contract.id}`}
+                aria-describedby={tags.has(contract.id) ? `contract-tags-${contract.id}` : undefined}>
                 <span className="file-icon" aria-hidden="true"><FileText size={20} /></span>
-                <span className="organisation-title"><strong>{contract.title}</strong></span>
+                <span className="organisation-title">
+                  <strong id={`contract-title-${contract.id}`}>{contract.title}</strong>
+                  <ContractTagLabels id={`contract-tags-${contract.id}`} labels={tags.get(contract.id)} />
+                </span>
                 <ArrowRight className="project-contract-arrow" size={18} aria-hidden="true" />
                 {previews?.has(contract.id) && <ContractCardThumbnail title={contract.title} excerpt={previews.get(contract.id) ?? null} />}
               </Link>

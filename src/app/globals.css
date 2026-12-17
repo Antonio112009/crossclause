@@ -524,6 +524,8 @@ button:not([disabled]) { cursor: pointer; }
 .contract-layout-group > h3 { margin: 0 0 8px; font-size: 13px; font-weight: 650; }
 .project-contract-shortcuts { display: flex; flex-wrap: wrap; gap: 2px; padding: 6px; }
 .project-contract-shortcut { min-width: 0; }
+.contract-tag-labels { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.contract-tag-label { padding: 2px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--muted); font-size: 11px; }
 .organisation-link { display: grid; grid-template-columns: 42px minmax(0, 1fr) max-content; align-items: center; gap: 12px; padding: 14px; text-decoration: none; border: 1px solid var(--border); border-radius: 10px; background: white; }
 .organisation-link:hover { border-color: var(--primary); }
 .creation-method-unavailable:hover { border-color: var(--border); }

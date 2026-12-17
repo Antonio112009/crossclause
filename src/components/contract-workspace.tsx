@@ -612,6 +612,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       <div className="header-end">{stored
         ? <>
           <a href={stored.versionsHref} className="stored-project-link">Versions</a>
+          <a href={stored.contractHref + "/tags"} className="stored-project-link">Tags</a>
           <a href={stored.projectHref} className="stored-project-link"><ArrowLeft size={15} aria-hidden="true" /> Project</a>
           <ContractShare origin={stored.origin} href={stored.contractHref} revision={remote.confirmed.revision} fixed={stored.fixed}
             clause={remote.confirmed.draft.order.includes(active) ? active : undefined} />
