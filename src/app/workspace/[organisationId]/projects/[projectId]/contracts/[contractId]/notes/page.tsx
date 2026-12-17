@@ -9,13 +9,15 @@ import { SignOutButton } from "@/components/identity-forms"
 import { noteReasons } from "@/lib/clause-notes"
 import { contractLink } from "@/lib/contract-links"
 import { isClauseId, targetTitle, type OrderedDraft } from "@/lib/contract"
+import { listClauseReactions, type ClauseReaction } from "@/server/clause-reactions"
 import { listContractNotes, type ClauseDiscussion } from "@/server/contract-notes"
 import { readContract } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
-import { addClauseNote, writeClauseDiscussion } from "../../../actions"
+import { addClauseNote, writeClauseDiscussion, writeNoteReaction } from "../../../actions"
 import { DiscussionForm } from "./discussion-form"
 import { NoteForm } from "./note-form"
+import { NoteReactions } from "./note-reactions"
 
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 
@@ -23,8 +25,9 @@ function DiscussionTime({ date }: { date: Date }) {
   return <time dateTime={date.toISOString()}>{utcDate.format(date)} UTC</time>
 }
 
-function Notes({ notes, draft, href, scope, writable, removed = false }: {
+function Notes({ notes, reactions, draft, href, scope, writable, removed = false }: {
   notes: ClauseDiscussion[]
+  reactions: Map<string, ClauseReaction[]>
   draft: OrderedDraft
   href: string
   scope: { organisationId: string; projectId: string; contractId: string }
@@ -55,6 +58,8 @@ function Notes({ notes, draft, href, scope, writable, removed = false }: {
               event.kind === "resolve" ? "Resolved the discussion." : "Reopened the discussion."}</p>
           </li>)}
         </ol>}
+        <NoteReactions reactions={reactions.get(note.id) ?? []}
+          action={writable ? writeNoteReaction.bind(null, scope.organisationId, scope.projectId, scope.contractId, note.id) : undefined} />
         {writable && <DiscussionForm key={replyId} noteId={note.id} resolved={resolved} reply={action.bind(null, replyId, "reply")}
           changeState={action.bind(null, randomUUID(), resolved ? "reopen" : "resolve")} />}
       </li>
@@ -73,10 +78,11 @@ export default async function ContractNotesPage({ params, searchParams }: {
   const pool = identity.runtime.applicationPool
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
   const context = await Promise.all([readContract(pool, scope), readOrganisation(pool, scope),
-    listContractNotes(pool, scope), readProject(pool, scope, projectId)])
+    listContractNotes(pool, scope), readProject(pool, scope, projectId), listClauseReactions(pool, scope)])
     .catch(() => undefined)
   if (!context) return <IdentityUnavailable />
-  const [contract, organisation, notes, project] = context
+  const [contract, organisation, notes, project, reactions] = context
+  const byNote = Map.groupBy(reactions, reaction => reaction.noteId)
   if (!contract || !organisation || !project || organisation.role === "reader") notFound()
   const writable = !project.archivedAt
   const { draft, revision, title } = contract
@@ -100,11 +106,11 @@ export default async function ContractNotesPage({ params, searchParams }: {
     />}
     <section className="workspace-projects" aria-labelledby="clause-notes-title">
       <h2 id="clause-notes-title">Current clauses</h2>
-      {attached.length ? <Notes notes={attached} draft={draft} href={href} scope={scope} writable={writable} /> : <p className="projects-empty">No notes on current clauses.</p>}
+      {attached.length ? <Notes notes={attached} reactions={byNote} draft={draft} href={href} scope={scope} writable={writable} /> : <p className="projects-empty">No notes on current clauses.</p>}
     </section>
     {removed.length > 0 && <section className="workspace-projects" aria-labelledby="removed-notes-title">
       <h2 id="removed-notes-title">Removed clauses</h2>
-      <Notes notes={removed} draft={draft} href={href} scope={scope} writable={writable} removed />
+      <Notes notes={removed} reactions={byNote} draft={draft} href={href} scope={scope} writable={writable} removed />
     </section>}
   </IdentityShell>
 }

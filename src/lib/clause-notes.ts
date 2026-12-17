@@ -20,3 +20,10 @@ export function noteText(value: unknown) {
   const text = value.trim()
   return text && text.length <= noteLength && !text.includes("\0") ? text : null
 }
+
+export const noteReactions = { useful: "Useful", acknowledged: "Acknowledged" } as const
+export type NoteReaction = keyof typeof noteReactions
+
+export function validNoteReaction(value: unknown): value is NoteReaction {
+  return typeof value === "string" && Object.hasOwn(noteReactions, value)
+}

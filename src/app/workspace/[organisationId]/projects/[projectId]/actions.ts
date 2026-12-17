@@ -9,6 +9,7 @@ import { hasConfirmedFactor } from "@/server/auth"
 import { setContractPin } from "@/server/contract-pins"
 import { setContractFavourite } from "@/server/contract-favourites"
 import { setContractTag } from "@/server/contract-tags"
+import { setClauseReaction } from "@/server/clause-reactions"
 import { createClauseNote, recordClauseActivity, type ClauseActivityInput } from "@/server/contract-notes"
 import { changeContractGoverningLaw, changeContractLetterhead, contractTitle, contractTitleLimit, createContract, createContractFromProjectTemplate, saveContract } from "@/server/contracts"
 import { recordDraftingDecision } from "@/server/drafting-decisions"
@@ -17,7 +18,7 @@ import { projectName, projectNameLimit, renameProject, setProjectArchived } from
 import type { DraftSave } from "@/lib/draft-save"
 import { isClauseId } from "@/lib/contract"
 import { contractTagLabel, contractTagLimit } from "@/lib/contract-tags"
-import { noteText, validNoteReason } from "@/lib/clause-notes"
+import { noteText, validNoteReaction, validNoteReason } from "@/lib/clause-notes"
 import { contractRevisionNumber } from "@/lib/contract-links"
 import { isDraftingDecisionState } from "@/lib/drafting-questions"
 import { findStarterTemplate } from "@/lib/starter-templates"
@@ -354,4 +355,20 @@ export async function moveProjectContract(organisationId: string, projectId: str
   const projectHref = "/workspace/" + organisationId + "/projects/" + projectId
   revalidatePath(projectFoldersHref(projectHref))
   redirect(projectFoldersHref(projectHref, folderId ?? undefined))
+}
+
+export async function writeNoteReaction(organisationId: string, projectId: string, contractId: string,
+  noteId: string, _previous: string | null, form: FormData) {
+  if (![organisationId, projectId, contractId, noteId].every(validUuid)) return "This discussion is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const value = form.get("reaction")
+  const [kind, state, ...extra] = typeof value === "string" ? value.split(":") : []
+  if (!validNoteReaction(kind) || (state !== "true" && state !== "false") || extra.length) return "Choose an available reaction."
+  const result = await setClauseReaction(identity.runtime.applicationPool, {
+    organisationId, projectId, contractId, actorId: identity.actor.id,
+  }, { noteId, kind, active: state === "true" }).catch(() => undefined)
+  if (result !== "saved") return "Could not change your reaction. Refresh the discussion and try again."
+  revalidatePath(`/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/notes`)
+  return null
 }
