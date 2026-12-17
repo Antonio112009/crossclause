@@ -258,7 +258,7 @@ button:not([disabled]) { cursor: pointer; }
 .identity-form { margin-top: 21px; }
 .identity-form fieldset { display: grid; gap: 14px; min-width: 0; }
 .identity-input { display: grid; gap: 5px; font-size: 13px; font-weight: 650; }
-.identity-input input, .project-form-row input { min-height: 43px; min-width: 0; padding: 8px 10px; border: 1px solid #8192aa; border-radius: 6px; background: white; color: var(--foreground); font-size: 16px; }
+.identity-input input, .identity-input select, .project-form-row input { min-height: 43px; min-width: 0; padding: 8px 10px; border: 1px solid #8192aa; border-radius: 6px; background: white; color: var(--foreground); font-size: 16px; }
 .identity-form button { min-height: 43px; }
 .identity-card .identity-error, .identity-error { color: #a22637; font-size: 13px; margin: 0; }
 .identity-text-button { padding: 8px 0; margin-top: 8px; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
@@ -292,6 +292,9 @@ button:not([disabled]) { cursor: pointer; }
 .stored-project-link { display: inline-flex; gap: 5px; align-items: center; color: var(--primary); }
 .saved-at { color: var(--soft); }
 .recovery a { text-decoration: underline; text-underline-offset: 3px; }
+.invitation-action { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.invitation-result { display: grid; gap: 6px; margin-top: 16px; }
+.project-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .version-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: white; }
 .version-row time { color: var(--soft); font-size: 13px; }
 .version-row a, .revision-navigation a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }

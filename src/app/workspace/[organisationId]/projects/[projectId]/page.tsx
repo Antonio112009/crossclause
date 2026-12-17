@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, FileText } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { NameForm } from "@/components/name-form"
+import { buttonVariants } from "@/components/ui/button"
 import { workspaceIdentity } from "@/app/_identity"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
@@ -32,7 +33,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ organi
     <Link href={`/workspace/${organisationId}`} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {organisation.name}
     </Link>
-    <header className="workspace-intro"><h1>{project.name}</h1></header>
+    <header className="workspace-intro project-heading">
+      <h1>{project.name}</h1>
+      {organisation.role === "owner" &&
+        <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/people"}>Invite people</Link>}
+    </header>
     <section className="workspace-projects" aria-labelledby="project-contracts-title">
       <h2 id="project-contracts-title">Contracts</h2>
       {(organisation.role === "owner" || organisation.role === "editor") &&

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
-import { createHmac, randomBytes } from "node:crypto"
+import { createHmac, randomBytes, randomUUID } from "node:crypto"
 import { once } from "node:events"
 import test from "node:test"
 import { setTimeout as delay } from "node:timers/promises"
@@ -9,6 +9,9 @@ import { Pool } from "pg"
 import { getMigrations } from "better-auth/db/migration"
 import { authenticationRequest, organisationRequest } from "../../src/server/access-http.ts"
 import { createAuthRuntime } from "../../src/server/auth.ts"
+import { createContract } from "../../src/server/contracts.ts"
+import { acceptProjectInvitation, issueProjectInvitation, listProjectInvitations, registerProjectInvitee, revokeProjectInvitation } from "../../src/server/project-invitations.ts"
+import { createProject, listProjects } from "../../src/server/projects.ts"
 import { OwnerAlreadyProvisioned, provisionFirstOwner } from "../../src/server/provision-owner.ts"
 
 const origin = "http://127.0.0.1:3000"
@@ -128,6 +131,70 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
   const staleCookie = secondDevice.header()
   assert.equal((await post("sign-out", {}, origin, secondDevice)).status, 200)
   assert.equal((await getOrganisation(organisationId, staleCookie)).status, 401)
+
+  await t.test("ORG-002 project invitations preserve account identity and grant only the selected project", async () => {
+    const pool = runtime.applicationPool
+    const ownerScope = { organisationId, actorId: successes[0].value.actorId }
+    const projectId = randomUUID()
+    const secondProjectId = randomUUID()
+    await createProject(pool, ownerScope, projectId, "Project for invitees")
+    await createProject(pool, ownerScope, secondProjectId, "Separate project")
+    const scope = { ...ownerScope, projectId }
+    const invitee = { email: "private-reader@example.test", name: "Synthetic Reader", password }
+    const input = { id: randomUUID(), role: "reader", email: invitee.email }
+    const unrelated = "10000000-0000-4000-8000-000000000002"
+    const otherScope = { ...scope, actorId: unrelated }
+    assert.equal(await issueProjectInvitation(pool, settings.secret, otherScope, input), null)
+    assert.equal(await issueProjectInvitation(pool, settings.secret, scope, { ...input, role: "owner" }), null)
+
+    const invites = await Promise.all([
+      issueProjectInvitation(pool, settings.secret, scope, input),
+      issueProjectInvitation(pool, settings.secret, scope, input),
+    ])
+    assert(invites[0])
+    assert.deepEqual(invites[0], invites[1])
+    assert.equal((await listProjectInvitations(pool, scope)).length, 1)
+    assert.deepEqual(await listProjectInvitations(pool, otherScope), [])
+    assert.equal(await revokeProjectInvitation(pool, otherScope, input.id), false)
+    assert.equal(await acceptProjectInvitation(pool, invites[0].token, unrelated), null)
+    assert.equal(await registerProjectInvitee(pool, invites[0].token, { ...invitee, email: "different@example.test" }), null)
+
+    const expiredId = randomUUID()
+    const expired = await issueProjectInvitation(pool, settings.secret, scope, { ...input, id: expiredId })
+    await migration.query("UPDATE crossclause.project_invitation SET expires_at = now() - interval '1 minute' WHERE invitation_id = $1", [expiredId])
+    assert.equal(await registerProjectInvitee(pool, expired.token, invitee), null)
+    const revokedId = randomUUID()
+    const revoked = await issueProjectInvitation(pool, settings.secret, scope, { ...input, id: revokedId })
+    assert.equal(await revokeProjectInvitation(pool, scope, revokedId), true)
+    assert.equal(await registerProjectInvitee(pool, revoked.token, invitee), null)
+
+    const accepted = await Promise.all([
+      registerProjectInvitee(pool, invites[0].token, invitee),
+      registerProjectInvitee(pool, invites[0].token, invitee),
+    ])
+    assert.deepEqual(accepted.filter(Boolean), [{ organisationId, projectId }])
+    assert.deepEqual(await listProjectInvitations(pool, scope), [])
+
+    const readerBrowser = cookieJar()
+    assert.equal((await post("sign-in/email", { email: invitee.email, password }, origin, readerBrowser)).status, 200)
+    assert.equal((await getOrganisation(organisationId, readerBrowser.header())).status, 403)
+    const setup = await post("two-factor/enable", { password }, origin, readerBrowser)
+    assert.equal(setup.status, 200)
+    assert.equal((await post("two-factor/verify-totp", { code: totp((await setup.json()).totpURI) }, origin, readerBrowser)).status, 200)
+    const organisation = await getOrganisation(organisationId, readerBrowser.header())
+    assert.equal(organisation.status, 200)
+    assert.equal((await organisation.json()).role, "reader")
+    const { rows } = await runtime.authPool.query('SELECT id FROM "user" WHERE email = $1', [invitee.email])
+    const reader = { organisationId, actorId: rows[0].id }
+    assert.deepEqual((await listProjects(pool, reader)).map(project => project.id), [projectId])
+    assert.equal(await createContract(pool, { ...reader, projectId, contractId: randomUUID() }, "Reader write"), null)
+
+    const followUp = await issueProjectInvitation(pool, settings.secret, { ...scope, projectId: secondProjectId }, { ...input, id: randomUUID() })
+    assert.equal(await registerProjectInvitee(pool, followUp.token, { ...invitee, password: "A-different-test-password" }), null)
+    assert.deepEqual(await acceptProjectInvitation(pool, followUp.token, reader.actorId), { organisationId, projectId: secondProjectId })
+    assert.equal(await acceptProjectInvitation(pool, followUp.token, reader.actorId), null)
+    assert.deepEqual(new Set((await listProjects(pool, reader)).map(project => project.id)), new Set([projectId, secondProjectId]))
+  })
 
   if (process.env.CROSSCLAUSE_NEXT_TEST === "1") {
     await t.test("the production HTTP route can accept a password and set an MFA challenge cookie", async httpTest => {
