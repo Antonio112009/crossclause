@@ -513,6 +513,10 @@ button:not([disabled]) { cursor: pointer; }
 .folder-move-form summary { color: var(--primary); cursor: pointer; }
 .folder-move-form select { max-width: 100%; }
 .folder-move-form fieldset > p { overflow-wrap: anywhere; }
+.folder-move-actions, .folder-contract-title { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.folder-drag-handle { display: inline-flex; cursor: grab; padding: 5px 2px; color: var(--soft); }
+.folder-drag-handle:active { cursor: grabbing; }
+[data-folder-drop="true"] { outline: 2px solid var(--primary); outline-offset: 2px; }
 .revision-navigation { display: flex; gap: 16px; }
 .contract-share-dialog { width: min(440px, calc(100vw - 32px)); }
 .contract-share-body { display: grid; gap: 10px; padding: 18px; }

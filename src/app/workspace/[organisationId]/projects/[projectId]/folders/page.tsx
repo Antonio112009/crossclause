@@ -12,6 +12,7 @@ import { readOrganisation, validUuid } from "@/server/organisations"
 import { browseProjectFolders, listFolderContracts, listFolderDestinations } from "@/server/project-folders"
 import { projectNameLimit, readProject } from "@/server/projects"
 import { addProjectFolder, moveProjectContract, updateProjectFolderName } from "../actions"
+import { ContractDragHandle, FolderDragProvider, FolderDropLink } from "./folder-drag"
 import { MoveContractForm } from "./move-contract-form"
 
 export default async function ProjectFoldersPage({ params, searchParams }: {
@@ -49,16 +50,15 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
     ...paths.map(option => ({ id: option.id, path: ["Project root", ...option.path].join(" / ") })),
   ].filter(option => option.id !== (current?.id ?? "root"))
 
-  return <IdentityShell wide actions={<SignOutButton />}>
+  return <IdentityShell wide actions={<SignOutButton />}><FolderDragProvider>
     <Link href={projectHref} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {project.name}
     </Link>
     <header className="workspace-intro"><h1>{current?.name ?? "Project folders"}</h1></header>
     {current && <nav className="revision-navigation" aria-label="Folder path">
-      <Link href={projectFoldersHref(projectHref)}>Folders</Link>
-      {path.slice(0, -1).map(ancestor => <Link key={ancestor.id} href={projectFoldersHref(projectHref, ancestor.id)}>
-        {ancestor.name}
-      </Link>)}
+      <FolderDropLink folder="root" canMove={canEdit} href={projectFoldersHref(projectHref)}>Folders</FolderDropLink>
+      {path.slice(0, -1).map(ancestor => <FolderDropLink key={ancestor.id} folder={ancestor.id} canMove={canEdit}
+        href={projectFoldersHref(projectHref, ancestor.id)}>{ancestor.name}</FolderDropLink>)}
       <span aria-current="location">{current.name}</span>
     </nav>}
     <section className="workspace-projects" aria-labelledby="child-folders-title">
@@ -68,11 +68,11 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
         label="New folder name" nameLimit={projectNameLimit} createLabel="Create folder" />}
       {folders.length ? <ul className="organisation-list">
         {folders.map(child => <li key={child.id}>
-          <Link className="organisation-link" href={projectFoldersHref(projectHref, child.id)}>
+          <FolderDropLink folder={child.id} canMove={canEdit} className="organisation-link" href={projectFoldersHref(projectHref, child.id)}>
             <span className="file-icon" aria-hidden="true"><Folder size={20} /></span>
             <span className="organisation-title"><strong>{child.name}</strong></span>
             <ArrowRight size={18} aria-hidden="true" />
-          </Link>
+          </FolderDropLink>
         </li>)}
       </ul> : <p className="projects-empty">No folders here.</p>}
     </section>
@@ -80,8 +80,11 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
       <h2 id="folder-contracts-title">Contracts</h2>
       {contracts.length ? <ul className="organisation-list">
         {contracts.map(contract => <li key={contract.id} className="version-row">
-          <Link href={projectHref + "/contracts/" + contract.id}>{contract.title}</Link>
-          {canEdit && destinations.length > 0 && <MoveContractForm destinations={destinations}
+          <div className="folder-contract-title">
+            {canEdit && destinations.length > 0 && <ContractDragHandle contract={contract.id} />}
+            <Link href={projectHref + "/contracts/" + contract.id}>{contract.title}</Link>
+          </div>
+          {canEdit && destinations.length > 0 && <MoveContractForm contract={contract.id} destinations={destinations}
             action={moveProjectContract.bind(null, organisationId, projectId, contract.id, contract.folderVersion)} />}
         </li>)}
       </ul> : <p className="projects-empty">No contracts in this folder.</p>}
@@ -92,5 +95,5 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
         initialName={current.name} createLabel="Save name" pendingLabel="Saving…"
         action={updateProjectFolderName.bind(null, organisationId, projectId, current.id, current.version)} />
     </section>}
-  </IdentityShell>
+  </FolderDragProvider></IdentityShell>
 }
