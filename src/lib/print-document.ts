@@ -64,6 +64,10 @@ function printStyle(style: LetterheadStyle) {
   main { inline-size: min(100%, ${width}mm); min-block-size: ${height - 7}mm; margin-inline: auto; padding: ${margin}; background: white; }
   header { border-block-end: 1px solid #aeb8c5; padding-block-end: 14pt; margin-block-end: 15pt; break-inside: avoid; }
   header p { margin: 0; }
+  .client-cover { text-align: center; padding-block-start: 40mm; }
+  @media screen {
+    .client-cover { min-block-size: max(210px, min(${height - style.margin * 2}mm, 115vw)); }
+  }
   .letterhead-line { color: ${style.colour}; font-weight: bold; margin-block-end: 8pt; }
   h1, h2 { color: ${style.colour}; }
   h1 { font-size: 30pt; line-height: 1.16; margin: 6pt 0; }
@@ -84,6 +88,7 @@ function printStyle(style: LetterheadStyle) {
   @media print {
     html { background: white; }
     main { inline-size: auto; min-block-size: auto; margin: 0; padding: 0; }
+    .client-cover { break-after: page; border: 0; margin: 0; padding-block-end: 0; }
     .client-page-break { border: 0; margin: 0; break-after: page; }
     .client-page-break span { display: none; }
   }
@@ -104,7 +109,7 @@ export function renderPrintDocument(draft: ClientDraft, style: Readonly<Letterhe
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
 <style>${printStyle(style)}</style></head>
 <body><main data-print-document>
-<header>${style.heading ? `<p class="letterhead-line">${escapeHtml(style.heading)}</p>` : ""}<p>Draft</p><h1>${title}</h1>${parties ? `<p>${parties}</p>` : ""}</header>
+<header${style.cover ? ' class="client-cover"' : ""}>${style.heading ? `<p class="letterhead-line">${escapeHtml(style.heading)}</p>` : ""}<p>Draft</p><h1>${title}</h1>${parties ? `<p>${parties}</p>` : ""}</header>
 ${clauses}
 ${notes ? `<section class="footnotes" aria-labelledby="footnotes-title"><h2 id="footnotes-title">Footnotes</h2><ol>${notes}</ol></section>` : ""}
 </main></body></html>`

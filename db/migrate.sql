@@ -443,4 +443,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (47);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 48
+) AS apply_letterhead_cover_page \gset
+
+\if :apply_letterhead_cover_page
+  \ir migrations/0048_letterhead_cover_page.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (48);
+\endif
+
 COMMIT;

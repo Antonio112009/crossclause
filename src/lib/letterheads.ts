@@ -18,6 +18,7 @@ export type LetterheadStyle = {
   typeface: keyof typeof letterheadTypefaces
   colour: string
   heading: string
+  cover?: boolean
 }
 
 export const plainLetterhead: Readonly<LetterheadStyle> = {
@@ -51,13 +52,13 @@ function darkInk(colour: string) {
   return 1.05 / (0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05) >= 4.5
 }
 
-export function parseLetterhead(input: Record<keyof LetterheadDetails, unknown>): LetterheadDetails | null {
+export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover">, unknown> & { cover?: unknown }): LetterheadDetails | null {
   const name = singleLine(input.name, letterheadNameLimit)
   const heading = singleLine(input.heading, letterheadHeadingLimit)
-  const { paper, typeface, colour } = input
+  const { paper, typeface, colour, cover } = input
   const margin = typeof input.margin === "string" && /^\d{2}$/.test(input.margin) ? Number(input.margin) : input.margin
   if (!name || heading === null || (paper !== "a4" && paper !== "letter") || (typeface !== "serif" && typeface !== "sans") ||
     typeof margin !== "number" || !Number.isInteger(margin) || margin < 15 || margin > 35 ||
-    typeof colour !== "string" || !darkInk(colour)) return null
-  return { name, paper, margin, typeface, colour: colour.toLowerCase(), heading }
+    typeof colour !== "string" || !darkInk(colour) || (cover !== undefined && typeof cover !== "boolean")) return null
+  return { name, paper, margin, typeface, colour: colour.toLowerCase(), heading, ...(cover && { cover }) }
 }

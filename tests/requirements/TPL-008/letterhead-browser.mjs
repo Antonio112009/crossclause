@@ -17,6 +17,7 @@ const browser = await chromium.launch()
 const button = (page, name) => page.getByRole("button", { name, exact: true })
 const heading = page => page.getByLabel("First-page heading line", { exact: true })
 const sample = page => page.frameLocator('iframe[title="Sample contract layout"]')
+const cover = page => page.getByLabel("Add a title page", { exact: true })
 
 try {
   const workspaceSession = await browser.newContext({ viewport: { width: 1440, height: 900 } })
@@ -60,13 +61,18 @@ try {
   await heading(stale).fill("An unsaved alternative")
 
   const revised = "Example Studio Ltd"
+  await cover(owner).check()
+  await sample(owner).locator(".client-cover").getByRole("heading", { name: "Sample services agreement" }).waitFor()
   await heading(owner).fill(revised)
   await button(owner, "Reset").click()
   assert.equal(await heading(owner).inputValue(), originalHeading)
+  assert.equal(await cover(owner).isChecked(), false)
   assert(await button(owner, "Save new version").isDisabled())
   await heading(owner).fill(revised)
+  await cover(owner).check()
   await button(owner, "Save new version").click()
   await owner.getByText(name + " · Version 2", { exact: true }).waitFor()
+  assert.equal(await cover(owner).isChecked(), true)
   await sample(owner).getByText(revised, { exact: true }).waitFor()
 
   await button(stale, "Save new version").click()
@@ -79,6 +85,7 @@ try {
   await owner.getByRole("link", { name: "Version 1", exact: true }).click()
   await sample(owner).getByText(originalHeading, { exact: true }).waitFor()
   assert(await heading(owner).isDisabled())
+  assert.equal(await cover(owner).isChecked(), false)
   assert.equal(await button(owner, "Save new version").count(), 0)
   await owner.getByRole("link", { name: "Current version", exact: true }).click()
   await sample(owner).getByText(revised, { exact: true }).waitFor()

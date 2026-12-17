@@ -36,17 +36,17 @@ type SaveLetterhead = (_previous: string | null, form: FormData) => Promise<stri
 export function LetterheadDesigner({ initial, action, editing }: {
   initial: LetterheadDetails; action?: SaveLetterhead; editing: boolean
 }) {
-  const [values, setValues] = useState(initial)
+  const [values, setValues] = useState({ ...initial, cover: Boolean(initial.cover) })
   const [marginText, setMarginText] = useState(String(initial.margin))
   const [message, submit, pending] = useActionState(action ?? (async () => null), null)
   const style = parseLetterhead({ ...values, name: "Sample", margin: marginText })
   const changed = marginText !== String(initial.margin) ||
-    Object.entries(values).some(([key, value]) => initial[key as keyof LetterheadDetails] !== value)
+    Object.entries(values).some(([key, value]) => (key === "cover" ? Boolean(initial.cover) : initial[key as keyof LetterheadDetails]) !== value)
   const field = <K extends keyof LetterheadDetails>(key: K, value: LetterheadDetails[K]) =>
     setValues(current => ({ ...current, [key]: value }))
 
   function reset() {
-    setValues(initial)
+    setValues({ ...initial, cover: Boolean(initial.cover) })
     setMarginText(String(initial.margin))
   }
 
@@ -88,6 +88,10 @@ export function LetterheadDesigner({ initial, action, editing }: {
           <input id="letterhead-heading" name="heading" maxLength={letterheadHeadingLimit}
             value={values.heading} onChange={event => field("heading", event.target.value)} />
         </div>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" name="cover" checked={values.cover} onChange={event => field("cover", event.target.checked)} />
+          Add a title page
+        </label>
         {action && <div className="drafting-decision-actions">
           <Button type="submit" disabled={!style || !values.name.trim() || (editing && !changed)}>
             {pending ? "Saving…" : editing ? "Save new version" : "Create letterhead"}
