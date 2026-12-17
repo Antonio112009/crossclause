@@ -84,7 +84,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 
 | Milestone | Confirmed | Partial evidence | Other open |
 | --- | ---: | ---: | ---: |
-| M0 | 8 / 60 | 13 | 39 |
+| M0 | 8 / 60 | 14 | 38 |
 | M1 | 0 / 71 | 0 | 71 |
 | M2 | 0 / 4 | 0 | 4 |
 
@@ -112,7 +112,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [ORG-009](docs/requirements/workspace.md#org-009) Reuse client records · `draft` · `partial`
 - [ ] [ORG-011](docs/requirements/workspace.md#org-011) Organise documents in nested project folders · `draft` · `partial`
 - [ ] [ORG-012](docs/requirements/workspace.md#org-012) Browse, favourite and pin documents · `draft` · `untested`
-- [ ] [UX-001](docs/requirements/interface.md#ux-001) Choose interface language and appearance · `draft` · `untested`
+- [ ] [UX-001](docs/requirements/interface.md#ux-001) Choose interface language and appearance · `draft` · `partial`
 - [ ] [UX-003](docs/requirements/interface.md#ux-003) Use tabs and compare documents · `draft` · `untested`
 - [ ] [UX-004](docs/requirements/interface.md#ux-004) Use shortcuts and the command palette · `draft` · `untested`
 - [ ] [UX-005](docs/requirements/interface.md#ux-005) Start on a personal Home page · `draft` · `untested`

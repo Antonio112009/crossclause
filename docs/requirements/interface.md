@@ -9,6 +9,8 @@ See [OPS-006](operations.md#ops-006) for devices and accessibility and [DOC-012]
 
 Default to British English and support Russian. Store user language separately from contract language and governing law. Offer light and dark themes. Print preview uses actual document colours, including background, logo and styling.
 
+The contract editor opens in light appearance. Users can switch its surrounding interface to dark and keep that preference for their account in the current browser. Apply the interface palette without changing the document or its selection. The paper and the print view render their document colours.
+
 **Acceptance.** Switching to Russian and dark mode preserves the English original, jurisdiction, print colours, DOCX, PDF and reading position.
 
 <a id="ux-002"></a>

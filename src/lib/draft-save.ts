@@ -20,6 +20,7 @@ type DraftSaveResult =
   | { status: "unavailable" | "retry" }
 
 export type StoredDraft = {
+  appearanceKey?: string
   title: string
   organisation: string
   project: string
