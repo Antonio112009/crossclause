@@ -164,7 +164,9 @@ try {
     persistedDrafts: persisted.filter(Boolean).length,
   }
   console.log(JSON.stringify(report, null, 2))
-  if ([report.search, report.save, report.queue].some(metric => !metric.samples || metric.errors) || report.warmupErrors ||
+  const operations = [report.search, report.save, report.queue]
+  const missedTarget = report.scope === "browser HTTPS workload" && operations.some(metric => metric.p95Ms > metric.targetMs)
+  if (operations.some(metric => !metric.samples || metric.errors) || report.warmupErrors || missedTarget ||
     report.persistedDrafts !== editors || completed !== expected || pending) process.exitCode = 1
 } finally {
   await browser.close()
