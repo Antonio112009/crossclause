@@ -132,6 +132,7 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
   assert.equal((await post("sign-out", {}, origin, secondDevice)).status, 200)
   assert.equal((await getOrganisation(organisationId, staleCookie)).status, 401)
 
+  let projectReaderCookie
   await t.test("ORG-002 project invitations preserve account identity and grant only the selected project", async () => {
     const pool = runtime.applicationPool
     const ownerScope = { organisationId, actorId: successes[0].value.actorId }
@@ -184,6 +185,7 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
     const organisation = await getOrganisation(organisationId, readerBrowser.header())
     assert.equal(organisation.status, 200)
     assert.equal((await organisation.json()).role, "reader")
+    projectReaderCookie = readerBrowser.header()
     const { rows } = await runtime.authPool.query('SELECT id FROM "user" WHERE email = $1', [invitee.email])
     const reader = { organisationId, actorId: rows[0].id }
     assert.deepEqual((await listProjects(pool, reader)).map(project => project.id), [projectId])
@@ -232,6 +234,31 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
       assert.equal(accepted.status, 200)
       assert.deepEqual(await accepted.json(), { twoFactorRedirect: true })
       assert(accepted.headers.getSetCookie().some(cookie => /;\s*httponly(?:;|$)/i.test(cookie)))
+
+      const ownerScope = { organisationId, actorId: successes[0].value.actorId }
+      const projectId = randomUUID()
+      const contractId = randomUUID()
+      const title = "Synthetic private revision"
+      await createProject(runtime.applicationPool, ownerScope, projectId, "Project outside the reader grant")
+      await createContract(runtime.applicationPool, { ...ownerScope, projectId, contractId }, title)
+      const shared = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}?revision=1`
+      const anonymous = await fetch(origin + shared, { redirect: "manual" })
+      assert.equal(anonymous.status, 307)
+      const next = new URL(anonymous.headers.get("location"), origin)
+      assert.equal(next.pathname, "/sign-in")
+      assert.equal(next.searchParams.get("next"), shared)
+
+      await httpTest.test("COL-001 opening a shared revision never grants access to an unassigned reader", async () => {
+        assert(projectReaderCookie)
+        const denied = await fetch(origin + shared, { headers: { cookie: projectReaderCookie } })
+        assert.equal(denied.status, 404)
+        assert(!(await denied.text()).includes(title))
+        const ownerRevision = await fetch(origin + shared, { headers: { cookie: browser.header() } })
+        assert.equal(ownerRevision.status, 200)
+        const html = await ownerRevision.text()
+        assert(html.includes(title))
+        assert(html.includes("Revision 1 · Read only"))
+      })
     })
   }
 })

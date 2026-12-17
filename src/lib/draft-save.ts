@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { OrderedDraft } from "./contract"
+import type { ClauseId, OrderedDraft } from "./contract"
 
 export type DraftSave = { requestId: string; base: number; draft: OrderedDraft }
 type DraftSaveResult =
@@ -11,10 +11,14 @@ export type StoredDraft = {
   title: string
   organisation: string
   project: string
+  origin: string
+  contractHref: string
   projectHref: string
   versionsHref: string
   revision: number
   savedAt: string
+  fixed: boolean
+  linkedClause?: ClauseId
   canEdit: boolean
-  save: (input: DraftSave) => Promise<DraftSaveResult>
+  save?: (input: DraftSave) => Promise<DraftSaveResult>
 }

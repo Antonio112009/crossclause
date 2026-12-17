@@ -9,6 +9,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
+import { ContractShare } from "@/components/contract-share"
 import { useDraftSave } from "@/components/use-draft-save"
 import type { StoredDraft } from "@/lib/draft-save"
 import {
@@ -25,6 +26,13 @@ function referenceButton(event: SyntheticEvent) {
   return event.target instanceof Element
     ? event.target.closest<HTMLButtonElement>("button[data-reference]")
     : null
+}
+
+function scrollToClause(editor: Editor, scroller: HTMLDivElement | null, id: ClauseId) {
+  const section = editor.view.dom.querySelector('[data-clause="' + id + '"]')
+  if (scroller && section) {
+    scroller.scrollTop += section.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 18
+  }
 }
 
 function Toolbar({ editor }: { editor: Editor | null }) {
@@ -75,7 +83,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     ? { title: stored.title, supplier: "", client: "", draftFilename: "contract-draft.docx" }
     : sampleAgreement
   const [saveState, setSaveState] = useState<SaveState>(recovered ? "recover" : "ready")
-  const [active, setActive] = useState<ClauseId>(initial.order[0])
+  const [active, setActive] = useState<ClauseId>(stored?.linkedClause ?? initial.order[0])
   const [trail, setTrail] = useState<Target[]>([])
   const [exportState, setExportState] = useState<ExportState>("idle")
   const [hint, setHint] = useState<Hint | null>(null)
@@ -121,6 +129,18 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     window.addEventListener("beforeunload", warn)
     return () => window.removeEventListener("beforeunload", warn)
   }, [unsaved])
+
+  useEffect(() => {
+    const target = stored?.linkedClause
+    if (!editor || !target) return
+    const position = clauseStart(editor.state.doc, target)
+    if (position === undefined) return
+    const frame = requestAnimationFrame(() => {
+      editor.commands.setTextSelection(position)
+      scrollToClause(editor, canvas.current, target)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [editor, stored?.linkedClause])
 
   useEffect(() => {
     if (trail.length) {
@@ -261,16 +281,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     editor.commands.setTextSelection(position)
     editor.view.focus()
     setActive(id)
-    scrollToClause(id)
-  }
-
-  function scrollToClause(id: ClauseId) {
-    if (!editor) return
-    const scroller = canvas.current
-    const section = editor.view.dom.querySelector('[data-clause="' + id + '"]')
-    if (scroller && section) {
-      scroller.scrollTop += section.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 18
-    }
+    scrollToClause(editor, canvas.current, id)
   }
 
   function reorder(direction: -1 | 1) {
@@ -282,7 +293,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     setOutlineVisible(false)
     setMobileInspector(false)
     editor.view.focus()
-    scrollToClause(active)
+    scrollToClause(editor, canvas.current, active)
   }
 
   function insertClause(event: FormEvent<HTMLFormElement>) {
@@ -319,7 +330,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const hintedBody = hint ? draft.clauses[targetClause(hint.target)] : undefined
   const localLabel = { ready: "Local draft", saved: "Saved locally", failed: "Could not save", recover: "Sample loaded" }[saveState]
   const remoteLabel = {
-    saved: editable ? "Saved" : "Read only",
+    saved: stored?.fixed ? `Revision ${stored.revision} · Read only` : editable ? "Saved" : "Read only",
     pending: "Unsaved edits",
     saving: "Saving…",
     retry: "Could not save",
@@ -346,6 +357,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         ? <>
           <a href={stored.versionsHref} className="stored-project-link">Versions</a>
           <a href={stored.projectHref} className="stored-project-link"><ArrowLeft size={15} aria-hidden="true" /> Project</a>
+          <ContractShare origin={stored.origin} href={stored.contractHref} revision={remote.confirmed.revision} fixed={stored.fixed}
+            clause={remote.confirmed.draft.order.includes(active) ? active : undefined} />
         </>
         : <><span className="sample-label">Sample workspace</span><span className="avatar" aria-label="Local workspace">CC</span></>}</div>
     </header>
@@ -359,8 +372,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         <span className="save-status" role="status" data-error={saveError}>
           {saveError ? <CircleAlert /> : !unsaved && (editable || !stored) ? <Check /> : null}
           {stored ? remoteLabel : localLabel}
-          {stored && editable && remote.status === "saved" && remote.savedAt &&
-            <time dateTime={remote.savedAt} className="saved-at">{remote.savedAt.slice(11, 16)} UTC</time>}
+          {stored && editable && remote.status === "saved" && remote.confirmed.savedAt &&
+            <time dateTime={remote.confirmed.savedAt} className="saved-at">{remote.confirmed.savedAt.slice(11, 16)} UTC</time>}
         </span>
         {stored && remote.status === "retry" && <Button variant="outline" onClick={remote.save}>Retry</Button>}
         {!stored && saveState === "failed" && <Button variant="outline" onClick={() => save(latest.current)}>Retry</Button>}

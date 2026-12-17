@@ -6,6 +6,7 @@ import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { compareSnapshots } from "@/lib/snapshots"
+import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { listContractRevisions, readContract } from "@/server/contracts"
 import { validUuid } from "@/server/organisations"
 
@@ -13,8 +14,9 @@ const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyl
 
 function revisionNumber(value: string | string[] | undefined) {
   if (value === undefined) return undefined
-  if (typeof value !== "string" || !/^[1-9]\d{0,9}$/.test(value) || Number(value) > 2147483647) notFound()
-  return Number(value)
+  const revision = contractRevisionNumber(value)
+  if (revision === null) notFound()
+  return revision
 }
 
 export default async function VersionsPage({ params, searchParams }: {
@@ -58,10 +60,14 @@ export default async function VersionsPage({ params, searchParams }: {
               {revision.authorId === identity.actor.id && " · You"}
             </span>
           </div>
-          {revision.revision !== head.revision &&
-            <Link href={`${versionsHref}?compare=${revision.revision}${before ? "&before=" + before : ""}`}
-              aria-current={compare === revision.revision ? "location" : undefined}
-              aria-label={`Compare revision ${revision.revision}`}>Compare</Link>}
+          <div className="version-actions">
+            <Link href={contractLink(contractHref, { revision: revision.revision })}
+              aria-label={`Open revision ${revision.revision}`}>Open</Link>
+            {revision.revision !== head.revision &&
+              <Link href={`${versionsHref}?compare=${revision.revision}${before ? "&before=" + before : ""}`}
+                aria-current={compare === revision.revision ? "location" : undefined}
+                aria-label={`Compare revision ${revision.revision}`}>Compare</Link>}
+          </div>
         </li>)}
       </ul> : <p className="projects-empty">No older revisions.</p>}
       {(before || olderThan) && <nav className="revision-navigation" aria-label="Revision pages">
