@@ -25,7 +25,7 @@ export default async function IntegrityPage({ params, searchParams }: {
   const report = await readSnapshotIntegrity(identity.runtime.applicationPool, scope, snapshotId).catch(() => undefined)
   if (report === undefined) return <IdentityUnavailable />
   if (!report) notFound()
-  const { contractHref, snapshot, title, governingLaw, coveredClauses, findings } = report
+  const { contractHref, snapshot, title, governingLaw, coveredClauses, findings, starter } = report
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={`${contractHref}/versions#snapshot-${snapshot.id}`} className="workspace-back">
@@ -41,11 +41,13 @@ export default async function IntegrityPage({ params, searchParams }: {
     <section className="workspace-projects" aria-labelledby="integrity-coverage-title">
       <h2 id="integrity-coverage-title">Coverage</h2>
       <p>{coveredClauses} {coveredClauses === 1 ? "clause" : "clauses"} checked for empty bodies and unresolved internal references.</p>
+      {starter ? <p>Starter structure · {starter.title} · Version {starter.version}</p> :
+        <p>Starter structure is unavailable for this snapshot.</p>}
       <p className="projects-empty">{integrityCoverageGaps}</p>
     </section>
     <section className="workspace-projects" aria-labelledby="integrity-findings-title">
       <h2 id="integrity-findings-title">Findings</h2>
-      {findings.length ? <ul className="organisation-list">
+      {findings.length || starter?.missing.length ? <ul className="organisation-list">
         {findings.map(finding => <li key={`${finding.clause}:${finding.kind}`} className="version-row">
           <div className="organisation-title">
             <strong>{integrityFindingLabel(finding)}</strong>
@@ -53,6 +55,14 @@ export default async function IntegrityPage({ params, searchParams }: {
           </div>
           <Link href={contractLink(contractHref, { revision: snapshot.revision, clause: finding.clause })}
             aria-label={`Open ${finding.heading} in revision ${snapshot.revision}`}>Open clause</Link>
+        </li>)}
+        {starter?.missing.map(heading => <li key={heading} className="version-row">
+          <div className="organisation-title">
+            <strong>Missing starter section</strong>
+            <span>{heading}</span>
+          </div>
+          <Link href={contractLink(contractHref, { revision: snapshot.revision })}
+            aria-label={`Open revision ${snapshot.revision} for missing section ${heading}`}>Open revision</Link>
         </li>)}
       </ul> : <p className="projects-empty">All checked clauses contain content and all internal references resolve.</p>}
     </section>

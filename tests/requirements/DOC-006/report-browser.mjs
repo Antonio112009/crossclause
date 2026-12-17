@@ -82,7 +82,7 @@ try {
   assert(report.includes("Scope \\<review\\>"))
   assert(report.includes("Snapshot ID: " + snapshot.id))
   assert(report.includes("Governing law: Scotland"))
-  assert(report.includes("Integrity rules version: 1"))
+  assert(report.includes("Integrity rules version: 2"))
   assert(report.includes("1 unresolved internal reference · [1. Fees \\[draft\\]\\(fixture\\)]("))
   assert(report.includes(url + "?revision=2&clause=" + clause))
   assert(report.includes("## Decisions") && report.includes("## Coverage gaps"))
