@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
+import { chromium } from "playwright"
+import { readDraft } from "../../../src/lib/contract.ts"
+import { saveContract } from "../../../src/server/contracts.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const browser = await chromium.launch()
+
+try {
+  const page = await browser.newPage()
+  const reader = await browser.newPage()
+  for (const browserPage of [page, reader]) browserPage.setDefaultTimeout(7500)
+  const button = (root, name) => root.getByRole("button", { name, exact: true })
+  const feed = root => root.getByRole("region", { name: "Recent document activity" })
+  const activity = (root, title) => feed(root).getByRole("link", { name: new RegExp(title) })
+  await enrolFirstSession(page, { origin, email: "owner@example.test", password })
+  await page.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await page.waitForURL(/\/workspace\/[a-f0-9-]+$/)
+  const organisation = page.url()
+  await feed(page).getByText("No saved document activity.", { exact: true }).waitFor()
+
+  async function createContract(projectName, title) {
+    await page.goto(organisation)
+    await page.getByLabel("Project name").fill(projectName)
+    await button(page, "Create project").click()
+    await page.getByRole("heading", { name: projectName, level: 1 }).waitFor()
+    const project = page.url()
+    await page.getByLabel("Contract title", { exact: true }).fill(title)
+    await button(page, "Create blank draft").click()
+    await page.waitForURL(/\/contracts\/[a-f0-9-]+$/)
+    return { project, contract: page.url() }
+  }
+
+  const allowedTitle = "Visible agreement fixture"
+  const restrictedTitle = "Private agreement fixture"
+  const allowed = await createContract("Visible activity project", allowedTitle)
+  const restricted = await createContract("Private activity project", restrictedTitle)
+  const [, , organisationId, , projectId, , contractId] = new URL(allowed.contract).pathname.split("/")
+  const scope = { organisationId, projectId, contractId, actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID }
+  const draft = readDraft(null)
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).status, "saved")
+
+  await page.goto(organisation)
+  await activity(page, allowedTitle).waitFor()
+  await activity(page, restrictedTitle).waitFor()
+  assert.equal(await feed(page).getByRole("link").count(), 2)
+  assert.match(await feed(page).getByRole("link").first().innerText(), new RegExp(allowedTitle))
+  const link = activity(page, allowedTitle)
+  assert.match(await link.innerText(), /Browser Owner\s+Saved edits/)
+  assert.match(await link.locator("time").getAttribute("datetime"), /^\d{4}-\d{2}-\d{2}T/)
+  assert.equal(new URL(await link.getAttribute("href"), origin).href, allowed.contract + "?revision=2")
+  assert.equal(new URL(await activity(page, restrictedTitle).getAttribute("href"), origin).href, restricted.contract + "?revision=1")
+  await page.goto(origin + "/workspace")
+  assert.equal(await feed(page).count(), 0)
+  assert.equal(await page.getByText(allowedTitle, { exact: true }).count(), 0)
+
+  await page.goto(allowed.project + "/people")
+  const invitee = { email: "reader@example.test", name: "Activity Reader", role: "reader", password }
+  await registerColleague(page, reader, invitee)
+  await enrolFirstSession(reader, { origin, ...invitee })
+  await reader.goto(organisation)
+  const readerLink = activity(reader, allowedTitle)
+  await readerLink.waitFor()
+  assert.equal(await activity(reader, restrictedTitle).count(), 0)
+  const edited = structuredClone(draft)
+  edited.clauses.payment.content[0].content[0].text = "Saved after the activity page was opened."
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft: edited })).status, "saved")
+  await readerLink.click()
+  await reader.waitForURL(allowed.contract + "?revision=2")
+  await reader.getByText("Revision 2 · Read only", { exact: true }).waitFor()
+  assert.equal(await reader.getByText("Saved after the activity page was opened.", { exact: false }).count(), 0)
+
+  await page.reload()
+  await button(page, "Remove access for " + invitee.name).click()
+  await button(page, "Remove access for " + invitee.name).waitFor({ state: "hidden" })
+  const denied = await reader.request.get(organisation)
+  assert([200, 404].includes(denied.status()))
+  assert(!(await denied.text()).includes(allowedTitle))
+} finally {
+  await Promise.all([browser.close(), pool.end()])
+}

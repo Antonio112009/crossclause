@@ -84,7 +84,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 
 | Milestone | Confirmed | Partial evidence | Other open |
 | --- | ---: | ---: | ---: |
-| M0 | 9 / 60 | 17 | 34 |
+| M0 | 9 / 60 | 18 | 33 |
 | M1 | 0 / 71 | 0 | 71 |
 | M2 | 0 / 4 | 0 | 4 |
 
@@ -115,7 +115,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [UX-001](docs/requirements/interface.md#ux-001) Choose interface language and appearance · `draft` · `partial`
 - [ ] [UX-003](docs/requirements/interface.md#ux-003) Use tabs and compare documents · `draft` · `untested`
 - [ ] [UX-004](docs/requirements/interface.md#ux-004) Use shortcuts and the command palette · `draft` · `untested`
-- [ ] [UX-005](docs/requirements/interface.md#ux-005) Start on a personal Home page · `draft` · `untested`
+- [ ] [UX-005](docs/requirements/interface.md#ux-005) Start on a personal Home page · `draft` · `partial`
 - [ ] [UX-010](docs/requirements/interface.md#ux-010) Keep the contract visually prominent · `draft` · `untested`
 
 </details>

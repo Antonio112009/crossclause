@@ -41,6 +41,8 @@ The contract toolbar opens the same palette as the keyboard shortcut. In a docum
 
 After sign-in show a card for each accessible organisation with a direct route to its workspace. Lead with documents awaiting my review and open questions. Show recent activity with document title, actor, change summary and time. A review count represents distinct documents awaiting the signed-in user, even across several findings. Label the scope of open questions. Selecting a count opens the corresponding filtered list.
 
+Inside the organisation workspace, show up to six recent document saves from the viewer’s accessible projects, with one entry per contract. Show the recorded author, save time and whether the revision was created, edited, restored or reversed. Each entry opens the exact saved revision. Distinguish an empty feed from an unavailable feed and omit isolated activity from Home.
+
 **Acceptance.** Two pending findings on one assigned document count once. Selecting an activity opens the relevant revision. Show a clear empty state for a new organisation. For [isolated organisations](workspace.md#org-006), show only the workspace entry outside it and reveal activity and counts inside. Recheck access on opening and restoring Home. A failed load never looks like zero work.
 
 <a id="ux-006"></a>

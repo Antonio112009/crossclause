@@ -11,8 +11,10 @@ import { workspaceIdentity } from "@/app/_identity"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { listProjects, projectNameLimit } from "@/server/projects"
 import { readOrganisationIsolation } from "@/server/organisation-isolation"
+import { recentOrganisationActivity } from "@/server/organisation-activity"
 import { addProject, saveOrganisationIsolation } from "./actions"
 import { IsolationForm } from "./isolation-form"
+import { RecentActivity } from "./recent-activity"
 
 export default async function OrganisationPage({ params }: { params: Promise<{ organisationId: string }> }) {
   const identity = await workspaceIdentity()
@@ -28,9 +30,10 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
   const content = await Promise.all([
     listProjects(pool, scope),
     organisation.role === "owner" ? readOrganisationIsolation(pool, scope) : null,
+    recentOrganisationActivity(pool, scope).catch(() => null),
   ]).catch(() => null)
   if (!content) return <IdentityUnavailable />
-  const [projects, isolation] = content
+  const [projects, isolation, activity] = content
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href="/workspace" className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Organisations</Link>
@@ -62,5 +65,6 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
         </li>)}
       </ul> : <p className="projects-empty">No projects available.</p>}
     </section>
+    <RecentActivity organisationId={organisationId} activity={activity} />
   </IdentityShell>
 }
