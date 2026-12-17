@@ -466,6 +466,8 @@ button:not([disabled]) { cursor: pointer; }
 .organisation-title .role-label { color: var(--soft); font-size: 12px; }
 .organisation-empty h2 { font-weight: 680; }
 .workspace-back { color: var(--primary); display: inline-flex; gap: 6px; align-items: center; margin-bottom: 13px; }
+.isolation-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 0 16px; }
+.isolation-form [role="alert"] { flex-basis: 100%; }
 .organisation-facts { background: white; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-wrap: wrap; gap: 18px 38px; padding: 16px; }
 .organisation-facts dt { color: var(--soft); font-size: 12px; }
 .organisation-facts dd { font-weight: 650; }

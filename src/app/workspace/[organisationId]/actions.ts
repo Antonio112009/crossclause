@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { workspaceIdentity } from "@/app/_identity"
+import { changeOrganisationIsolation } from "@/server/organisation-isolation"
 import { createOrganisationClient, linkProjectClient } from "@/server/clients"
 import { organisationName, organisationNameLimit, validUuid } from "@/server/organisations"
 import { createProject, projectName, projectNameLimit } from "@/server/projects"
@@ -12,6 +13,22 @@ import { createProject, projectName, projectNameLimit } from "@/server/projects"
 async function writeIdentity() {
   const identity = await workspaceIdentity()
   return identity && (await headers()).get("origin") === identity.runtime.origin ? identity : null
+}
+
+export async function saveOrganisationIsolation(organisationId: string, version: number, _previous: string | null, form: FormData) {
+  if (!validUuid(organisationId)) return "This organisation is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const setting = form.get("isolated")
+  if (setting !== null && setting !== "on") return "Choose an isolation setting."
+  const saved = await changeOrganisationIsolation(identity.runtime.applicationPool, {
+    organisationId, actorId: identity.actor.id,
+  }, version, setting === "on").catch(() => undefined)
+  if (saved === "unavailable") return "This setting is only available to organisation owners."
+  if (saved === "conflict") return "Isolation changed. Reload the page before changing it again."
+  if (saved !== "saved") return "Could not save the isolation setting. Try again."
+  revalidatePath(`/workspace/${organisationId}`)
+  return null
 }
 
 export async function addProject(organisationId: string, requestId: string, _previous: string | null, form: FormData) {

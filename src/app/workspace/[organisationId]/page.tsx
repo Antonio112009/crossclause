@@ -10,7 +10,9 @@ import { buttonVariants } from "@/components/ui/button"
 import { workspaceIdentity } from "@/app/_identity"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { listProjects, projectNameLimit } from "@/server/projects"
-import { addProject } from "./actions"
+import { readOrganisationIsolation } from "@/server/organisation-isolation"
+import { addProject, saveOrganisationIsolation } from "./actions"
+import { IsolationForm } from "./isolation-form"
 
 export default async function OrganisationPage({ params }: { params: Promise<{ organisationId: string }> }) {
   const identity = await workspaceIdentity()
@@ -23,8 +25,12 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
   const organisation = await readOrganisation(pool, scope).catch(() => undefined)
   if (organisation === undefined) return <IdentityUnavailable />
   if (!organisation) notFound()
-  const projects = await listProjects(pool, scope).catch(() => null)
-  if (!projects) return <IdentityUnavailable />
+  const content = await Promise.all([
+    listProjects(pool, scope),
+    organisation.role === "owner" ? readOrganisationIsolation(pool, scope) : null,
+  ]).catch(() => null)
+  if (!content) return <IdentityUnavailable />
+  const [projects, isolation] = content
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href="/workspace" className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Organisations</Link>
@@ -38,8 +44,10 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
     </header>
     <dl className="organisation-facts">
       <div><dt>Your role</dt><dd className="role-label">{organisation.role}</dd></div>
-      <div><dt>Isolation</dt><dd>{organisation.isolated ? "On" : "Off"}</dd></div>
+      <div><dt>Isolation</dt><dd>{(isolation?.isolated ?? organisation.isolated) ? "On" : "Off"}</dd></div>
     </dl>
+    {isolation && <IsolationForm key={isolation.version} isolated={isolation.isolated}
+      action={saveOrganisationIsolation.bind(null, organisationId, isolation.version)} />}
     <section className="workspace-projects" aria-labelledby="projects-title">
       <h2 id="projects-title">Projects</h2>
       {organisation.role === "owner" && <NameForm action={addProject.bind(null, organisationId, randomUUID())}
