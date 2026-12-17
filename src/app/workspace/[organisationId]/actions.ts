@@ -12,18 +12,19 @@ import { changeOrganisationIsolation } from "@/server/organisation-isolation"
 import { createOrganisationClient, linkProjectClient } from "@/server/clients"
 import { organisationName, organisationNameLimit, validUuid } from "@/server/organisations"
 import { createProject, projectName, projectNameLimit } from "@/server/projects"
-import { markReplyNotificationsRead, setReplyNotificationRead, validDiscussionNotificationType, type DiscussionNotificationType, type ReplyNotificationKey } from "@/server/reply-notifications"
+import { markWorkspaceNotificationsRead, setWorkspaceNotificationRead, validWorkspaceNotificationType,
+  type WorkspaceNotificationKey, type WorkspaceNotificationType } from "@/server/workspace-notifications"
 
 async function writeIdentity() {
   const identity = await workspaceIdentity()
   return identity && (await headers()).get("origin") === identity.runtime.origin ? identity : null
 }
 
-export async function saveReplyNotification(organisationId: string, key: ReplyNotificationKey, read: boolean, _previous: string | null) {
+export async function saveNotification(organisationId: string, key: WorkspaceNotificationKey, read: boolean, _previous: string | null) {
   if (!validUuid(organisationId)) return "This organisation is unavailable."
   const identity = await writeIdentity()
   if (!identity) return "Could not verify this request."
-  const saved = await setReplyNotificationRead(identity.runtime.applicationPool, {
+  const saved = await setWorkspaceNotificationRead(identity.runtime.applicationPool, {
     organisationId, actorId: identity.actor.id,
   }, key, read).catch(() => undefined)
   if (saved === false) return "This notification is unavailable."
@@ -32,13 +33,13 @@ export async function saveReplyNotification(organisationId: string, key: ReplyNo
   return null
 }
 
-export async function markAllRepliesRead(organisationId: string, projectId: string | undefined,
-  type: DiscussionNotificationType | undefined, _previous: string | null) {
+export async function markAllNotificationsRead(organisationId: string, projectId: string | undefined,
+  type: WorkspaceNotificationType | undefined, _previous: string | null) {
   if (!validUuid(organisationId) || (projectId !== undefined && !validUuid(projectId)) ||
-    (type !== undefined && !validDiscussionNotificationType(type))) return "This notification scope is unavailable."
+    (type !== undefined && !validWorkspaceNotificationType(type))) return "This notification scope is unavailable."
   const identity = await writeIdentity()
   if (!identity) return "Could not verify this request."
-  const changed = await markReplyNotificationsRead(identity.runtime.applicationPool, {
+  const changed = await markWorkspaceNotificationsRead(identity.runtime.applicationPool, {
     organisationId, actorId: identity.actor.id,
   }, projectId, type).catch(() => undefined)
   if (changed === undefined) return "Could not update the notifications. Try again."
