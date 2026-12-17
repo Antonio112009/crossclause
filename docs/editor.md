@@ -2,7 +2,13 @@
 
 # Editor feasibility decision
 
-**Proposed first prototype, 16 December 2026.** Start with Tiptap’s structured editor and Yjs integration, self-host the collaboration channel, and keep the contract model and export pipeline independent. This is a desk evaluation. No candidate has yet passed the Crossclause fixtures. Do not select paid components or commit to a storage format before the trial.
+## M0 implementation on 17 December 2026
+
+Crossclause uses Tiptap for the structured browser editor and PostgreSQL for attributed draft revisions. The application streams saved changes to authorised colleagues and reconciles each edit against its shared base revision. It presents overlapping replacements for an explicit choice and preserves stable clause identifiers through moves and undo. The [co-editing evidence](requirements/collaboration.md#col-003) exercises independent and overlapping edits after reconnecting. The [discussion continuity trial](acceptance.md#q) follows a moved clause and its original note through reconciliation, undo and access revocation.
+
+## Proposed first prototype on 16 December 2026
+
+Start with Tiptap’s structured editor and Yjs integration, self-host the collaboration channel, and keep the contract model and export pipeline independent. This is a desk evaluation. No candidate has yet passed the Crossclause fixtures. Do not select paid components or commit to a storage format before the trial.
 
 ## First local trial
 

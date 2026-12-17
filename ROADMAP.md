@@ -8,7 +8,7 @@ Our first goal is a contract that two people can edit, explain and export confid
 
 [View the verification checklist ↓](#progress)
 
-**Current phase — design and verification.** The milestones describe intended outcomes. Their order reflects dependencies. Dates will follow evidence from the editor prototype and the first end-to-end trials.
+**Current phase.** Build and verify M0 on a self-hosted installation. The checklist shows the evidence available for each requirement and the remaining work before a milestone passes.
 
 | Stage | What success looks like | Status |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Our first goal is a contract that two people can edit, explain and export confid
 | [M2](#m2) | Teams can extend legal coverage and document handling independently | [Track progress](#progress) |
 
 <a id="design"></a>
-## Now · Prove the editor design
+## Editor trials and progress
 
 **Available in this repository**
 
@@ -27,13 +27,13 @@ Our first goal is a contract that two people can edit, explain and export confid
 - [Technical design](docs/architecture.md) and [data model](docs/database.md)
 - [Verification runner](docs/verification.md), local history and milestone gates
 
-**Next experiments**
+**Recorded trials**
 
-- Have two editors replace the same price and reconnect after a network interruption. Keep both versions available for resolution.
-- Move a clause with an open comment, follow a nested definition and undo one author’s change without erasing someone else’s work.
-- Export a branded agreement with tables, footnotes and schedules. Inspect the PDF and DOCX for lost meaning, broken links and private metadata.
+- Two editors changed the same price while one was offline. The editor presented both versions and saved the chosen result. [Co-editing evidence](docs/requirements/collaboration.md#col-003).
+- A clause kept its discussion through a concurrent move and edit. Undo restored the earlier order and retained the other author’s wording. [Co-editing scenario](docs/acceptance.md#q).
+- A self-hosted restart reopened the same draft, completed a queued check and restored its result from an isolated backup. [Deployment verification](docs/verification.md).
 
-The [editor evaluation](docs/editor.md) sets out the candidates, test fixtures and reasons to reject a prototype. The technology choice stays provisional until those trials are recorded.
+The [editor evaluation](docs/editor.md) records the prototype trials and the M0 implementation. The [branded-export scenario](docs/acceptance.md#r) tracks the complete preview, DOCX and PDF demonstration.
 
 <a id="m0"></a>
 ## M0 · Draft locally
