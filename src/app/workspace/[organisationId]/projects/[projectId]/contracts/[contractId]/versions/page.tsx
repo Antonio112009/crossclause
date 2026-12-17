@@ -18,12 +18,14 @@ import { contractTitleLimit, listContractRevisions, readContract } from "@/serve
 import { listSnapshotReviewRequests } from "@/server/snapshot-review-requests"
 import { listSigningDeclarations, type SigningDeclaration } from "@/server/snapshot-signing"
 import { readOrganisation, validUuid } from "@/server/organisations"
+import { draftTextVariables } from "@/lib/text-variables"
 import { approveSnapshotReview, declareSnapshotSigned, duplicateSnapshot, nameSnapshot, requestSnapshotReview, restoreSnapshot, returnSnapshotReview, undoRevision } from "./actions"
 import { ReviewDecisionForm } from "./review-decision-form"
 import { ReviewRequestForm } from "./review-request-form"
 import { RestoreSnapshotForm } from "./restore-form"
 import { SigningForm } from "./signing-form"
 import { UndoPreview } from "./undo-preview"
+import { SnapshotCopyForm } from "./snapshot-copy-form"
 
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 const calendarDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
@@ -53,7 +55,7 @@ function revisionNumber(value: string | string[] | undefined) {
 
 export default async function VersionsPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
-  searchParams: Promise<{ before?: string | string[]; compare?: string | string[]; against?: string | string[]; undo?: string | string[] }>
+  searchParams: Promise<{ before?: string | string[]; compare?: string | string[]; against?: string | string[]; undo?: string | string[]; copy?: string | string[] }>
 }) {
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
@@ -62,6 +64,8 @@ export default async function VersionsPage({ params, searchParams }: {
 
   const query = await searchParams
   const before = revisionNumber(query.before)
+  const copyId = query.copy
+  if (copyId !== undefined && (typeof copyId !== "string" || !validUuid(copyId))) notFound()
   const compare = revisionNumber(query.compare)
   const against = revisionNumber(query.against)
   const undo = revisionNumber(query.undo)
@@ -110,6 +114,23 @@ export default async function VersionsPage({ params, searchParams }: {
   const revisionToName = selected?.revision ?? head.revision
   const starterName = findStarterVersion(head.starterId, head.starterVersion)?.title ?? head.starterId
   const defaultCopyTitle = head.title.length + copySuffix.length <= contractTitleLimit ? head.title + copySuffix : head.title
+
+  if (copyId !== undefined) {
+    const source = snapshots.find(snapshot => snapshot.id === copyId.toLowerCase())
+    if (!source || !head.canEdit) notFound()
+    const saved = await readContract(pool, scope, source.revision).catch(() => undefined)
+    if (saved === undefined) return <IdentityUnavailable />
+    if (!saved?.canEdit) notFound()
+    return <IdentityShell wide actions={<SignOutButton />}>
+      <Link href={versionsHref + "#snapshot-" + source.id} className="workspace-back">
+        <ArrowLeft size={16} aria-hidden="true" /> Back to version history
+      </Link>
+      <header className="workspace-intro"><h1>Create a copy</h1><p>{source.name} · Revision {source.revision}</p></header>
+      <SnapshotCopyForm initialName={defaultCopyTitle} nameLimit={contractTitleLimit}
+        variables={Array.from(draftTextVariables(saved.draft).values())}
+        action={duplicateSnapshot.bind(null, organisationId, projectId, contractId, source.id, randomUUID())} />
+    </IdentityShell>
+  }
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={contractHref} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
@@ -169,6 +190,7 @@ export default async function VersionsPage({ params, searchParams }: {
                 <NameForm action={duplicateSnapshot.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID())}
                   label="New draft title" createLabel="Create copy" nameLimit={contractTitleLimit}
                   initialName={defaultCopyTitle} />
+                <Link className="workspace-back" href={versionsHref + "?copy=" + snapshot.id}>Review text variables before copying</Link>
               </details>}
             </div>
             <div className="version-actions">

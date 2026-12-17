@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createHash, randomUUID } from "node:crypto"
 import type { Pool, PoolClient } from "pg"
+import { applyVariableValues, draftTextVariables, readTextVariable, type TextVariable } from "../lib/text-variables.ts"
 import { readDraft, remapDraftAnchors, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
 import { governingLawName, parseGoverningLaw, type GoverningLaw } from "../lib/governing-law.ts"
 import { findStarterTemplate, type StarterReference, type StarterTemplate } from "../lib/starter-templates.ts"
@@ -146,7 +147,7 @@ function copyUuid(copyId: string, key: string) {
 }
 
 export async function duplicateContractSnapshot(pool: Pool, scope: ContractScope, input: {
-  snapshotId: string; copyId: string; title: string
+  snapshotId: string; copyId: string; title: string; variables?: ReadonlyMap<string, string>
 }) {
   const title = contractTitle(input.title)
   if (!title || ![scope.projectId, scope.contractId, input.snapshotId, input.copyId].every(validUuid) ||
@@ -166,7 +167,18 @@ export async function duplicateContractSnapshot(pool: Pool, scope: ContractScope
     const law = parseGoverningLaw(source.lawCode, source.lawCustomName)
     if (law === undefined) throw Error("Invalid snapshot governing law")
     const original = readDraft(JSON.stringify(source.draft))
-    const draft = { version: 3, ...remapDraftAnchors(original, id => `clause-${copyUuid(input.copyId, id)}`) }
+    const replacements = new Map<string, TextVariable>()
+    if (input.variables?.size) {
+      const available = draftTextVariables(original)
+      for (const [id, value] of input.variables) {
+        const field = available.get(id)
+        const replacement = field && readTextVariable({ ...field, value })
+        if (!replacement) return null
+        replacements.set(id, replacement)
+      }
+    }
+    const updated = applyVariableValues(original, replacements)
+    const draft = { version: 3, ...remapDraftAnchors(updated, id => `clause-${copyUuid(input.copyId, id)}`) }
     const requestId = copyUuid(input.copyId, `${scope.contractId.toLowerCase()}:${input.snapshotId.toLowerCase()}`)
     return persistNewContract(client, { ...scope, contractId: input.copyId }, title, law, {
       copy: { requestId, draft, letterhead: readRevisionLetterhead(source.letterhead) },

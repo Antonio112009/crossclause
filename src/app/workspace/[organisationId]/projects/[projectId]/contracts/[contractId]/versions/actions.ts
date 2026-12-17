@@ -54,7 +54,14 @@ export async function duplicateSnapshot(organisationId: string, projectId: strin
   if (!identity) return "Could not verify this request."
   const title = contractTitle(form.get("name"))
   if (!title) return "Enter a title for the new draft."
-  const copy = await duplicateContractSnapshot(identity.pool, identity.scope, { snapshotId, copyId, title })
+  const variables = new Map<string, string>()
+  for (const [name, value] of form) {
+    if (!name.startsWith("copy-variable-")) continue
+    const id = name.slice("copy-variable-".length).toLowerCase()
+    if (!validUuid(id) || typeof value !== "string" || variables.has(id)) return "Check the selected text fields."
+    variables.set(id, value)
+  }
+  const copy = await duplicateContractSnapshot(identity.pool, identity.scope, { snapshotId, copyId, title, variables })
     .catch(() => null)
   if (!copy) return "Could not create a draft from this snapshot. Reopen version history and try again."
   redirect(`/workspace/${organisationId}/projects/${projectId}/contracts/${copy.id}`)

@@ -125,6 +125,8 @@ Create an independent draft from a snapshot. Offer to replace parties, dates, am
 
 From a named snapshot, an editor can choose a title and create an independent draft in the same project. Start its history at revision 1. Copy the text, formatting and saved governing law from the selected snapshot, and issue fresh clause IDs while preserving the wording and destinations of references inside the copy. A link to a removed clause remains unresolved. Exclude snapshot labels, signing declarations and internal discussion.
 
+When copying a named snapshot, preview its stored text variables and optionally replace their values before creating the copy. Update every linked occurrence in the new draft, leave literal wording unchanged and keep the source snapshot fixed. Reject values for fields outside the selected snapshot.
+
 **Acceptance.** Editing a copy leaves the original intact. Flag omitted schedules and list unconfirmed substitutions before export.
 
 <a id="doc-012"></a>
