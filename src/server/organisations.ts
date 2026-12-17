@@ -15,9 +15,16 @@ export type Organisation = {
   role: "owner" | "editor" | "reviewer" | "reader"
 }
 
+export const organisationNameLimit = 200
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 export const validUuid = (id: string) => uuid.test(id)
+
+export function organisationName(value: unknown) {
+  if (typeof value !== "string") return null
+  const name = value.trim()
+  return name && name.length <= organisationNameLimit && !name.includes("\0") ? name : null
+}
 
 async function withContext<T>(
   pool: DatabasePool,
@@ -76,6 +83,17 @@ export function listOrganisations(pool: DatabasePool, actorId: string): Promise<
       ORDER BY name, id
     `)
     return result.rows
+  })
+}
+
+export async function createOrganisation(pool: DatabasePool, scope: OrganisationScope, value: string): Promise<Organisation | null> {
+  const name = organisationName(value)
+  if (!name) throw Error("Invalid organisation name")
+  return withOrganisationWrite(pool, scope, async client => {
+    const result = await client.query<Organisation>(`
+      SELECT id, name, isolated, role FROM crossclause.create_isolated_organisation($1, $2)
+    `, [scope.organisationId, name])
+    return result.rows[0] ?? null
   })
 }
 
