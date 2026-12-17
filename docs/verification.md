@@ -4,6 +4,14 @@
 
 This is a repository workflow. Product requirements remain in their topic files. A clean documentation check verifies structure only. Each cycle must discover the current catalogue, execute the mapped checks again, preserve an independent run record and report regressions. Never infer completion from a task description, commit message, test name or old green report.
 
+## Workspace performance baseline
+
+The [17 December 2026 baseline](performance/2026-12-17-workspace.md) records the first full-duration adapter measurement.
+
+After installing the locked dependencies, run `bash scripts/test-postgres.sh --benchmark` on an SSD-backed Docker host with at least four available CPUs and 8 GB of available memory. The two containers share CPUs 0–3 and divide the memory limit between PostgreSQL and the load generator. They use a disposable, isolated database with no application volumes. The default runs 30 seconds of warm-up and 15 minutes of measurement. For a smoke test set `CROSSCLAUSE_BENCHMARK_SECONDS=5 CROSSCLAUSE_BENCHMARK_WARMUP=1 CROSSCLAUSE_BENCHMARK_CONTRACTS=10`.
+
+The generator runs ten independent authenticated editor scopes against the same organisation. Each editor alternates project and organisation searches for fixed synthetic terms, saving a clause in its own draft after each search. The report counts errors, prints p50 and p95 in milliseconds and reopens every draft to check its final revision and text. This baseline measures the server database adapters. HTTP processing, client rendering and the review queue require separate measurements before applying the full performance gate.
+
 ## Commands
 
 Run from the repository root with Node.js 26. No package installation, model or external service is required for the tracker itself. Only run suites from a trusted checkout. Test files execute local code.
