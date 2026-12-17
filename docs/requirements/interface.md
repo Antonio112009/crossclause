@@ -75,6 +75,8 @@ The right panel hosts contextual tools such as findings, [linked clauses](connec
 
 **Acceptance.** With an unsent message, inspect two nested references and return to the same draft. Resize from a wide display to tablet without losing work. Switching organisations never carries over private panel content.
 
+**Evidence.** [Nested reference inspection across desktop and tablet with an unsaved drafting answer](../../tests/requirements/UX-007/inspector-continuity.test.mjs).
+
 <a id="ux-008"></a>
 ### UX-008 · M0 · draft · Choose how to start a contract
 
