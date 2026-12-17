@@ -60,6 +60,7 @@ export default async function ContractPage({ params, searchParams }: {
     fixed,
     linkedClause: target.clause,
     canEdit,
+    canExport: contract.canEdit,
     save: canEdit ? writeContract.bind(null, organisationId, projectId, contractId) : undefined,
   }} />
 }

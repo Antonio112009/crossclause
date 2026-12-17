@@ -43,6 +43,8 @@ The owner views project grants through a scoped read function. Revocation locks 
 
 Contract rows and their revisions reference the same project through composite keys. The contract points to an existing revision through a deferred constraint, so the first revision and contract commit together. Saves lock the contract row, check the base revision, append content with authorship and advance the head in one transaction. The application role cannot rewrite revision rows. Request IDs are unique per contract and let an editor safely retry a lost response.
 
+Named snapshots reference an immutable revision of the same contract. Readers with project access can open snapshots, and editors can name a saved revision or restore its content. A restoration appends a revision that records its source and author, using the same head check and request retry semantics as other saves.
+
 Run `bash scripts/test-postgres.sh` to apply the migration concurrently and replay it in a disposable, network-isolated PostgreSQL instance. The pinned image uses the current supported PostgreSQL release on Debian Trixie. The two-company fixture tests positive reads, scoped membership, missing context, transaction reset, revoked membership and role separation. After installing the application dependencies, pass `--with-adapter` to exercise the Node.js pool against the same fixture. After `pnpm build`, pass `--with-http` to add a test of the production HTTP routes in the isolated container network. The test uses synthetic accounts and no production volumes.
 
 ## Authentication and first owner

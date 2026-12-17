@@ -20,5 +20,6 @@ export type StoredDraft = {
   fixed: boolean
   linkedClause?: ClauseId
   canEdit: boolean
+  canExport: boolean
   save?: (input: DraftSave) => Promise<DraftSaveResult>
 }

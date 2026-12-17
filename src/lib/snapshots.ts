@@ -7,8 +7,10 @@ type SnapshotStorage = Pick<Storage, "length" | "key" | "getItem" | "setItem">
 const prefix = storageKey + ":snapshot:"
 const snapshotId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
 
-function validName(value: unknown): value is string {
-  return typeof value === "string" && value === value.trim() && value.length > 0 && value.length <= 80 && !/[\r\n]/.test(value)
+export const snapshotNameLimit = 80
+
+export function validSnapshotName(value: unknown): value is string {
+  return typeof value === "string" && value === value.trim() && value.length > 0 && value.length <= snapshotNameLimit && !/[\r\n]/.test(value)
 }
 
 function validDate(value: unknown): value is string {
@@ -20,7 +22,7 @@ function validDate(value: unknown): value is string {
 export function storeSnapshot(storage: SnapshotStorage, snapshot: LocalSnapshot) {
   const name = snapshot.name.trim()
   const key = prefix + snapshot.id
-  if (!snapshotId.test(snapshot.id) || !validName(name) || !validDate(snapshot.createdAt)) {
+  if (!snapshotId.test(snapshot.id) || !validSnapshotName(name) || !validDate(snapshot.createdAt)) {
     throw Error("Invalid snapshot details")
   }
   if (storage.getItem(key) !== null) throw Error("Snapshot already exists")
@@ -42,7 +44,7 @@ export function listSnapshots(storage: SnapshotStorage) {
       const row = JSON.parse(raw)
       const id = key.slice(prefix.length)
       if (row?.version !== 1 || row.id !== id || !snapshotId.test(id) ||
-        !validName(row.name) || !validDate(row.createdAt) || !row.draft) {
+        !validSnapshotName(row.name) || !validDate(row.createdAt) || !row.draft) {
         throw Error("Invalid snapshot")
       }
       snapshots.push({ id, name: row.name, createdAt: row.createdAt, draft: readDraft(JSON.stringify(row.draft)) })
