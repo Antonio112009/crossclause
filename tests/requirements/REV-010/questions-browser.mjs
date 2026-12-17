@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { chromium } from "playwright"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const button = (page, name) => page.getByRole("button", { name, exact: true })
+const guidance = page => page.locator("details.drafting-questions")
+const canvas = page => page.getByTestId("canvas")
+const scopePrompt = "What is outside scope?"
+const acceptancePrompt = "What evidence will confirm acceptance?"
+const changesPrompt = "Who decides on changes and extra work?"
+
+const browser = await chromium.launch()
+try {
+  const owner = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const reader = await browser.newPage()
+  for (const page of [owner, reader]) page.setDefaultTimeout(7500)
+  await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
+  await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await owner.getByLabel("Project name").fill("Drafting questions project")
+  await button(owner, "Create project").click()
+  await owner.getByRole("heading", { name: "Drafting questions project", exact: true }).waitFor()
+  const project = owner.url()
+  await owner.goto(project + "/people")
+  const invitee = { email: "reader@example.test", name: "Synthetic Reader", role: "reader", password }
+  await registerColleague(owner, reader, invitee)
+  await enrolFirstSession(reader, { origin, ...invitee })
+  await owner.goto(project)
+  await owner.getByRole("link", { name: "Browse starter templates", exact: true }).click()
+  await owner.getByRole("link", { name: "Statement of Work (SOW)", exact: true }).click()
+  const preview = owner.getByRole("region", { name: "Statement of Work (SOW)", exact: true })
+  await preview.getByLabel("Contract title", { exact: true }).fill("Synthetic SOW with questions")
+  await button(preview, "Create from this template").click()
+  await owner.waitForURL(/\/contracts\/[a-f0-9-]+$/)
+  const contract = owner.url()
+  const prompts = guidance(owner)
+  const outline = owner.getByRole("navigation", { name: "Document outline", exact: true })
+  const acceptance = outline.getByRole("button", { name: /Acceptance$/ })
+  await prompts.getByText(scopePrompt, { exact: true }).waitFor()
+  await acceptance.click()
+  await prompts.getByText(acceptancePrompt, { exact: true }).waitFor()
+  await prompts.getByText(/inspection period ends and any related payment becomes due/).waitFor()
+  const answer = "The team sends a delivery receipt by email."
+  await owner.keyboard.insertText(answer)
+  await canvas(owner).getByText(answer, { exact: true }).waitFor()
+  assert.equal(await owner.evaluate(() => document.activeElement?.classList.contains("tiptap")), true)
+  await owner.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
+
+  await prompts.getByText("Drafting questions", { exact: true }).click()
+  await outline.getByRole("button", { name: /Scope and deliverables$/ }).click()
+  assert.equal(await prompts.evaluate(element => element.open), false)
+  await prompts.getByText("Drafting questions", { exact: true }).click()
+  await prompts.getByText(scopePrompt, { exact: true }).waitFor()
+  await prompts.getByText("Other questions (2)", { exact: true }).click()
+  await button(prompts, "Go to Change control").click()
+  await prompts.locator(":scope > .drafting-question").getByText(changesPrompt, { exact: true }).waitFor()
+  assert.equal(await outline.getByRole("button", { name: /Change control$/ }).getAttribute("aria-current"), "location")
+
+  await reader.goto(contract)
+  await canvas(reader).getByText(answer, { exact: true }).waitFor()
+  assert.equal(await guidance(reader).count(), 0)
+  await owner.emulateMedia({ media: "print" })
+  await prompts.waitFor({ state: "hidden" })
+  await owner.emulateMedia({ media: "screen" })
+  const download = owner.waitForEvent("download")
+  await button(owner, "Download DOCX draft").click()
+  const xml = execFileSync("unzip", ["-p", await (await download).path(), "word/document.xml"], { encoding: "utf8" })
+  assert(xml.includes(answer) && !xml.includes(scopePrompt) && !xml.includes(acceptancePrompt) && !xml.includes(changesPrompt))
+  await owner.getByRole("link", { name: "Versions", exact: true }).click()
+  await owner.getByRole("link", { name: "Open revision 2", exact: true }).click()
+  await canvas(owner).getByText(answer, { exact: true }).waitFor()
+  assert.equal(await guidance(owner).count(), 0)
+} finally {
+  await browser.close()
+}

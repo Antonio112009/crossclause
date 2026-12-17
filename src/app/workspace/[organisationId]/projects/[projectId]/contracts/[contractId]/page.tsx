@@ -6,6 +6,7 @@ import { ContractWorkspace } from "@/components/contract-workspace"
 import { governingLawName } from "@/lib/governing-law"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { contractLink, parseContractLink } from "@/lib/contract-links"
+import { findStarterVersion } from "@/lib/starter-templates"
 import { readContract } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
@@ -47,6 +48,7 @@ export default async function ContractPage({ params, searchParams }: {
     </IdentityShell>
   }
   const canEdit = !fixed && contract.canEdit
+  const starter = canEdit ? findStarterVersion(contract.starterId, contract.starterVersion) : undefined
 
   return <ContractWorkspace key={contractLink(contractHref, target)} initial={contract.draft} stored={{
     title: contract.title,
@@ -57,6 +59,7 @@ export default async function ContractPage({ params, searchParams }: {
     contractHref,
     projectHref,
     versionsHref: contractHref + "/versions",
+    starterQuestions: starter?.questions,
     notesHref: !fixed && organisation.role !== "reader" ? contractHref + "/notes" : undefined,
     revision: contract.revision,
     savedAt: contract.savedAt.toISOString(),

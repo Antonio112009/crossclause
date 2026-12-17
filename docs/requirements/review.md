@@ -80,6 +80,8 @@ On creation, section completion, related edits and before approval, evaluate tem
 
 Offer a guided interview for a section or document covering ordinary performance, exceptions, missed deadlines, evidence and consequences for each party. Adapt the next question, show remaining topics and allow return to brief mode. Never interrupt typing or steal focus. Allow collapse until the next check.
 
+Show the preparation questions from a working draft's starter version in a collapsible Drafting questions section of the editor inspector. Start with an initial question and prioritise a question for the active clause when one is available. Give its drafting consequence and a direct link to its clause when that clause exists. The other questions remain available in the same section without leaving the document. Use this local guidance without calling a model or changing the contract.
+
 **Acceptance.** Where payment follows acceptance ask how long the client has to inspect, explaining the effect on payment. If a linked schedule field answers it, show that source. In detailed mode ask what starts the period and how to prove it when unknown. Preserve answers across modes. Remove the dependency question after changing to full prepayment.
 
 <a id="rev-011"></a>

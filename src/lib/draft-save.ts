@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ClauseId, OrderedDraft } from "./contract"
+import type { StarterQuestion } from "./starter-templates"
 
 export type DraftSave = { requestId: string; base: number; draft: OrderedDraft }
 export type ConfirmedDraft = { revision: number; draft: OrderedDraft; savedAt?: string }
@@ -28,6 +29,7 @@ export type StoredDraft = {
   projectHref: string
   versionsHref: string
   notesHref?: string
+  starterQuestions?: readonly StarterQuestion[]
   revision: number
   savedAt: string
   fixed: boolean
