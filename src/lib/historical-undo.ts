@@ -5,8 +5,9 @@ import { compareSnapshots } from "./snapshots.ts"
 
 export function previewHistoricalUndo(before: OrderedDraft, changed: OrderedDraft, current: OrderedDraft) {
   const inverse = reconcileDraft(changed, before, current, { clauses: {} })
-  if (inverse.conflicts.length || inverse.orderConflict) {
-    return { status: "conflict", clauses: inverse.conflicts, orderConflict: inverse.orderConflict } as const
+  if (inverse.conflicts.length || inverse.orderConflict || inverse.variableConflicts.length) {
+    return { status: "conflict", clauses: inverse.conflicts, orderConflict: inverse.orderConflict,
+      variables: inverse.variableConflicts } as const
   }
   if (!inverse.draft) return { status: "empty" } as const
 

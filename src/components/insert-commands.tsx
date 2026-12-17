@@ -120,7 +120,7 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
   return <>
     <ClauseLinkDialog editor={editor} draft={draft} triggerRef={reference} />
     <FootnoteDialog editor={editor} triggerRef={footnote} />
-    <TextVariableDialog editor={editor} triggerRef={variable} />
+    <TextVariableDialog editor={editor} draft={draft} triggerRef={variable} />
     <Button size="icon-sm" variant="ghost" type="button" aria-label="Insert content" aria-haspopup="dialog"
       title="Insert content (/)" onClick={() => open(false)}><Slash aria-hidden="true" /></Button>
     <dialog ref={panel} className="snapshot-dialog insert-commands" aria-labelledby={heading} onKeyDown={navigate}

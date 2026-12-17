@@ -39,6 +39,14 @@ export function UndoPreview({ revision, previous, changed, current, currentRevis
     {preview.status === "conflict" && <>
       <p>Review the conflicting changes manually.</p>
       {preview.orderConflict && <p>The clause order changed again after this revision.</p>}
+      {preview.variables.map(field => <details key={field.id} open>
+        <summary>Variable · {field.saved.name}</summary>
+        <div className="snapshot-text">
+          <div><h3>Before revision {revision}</h3><p>{field.mine.value}</p></div>
+          <div><h3>Revision {revision}</h3><p>{field.base?.value}</p></div>
+          <div><h3>Current revision {currentRevision}</h3><p>{field.saved.value}</p></div>
+        </div>
+      </details>)}
       {preview.clauses.map(clause => <details key={clause} open>
         <summary>{targetTitle(clause, titles)}</summary>
         <div className="snapshot-text">

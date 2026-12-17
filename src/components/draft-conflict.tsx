@@ -19,12 +19,14 @@ export function DraftConflict({ base, mine, saved, revision, apply }: {
   const dialog = useRef<HTMLDialogElement>(null)
   const [clauses, setClauses] = useState<Partial<Record<ClauseId, DraftSide>>>({})
   const [order, setOrder] = useState<DraftSide>()
-  const plan = reconcileDraft(base, mine, saved, { clauses, order })
+  const [variables, setVariables] = useState<Partial<Record<string, DraftSide>>>({})
+  const plan = reconcileDraft(base, mine, saved, { clauses, order, variables })
   const alternatives = { mine, saved }
 
   function show() {
     setClauses({})
     setOrder(undefined)
+    setVariables({})
     dialog.current?.showModal()
   }
 
@@ -53,6 +55,16 @@ export function DraftConflict({ base, mine, saved, revision, apply }: {
             </div>)}
           </div>
         </fieldset>}
+        {plan.variableConflicts.map(field => <fieldset key={field.id} className="draft-conflict-field">
+          <legend>Variable · {field.mine.name}</legend>
+          <div className="draft-conflict-choices">
+            {sides.map(side => <div key={side} className="draft-conflict-choice" data-chosen={variables[field.id] === side}>
+              <label><input type="radio" name={"variable-" + field.id} checked={variables[field.id] === side}
+                onChange={() => setVariables(previous => ({ ...previous, [field.id]: side }))} />{labels[side]}</label>
+              <p>{field[side].value}</p>
+            </div>)}
+          </div>
+        </fieldset>)}
         {plan.conflicts.map(id => <fieldset key={id} className="draft-conflict-field">
           <legend>{targetTitle(id, { ...base.clauses, ...saved.clauses, ...mine.clauses })}</legend>
           <div className="draft-conflict-choices">
@@ -68,6 +80,7 @@ export function DraftConflict({ base, mine, saved, revision, apply }: {
           </div>
         </fieldset>)}
         {!plan.draft && !plan.conflicts.some(id => !clauses[id]) && (!plan.orderConflict || order) &&
+          !plan.variableConflicts.some(field => !variables[field.id]) &&
           <p role="status">These changes remove every clause. Keep a clause or close the comparison and add one.</p>}
         <div className="draft-conflict-actions">
           <Button type="button" variant="ghost" onClick={() => dialog.current?.close()}>Cancel</Button>

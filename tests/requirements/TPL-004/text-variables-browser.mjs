@@ -86,6 +86,36 @@ try {
   const matches = page.getByRole("region", { name: "Clauses", exact: true })
   await matches.getByRole("link", { name: /Engagement and main agreement/ }).waitFor()
   await matches.getByRole("link", { name: /Scope and deliverables/ }).waitFor()
+
+  const snapshotName = "Before updating the contact"
+  await page.goto(href + "/versions")
+  await page.getByLabel("Snapshot name for revision " + saved.revision, { exact: true }).fill(snapshotName)
+  await button(page, "Save snapshot").click()
+  const original = page.getByRole("link", { name: "Open snapshot " + snapshotName, exact: true })
+  await original.waitFor()
+  const snapshot = await original.getAttribute("href")
+
+  await page.goto(href)
+  await outline.getByRole("button", { name: /Scope and deliverables$/ }).click()
+  await button(page, "Insert text variable").click()
+  await form.getByLabel("Variable", { exact: true }).selectOption({ label: name })
+  const uses = form.getByRole("list", { name: "Current uses" })
+  await uses.getByText(/^1\. Engagement and main agreement$/).waitFor()
+  await uses.getByText(/^2\. Scope and deliverables$/).waitFor()
+  const revised = "Updated Synthetic Contact"
+  await form.getByLabel("New text value", { exact: true }).fill(revised)
+  assert(await button(form, "Insert variable").isDisabled())
+  await button(form, "Update all uses").click()
+  for (const token of [firstToken, secondToken]) await token.getByText(revised, { exact: true }).waitFor()
+  await button(page, "Undo").click()
+  for (const token of [firstToken, secondToken]) await token.getByText(value, { exact: true }).waitFor()
+  await button(page, "Redo").click()
+  for (const token of [firstToken, secondToken]) await token.getByText(revised, { exact: true }).waitFor()
+  await page.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
+  await page.reload()
+  for (const token of [firstToken, secondToken]) await token.getByText(revised, { exact: true }).waitFor()
+  await page.goto(new URL(snapshot, origin).href)
+  for (const token of [firstToken, secondToken]) await token.getByText(value, { exact: true }).waitFor()
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

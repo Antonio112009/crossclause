@@ -2,9 +2,32 @@
 import type { JSONContent } from "@tiptap/core"
 import type { ClauseId, Draft, OrderedDraft } from "./contract.ts"
 import { mergeClause } from "./clause-merge.ts"
+import { applyVariableValues, draftTextVariables, sameTextVariable, type TextVariable } from "./text-variables.ts"
 
 export type DraftSide = "mine" | "saved"
-type Choices = { order?: DraftSide; clauses: Partial<Record<ClauseId, DraftSide>> }
+type Choices = { order?: DraftSide; clauses: Partial<Record<ClauseId, DraftSide>>; variables?: Partial<Record<string, DraftSide>> }
+type VariableConflict = { id: string; base: TextVariable | undefined; mine: TextVariable; saved: TextVariable }
+
+function reconcileVariables(base: OrderedDraft, mine: OrderedDraft, saved: OrderedDraft, choices: Choices["variables"]) {
+  const before = draftTextVariables(base)
+  const yours = draftTextVariables(mine)
+  const theirs = draftTextVariables(saved)
+  const values = new Map<string, TextVariable>([...theirs, ...yours])
+  const variableConflicts: VariableConflict[] = []
+  for (const [id, local] of yours) {
+    const remote = theirs.get(id)
+    if (!remote || sameTextVariable(local, remote)) continue
+    const previous = before.get(id)
+    if (sameTextVariable(local, previous)) values.set(id, remote)
+    else if (!sameTextVariable(remote, previous)) {
+      variableConflicts.push({ id, base: previous, mine: local, saved: remote })
+      values.set(id, choices?.[id] === "mine" ? local : remote)
+    }
+  }
+
+  return { variableConflicts, base: applyVariableValues(base, values),
+    mine: applyVariableValues(mine, values), saved: applyVariableValues(saved, values) }
+}
 
 export function sameDraft(left: OrderedDraft, right: OrderedDraft) {
   return equal(left.order, right.order) && left.order.every(id => equal(left.clauses[id], right.clauses[id]))
@@ -27,7 +50,8 @@ function completeOrder(primary: ClauseId[], secondary: ClauseId[], clauses: Draf
   return order
 }
 
-export function reconcileDraft(base: OrderedDraft, mine: OrderedDraft, saved: OrderedDraft, choices: Choices) {
+export function reconcileDraft(previous: OrderedDraft, local: OrderedDraft, remote: OrderedDraft, choices: Choices) {
+  const { base, mine, saved, variableConflicts } = reconcileVariables(previous, local, remote, choices.variables)
   const shared = base.order.filter(id => id in mine.clauses && id in saved.clauses)
   const sharedIds = new Set(shared)
   const mineOrder = mine.order.filter(id => sharedIds.has(id))
@@ -64,10 +88,11 @@ export function reconcileDraft(base: OrderedDraft, mine: OrderedDraft, saved: Or
     if (selected) clauses[id] = selected
   }
 
-  if ((orderConflict && !choices.order) || conflicts.some(id => !choices.clauses[id])) {
-    return { conflicts, orderConflict, variants }
+  if ((orderConflict && !choices.order) || conflicts.some(id => !choices.clauses[id]) ||
+    variableConflicts.some(field => !choices.variables?.[field.id])) {
+    return { conflicts, orderConflict, variants, variableConflicts }
   }
   const chooseMine = orderConflict ? choices.order === "mine" : mineMoved
   const order = chooseMine ? completeOrder(mine.order, saved.order, clauses) : completeOrder(saved.order, mine.order, clauses)
-  return { conflicts, orderConflict, variants, draft: order.length ? { order, clauses } : undefined }
+  return { conflicts, orderConflict, variants, variableConflicts, draft: order.length ? { order, clauses } : undefined }
 }

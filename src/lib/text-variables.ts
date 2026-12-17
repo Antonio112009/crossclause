@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { Node } from "@tiptap/core"
+import { Node, type JSONContent } from "@tiptap/core"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
+import type { Draft, OrderedDraft } from "./contract.ts"
 
 export const variableNameLimit = 72
 export const variableValueLimit = 300
@@ -21,17 +22,46 @@ export function readTextVariable(attrs: Record<string, unknown> | null | undefin
   return name && value && typeof id === "string" && idPattern.test(id) ? { id: id.toLowerCase(), name, value } : null
 }
 
+export function sameTextVariable(left: TextVariable, right: TextVariable | undefined) {
+  return left.name === right?.name && left.value === right.value
+}
+
+function recordVariable(fields: Map<string, TextVariable>, attrs: Record<string, unknown> | undefined) {
+  const field = readTextVariable(attrs)
+  if (!field) throw Error("Invalid text variable")
+  const previous = fields.get(field.id)
+  if (previous && !sameTextVariable(field, previous)) throw Error("Conflicting text variable values")
+  fields.set(field.id, field)
+}
+
 export function textVariables(document: ProseMirrorNode) {
   const fields = new Map<string, TextVariable>()
   document.descendants(node => {
-    if (node.type.name !== "textVariable") return
-    const field = readTextVariable(node.attrs)
-    if (!field) throw Error("Invalid text variable")
-    const previous = fields.get(field.id)
-    if (previous && (previous.name !== field.name || previous.value !== field.value)) throw Error("Conflicting text variable values")
-    fields.set(field.id, field)
+    if (node.type.name === "textVariable") recordVariable(fields, node.attrs)
   })
   return fields
+}
+
+export function draftTextVariables(draft: OrderedDraft) {
+  const fields = new Map<string, TextVariable>()
+  function collect(node: JSONContent) {
+    if (node.type === "textVariable") recordVariable(fields, node.attrs)
+    else node.content?.forEach(collect)
+  }
+  draft.order.forEach(id => collect(draft.clauses[id]))
+  return fields
+}
+
+export function applyVariableValues(draft: OrderedDraft, fields: ReadonlyMap<string, TextVariable>) {
+  if (!fields.size) return draft
+  function update(node: JSONContent): JSONContent {
+    if (node.type === "textVariable") {
+      const field = fields.get(node.attrs?.id)
+      return field ? { ...node, attrs: field } : node
+    }
+    return node.content ? { ...node, content: node.content.map(update) } : node
+  }
+  return { order: draft.order, clauses: Object.fromEntries(draft.order.map(id => [id, update(draft.clauses[id])])) as Draft }
 }
 
 export const TextVariable = Node.create({
