@@ -7,7 +7,7 @@ import {
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, Download, FileText,
-  Italic, Link2, ListTree, PanelRight, Plus, Printer, Redo2, Trash2, Undo2, X,
+  Italic, Link2, ListTree, Moon, PanelRight, Plus, Printer, Redo2, Sun, Trash2, Undo2, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
@@ -108,6 +108,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const remote = useDraftSave(initial, draft, stored)
   const canWrite = stored?.canEdit ?? true
   const [reading, setReading] = useState(false)
+  const [darkAppearance, setDarkAppearance] = useState(false)
+  const appearanceKey = stored?.appearanceKey ?? "crossclause:editor-appearance:sample"
   const [showCursors, setShowCursors] = useState(true)
   const editable = canWrite && !reading
   const live = useDraftEvents(stored && !stored.fixed ? `${stored.contractHref}/events?after=${stored.revision}` : undefined,
@@ -155,6 +157,24 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     onSelectionUpdate: ({ editor }) => syncOutline(editor),
     onFocus: ({ editor }) => syncOutline(editor),
   })
+
+  useEffect(() => {
+    try {
+      setDarkAppearance(localStorage.getItem(appearanceKey) === "dark")
+    } catch {
+      setDarkAppearance(false)
+    }
+  }, [appearanceKey])
+
+  function toggleAppearance() {
+    const next = !darkAppearance
+    setDarkAppearance(next)
+    try {
+      localStorage.setItem(appearanceKey, next ? "dark" : "light")
+    } catch {
+      // The current editor can still use the chosen appearance.
+    }
+  }
 
   function syncOutline(editor: Editor) {
     const id = clauseAt(editor.state.selection.$head)
@@ -545,7 +565,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     </section>
   </IdentityShell>
 
-  return <div className="workspace" data-reading={reading}
+  return <div className="workspace" data-reading={reading} data-appearance={darkAppearance ? "dark" : "light"}
     onKeyDown={event => {
       if (event.key !== "Escape") return
       if (editable && addingClause) cancelClause()
@@ -674,6 +694,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             {editable && <Toolbar editor={editor} draft={draft} />}
           </div>
           <div className="editor-status">
+            <Button size="icon-sm" variant="ghost" aria-label="Dark appearance" aria-pressed={darkAppearance}
+              title={darkAppearance ? "Switch to light appearance" : "Switch to dark appearance"} onClick={toggleAppearance}>
+              {darkAppearance ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+            </Button>
             <span role="status" className="export-status" data-error={exportState === "failed"}>
               {exportState === "idle" ? live.status === "reconnecting" ? "Reconnecting live updates…" : editable ? "Editing" : "Reading"
                 : exportState === "preparing" ? "Preparing DOCX…"

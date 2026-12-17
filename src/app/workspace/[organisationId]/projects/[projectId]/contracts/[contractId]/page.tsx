@@ -62,6 +62,7 @@ export default async function ContractPage({ params, searchParams }: {
   } : undefined
 
   return <ContractWorkspace key={contractLink(contractHref, target)} initial={contract.draft} stored={{
+    appearanceKey: "crossclause:editor-appearance:" + identity.actor.id,
     title: contract.title,
     organisation: organisation.name,
     project: project.name,
