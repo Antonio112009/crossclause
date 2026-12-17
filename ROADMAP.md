@@ -80,11 +80,11 @@ The [editor evaluation](docs/editor.md) sets out the candidates, test fixtures a
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**0 of 135 requirements verified.**
+**1 of 135 requirements verified.**
 
 | Milestone | Confirmed | Remaining |
 | --- | ---: | ---: |
-| M0 | 0 / 60 | 60 |
+| M0 | 1 / 60 | 59 |
 | M1 | 0 / 71 | 71 |
 | M2 | 0 / 4 | 4 |
 
@@ -141,10 +141,10 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · D · Collaboration — 0/6</summary>
+<summary>M0 · D · Collaboration — 1/6</summary>
 
 - [ ] [COL-001](docs/requirements/collaboration.md#col-001) Share an internal document link · `draft` · `untested`
-- [ ] [COL-002](docs/requirements/collaboration.md#col-002) See who is working in the document · `draft` · `untested`
+- [x] [COL-002](docs/requirements/collaboration.md#col-002) See who is working in the document · `verified` · `passed`
 - [ ] [COL-003](docs/requirements/collaboration.md#col-003) Co-edit a shared draft · `draft` · `untested`
 - [ ] [COL-004](docs/requirements/collaboration.md#col-004) Discuss clauses in threads · `draft` · `untested`
 - [ ] [COL-005](docs/requirements/collaboration.md#col-005) Use the in-app Notification Centre · `draft` · `untested`

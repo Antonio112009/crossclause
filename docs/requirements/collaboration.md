@@ -14,7 +14,7 @@ The editor can copy a link to the saved working draft, the currently displayed s
 **Acceptance.** An editor opens the linked draft, a reader sees the same text without editing rights and an unauthorised account sees no document details. A revision link stays fixed. Removed clauses never redirect silently to a different clause with the same number.
 
 <a id="col-002"></a>
-### COL-002 · M0 · draft · See who is working in the document
+### COL-002 · M0 · verified · See who is working in the document
 
 Show the names of connected colleagues, viewing or editing state, arrival and departure, and labelled live cursors and selections. Distinguish the working draft from historical views. Let users hide cursor overlays without hiding changes. Keep transient presence separate from [revision history](drafting.md#doc-014).
 
@@ -23,6 +23,8 @@ List colleagues connected to the same working draft and show whether each is edi
 Show an editor's name at their caret and mark their selection in the shared revision. Show its clause number in the colleague list. Publish positions from the saved editor state and display them on the corresponding revision so that intervening edits cannot move an overlay to the wrong text. Let each viewer switch off the markers while keeping document updates and the colleague list active.
 
 **Acceptance.** Two editors see each other’s names and positions without relying on colour. Reconnection does not duplicate participants. A disconnected participant expires after a bounded timeout. Revocation ends live access and removes presence. No presence data enters client files.
+
+**Evidence.** [Presence lease and Chromium acceptance tests](../../tests/requirements/COL-002/presence.test.mjs).
 
 <a id="col-003"></a>
 ### COL-003 · M0 · draft · Co-edit a shared draft
