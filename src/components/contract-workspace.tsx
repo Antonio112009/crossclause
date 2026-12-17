@@ -11,6 +11,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
+import { ContractTabs } from "@/components/contract-tabs"
 import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
 import { ClauseImpact } from "@/components/clause-impact"
@@ -595,7 +596,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     </section>
   </IdentityShell>
 
-  return <div className="workspace" data-reading={reading} data-appearance={darkAppearance ? "dark" : "light"}
+  return <div className="workspace" data-reading={reading} data-tabs={Boolean(stored)} data-appearance={darkAppearance ? "dark" : "light"}
     onKeyDown={event => {
       if (event.key !== "Escape") return
       if (editable && clauseForm) cancelClause()
@@ -623,6 +624,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           versionsHref={stored?.versionsHref} notesHref={notesHref} canPrint={exportable} />
       </div>
     </header>
+
+    {stored && <ContractTabs scope={stored.tabs} projectHref={stored.projectHref} unsaved={unsaved} />}
 
     <header className="document-bar">
       <div className="document-name">

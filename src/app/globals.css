@@ -30,6 +30,20 @@ button:not([disabled]) { cursor: pointer; }
 .loading { display: grid; min-height: 100dvh; place-items: center; color: var(--soft); }
 .workspace { height: 100dvh; min-height: 350px; display: grid; grid-template-rows: 57px 82px minmax(0, 1fr); overflow: hidden; }
 
+
+.workspace[data-tabs="true"] { grid-template-rows: 57px auto 82px minmax(0, 1fr); }
+.contract-tabs { min-width: 0; background: var(--surface); border-bottom: 1px solid var(--border); }
+.contract-tabs > ul { display: flex; gap: 5px; list-style: none; padding: 5px 12px 3px; margin: 0; overflow-x: auto; }
+.contract-tabs li {
+  display: flex; align-items: center; gap: 4px; flex: 0 0 auto;
+  max-width: min(250px, 72vw); padding: 2px 6px; border: 1px solid transparent; border-radius: 6px;
+}
+.contract-tabs li[data-active="true"] { background: var(--background); border-color: var(--border); }
+.contract-tabs li > a { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; }
+.contract-tabs li > a span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.contract-tabs li > a small { flex: 0 0 auto; color: var(--soft); }
+.contract-tabs > p { padding: 2px 12px 5px; font-size: 12px; }
+
 .topbar, .document-bar { display: flex; align-items: center; background: white; border-bottom: 1px solid var(--border); padding-inline: 27px; }
 .topbar { gap: 29px; }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 720; letter-spacing: -.07em; }
@@ -216,6 +230,7 @@ button:not([disabled]) { cursor: pointer; }
 }
 @media (max-width: 680px) {
   .workspace { grid-template-rows: 51px 70px minmax(0,1fr); }
+  .workspace[data-tabs="true"] { grid-template-rows: 51px auto 70px minmax(0, 1fr); }
   .topbar, .document-bar { padding-inline: 12px; }
   .breadcrumbs, .sample-label, .file-icon { display: none; }
   .document-name h1 { font-size: 16px; }
@@ -288,7 +303,7 @@ button:not([disabled]) { cursor: pointer; }
   }
   .topbar, .document-bar, .outline-pane, .outline-pane[data-open="true"], .editor-bar, .inspector,
   .inspector[data-open="true"], .work-area[data-inspector="false"] .inspector[data-open="true"],
-  .reference-hint, .recovery { display: none; }
+  .reference-hint, .recovery, .contract-tabs { display: none; }
   .print-draft { display: inline; }
   .editor-document .tiptap { caret-color: transparent; }
   .paper ::selection { background: transparent; color: inherit; }

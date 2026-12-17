@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { ContractTabScope } from "./contract-tabs"
 import type { ClauseId, OrderedDraft } from "./contract"
 import type { DraftingGuidance } from "./drafting-questions"
 
@@ -27,6 +28,7 @@ export type StoredDraft = {
   governingLaw?: string | null
   origin: string
   contractHref: string
+  tabs: ContractTabScope
   projectHref: string
   versionsHref: string
   notesHref?: string
