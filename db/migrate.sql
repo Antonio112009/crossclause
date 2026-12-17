@@ -164,4 +164,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (16);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 17
+) AS apply_revision_governing_law \gset
+
+\if :apply_revision_governing_law
+  \ir migrations/0017_revision_governing_law.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (17);
+\endif
+
 COMMIT;

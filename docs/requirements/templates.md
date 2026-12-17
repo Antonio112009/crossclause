@@ -45,7 +45,7 @@ Authors link sections and prompts to fields and interview answers. Suggest a sch
 **Acceptance.** Repeating answers cannot duplicate sections. When a condition ceases to apply after manual editing, offer retention or removal, show affected links and preserve history.
 
 <a id="tpl-007"></a>
-### TPL-007 · M0 · draft · Browse the bundled starter library
+### TPL-007 · M0 · verified · Browse the bundled starter library
 
 Ship versioned starter templates for the following documents. Each entry identifies purpose, intended parties, applicable jurisdiction, revision, review status, assumptions, required inputs and interview questions. Use [template creation](#tpl-001) for custom versions. Make unanswered questions usable without a model and connect them to the [AI interview](assistant.md#ast-002) when available. Clearly identify unreviewed content.
 
@@ -65,6 +65,8 @@ The project library previews the initial England and Wales starter entries. Each
 - Termination Agreement
 
 **Acceptance.** A fresh installation lists all twelve starters. Preview questions and jurisdiction before creating a draft. Flag mismatches with the selected law. Editing a local copy or updating the library cannot alter an existing contract or imply legal approval.
+
+**Evidence.** [Starter catalogue and Chromium acceptance tests](../../tests/requirements/TPL-007/starters.test.mjs).
 
 <a id="tpl-008"></a>
 ### TPL-008 · M0 · draft · Design document branding visually

@@ -18,7 +18,7 @@ export function DraftCreationForm({ action, createLabel, nameLimit, starterLaw }
   const field = useId()
   const selected = parseGoverningLaw(law, customName)
   const selectedName = governingLawName(selected ?? null)
-  const mismatch = starterLaw && selected && selectedName !== starterLaw.name
+  const mismatch = starterLaw && selected && selected.code !== starterLaw.code && selectedName !== starterLaw.name
 
   return <form className="identity-form draft-creation-form" action={submit}>
     <fieldset disabled={pending}>

@@ -14,6 +14,7 @@ import type { DraftSave } from "@/lib/draft-save"
 import { isClauseId } from "@/lib/contract"
 import { noteText, validNoteReason } from "@/lib/clause-notes"
 import { findStarterTemplate, type StarterReference } from "@/lib/starter-templates"
+import { parseGoverningLaw } from "@/lib/governing-law"
 
 async function writeIdentity() {
   const identity = await pageIdentity()
@@ -44,13 +45,15 @@ async function createProjectDraft(organisationId: string, projectId: string, req
   if (!identity) return "Could not verify this request."
   const title = contractTitle(form.get("name"))
   if (!title) return `Enter a contract title of up to ${contractTitleLimit} characters.`
+  const law = parseGoverningLaw(form.get("governingLaw"), form.get("customLaw"))
+  if (law === undefined) return "Choose a governing law, enter another legal system or leave it open."
   if (starter && findStarterTemplate(starter.id)?.version !== starter.version) {
     return "This starter version is unavailable. Reopen the catalogue and select a version."
   }
 
   const contract = await createContract(identity.runtime.applicationPool, {
     organisationId, projectId, contractId: requestId, actorId: identity.actor.id,
-  }, title, starter).catch(() => undefined)
+  }, title, starter, law).catch(() => undefined)
   if (contract === undefined) return "Could not create the draft. Try again."
   if (!contract) return "This draft could not be created for this project."
   redirect(`/workspace/${organisationId}/projects/${projectId}/contracts/${contract.id}`)

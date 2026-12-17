@@ -239,4 +239,30 @@ test("DOC-001 DOC-003 project drafts open at their saved revision and reject con
     assert.equal((await saveContract(pool, firstScope, { requestId: randomUUID(), base: 1, draft: stored.draft })).status, "saved")
     assert.deepEqual(await readContract(pool, secondScope), copy)
   })
+
+  await t.test("LAW-001 an explicit governing law survives draft saves, fixed views and restoration", async () => {
+    const starter = findStarterTemplate("sow")
+    const reference = { id: starter.id, version: starter.version }
+    const scoped = { ...owner, contractId: randomUUID() }
+    const law = { code: "SC", customName: null }
+    const title = "Synthetic selection of governing law"
+    const created = await createContract(pool, scoped, title, reference, law)
+    assert(created)
+    assert.deepEqual(await createContract(pool, scoped, title, reference, law), created)
+    assert.equal(await createContract(pool, scoped, title, reference, { code: "EW", customName: null }), null)
+    assert.equal(await createContract(pool, scoped, title, reference), null)
+
+    const first = await readContract(pool, scoped, 1)
+    assert.deepEqual(first.governingLaw, law)
+    assert.equal(first.starterId, reference.id)
+    const snapshot = await nameContractSnapshot(pool, scoped, { id: randomUUID(), revision: 1, name: "Original selection" })
+    const clause = first.draft.order[0]
+    first.draft.clauses[clause].content[0].content = [{ type: "text", text: "Updated draft text." }]
+    assert.equal((await saveContract(pool, scoped, { requestId: randomUUID(), base: 1, draft: first.draft })).status, "saved")
+    assert.deepEqual((await readContract(pool, scoped)).governingLaw, law)
+    assert.deepEqual((await readContract(pool, scoped, 1)).governingLaw, law)
+    assert.equal((await restoreContractSnapshot(pool, scoped, snapshot.id, { requestId: randomUUID(), base: 2 })).status, "saved")
+    assert.deepEqual((await readContract(pool, scoped)).governingLaw, law)
+    assert.equal((await readContract(pool, owner, 1)).governingLaw, null)
+  })
 })

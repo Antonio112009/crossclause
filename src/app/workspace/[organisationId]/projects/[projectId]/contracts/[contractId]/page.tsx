@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import Link from "next/link"
 import { workspaceIdentity } from "@/app/_identity"
 import { ContractWorkspace } from "@/components/contract-workspace"
+import { governingLawName } from "@/lib/governing-law"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { contractLink, parseContractLink } from "@/lib/contract-links"
 import { readContract } from "@/server/contracts"
@@ -51,6 +52,7 @@ export default async function ContractPage({ params, searchParams }: {
     title: contract.title,
     organisation: organisation.name,
     project: project.name,
+    governingLaw: governingLawName(contract.governingLaw),
     origin: identity.runtime.origin,
     contractHref,
     projectHref,
