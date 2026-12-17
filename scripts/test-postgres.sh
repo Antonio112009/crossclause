@@ -59,7 +59,7 @@ second_migrator=$!
 wait "$first_migrator"
 wait "$second_migrator"
 run_sql crossclause_migrator -f /crossclause-db/migrate.sql
-test "$(run_sql crossclause_migrator -Atc 'SELECT version FROM crossclause.schema_migration ORDER BY version')" = $'1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n32\n33\n34\n35\n36\n37\n38\n39\n40\n41\n42\n43\n44\n45\n46\n47\n48\n49'
+test "$(run_sql crossclause_migrator -Atc 'SELECT version FROM crossclause.schema_migration ORDER BY version')" = $'1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n32\n33\n34\n35\n36\n37\n38\n39\n40\n41\n42\n43\n44\n45\n46\n47\n48\n49\n50'
 node_image=docker.io/library/node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
 if [[ "$mode" == "--benchmark" ]]; then
   run_sql postgres -v contracts="$benchmark_contracts" -f /crossclause-db/test/benchmark-workspace.sql

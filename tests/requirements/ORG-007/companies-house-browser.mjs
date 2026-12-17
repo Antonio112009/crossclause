@@ -25,6 +25,8 @@ try {
   await owner.getByLabel("Trading name", { exact: true }).fill("Trading fixture")
   await owner.getByLabel("Tax identifier or VAT number", { exact: true }).fill("Manual tax fixture")
   await owner.getByLabel("Country of registration", { exact: true }).fill("United Kingdom")
+  const terms = "Keep the agreed terms from the private fixture."
+  await owner.getByLabel("Standard payment terms", { exact: true }).fill(terms)
 
   const number = lookup.getByLabel("Public company registration number", { exact: true })
   const search = lookup.getByRole("button", { name: "Look up company", exact: true })
@@ -48,6 +50,7 @@ try {
   assert.equal(saved.tradingName, "Trading fixture")
   assert.equal(saved.taxIdentifier, "Manual tax fixture")
   assert.equal(saved.registrationCountry, "United Kingdom")
+  assert.equal(saved.paymentTerms, terms)
 
   await number.fill("SC123457")
   await search.click()

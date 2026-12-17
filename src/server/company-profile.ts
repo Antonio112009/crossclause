@@ -12,7 +12,8 @@ type CompanyProfile = CompanyProfileDetails & {
 const profileColumns = `
   version, created_by AS "createdBy", created_at AS "createdAt",
   legal_name AS "legalName", trading_name AS "tradingName", registration_country AS "registrationCountry",
-  registration_number AS "registrationNumber", tax_identifier AS "taxIdentifier", registered_address AS "registeredAddress"
+  registration_number AS "registrationNumber", tax_identifier AS "taxIdentifier", registered_address AS "registeredAddress",
+  payment_terms AS "paymentTerms"
 `
 
 export function readCompanyProfile(pool: Pool, scope: OrganisationScope, version: number | null = null) {
@@ -27,9 +28,10 @@ export function readCompanyProfile(pool: Pool, scope: OrganisationScope, version
 }
 
 export async function saveCompanyProfile(pool: Pool, scope: OrganisationScope, input: {
-  base: number; requestId: string; details: CompanyProfileDetails
+  base: number; requestId: string; details: Omit<CompanyProfileDetails, "paymentTerms"> & { paymentTerms?: string }
 }): Promise<"saved" | "conflict" | "unavailable"> {
-  const { base, requestId, details } = input
+  const { base, requestId } = input
+  const details = { ...input.details, paymentTerms: input.details.paymentTerms ?? "" }
   if (!validUuid(requestId) || !Number.isInteger(base) || base < 0 || base >= 2_147_483_647) return "unavailable"
   const { organisationId, actorId } = scope
   return withOrganisationWrite(pool, scope, async client => {
@@ -42,14 +44,14 @@ export async function saveCompanyProfile(pool: Pool, scope: OrganisationScope, i
     const result = await client.query(`
       INSERT INTO crossclause.company_profile_version
         (organisation_id, version, request_id, created_by, legal_name, trading_name, registration_country,
-          registration_number, tax_identifier, registered_address)
-      SELECT $1::uuid, $2::integer + 1, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10
+          registration_number, tax_identifier, registered_address, payment_terms)
+      SELECT $1::uuid, $2::integer + 1, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10, $11
       WHERE $2 = COALESCE((
         SELECT max(version) FROM crossclause.company_profile_version WHERE organisation_id = $1
       ), 0)
       ON CONFLICT DO NOTHING
     `, [organisationId, base, requestId, actorId, details.legalName, details.tradingName,
-      details.registrationCountry, details.registrationNumber, details.taxIdentifier, details.registeredAddress])
+      details.registrationCountry, details.registrationNumber, details.taxIdentifier, details.registeredAddress, details.paymentTerms])
     if (result.rowCount === 1) return "saved"
 
     const previous = await client.query<CompanyProfile>(`
