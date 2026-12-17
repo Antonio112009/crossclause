@@ -39,6 +39,10 @@
     "reversed": "Reversed revision {revision}"
   },
   "organisation": {
+    "members": "Members",
+    "memberName": "Name",
+    "memberRole": "Organisation role",
+    "memberJoined": "Joined",
     "search": "Search organisation",
     "reviews": "Contracts awaiting my review",
     "questions": "Open drafting questions",
