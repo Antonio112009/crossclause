@@ -46,6 +46,13 @@ case "${1:-}" in
     '
     exec node node_modules/next/dist/bin/next start --hostname 0.0.0.0 --port 3000
     ;;
+  integrity-worker)
+    if [ -z "${CROSSCLAUSE_DATABASE_URL:-}" ]; then
+      password=$(read_secret CROSSCLAUSE_APP_PASSWORD)
+      export CROSSCLAUSE_DATABASE_URL="postgresql://crossclause_app:$password@db/crossclause"
+    fi
+    exec node scripts/run-integrity-worker.ts
+    ;;
   provision-owner)
     shift
     if [ -z "${CROSSCLAUSE_MIGRATION_DATABASE_URL:-}" ]; then
@@ -55,7 +62,7 @@ case "${1:-}" in
     exec node scripts/provision-owner.ts "$@"
     ;;
   *)
-    printf 'Expected web or provision-owner\n' >&2
+    printf 'Expected web, integrity-worker or provision-owner\n' >&2
     exit 2
     ;;
 esac

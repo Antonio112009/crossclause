@@ -21,8 +21,9 @@ COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=build /app/package.json /app/next.config.ts ./
 COPY --from=build --chown=node:node /app/.next ./.next
 COPY LICENSE THIRD_PARTY_NOTICES.md ./
-COPY scripts/provision-owner.ts ./scripts/provision-owner.ts
+COPY scripts/provision-owner.ts scripts/run-integrity-worker.ts ./scripts/
 COPY src/server ./src/server
+COPY src/lib ./src/lib
 COPY deploy/start.sh ./deploy/start.sh
 USER node
 EXPOSE 3000

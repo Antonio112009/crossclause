@@ -26,6 +26,7 @@ async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: st
     contractHref: "/workspace/" + scope.organisationId + "/projects/" + scope.projectId + "/contracts/" + scope.contractId,
     snapshot,
     title: contract.title,
+    canRun: contract.canEdit,
     canDecide: !project.archivedAt && (organisation.role === "owner" || organisation.role === "reviewer"),
     governingLaw,
     reviewScope: {

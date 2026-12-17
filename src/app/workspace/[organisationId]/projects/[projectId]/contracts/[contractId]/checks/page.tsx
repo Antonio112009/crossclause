@@ -9,10 +9,12 @@ import { SignOutButton } from "@/components/identity-forms"
 import { buttonVariants } from "@/components/ui/button"
 import { contractLink } from "@/lib/contract-links"
 import { findingCategories, findingSeverities, integrityCoverageGaps, integrityRulesVersion } from "@/lib/draft-integrity"
+import { integrityCheck, listIntegrityRuns } from "@/server/integrity-runs"
 import { readSnapshotIntegrity } from "@/server/snapshot-integrity"
 import { validUuid } from "@/server/organisations"
 import { integrityDecisionOutcomes, type IntegrityDecision } from "@/lib/integrity-decisions"
-import { saveFindingDecision } from "./actions"
+import { changeIntegrityRun, saveFindingDecision } from "./actions"
+import { IntegrityRunForm } from "./integrity-run-form"
 import { FindingDecisionForm } from "./finding-decision-form"
 
 const entryDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
@@ -38,10 +40,14 @@ export default async function IntegrityPage({ params, searchParams }: {
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
-  const report = await readSnapshotIntegrity(identity.runtime.applicationPool, scope, snapshotId).catch(() => undefined)
-  if (report === undefined) return <IdentityUnavailable />
+  const pool = identity.runtime.applicationPool
+  const checklist = await Promise.all([
+    readSnapshotIntegrity(pool, scope, snapshotId), listIntegrityRuns(pool, scope, snapshotId),
+  ]).catch(() => undefined)
+  if (!checklist) return <IdentityUnavailable />
+  const [report, runs] = checklist
   if (!report) notFound()
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun } = report
   const visible = findings.filter(finding => (!type || finding.kind === type) && (!severity || finding.severity === severity))
 
   return <IdentityShell wide actions={<SignOutButton />}>
@@ -66,6 +72,49 @@ export default async function IntegrityPage({ params, searchParams }: {
       {starter ? <p>Starter structure · {starter.title} · Version {starter.version}</p> :
         <p>Starter structure is unavailable for this snapshot.</p>}
       <p className="projects-empty">{integrityCoverageGaps}</p>
+    </section>
+    <section className="workspace-projects" aria-labelledby="integrity-runs-title">
+      <h2 id="integrity-runs-title">Saved check runs</h2>
+      <p>Run selected structural checks on this fixed revision. These checks use no AI or external services.</p>
+      {canRun && <IntegrityRunForm key={runs[0]?.id ?? snapshot.id} queue
+        action={changeIntegrityRun.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID(), "queue")} />}
+      {runs.length > 0 && <>
+        <form method="get" className="my-3">
+          <input type="hidden" name="snapshot" value={snapshot.id} />
+          {type && <input type="hidden" name="type" value={type} />}
+          {severity && <input type="hidden" name="severity" value={severity} />}
+          <button type="submit" className={buttonVariants({ variant: "outline" })}>Refresh run status</button>
+        </form>
+        <ol className="organisation-list">
+          {runs.map(run => <li key={run.id} className="version-row">
+            <div className="organisation-title">
+              <strong className="capitalize">{run.status}</strong>
+              <p>Revision {run.revision} · Rules version {run.rulesVersion} ·{" "}
+                <time dateTime={run.requestedAt.toISOString()}>{entryDate.format(run.requestedAt)} UTC</time></p>
+              <p>{[
+                run.checks & integrityCheck.clauses ? "Empty clauses and unresolved references" : null,
+                run.checks & integrityCheck.starter ? "Missing starter sections" : null,
+              ].filter(Boolean).join(" · ")}</p>
+              {run.result && <details>
+                <summary>{run.result.findings.length} {run.result.findings.length === 1 ? "finding" : "findings"}</summary>
+                {run.result.checkedClauses !== null && <p>Clauses checked · {run.result.checkedClauses}</p>}
+                {run.result.starter === "unavailable" && <p>Starter structure is unavailable for this snapshot.</p>}
+                {run.result.findings.length > 0 && <ul className="discussion-history">
+                  {run.result.findings.map(finding => <li key={finding.id}>
+                    <Link href={contractLink(contractHref, { revision: run.revision, clause: finding.clause })}>
+                      {finding.label} · {finding.heading}
+                    </Link>
+                    <p>{finding.consequence}</p>
+                  </li>)}
+                </ul>}
+              </details>}
+            </div>
+            {canRun && run.requestedByMe && (run.status === "queued" || run.status === "running") &&
+              <IntegrityRunForm queue={false}
+                action={changeIntegrityRun.bind(null, organisationId, projectId, contractId, snapshot.id, run.id, "cancel")} />}
+          </li>)}
+        </ol>
+      </>}
     </section>
     <section className="workspace-projects" aria-labelledby="integrity-findings-title">
       <h2 id="integrity-findings-title">Findings</h2>

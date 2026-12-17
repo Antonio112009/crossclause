@@ -11,5 +11,6 @@
 !src/**
 !scripts
 !scripts/provision-owner.ts
+!scripts/run-integrity-worker.ts
 !deploy
 !deploy/start.sh

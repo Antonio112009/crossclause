@@ -41,6 +41,8 @@ docker compose up -d --wait
 docker compose ps --all
 ```
 
+The Compose stack starts `integrity-worker` after the database migrations. It polls PostgreSQL for saved structural check runs, using only the application database credential on the internal network. A stopped worker leaves pending runs in the database. Restart it with `docker compose restart integrity-worker` and inspect activity using `docker compose logs integrity-worker`. An interrupted run becomes eligible again when its two-minute lease expires, up to three execution attempts.
+
 Run the one-time owner command from Bash and enter the password through standard input. The command displays the new organisation ID and refuses subsequent runs.
 
 ```bash

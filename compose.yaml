@@ -46,6 +46,16 @@ services:
       timeout: 7s
       retries: 12
 
+  integrity-worker:
+    image: ${CROSSCLAUSE_IMAGE:?Set CROSSCLAUSE_IMAGE}
+    command: [integrity-worker]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    secrets: [CROSSCLAUSE_APP_PASSWORD]
+    networks: [database]
+    restart: unless-stopped
+
   owner:
     image: ${CROSSCLAUSE_IMAGE:?Set CROSSCLAUSE_IMAGE}
     command: [provision-owner]
