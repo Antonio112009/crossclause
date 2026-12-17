@@ -2,32 +2,55 @@
 
 # Single-server hosting
 
-Draft M0 guide. Images, compose.yaml, .env.example and administrative commands are pending. Replace this draft with a verified installation procedure after a clean-server trial before release.
+The Compose stack in `compose.yaml` currently runs the identity and organisation workspace. The complete setup will also cover contract persistence, worker startup, backups and the [M0 walkthrough](../acceptance.md#a).
 
 ## Preparation
 
 1. Prepare Linux with Docker Engine and Compose, persistent encrypted storage and an independent backup destination. Use the [pilot workload](../requirements/operations.md#ops-007) for sizing. Estimate local inference resources separately.
 2. Configure DNS and TLS at the reverse proxy. Expose HTTPS to users and restrict administration. Keep the database, worker and storage internal. For private installations use internal DNS and a VPN.
-3. Obtain a signed release and verify checksums and image versions. Use the release example to set the application URL, database connection, storage paths and references to session and encryption secrets. Keep secrets outside Git. Verify keys remain available after server loss.
+3. Use a reviewed checkout for the identity trial. For a published release, obtain the matching checkout and verify checksums and image digests. The SQL migrations shipped with the checkout must match the web image.
+
+## Configure the stack
+
+Create a private copy of `.env.example`.
+
+```sh
+install -m 600 .env.example .env
+```
+
+Set `CROSSCLAUSE_ORIGIN` to the exact public HTTPS origin and generate a different value for each of the five blank secrets with `openssl rand -hex 32`. Loopback HTTP is supported for a local trial. Keep the environment file outside version control and back it up separately. Check the resulting configuration with `docker compose config --quiet`.
+
+For a source trial, build the image selected by the example. For a published release set `CROSSCLAUSE_IMAGE` to the verified digest reference and pull that image.
+
+```sh
+docker build --tag crossclause:local .
+```
+
+The web port is bound to the host loopback address. Point a host HTTPS reverse proxy at `127.0.0.1:3000` or the configured port, and retain the original request host. PostgreSQL uses an internal Docker network and a named volume.
 
 ## First launch
 
-Proposed sequence from a future release directory after configuring secrets. The migration service must wait for database readiness and complete successfully before application startup.
+Start the stack after configuring the image and secrets. Compose waits for PostgreSQL, runs the database role setup and migrations, then starts the web process.
 
 ```sh
-docker compose config --quiet
-docker compose pull
-docker compose up -d --wait db
-docker compose run --rm migrate
-docker compose up -d --wait web worker
-docker compose ps
+docker compose up -d --wait
+docker compose ps --all
 ```
 
-Use the release’s one-time local command to create the first owner. Verify sign-in, MFA, disabled public registration, proxy access and worker readiness. Create a test project, run [scenario A](../acceptance.md#a), restart and compare the snapshot. Configure alerts for job failures, backup problems and disk usage.
+Run the one-time owner command from Bash and enter the password through standard input. The command displays the new organisation ID and refuses subsequent runs.
 
-## Identity setup for the server trial
+```bash
+read -r -s -p "First owner password: " owner_password
+printf '\n'
+printf '%s' "$owner_password" | docker compose run --rm -T --no-deps owner provision-owner owner@example.test "First Owner" "Example Organisation"
+unset owner_password
+```
 
-Provision three database logins in the dedicated PostgreSQL database before running `psql -X -f db/migrate.sql` as `crossclause_migrator`. The two web-process connection URLs use `crossclause_auth_app` for authentication and `crossclause_app` for application data. Keep the migration credential outside the web process.
+Sign in at `/sign-in`, enrol a time-based authenticator on the first visit and save the recovery codes offline. The workspace lists organisations where the account has an active membership. The content-free `/api/ready` endpoint returns HTTP 204 when both database logins can read their required schema objects. Test the HTTPS proxy separately from the local readiness probe.
+
+## Run outside Compose
+
+Provision three database logins in a dedicated PostgreSQL database before running `psql -X -f db/migrate.sql` as `crossclause_migrator`. The web process uses `crossclause_auth_app` for authentication and `crossclause_app` for application data. Run operator actions with the migration credential in a separate process.
 
 | Setting | Server use |
 | --- | --- |
@@ -37,7 +60,7 @@ Provision three database logins in the dedicated PostgreSQL database before runn
 | CROSSCLAUSE_DATABASE_URL | Connection for the application login. |
 | CROSSCLAUSE_MIGRATION_DATABASE_URL | Operator-only connection for the first-owner command. |
 
-With the migration URL in a protected operator-only environment file, enter the owner's password through standard input. The command displays the new organisation ID and refuses subsequent runs. This Bash example assumes the shell is already in the repository.
+With the migration URL in a protected operator-only environment file, enter the owner's password through standard input. This Bash example assumes the shell is already in the repository.
 
 ```bash
 read -r -s -p "First owner password: " owner_password
@@ -45,8 +68,6 @@ printf '\n'
 printf '%s' "$owner_password" | node --env-file=.env.owner scripts/provision-owner.ts owner@example.test "First Owner" "Example Organisation"
 unset owner_password
 ```
-
-With identity configured, the home route opens the private workspace. Sign in at `/sign-in`, enrol a time-based authenticator on the first visit and save the recovery codes offline. The workspace lists organisations where the account has an active membership. The PostgreSQL fixture exercises account creation, MFA and session revocation. A production HTTP test exercises Next.js sign-in against that fixture.
 
 ## Upgrade and recovery
 

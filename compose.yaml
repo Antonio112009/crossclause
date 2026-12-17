@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+services:
+  db:
+    image: docker.io/library/postgres:19.0-trixie@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553
+    environment:
+      POSTGRES_DB: crossclause
+      POSTGRES_PASSWORD_FILE: /run/secrets/CROSSCLAUSE_DB_ADMIN_PASSWORD
+    secrets: [CROSSCLAUSE_DB_ADMIN_PASSWORD]
+    volumes:
+      - database:/var/lib/postgresql
+    networks: [database]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, crossclause]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: docker.io/library/postgres:19.0-trixie@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553
+    entrypoint: [sh, /deploy/migrate.sh]
+    depends_on:
+      db:
+        condition: service_healthy
+    secrets: [CROSSCLAUSE_DB_ADMIN_PASSWORD, CROSSCLAUSE_MIGRATOR_PASSWORD, CROSSCLAUSE_AUTH_PASSWORD, CROSSCLAUSE_APP_PASSWORD]
+    volumes:
+      - ./deploy:/deploy:ro
+      - ./db:/crossclause-db:ro
+    networks: [database]
+
+  web:
+    image: ${CROSSCLAUSE_IMAGE:?Set CROSSCLAUSE_IMAGE}
+    environment:
+      CROSSCLAUSE_ORIGIN: ${CROSSCLAUSE_ORIGIN:?Set CROSSCLAUSE_ORIGIN}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${CROSSCLAUSE_WEB_PORT:-3000}:3000"
+    secrets: [CROSSCLAUSE_AUTH_PASSWORD, CROSSCLAUSE_APP_PASSWORD, CROSSCLAUSE_AUTH_SECRET]
+    networks: [web, database]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/ready', {signal: AbortSignal.timeout(6000)}).then(r => {if (!r.ok) process.exitCode = 1}, () => {process.exitCode = 1})"]
+      interval: 5s
+      timeout: 7s
+      retries: 12
+
+  owner:
+    image: ${CROSSCLAUSE_IMAGE:?Set CROSSCLAUSE_IMAGE}
+    command: [provision-owner]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    profiles: [operator]
+    secrets: [CROSSCLAUSE_MIGRATOR_PASSWORD]
+    networks: [database]
+
+secrets:
+  CROSSCLAUSE_DB_ADMIN_PASSWORD:
+    environment: CROSSCLAUSE_DB_ADMIN_PASSWORD
+  CROSSCLAUSE_MIGRATOR_PASSWORD:
+    environment: CROSSCLAUSE_MIGRATOR_PASSWORD
+  CROSSCLAUSE_AUTH_PASSWORD:
+    environment: CROSSCLAUSE_AUTH_PASSWORD
+  CROSSCLAUSE_APP_PASSWORD:
+    environment: CROSSCLAUSE_APP_PASSWORD
+  CROSSCLAUSE_AUTH_SECRET:
+    environment: CROSSCLAUSE_AUTH_SECRET
+
+volumes:
+  database:
+
+networks:
+  web:
+  database:
+    internal: true

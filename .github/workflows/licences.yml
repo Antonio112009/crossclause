@@ -37,3 +37,6 @@ jobs:
       - name: Test server identity against the PostgreSQL fixture
         if: hashFiles('src/server/organisations.ts') != ''
         run: bash scripts/test-postgres.sh --with-http
+      - name: Build and restart the self-hosted identity stack
+        if: hashFiles('compose.yaml') != ''
+        run: bash scripts/test-compose.sh

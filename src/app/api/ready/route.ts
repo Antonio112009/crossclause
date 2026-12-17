@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { getAuthRuntime } from "@/server/auth"
+
+export const dynamic = "force-dynamic"
+
+export async function GET() {
+  const headers = { "cache-control": "no-store" }
+  try {
+    const { authPool, applicationPool } = getAuthRuntime()
+    await Promise.all([
+      authPool.query("SELECT FROM crossclause_auth.session LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.visible_organisations() LIMIT 0"),
+    ])
+    return new Response(null, { status: 204, headers })
+  } catch {
+    return new Response(null, { status: 503, headers })
+  }
+}

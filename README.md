@@ -24,6 +24,8 @@ pnpm dev
 
 Open [the local editor](http://127.0.0.1:3000). Try clause 4, then follow its reference to clause 3 and the Business Day definition. Edit a sentence and reload to check the local draft. The [editor trial](docs/editor.md) records the current scope.
 
+The self-hosted identity trial runs the private organisation workspace, PostgreSQL, first-owner setup and two-factor sign-in. Follow the [Docker Compose setup](docs/guides/hosting.md) to try it on your own machine.
+
 ## Why we started Crossclause
 
 A client asks for 14-day payment terms. You update the schedule, but the main agreement still says 30 days. A month later, someone asks which deadline applies. The answer depends on what the schedule covers, which document takes priority and what the parties actually agreed.
@@ -97,7 +99,7 @@ A successful development cycle can still list untested features. To check whethe
 | The contract editor | [Editor evaluation](docs/editor.md) · [Templates](docs/requirements/templates.md) · [Live collaboration](docs/requirements/collaboration.md) |
 | Engineering | [System architecture](docs/architecture.md) · [PostgreSQL design](docs/database.md) · [Acceptance scenarios](docs/acceptance.md) |
 | AI and integrations | [Model costs](docs/requirements/models.md) · [MCP permissions](docs/requirements/integrations.md#api-011) · [Draft client guide](docs/guides/clients.md) |
-| Running your own installation | [Proposed deployment procedure](docs/guides/hosting.md) · [Operational requirements](docs/requirements/operations.md) |
+| Running your own installation | [Docker Compose setup](docs/guides/hosting.md) · [Operational requirements](docs/requirements/operations.md) |
 
 ## Help shape Crossclause
 

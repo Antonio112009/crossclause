@@ -1,0 +1,14 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!postcss.config.mjs
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+!src
+!src/**
+!scripts
+!scripts/provision-owner.ts
+!deploy
+!deploy/start.sh
