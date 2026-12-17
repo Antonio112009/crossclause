@@ -34,6 +34,8 @@ try {
   draft.clauses[target].content = [{ type: "paragraph", content: [
     { type: "reference", attrs: { target: source } },
   ] }]
+  const typed = "Apply clause 4. Compare clause 2.1, clause 3–5 and clause 100."
+  draft.clauses[source].content = [{ type: "paragraph", content: [{ type: "text", text: typed }] }]
   draft.clauses[other].content = [{ type: "paragraph", content: [
     { type: "reference", attrs: { target: missing, relationship: "precedence" } },
   ] }]
@@ -43,6 +45,21 @@ try {
   const outline = page.getByRole("navigation", { name: "Document outline", exact: true })
   const first = outline.getByRole("button", { name: /Engagement and main agreement$/ })
   await first.click()
+  const inspector = page.getByRole("complementary", { name: "Reference inspector", exact: true })
+  const possible = inspector.getByRole("region", { name: "Possible references from the wording", exact: true })
+  const candidate = possible.getByRole("button", { name: "Clause 4 Dependencies", exact: true })
+  await candidate.waitFor()
+  assert.equal(await possible.getByRole("button").count(), 1)
+  const editor = page.getByTestId("canvas").locator(".tiptap")
+  const selection = () => editor.evaluate(element => element.editor.state.selection.toJSON())
+  const before = await selection()
+  await candidate.press("Enter")
+  await inspector.getByRole("heading", { name: "Dependencies", exact: true }).waitFor()
+  await button(inspector, "Close inspector").click()
+  await candidate.waitFor()
+  await page.waitForFunction(id => document.activeElement?.dataset.target === id, draft.order[3])
+  assert.deepEqual(await selection(), before)
+  assert.deepEqual((await readContract(pool, scope)).draft.clauses[source].content, draft.clauses[source].content)
   const picker = page.getByRole("dialog", { name: "Insert clause reference", exact: true })
   async function insert(type) {
     await button(page, "Insert clause reference").click()
@@ -69,7 +86,6 @@ try {
   assert.deepEqual(saved.draft.order, draft.order)
 
   await outgoing.click()
-  const inspector = page.getByRole("complementary", { name: "Reference inspector", exact: true })
   await inspector.getByText("Affected clauses (1)", { exact: true }).click()
   const incoming = inspector.locator(`button[data-impact-target="${source}"]`)
   await incoming.getByText(/Exception.*Obligation dependency|Obligation dependency.*Exception/).waitFor()

@@ -80,11 +80,11 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**13 of 135 requirements verified.**
+**14 of 135 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 13 / 60 | 47 |
+| M0 | 14 / 60 | 46 |
 | M1 | 0 / 71 | 71 |
 | M2 | 0 / 4 | 4 |
 
@@ -166,11 +166,11 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · F · Local review and search — 3/13</summary>
+<summary>M0 · F · Local review and search — 4/13</summary>
 
 - [x] [DOC-005](docs/requirements/drafting.md#doc-005) Approve a revision · `verified` · `passed`
 - [x] [DOC-015](docs/requirements/drafting.md#doc-015) Record external signing · `verified` · `passed`
-- [ ] [LNK-001](docs/requirements/connections.md#lnk-001) Trace dependencies · `draft` · `partial`
+- [x] [LNK-001](docs/requirements/connections.md#lnk-001) Trace dependencies · `verified` · `passed`
 - [ ] [LNK-002](docs/requirements/connections.md#lnk-002) Assess the impact of an edit · `draft` · `partial`
 - [ ] [LNK-003](docs/requirements/connections.md#lnk-003) Find comparable clauses · `draft` · `partial`
 - [x] [LNK-007](docs/requirements/connections.md#lnk-007) Inspect references without losing position · `verified` · `passed`

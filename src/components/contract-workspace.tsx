@@ -38,6 +38,7 @@ import { reconcileDraft, sameDraft } from "@/lib/draft-merge"
 import { contractLink } from "@/lib/contract-links"
 import { RemoveClauseControl } from "@/components/remove-clause-control"
 import { clauseImpact } from "@/lib/clause-impact"
+import { numberedClauseMentions } from "@/lib/numbered-clause-mentions"
 import { documentFootnotes } from "@/lib/document-footnotes"
 import type { StoredDraft } from "@/lib/draft-save"
 import {
@@ -682,6 +683,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const context = viewed ? targetClause(viewed) : active
   const contextBody = draft.clauses[context]
   const affected = useMemo(() => clauseImpact(draft, context), [draft, context])
+  const possibleTargets = useMemo(() => numberedClauseMentions(draft, context), [draft, context])
   const footnotes = useMemo(() => documentFootnotes(draft), [draft])
   const related = contextBody ? [...referenceRelationships(contextBody)].filter(([target]) => target !== viewed) : []
   const contextTitle = targetTitle(context, draft.clauses)
@@ -991,6 +993,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                 </span>}
               </button>)}
             </div>
+            {possibleTargets.length > 0 && <section className="linked" aria-label="Possible references from the wording">
+              <h4>Possible references from the wording</h4>
+              {possibleTargets.map(target => <button key={target} type="button" className="reference-card" data-target={target}
+                onClick={event => openTarget(target, event.currentTarget)}>
+                <span className="reference-card-label">{targetLabel(target, draft.order)}</span>
+                <span className="reference-card-title">{targetTitle(target, draft.clauses)}<ArrowRight size={16} aria-hidden="true" /></span>
+              </button>)}
+            </section>}
           </>}
           {!footnote && contextBody && <ClauseImpact affected={affected} draft={draft} target={context} inspect={openTarget} />}
         </div>
