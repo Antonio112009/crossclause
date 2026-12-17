@@ -46,5 +46,37 @@
     "reason": "Unmodified build tool installed from upstream. Review executable-form source availability and notices before redistribution.",
     "review": "https://github.com/Antonio112009/crossclause/blob/main/docs/dependency-review.md",
     "expires": "2027-06-16"
+  },
+  {
+    "name": "@swc/core-darwin-arm64",
+    "version": "1.16.31",
+    "license": "Apache-2.0 AND MIT",
+    "reason": "Unmodified native SWC binary. Preserve both the Apache licence in LICENSE and the Node.js MIT notice in README.md.",
+    "review": "https://github.com/Antonio112009/crossclause/blob/main/docs/dependency-review.md#interface-localisation",
+    "expires": "2027-06-16"
+  },
+  {
+    "name": "@swc/core-darwin-x64",
+    "version": "1.16.31",
+    "license": "Apache-2.0 AND MIT",
+    "reason": "Unmodified native SWC binary. Preserve both the Apache licence in LICENSE and the Node.js MIT notice in README.md.",
+    "review": "https://github.com/Antonio112009/crossclause/blob/main/docs/dependency-review.md#interface-localisation",
+    "expires": "2027-06-16"
+  },
+  {
+    "name": "@swc/core-linux-arm64-gnu",
+    "version": "1.16.31",
+    "license": "Apache-2.0 AND MIT",
+    "reason": "Unmodified native SWC binary. Preserve both the Apache licence in LICENSE and the Node.js MIT notice in README.md.",
+    "review": "https://github.com/Antonio112009/crossclause/blob/main/docs/dependency-review.md#interface-localisation",
+    "expires": "2027-06-16"
+  },
+  {
+    "name": "@swc/core-linux-x64-gnu",
+    "version": "1.16.31",
+    "license": "Apache-2.0 AND MIT",
+    "reason": "Unmodified native SWC binary. Preserve both the Apache licence in LICENSE and the Node.js MIT notice in README.md.",
+    "review": "https://github.com/Antonio112009/crossclause/blob/main/docs/dependency-review.md#interface-localisation",
+    "expires": "2027-06-16"
   }
 ]
