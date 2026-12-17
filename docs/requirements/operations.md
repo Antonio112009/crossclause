@@ -15,7 +15,7 @@ The readiness probe checks the revision presentation, drafting brief and project
 
 **Acceptance.** On a clean server without SaaS create a contract, restart and reopen the same version. Missing required secrets block service and identify the missing setting by name.
 
-**Evidence.** [Clean Compose installation, first-owner setup and draft recovery](../../tests/requirements/OPS-001/compose.test.mjs).
+**Evidence.** [Clean Compose installation over HTTPS, first-owner setup and draft recovery](../../tests/requirements/OPS-001/compose.test.mjs).
 
 <a id="ops-002"></a>
 ### OPS-002 · M0 · draft · Protect data
