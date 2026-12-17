@@ -13,6 +13,8 @@ Analyse a [snapshot](drafting.md#doc-004) with explicitly selected schedules. Se
 
 Editors choose snapshot, schedules and checks. Show queue, progress, cancellation and retry of failed parts. Record rule, parameter and executor versions. Distinguish completed, inapplicable with reason, missing data, failed and cancelled checks.
 
+From the working editor, an editor can run the structural check on the last confirmed revision without naming a snapshot. Show its revision, rule version, coverage and exact links to affected clauses. A newer save leaves the displayed results intact and prompts the editor to run again. Label pending edits and preserve the result while the editor inspects a reference.
+
 **Acceptance.** Edits during analysis leave inputs fixed. Show partial failure alongside successes. Retries do not duplicate findings.
 
 <a id="rev-002"></a>

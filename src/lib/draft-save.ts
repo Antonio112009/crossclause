@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ContractTabScope } from "./contract-tabs"
 import type { ClauseId, OrderedDraft } from "./contract"
+import type { IntegrityStarter } from "./draft-integrity"
 import type { DraftingGuidance } from "./drafting-questions"
 import type { RevisionLetterhead } from "./letterheads"
 
@@ -36,6 +37,7 @@ export type StoredDraft = {
   versionsHref: string
   notesHref?: string
   draftingGuidance?: DraftingGuidance
+  integrityStarter?: IntegrityStarter
   revision: number
   savedAt: string
   fixed: boolean
