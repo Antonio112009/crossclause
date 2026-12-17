@@ -71,7 +71,7 @@ Tab enters the outline at the active clause. Arrow keys move keyboard focus betw
 <a id="ux-007"></a>
 ### UX-007 · M0 · draft · Inspect references alongside work in progress
 
-The right panel hosts contextual tools such as findings, [linked clauses](connections.md#lnk-007), preview, chat and legal source search as they become available. Proposed layout: keep a pinned tool visible beside a second inspector only where the document remains comfortably readable. Otherwise temporarily replace the active tool. Back restores its draft message, scroll, selection and context. Use an overlay on narrow screens.
+The right panel hosts contextual tools such as findings, [linked clauses](connections.md#lnk-007), preview, chat and legal source search as they become available. Proposed layout: keep a pinned tool visible beside a second inspector only where the document remains comfortably readable. Otherwise temporarily replace the active tool. Back restores its draft message, scroll, selection and context. Use an overlay on narrow screens. Keep the inspector and its controls inside the viewport when organisation or project names are long.
 
 **Acceptance.** With an unsent message, inspect two nested references and return to the same draft. Resize from a wide display to tablet without losing work. Switching organisations never carries over private panel content.
 
