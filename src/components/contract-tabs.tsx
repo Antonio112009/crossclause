@@ -35,7 +35,7 @@ export function ContractTabs({ scope, projectHref, unsaved }: {
 }) {
   const { current, storageKey, organisationId } = scope
   const [tabs, setTabs] = useState<ContractTab[]>([current])
-  const [closeRequested, setCloseRequested] = useState(false)
+  const [blockedAction, setBlockedAction] = useState<"close" | "switch">()
 
   useEffect(() => {
     let pending: AbortController | undefined
@@ -80,9 +80,13 @@ export function ContractTabs({ scope, projectHref, unsaved }: {
     }
   }, [current, storageKey, organisationId])
 
+  useEffect(() => {
+    if (!unsaved) setBlockedAction(undefined)
+  }, [unsaved])
+
   function close(href: string, trigger: HTMLButtonElement) {
     if (href === current.href && unsaved) {
-      setCloseRequested(true)
+      setBlockedAction("close")
       return
     }
     persistPaths(storageKey, storedPaths(storageKey, organisationId).filter(path => path !== href))
@@ -98,7 +102,14 @@ export function ContractTabs({ scope, projectHref, unsaved }: {
         const label = tab.revision ? `${tab.title}, revision ${tab.revision}` : tab.title
         return <li key={tab.href} data-active={tab.href === current.href}>
           <a href={tab.href} aria-current={tab.href === current.href ? "page" : undefined} aria-label={label} title={label}
-            onClick={event => { if (tab.href === current.href) event.preventDefault() }}>
+            onClick={event => {
+              if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+              if (tab.href === current.href) event.preventDefault()
+              else if (unsaved) {
+                event.preventDefault()
+                setBlockedAction("switch")
+              }
+            }}>
             <span>{tab.title}</span>
             {tab.revision && <small>Revision {tab.revision}</small>}
           </a>
@@ -114,6 +125,7 @@ export function ContractTabs({ scope, projectHref, unsaved }: {
         </li>
       })}
     </ul>
-    {unsaved && closeRequested && <p role="status">Save your changes before closing this tab.</p>}
+    {unsaved && blockedAction && <p role="status">{blockedAction === "close"
+      ? "Save your changes before closing this tab." : "Save your changes before switching tabs."}</p>}
   </nav>
 }
