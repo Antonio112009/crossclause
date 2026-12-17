@@ -7,7 +7,8 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { SnapshotPrintFrame } from "@/components/snapshot-print-frame"
 import { validUuid } from "@/server/organisations"
-import { readPrintSnapshot } from "@/server/print-snapshot"
+import { readClientSnapshot } from "@/server/client-snapshot"
+import { buttonVariants } from "@/components/ui/button"
 
 export default async function SnapshotPrintPage({ params }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string; snapshotId: string }>
@@ -17,7 +18,7 @@ export default async function SnapshotPrintPage({ params }: {
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
-  const source = await readPrintSnapshot(identity.runtime.applicationPool, scope, snapshotId).catch(() => undefined)
+  const source = await readClientSnapshot(identity.runtime.applicationPool, scope, snapshotId).catch(() => undefined)
   if (source === undefined) return <IdentityUnavailable />
   if (!source) notFound()
 
@@ -28,7 +29,9 @@ export default async function SnapshotPrintPage({ params }: {
     </Link>
     <header className="workspace-intro">
       <h1>Print view</h1>
-      <p>{source.contract.title} · {source.snapshot.name} · Revision {source.snapshot.revision}</p>
+      <p>{source.draft.title} · {source.snapshot.name} · Revision {source.snapshot.revision}</p>
+      <a href={versions + "/" + snapshotId + "/print/word"}
+        className={buttonVariants({ variant: "outline", className: "mt-3" })}>Download Word draft</a>
     </header>
     <SnapshotPrintFrame href={`${versions}/${snapshotId}/print/content`} />
   </IdentityShell>

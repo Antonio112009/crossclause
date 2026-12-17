@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { workspaceIdentity } from "@/app/_identity"
 import { validUuid } from "@/server/organisations"
-import { readPrintSnapshot, renderPrintSnapshot } from "@/server/print-snapshot"
+import { readClientSnapshot } from "@/server/client-snapshot"
+import { renderPrintDocument } from "@/lib/print-document"
 
 const headers = {
   "Cache-Control": "private, no-store",
@@ -20,9 +21,9 @@ export async function GET(_request: Request, { params }: {
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
 
   try {
-    const source = await readPrintSnapshot(identity.runtime.applicationPool, scope, snapshotId)
+    const source = await readClientSnapshot(identity.runtime.applicationPool, scope, snapshotId)
     if (!source) return new Response(null, { status: 404, headers })
-    return new Response(renderPrintSnapshot(source), { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } })
+    return new Response(renderPrintDocument(source.draft), { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } })
   } catch {
     return new Response(null, { status: 503, headers })
   }

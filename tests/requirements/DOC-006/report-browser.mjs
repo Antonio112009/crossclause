@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { Pool } from "pg"
@@ -44,10 +45,18 @@ try {
   const initial = await readContract(pool, scope)
   const [clause] = initial.draft.order
   const draft = structuredClone(initial.draft)
+  const schedule = "clause-" + randomUUID()
+  const footnote = "Retain the invoice statement with the signed schedule."
+  draft.order.push(schedule)
+  draft.clauses[schedule] = { type: "doc", attrs: { title: "Invoice evidence" },
+    content: [{ type: "paragraph", content: [{ type: "text", text: "Send evidence with each invoice." }] }] }
   draft.clauses[clause].attrs.title = "Fees [draft](fixture)"
   draft.clauses[clause].content[0].content = [
     { type: "text", text: "See the provision at " },
     { type: "reference", attrs: { target: "clause-" + randomUUID() } },
+    { type: "text", text: " and the evidence in " },
+    { type: "reference", attrs: { target: schedule } },
+    { type: "footnote", attrs: { text: footnote } },
   ]
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).status, "saved")
   const snapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Scope <review>" })
@@ -89,6 +98,33 @@ try {
   const guest = await browser.newPage()
   assert.equal((await guest.request.get(endpoint)).status(), 401)
 
+  const printUrl = url + "/versions/" + snapshot.id + "/print"
+  await owner.goto(printUrl)
+  const printable = owner.frameLocator('iframe[title="Printable contract"]')
+  await printable.getByText(footnote, { exact: true }).waitFor()
+  await printable.getByRole("link", { name: "Clause 2", exact: true }).waitFor()
+  const wordLink = owner.getByRole("link", { name: "Download Word draft", exact: true })
+  const wordEndpoint = new URL(await wordLink.getAttribute("href"), origin).href
+  const [word] = await Promise.all([owner.waitForEvent("download"), wordLink.click()])
+  assert.equal(word.suggestedFilename(), "crossclause-draft-revision-2.docx")
+  if (process.env.CROSSCLAUSE_WORD_FIXTURE_FILE) await word.saveAs(process.env.CROSSCLAUSE_WORD_FIXTURE_FILE)
+  const file = await word.path()
+  const readPart = part => execFileSync("unzip", ["-p", file, part], { encoding: "utf8" })
+  const document = readPart("word/document.xml")
+  const footnotes = readPart("word/footnotes.xml")
+  const metadata = readPart("docProps/core.xml")
+  const bookmark = "cc_" + schedule.slice(7).replaceAll("-", "")
+  assert(document.includes("Send evidence with each invoice.") && document.includes("Unresolved reference"))
+  assert(document.includes('w:anchor="' + bookmark + '"') && document.includes('w:name="' + bookmark + '"'))
+  assert(document.includes("Clause 2") && document.includes("w:footnoteReference"))
+  assert(footnotes.includes(footnote))
+  assert(![document, footnotes, metadata].some(part => part.includes("Private synthetic note") ||
+    part.includes("Live draft changes") || part.includes("Scope &lt;review&gt;")))
+  const wordAllowed = await editor.request.get(wordEndpoint)
+  assert.equal(wordAllowed.status(), 200)
+  assert.equal(wordAllowed.headers()["cache-control"], "private, no-store")
+  assert.equal((await reader.request.get(wordEndpoint)).status(), 404)
+
   await owner.goto(project + "/people")
   await button(owner, "Remove access for Fixture Editor").click()
   await button(owner, "Remove access for Fixture Editor").waitFor({ state: "hidden" })
@@ -96,6 +132,7 @@ try {
   assert.equal(revoked.status(), 404)
   assert.deepEqual(await revoked.json(), { error: "not_found" })
   assert.equal(revoked.headers()["content-disposition"], undefined)
+  assert.equal((await editor.request.get(wordEndpoint)).status(), 404)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
