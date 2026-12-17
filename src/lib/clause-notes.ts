@@ -10,6 +10,14 @@ export const noteReasons = {
 
 export type NoteReason = keyof typeof noteReasons
 export const noteLength = 10000
+export const noteSelectionLimit = 500
+export type ClauseNoteRange = { from: number; to: number }
+export type ClauseNoteSelection = ClauseNoteRange & { quote: string }
+
+export function validClauseNoteRange(range: ClauseNoteRange) {
+  return Number.isInteger(range.from) && Number.isInteger(range.to) && range.from >= 1 && range.to <= 1_000_000 &&
+    range.to > range.from && range.to - range.from <= noteSelectionLimit
+}
 
 export function validNoteReason(value: unknown): value is NoteReason {
   return typeof value === "string" && Object.hasOwn(noteReasons, value)

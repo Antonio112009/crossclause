@@ -16,9 +16,9 @@ import { recordDraftingDecision } from "@/server/drafting-decisions"
 import { validUuid } from "@/server/organisations"
 import { projectName, projectNameLimit, renameProject, setProjectArchived } from "@/server/projects"
 import type { DraftSave } from "@/lib/draft-save"
-import { isClauseId } from "@/lib/contract"
+import { isClauseId, type ClauseId } from "@/lib/contract"
 import { contractTagLabel, contractTagLimit } from "@/lib/contract-tags"
-import { noteText, validNoteReaction, validNoteReason } from "@/lib/clause-notes"
+import { noteText, validNoteReaction, validNoteReason, type ClauseNoteRange } from "@/lib/clause-notes"
 import { contractRevisionNumber } from "@/lib/contract-links"
 import { isDraftingDecisionState } from "@/lib/drafting-questions"
 import { findStarterTemplate } from "@/lib/starter-templates"
@@ -254,7 +254,7 @@ export async function writeContract(organisationId: string, projectId: string, c
 }
 
 export async function addClauseNote(organisationId: string, projectId: string, contractId: string, id: string, revision: number,
-  _previous: string | null, form: FormData) {
+  anchor: { clause: ClauseId; range: ClauseNoteRange } | null, _previous: string | null, form: FormData) {
   if (![organisationId, projectId, contractId, id].every(validUuid)) return "This draft is unavailable."
   const identity = await writeIdentity()
   if (!identity) return "Could not verify this request."
@@ -262,10 +262,11 @@ export async function addClauseNote(organisationId: string, projectId: string, c
   const reason = form.get("reason")
   const body = noteText(form.get("body"))
   if (!isClauseId(clause) || !validNoteReason(reason) || !body) return "Choose a clause and reason, and enter a note."
+  if (anchor && anchor.clause !== clause) return "Open the saved selection before flagging its wording."
 
   const note = await createClauseNote(identity.runtime.applicationPool, {
     organisationId, projectId, contractId, actorId: identity.actor.id,
-  }, { id, revision, clause, reason, body }).catch(() => undefined)
+  }, { id, revision, clause, reason, body, range: anchor?.range }).catch(() => undefined)
   if (note === undefined) return "Could not save your note. Try again."
   if (!note) return "This note could not be saved for the selected clause."
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/notes`

@@ -148,7 +148,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [x] [COL-003](docs/requirements/collaboration.md#col-003) Co-edit a shared draft · `verified` · `passed`
 - [ ] [COL-004](docs/requirements/collaboration.md#col-004) Discuss clauses in threads · `draft` · `partial`
 - [ ] [COL-005](docs/requirements/collaboration.md#col-005) Use the in-app Notification Centre · `draft` · `partial`
-- [ ] [DOC-013](docs/requirements/drafting.md#doc-013) Flag text for colleagues · `draft` · `untested`
+- [ ] [DOC-013](docs/requirements/drafting.md#doc-013) Flag text for colleagues · `draft` · `partial`
 
 </details>
 

@@ -3,15 +3,16 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { useEditorState, type Editor } from "@tiptap/react"
 import { Command, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
+import { selectionForNote, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 
-export function ContractCommands({ draft, editor, editable, selectClause, versionsHref, notesHref, canPrint, searchHref }: {
+export function ContractCommands({ draft, editor, editable, selectClause, versionsHref, notesHref, noteRevision, canPrint, searchHref }: {
   draft: OrderedDraft
   editor: Editor | null
   editable: boolean
   selectClause: (id: ClauseId) => void
   versionsHref?: string
   notesHref?: string
+  noteRevision?: number
   canPrint: boolean
   searchHref?: string
 }) {
@@ -21,6 +22,8 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   const history = useEditorState({ editor, selector: ({ editor }) => ({
     undo: editor?.can().undo() ?? false, redo: editor?.can().redo() ?? false,
   }) })
+
+  const noteSelection = useEditorState({ editor, selector: ({ editor }) => editor && selectionForNote(editor.state.selection) })
 
   function show() {
     setQuery("")
@@ -48,6 +51,16 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   }
   if (versionsHref) actions.push({ id: "versions", label: "Open version history", run: () => window.location.assign(versionsHref) })
   if (notesHref) actions.push({ id: "notes", label: "Open internal notes", run: () => window.location.assign(notesHref) })
+  if (notesHref && noteRevision && noteSelection) actions.push({
+    id: "flag-selection", label: "Flag selected wording", run: () => {
+      const url = new URL(notesHref, window.location.origin)
+      url.search = new URLSearchParams({
+        clause: noteSelection.clause, revision: String(noteRevision),
+        from: String(noteSelection.from), to: String(noteSelection.to),
+      }).toString()
+      window.location.assign(url)
+    },
+  })
   if (searchHref) actions.push({ id: "search", label: "Search this project", run: () => window.location.assign(searchHref) })
   if (versionsHref && editable) actions.push({
     id: "snapshot", label: "Name a snapshot", run: () => window.location.assign(versionsHref + "#item-name"),

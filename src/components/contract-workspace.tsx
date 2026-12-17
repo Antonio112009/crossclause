@@ -689,7 +689,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </>
         : <><span className="sample-label">Sample workspace</span><span className="avatar" aria-label="Local workspace">CC</span></>}
         <ContractCommands draft={draft} editor={editor} editable={editable} selectClause={selectClause}
-          versionsHref={stored?.versionsHref} notesHref={notesHref} canPrint={exportable} searchHref={stored?.projectSearchHref} />
+          versionsHref={stored?.versionsHref} notesHref={notesHref} noteRevision={!unsaved ? remote.confirmed.revision : undefined}
+          canPrint={exportable} searchHref={stored?.projectSearchHref} />
       </div>
     </header>
 
