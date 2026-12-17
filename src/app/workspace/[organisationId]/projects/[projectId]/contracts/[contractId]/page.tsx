@@ -7,6 +7,7 @@ import { ContractWorkspace } from "@/components/contract-workspace"
 import { governingLawName } from "@/lib/governing-law"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { contractLink, parseContractLink } from "@/lib/contract-links"
+import { readContractTab } from "@/lib/contract-tabs"
 import { findStarterVersion } from "@/lib/starter-templates"
 import { readContract } from "@/server/contracts"
 import { listDraftingDecisions } from "@/server/drafting-decisions"
@@ -61,6 +62,10 @@ export default async function ContractPage({ params, searchParams }: {
     ])),
   } : undefined
 
+  const tabOrganisation = organisationId.toLowerCase()
+  const tab = readContractTab(contractLink(contractHref, { revision: target.revision }), tabOrganisation)
+  if (!tab) notFound()
+
   return <ContractWorkspace key={contractLink(contractHref, target)} initial={contract.draft} stored={{
     appearanceKey: "crossclause:editor-appearance:" + identity.actor.id,
     title: contract.title,
@@ -69,6 +74,11 @@ export default async function ContractPage({ params, searchParams }: {
     governingLaw: governingLawName(contract.governingLaw),
     origin: identity.runtime.origin,
     contractHref,
+    tabs: {
+      organisationId: tabOrganisation,
+      storageKey: `crossclause:tabs:${identity.actor.id}:${tabOrganisation}`,
+      current: { href: tab.href, title: contract.title, revision: tab.revision },
+    },
     projectHref,
     versionsHref: contractHref + "/versions",
     draftingGuidance,
