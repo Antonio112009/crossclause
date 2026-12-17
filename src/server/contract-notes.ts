@@ -15,13 +15,39 @@ export type ClauseNote = {
   createdAt: Date
 }
 
+type ActivityKind = "reply" | "resolve" | "reopen"
+
+export type ClauseActivity = {
+  id: string
+  kind: ActivityKind
+  body: string | null
+  author: string
+  createdAt: string
+}
+
+export type ClauseDiscussion = ClauseNote & { activity: ClauseActivity[] }
+
+export type ClauseActivityInput =
+  | { id: string; noteId: string; kind: "reply"; body: string }
+  | { id: string; noteId: string; kind: "resolve" | "reopen" }
+
 const projection = `note_id AS id, clause_id AS clause, anchor_revision AS revision,
   reason, body, author_name AS author, created_at AS "createdAt"`
 
 export function listContractNotes(pool: Pool, scope: ContractScope) {
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<ClauseNote>(`
-      SELECT ${projection} FROM crossclause.clause_note
+    const { rows } = await client.query<ClauseDiscussion>(`
+      SELECT ${projection}, COALESCE((
+        SELECT jsonb_agg(jsonb_build_object(
+          'id', event.activity_id, 'kind', event.kind, 'body', event.body,
+          'author', event.author_name, 'createdAt', event.created_at
+        ) ORDER BY event.position)
+        FROM crossclause.clause_note_activity AS event
+        WHERE (event.organisation_id, event.project_id, event.contract_id, event.note_id)
+          = (note.organisation_id, note.project_id, note.contract_id, note.note_id)
+          AND event.applied
+      ), '[]'::jsonb) AS activity
+      FROM crossclause.clause_note AS note
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3
       ORDER BY created_at DESC, note_id
     `, [scope.organisationId, scope.projectId, scope.contractId])
@@ -59,5 +85,56 @@ export async function createClauseNote(pool: Pool, scope: ContractScope,
         AND anchor_revision = $5 AND clause_id = $6 AND reason = $7 AND body = $8 AND author_id = $9
     `, keys)
     return previous.rows[0] ?? null
+  })
+}
+
+export async function recordClauseActivity(pool: Pool, scope: ContractScope, input: ClauseActivityInput) {
+  if (!validUuid(input.noteId) || !validUuid(input.id)) return null
+  const { kind } = input
+  if (kind !== "reply" && kind !== "resolve" && kind !== "reopen") return null
+  const body = kind === "reply" ? noteText(input.body) : null
+  if (kind === "reply" && !body) return null
+  const keys = [scope.organisationId, scope.projectId, scope.contractId, input.noteId]
+
+  return withOrganisationWrite(pool, scope, async client => {
+    const note = await client.query(`
+      SELECT FROM crossclause.clause_note
+      WHERE (organisation_id, project_id, contract_id, note_id) = ($1, $2, $3, $4)
+    `, keys)
+    if (!note.rowCount) return null
+
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+      ["crossclause.note-activity/" + keys.join("/").toLowerCase()])
+    const { rows: [previous] } = await client.query<{
+      kind: ActivityKind; body: string | null; author_id: string; applied: boolean
+    }>(`
+      SELECT kind, body, author_id, applied FROM crossclause.clause_note_activity
+      WHERE (organisation_id, project_id, contract_id, note_id, activity_id) = ($1, $2, $3, $4, $5)
+    `, [...keys, input.id])
+    if (previous) {
+      if (previous.kind !== kind || previous.body !== body || previous.author_id !== scope.actorId.toLowerCase()) return null
+      return previous.applied ? "recorded" : "unchanged"
+    }
+
+    const { rows: [head] } = await client.query<{ position: number; resolved: boolean }>(`
+      SELECT COALESCE(max(position), 0) AS position, COALESCE((
+        SELECT kind = 'resolve' FROM crossclause.clause_note_activity
+        WHERE (organisation_id, project_id, contract_id, note_id) = ($1, $2, $3, $4)
+          AND kind <> 'reply' AND applied
+        ORDER BY position DESC LIMIT 1
+      ), false) AS resolved
+      FROM crossclause.clause_note_activity
+      WHERE (organisation_id, project_id, contract_id, note_id) = ($1, $2, $3, $4)
+    `, keys)
+    const applied = kind === "reply" || (kind === "resolve") !== head.resolved
+    const saved = await client.query(`
+      INSERT INTO crossclause.clause_note_activity (organisation_id, project_id, contract_id, note_id, activity_id,
+        position, kind, body, applied, author_id, author_name)
+      SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6, $7, $8, $9, actor.account_id, actor.display_name
+      FROM crossclause.account AS actor
+      WHERE actor.account_id = $10 AND crossclause.can_discuss_contract($1, $2, $3)
+    `, [...keys, input.id, head.position + 1, kind, body, applied, scope.actorId])
+    if (saved.rowCount !== 1) return null
+    return applied ? "recorded" : "unchanged"
   })
 }

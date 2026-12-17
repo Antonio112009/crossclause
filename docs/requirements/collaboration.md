@@ -42,6 +42,8 @@ The working draft receives newly saved content over a same-origin connection. Sh
 
 Extend [internal notes and assignments](drafting.md#doc-013) with replies, reactions, @mentions of eligible colleagues, reassignment, resolution and reopening. Show author and time per contribution. Anchor threads to a clause or text range and retain the original revision for context. Reactions never constitute approval. A mention triggers an [internal notification](#col-005) without changing permissions.
 
+An authorised colleague can reply, resolve or reopen an internal note on a current or removed clause. Show the current state and a chronological record of replies and state changes. A reply leaves the current state intact. Record each accepted action once, including after a retry, and keep both the original note and its anchor intact.
+
 **Acceptance.** Reply to a clause comment, mention a reviewer, assign the question and react. Move the clause, resolve and reopen the discussion. If its anchor disappears, retain it in the orphan list. Exclude unauthorised recipients from suggestions and block direct mentions. Keep threads out of client exports.
 
 <a id="col-005"></a>

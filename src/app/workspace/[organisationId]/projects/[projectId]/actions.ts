@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
-import { createClauseNote } from "@/server/contract-notes"
+import { createClauseNote, recordClauseActivity, type ClauseActivityInput } from "@/server/contract-notes"
 import { contractTitle, contractTitleLimit, createContract, saveContract } from "@/server/contracts"
 import { validUuid } from "@/server/organisations"
 import { projectName, projectNameLimit, renameProject } from "@/server/projects"
@@ -89,4 +89,28 @@ export async function addClauseNote(organisationId: string, projectId: string, c
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/notes`
   revalidatePath(href)
   redirect(`${href}?clause=${note.clause}#note-${note.id}`)
+}
+
+export async function writeClauseDiscussion(organisationId: string, projectId: string, contractId: string,
+  noteId: string, id: string, kind: ClauseActivityInput["kind"], _previous: string | null, form: FormData) {
+  if (![organisationId, projectId, contractId, noteId, id].every(validUuid)) return "This discussion is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  let input: ClauseActivityInput
+  if (kind === "reply") {
+    const body = noteText(form.get("body"))
+    if (!body) return "Enter a reply."
+    input = { noteId, id, kind, body }
+  } else {
+    if (kind !== "resolve" && kind !== "reopen") return "This discussion action is unavailable."
+    input = { noteId, id, kind }
+  }
+  const result = await recordClauseActivity(identity.runtime.applicationPool, {
+    organisationId, projectId, contractId, actorId: identity.actor.id,
+  }, input).catch(() => undefined)
+  if (result === undefined) return "Could not update the discussion. Try again."
+  if (!result) return "This discussion is unavailable."
+  const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/notes`
+  revalidatePath(href)
+  redirect(`${href}#note-${noteId}`)
 }
