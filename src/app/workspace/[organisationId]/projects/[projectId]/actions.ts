@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
+import { setContractFavourite } from "@/server/contract-favourites"
 import { createClauseNote, recordClauseActivity, type ClauseActivityInput } from "@/server/contract-notes"
 import { contractTitle, contractTitleLimit, createContract, saveContract } from "@/server/contracts"
 import { recordDraftingDecision } from "@/server/drafting-decisions"
@@ -62,6 +63,20 @@ async function createProjectDraft(organisationId: string, projectId: string, req
   if (contract === undefined) return "Could not create the draft. Try again."
   if (!contract) return "This draft could not be created for this project."
   redirect(`/workspace/${organisationId}/projects/${projectId}/contracts/${contract.id}`)
+}
+
+export async function updateContractFavourite(organisationId: string, projectId: string, contractId: string,
+  favourite: boolean, _previous: string | null) {
+  if (![organisationId, projectId, contractId].every(validUuid) || typeof favourite !== "boolean") return "This draft is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const result = await setContractFavourite(identity.runtime.applicationPool, {
+    organisationId, projectId, contractId, actorId: identity.actor.id,
+  }, favourite).catch(() => undefined)
+  if (result === "unavailable") return "This draft is unavailable."
+  if (result !== "saved") return "Could not save your favourite. Try again."
+  revalidatePath(`/workspace/${organisationId}/projects/${projectId}`)
+  return null
 }
 
 export async function addContract(organisationId: string, projectId: string, requestId: string, _previous: string | null, form: FormData) {
