@@ -302,7 +302,8 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
         const invitation = await issueProjectInvitation(pool, settings.secret, projectScope,
           { id: randomUUID(), role: "reader", email: "private-reader@example.test" })
         assert.deepEqual(await acceptProjectInvitation(pool, invitation.token, projectReaderId), { organisationId, projectId })
-        const reader = await fetch(path + "?after=1", { headers: readerHeaders, signal: AbortSignal.timeout(8000) })
+        const reader = await fetch(path + "?after=1&mode=editing&tab=" + randomUUID(),
+          { headers: readerHeaders, signal: AbortSignal.timeout(8000) })
         assert.equal(reader.status, 200)
         assert.match(reader.headers.get("content-type"), /^text\/event-stream/)
         assert.equal(reader.headers.get("cache-control"), "private, no-store")
@@ -320,6 +321,16 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
 
         const channel = reader.body.getReader()
         try {
+          const ownerEvents = await fetch(path + "?after=1&mode=editing&tab=" + randomUUID(), {
+            headers: { cookie: browser.header() }, signal: AbortSignal.timeout(8000),
+          })
+          const observation = ownerEvents.body.getReader()
+          try {
+            const notice = await readUntil(observation, '"name":"Synthetic Reader"')
+            assert.match(notice, /"name":"Synthetic Reader","mode":"viewing"/)
+          } finally {
+            await observation.cancel().catch(() => undefined)
+          }
           const scope = { ...projectScope, contractId }
           const { draft } = await readContract(pool, scope)
           draft.clauses[draft.order[0]].content[0].content = [{ type: "text", text: "Synthetic revision for a reader." }]
