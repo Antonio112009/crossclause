@@ -11,9 +11,11 @@ Users sign in with personal accounts and own the organisations they create. List
 
 An authenticated account can create an additional organisation from the directory. Create the organisation and its first owner membership together. Start with isolation enabled. Show the new organisation alongside existing memberships and offer to open it immediately.
 
+From a stored contract, open a switcher that loads current organisation memberships. Open the selected organisation’s workspace without carrying over the original project filters or tabs. If the editor has unsaved wording, ask them to save and switch or return to editing. Wait for a confirmed save before navigating. If the save fails or conflicts, keep the current document open and allow recovery. Check access again when opening the destination.
+
 **Acceptance.** Create identically named projects in two companies. On switching, offer to save edits in the original company first, then clear search, workspace history and selected files.
 
-**Evidence.** [Create and switch between isolated companies with identically named projects](../../tests/requirements/ORG-001/organisation-directory.test.mjs).
+**Evidence.** [Create and switch between isolated companies with identically named projects](../../tests/requirements/ORG-001/organisation-directory.test.mjs) and [save-confirmed switching from the editor](../../tests/requirements/ORG-001/organisation-switch.test.mjs).
 
 <a id="org-002"></a>
 ### ORG-002 · M0 · draft · Manage membership and permissions

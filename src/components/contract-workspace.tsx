@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
 import { ContractTabs } from "@/components/contract-tabs"
+import { OrganisationSwitch } from "@/components/organisation-switch"
 import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
 import { ClauseLinkDialog } from "@/components/clause-link-dialog"
@@ -694,7 +695,15 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     }}>
     <header className="topbar">
       <div className="brand"><span className="brand-mark" aria-hidden="true">C<span>.</span></span>Crossclause</div>
-      {stored ? <div className="breadcrumbs"><span>{stored.organisation}</span><ChevronRight /><span>{stored.project}</span></div>
+      {stored ? <div className="breadcrumbs">
+        <OrganisationSwitch organisationId={stored.tabs.organisationId} organisationName={stored.organisation}
+          unsaved={unsaved} saving={remote.status === "saving"} canSave={canWrite && remote.status !== "conflict" && remote.status !== "unavailable"}
+          saveError={remote.status === "retry" ? "Could not save your edits. Try again before switching."
+            : remote.status === "conflict" ? "Resolve the revision conflict before switching."
+            : remote.status === "unavailable" ? "Editing access changed. Return to the draft to recover your text." : undefined}
+          save={remote.save} />
+        <ChevronRight /><span>{stored.project}</span>
+      </div>
         : <div className="breadcrumbs"><span>Studio workspace</span><ChevronRight /><span>Contracts</span></div>}
       <div className="header-end">{stored
         ? <>
