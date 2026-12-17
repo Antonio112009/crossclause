@@ -1,18 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use server"
 
+import { revalidatePath } from "next/cache"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { workspaceIdentity } from "@/app/_identity"
-import { validUuid } from "@/server/organisations"
+import { createOrganisationClient, linkProjectClient } from "@/server/clients"
+import { organisationName, organisationNameLimit, validUuid } from "@/server/organisations"
 import { createProject, projectName, projectNameLimit } from "@/server/projects"
+
+async function writeIdentity() {
+  const identity = await workspaceIdentity()
+  return identity && (await headers()).get("origin") === identity.runtime.origin ? identity : null
+}
 
 export async function addProject(organisationId: string, requestId: string, _previous: string | null, form: FormData) {
   if (!validUuid(organisationId) || !validUuid(requestId)) return "This organisation is unavailable."
-  const identity = await workspaceIdentity()
-  if (!identity || (await headers()).get("origin") !== identity.runtime.origin) {
-    return "Could not verify this request."
-  }
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
   const title = projectName(form.get("name"))
   if (!title) return `Enter a project name of up to ${projectNameLimit} characters.`
 
@@ -22,4 +27,36 @@ export async function addProject(organisationId: string, requestId: string, _pre
   if (project === undefined) return "Could not create the project. Try again."
   if (!project) return "This project could not be created for this organisation."
   redirect(`/workspace/${organisationId}/projects/${project.id}`)
+}
+
+export async function addOrganisationClient(organisationId: string, requestId: string, _previous: string | null, form: FormData) {
+  if (![organisationId, requestId].every(validUuid)) return "This organisation is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const name = organisationName(form.get("name"))
+  if (!name) return "Enter a client name of up to " + organisationNameLimit + " characters."
+
+  const client = await createOrganisationClient(identity.runtime.applicationPool, {
+    organisationId, actorId: identity.actor.id,
+  }, requestId, name).catch(() => undefined)
+  if (client === undefined) return "Could not create the client. Try again."
+  if (!client) return "This client could not be created for this organisation."
+  const directory = "/workspace/" + organisationId + "/clients"
+  revalidatePath(directory)
+  redirect(directory + "#client-" + client.id)
+}
+
+export async function addClientLink(organisationId: string, projectId: string, _previous: string | null, form: FormData) {
+  const clientId = form.get("client")
+  if (typeof clientId !== "string" || ![organisationId, projectId, clientId].every(validUuid)) return "Choose a client."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const saved = await linkProjectClient(identity.runtime.applicationPool, {
+    organisationId, projectId, actorId: identity.actor.id,
+  }, clientId).catch(() => undefined)
+  if (saved === undefined) return "Could not link the client. Try again."
+  if (!saved) return "This client or project is unavailable."
+  const clients = "/workspace/" + organisationId + "/projects/" + projectId + "/clients"
+  revalidatePath(clients)
+  redirect(clients + "#client-" + clientId)
 }

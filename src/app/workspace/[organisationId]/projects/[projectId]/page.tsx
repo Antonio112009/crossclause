@@ -40,6 +40,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ organi
         {canCreate && <Link className={buttonVariants()} href={projectHref + "/contracts/new"}>New contract</Link>}
         <Link className={buttonVariants({ variant: "outline" })}
           href={`/workspace/${organisationId}/search?project=${projectId}`}>Search project</Link>
+        <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/clients"}>Clients</Link>
         {organisation.role === "owner" && <>
           <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/people"}>Manage access</Link>
           <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/settings"}>Project settings</Link>

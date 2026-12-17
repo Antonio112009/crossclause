@@ -9,7 +9,9 @@ import { contractLink } from "@/lib/contract-links"
 import { searchKinds, searchQueryLimit, searchResultLimit, type WorkspaceSearchHit, type WorkspaceSearchState } from "@/lib/workspace-search"
 
 function hitHref(organisationId: string, hit: WorkspaceSearchHit) {
-  const project = `/workspace/${organisationId}/projects/${hit.projectId}`
+  const organisation = "/workspace/" + organisationId
+  const project = hit.projectId ? organisation + "/projects/" + hit.projectId : organisation
+  if (hit.clientId) return project + "/clients#client-" + hit.clientId
   if (!hit.contractId) return project
   const contract = `${project}/contracts/${hit.contractId}`
   if (hit.noteId) return `${contract}/notes#note-${hit.noteId}`
