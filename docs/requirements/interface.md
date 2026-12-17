@@ -117,6 +117,8 @@ The first commands open the existing clause reference and footnote forms at a ca
 
 The /variable command opens the text-variable form at the same caret as the editing toolbar, with a choice of new and already used variables.
 
+The /table command opens the table insertion form from a clause paragraph. Choose a row and column count and whether to use the first row as headers. Insert the table after that paragraph. Cancelling leaves the paragraph and its cursor unchanged.
+
 **Acceptance.** Insert a definition and link to it with /reference. Undo the insertion as a single action. Escape permits a literal slash, and typing dates, fractions or URLs does not unexpectedly invoke a command. Hide unavailable actions and enforce permissions on execution.
 
 <a id="ux-013"></a>

@@ -35,6 +35,18 @@ function printBlock(block: ClientBlock, footnotes: string[]): string {
   if (block.kind === "paragraph") {
     return `<p>${block.content.map(inline => printInline(inline, footnotes)).join("") || "<br>"}</p>`
   }
+  if (block.kind === "table") {
+    const rows = block.rows.map((row, index) => {
+      const cells = row.map(cell => {
+        const name = cell.header ? "th" : "td"
+        const attrs = cell.header && index === 0 ? ' scope="col"' : ""
+        return "<" + name + attrs + ">" + cell.paragraphs.map(paragraph => printBlock(paragraph, footnotes)).join("") + "</" + name + ">"
+      })
+      return "<tr>" + cells.join("") + "</tr>"
+    })
+    const header = block.rows[0]?.every(cell => cell.header) ? "<thead>" + rows.shift() + "</thead>" : ""
+    return "<table>" + header + "<tbody>" + rows.join("") + "</tbody></table>"
+  }
   const items = block.items.map(item => `<li>${item.map(child => printBlock(child, footnotes)).join("")}</li>`).join("")
   return block.kind === "bulletList" ? `<ul>${items}</ul>` : `<ol start="${block.start}" type="${block.type}">${items}</ol>`
 }
@@ -57,6 +69,10 @@ function printStyle(style: LetterheadStyle) {
   h2 { font-size: 13pt; margin-block: 14pt 4pt; break-after: avoid; }
   p { margin-block: 0 7pt; orphans: 3; widows: 3; }
   ul, ol { padding-inline-start: 18pt; }
+  table { border-collapse: collapse; table-layout: fixed; inline-size: 100%; margin-block: 8pt 12pt; }
+  th, td { border: 1px solid #aeb8c5; padding: 5pt 7pt; vertical-align: top; }
+  th { text-align: start; font-weight: bold; }
+  th p:last-child, td p:last-child { margin-block-end: 0; }
   a { color: inherit; text-decoration: none; }
   a:focus-visible { text-decoration: underline; }
   .footnotes { margin-block-start: 20pt; border-block-start: 1px solid #aeb8c5; font-size: 10pt; }

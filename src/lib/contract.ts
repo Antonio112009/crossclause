@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { contractTableExtensions, validContractTables } from "./contract-tables.ts"
 import { getSchema, Node, type Editor, type JSONContent } from "@tiptap/core"
 import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history"
 import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model"
@@ -157,7 +158,10 @@ function projectInline(node: JSONContent, order?: readonly ClauseId[], nextFootn
   if (node.type === "orderedList") {
     return { type: "orderedList", attrs: listNumbering(node), content: node.content?.map(child => projectInline(child, order, nextFootnote)) }
   }
-  return node.content ? { ...node, content: node.content.map(child => projectInline(child, order, nextFootnote)) } : node
+  return node.content
+    ? { ...node, ...(node.attrs && { attrs: { ...node.attrs } }),
+      content: node.content.map(child => projectInline(child, order, nextFootnote)) }
+    : node
 }
 
 export function remapDraftAnchors(draft: OrderedDraft, anchor: (id: ClauseId) => AddedId): OrderedDraft {
@@ -207,7 +211,7 @@ function validListDepth(document: ProseMirrorNode) {
 
 const Clause = Node.create({
   name: "clause",
-  content: "(paragraph | bulletList | orderedList)+",
+  content: "(paragraph | bulletList | orderedList | table)+",
   defining: true,
   isolating: true,
   addAttributes: () => ({ id: { default: null }, number: { default: null }, title: { default: null }, originalTitle: { default: null } }),
@@ -230,7 +234,7 @@ const Clause = Node.create({
     filterTransaction: (transaction, state) => {
       if (!transaction.docChanged) return true
       const next = documentOrder(transaction.doc)
-      if (!next || !validListDepth(transaction.doc)) return false
+      if (!next || !validListDepth(transaction.doc) || !validContractTables(transaction.doc)) return false
       if (transaction.getMeta(structureChange) || isHistoryTransaction(transaction)) return true
       const before = documentOrder(state.doc)
       // Only a structural command or its history may create or remove an anchor.
@@ -421,6 +425,7 @@ export const extensions = [
   Clause,
   Footnote,
   TextVariable,
+  ...contractTableExtensions,
   StarterKit.configure({
     document: false,
     blockquote: false, codeBlock: false,
@@ -475,6 +480,7 @@ export function readDraft(value: string | null): OrderedDraft {
   const node = schema.nodeFromJSON(editorDocument({ order, clauses: parsed.clauses }))
   node.check()
   if (!validListDepth(node)) throw Error("Contract lists are nested too deeply")
+  if (!validContractTables(node)) throw Error("Unsupported contract table")
   node.descendants(child => {
     if (child.type.name === "reference" && !isTarget(child.attrs.target)) throw Error("Invalid target")
   })
@@ -534,7 +540,9 @@ export type ClientInline =
 
 export type ClientList = { kind: "bulletList"; items: ClientBlock[][] } |
   { kind: "orderedList"; start: number; type: ListNumberingType; items: ClientBlock[][] }
-export type ClientBlock = { kind: "paragraph"; content: ClientInline[] } | ClientList
+type ClientParagraph = { kind: "paragraph"; content: ClientInline[] }
+export type ClientTable = { kind: "table"; rows: { header: boolean; paragraphs: ClientParagraph[] }[][] }
+export type ClientBlock = ClientParagraph | ClientList | ClientTable
 
 export type ClientDraft = {
   title: string
@@ -578,9 +586,17 @@ function clientInline(node: JSONContent, order: readonly ClauseId[]): ClientInli
   throw Error("Unsupported contract content")
 }
 
+function clientParagraph(node: JSONContent, order: readonly ClauseId[]): ClientParagraph {
+  if (node.type !== "paragraph") throw Error("Unsupported contract paragraph")
+  return { kind: "paragraph", content: (node.content ?? []).map(inline => clientInline(inline, order)) }
+}
+
 function clientBlock(node: JSONContent, order: readonly ClauseId[]): ClientBlock {
-  if (node.type === "paragraph") {
-    return { kind: "paragraph", content: (node.content ?? []).map(inline => clientInline(inline, order)) }
+  if (node.type === "paragraph") return clientParagraph(node, order)
+  if (node.type === "table") {
+    return { kind: "table", rows: (node.content ?? []).map(row => (row.content ?? []).map(cell => ({
+      header: cell.type === "tableHeader", paragraphs: (cell.content ?? []).map(paragraph => clientParagraph(paragraph, order)),
+    }))) }
   }
   if (node.type !== "bulletList" && node.type !== "orderedList") throw Error("Unsupported contract block")
   const items = (node.content ?? []).map(item => (item.content ?? []).map(block => clientBlock(block, order)))

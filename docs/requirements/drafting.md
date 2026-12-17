@@ -24,6 +24,8 @@ Editors can toggle bulleted and numbered lists within a clause from the toolbar 
 
 A footnote in a list item uses the same document-wide number and opens its saved text in the editor inspector.
 
+Insert a table in a clause with an optional header row. Edit cells as paragraphs, including inline links, footnotes and variables. Add or remove rows and columns, and remove the table through its controls. Preserve the table and links in saved revisions, client preview and editable Word output. Treat overlapping edits to a table as a conflict. An unsupported pasted grid leaves the existing draft unchanged.
+
 **Acceptance.** Inserting before clause 4 moves its reference to 5 with the same ID. Deletion flags the broken reference. Undo restores it. Cross a clause boundary using the keyboard, edit a paragraph and undo without changing clause identifiers.
 
 <a id="doc-003"></a>

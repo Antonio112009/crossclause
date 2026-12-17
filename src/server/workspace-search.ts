@@ -56,7 +56,7 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
             UNION ALL
             SELECT child.document, parent.path || child.position
             FROM blocks AS parent CROSS JOIN LATERAL jsonb_array_elements(
-              CASE WHEN parent.document ->> 'type' IN ('orderedList', 'bulletList', 'listItem')
+              CASE WHEN parent.document ->> 'type' IN ('orderedList', 'bulletList', 'listItem', 'table', 'tableRow', 'tableHeader', 'tableCell')
                 THEN parent.document -> 'content' END
             ) WITH ORDINALITY AS child(document, position)
           )

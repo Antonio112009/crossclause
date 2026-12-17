@@ -31,6 +31,12 @@ export function InspectorPassage({ body, order, open }: {
       const { start, type } = listNumbering(block)
       return <ol key={index} start={start} type={type}>{items}</ol>
     }
+    if (block.type === "table") return <div key={index} className="tableWrapper">
+      <table><tbody>{block.content?.map((row, number) => <tr key={number}>{row.content?.map((cell, column) => {
+        const Cell = cell.type === "tableHeader" ? "th" : "td"
+        return <Cell key={column}>{cell.content?.map(renderBlock)}</Cell>
+      })}</tr>)}</tbody></table>
+    </div>
     return <p key={index}>{block.content?.map((node, run) => {
       const target = node.attrs?.target
       if (node.type === "reference" && isTarget(target)) {
