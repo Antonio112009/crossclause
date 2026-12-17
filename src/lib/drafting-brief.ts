@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+export const draftingBriefFields = [
+  { name: "ourParty", label: "Our party", limit: 200 },
+  { name: "otherParty", label: "Other party", limit: 200 },
+  { name: "ourRole", label: "Our party’s role", limit: 120 },
+  { name: "transactionType", label: "Transaction type", limit: 160 },
+  { name: "documentLanguage", label: "Document language", limit: 80 },
+  { name: "disputeForum", label: "Dispute forum or process", limit: 240 },
+] as const
+
+type BriefField = typeof draftingBriefFields[number]["name"]
+export type DraftingBrief = Partial<Record<BriefField, string>>
+
+export function parseDraftingBrief(value: unknown): DraftingBrief | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined
+  const brief: DraftingBrief = {}
+  const input = value as Record<string, unknown>
+  for (const { name, limit } of draftingBriefFields) {
+    const raw = input[name]
+    if (raw === undefined) continue
+    if (typeof raw !== "string" || /[\0\r\n]/.test(raw)) return undefined
+    const text = raw.trim()
+    if (text.length > limit) return undefined
+    if (text) brief[name] = text
+  }
+  return brief
+}

@@ -11,7 +11,11 @@ The primary journey starts inside the application without a file. Offer a blank 
 
 A blank draft starts with a title and an empty editable clause. Persist the draft and its first revision together within the selected project. An owner or a project editor can create it. Opening the existing draft and retrying a create request both preserve its identity.
 
+From a working draft, owners and editors can record an optional drafting brief with both party names, our party’s role, transaction type, document language and dispute forum. Keep governing law and review dates as separate settings. Show the recorded role in the editor header. Save a changed brief as an attributed revision with the same wording. Identical values leave the revision unchanged. Retry an accepted change without creating another revision and flag a stale underlying revision. Restoring a saved revision restores its brief. A new copy starts with its brief fields open. Client exports use only the selected contract wording and presentation.
+
 **Acceptance.** Save without a forum or price. Template substitutions leave the original intact. Never infer governing law from location without confirmation.
+
+**Evidence.** [Create an internal drafting brief, restore a revision and export a clean client copy](../../tests/requirements/DOC-001/drafting-brief.test.mjs).
 
 <a id="doc-002"></a>
 ### DOC-002 · M0 · draft · Edit structure

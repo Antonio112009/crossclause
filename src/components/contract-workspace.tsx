@@ -721,6 +721,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           <h1>{agreement.title}</h1>
           {stored
             ? <p><span>Governing law · {remote.confirmed.governingLaw ?? "To be selected"}</span>
+              {remote.confirmed.briefRole && <span> · Our role · {remote.confirmed.briefRole}</span>}
               {remote.confirmed.reviewDates?.execution && <>{" · "}Execution{" "}
                 <time dateTime={remote.confirmed.reviewDates.execution}>{remote.confirmed.reviewDates.execution}</time></>}
               {remote.confirmed.reviewDates?.assessment && <>{" · "}Assessment{" "}

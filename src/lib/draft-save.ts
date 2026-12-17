@@ -8,7 +8,7 @@ import type { RevisionLetterhead } from "./letterheads"
 import type { ReviewDates } from "./review-dates"
 
 export type DraftSave = { requestId: string; base: number; draft: OrderedDraft }
-export type ConfirmedDraft = { revision: number; draft: OrderedDraft; savedAt?: string; governingLaw?: string | null; letterhead?: RevisionLetterhead | null; reviewDates?: ReviewDates }
+export type ConfirmedDraft = { revision: number; draft: OrderedDraft; savedAt?: string; governingLaw?: string | null; letterhead?: RevisionLetterhead | null; reviewDates?: ReviewDates; briefRole?: string | null }
 export type DraftCursor = { revision: number; anchor: number; head: number }
 export type DraftParticipant = { id: string; name: string; mode: "viewing" | "editing"; cursor?: DraftCursor }
 
@@ -33,6 +33,7 @@ export type StoredDraft = {
   governingLaw?: string | null
   letterhead?: RevisionLetterhead | null
   reviewDates?: ReviewDates
+  briefRole?: string | null
   origin: string
   contractHref: string
   tabs: ContractTabScope
