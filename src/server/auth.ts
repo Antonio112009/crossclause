@@ -44,3 +44,8 @@ let sharedRuntime: AuthRuntime | undefined
 export function getAuthRuntime() {
   return sharedRuntime ??= createAuthRuntime(authSettings())
 }
+
+
+export function readSession(runtime: AuthRuntime, headers: Headers) {
+  return runtime.auth.api.getSession({ headers, query: { disableCookieCache: true } })
+}

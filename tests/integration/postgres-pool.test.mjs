@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Pool } from "pg"
-import { readOrganisation, withOrganisationRead } from "../../src/server/organisations.ts"
+import { listOrganisations, readOrganisation, withOrganisationRead } from "../../src/server/organisations.ts"
 
 const actorA = "10000000-0000-4000-8000-000000000001"
 const actorB = "10000000-0000-4000-8000-000000000002"
@@ -19,6 +19,9 @@ test("ORG-004 a reused Node pool enforces both organisation boundaries and clear
   assert.deepEqual(await readOrganisation(pool, scopeA), {
     id: organisationA, name: "Parallel Company", isolated: true, role: "owner",
   })
+  assert.deepEqual((await listOrganisations(pool, actorA)).map(value => value.id), [organisationA])
+  assert.deepEqual((await listOrganisations(pool, actorB)).map(value => value.id), [organisationB])
+  assert.deepEqual(await listOrganisations(pool, "10000000-0000-4000-8000-000000000003"), [])
   assert.equal(await readOrganisation(pool, { actorId: actorA, organisationId: organisationB }), null)
   assert.deepEqual(await readOrganisation(pool, { actorId: actorB, organisationId: organisationB }), {
     id: organisationB, name: "Parallel Company", isolated: true, role: "reader",

@@ -17,22 +17,24 @@ export type Organisation = {
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
-// App callers must build this scope from server-verified identity and the requested organisation.
-export async function withOrganisationRead<T>(
+export const validOrganisationId = (id: string) => uuid.test(id)
+
+async function withReadContext<T>(
   pool: DatabasePool,
-  scope: OrganisationScope,
+  actorId: string,
+  organisationId: string | null,
   read: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
-  const { actorId, organisationId } = scope
-  if (!uuid.test(actorId) || !uuid.test(organisationId)) throw Error("Invalid organisation scope")
-
+  if (!uuid.test(actorId) || (organisationId !== null && !uuid.test(organisationId))) {
+    throw Error("Invalid organisation scope")
+  }
   const client = await pool.connect()
   let destroy = false
   try {
     await client.query("BEGIN READ ONLY")
     await client.query(
       "SELECT set_config('crossclause.actor_id', $1, true), set_config('crossclause.organisation_id', $2, true)",
-      [actorId, organisationId],
+      [actorId, organisationId ?? ""],
     )
     const result = await read(client)
     await client.query("COMMIT")
@@ -47,6 +49,25 @@ export async function withOrganisationRead<T>(
   } finally {
     client.release(destroy)
   }
+}
+
+// App callers must build this scope from server-verified identity and the requested organisation.
+export function withOrganisationRead<T>(
+  pool: DatabasePool,
+  scope: OrganisationScope,
+  read: (client: PoolClient) => Promise<T>,
+) {
+  return withReadContext(pool, scope.actorId, scope.organisationId, read)
+}
+
+export function listOrganisations(pool: DatabasePool, actorId: string): Promise<Organisation[]> {
+  return withReadContext(pool, actorId, null, async client => {
+    const result = await client.query<Organisation>(`
+      SELECT id, name, isolated, role FROM crossclause.visible_organisations()
+      ORDER BY name, id
+    `)
+    return result.rows
+  })
 }
 
 export function readOrganisation(pool: DatabasePool, scope: OrganisationScope): Promise<Organisation | null> {

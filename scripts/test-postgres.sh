@@ -3,8 +3,9 @@
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-if [[ "$#" -gt 1 || ( "$#" -eq 1 && "$1" != "--with-adapter" ) ]]; then
-  echo "Usage: bash scripts/test-postgres.sh [--with-adapter]" >&2
+mode=${1:-}
+if [[ "$#" -gt 1 || ( "$#" -eq 1 && "$mode" != "--with-adapter" && "$mode" != "--with-http" ) ]]; then
+  echo "Usage: bash scripts/test-postgres.sh [--with-adapter | --with-http]" >&2
   exit 2
 fi
 image=docker.io/library/postgres:19.0-trixie@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553
@@ -40,12 +41,18 @@ second_migrator=$!
 wait "$first_migrator"
 wait "$second_migrator"
 run_sql crossclause_migrator -f /crossclause-db/migrate.sql
-test "$(run_sql crossclause_migrator -Atc 'SELECT version FROM crossclause.schema_migration ORDER BY version')" = $'1\n2'
+test "$(run_sql crossclause_migrator -Atc 'SELECT version FROM crossclause.schema_migration ORDER BY version')" = $'1\n2\n3'
 run_sql postgres -f /crossclause-db/test/seed.sql
 run_sql crossclause_app -f /crossclause-db/test/access.sql
-if [[ "${1:-}" == "--with-adapter" ]]; then
+if [[ -n "$mode" ]]; then
   node_image=docker.io/library/node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
+  http_args=()
+  if [[ "$mode" == "--with-http" ]]; then
+    http_args+=(--mount "type=bind,source=$root/.next,target=/workspace/.next,readonly"
+      --env CROSSCLAUSE_NEXT_TEST=1 --env NEXT_TELEMETRY_DISABLED=1)
+  fi
   docker run --rm --network "container:$container" \
+    "${http_args[@]}" \
     --mount "type=bind,source=$root/node_modules,target=/workspace/node_modules,readonly" \
     --mount "type=bind,source=$root/package.json,target=/workspace/package.json,readonly" \
     --mount "type=bind,source=$root/src/server,target=/workspace/src/server,readonly" \
