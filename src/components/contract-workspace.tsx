@@ -362,11 +362,18 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     setTrail(trail => trail.slice(0, -1))
   }
 
-  function showHint(event: SyntheticEvent) {
-    const button = referenceButton(event)
+  function showHint(button: HTMLButtonElement | null) {
     const target = button?.dataset.reference
-    if (!button || button.dataset.inspecting || !isTarget(target)) return
+    if (!button || button.dataset.inspecting || !isTarget(target)) {
+      setHint(null)
+      return
+    }
     const box = button.getBoundingClientRect()
+    const bounds = canvas.current?.getBoundingClientRect()
+    if (bounds && (box.bottom <= bounds.top || box.top >= bounds.bottom)) {
+      setHint(null)
+      return
+    }
     const above = window.innerHeight - box.bottom < 132
     setHint({
       target,
@@ -609,7 +616,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               showCursors={showCursors} setShowCursors={setShowCursors} />
           </div>
         </div>
-        <div className="canvas" ref={canvas} onScroll={() => setHint(null)} data-testid="canvas">
+        <div className="canvas" ref={canvas} onScroll={() => {
+          const focused = document.activeElement
+          showHint(focused instanceof HTMLButtonElement && canvas.current?.contains(focused) ? focused : null)
+        }} data-testid="canvas">
           <article className="paper"
             onMouseDown={event => { if (referenceButton(event) || footnoteButton(event)) event.preventDefault() }}
             onKeyDownCapture={event => {
@@ -629,7 +639,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                 openTarget(target, button, true)
               }
             }}
-            onClick={openFromDocument} onMouseOver={showHint} onFocus={showHint}
+            onClick={openFromDocument} onMouseOver={event => showHint(referenceButton(event))}
+            onFocus={event => showHint(referenceButton(event))}
             onMouseOut={() => setHint(null)} onBlur={() => setHint(null)}>
             <header className="paper-header">
               <p className="paper-kicker">Commercial agreement<span className="print-draft"> · Draft</span></p>
