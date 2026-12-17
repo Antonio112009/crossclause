@@ -20,12 +20,16 @@ export default async function SearchPage({ params, searchParams }: {
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool
-  const workspace = await Promise.all([readOrganisation(pool, scope), listProjects(pool, scope)]).catch(() => undefined)
+  const workspace = await Promise.all([
+    readOrganisation(pool, scope), listProjects(pool, scope), listProjects(pool, scope, true),
+  ]).catch(() => undefined)
   if (!workspace) return <IdentityUnavailable />
-  const [organisation, projects] = workspace
+  const [organisation, active, archived] = workspace
+  const projects = [...active.map(project => ({ ...project, archived: false })),
+    ...archived.map(project => ({ ...project, archived: true }))]
   if (!organisation) notFound()
   const requested = (await searchParams).project
-  const project = projects.find(item => item.id === requested)?.id
+  const project = active.find(item => item.id === requested)
   if (requested !== undefined && !project) notFound()
 
   return <IdentityShell wide actions={<SignOutButton />}>
@@ -33,7 +37,7 @@ export default async function SearchPage({ params, searchParams }: {
       <ArrowLeft size={16} aria-hidden="true" /> {organisation.name}
     </Link>
     <header className="workspace-intro"><h1>Search {organisation.name}</h1></header>
-    <WorkspaceSearch organisationId={organisationId} projects={projects} project={project} canFilterReview={organisation.role !== "reader"}
+    <WorkspaceSearch organisationId={organisationId} projects={projects} project={project?.id} canFilterReview={organisation.role !== "reader"}
       canFilterRole={organisation.role === "owner" || organisation.role === "editor"} action={searchOrganisation.bind(null, organisationId)} />
   </IdentityShell>
 }

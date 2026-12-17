@@ -54,6 +54,7 @@ export type WorkspaceSearchHit = {
   kind: keyof typeof searchKinds
   projectId: string | null
   projectName: string
+  archived: boolean
   contractId: string | null
   contractTitle: string | null
   revision: number | null

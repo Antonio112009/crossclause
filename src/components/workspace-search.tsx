@@ -19,11 +19,11 @@ function hitHref(organisationId: string, hit: WorkspaceSearchHit) {
   if (!hit.contractId) return project
   const contract = `${project}/contracts/${hit.contractId}`
   if (hit.noteId) return `${contract}/notes#note-${hit.noteId}`
-  return hit.clause || hit.approval || hit.partyRole ? contractLink(contract, { revision: hit.revision ?? undefined, clause: hit.clause ?? undefined }) : contract
+  return hit.clause || hit.approval || hit.partyRole || hit.archived ? contractLink(contract, { revision: hit.revision ?? undefined, clause: hit.clause ?? undefined }) : contract
 }
 
 function comparisonValue(hit: WorkspaceSearchHit) {
-  return hit.kind === "clause" && hit.projectId && hit.contractId && hit.revision && hit.clause
+  return hit.kind === "clause" && !hit.archived && hit.projectId && hit.contractId && hit.revision && hit.clause
     ? [hit.projectId, hit.contractId, hit.revision, hit.clause].join("/")
     : null
 }
@@ -51,7 +51,7 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
         <ul className="organisation-list">
           {group.map(hit => {
             const href = hitHref(organisationId, hit)
-            const source = [hit.kind !== "project" ? hit.projectName : undefined,
+            const source = [hit.kind !== "project" ? hit.projectName : undefined, hit.archived ? "Archived project" : undefined,
               hit.clause ? hit.contractTitle : undefined, hit.clause || hit.approval || hit.partyRole ? `Revision ${hit.revision}` : undefined,
               hit.approval ? searchApprovalLabels[hit.approval] : undefined,
               hit.partyRole ? `Our role · ${hit.partyRole}` : undefined].filter(Boolean).join(" · ")
@@ -82,7 +82,7 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
 
 export function WorkspaceSearch({ organisationId, projects, project, canFilterReview, canFilterRole, action }: {
   organisationId: string
-  projects: { id: string; name: string }[]
+  projects: { id: string; name: string; archived: boolean }[]
   project?: string
   canFilterReview: boolean
   canFilterRole: boolean
@@ -91,6 +91,7 @@ export function WorkspaceSearch({ organisationId, projects, project, canFilterRe
   const [state, submit, pending] = useActionState(action, { hits: null })
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState(project ?? "")
+  const [includeArchived, setIncludeArchived] = useState(false)
   const [law, setLaw] = useState("")
   const [lawName, setLawName] = useState("")
   const [approval, setApproval] = useState("")
@@ -124,7 +125,9 @@ export function WorkspaceSearch({ organisationId, projects, project, canFilterRe
         <label htmlFor="workspace-search-project">Project</label>
         <select id="workspace-search-project" name="project" value={selected} onChange={event => setSelected(event.target.value)}>
           <option value="">All visible projects</option>
-          {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          {projects.filter(item => includeArchived || !item.archived).map(item => <option key={item.id} value={item.id}>
+            {item.name}{item.archived ? " · Archived" : ""}
+          </option>)}
         </select>
       </div>
       <div className="identity-input">
@@ -153,6 +156,14 @@ export function WorkspaceSearch({ organisationId, projects, project, canFilterRe
         <input id="workspace-search-role" name="partyRole" value={partyRole} onChange={event => setPartyRole(event.target.value)}
           maxLength={draftingRoleLimit} autoComplete="off" />
       </div>}
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="includeArchived" checked={includeArchived} onChange={event => {
+          const checked = event.currentTarget.checked
+          if (!checked && projects.some(item => item.id === selected && item.archived)) setSelected("")
+          setIncludeArchived(checked)
+        }} />
+        Include archived projects
+      </label>
       <Button type="submit" disabled={pending}><Search aria-hidden="true" /> {pending ? "Searching…" : "Search"}</Button>
     </form>
     <div role="status" className="workspace-search-status">

@@ -99,4 +99,6 @@ Include accessible project folder names with a link to the matching folder. Incl
 
 Maintain a PostgreSQL full-text index of the current saved clause content. Add and advance index entries in the same transaction as the corresponding revision and remove old head entries. Backfill existing contracts during installation updates. Keep the existing phrase, ranking, project scope and access rules. Search results link to the exact indexed revision.
 
+The workspace search form can explicitly include archived projects. Direct project search links continue to open only active projects. Show those projects in the project filter while inclusion is selected, and identify archived project results. After clearing inclusion, remove a selected archived project from the filter and search the remaining scope. Apply the same current project, document and note permissions to archived matches and link clauses to their exact saved revisions. Archived clause results open for reading and are unavailable for the active-project comparison.
+
 **Acceptance.** Editors find a term in a clause and note. Readers see no trace of restricted notes in suggestions or counts. Include archives and past revisions only on request.

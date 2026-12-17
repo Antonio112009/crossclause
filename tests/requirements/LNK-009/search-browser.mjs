@@ -6,7 +6,7 @@ import { chromium } from "playwright"
 import { createClauseNote } from "../../../src/server/contract-notes.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createOrganisation } from "../../../src/server/organisations.ts"
-import { createProject } from "../../../src/server/projects.ts"
+import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -146,6 +146,40 @@ try {
   await search(reader, '"forest copper"')
   await noMatches(reader)
   await search(reader, '"approval delivery"')
+  await noMatches(reader)
+
+  assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
+  assert.equal(await setProjectArchived(pool, hidden, 1, true), "saved")
+  assert.equal((await owner.request.get(organisation + "/search?project=" + projectId)).status(), 404)
+  await owner.goto(organisation + "/search")
+  const projectFilter = owner.getByLabel("Project", { exact: true })
+  const include = page => page.getByRole("checkbox", { name: "Include archived projects", exact: true })
+  const archivedOption = "Visible commercial project · Archived"
+  const archivedClause = page => results(page, "Clauses").getByRole("link", { name: /Delivery and payment/ })
+  assert.equal(await projectFilter.getByRole("option", { name: archivedOption, exact: true }).count(), 0)
+  await search(owner, '"staged delivery"')
+  await noMatches(owner)
+  await include(owner).check()
+  await projectFilter.selectOption(projectId)
+  await search(owner, '"staged delivery"')
+  await archivedClause(owner).getByText(/Archived project/).waitFor()
+  await noteHit.waitFor()
+  assert.equal(await results(owner, "Clauses").getByRole("checkbox").count(), 0)
+  assert.equal(await archivedClause(owner).getAttribute("href"), new URL(project).pathname + `/contracts/${contractId}?revision=3&clause=${clause}`)
+  await search(owner, "lantern")
+  await noMatches(owner)
+  await include(owner).uncheck()
+  assert.equal(await projectFilter.inputValue(), "")
+  await search(owner, '"staged delivery"')
+  await noMatches(owner)
+
+  await reader.goto(organisation + "/search")
+  await include(reader).check()
+  await search(reader, '"staged delivery"')
+  await archivedClause(reader).waitFor()
+  assert.equal(await results(reader, "Internal notes").count(), 0)
+  assert.equal(await reader.getByRole("option", { name: /Staged delivery private project/ }).count(), 0)
+  await search(reader, '"forest copper"')
   await noMatches(reader)
 } finally {
   await Promise.all([browser.close(), pool.end()])
