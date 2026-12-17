@@ -457,6 +457,9 @@ button:not([disabled]) { cursor: pointer; }
 .snapshot-text { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; padding: 10px 0 2px; overflow-wrap: anywhere; }
 .snapshot-text h5 { font-size: 11px; color: var(--soft); margin-bottom: 3px; }
 .snapshot-text p { font-size: 12px; }
+.snapshot-comparison .snapshot-text p { white-space: pre-wrap; }
+.snapshot-comparison del { color: #861828; background: #fce8ea; }
+.snapshot-comparison ins { color: #15583b; background: #e4f5ea; }
 
 @media (max-width: 540px) {
   .snapshot-layout { grid-template-columns: 1fr; }
