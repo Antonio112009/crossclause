@@ -2,9 +2,10 @@
 import type { ContractTabScope } from "./contract-tabs"
 import type { ClauseId, OrderedDraft } from "./contract"
 import type { DraftingGuidance } from "./drafting-questions"
+import type { RevisionLetterhead } from "./letterheads"
 
 export type DraftSave = { requestId: string; base: number; draft: OrderedDraft }
-export type ConfirmedDraft = { revision: number; draft: OrderedDraft; savedAt?: string; governingLaw?: string | null }
+export type ConfirmedDraft = { revision: number; draft: OrderedDraft; savedAt?: string; governingLaw?: string | null; letterhead?: RevisionLetterhead | null }
 export type DraftCursor = { revision: number; anchor: number; head: number }
 export type DraftParticipant = { id: string; name: string; mode: "viewing" | "editing"; cursor?: DraftCursor }
 
@@ -26,6 +27,7 @@ export type StoredDraft = {
   organisation: string
   project: string
   governingLaw?: string | null
+  letterhead?: RevisionLetterhead | null
   origin: string
   contractHref: string
   tabs: ContractTabScope

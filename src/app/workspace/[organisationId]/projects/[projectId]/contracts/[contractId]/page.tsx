@@ -72,6 +72,7 @@ export default async function ContractPage({ params, searchParams }: {
     organisation: organisation.name,
     project: project.name,
     governingLaw: governingLawName(contract.governingLaw),
+    letterhead: contract.letterhead,
     origin: identity.runtime.origin,
     contractHref,
     tabs: {

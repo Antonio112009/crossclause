@@ -15,10 +15,10 @@ export async function GET(request: Request, { params }: {
   if (!identity) return new Response(null, { status: 503, headers })
 
   try {
-    const draft = await readClientRevision(identity.runtime.applicationPool, {
+    const source = await readClientRevision(identity.runtime.applicationPool, {
       organisationId, projectId, contractId, actorId: identity.actor.id,
     }, revision)
-    return draft ? printDocumentResponse(draft) : new Response(null, { status: 404, headers })
+    return source ? printDocumentResponse(source.draft, source.letterhead) : new Response(null, { status: 404, headers })
   } catch {
     return new Response(null, { status: 503, headers })
   }

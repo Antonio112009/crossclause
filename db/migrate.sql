@@ -353,4 +353,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (37);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 38
+) AS apply_contract_revision_letterhead \gset
+
+\if :apply_contract_revision_letterhead
+  \ir migrations/0038_contract_revision_letterhead.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (38);
+\endif
+
 COMMIT;

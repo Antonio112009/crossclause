@@ -8,6 +8,7 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { NameForm } from "@/components/name-form"
 import { buttonVariants } from "@/components/ui/button"
+import type { RevisionLetterhead } from "@/lib/letterheads"
 import { governingLawName, type GoverningLaw } from "@/lib/governing-law"
 import { compareSnapshots, snapshotNameLimit } from "@/lib/snapshots"
 import { findStarterVersion } from "@/lib/starter-templates"
@@ -98,6 +99,10 @@ export default async function VersionsPage({ params, searchParams }: {
   const comparison = target ?? head
   const lawChanged = selected && (selected.governingLaw?.code !== comparison.governingLaw?.code ||
     selected.governingLaw?.customName !== comparison.governingLaw?.customName)
+  const letterheadChanged = selected && (selected.letterhead?.id !== comparison.letterhead?.id ||
+    selected.letterhead?.version !== comparison.letterhead?.version)
+  const layoutName = (letterhead: RevisionLetterhead | null) => letterhead
+    ? letterhead.name + " · Version " + letterhead.version : "Plain"
   const changes = selected ? compareSnapshots(selected.draft, comparison.draft) : []
   const comparisonRevisions = Array.from(new Set([
     head.revision, comparison.revision, ...revisions.map(item => item.revision), ...snapshots.map(item => item.revision),
@@ -241,6 +246,13 @@ export default async function VersionsPage({ params, searchParams }: {
         <dl className="snapshot-text">
           <div><dt>Revision {selected.revision}</dt><dd>{lawForComparison(selected.governingLaw)}</dd></div>
           <div><dt>Revision {comparison.revision}</dt><dd>{lawForComparison(comparison.governingLaw)}</dd></div>
+        </dl>
+      </section>}
+      {letterheadChanged && <section aria-labelledby="comparison-client-layout">
+        <h3 id="comparison-client-layout">Client layout changed</h3>
+        <dl className="snapshot-text">
+          <div><dt>Revision {selected.revision}</dt><dd>{layoutName(selected.letterhead)}</dd></div>
+          <div><dt>Revision {comparison.revision}</dt><dd>{layoutName(comparison.letterhead)}</dd></div>
         </dl>
       </section>}
       {changes.length === 0 && <p className="projects-empty">The saved text matches.</p>}

@@ -2,7 +2,7 @@
 "use client"
 
 import { useId, useRef, useState } from "react"
-import { Eye, X } from "lucide-react"
+import { Eye, Printer, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { ClauseId } from "@/lib/contract"
 import { printClauseAnchor } from "@/lib/print-document"
@@ -45,7 +45,11 @@ export function ContractPreview({ href, revision, clause, unsaved }: {
       onClose={() => setPreview(undefined)} onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
       <header className="snapshot-header">
         <div><h2 id={heading}>Client preview</h2>{preview && <p>Saved revision {preview.revision}</p>}</div>
-        <Button size="icon-sm" variant="ghost" aria-label="Close client preview" onClick={() => dialog.current?.close()}><X /></Button>
+        <div className="version-actions">
+          <Button size="sm" variant="outline" disabled={status !== "ready"}
+            onClick={() => frame.current?.contentWindow?.print()}><Printer aria-hidden="true" /> Open print dialog</Button>
+          <Button size="icon-sm" variant="ghost" aria-label="Close client preview" onClick={() => dialog.current?.close()}><X /></Button>
+        </div>
       </header>
       {preview && <>
         <div className="contract-preview-status" aria-live="polite">
@@ -56,7 +60,7 @@ export function ContractPreview({ href, revision, clause, unsaved }: {
           {(stale || status === "unavailable") && <Button size="sm" variant="outline" onClick={load}>Refresh preview</Button>}
         </div>
         <iframe key={preview.attempt} src={href + "/preview?revision=" + preview.revision} ref={frame}
-          title="Saved client document" sandbox="allow-same-origin" onLoad={loaded}
+          title="Saved client document" sandbox="allow-same-origin allow-modals" onLoad={loaded}
           onError={() => setStatus("unavailable")} hidden={status === "unavailable"} />
       </>}
     </dialog>

@@ -10,7 +10,7 @@ import { setContractPin } from "@/server/contract-pins"
 import { setContractFavourite } from "@/server/contract-favourites"
 import { setContractTag } from "@/server/contract-tags"
 import { createClauseNote, recordClauseActivity, type ClauseActivityInput } from "@/server/contract-notes"
-import { changeContractGoverningLaw, contractTitle, contractTitleLimit, createContract, createContractFromProjectTemplate, saveContract } from "@/server/contracts"
+import { changeContractGoverningLaw, changeContractLetterhead, contractTitle, contractTitleLimit, createContract, createContractFromProjectTemplate, saveContract } from "@/server/contracts"
 import { recordDraftingDecision } from "@/server/drafting-decisions"
 import { validUuid } from "@/server/organisations"
 import { projectName, projectNameLimit, renameProject, setProjectArchived } from "@/server/projects"
@@ -207,6 +207,27 @@ export async function saveContractGoverningLaw(organisationId: string, projectId
   if (result?.status === "conflict") return "The draft changed. Reopen these settings to review the current revision."
   if (result?.status === "unavailable") return "Changing governing law requires edit access to an active project."
   if (result?.status !== "saved") return "Could not save the governing law. Try again."
+  const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
+  revalidatePath(href)
+  redirect(href)
+}
+
+export async function saveContractPresentation(organisationId: string, projectId: string, contractId: string,
+  requestId: string, base: number, _previous: string | null, form: FormData) {
+  if (![organisationId, projectId, contractId, requestId].every(validUuid)) return "This draft is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const value = form.get("letterhead")
+  const [id, version, ...extra] = typeof value === "string" ? value.split(":") : []
+  if (value !== "plain" && (!id || !validUuid(id) || !/^[1-9]\d{0,9}$/.test(version ?? "") ||
+    Number(version) > 2_147_483_647 || extra.length)) return "Choose an available letterhead."
+  const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
+  const selection = value === "plain" ? null : { id, version: Number(version) }
+  const result = await changeContractLetterhead(identity.runtime.applicationPool, scope, { requestId, base, selection })
+    .catch(() => undefined)
+  if (result?.status === "conflict") return "The draft changed. Reopen these settings to review the current revision."
+  if (result?.status === "unavailable") return "The letterhead is unavailable in this project."
+  if (result?.status !== "saved") return "Could not save the layout. Try again."
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   revalidatePath(href)
   redirect(href)

@@ -6,11 +6,14 @@ import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { clientDraftFromEditor } from "@/lib/contract"
 import { governingLawName } from "@/lib/governing-law"
 import { readContract } from "@/server/contracts"
+import { listProjectLetterheads } from "@/server/letterheads"
 import { validUuid } from "@/server/organisations"
-import { saveContractGoverningLaw } from "../../../actions"
+import { saveContractGoverningLaw, saveContractPresentation } from "../../../actions"
 import { GoverningLawForm } from "./governing-law-form"
+import { LetterheadForm } from "./letterhead-form"
 
 export default async function ContractSettingsPage({ params }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
@@ -20,11 +23,13 @@ export default async function ContractSettingsPage({ params }: {
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   const identity = await workspaceIdentity(href + "/settings")
   if (!identity) return <IdentityUnavailable />
-  const contract = await readContract(identity.runtime.applicationPool, {
-    organisationId, projectId, contractId, actorId: identity.actor.id,
-  }).catch(() => undefined)
+  const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
+  const pool = identity.runtime.applicationPool
+  const contract = await readContract(pool, scope).catch(() => undefined)
   if (contract === undefined) return <IdentityUnavailable />
   if (!contract?.canEdit) notFound()
+  const letterheads = await listProjectLetterheads(pool, scope).catch(() => undefined)
+  const clientDraft = letterheads && clientDraftFromEditor(contract.draft, { title: contract.title, supplier: "", client: "" })
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
@@ -34,6 +39,13 @@ export default async function ContractSettingsPage({ params }: {
       <p>Current selection · {governingLawName(contract.governingLaw) ?? "To be selected"}</p>
       <GoverningLawForm law={contract.governingLaw} action={saveContractGoverningLaw.bind(null,
         organisationId, projectId, contractId, randomUUID(), contract.revision)} />
+    </section>
+    <section className="workspace-projects" aria-labelledby="contract-layout-title">
+      <h2 id="contract-layout-title">Client layout</h2>
+      {letterheads && clientDraft ? <LetterheadForm key={contract.revision}
+        selected={contract.letterhead} letterheads={letterheads} draft={clientDraft}
+        action={saveContractPresentation.bind(null, organisationId, projectId, contractId, randomUUID(), contract.revision)} />
+        : <p role="status">Letterheads could not be loaded. Reopen these settings to try again.</p>}
     </section>
   </IdentityShell>
 }

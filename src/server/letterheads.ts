@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
-import { parseLetterhead, type LetterheadDetails } from "../lib/letterheads.ts"
+import { parseLetterhead, type LetterheadDetails, type RevisionLetterhead } from "../lib/letterheads.ts"
+import type { ProjectScope } from "./projects.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
 
-type Letterhead = LetterheadDetails & { id: string; version: number; createdBy: string; createdAt: Date }
+type Letterhead = RevisionLetterhead & { createdBy: string; createdAt: Date }
 const columns = 'letterhead_id AS id, version, created_by AS "createdBy", created_at AS "createdAt", name, paper, margin, typeface, colour, heading'
 
 export function listLetterheads(pool: Pool, scope: OrganisationScope) {
@@ -23,6 +24,20 @@ export function listLetterheadVersions(pool: Pool, scope: OrganisationScope, id:
       SELECT ${columns} FROM crossclause.letterhead_version WHERE organisation_id = $1 AND letterhead_id = $2
       ORDER BY version DESC
     `, [scope.organisationId, id])
+    return rows
+  })
+}
+
+export function listProjectLetterheads(pool: Pool, scope: ProjectScope, selected?: { id: string; version: number }) {
+  return withOrganisationRead(pool, scope, async client => {
+    await client.query("SELECT set_config('crossclause.presentation_project_id', $1, true)", [scope.projectId])
+    const { rows } = await client.query<RevisionLetterhead>(`
+      SELECT letterhead_id AS id, version, name, paper, margin, typeface, colour, heading
+      FROM crossclause.letterhead_version
+      WHERE organisation_id = $1 AND crossclause.can_edit_project($1, $2)
+        AND ($3::uuid IS NULL OR (letterhead_id = $3 AND version = $4))
+      ORDER BY lower(name), letterhead_id, version DESC
+    `, [scope.organisationId, scope.projectId, selected?.id ?? null, selected?.version ?? null])
     return rows
   })
 }

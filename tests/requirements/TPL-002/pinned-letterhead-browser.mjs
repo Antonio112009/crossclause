@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
+import { chromium } from "playwright"
+import { plainLetterhead } from "../../../src/lib/letterheads.ts"
+import { nameContractSnapshot, restoreContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { changeContractLetterhead, createContract, duplicateContractSnapshot, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { listProjectLetterheads, saveLetterhead } from "../../../src/server/letterheads.ts"
+import { createOrganisation } from "../../../src/server/organisations.ts"
+import { listProjectAccess } from "../../../src/server/project-access.ts"
+import { createProject } from "../../../src/server/projects.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const browser = await chromium.launch()
+const button = (page, name) => page.getByRole("button", { name, exact: true })
+const named = (draft, clause) => draft.clauses[clause].content[0]
+const word = (file, part) => execFileSync("unzip", ["-p", file, "word/" + part + ".xml"], { encoding: "utf8" })
+
+try {
+  const owner = await browser.newPage()
+  const editor = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  for (const page of [owner, editor]) page.setDefaultTimeout(7500)
+  await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
+  await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await owner.waitForURL(/\/workspace\/[a-f0-9-]+$/)
+  const workspace = owner.url()
+  const scope = { organisationId: new URL(workspace).pathname.split("/")[2], actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID,
+    projectId: randomUUID(), contractId: randomUUID() }
+  assert(await createProject(pool, scope, scope.projectId, "Layout fixture project"))
+  assert(await createContract(pool, scope, "Synthetic branded agreement", { id: "sow", version: 1 }, { code: "EW", customName: null }))
+  const initial = await readContract(pool, scope)
+  const draft = structuredClone(initial.draft)
+  const [first, second] = draft.order
+  const body = "The parties will agree the report format."
+  named(draft, first).content = [{ type: "text", text: body }]
+  named(draft, second).content = [{ type: "reference", attrs: { target: first } }]
+  const written = await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })
+  assert.equal(written.status, "saved")
+
+  const id = randomUUID()
+  const details = { ...plainLetterhead, name: "Synthetic company layout", paper: "letter", margin: 27,
+    typeface: "sans", colour: "#1e4f71", heading: "Example Studio & Partners" }
+  assert.equal(await saveLetterhead(pool, scope, { id, base: 0, requestId: randomUUID(), details }), "saved")
+  const foreign = { ...scope, organisationId: randomUUID() }
+  const foreignId = randomUUID()
+  assert(await createOrganisation(pool, foreign, "Separate branding company"))
+  assert.equal(await saveLetterhead(pool, foreign, {
+    id: foreignId, base: 0, requestId: randomUUID(), details: { ...details, name: "Foreign hidden layout" },
+  }), "saved")
+  const project = workspace + "/projects/" + scope.projectId
+  await owner.goto(project + "/people")
+  const invitee = { email: "editor@example.test", name: "Synthetic Layout Editor", role: "editor", password }
+  await registerColleague(owner, editor, invitee)
+  await enrolFirstSession(editor, { origin, ...invitee })
+  const access = (await listProjectAccess(pool, scope)).find(item => item.email === invitee.email)
+  assert(access)
+  const editorScope = { ...scope, actorId: access.id }
+  assert.equal((await changeContractLetterhead(pool, editorScope, {
+    base: 2, requestId: randomUUID(), selection: { id: foreignId, version: 1 },
+  })).status, "unavailable")
+  assert.deepEqual((await listProjectLetterheads(pool, editorScope)).map(item => item.id), [id])
+  assert.deepEqual(await listProjectLetterheads(pool, { ...editorScope, projectId: randomUUID() }), [])
+
+  const contract = project + "/contracts/" + scope.contractId
+  await editor.goto(contract + "/settings")
+  const letterhead = editor.getByLabel("Letterhead", { exact: true })
+  assert.equal(await letterhead.inputValue(), "plain")
+  assert.equal(await letterhead.locator("option").count(), 2)
+  await letterhead.selectOption(id + ":1")
+  await button(editor, "Preview layout").click()
+  const preview = editor.frameLocator('iframe[title="Contract layout preview"]')
+  await preview.getByText(details.heading, { exact: true }).waitFor()
+  await preview.getByText(body, { exact: true }).waitFor()
+  const reference = preview.getByRole("link", { name: /clause 1/i })
+  assert.equal(await reference.getAttribute("href"), "#clause-" + first)
+  assert.equal((await readContract(pool, scope)).revision, 2)
+  await button(editor, "Apply layout").click()
+  await editor.waitForURL(contract)
+
+  const branded = await readContract(pool, scope)
+  assert.equal(branded.revision, 3)
+  assert.deepEqual(branded.letterhead, { ...details, id, version: 1 })
+  assert.deepEqual(branded.draft, (await readContract(pool, scope, 2)).draft)
+  assert.deepEqual(branded.governingLaw, { code: "EW", customName: null })
+  const snapshot = await nameContractSnapshot(pool, editorScope, { id: randomUUID(), revision: 3, name: "Branded snapshot" })
+  assert(snapshot)
+  const printHref = contract + "/versions/" + snapshot.id + "/print"
+  const firstWord = editor.waitForEvent("download")
+  await button(editor, "Download DOCX draft").click()
+  const draftWord = await (await firstWord).path()
+  assert.match(word(draftWord, "document"), /Example Studio &amp; Partners/)
+  assert.match(word(draftWord, "document"), /w:w="12240" w:h="15840"/)
+
+  const next = { ...details, heading: "Later Studio Letterhead" }
+  assert.equal(await saveLetterhead(pool, scope, { id, base: 1, requestId: randomUUID(), details: next }), "saved")
+  assert.deepEqual((await readContract(pool, scope)).letterhead, branded.letterhead)
+  const printable = await editor.request.get(printHref + "/content")
+  assert.equal(printable.status(), 200)
+  const html = await printable.text()
+  assert.match(html, /Example Studio &amp; Partners/)
+  assert.match(html, /size: 215\.9mm 279\.4mm; margin: 27mm/)
+  assert(!html.includes(next.heading))
+  const finalWord = editor.waitForEvent("download")
+  await editor.goto(printHref)
+  await editor.getByRole("link", { name: "Download Word draft", exact: true }).click()
+  const path = await (await finalWord).path()
+  const xml = word(path, "document")
+  assert.match(xml, /Example Studio &amp; Partners/)
+  assert.match(xml, /w:w="12240" w:h="15840"/)
+  assert.match(xml, /w:color w:val="1E4F71"/)
+  assert.match(word(path, "styles"), /w:rFonts [^>]*w:ascii="Arial"/)
+
+  await editor.goto(contract + "/settings")
+  await letterhead.selectOption("plain")
+  await button(editor, "Apply layout").click()
+  await editor.waitForURL(contract)
+  assert.equal((await readContract(pool, scope)).letterhead, null)
+  await editor.goto(contract + "/versions?compare=3&against=4")
+  await editor.getByRole("heading", { name: "Client layout changed", exact: true }).waitFor()
+  await editor.getByText("The saved text matches.", { exact: true }).waitFor()
+  assert.equal((await changeContractLetterhead(pool, editorScope, {
+    base: 3, requestId: randomUUID(), selection: { id, version: 2 },
+  })).status, "conflict")
+  assert.equal((await restoreContractSnapshot(pool, editorScope, snapshot.id, { base: 4, requestId: randomUUID() })).status, "saved")
+  assert.deepEqual((await readContract(pool, scope)).letterhead, branded.letterhead)
+  const copyId = randomUUID()
+  assert(await duplicateContractSnapshot(pool, editorScope, { snapshotId: snapshot.id, copyId, title: "Independent branded copy" }))
+  assert.deepEqual((await readContract(pool, { ...scope, contractId: copyId })).letterhead, branded.letterhead)
+} finally {
+  await Promise.all([browser.close(), pool.end()])
+}
