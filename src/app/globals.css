@@ -202,3 +202,5 @@ button:not([disabled]) { cursor: pointer; }
   }
   .inline-reference[data-unresolved] { font-style: italic; }
 }
+
+.export-status[data-error="true"] { color: #a22637; }

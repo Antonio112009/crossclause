@@ -36,6 +36,12 @@ Remove a clause from the outline. Keep at least one clause in the draft and pres
 
 Open the browser print preview from the editor. Use A4 and the current clause order, and label the result as a draft. Print the text, headings and reference labels from the document while excluding workspace controls, the outline and inspector. The browser's Save as PDF option exercises the printable document for [DOC-006](requirements/drafting.md#doc-006) and [DOC-009](requirements/drafting.md#doc-009). Chrome produced a one-page fixture and a three-page fixture at A4 size, with page counters, searchable text and the updated clause number. Visual inspection and text extraction confirmed the editor controls were excluded. Production export still requires a selectable snapshot, reproducible fonts and a verified in-app preview.
 
+## DOCX trial
+
+Use the editor's DOCX action to download a draft from the contract as it stood when clicked, including edits that have yet to reach local storage. Map the ordered clauses and supported inline nodes to Word paragraphs, headings and internal bookmarks. Use the same current reference labels as the editor. An unresolved target stays visible as text. Unsupported contract nodes or a failed render leave the editor intact and allow a fresh attempt.
+
+The local adapter implements a portion of [DOC-006](requirements/drafting.md#doc-006) and [DOC-010](requirements/drafting.md#doc-010). The product still needs an authorised snapshot chooser, shared preview, footnotes, tables and a verifiable release distribution. Draft files generated in the browser use the current document state and involve no server upload. The Chrome trial downloaded edited text after a simulated save failure, retried a simulated download failure and kept the action usable at phone width. OOXML inspection checked the renumbered link, its bookmark and the absence of private fields in content and metadata. The downloaded draft rendered in LibreOffice on one A4 page with the current numbering and a page field.
+
 ## Compare the same risks
 
 | Criterion | Tiptap with Yjs | Lexical with Yjs | Server-ordered editing without a CRDT |
@@ -76,4 +82,4 @@ Record dependency versions, platform, test artefacts, failure severity, remediat
 
 The synthetic agreement ran with Next.js 16.5.2, React 19.3.1, Tailwind 4.3.5 and Tiptap 3.35.2 on Node.js 26.15.0. Chrome automation exercised nested reference navigation and focus return, the tablet inspector, saving across reload and retry after a simulated storage failure. These checks cover the local fixture only. The linked product requirements retain their existing status.
 
-The macOS dependency scan requested review for the libvips distribution, caniuse-lite, graceful-fs and two Lightning CSS packages. Review their actual licence texts and expected distribution before merging or releasing the prototype. The separate Linux dependency inventory is pending.
+See the [dependency review](dependency-review.md) for the licensing decisions and outstanding distribution evidence.

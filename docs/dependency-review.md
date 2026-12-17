@@ -11,3 +11,8 @@ Reviewed on 16 December 2026 for the exact versions in the first editor lockfile
 | lightningcss 1.33.0 and named native packages at 1.33.0 | Tailwind's toolchain invokes unmodified packages. Check executable-form transfers against section 3.2 and preserve notices and corresponding source access if the tools themselves are shipped. See the [upstream licence](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) and [Mozilla distribution guidance](https://www.mozilla.org/en-US/MPL/2.0/FAQ/). |
 
 The exception entries cover the reviewed package versions and the distributions used on the supported runners. Renew an entry only after rechecking the version and distribution scope. Sharp and its native libvips packages are excluded from the editor lockfile while the image optimisation feature is unused.
+
+
+## DOCX export
+
+The [docx 9.17.0 release](https://github.com/dolanmiu/docx/releases/tag/9.17.0) is the registry's latest stable version checked for this iteration. It supports browser use and Node.js 16 or newer and declares no peer dependencies. The new runtime packages in the lockfile are docx 9.17.0, fflate 0.8.4 and nanoid 6.0.2, all MIT. The exporter is loaded when requested. Preserve their upstream copyright and licence notices with distribution, including browser bundles. The locked @types/node version 26.6.12 also satisfies the package's type dependency.

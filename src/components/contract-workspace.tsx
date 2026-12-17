@@ -4,16 +4,17 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type SyntheticEvent } from "react"
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, FileText,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, Download, FileText,
   Italic, Link2, ListTree, PanelRight, Plus, Printer, Redo2, Trash2, Undo2, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
-  addClauseInEditor, clauseAt, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
-  initialOrder, moveClauseInEditor, readDraft, references, removeClauseInEditor, sample, storageKey, targetClause, targetLabel, targetTitle,
+  addClauseInEditor, clauseAt, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
+  initialOrder, moveClauseInEditor, readDraft, references, removeClauseInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
   type ClauseId, type OrderedDraft, type Target,
 } from "@/lib/contract"
 
+type ExportState = "idle" | "preparing" | "started" | "failed"
 type SaveState = "ready" | "saved" | "failed" | "recover"
 type Hint = { target: Target; edge: number; left: number; above: boolean }
 
@@ -67,6 +68,7 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
   const [saveState, setSaveState] = useState<SaveState>(recovered ? "recover" : "ready")
   const [active, setActive] = useState<ClauseId>(initial.order[0])
   const [trail, setTrail] = useState<Target[]>([])
+  const [exportState, setExportState] = useState<ExportState>("idle")
   const [hint, setHint] = useState<Hint | null>(null)
   const [inspectorVisible, setInspectorVisible] = useState(true)
   const [mobileInspector, setMobileInspector] = useState(false)
@@ -121,6 +123,30 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
       setSaveState("saved")
     } catch {
       setSaveState("failed")
+    }
+  }
+
+  async function downloadDocx() {
+    if (!editor || exportState === "preparing") return
+    setExportState("preparing")
+    try {
+      const draft = clientDraftFromEditor(draftFromEditor(editor.state.doc), sampleAgreement)
+      const { writeDraftDocx } = await import("@/lib/docx")
+      const file = await writeDraftDocx(draft)
+      const url = URL.createObjectURL(file)
+      const download = document.createElement("a")
+      try {
+        download.href = url
+        download.download = sampleAgreement.draftFilename
+        document.body.append(download)
+        download.click()
+        setExportState("started")
+      } finally {
+        download.remove()
+        window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
+      }
+    } catch {
+      setExportState("failed")
     }
   }
 
@@ -288,7 +314,7 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
     <header className="document-bar">
       <div className="document-name">
         <span className="file-icon"><FileText size={21} /></span>
-        <div><h1>Services Agreement</h1><p>Northbank Studio Ltd <span>·</span> Alder Works Ltd</p></div>
+        <div><h1>{sampleAgreement.title}</h1><p>{sampleAgreement.supplier} <span>·</span> {sampleAgreement.client}</p></div>
       </div>
       <div className="document-actions">
         <span className="save-status" role="status" data-error={saveState === "failed" || saveState === "recover"}>
@@ -296,6 +322,8 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
           {saveState === "ready" ? "Local draft" : saveState === "saved" ? "Saved locally" : saveState === "failed" ? "Could not save" : "Sample loaded"}
         </span>
         {saveState === "failed" && <Button variant="outline" onClick={() => save(latest.current)}>Retry</Button>}
+        <Button className="print-control" variant="outline" aria-label="Download DOCX draft" title="Download DOCX draft"
+          disabled={!editor || exportState === "preparing"} onClick={downloadDocx}><Download /><span>DOCX</span></Button>
         <Button className="print-control" variant="outline" aria-label="Print draft" title="Print draft"
           disabled={!editor} onClick={() => window.print()}><Printer /><span>Print</span></Button>
         <Button className="outline-toggle" variant="outline" size="icon" aria-label="Toggle outline" aria-expanded={outlineVisible}
@@ -348,7 +376,13 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
       </nav>
 
       <main className="editor-area" aria-label="Contract editor">
-        <div className="editor-bar"><Toolbar editor={editor} /><span>Editing</span></div>
+        <div className="editor-bar">
+          <Toolbar editor={editor} />
+          <span role="status" className="export-status" data-error={exportState === "failed"}>
+            {exportState === "idle" ? "Editing" : exportState === "preparing" ? "Preparing DOCX…"
+              : exportState === "started" ? "DOCX download started" : "Could not export DOCX. Try again."}
+          </span>
+        </div>
         <div className="canvas" ref={canvas} onScroll={() => setHint(null)} data-testid="canvas">
           <article className="paper"
             onMouseDown={event => { if (referenceButton(event)) event.preventDefault() }}
@@ -365,8 +399,8 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
             onMouseOut={() => setHint(null)} onBlur={() => setHint(null)}>
             <header className="paper-header">
               <p className="paper-kicker">Commercial agreement<span className="print-draft"> · Draft</span></p>
-              <h2>Services Agreement</h2>
-              <p className="parties">Northbank Studio Ltd <span>and</span> Alder Works Ltd</p>
+              <h2>{sampleAgreement.title}</h2>
+              <p className="parties">{sampleAgreement.supplier} <span>and</span> {sampleAgreement.client}</p>
             </header>
             {saveState === "recover" && <p className="recovery">The browser draft could not be opened. Editing this sample will replace the previous local draft.</p>}
             <EditorContent editor={editor} className="editor-document" />
