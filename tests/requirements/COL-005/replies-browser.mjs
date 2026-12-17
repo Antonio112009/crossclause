@@ -7,9 +7,10 @@ import { createClauseNote, recordClauseActivity } from "../../../src/server/cont
 import { createContract, readContract } from "../../../src/server/contracts.ts"
 import { createOrganisation } from "../../../src/server/organisations.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
-import { listReplyNotifications, setReplyNotificationRead } from "../../../src/server/reply-notifications.ts"
+import { listReplyNotifications, markReplyNotificationsRead, setReplyNotificationRead } from "../../../src/server/reply-notifications.ts"
+import { createProject } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
-import { registerColleague } from "../../browser/invite-colleague.mjs"
+import { createInvitationLink, registerColleague } from "../../browser/invite-colleague.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
@@ -82,6 +83,49 @@ try {
   assert.equal((await listReplyNotifications(pool, { ...scope, organisationId: otherOrganisation.id })).unread, 0)
   assert.equal(await setReplyNotificationRead(pool, editorScope,
     { projectId, contractId, noteId: ownerNote.id, activityId: firstReply.id }, true), false)
+
+  const second = { ...scope, projectId: randomUUID(), contractId: randomUUID() }
+  assert(await createProject(pool, second, second.projectId, "Second reply project"))
+  const secondProject = organisation + "/projects/" + second.projectId
+  assert(await createContract(pool, second, "Other synthetic discussion"))
+  const secondDraft = await readContract(pool, second)
+  const secondNote = { ...ownerNote, id: randomUUID(), clause: secondDraft.draft.order[0] }
+  assert(await createClauseNote(pool, second, secondNote))
+  await owner.goto(secondProject + "/people")
+  await editor.goto(await createInvitationLink(owner, colleague))
+  await button(editor, "Accept invitation").click()
+  await editor.waitForURL(secondProject)
+  for (let index = 0; index < 25; index++) {
+    assert.equal(await recordClauseActivity(pool, editorScope, { ...firstReply, id: randomUUID() }), "recorded")
+  }
+  assert.equal(await recordClauseActivity(pool, { ...second, actorId: editorScope.actorId }, {
+    id: randomUUID(), noteId: secondNote.id, kind: "reply", body: "A private reply in the other project.",
+  }), "recorded")
+
+  await owner.goto(inbox)
+  await unread(owner, 27).waitFor()
+  await owner.getByLabel("Project", { exact: true }).selectOption(projectId)
+  await owner.getByLabel("Status", { exact: true }).selectOption("unread")
+  await button(owner, "Filter replies").click()
+  const scopeUrl = inbox + "?project=" + projectId + "&view=unread"
+  await owner.waitForURL(scopeUrl)
+  await unread(owner, 26).waitFor()
+  assert.equal(await entries.count(), 25)
+  assert.equal(await entries.getByText(/Other synthetic discussion/).count(), 0)
+  await button(owner, "Mark all read").click()
+  await unread(owner, 0).waitFor()
+  await owner.getByText("No unread discussion replies.", { exact: true }).waitFor()
+  assert.equal(await markReplyNotificationsRead(pool, scope, projectId), 0)
+
+  await owner.goto(inbox + "?view=unread")
+  await unread(owner, 1).waitFor()
+  await entries.getByText(/Other synthetic discussion/).waitFor()
+  assert.equal(await entries.count(), 1)
+  assert.equal(await recordClauseActivity(pool, editorScope, { ...firstReply, id: randomUUID() }), "recorded")
+  await owner.goto(scopeUrl)
+  await unread(owner, 1).waitFor()
+  assert.equal(await entries.count(), 1)
+  assert.equal((await owner.request.get(inbox + "?project=" + randomUUID())).status(), 404)
   await editor.goto(inbox)
   await unread(editor, 1).waitFor()
   await editor.getByText("Browser Owner replied to your note", { exact: true }).waitFor()
