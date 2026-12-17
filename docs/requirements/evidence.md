@@ -25,6 +25,8 @@ An owner or editor can change or clear governing law from the current contract. 
 
 For the local integrity check, show the snapshot's governing law, the structural review performed and the availability of a legal pack in the workspace and report. Prompt for the intended execution date and assessment date before a legal review. Ask for the governing law when it was left open. Editors can record or clear the two dates independently in contract settings. Saving a different selection creates an attributed revision with unchanged clause content. Reopened and restored revisions keep their dates. A copy starts with its dates open for the new agreement. The local report lists recorded dates and asks for each missing value.
 
+After an editor checks the saved draft, offer the governing law, execution date, assessment date and legal pack availability alongside that result. Use the same scope and missing-input messages in the editor and named snapshot report. Keep a result tied to the revision that was checked until the editor requests a new check.
+
 **Acceptance.** Selecting Scotland cannot run EW. Ask for missing dates rather than assuming today.
 
 <a id="law-002"></a>
