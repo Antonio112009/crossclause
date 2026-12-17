@@ -45,6 +45,8 @@ After sign-in show a card for each accessible organisation with a direct route t
 
 Inside the organisation workspace, show up to six recent document saves from the viewer’s accessible projects, with one entry per contract. Show the recorded author, save time and whether the revision was created, edited, restored or reversed. Each entry opens the exact saved revision. Distinguish an empty feed from an unavailable feed and omit isolated activity from Home.
 
+On Home, a non-isolated organisation’s owner sees up to three recent contract saves below its workspace entry. Each save opens the exact revision with its recorded author, action and time. Recheck ownership, isolation and project access in the activity read. Exclude archives. An isolated organisation or an organisation where the viewer is an invitee keeps the workspace entry without an activity summary. Distinguish an empty summary from an unavailable one.
+
 **Acceptance.** Two pending findings on one assigned document count once. Selecting an activity opens the relevant revision. Show a clear empty state for a new organisation. For [isolated organisations](workspace.md#org-006), show only the workspace entry outside it and reveal activity and counts inside. Recheck access on opening and restoring Home. A failed load never looks like zero work.
 
 <a id="ux-006"></a>

@@ -46,6 +46,7 @@ export async function saveOrganisationIsolation(organisationId: string, version:
   if (saved === "unavailable") return "This setting is only available to organisation owners."
   if (saved === "conflict") return "Isolation changed. Reload the page before changing it again."
   if (saved !== "saved") return "Could not save the isolation setting. Try again."
+  revalidatePath("/workspace")
   revalidatePath(`/workspace/${organisationId}`)
   return null
 }
