@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { readSession, type AuthRuntime } from "./auth.ts"
+import { hasConfirmedFactor, readSession, type AuthRuntime } from "./auth.ts"
 import { readOrganisation, validUuid } from "./organisations.ts"
 
 const noStore = { "cache-control": "private, no-store" }
@@ -80,7 +80,7 @@ export async function organisationRequest(runtime: AuthRuntime, request: Request
   try {
     const session = await readSession(runtime, request.headers)
     if (!session) return failure(401, "sign_in_required")
-    if (!session.user.twoFactorEnabled) return failure(403, "second_factor_required")
+    if (!hasConfirmedFactor(session)) return failure(403, "second_factor_required")
     if (!validUuid(organisationId)) return failure(404, "not_found")
     const organisation = await readOrganisation(runtime.applicationPool, {
       actorId: session.user.id,

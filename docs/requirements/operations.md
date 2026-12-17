@@ -16,7 +16,7 @@ The default single-host deployment publishes the web listener on loopback behind
 <a id="ops-002"></a>
 ### OPS-002 · M0 · draft · Protect data
 
-Encrypt connections, storage and backups. Require a confirmed second factor before access to organisation data. Read each protected session from the authentication store so expiry and revocation take effect on the next request. Prohibit public file access, limit login attempts and verify the origin of modifying requests.
+Encrypt connections, storage and backups. Require a confirmed second factor in the current session before access to organisation data. Enrolling a second factor does not authenticate other sessions. Read each protected session from the authentication store so expiry and revocation take effect on the next request. Prohibit public file access, limit login attempts and verify the origin of modifying requests.
 
 **Acceptance.** Revoked sessions cannot open files. Reject external writes without valid verification. Diagnostics contain no contract text.
 

@@ -56,4 +56,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (4);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 5
+) AS apply_session_factor \gset
+
+\if :apply_session_factor
+  \ir migrations/0005_session_factor.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (5);
+\endif
+
 COMMIT;

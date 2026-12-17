@@ -43,7 +43,7 @@ Run `bash scripts/test-postgres.sh` to apply the migration concurrently and repl
 
 Migration 2 creates a separate authentication schema for the pinned Better Auth release. The authentication login `crossclause_auth_app` has CRUD access only to that schema. The application login uses the existing organisation policies and has no access to credentials, second-factor secrets or authentication sessions. The operator runs the first-owner command with the migrator connection, which creates the login credential, linked account, isolated organisation and owner membership in one transaction. A private singleton row prevents repeat provisioning and rolls back if any insert fails.
 
-Authenticated organisation reads require an active session, a confirmed second factor and a business account linked to the session identity. Direct calls never accept the actor identifier from the caller. Cookie-based writes require the configured origin. The first implementation uses a shared, database-backed attempt budget per sign-in or verification endpoint while trusted ingress addresses are unavailable. Session payloads and bearer tokens remain server-side.
+Authenticated organisation reads require an active session with its own confirmed second factor and a business account linked to the session identity. A migration that adds the session marker requires existing sessions to sign in again. Direct calls never accept the actor identifier from the caller. Cookie-based writes require the configured origin. The first implementation uses a shared, database-backed attempt budget per sign-in or verification endpoint while trusted ingress addresses are unavailable. Session payloads and bearer tokens remain server-side.
 
 ## Physical slice for a revision
 
