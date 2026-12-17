@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
-import { noteText, validNoteReason, type NoteReason } from "../lib/clause-notes.ts"
-import { isClauseId, type ClauseId } from "../lib/contract.ts"
+import { noteText, validNoteReason, type ClauseNoteRange, type ClauseNoteSelection, type NoteReason } from "../lib/clause-notes.ts"
+import { isClauseId, readClauseNoteSelection, readDraft, type ClauseId } from "../lib/contract.ts"
 import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 
@@ -12,6 +12,7 @@ export type ClauseNote = {
   reason: NoteReason
   body: string
   author: string
+  selection: ClauseNoteSelection | null
   createdAt: Date
 }
 
@@ -46,7 +47,9 @@ export function listDiscussionColleagues(pool: Pool, scope: ContractScope) {
 }
 
 const projection = `note_id AS id, clause_id AS clause, anchor_revision AS revision,
-  reason, body, author_name AS author, created_at AS "createdAt"`
+  reason, body, author_name AS author, created_at AS "createdAt",
+  CASE WHEN selection_start IS NULL THEN NULL ELSE
+    jsonb_build_object('from', selection_start, 'to', selection_end, 'quote', selection_quote) END AS selection`
 
 export function listContractNotes(pool: Pool, scope: ContractScope) {
   return withOrganisationRead(pool, scope, async client => {
@@ -70,18 +73,30 @@ export function listContractNotes(pool: Pool, scope: ContractScope) {
 }
 
 export async function createClauseNote(pool: Pool, scope: ContractScope,
-  input: { id: string; revision: number; clause: ClauseId; reason: NoteReason; body: string }) {
+  input: { id: string; revision: number; clause: ClauseId; reason: NoteReason; body: string; range?: ClauseNoteRange }) {
   const body = noteText(input.body)
   if (!body || !validNoteReason(input.reason) || !isClauseId(input.clause) || !validUuid(input.id) ||
     !Number.isInteger(input.revision) || input.revision < 1 || input.revision > 2_147_483_647) return null
 
-  const keys = [scope.organisationId, scope.projectId, scope.contractId, input.id, input.revision,
-    input.clause, input.reason, body, scope.actorId]
   return withOrganisationWrite(pool, scope, async client => {
+    const scopeKeys = [scope.organisationId, scope.projectId, scope.contractId]
+    let selection: ClauseNoteSelection | null = null
+    if (input.range) {
+      const { rows: [source] } = await client.query<{ draft: unknown }>(`
+        SELECT draft FROM crossclause.contract_revision
+        WHERE (organisation_id, project_id, contract_id, revision) = ($1, $2, $3, $4)
+          AND crossclause.can_discuss_contract($1, $2, $3)
+      `, [...scopeKeys, input.revision])
+      selection = source ? readClauseNoteSelection(readDraft(JSON.stringify(source.draft)), input.clause, input.range) : null
+      if (!selection) return null
+    }
+    const keys = [...scopeKeys, input.id, input.revision, input.clause, input.reason, body, scope.actorId,
+      selection?.from ?? null, selection?.to ?? null, selection?.quote ?? null]
     const result = await client.query<ClauseNote>(`
       INSERT INTO crossclause.clause_note (organisation_id, project_id, contract_id, note_id, anchor_revision,
-        clause_id, reason, body, author_id, author_name)
-      SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::integer, $6, $7, $8, actor.account_id, actor.display_name
+        clause_id, reason, body, author_id, author_name, selection_start, selection_end, selection_quote)
+      SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::integer, $6, $7, $8, actor.account_id, actor.display_name,
+        $10::integer, $11::integer, $12::text
       FROM crossclause.account AS actor
       WHERE actor.account_id = $9 AND crossclause.can_discuss_contract($1, $2, $3)
         AND crossclause.project_is_active($1, $2) AND EXISTS (
@@ -98,6 +113,8 @@ export async function createClauseNote(pool: Pool, scope: ContractScope,
       SELECT ${projection} FROM crossclause.clause_note
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND note_id = $4
         AND anchor_revision = $5 AND clause_id = $6 AND reason = $7 AND body = $8 AND author_id = $9
+        AND selection_start IS NOT DISTINCT FROM $10 AND selection_end IS NOT DISTINCT FROM $11
+        AND selection_quote IS NOT DISTINCT FROM $12
     `, keys)
     return previous.rows[0] ?? null
   })

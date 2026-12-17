@@ -147,6 +147,8 @@ Structure presents the document’s ordered clause headings and outgoing referen
 
 Editors and reviewers select a range or clause and add an internal note or flag it as unresolved, investigate, check with client, discuss with partner or seek legal review. Show yellow highlighting with a text label, discussion, assignee and status in the project question list. Authorised colleagues can jump to the text, close and reopen items.
 
+A collaborator can open a note form from a saved selection of text in one paragraph. Preview the selected words and record their positions and quote with the exact revision and clause. Verify the quote against the stored revision. Leave the thread attached to the original passage if a later revision changes its wording. Keep selectors and quoted text out of client exports.
+
 Open the internal notes for a working draft from the current clause. An owner, editor or reviewer can flag a saved clause with a reason and a note. Record the author and original revision with the stable clause ID. Keep the note attached when a clause moves. When its clause is missing, show the note under Removed clauses and retain the original revision link. Limit the notes and their metadata to authorised owners, editors and reviewers.
 
 List open clause flags in the organisation’s question directory under the relevant contract. Show their reason, author, short excerpt and discussion link. Keep a flag available when its clause is removed. Resolving a flag or archiving its project removes it from the open list. Reopening an eligible flag makes it visible again. Ordinary notes do not count as flags.

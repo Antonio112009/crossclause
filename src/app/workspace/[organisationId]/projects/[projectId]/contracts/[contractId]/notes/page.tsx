@@ -7,8 +7,8 @@ import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { noteReasons } from "@/lib/clause-notes"
-import { contractLink } from "@/lib/contract-links"
-import { isClauseId, targetTitle, type OrderedDraft } from "@/lib/contract"
+import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
+import { isClauseId, readClauseNoteSelection, targetTitle, type OrderedDraft } from "@/lib/contract"
 import { listClauseReactions, type ClauseReaction } from "@/server/clause-reactions"
 import { listContractNotes, listDiscussionColleagues, type ClauseDiscussion, type DiscussionColleague } from "@/server/contract-notes"
 import { readContract } from "@/server/contracts"
@@ -46,6 +46,7 @@ function Notes({ notes, reactions, draft, href, scope, writable, colleagues, rem
           <h3>{removed ? "Removed clause" : targetTitle(note.clause, draft.clauses)}</h3>
           <span>{noteReasons[note.reason]} · {resolved ? "Resolved" : "Open"}</span>
         </div>
+        {note.selection && <blockquote aria-label="Saved wording" className="clause-note-body">{note.selection.quote}</blockquote>}
         <p className="clause-note-body">{note.body}</p>
         <footer>
           <span>{note.author} · <DiscussionTime date={note.createdAt} /></span>
@@ -71,7 +72,9 @@ function Notes({ notes, reactions, draft, href, scope, writable, colleagues, rem
 
 export default async function ContractNotesPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
-  searchParams: Promise<{ clause?: string | string[] }>
+  searchParams: Promise<{
+    clause?: string | string[]; from?: string | string[]; to?: string | string[]; revision?: string | string[]
+  }>
 }) {
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
@@ -88,8 +91,24 @@ export default async function ContractNotesPage({ params, searchParams }: {
   if (!contract || !organisation || !project || organisation.role === "reader") notFound()
   const writable = !project.archivedAt
   const { draft, revision, title } = contract
-  const requested = (await searchParams).clause
-  const selected = isClauseId(requested) && draft.order.includes(requested) ? requested : undefined
+  const requested = await searchParams
+  const rangeRequested = requested.from !== undefined || requested.to !== undefined || requested.revision !== undefined
+  const selected = isClauseId(requested.clause) && draft.order.includes(requested.clause) ? requested.clause : undefined
+  let anchor = null
+  let anchorLabel: string | undefined
+  if (rangeRequested) {
+    const sourceRevision = contractRevisionNumber(requested.revision)
+    const from = contractRevisionNumber(requested.from)
+    const to = contractRevisionNumber(requested.to)
+    if (!writable || !isClauseId(requested.clause) || !sourceRevision || !from || !to) notFound()
+    const source = sourceRevision === revision ? contract : await readContract(pool, scope, sourceRevision).catch(() => undefined)
+    if (source === undefined) return <IdentityUnavailable />
+    if (!source) notFound()
+    const selection = readClauseNoteSelection(source.draft, requested.clause, { from, to })
+    if (!selection) notFound()
+    anchor = { clause: requested.clause, revision: sourceRevision, range: { from, to }, quote: selection.quote }
+    anchorLabel = targetTitle(anchor.clause, source.draft.clauses) + " · Revision " + sourceRevision
+  }
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   const current = new Set(draft.order)
   const attached = notes.filter(note => current.has(note.clause))
@@ -102,9 +121,11 @@ export default async function ContractNotesPage({ params, searchParams }: {
     </Link>
     <header className="workspace-intro"><h1>Internal notes</h1><p>{title}</p></header>
     {writable && <NoteForm key={requestId}
-      action={addClauseNote.bind(null, organisationId, projectId, contractId, requestId, revision)}
-      clauses={draft.order.map((id, index) => ({ id, label: `${index + 1}. ${targetTitle(id, draft.clauses)}` }))}
-      selected={selected}
+      action={addClauseNote.bind(null, organisationId, projectId, contractId, requestId, anchor?.revision ?? revision,
+        anchor && { clause: anchor.clause, range: anchor.range })}
+      clauses={anchor ? [{ id: anchor.clause, label: anchorLabel ?? "" }] :
+        draft.order.map((id, index) => ({ id, label: `${index + 1}. ${targetTitle(id, draft.clauses)}` }))}
+      selected={anchor?.clause ?? selected} wording={anchor?.quote}
     />}
     <section className="workspace-projects" aria-labelledby="clause-notes-title">
       <h2 id="clause-notes-title">Current clauses</h2>

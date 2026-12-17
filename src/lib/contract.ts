@@ -5,7 +5,7 @@ import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history"
 import { Fragment, type Node as ProseMirrorNode, type ResolvedPos } from "@tiptap/pm/model"
 import { Plugin, PluginKey, Selection, TextSelection, type Transaction } from "@tiptap/pm/state"
 import StarterKit from "@tiptap/starter-kit"
-import { noteText } from "./clause-notes.ts"
+import { noteText, validClauseNoteRange, type ClauseNoteRange } from "./clause-notes.ts"
 import { Footnote } from "./document-footnotes.ts"
 import { readTextVariable, textVariables, TextVariable } from "./text-variables.ts"
 
@@ -518,6 +518,34 @@ export const extensions = [
 ]
 
 const schema = getSchema(extensions)
+
+function noteSelectionQuote(from: ResolvedPos, to: ResolvedPos) {
+  if (from.pos === to.pos || !from.sameParent(to) || from.parent.type.name !== "paragraph") return null
+  let containsOtherContent = false
+  from.parent.nodesBetween(from.parentOffset, to.parentOffset, node => {
+    if (!node.isText) containsOtherContent = true
+    return false
+  })
+  const quote = from.parent.textBetween(from.parentOffset, to.parentOffset)
+  return containsOtherContent || !quote.trim() ? null : quote
+}
+
+export function selectionForNote(selection: Selection) {
+  const { $from, $to } = selection
+  const clause = clauseAt($from)
+  if (!clause || clauseAt($to) !== clause) return null
+  const start = $from.start(1)
+  const range = { from: $from.pos - start, to: $to.pos - start }
+  return validClauseNoteRange(range) && noteSelectionQuote($from, $to) ? { clause, ...range } : null
+}
+
+export function readClauseNoteSelection(draft: OrderedDraft, clause: ClauseId, range: ClauseNoteRange) {
+  if (!validClauseNoteRange(range) || !draft.order.includes(clause)) return null
+  const doc = schema.nodeFromJSON(editorDocument({ order: [clause], clauses: draft.clauses }))
+  if (range.to >= doc.content.size - 1) return null
+  const quote = noteSelectionQuote(doc.resolve(range.from + 1), doc.resolve(range.to + 1))
+  return quote ? { ...range, quote } : null
+}
 export const storageKey = "crossclause:local-editor:services-agreement:v1"
 
 export function readDraft(value: string | null): OrderedDraft {
