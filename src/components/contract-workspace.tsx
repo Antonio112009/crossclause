@@ -4,6 +4,7 @@
 import {
   useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type SyntheticEvent,
 } from "react"
+import { useTranslations } from "next-intl"
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, Download, FileText,
@@ -45,7 +46,9 @@ import {
   isClauseId, type ClauseId, type OrderedDraft, type Target,
 } from "@/lib/contract"
 
-type ClauseForm = { kind: "add" } | { kind: "rename"; clause: ClauseId; heading: string }
+type ClauseForm =
+  | { kind: "add"; after: ClauseId; cursor?: { position: number; doc: Editor["state"]["doc"]; outlineWasOpen: boolean } }
+  | { kind: "rename"; clause: ClauseId; heading: string }
 type ExportState = "idle" | "preparing" | "started" | "failed"
 type SaveState = "ready" | "saved" | "failed" | "recover"
 type Hint = { target: Target; edge: number; left: number; above: boolean }
@@ -70,9 +73,10 @@ function scrollToClause(editor: Editor, scroller: HTMLDivElement | null, id: Cla
   }
 }
 
-function Toolbar({ editor, draft, splitTrigger, mergeTrigger }: {
+function Toolbar({ editor, draft, addClause, splitTrigger, mergeTrigger }: {
   editor: Editor | null
   draft: OrderedDraft
+  addClause: (position: number) => void
   splitTrigger: React.Ref<HTMLButtonElement>
   mergeTrigger: React.Ref<HTMLButtonElement>
 }) {
@@ -99,7 +103,7 @@ function Toolbar({ editor, draft, splitTrigger, mergeTrigger }: {
       aria-pressed={state?.bulleted ?? false} onClick={() => editor?.chain().focus().toggleBulletList().run()}><List /></Button>
     <Button size="icon-sm" variant="ghost" aria-label="Numbered list" title="Numbered list" disabled={!editor}
       aria-pressed={state?.numbered ?? false} onClick={() => editor?.chain().focus().toggleOrderedList().run()}><ListOrdered /></Button>
-    {editor && <><InsertCommands editor={editor} draft={draft} /><SplitClauseDialog editor={editor} draft={draft} trigger={splitTrigger} />
+    {editor && <><InsertCommands editor={editor} draft={draft} addClause={addClause} /><SplitClauseDialog editor={editor} draft={draft} trigger={splitTrigger} />
       <MergeClauseDialog editor={editor} draft={draft} trigger={mergeTrigger} /></>}
   </div>
 }
@@ -123,6 +127,7 @@ export function ContractWorkspace(props: { initial?: OrderedDraft; stored?: Stor
 }
 
 function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; recovered: boolean; stored?: StoredDraft }) {
+  const t = useTranslations("outlineClause")
   const splitTrigger = useRef<HTMLButtonElement>(null)
   const mergeTrigger = useRef<HTMLButtonElement>(null)
   const [draft, setDraft] = useState(initial)
@@ -609,11 +614,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     event.preventDefault()
     if (!editor || !clauseForm || !editable) return
     const title = String(new FormData(event.currentTarget).get("clause-title") ?? "")
-    const error = "Enter a title for the clause."
+    const error = t("titleRequired")
     if (clauseForm.kind === "rename") {
       const { clause, heading } = clauseForm
       if (!draft.clauses[clause] || targetTitle(clause, draft.clauses) !== heading) {
-        setClauseTitleError("This clause changed. Reopen Rename and review its current title.")
+        setClauseTitleError(t("renameStale"))
         return
       }
       if (!renameClauseInEditor(editor, clause, title)) {
@@ -626,8 +631,12 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       editor.view.focus()
       return
     }
+    if (clauseStart(editor.state.doc, clauseForm.after) === undefined) {
+      setClauseTitleError(t("sourceMissing"))
+      return
+    }
     const id = `clause-${crypto.randomUUID()}` as const
-    if (!addClauseInEditor(editor, active, id, title)) {
+    if (!addClauseInEditor(editor, clauseForm.after, id, title)) {
       setClauseTitleError(error)
       return
     }
@@ -645,9 +654,27 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     setClauseForm(next)
   }
 
+  function openClauseAtCursor(position: number) {
+    if (!editor || !editable) return
+    const doc = editor.state.doc
+    const after = clauseAt(doc.resolve(position))
+    if (!after) return
+    setClauseTitleError(null)
+    setClauseForm({ kind: "add", after, cursor: { position, doc, outlineWasOpen: outlineVisible } })
+    setMobileInspector(false)
+    setOutlineVisible(true)
+  }
+
   function cancelClause() {
     setClauseForm(null)
     setClauseTitleError(null)
+    const cursor = clauseForm?.kind === "add" ? clauseForm.cursor : undefined
+    if (cursor && editor) {
+      setOutlineVisible(cursor.outlineWasOpen)
+      if (editor.state.doc.eq(cursor.doc)) editor.commands.setTextSelection(cursor.position)
+      editor.view.focus()
+      return
+    }
     const control = clauseForm?.kind === "rename" ? renameControl : addControl
     control.current?.focus()
   }
@@ -794,9 +821,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         <div className="pane-label">
           <ListTree size={16} /><h2>Outline</h2>
           {editable && <>
-            <Button ref={addControl} size="icon-sm" variant="ghost" aria-label="Add clause" title="Add clause"
-              aria-expanded={clauseForm?.kind === "add"} onClick={() => showClauseForm({ kind: "add" })}><Plus /></Button>
-            <Button ref={renameControl} size="icon-sm" variant="ghost" aria-label="Rename selected clause" title="Rename selected clause"
+            <Button ref={addControl} size="icon-sm" variant="ghost" aria-label={t("add")} title={t("add")}
+              aria-expanded={clauseForm?.kind === "add"} onClick={() => showClauseForm({ kind: "add", after: active })}><Plus /></Button>
+            <Button ref={renameControl} size="icon-sm" variant="ghost" aria-label={t("rename")} title={t("rename")}
               aria-expanded={clauseForm?.kind === "rename"} disabled={!editor || activeIndex < 0}
               onClick={() => showClauseForm({ kind: "rename", clause: active, heading: targetTitle(active, draft.clauses) })}><Pencil /></Button>
           </>}
@@ -811,15 +838,15 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             <span>{String(index + 1).padStart(2, "0")}</span><span>{targetTitle(id, draft.clauses)}</span>
           </button>)}
         </div>
-        {clauseForm && <form className="outline-add" key={clauseForm.kind} hidden={!editable} onSubmit={submitClauseTitle}>
-          <label htmlFor="clause-title">Clause title</label>
+        {clauseForm && <form className="outline-add" key={clauseForm.kind === "add" && clauseForm.cursor ? "add-at-cursor" : clauseForm.kind} hidden={!editable} onSubmit={submitClauseTitle}>
+          <label htmlFor="clause-title">{t("title")}</label>
           <input id="clause-title" name="clause-title" maxLength={clauseTitleLimit} required autoFocus
             defaultValue={clauseForm.kind === "rename" ? clauseForm.heading : ""}
             aria-invalid={Boolean(clauseTitleError)} aria-describedby={clauseTitleError ? "clause-title-error" : undefined} />
           {clauseTitleError && <p id="clause-title-error" role="alert">{clauseTitleError}</p>}
           <div className="outline-add-actions">
-            <Button type="submit" size="sm">{clauseForm.kind === "rename" ? "Save title" : "Add"}</Button>
-            <Button type="button" size="sm" variant="ghost" onClick={cancelClause}>Cancel</Button>
+            <Button type="submit" size="sm">{clauseForm.kind === "rename" ? t("saveTitle") : t("submit")}</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={cancelClause}>{t("cancel")}</Button>
           </div>
         </form>}
         <div className="outline-footer">
@@ -845,7 +872,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               <Button size="sm" variant="ghost" aria-pressed={structure} disabled={!editor}
                 onClick={() => changeDocumentView("structure")}>Structure</Button>
             </div>
-            {editable && <Toolbar editor={editor} draft={draft} splitTrigger={splitTrigger} mergeTrigger={mergeTrigger} />}
+            {editable && <Toolbar editor={editor} draft={draft} addClause={openClauseAtCursor} splitTrigger={splitTrigger} mergeTrigger={mergeTrigger} />}
           </div>
           <div className="editor-status">
             <Button size="icon-sm" variant="ghost" aria-label="Dark appearance" aria-pressed={darkAppearance}
