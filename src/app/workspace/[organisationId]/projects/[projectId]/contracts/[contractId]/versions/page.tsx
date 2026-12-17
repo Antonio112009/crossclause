@@ -17,8 +17,8 @@ import { contractTitleLimit, listContractRevisions, readContract } from "@/serve
 import { listSnapshotReviewRequests } from "@/server/snapshot-review-requests"
 import { listSigningDeclarations, type SigningDeclaration } from "@/server/snapshot-signing"
 import { readOrganisation, validUuid } from "@/server/organisations"
-import { declareSnapshotSigned, duplicateSnapshot, nameSnapshot, requestSnapshotReview, restoreSnapshot, returnSnapshotReview, undoRevision } from "./actions"
-import { ReturnReviewForm } from "./return-review-form"
+import { approveSnapshotReview, declareSnapshotSigned, duplicateSnapshot, nameSnapshot, requestSnapshotReview, restoreSnapshot, returnSnapshotReview, undoRevision } from "./actions"
+import { ReviewDecisionForm } from "./review-decision-form"
 import { ReviewRequestForm } from "./review-request-form"
 import { RestoreSnapshotForm } from "./restore-form"
 import { SigningForm } from "./signing-form"
@@ -122,23 +122,30 @@ export default async function VersionsPage({ params, searchParams }: {
         {snapshots.map(snapshot => {
           const [current, ...earlier] = signing.get(snapshot.id) ?? []
           const review = reviewRequests.get(snapshot.revision)
+          const approved = review?.outcome === "approved"
           const declarationId = randomUUID()
           return <li key={snapshot.id} id={`snapshot-${snapshot.id}`} className="version-row snapshot-version">
             <div className="organisation-title">
               <strong>{snapshot.name}</strong>
               <span>Revision {snapshot.revision} · <time dateTime={snapshot.namedAt.toISOString()}>{utcDate.format(snapshot.namedAt)} UTC</time></span>
               {review?.snapshotId === snapshot.id && <>
-                <p><strong>{review.returnedAt ? "Returned for revision" : "Awaiting review"}</strong> · Submitted by {review.author} ·{" "}
+                <p><strong>{approved ? "Approved internally" : review.outcome === "returned" ? "Returned for revision" : "Awaiting review"}</strong>
+                  {" · "}Submitted by {review.author} ·{" "}
                   <time dateTime={review.submittedAt.toISOString()}>{utcDate.format(review.submittedAt)} UTC</time>
                 </p>
                 {review.submittedByViewer && <p>You submitted this revision.</p>}
-                {review.returnedAt ? <>
-                  <p className="clause-note-body">{review.returnReason}</p>
-                  <span className="discussion-author">Returned by {review.returnedBy} ·{" "}
-                    <time dateTime={review.returnedAt.toISOString()}>{utcDate.format(review.returnedAt)} UTC</time>
+                {review.decidedAt ? <>
+                  <p className="clause-note-body">{review.reason}</p>
+                  <span className="discussion-author">{approved ? "Approved by" : "Returned by"} {review.decidedBy} ·{" "}
+                    <time dateTime={review.decidedAt.toISOString()}>{utcDate.format(review.decidedAt)} UTC</time>
                   </span>
-                </> : review.canReturn && <ReturnReviewForm action={returnSnapshotReview.bind(null,
-                  organisationId, projectId, contractId, snapshot.id)} />}
+                  {approved && <p>Integrity rules version {review.rulesVersion}</p>}
+                </> : review.canDecide && <>
+                  <ReviewDecisionForm mode="return" action={returnSnapshotReview.bind(null,
+                    organisationId, projectId, contractId, snapshot.id)} />
+                  <ReviewDecisionForm mode="approve" action={approveSnapshotReview.bind(null,
+                    organisationId, projectId, contractId, snapshot.id)} />
+                </>}
               </>}
               {review && review.snapshotId !== snapshot.id &&
                 <Link href={`${versionsHref}#snapshot-${review.snapshotId}`}>Review request for revision {review.revision}</Link>}

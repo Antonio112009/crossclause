@@ -10,7 +10,7 @@ import { validUuid } from "@/server/organisations"
 import { applyHistoricalUndo } from "@/server/historical-undo"
 import { nameContractSnapshot, restoreContractSnapshot } from "@/server/contract-snapshots"
 import { contractTitle, duplicateContractSnapshot } from "@/server/contracts"
-import { returnSnapshotForRevision, submitSnapshotForReview } from "@/server/snapshot-review-requests"
+import { approveSnapshot, returnSnapshotForRevision, submitSnapshotForReview } from "@/server/snapshot-review-requests"
 import { recordSigningDeclaration, signingDate } from "@/server/snapshot-signing"
 import { noteText } from "@/lib/clause-notes"
 import { validSnapshotName } from "@/lib/snapshots"
@@ -102,13 +102,25 @@ export async function requestSnapshotReview(organisationId: string, projectId: s
 
 export async function returnSnapshotReview(organisationId: string, projectId: string, contractId: string,
   snapshotId: string, _previous: string | null, form: FormData) {
+  return saveSnapshotDecision(organisationId, projectId, contractId, snapshotId, "return", form)
+}
+
+export async function approveSnapshotReview(organisationId: string, projectId: string, contractId: string,
+  snapshotId: string, _previous: string | null, form: FormData) {
+  return saveSnapshotDecision(organisationId, projectId, contractId, snapshotId, "approve", form)
+}
+
+async function saveSnapshotDecision(organisationId: string, projectId: string, contractId: string,
+  snapshotId: string, mode: "approve" | "return", form: FormData) {
   const identity = await writeScope(organisationId, projectId, contractId)
   if (!identity) return "Could not verify this request."
   const reason = noteText(form.get("reason"))
-  if (!reason) return "Enter a reason for returning this snapshot."
-  const result = await returnSnapshotForRevision(identity.pool, identity.scope, snapshotId, reason).catch(() => undefined)
+  if (!reason) return "Enter a reason for this review decision."
+  const decide = mode === "approve" ? approveSnapshot : returnSnapshotForRevision
+  const result = await decide(identity.pool, identity.scope, snapshotId, reason).catch(() => undefined)
   if (result === "conflict") return "A review decision has already been saved. Reopen version history before continuing."
-  if (result === "unavailable") return "Returning a snapshot requires review access to an active project."
+  if (result === "findings") return "Review the structural findings before approving a new snapshot."
+  if (result === "unavailable") return "This decision requires review access to an active project."
   if (result !== "saved") return "Could not save this decision. Try again."
   revalidatePath("/workspace")
   revalidatePath(`/workspace/${organisationId}/reviews`)
