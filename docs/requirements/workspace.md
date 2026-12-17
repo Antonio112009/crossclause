@@ -52,6 +52,8 @@ Check actor, organisation, project, operation and resource server-side on every 
 
 **Acceptance.** An unauthorised ID looks absent. Revocation hides names, excerpts, counts and previously generated reports even via old links.
 
+**Evidence.** [Database role context, two-company boundaries and revocation](../../tests/requirements/ORG-004/postgres-access.test.mjs).
+
 <a id="org-005"></a>
 ### ORG-005 · M1 · draft · Describe the parties
 

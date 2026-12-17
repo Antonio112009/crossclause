@@ -94,12 +94,12 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [OPS-001](docs/requirements/operations.md#ops-001) Self-host the service · `draft` · `partial`
 - [ ] [OPS-002](docs/requirements/operations.md#ops-002) Protect data · `draft` · `untested`
 - [ ] [OPS-003](docs/requirements/operations.md#ops-003) Keep an audit trail · `draft` · `partial`
-- [ ] [OPS-004](docs/requirements/operations.md#ops-004) Restore an installation · `draft` · `untested`
+- [ ] [OPS-004](docs/requirements/operations.md#ops-004) Restore an installation · `draft` · `partial`
 - [ ] [OPS-005](docs/requirements/operations.md#ops-005) Manage retention · `draft` · `untested`
 - [x] [ORG-001](docs/requirements/workspace.md#org-001) Create and switch organisations · `verified` · `passed`
 - [ ] [ORG-002](docs/requirements/workspace.md#org-002) Manage membership and permissions · `draft` · `untested`
 - [ ] [ORG-003](docs/requirements/workspace.md#org-003) Organise project material · `draft` · `partial`
-- [ ] [ORG-004](docs/requirements/workspace.md#org-004) Enforce access boundaries · `draft` · `untested`
+- [ ] [ORG-004](docs/requirements/workspace.md#org-004) Enforce access boundaries · `draft` · `partial`
 - [ ] [ORG-006](docs/requirements/workspace.md#org-006) Control organisation isolation · `draft` · `partial`
 
 </details>
