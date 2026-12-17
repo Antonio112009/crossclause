@@ -187,6 +187,21 @@ button:not([disabled]) { cursor: pointer; }
   .paper { padding: 23px 17px; }
 }
 
+@media screen {
+  .workspace[data-reading="true"] .outline-toggle { display: inline-flex; }
+  .work-area[data-reading="true"] { grid-template-columns: minmax(0, 1fr); }
+  .work-area[data-reading="true"] :is(.outline-pane, .inspector) { display: none; }
+  .work-area[data-reading="true"] :is(.outline-pane, .inspector)[data-open="true"] {
+    position: absolute; top: 0; bottom: 0; z-index: 2;
+  }
+  .work-area[data-reading="true"] .outline-pane[data-open="true"] {
+    display: flex; left: 0; width: min(245px, 90vw); box-shadow: 8px 0 25px #17243a22;
+  }
+  .work-area[data-reading="true"] .inspector[data-open="true"] {
+    display: block; right: 0; width: min(335px, 92vw); box-shadow: -8px 0 25px #17243a22;
+  }
+}
+
 .outline-add { padding: 8px 13px 15px; }
 .outline-add label { display: block; margin-bottom: 5px; font-size: 12px; font-weight: 650; }
 .outline-add input { width: 100%; padding: 7px 8px; border: 1px solid #8192aa; border-radius: 6px; background: white; }

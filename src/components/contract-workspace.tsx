@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type SyntheticEvent } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type SyntheticEvent } from "react"
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, Download, FileText,
@@ -126,6 +126,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [addingClause, setAddingClause] = useState(false)
   const [clauseTitleError, setClauseTitleError] = useState(false)
   const addControl = useRef<HTMLButtonElement>(null)
+  const outlineControl = useRef<HTMLButtonElement>(null)
+  const writePanes = useRef({ outline: false, inspector: true, overlay: false })
+  const readingAnchor = useRef<{ position: number; offset: number } | null>(null)
   const latest = useRef(initial)
   const source = useRef<HTMLElement | null>(null)
   const canvas = useRef<HTMLDivElement>(null)
@@ -157,10 +160,37 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
   function changeReadingMode(next: boolean) {
     if (!editor || !canWrite || reading === next) return
+    const scroller = canvas.current
+    if (scroller) {
+      const bounds = scroller.getBoundingClientRect()
+      const text = editor.view.dom.getBoundingClientRect()
+      const head = editor.state.selection.head
+      const caret = editor.view.coordsAtPos(head)
+      const visible = caret.top >= bounds.top && caret.bottom <= bounds.bottom
+      const position = visible ? head : editor.view.posAtCoords({
+        left: text.left + 2, top: Math.max(bounds.top, text.top) + 2,
+      })?.pos ?? head
+      readingAnchor.current = { position, offset: editor.view.coordsAtPos(position).top - bounds.top }
+    }
+    if (next) writePanes.current = { outline: outlineVisible, inspector: inspectorVisible, overlay: mobileInspector }
+    setOutlineVisible(next ? false : writePanes.current.outline)
+    setMobileInspector(next ? false : writePanes.current.overlay)
+    if (!next) setInspectorVisible(writePanes.current.inspector)
+    setHint(null)
     editor.setEditable(!next, false)
     setReading(next)
-    if (!next) editor.view.focus()
   }
+
+  useLayoutEffect(() => {
+    const anchor = readingAnchor.current
+    const scroller = canvas.current
+    if (!anchor || !scroller || !editor) return
+    readingAnchor.current = null
+    if (!reading) editor.view.focus()
+    const position = Math.min(anchor.position, editor.state.doc.content.size)
+    const top = editor.view.coordsAtPos(position).top - scroller.getBoundingClientRect().top
+    scroller.scrollTop += top - anchor.offset
+  }, [editor, reading])
 
   function applyConflictResolution(next: OrderedDraft, focus = true) {
     if (!editor) return
@@ -318,7 +348,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     setTrail([])
     setFootnote(null)
     setMobileInspector(false)
-    const desktop = window.matchMedia("(min-width: 1050px)").matches
+    const desktop = !reading && window.matchMedia("(min-width: 1050px)").matches
     if (desktop && !trail.length && !footnote) setInspectorVisible(false)
     const origin = source.current
     source.current = null
@@ -494,12 +524,15 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     </section>
   </IdentityShell>
 
-  return <div className="workspace"
+  return <div className="workspace" data-reading={reading}
     onKeyDown={event => {
       if (event.key !== "Escape") return
       if (editable && addingClause) cancelClause()
       else if (viewed || footnote || mobileInspector) closeInspector()
-      else if (outlineVisible) setOutlineVisible(false)
+      else if (outlineVisible) {
+        setOutlineVisible(false)
+        outlineControl.current?.focus({ preventScroll: true })
+      }
       setHint(null)
     }}>
     <header className="topbar">
@@ -545,11 +578,21 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           download={downloadDocx} exportBusy={exportState === "preparing"} />}
         {exportable && <Button className="print-control" variant="outline" aria-label="Print draft" title="Print draft"
           disabled={!editor} onClick={() => window.print()}><Printer /><span>Print</span></Button>}
-        <Button className="outline-toggle" variant="outline" size="icon" aria-label="Toggle outline" aria-expanded={outlineVisible}
-          onClick={() => { setOutlineVisible(!outlineVisible); setMobileInspector(false) }}><ListTree /></Button>
+        <Button ref={outlineControl} className="outline-toggle" variant="outline" size="icon" aria-label="Toggle outline" aria-expanded={outlineVisible}
+          onClick={() => {
+            if (!outlineVisible) {
+              if (source.current) delete source.current.dataset.inspecting
+              source.current = null
+              setTrail([])
+              setFootnote(null)
+              setHint(null)
+            }
+            setOutlineVisible(!outlineVisible)
+            setMobileInspector(false)
+          }}><ListTree /></Button>
         <Button variant="outline" size="icon" aria-label="Toggle inspector" title="Toggle inspector"
           onClick={event => {
-            if (window.matchMedia("(min-width: 1050px)").matches) {
+            if (!reading && window.matchMedia("(min-width: 1050px)").matches) {
               if (inspectorVisible) { closeInspector(); setInspectorVisible(false) }
               else setInspectorVisible(true)
             } else if (mobileInspector) closeInspector()
@@ -558,7 +601,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       </div>
     </header>
 
-    <div className="work-area" data-inspector={inspectorVisible}>
+    <div className="work-area" data-inspector={inspectorVisible} data-reading={reading}>
       <nav className="outline-pane" aria-label="Document outline" data-open={outlineVisible}>
         <div className="pane-label">
           <ListTree size={16} /><h2>Outline</h2>

@@ -50,6 +50,8 @@ Owners set retention by data type and explicitly confirm deletion after reviewin
 
 Prioritise desktop, then tablet. Phones focus on reading and references. Full mobile editing is deferred. See [themes](interface.md#ux-001). Wide screens show the outline on the left, a white page with limited line length centrally and findings or a [linked clause](connections.md#lnk-007) on the right. Read hides panels and editing controls while retaining links. Restore panels and position on return. Preserve position on narrow screens. Support keyboard navigation, visible focus, screen reader labels, 200% zoom and non-colour status cues.
 
+Switching a working draft from Write to Read folds both panels and centres the document. Open the outline or a reference as an overlay while reading. Returning to Write restores its previous panel visibility. Keep the current reading position and editor selection through the change in layout.
+
 **Acceptance.** At 768 and 1440 px toggle Read halfway through a long contract, inspect a finding, compare passages and return to the selection without mouse or lost text. At 360 px read a clause and return from a link.
 
 <a id="ops-007"></a>
