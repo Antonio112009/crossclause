@@ -127,6 +127,7 @@
     "close": "Close insertion commands",
     "search": "Search insertion commands",
     "empty": "No matching insertion commands.",
+    "clause": "Add a clause after this one",
     "reference": "Link to a clause",
     "definition": "Create a definition and link to it",
     "footnote": "Add a footnote",
@@ -134,6 +135,17 @@
     "table": "Insert a table",
     "page-break": "Insert a page break",
     "signature": "Insert a printable signature block"
+  },
+  "outlineClause": {
+    "add": "Add clause",
+    "rename": "Rename selected clause",
+    "title": "Clause title",
+    "titleRequired": "Enter a title for the clause.",
+    "renameStale": "This clause changed. Reopen Rename and review its current title.",
+    "sourceMissing": "The source clause was removed. Reopen Add clause to choose a new location.",
+    "saveTitle": "Save title",
+    "submit": "Add",
+    "cancel": "Cancel"
   },
   "organisationSwitch": {
     "heading": "Switch organisation",
