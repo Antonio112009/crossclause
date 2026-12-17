@@ -109,7 +109,7 @@ function applyChanges(base: Token[], changes: Change[], attrs: JSONContent["attr
           content.push(paragraph)
           continue
         }
-        if (node.type === "orderedList" || node.type === "bulletList") {
+        if (node.type === "orderedList" || node.type === "bulletList" || node.type === "table") {
           content.push(node)
           paragraph = undefined
           continue

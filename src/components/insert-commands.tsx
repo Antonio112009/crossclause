@@ -9,12 +9,15 @@ import { Button } from "@/components/ui/button"
 import { ClauseLinkDialog } from "@/components/clause-link-dialog"
 import { FootnoteDialog } from "@/components/footnote-dialog"
 import { TextVariableDialog } from "@/components/text-variable-dialog"
+import { TableInsert, TableOptions } from "@/components/table-controls"
+import { tableInsertionPoint } from "@/lib/contract-tables"
 import type { OrderedDraft } from "@/lib/contract"
 
 const commands = [
   { id: "reference", label: "Link to a clause" },
   { id: "footnote", label: "Add a footnote" },
   { id: "variable", label: "Insert a text variable" },
+  { id: "table", label: "Insert a table" },
 ] as const
 
 type Anchor = { doc: ProseMirrorNode; position: number; typed: boolean }
@@ -25,11 +28,13 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
   const reference = useRef<HTMLButtonElement>(null)
   const footnote = useRef<HTMLButtonElement>(null)
   const variable = useRef<HTMLButtonElement>(null)
+  const table = useRef<HTMLButtonElement>(null)
   const anchor = useRef<Anchor | null>(null)
   const [query, setQuery] = useState("")
   const heading = useId()
   const matches = commands.filter(command =>
-    `/${command.id} ${command.label.toLowerCase()}`.includes(query.trim().toLowerCase()))
+    (command.id !== "table" || tableInsertionPoint(editor.state.selection) !== undefined) &&
+      `/${command.id} ${command.label.toLowerCase()}`.includes(query.trim().toLowerCase()))
 
   const open = useCallback((typed: boolean) => {
     const dialog = panel.current
@@ -87,7 +92,7 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
   }
 
   function select(id: typeof commands[number]["id"]) {
-    finish(() => ({ reference, footnote, variable })[id].current?.click())
+    finish(() => ({ reference, footnote, variable, table })[id].current?.click())
   }
 
   function navigate(event: KeyboardEvent<HTMLDialogElement>) {
@@ -121,6 +126,8 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
     <ClauseLinkDialog editor={editor} draft={draft} triggerRef={reference} />
     <FootnoteDialog editor={editor} triggerRef={footnote} />
     <TextVariableDialog editor={editor} draft={draft} triggerRef={variable} />
+    <TableInsert editor={editor} triggerRef={table} />
+    <TableOptions editor={editor} />
     <Button size="icon-sm" variant="ghost" type="button" aria-label="Insert content" aria-haspopup="dialog"
       title="Insert content (/)" onClick={() => open(false)}><Slash aria-hidden="true" /></Button>
     <dialog ref={panel} className="snapshot-dialog insert-commands" aria-labelledby={heading} onKeyDown={navigate}

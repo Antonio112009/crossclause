@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
-  AlignmentType, Bookmark, Document, Footer, FootnoteReferenceRun, HeadingLevel, InternalHyperlink, LevelFormat, LevelSuffix, PageNumber, Packer, Paragraph, TextRun,
+  AlignmentType, Bookmark, Document, Footer, FootnoteReferenceRun, HeadingLevel, InternalHyperlink, LevelFormat, LevelSuffix, PageNumber, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType,
   type NumberingDefinition, type ParagraphChild,
 } from "docx"
 import type { ClauseId, ClientBlock, ClientDraft, ClientInline } from "./contract"
@@ -63,16 +63,28 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
   const footnotes: Paragraph[][] = []
   let listId = 0
 
-  function writeText(content: ClientInline[], depth: number, reference?: NumberingDefinition) {
+  function writeText(content: ClientInline[], depth: number, reference?: NumberingDefinition, header?: boolean) {
     return new Paragraph({
       children: content.map(inline => writeInline(inline, footnotes)), widowControl: true,
       numbering: reference && { reference, level: depth },
       indent: !reference && depth > 0 ? { left: depth * 360 } : undefined,
+      style: header ? "ContractTableHeader" : undefined,
     })
   }
 
-  function writeBlock(block: ClientBlock, depth = 0): Paragraph[] {
+  function writeBlock(block: ClientBlock, depth = 0): (Paragraph | Table)[] {
     if (block.kind === "paragraph") return [writeText(block.content, depth)]
+    if (block.kind === "table") {
+      return [new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: block.rows.map((row, index) => new TableRow({
+          tableHeader: index === 0 && row.every(cell => cell.header),
+          children: row.map(cell => new TableCell({
+            children: cell.paragraphs.map(paragraph => writeText(paragraph.content, 0, undefined, cell.header)),
+          })),
+        })),
+      })]
+    }
     const ordered = block.kind === "orderedList"
     const reference: NumberingDefinition = {
       reference: `contract-list-${++listId}`,
@@ -110,7 +122,9 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
       document: { run: bodyFont, paragraph: { spacing: { after: 120, line: 335 } } },
       title: { run: bodyFont, paragraph: { keepNext: true, spacing: { after: 160 } } },
       heading1: { run: bodyFont, paragraph: { keepNext: true, spacing: { before: 240, after: 80 } } },
-    } },
+    }, paragraphStyles: [{
+      id: "ContractTableHeader", name: "Contract table header", basedOn: "Normal", run: { bold: true },
+    }] },
     sections: [{
       properties: { page: { size: { width: twips(size.width), height: twips(size.height) },
         margin: { top: margin, bottom: margin, left: margin, right: margin } } },
