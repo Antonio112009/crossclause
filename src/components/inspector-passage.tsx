@@ -29,6 +29,7 @@ export function InspectorPassage({ body, order, open }: {
           return open ? <button key={run} className="inline-reference" type="button" onClick={() => open(target)}>{label}</button>
             : <span key={run}>{label}</span>
         }
+        if (node.type === "footnote") return <span key={run} className="passage-footnote"> [{node.attrs?.text}]</span>
         if (node.type === "hardBreak") return <br key={run} />
         return <Fragment key={run}>{formatText(node)}</Fragment>
       })}

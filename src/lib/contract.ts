@@ -4,6 +4,8 @@ import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history"
 import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model"
 import { Plugin, PluginKey, Selection, TextSelection } from "@tiptap/pm/state"
 import StarterKit from "@tiptap/starter-kit"
+import { noteText } from "./clause-notes.ts"
+import { Footnote } from "./document-footnotes.ts"
 
 export const clauses = [
   { id: "definitions", title: "Definitions" },
@@ -121,12 +123,17 @@ function documentOrder(document: ProseMirrorNode): ClauseId[] | undefined {
   }
 }
 
-function projectReferences(node: JSONContent, order?: readonly ClauseId[]): JSONContent {
+function projectInline(node: JSONContent, order?: readonly ClauseId[], nextFootnote?: () => number): JSONContent {
   if (node.type === "reference" && isTarget(node.attrs?.target)) {
     const { target, wording } = node.attrs
     return { ...node, attrs: order ? referenceAttributes(target, order, wording) : referenceSource(target, wording) }
   }
-  return node.content ? { ...node, content: node.content.map(child => projectReferences(child, order)) } : node
+  if (node.type === "footnote") {
+    const text = noteText(node.attrs?.text)
+    if (!text) throw Error("Invalid footnote")
+    return { type: "footnote", attrs: nextFootnote ? { text, number: nextFootnote() } : { text } }
+  }
+  return node.content ? { ...node, content: node.content.map(child => projectInline(child, order, nextFootnote)) } : node
 }
 
 export function remapDraftAnchors(draft: OrderedDraft, anchor: (id: ClauseId) => AddedId): OrderedDraft {
@@ -183,6 +190,7 @@ const Clause = Node.create({
       const order = documentOrder(state.doc)
       if (!order) return
       const { tr } = state
+      let footnote = 0
       state.doc.descendants((node, pos, _parent, index) => {
         if (node.type.name === "clause" && node.attrs.number !== index + 1) {
           tr.setNodeMarkup(pos, undefined, { ...node.attrs, number: index + 1 })
@@ -193,6 +201,10 @@ const Clause = Node.create({
             tr.setNodeMarkup(pos, undefined, attrs)
           }
         }
+        if (node.type.name === "footnote") {
+          footnote += 1
+          if (node.attrs.number !== footnote) tr.setNodeMarkup(pos, undefined, { ...node.attrs, number: footnote })
+        }
       })
       if (transactions.some(transaction => transaction.getMeta(structureChange))) return closeHistory(tr)
       return tr.docChanged ? tr : undefined
@@ -201,9 +213,11 @@ const Clause = Node.create({
 })
 
 export function editorDocument(draft: OrderedDraft): JSONContent {
+  let footnote = 0
+  const nextFootnote = () => ++footnote
   return { type: "doc", content: draft.order.map((id, index) => ({
     type: "clause", attrs: { id, number: index + 1, title: targetTitle(id, draft.clauses) },
-    content: projectReferences(draft.clauses[id], draft.order).content,
+    content: projectInline(draft.clauses[id], draft.order, nextFootnote).content,
   })) }
 }
 
@@ -212,7 +226,7 @@ export function draftFromEditor(document: ProseMirrorNode): OrderedDraft {
   if (!order) throw Error("Invalid clause structure")
   const bodies = Object.fromEntries(order.map((id, index) => {
     const node = document.child(index)
-    const body = projectReferences({ type: "doc", content: node.toJSON().content })
+    const body = projectInline({ type: "doc", content: node.toJSON().content })
     if (isAddedId(id)) body.attrs = { title: node.attrs.title }
     return [id, body]
   })) as Draft
@@ -331,6 +345,7 @@ export function clauseStart(document: ProseMirrorNode, id: ClauseId) {
 export const extensions = [
   Node.create({ name: "doc", topNode: true, content: "clause+" }),
   Clause,
+  Footnote,
   StarterKit.configure({
     document: false,
     blockquote: false, bulletList: false, orderedList: false, codeBlock: false,
@@ -404,6 +419,7 @@ export function excerpt(content: JSONContent, order: readonly ClauseId[]): strin
     if (node.type === "reference" && isTarget(node.attrs?.target)) {
       return referenceText(node.attrs.target, order, node.attrs.wording)
     }
+    if (node.type === "footnote") return ` [${noteText(node.attrs?.text) ?? "Footnote"}]`
     return node.type === "hardBreak" ? " " : node.text ?? ""
   }).join("")).join(" ")
 }
@@ -422,6 +438,7 @@ export type ClientInline =
   | { kind: "text"; text: string; marks: ExportMark[] }
   | { kind: "break" }
   | { kind: "reference"; label: string; target?: ClauseId }
+  | { kind: "footnote"; text: string }
 
 export type ClientDraft = {
   title: string
@@ -440,6 +457,11 @@ function exportText(text: string) {
 
 function clientInline(node: JSONContent, order: readonly ClauseId[]): ClientInline {
   if (node.type === "hardBreak") return { kind: "break" }
+  if (node.type === "footnote") {
+    const text = noteText(node.attrs?.text)
+    if (!text) throw Error("Invalid footnote")
+    return { kind: "footnote", text: exportText(text) }
+  }
   if (node.type === "reference" && isTarget(node.attrs?.target)) {
     const target = targetClause(node.attrs.target)
     return {

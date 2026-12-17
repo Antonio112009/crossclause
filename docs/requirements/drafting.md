@@ -78,13 +78,17 @@ Open paginated client preview from any clause without exporting. Show selected [
 **Acceptance.** Insert a paragraph before a table and check flow and footnote placement. Return to the editing position. Exclude internal findings and tooltips. A failed refresh never presents old layout as current.
 
 <a id="doc-010"></a>
-### DOC-010 · M0 · draft · Explain terms and abbreviations
+### DOC-010 · M0 · verified · Explain terms and abbreviations
 
 Link selected words or abbreviations to definitions or add footnotes. Use the chosen source for [in-app reading](connections.md#lnk-007). Ask which expansion applies if ambiguous. Preserve the author’s chosen explanation in print. Update numbering and anchors when paragraphs move.
 
 An editor can insert a cross-reference at the caret or replace a selection within one paragraph. Choose the destination by its current number and heading. Keep selected words for a definition link, or display the current destination number for a numbered reference. Store the destination's stable clause ID. Keep the chosen words and destination in the inspector and Word export, and flag a removed target.
 
+An editor can add a client footnote after selected text or at the caret. Number footnotes in reading order and recompute the numbering when passages move. Open a footnote marker in the inspector without changing the document position. Word export uses native footnotes. Browser printing includes the numbered explanations after the contract text. Keep internal comments separate from these client-facing explanations.
+
 **Acceptance.** Link SLA to clause 1 and footnote another word. DOCX links the first without a duplicate footnote and numbers the second with its text. Internal comments remain private. Removing the definition flags a broken link.
+
+**Evidence.** [Labelled links and numbered footnotes in Chromium, print and Word](../../tests/requirements/DOC-010/links.test.mjs).
 
 <a id="doc-011"></a>
 ### DOC-011 · M0 · draft · Duplicate a contract
