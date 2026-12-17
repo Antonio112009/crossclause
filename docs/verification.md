@@ -26,7 +26,9 @@ pnpm exec playwright install chromium
 node scripts/verify-cycle.mjs
 ```
 
-On Linux, use `pnpm exec playwright install --with-deps chromium` to install the browser's system libraries too. The collaboration suite builds the application from the checkout, starts a loopback-only production server and uses a disposable PostgreSQL container with synthetic accounts. Set `CROSSCLAUSE_BROWSER_BUILD_WEBPACK=1` to use Next.js's Webpack build in environments where Turbopack cannot start. A missing browser or fixture is a test failure.
+On Linux, use `pnpm exec playwright install --with-deps chromium` to install the browser's system libraries too. Local browser suites build the application from the checkout, start a loopback-only production server and use a disposable PostgreSQL container with synthetic accounts. Set `CROSSCLAUSE_BROWSER_BUILD_WEBPACK=1` to use Next.js's Webpack build in environments where Turbopack cannot start. A missing browser or fixture is a test failure.
+
+GitHub Actions builds the production bundle once in its clean checkout. It runs the migrations, PostgreSQL adapters and HTTP integration against this bundle before running browser acceptance against the same Next.js build ID. Each browser scenario still gets its own database and server. The Compose walkthrough builds and tests the deployable image separately.
 
 Set `CROSSCLAUSE_REQUIREMENT_DIAGNOSTICS=1` to print failed assertions in the terminal. The public verification job enables this setting. Use synthetic data in automated acceptance suites and keep failure messages free of credentials. The local run records retain aggregate counts and outcomes.
 

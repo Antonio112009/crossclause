@@ -22,9 +22,6 @@ jobs:
           package-manager-cache: false
       - name: Test the verification tooling
         run: node --test scripts/tests/*.test.mjs
-      - name: Test PostgreSQL migrations and organisation isolation
-        if: hashFiles('db/migrate.sql') != ''
-        run: bash scripts/test-postgres.sh
       - name: Install pinned pnpm outside the checkout
         working-directory: ${{ runner.temp }}
         run: |
@@ -34,8 +31,16 @@ jobs:
         run: |
           pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
           pnpm exec playwright install --with-deps chromium
+      - name: Build the production application
+        run: pnpm build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+      - name: Test PostgreSQL, application permissions and HTTP routes
+        run: bash scripts/test-postgres.sh --with-http
       - name: Verify requirements and regenerate public progress
-        run: node scripts/verify-cycle.mjs
+        run: |
+          export CROSSCLAUSE_EXPECTED_BUILD_ID="$(cat .next/BUILD_ID)"
+          node scripts/verify-cycle.mjs
         env:
           NEXT_TELEMETRY_DISABLED: '1'
           CROSSCLAUSE_REQUIREMENT_DIAGNOSTICS: '1'

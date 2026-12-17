@@ -28,7 +28,12 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 export NEXT_TELEMETRY_DISABLED=1
-if [[ "${CROSSCLAUSE_BROWSER_BUILD_WEBPACK:-0}" == 1 ]]; then
+if [[ -n "${CROSSCLAUSE_EXPECTED_BUILD_ID:-}" ]]; then
+  if [[ ! -s .next/BUILD_ID || "$(cat .next/BUILD_ID)" != "$CROSSCLAUSE_EXPECTED_BUILD_ID" ]]; then
+    echo "The production bundle does not match the expected verification build." >&2
+    exit 2
+  fi
+elif [[ "${CROSSCLAUSE_BROWSER_BUILD_WEBPACK:-0}" == 1 ]]; then
   pnpm build --webpack
 else
   pnpm build
