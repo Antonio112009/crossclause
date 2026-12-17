@@ -17,6 +17,7 @@ import { validUuid } from "@/server/organisations"
 import { declareSnapshotSigned, duplicateSnapshot, nameSnapshot, restoreSnapshot } from "./actions"
 import { RestoreSnapshotForm } from "./restore-form"
 import { SigningForm } from "./signing-form"
+import { UndoPreview } from "./undo-preview"
 
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 const calendarDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
@@ -41,7 +42,7 @@ function revisionNumber(value: string | string[] | undefined) {
 
 export default async function VersionsPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
-  searchParams: Promise<{ before?: string | string[]; compare?: string | string[] }>
+  searchParams: Promise<{ before?: string | string[]; compare?: string | string[]; undo?: string | string[] }>
 }) {
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
@@ -51,6 +52,8 @@ export default async function VersionsPage({ params, searchParams }: {
   const query = await searchParams
   const before = revisionNumber(query.before)
   const compare = revisionNumber(query.compare)
+  const undo = revisionNumber(query.undo)
+  if (undo === 1) notFound()
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool
   const history = await Promise.all([
@@ -63,6 +66,17 @@ export default async function VersionsPage({ params, searchParams }: {
   if (!history) return <IdentityUnavailable />
   const [head, { revisions, olderThan }, selected, snapshots, signing] = history
   if (!head || (compare !== undefined && !selected)) notFound()
+  let undoPreview = null
+  if (undo !== undefined) {
+    if (!head.canEdit || undo > head.revision) notFound()
+    const source = await Promise.all([readContract(pool, scope, undo - 1), readContract(pool, scope, undo)])
+      .catch(() => undefined)
+    if (!source) return <IdentityUnavailable />
+    const [previous, changed] = source
+    if (!previous?.canEdit || !changed?.canEdit) notFound()
+    undoPreview = <UndoPreview revision={undo} currentRevision={head.revision} previous={previous.draft}
+      changed={changed.draft} current={head.draft} />
+  }
 
   const contractHref = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   const versionsHref = contractHref + "/versions"
@@ -122,6 +136,7 @@ export default async function VersionsPage({ params, searchParams }: {
         })}
       </ul> : <p className="projects-empty">No named snapshots yet.</p>}
     </section>
+    {undoPreview}
     <section className="workspace-projects" aria-labelledby="version-history-title">
       <h2 id="version-history-title">Version history</h2>
       {revisions.length > 0 ? <ul className="organisation-list">
@@ -141,6 +156,9 @@ export default async function VersionsPage({ params, searchParams }: {
               <Link href={`${versionsHref}?compare=${revision.revision}${before ? "&before=" + before : ""}`}
                 aria-current={compare === revision.revision ? "location" : undefined}
                 aria-label={`Compare revision ${revision.revision}`}>Compare</Link>}
+            {head.canEdit && revision.revision > 1 &&
+              <Link href={versionsHref + "?undo=" + revision.revision + (before ? "&before=" + before : "") + "#historical-undo-title"}
+                aria-label={"Preview undo of revision " + revision.revision}>Preview undo</Link>}
           </div>
         </li>)}
       </ul> : <p className="projects-empty">No older revisions.</p>}
