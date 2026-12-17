@@ -30,6 +30,8 @@ Open contracts and revisions in internal tabs. Compare two documents side by sid
 
 Open the palette with Cmd+K or Ctrl+K. Support search, section and tab navigation, undo, redo, version creation and preview. Display hints, shortcuts and role-appropriate commands. Offer touch equivalents on tablets.
 
+The contract toolbar opens the same palette as the keyboard shortcut. In a document, filter its clause headings and numbers alongside available actions. Use the arrow keys to reach results and Enter to run a command. Dismissing the palette returns focus to its previous control. Choosing a clause selects it in the outline and brings it into view. Editing commands require an editable draft, and print preview follows the contract's export access.
+
 **Acceptance.** In both keyboard layouts, open the palette and reach a clause without a mouse. Restore focus on dismissal. Readers cannot edit. Shortcuts do not interfere with typing.
 
 <a id="ux-005"></a>
