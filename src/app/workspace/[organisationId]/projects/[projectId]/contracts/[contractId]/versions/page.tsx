@@ -249,8 +249,14 @@ export default async function VersionsPage({ params, searchParams }: {
               aria-label={`Open revision ${revision.revision}`}>Open</Link>
             {revision.revision !== head.revision &&
               <Link href={`${versionsHref}?compare=${revision.revision}${before ? "&before=" + before : ""}`}
-                aria-current={compare === revision.revision ? "location" : undefined}
+                aria-current={compare === revision.revision && against === undefined ? "location" : undefined}
                 aria-label={`Compare revision ${revision.revision}`}>Compare</Link>}
+            {revision.revision > 1 && <Link
+              href={`${versionsHref}?compare=${revision.revision - 1}&against=${revision.revision}${before ? "&before=" + before : ""}#version-comparison-title`}
+              aria-current={compare === revision.revision - 1 && against === revision.revision ? "location" : undefined}
+              aria-label={`View changes saved in revision ${revision.revision}`}>
+              Changes from previous save
+            </Link>}
             {head.canEdit && revision.revision > 1 &&
               <Link href={versionsHref + "?undo=" + revision.revision + (before ? "&before=" + before : "") + "#historical-undo-title"}
                 aria-label={"Preview undo of revision " + revision.revision}>Preview undo</Link>}

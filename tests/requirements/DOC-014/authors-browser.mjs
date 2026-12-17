@@ -8,7 +8,7 @@ import { join } from "node:path"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
-import { listContractRevisions } from "../../../src/server/contracts.ts"
+import { listContractRevisions, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -59,6 +59,21 @@ try {
   assert.deepEqual(revisions.map(({ revision, authorName }) => [revision, authorName]),
     [[2, invitee.name], [1, "Browser Owner"]])
   assert.notEqual(revisions[0].authorId, revisions[1].authorId)
+  assert.equal(await history.getByRole("link", { name: "View changes saved in revision 1", exact: true }).count(), 0)
+
+  const latest = (await readContract(pool, scope)).draft
+  const laterWording = "Later agreement changes remain in the working draft."
+  latest.clauses[latest.order[0]].content[0].content = [{ type: "text", text: laterWording }]
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft: latest })).revision, 3)
+  await page.reload()
+  const changes = history.getByRole("link", { name: "View changes saved in revision 2", exact: true })
+  await changes.click()
+  const comparison = page.getByRole("region", { name: "Revision 1 compared with 2", exact: true })
+  await comparison.getByText(wording, { exact: true }).waitFor()
+  assert.equal(await comparison.getByText(laterWording, { exact: true }).count(), 0)
+  assert.equal(await changes.getAttribute("aria-current"), "location")
+  assert.equal((await readContract(pool, scope)).revision, 3)
+  const fixedComparison = page.url()
 
   const snapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Client draft" })
   assert(snapshot)
@@ -80,6 +95,7 @@ try {
   await button(page, "Remove access for " + invitee.name).click()
   await button(page, "Remove access for " + invitee.name).waitFor({ state: "hidden" })
   assert.equal((await editor.request.get(versions)).status(), 404)
+  assert.equal((await editor.request.get(fixedComparison)).status(), 404)
   await page.goto(versions)
   await author(invitee.name).waitFor()
 } finally {
