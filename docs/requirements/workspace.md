@@ -23,6 +23,8 @@ Owners manage membership, settings, project grants and ownership transfers. Edit
 
 Owners create, rename, archive and restore projects. Editors [organise and tag documents](#org-011), filter by status, party and type, and link agreements to specific schedule revisions. Archives are read-only.
 
+Create a named project from the active organisation and show it in that organisation's workspace. The server requires an active owner membership for creation. Owners see their organisation's projects. Other members see only projects for which they hold an explicit active grant. Use a request identifier so retrying the same creation does not create duplicates.
+
 **Acceptance.** Exclude archives from ordinary results. Restore IDs and links unchanged. Reject links to another organisation’s schedules.
 
 <a id="org-004"></a>

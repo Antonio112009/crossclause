@@ -258,7 +258,7 @@ button:not([disabled]) { cursor: pointer; }
 .identity-form { margin-top: 21px; }
 .identity-form fieldset { display: grid; gap: 14px; min-width: 0; }
 .identity-input { display: grid; gap: 5px; font-size: 13px; font-weight: 650; }
-.identity-input input { min-height: 43px; padding: 8px 10px; border: 1px solid #8192aa; border-radius: 6px; background: white; color: var(--foreground); font-size: 16px; }
+.identity-input input, .project-form-row input { min-height: 43px; min-width: 0; padding: 8px 10px; border: 1px solid #8192aa; border-radius: 6px; background: white; color: var(--foreground); font-size: 16px; }
 .identity-form button { min-height: 43px; }
 .identity-card .identity-error, .identity-error { color: #a22637; font-size: 13px; margin: 0; }
 .identity-text-button { padding: 8px 0; margin-top: 8px; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
@@ -282,4 +282,10 @@ button:not([disabled]) { cursor: pointer; }
 .organisation-facts { background: white; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-wrap: wrap; gap: 18px 38px; padding: 16px; }
 .organisation-facts dt { color: var(--soft); font-size: 12px; }
 .organisation-facts dd { font-weight: 650; }
+.workspace-projects { display: grid; gap: 12px; margin-top: 26px; }
+.workspace-projects h2 { font-size: 18px; font-weight: 680; }
+.project-form { display: grid; max-width: 520px; gap: 6px; margin: 0 0 4px; }
+.project-form label { font-size: 13px; font-weight: 650; }
+.project-form-row { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 8px; }
+.projects-empty { padding-block: 4px; color: var(--soft); }
 @media (max-width: 540px) { .identity-topbar { padding-inline: 14px; } .identity-account { display: none; } }

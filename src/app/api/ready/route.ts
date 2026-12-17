@@ -10,6 +10,7 @@ export async function GET() {
     await Promise.all([
       authPool.query("SELECT FROM crossclause_auth.session LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.visible_organisations() LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.project LIMIT 0"),
     ])
     return new Response(null, { status: 204, headers })
   } catch {

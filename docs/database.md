@@ -35,6 +35,8 @@ Application transactions must derive `crossclause.actor_id` from authenticated s
 
 The server adapter acquires one pooled client for each organisation lookup and keeps the actor, organisation and read in the same read-only transaction. It uses parameterised transaction-local settings, rolls back failures and discards a client when rollback fails. A separate actor-scoped directory function returns only organisations with active memberships for that actor.
 
+Project reads and writes reuse the same transaction scope. Project grants reference both a project and a membership in the same organisation. Row policies keep project reads scoped to owners and active grant holders, and restrict project insertion to owners. A repeated creation with the same project ID, owner and name returns the existing record. Independent projects can share a name.
+
 Run `bash scripts/test-postgres.sh` to apply the migration concurrently and replay it in a disposable, network-isolated PostgreSQL instance. The pinned image uses the current supported PostgreSQL release on Debian Trixie. The two-company fixture tests positive reads, scoped membership, missing context, transaction reset, revoked membership and role separation. After installing the application dependencies, pass `--with-adapter` to exercise the Node.js pool against the same fixture. After `pnpm build`, pass `--with-http` to add a test of the production HTTP routes in the isolated container network. The test uses synthetic accounts and no production volumes.
 
 ## Authentication and first owner
