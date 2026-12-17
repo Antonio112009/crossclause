@@ -58,7 +58,7 @@ export function DraftConflict({ base, mine, saved, revision, apply }: {
           <div className="draft-conflict-choices">
             {sides.map(side => {
               const { clauses: content, order: sequence } = alternatives[side]
-              const body = content[id]
+              const body = plan.variants[id]?.[side] ?? content[id]
               return <div key={side} className="draft-conflict-choice" data-chosen={clauses[id] === side}>
                 <label><input type="radio" name={id} checked={clauses[id] === side}
                   onChange={() => setClauses(previous => ({ ...previous, [id]: side }))} />{labels[side]}</label>

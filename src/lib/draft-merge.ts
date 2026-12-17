@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { JSONContent } from "@tiptap/core"
 import type { ClauseId, Draft, OrderedDraft } from "./contract.ts"
+import { mergeClause } from "./clause-merge.ts"
 
 export type DraftSide = "mine" | "saved"
 type Choices = { order?: DraftSide; clauses: Partial<Record<ClauseId, DraftSide>> }
@@ -34,6 +36,7 @@ export function reconcileDraft(base: OrderedDraft, mine: OrderedDraft, saved: Or
   const savedMoved = !equal(shared, savedOrder)
   const orderConflict = mineMoved && savedMoved && !equal(mineOrder, savedOrder)
   const conflicts: ClauseId[] = []
+  const variants: Partial<Record<ClauseId, Record<DraftSide, JSONContent>>> = {}
   const clauses = {} as Draft
   const ids = new Set([...mine.order, ...saved.order])
 
@@ -49,15 +52,22 @@ export function reconcileDraft(base: OrderedDraft, mine: OrderedDraft, saved: Or
       if (theirs) clauses[id] = theirs
       continue
     }
+    const candidate = previous && yours && theirs ? mergeClause(previous, yours, theirs) : undefined
+    if (candidate && "draft" in candidate) {
+      clauses[id] = candidate.draft
+      continue
+    }
     conflicts.push(id)
-    const selected = choices.clauses[id] === "mine" ? yours : theirs
+    if (candidate) variants[id] = candidate.variants
+    const side = choices.clauses[id] ?? "saved"
+    const selected = variants[id]?.[side] ?? (side === "mine" ? yours : theirs)
     if (selected) clauses[id] = selected
   }
 
   if ((orderConflict && !choices.order) || conflicts.some(id => !choices.clauses[id])) {
-    return { conflicts, orderConflict }
+    return { conflicts, orderConflict, variants }
   }
   const chooseMine = orderConflict ? choices.order === "mine" : mineMoved
   const order = chooseMine ? completeOrder(mine.order, saved.order, clauses) : completeOrder(saved.order, mine.order, clauses)
-  return { conflicts, orderConflict, draft: order.length ? { order, clauses } : undefined }
+  return { conflicts, orderConflict, variants, draft: order.length ? { order, clauses } : undefined }
 }
