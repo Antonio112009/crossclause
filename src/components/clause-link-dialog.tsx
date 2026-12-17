@@ -58,7 +58,7 @@ export function ClauseLinkDialog({ editor, draft }: { editor: Editor; draft: Ord
       return
     }
     dialog.current?.close()
-    window.requestAnimationFrame(() => { if (!editor.isDestroyed) editor.view.focus() })
+    if (!editor.isDestroyed) editor.view.focus()
   }
 
   const wording = selection?.wording
