@@ -24,3 +24,7 @@ The first server adapter pins pg 8.23.1 and @types/pg 8.23.1, the registry's lat
 ## Authentication
 
 The initial closed sign-in uses Better Auth 1.7.30. The current registry release declares MIT and compatible peers for Next.js 16, React 19 and pg 8. The pinned app, PostgreSQL and Node.js 26 fixture exercise the library's email and password, TOTP, recovery code and database session paths. See the [Better Auth database adapter guide](https://better-auth.com/docs/adapters/postgresql) and [two-factor documentation](https://better-auth.com/docs/plugins/2fa).
+
+## Draft reconciliation
+
+The browser uses `diff` 9.0.0 to compare sequences from two revisions against their shared base. The package was the latest stable npm release on 17 December 2026. It supplies TypeScript declarations and declares no peers. The project exercises it on Node.js 26.15.0 and in Chromium. The [upstream release notes](https://github.com/kpdecker/jsdiff/blob/v9.0.0/release-notes.md#900) describe its modern browser support. The exact [BSD 3-Clause licence](https://github.com/kpdecker/jsdiff/blob/v9.0.0/LICENSE) is included in the [third-party notices](../THIRD_PARTY_NOTICES.md).

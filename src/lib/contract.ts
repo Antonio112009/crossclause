@@ -2,7 +2,7 @@
 import { getSchema, Node, type Editor, type JSONContent } from "@tiptap/core"
 import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history"
 import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model"
-import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state"
+import { Plugin, PluginKey, Selection, TextSelection } from "@tiptap/pm/state"
 import StarterKit from "@tiptap/starter-kit"
 
 export const clauses = [
@@ -188,11 +188,14 @@ export function replaceDraftInEditor(editor: Editor, draft: OrderedDraft) {
 
     const current = clauseAt(state.selection.$head)
     const target = current && draft.order.includes(current) ? current : draft.order[0]
+    const previousPosition = current === target ? clauseStart(state.doc, target) : undefined
     closeHistory(tr).setMeta(structureChange, true).setMeta("addToHistory", false).setMeta("preventUpdate", true)
     tr.replaceWith(0, state.doc.content.size, content.content)
     const position = clauseStart(tr.doc, target)
     if (position === undefined) throw Error("The replacement clause is missing")
-    tr.setSelection(TextSelection.create(tr.doc, position))
+    const offset = previousPosition === undefined ? 0 : Math.max(0, state.selection.head - previousPosition)
+    const bounds = tr.doc.resolve(position)
+    tr.setSelection(Selection.near(tr.doc.resolve(Math.min(bounds.end(1) - 1, position + offset)), -1))
     return true
   })
 }

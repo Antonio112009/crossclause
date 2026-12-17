@@ -14,6 +14,7 @@ import { ContractCommands } from "@/components/contract-commands"
 import { DraftConflict } from "@/components/draft-conflict"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { useDraftSave } from "@/components/use-draft-save"
+import { reconcileDraft } from "@/lib/draft-merge"
 import type { StoredDraft } from "@/lib/draft-save"
 import {
   addClauseInEditor, clauseAt, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
@@ -135,14 +136,20 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     if (!next) editor.view.focus()
   }
 
-  function applyConflictResolution(next: OrderedDraft) {
+  function applyConflictResolution(next: OrderedDraft, focus = true) {
     if (!editor) return
     replaceDraftInEditor(editor, next)
     latest.current = next
     setDraft(next)
     remote.resolve(next)
-    if (editable) editor.view.focus()
+    if (focus && editable) editor.view.focus()
   }
+
+  useEffect(() => {
+    if (!editor || !remote.conflict) return
+    const plan = reconcileDraft(remote.confirmed.draft, latest.current, remote.conflict.draft, { clauses: {} })
+    if (plan.draft) applyConflictResolution(plan.draft, false)
+  }, [editor, draft, remote.conflict, remote.confirmed.draft])
 
   const unsaved = stored ? remote.status !== "saved" : saveState === "failed"
   useEffect(() => {
