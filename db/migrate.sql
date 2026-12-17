@@ -110,4 +110,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (10);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 11
+) AS apply_project_settings \gset
+
+\if :apply_project_settings
+  \ir migrations/0011_project_settings.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (11);
+\endif
+
 COMMIT;

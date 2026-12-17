@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto"
 import test from "node:test"
 import { Pool } from "pg"
 import { withOrganisationWrite } from "../../src/server/organisations.ts"
-import { createProject, listProjects, readProject } from "../../src/server/projects.ts"
+import { createProject, listProjects, readProject, readProjectSettings, renameProject } from "../../src/server/projects.ts"
 
 const organisationA = "20000000-0000-4000-8000-000000000001"
 const organisationB = "20000000-0000-4000-8000-000000000002"
@@ -43,4 +43,26 @@ test("ORG-002 ORG-003 ORG-004 projects require ownership to create and a grant f
   assert.deepEqual(await listProjects(pool, readerB), [])
   assert.deepEqual(await listProjects(pool, { ...ownerA, organisationId: organisationB }), [])
   assert.equal((await pool.query("SELECT FROM crossclause.project")).rowCount, 0)
+
+  await t.test("ORG-003 project renames preserve project identity and reject stale or unapproved changes", async () => {
+    const scope = { ...ownerA, projectId: projectA.id }
+    const sharedScope = { ...readerA, projectId: shared.id }
+    assert.deepEqual(await readProjectSettings(pool, scope), { name, version: 1 })
+    assert.equal(await readProjectSettings(pool, sharedScope), null)
+    assert.equal(await renameProject(pool, sharedScope, 1, "Reader rename"), "unavailable")
+    assert.equal(await renameProject(pool, { ...ownerB, projectId: projectA.id }, 1, "Cross-company rename"), "unavailable")
+    assert.equal(await renameProject(pool, scope, 1, name), "saved")
+    assert.equal((await readProjectSettings(pool, scope)).version, 1)
+
+    const proposed = ["Supplier agreements", "Customer agreements"]
+    const renames = await Promise.all(proposed.map(value => renameProject(pool, scope, 1, value)))
+    assert.deepEqual([...renames].sort(), ["conflict", "saved"])
+    const winner = proposed[renames.indexOf("saved")]
+    assert.equal(await renameProject(pool, scope, 1, winner), "saved")
+    assert.deepEqual(await readProjectSettings(pool, scope), { name: winner, version: 2 })
+    assert.deepEqual(await readProject(pool, ownerA, projectA.id), { id: projectA.id, name: winner })
+    assert.equal(await renameProject(pool, scope, 2, name), "saved")
+    assert.equal(await renameProject(pool, scope, 1, winner), "conflict")
+    assert.deepEqual(await readProjectSettings(pool, scope), { name, version: 3 })
+  })
 })

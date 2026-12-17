@@ -35,8 +35,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ organi
     </Link>
     <header className="workspace-intro project-heading">
       <h1>{project.name}</h1>
-      {organisation.role === "owner" &&
-        <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/people"}>Manage access</Link>}
+      {organisation.role === "owner" && <div className="project-heading-actions">
+        <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/people"}>Manage access</Link>
+        <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/settings"}>Project settings</Link>
+      </div>}
     </header>
     <section className="workspace-projects" aria-labelledby="project-contracts-title">
       <h2 id="project-contracts-title">Contracts</h2>
