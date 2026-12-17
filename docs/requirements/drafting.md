@@ -87,6 +87,8 @@ Link selected words or abbreviations to definitions or add footnotes. Use the ch
 
 Create an independent draft from a snapshot. Offer to replace parties, dates, amounts and schedules. Remap internal references to new IDs. Exclude approvals, discussions and reviews. Apply [transfer rules](connections.md#lnk-008) across organisations.
 
+From a named snapshot, an editor can choose a title and create an independent draft in the same project. Start its history at revision 1. Copy the text, formatting and saved governing law from the selected snapshot, and issue fresh clause IDs while preserving the wording and destinations of references inside the copy. A link to a removed clause remains unresolved. Exclude snapshot labels, signing declarations and internal discussion.
+
 **Acceptance.** Editing a copy leaves the original intact. Flag omitted schedules and list unconfirmed substitutions before export.
 
 <a id="doc-012"></a>
@@ -115,13 +117,15 @@ Group consecutive edits by author, clause and session into meaningful changes. R
 **Acceptance.** Two people and an agent edit one clause. Show three attributable changes without logging keystrokes. Moving a label cannot replace a previously exported snapshot. Restoration creates a new version.
 
 <a id="doc-015"></a>
-### DOC-015 · M0 · draft · Record external signing
+### DOC-015 · M0 · verified · Record external signing
 
 An editor can mark a snapshot as signed with a date and explanation without uploading the signed original. Attribute the user declaration and audit corrections. Distinguish internal approval from external signing.
 
 Record the external signing declaration against a named snapshot. Show its date and explanation in version history. A correction adds a new declaration with its own author and recording time, and retains the previous declaration. If another colleague has corrected it, reopen version history before applying a further correction.
 
 **Acceptance.** Mark V2 while V3 exists. V3 stays a draft. The marker neither authenticates the signature nor copies the original. Duplication drops the marker.
+
+**Evidence.** [External signing and draft duplication in Chromium](../../tests/requirements/DOC-015/signing.test.mjs).
 
 <a id="doc-016"></a>
 ### DOC-016 · M1 · draft · Consolidate amendments as at a date

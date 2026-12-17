@@ -17,7 +17,9 @@ export const clauses = [
 type FixtureId = typeof clauses[number]["id"]
 type AddedId = `clause-${string}`
 export type ClauseId = FixtureId | AddedId
-export type Target = ClauseId | "business-day"
+const businessDayPrefix = "business-day:"
+type BusinessDayTarget = "business-day" | `${typeof businessDayPrefix}${AddedId}`
+export type Target = ClauseId | BusinessDayTarget
 export type Draft = Record<ClauseId, JSONContent>
 export type OrderedDraft = { order: ClauseId[]; clauses: Draft }
 export const initialOrder = clauses.map(clause => clause.id)
@@ -26,23 +28,25 @@ const fixtureTitles = new Map(clauses.map(({ id, title }) => [id, title]))
 const structureChange = new PluginKey("crossclauseStructure")
 
 export function targetClause(target: Target): ClauseId {
-  return target === "business-day" ? "definitions" : target
+  if (isClauseId(target)) return target
+  const clause = target.slice(businessDayPrefix.length)
+  return isAddedId(clause) ? clause : "definitions"
 }
 
 export function targetTitle(target: Target, draft: Draft) {
-  if (target === "business-day") return "Business Day"
+  if (!isClauseId(target)) return "Business Day"
   return fixtureTitles.get(target as FixtureId) ?? readTitle(draft[target]?.attrs?.title) ?? "Untitled clause"
 }
 
 export function targetLabel(target: Target, order: readonly ClauseId[]) {
   const index = order.indexOf(targetClause(target))
   if (index < 0) return "Unresolved reference"
-  return target === "business-day" ? "Defined term" : "Clause " + (index + 1)
+  return isClauseId(target) ? "Clause " + (index + 1) : "Defined term"
 }
 
 function referenceAttributes(target: Target, order: readonly ClauseId[]) {
   const unresolved = !order.includes(targetClause(target))
-  const label = unresolved || target !== "business-day" ? targetLabel(target, order) : "Business Day"
+  const label = unresolved || isClauseId(target) ? targetLabel(target, order) : "Business Day"
   return { target, label, unresolved }
 }
 
@@ -51,7 +55,9 @@ export function referenceText(target: Target, order: readonly ClauseId[]) {
 }
 
 export function isTarget(value: unknown): value is Target {
-  return value === "business-day" || isClauseId(value)
+  return isClauseId(value) || value === "business-day" || (
+    typeof value === "string" && value.startsWith(businessDayPrefix) && isAddedId(value.slice(businessDayPrefix.length))
+  )
 }
 
 function isAddedId(value: unknown): value is AddedId {
@@ -107,6 +113,23 @@ function projectReferences(node: JSONContent, order?: readonly ClauseId[]): JSON
     return { ...node, attrs: order ? referenceAttributes(target, order) : { target } }
   }
   return node.content ? { ...node, content: node.content.map(child => projectReferences(child, order)) } : node
+}
+
+export function remapDraftAnchors(draft: OrderedDraft, anchor: (id: ClauseId) => AddedId): OrderedDraft {
+  function remap(node: JSONContent): JSONContent {
+    const target = node.attrs?.target
+    if (node.type === "reference" && isTarget(target)) {
+      const clause = anchor(targetClause(target))
+      return { ...node, attrs: { target: isClauseId(target) ? clause : `${businessDayPrefix}${clause}` } }
+    }
+    return node.content ? { ...node, content: node.content.map(remap) } : node
+  }
+
+  const clauses = Object.fromEntries(draft.order.map(id => {
+    const body: JSONContent = { ...remap(draft.clauses[id]), attrs: { title: targetTitle(id, draft.clauses) } }
+    return [anchor(id), body]
+  })) as Draft
+  return { order: draft.order.map(anchor), clauses }
 }
 
 const Clause = Node.create({

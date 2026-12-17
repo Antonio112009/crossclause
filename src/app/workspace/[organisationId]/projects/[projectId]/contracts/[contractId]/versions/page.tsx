@@ -11,15 +11,16 @@ import { compareSnapshots, snapshotNameLimit } from "@/lib/snapshots"
 import { findStarterTemplate } from "@/lib/starter-templates"
 import { listContractSnapshots } from "@/server/contract-snapshots"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
-import { listContractRevisions, readContract } from "@/server/contracts"
+import { contractTitleLimit, listContractRevisions, readContract } from "@/server/contracts"
 import { listSigningDeclarations, type SigningDeclaration } from "@/server/snapshot-signing"
 import { validUuid } from "@/server/organisations"
-import { declareSnapshotSigned, nameSnapshot, restoreSnapshot } from "./actions"
+import { declareSnapshotSigned, duplicateSnapshot, nameSnapshot, restoreSnapshot } from "./actions"
 import { RestoreSnapshotForm } from "./restore-form"
 import { SigningForm } from "./signing-form"
 
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 const calendarDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
+const copySuffix = " (copy)"
 
 function SigningDetails({ item }: { item: SigningDeclaration }) {
   return <>
@@ -69,6 +70,7 @@ export default async function VersionsPage({ params, searchParams }: {
   const revisionToName = selected?.revision ?? head.revision
   const starter = findStarterTemplate(head.starterId)
   const starterName = starter && starter.version === head.starterVersion ? starter.title : head.starterId
+  const defaultCopyTitle = head.title.length + copySuffix.length <= contractTitleLimit ? head.title + copySuffix : head.title
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={contractHref} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
@@ -80,7 +82,8 @@ export default async function VersionsPage({ params, searchParams }: {
       <h2 id="named-snapshots-title">Named snapshots</h2>
       {head.canEdit && <NameForm
         action={nameSnapshot.bind(null, organisationId, projectId, contractId, randomUUID(), revisionToName)}
-        label={`Snapshot name for revision ${revisionToName}`} createLabel="Save snapshot" nameLimit={snapshotNameLimit} />}
+        label={`Snapshot name for revision ${revisionToName}`} createLabel="Save snapshot"
+        nameLimit={snapshotNameLimit} inputId="item-name" />}
       {snapshots.length ? <ul className="organisation-list">
         {snapshots.map(snapshot => {
           const [current, ...earlier] = signing.get(snapshot.id) ?? []
@@ -98,6 +101,13 @@ export default async function VersionsPage({ params, searchParams }: {
               </details>}
               {head.canEdit && <SigningForm key={current?.id ?? snapshot.id} declaration={current}
                 action={declareSnapshotSigned.bind(null, organisationId, projectId, contractId, snapshot.id, declarationId, current?.id ?? null)} />}
+              {head.canEdit && <details className="snapshot-copy-form">
+                <summary aria-label={`Create a draft from this snapshot (${snapshot.name})`}>Create a draft from this snapshot</summary>
+                <p>The new draft starts at revision 1. Review the parties, dates and amounts carried over from this snapshot.</p>
+                <NameForm action={duplicateSnapshot.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID())}
+                  label="New draft title" createLabel="Create copy" nameLimit={contractTitleLimit}
+                  initialName={defaultCopyTitle} />
+              </details>}
             </div>
             <div className="version-actions">
               <Link href={contractLink(contractHref, { revision: snapshot.revision })} aria-label={`Open snapshot ${snapshot.name}`}>Open</Link>

@@ -3,11 +3,11 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import test from "node:test"
 import { Pool } from "pg"
-import { createContract, listContractRevisions, listContracts, readContract, saveContract } from "../../src/server/contracts.ts"
+import { createContract, duplicateContractSnapshot, listContractRevisions, listContracts, readContract, saveContract } from "../../src/server/contracts.ts"
 import { createClauseNote, listContractNotes, recordClauseActivity } from "../../src/server/contract-notes.ts"
 import { listContractSnapshots, nameContractSnapshot, restoreContractSnapshot } from "../../src/server/contract-snapshots.ts"
 import { listSigningDeclarations, recordSigningDeclaration } from "../../src/server/snapshot-signing.ts"
-import { addClause, moveClause, removeClause } from "../../src/lib/contract.ts"
+import { addClause, clientDraftFromEditor, excerpt, moveClause, readDraft, references, removeClause, targetClause } from "../../src/lib/contract.ts"
 import { findStarterTemplate } from "../../src/lib/starter-templates.ts"
 
 test("DOC-001 DOC-003 project drafts open at their saved revision and reject conflicting writes", async t => {
@@ -265,4 +265,81 @@ test("DOC-001 DOC-003 project drafts open at their saved revision and reject con
     assert.deepEqual((await readContract(pool, scoped)).governingLaw, law)
     assert.equal((await readContract(pool, owner, 1)).governingLaw, null)
   })
+})
+
+test("DOC-011 DOC-015 a same-project snapshot copy keeps its text and links without private history", async t => {
+  const pool = new Pool({ max: 2 })
+  t.after(() => pool.end())
+  const source = {
+    actorId: "10000000-0000-4000-8000-000000000001",
+    organisationId: "20000000-0000-4000-8000-000000000001",
+    projectId: "30000000-0000-4000-8000-000000000001",
+    contractId: randomUUID(),
+  }
+  const law = { code: "SC", customName: null }
+  assert(await createContract(pool, source, "Original services agreement", undefined, law))
+  const snapshotDraft = structuredClone(readDraft(null))
+  const missing = `clause-${randomUUID()}`
+  snapshotDraft.clauses.services.content[0].content.push({ type: "reference", attrs: { target: missing } })
+  snapshotDraft.clauses.definitions.content[0].content[0].marks = [{ type: "bold" }]
+  const save = (scope, base, draft) => saveContract(pool, scope, { requestId: randomUUID(), base, draft })
+  assert.equal((await save(source, 1, snapshotDraft)).status, "saved")
+  const snapshot = await nameContractSnapshot(pool, source, { id: randomUUID(), revision: 2, name: "Agreed version" })
+  assert(snapshot)
+  assert.equal(await recordSigningDeclaration(pool, source, {
+    snapshot: snapshot.id, id: randomUUID(), corrects: null, signedOn: "2026-03-16", explanation: "Signed outside Crossclause.",
+  }), "saved")
+  assert(await createClauseNote(pool, source, {
+    id: randomUUID(), revision: 2, clause: "definitions", reason: "client", body: "Private context for the original.",
+  }))
+  const newer = structuredClone(snapshotDraft)
+  newer.clauses.definitions.content[0].content[0].text = "Working revision only."
+  assert.equal((await save(source, 2, newer)).status, "saved")
+  const laterSnapshot = await nameContractSnapshot(pool, source, { id: randomUUID(), revision: 3, name: "Working revision" })
+
+  const input = { snapshotId: snapshot.id, copyId: randomUUID(), title: "Independent services draft" }
+  const copy = { ...source, contractId: input.copyId }
+  const reader = { ...source, actorId: "10000000-0000-4000-8000-000000000012" }
+  const otherOrganisation = { ...source, organisationId: "20000000-0000-4000-8000-000000000002" }
+  assert.equal(await duplicateContractSnapshot(pool, reader, input), null)
+  assert.equal(await duplicateContractSnapshot(pool, otherOrganisation, input), null)
+  assert.equal(await duplicateContractSnapshot(pool, source, { ...input, snapshotId: randomUUID() }), null)
+  assert.equal(await duplicateContractSnapshot(pool, source, { ...input, copyId: source.contractId }), null)
+  const summary = { id: input.copyId, title: input.title }
+  assert.deepEqual(await Promise.all([
+    duplicateContractSnapshot(pool, source, input), duplicateContractSnapshot(pool, source, input),
+  ]), [summary, summary])
+  assert.equal(await createContract(pool, copy, input.title, undefined, law), null)
+  assert.equal(await duplicateContractSnapshot(pool, source, { ...input, snapshotId: laterSnapshot.id }), null)
+
+  const current = await readContract(pool, copy)
+  const { draft } = current
+  assert.equal(current.revision, 1)
+  assert.deepEqual(current.governingLaw, law)
+  assert.equal(draft.order.length, snapshotDraft.order.length)
+  assert(draft.order.every(id => id.startsWith("clause-") && !snapshotDraft.order.includes(id)))
+  const [definitions, services, acceptance, payment] = draft.order
+  assert.equal(targetClause(references(draft.clauses[acceptance])[0]), definitions)
+  assert.equal(targetClause(references(draft.clauses[payment])[0]), acceptance)
+  assert(!draft.order.includes(targetClause(references(draft.clauses[services])[0])))
+  assert(!references(draft.clauses[services]).includes(missing))
+  assert.match(excerpt(draft.clauses[acceptance], draft.order), /five Business Days/)
+  assert.match(excerpt(draft.clauses[services], draft.order), /Unresolved reference/)
+  assert.deepEqual(draft.clauses[definitions].content, snapshotDraft.clauses.definitions.content)
+  const client = clientDraftFromEditor(draft, { title: input.title, supplier: "", client: "" })
+  assert.deepEqual(client.clauses[2].paragraphs[0].find(run => run.kind === "reference"), {
+    kind: "reference", label: "Business Day", target: definitions,
+  })
+  assert.deepEqual(await listContractSnapshots(pool, copy), [])
+  assert.equal((await listSigningDeclarations(pool, copy)).size, 0)
+  assert.deepEqual(await listContractNotes(pool, copy), [])
+  assert.equal((await listSigningDeclarations(pool, source)).size, 1)
+
+  const edited = structuredClone(draft)
+  edited.clauses[definitions].content[0].content[0].text = "Copy only."
+  assert.equal((await save(copy, 1, edited)).status, "saved")
+  assert.deepEqual((await readContract(pool, source, 2)).draft, snapshotDraft)
+  assert.deepEqual((await readContract(pool, source)).draft, newer)
+  assert.deepEqual(await duplicateContractSnapshot(pool, source, input), summary)
+  assert.deepEqual((await readContract(pool, copy)).draft, edited)
 })

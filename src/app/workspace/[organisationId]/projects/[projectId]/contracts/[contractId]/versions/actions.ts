@@ -7,6 +7,7 @@ import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
 import { validUuid } from "@/server/organisations"
 import { nameContractSnapshot, restoreContractSnapshot } from "@/server/contract-snapshots"
+import { contractTitle, duplicateContractSnapshot } from "@/server/contracts"
 import { recordSigningDeclaration, signingDate } from "@/server/snapshot-signing"
 import { noteText } from "@/lib/clause-notes"
 import { validSnapshotName } from "@/lib/snapshots"
@@ -42,6 +43,18 @@ export async function restoreSnapshot(organisationId: string, projectId: string,
   if (restored?.status === "conflict") return "The draft changed before the restore. Reopen version history and review the current revision."
   if (restored?.status !== "saved") return "Could not restore this snapshot. Try again."
   redirect(identity.href)
+}
+
+export async function duplicateSnapshot(organisationId: string, projectId: string, contractId: string,
+  snapshotId: string, copyId: string, _previous: string | null, form: FormData) {
+  const identity = await writeScope(organisationId, projectId, contractId)
+  if (!identity) return "Could not verify this request."
+  const title = contractTitle(form.get("name"))
+  if (!title) return "Enter a title for the new draft."
+  const copy = await duplicateContractSnapshot(identity.pool, identity.scope, { snapshotId, copyId, title })
+    .catch(() => null)
+  if (!copy) return "Could not create a draft from this snapshot. Reopen version history and try again."
+  redirect(`/workspace/${organisationId}/projects/${projectId}/contracts/${copy.id}`)
 }
 
 export async function declareSnapshotSigned(organisationId: string, projectId: string, contractId: string,
