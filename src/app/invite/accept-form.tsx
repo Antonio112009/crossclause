@@ -3,11 +3,14 @@
 
 import { useActionState, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { PasswordInput } from "@/components/password-input"
 import { Button } from "@/components/ui/button"
 import { redeemInvitation } from "./actions"
 
 export function AcceptInvitationForm({ signedInEmail, factorRequired }: { signedInEmail?: string; factorRequired: boolean }) {
   const [token, setToken] = useState<string | null>(null)
+  const [email, setEmail] = useState("")
+  const [name, setName] = useState("")
   const [error, submit, pending] = useActionState(redeemInvitation, null)
   const router = useRouter()
 
@@ -39,14 +42,12 @@ export function AcceptInvitationForm({ signedInEmail, factorRequired }: { signed
         <input type="hidden" name="token" value={token} />
         {!signedInEmail && <>
           <label className="identity-input">Invited email address
-            <input name="email" type="email" autoComplete="email" required maxLength={254} />
+            <input name="email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} />
           </label>
           <label className="identity-input">Name
-            <input name="name" autoComplete="name" required maxLength={160} />
+            <input name="name" autoComplete="name" required maxLength={160} value={name} onChange={event => setName(event.target.value)} />
           </label>
-          <label className="identity-input">New password
-            <input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={128} />
-          </label>
+          <PasswordInput label="New password" creating />
         </>}
         <Button type="submit">{pending ? "Accepting…" : signedInEmail ? "Accept invitation" : "Create account and accept"}</Button>
       </fieldset>

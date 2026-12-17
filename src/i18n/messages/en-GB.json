@@ -197,5 +197,21 @@
     "searchProject": "Search this project",
     "snapshot": "Name a snapshot",
     "print": "Print preview"
+  },
+  "password": {
+    "hidePassword": "Hide password",
+    "showPassword": "Show password",
+    "hide": "Hide",
+    "show": "Show",
+    "requirements": "Password requirements",
+    "met": "Met",
+    "required": "Required",
+    "rules": {
+      "length": "{min}–{max} characters",
+      "uppercase": "Uppercase letter",
+      "lowercase": "Lowercase letter",
+      "digit": "Digit",
+      "symbol": "Symbol"
+    }
   }
 }

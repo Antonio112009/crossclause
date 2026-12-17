@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { redirect } from "next/navigation"
-import { SetupSecondFactor, SignOutButton } from "@/components/identity-forms"
+import { SetupSecondFactor } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
@@ -14,7 +14,7 @@ export default async function SecondFactorPage({ searchParams }: { searchParams:
   if (identity.session.user.twoFactorEnabled) redirect(
     hasConfirmedFactor(identity.session) ? destination ?? "/workspace" : signInLocation("sign-in", destination),
   )
-  return <IdentityShell actions={<SignOutButton destination={signInLocation("sign-in", destination)} />}>
+  return <IdentityShell>
     <SetupSecondFactor destination={destination} />
   </IdentityShell>
 }

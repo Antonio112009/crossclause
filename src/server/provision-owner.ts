@@ -14,7 +14,7 @@ export async function provisionFirstOwner(pool: Pick<Pool, "connect">, input: Fi
   const organisation = input.organisation.trim()
   const { password } = input
   if (!email || !name || !organisation || organisation.length > 200 || !accountPassword(password)) {
-    throw Error("Provide an email, owner name, organisation name and a 12–128 character password")
+    throw Error("Provide an email, owner name, organisation name and a 10–128 character password with uppercase, lowercase, a digit and a symbol")
   }
 
   const passwordHash = await hashPassword(password)
