@@ -19,6 +19,7 @@ import { ClauseImpact } from "@/components/clause-impact"
 import { DraftConflict } from "@/components/draft-conflict"
 import { List, ListOrdered } from "lucide-react"
 import { ContractPreview } from "@/components/contract-preview"
+import { ContractStructure } from "@/components/contract-structure"
 import { DraftColleagues } from "@/components/draft-colleagues"
 import { DraftingQuestions } from "@/components/drafting-questions"
 import { InsertCommands } from "@/components/insert-commands"
@@ -113,13 +114,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [draft, setDraft] = useState(initial)
   const initialCanWrite = stored?.canEdit ?? true
   const [reading, setReading] = useState(false)
+  const [structure, setStructure] = useState(false)
   const [darkAppearance, setDarkAppearance] = useState(false)
   const appearanceKey = stored?.appearanceKey ?? "crossclause:editor-appearance:sample"
   const [showCursors, setShowCursors] = useState(true)
   const live = useDraftEvents(stored && !stored.fixed ? `${stored.contractHref}/events?after=${stored.revision}` : undefined,
-    initialCanWrite && !reading ? "editing" : "viewing")
+    initialCanWrite && (!reading || structure) ? "editing" : "viewing")
   const canWrite = initialCanWrite && live.canEdit !== false
-  const editable = canWrite && !reading
+  const editable = canWrite && !reading && !structure
   const remote = useDraftSave(initial, draft, stored, canWrite)
   const exportable = stored?.canExport ?? true
   const agreement = stored
@@ -215,6 +217,19 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     setHint(null)
     editor.setEditable(!next, false)
     setReading(next)
+  }
+
+  function changeDocumentView(next: "write" | "read" | "structure") {
+    if (!editor) return
+    if (next === "structure") {
+      setHint(null)
+      setStructure(true)
+      return
+    }
+    const nextReading = next === "read"
+    if (structure && next === "write" && !reading) requestAnimationFrame(() => editor.view.focus())
+    setStructure(false)
+    changeReadingMode(nextReading)
   }
 
   useLayoutEffect(() => {
@@ -486,9 +501,16 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     setOutlineVisible(false)
     setMobileInspector(false)
     editor.commands.setTextSelection(position)
-    editor.view.focus()
     setActive(id)
-    scrollToClause(editor, canvas.current, id)
+    const reveal = () => {
+      if (editor.isDestroyed) return
+      editor.view.focus()
+      scrollToClause(editor, canvas.current, id)
+    }
+    if (structure) {
+      setStructure(false)
+      requestAnimationFrame(reveal)
+    } else reveal()
   }
 
   function navigateOutline(event: KeyboardEvent<HTMLDivElement>) {
@@ -519,6 +541,18 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     setMobileInspector(false)
     editor.view.focus()
     scrollToClause(editor, canvas.current, active)
+  }
+
+  function moveInStructure(id: ClauseId, direction: -1 | 1) {
+    if (!canWrite || !editor || !moveClauseInEditor(editor, id, direction)) return
+    if (source.current) delete source.current.dataset.inspecting
+    source.current = null
+    setTrail([])
+    setFootnote(null)
+    setActive(id)
+    requestAnimationFrame(() => {
+      if (!editor.isDestroyed) scrollToClause(editor, canvas.current, id)
+    })
   }
 
   function submitClauseTitle(event: FormEvent<HTMLFormElement>) {
@@ -741,12 +775,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       <main className="editor-area" aria-label="Contract editor">
         <div className="editor-bar">
           <div className="editor-controls">
-            {canWrite && <div role="group" className="view-controls" aria-label="Document view">
-              <Button size="sm" variant="ghost" aria-pressed={!reading} disabled={!editor}
-                onClick={() => changeReadingMode(false)}>Write</Button>
-              <Button size="sm" variant="ghost" aria-pressed={reading} disabled={!editor}
-                onClick={() => changeReadingMode(true)}>Read</Button>
-            </div>}
+            <div role="group" className="view-controls" aria-label="Document view">
+              {canWrite && <Button size="sm" variant="ghost" aria-pressed={!reading && !structure} disabled={!editor}
+                onClick={() => changeDocumentView("write")}>Write</Button>}
+              <Button size="sm" variant="ghost" aria-pressed={!structure && (!canWrite || reading)} disabled={!editor}
+                onClick={() => changeDocumentView("read")}>Read</Button>
+              <Button size="sm" variant="ghost" aria-pressed={structure} disabled={!editor}
+                onClick={() => changeDocumentView("structure")}>Structure</Button>
+            </div>
             {editable && <Toolbar editor={editor} draft={draft} />}
           </div>
           <div className="editor-status">
@@ -764,7 +800,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               showCursors={showCursors} setShowCursors={setShowCursors} />
           </div>
         </div>
-        <div className="canvas" ref={canvas} onScroll={() => {
+        {structure && <ContractStructure draft={draft} active={active} editable={canWrite} open={selectClause} move={moveInStructure} />}
+        <div className="canvas" ref={canvas} data-structure={structure || undefined} inert={structure} onScroll={() => {
           const focused = document.activeElement
           showHint(focused instanceof HTMLButtonElement && canvas.current?.contains(focused) ? focused : null)
         }} data-testid="canvas">

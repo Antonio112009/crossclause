@@ -132,6 +132,8 @@ In Write, edit the rendered content directly (WYSIWYG). Reflect styles, lists, t
 
 An editor can switch the open draft between Write and Read without reloading. Read keeps the current text, outline and references available and suspends document editing. Returning to Write restores editing at the existing position. Switching modes does not create a revision or delay a pending save. Readers and fixed revisions open in Read.
 
+Structure presents the document’s ordered clause headings and outgoing references. Open any listed clause in the previous text view. Editors can move a clause up or down from its row. Renumber its references using the existing clause identifiers and save the move through normal draft history. Opening or closing Structure alone preserves the caret and creates no revision. Readers and fixed revisions can navigate the list without move controls.
+
 **Acceptance.** Heading styles update without refresh. Move a clause in structure view and open both text views. Links retain their target. Switching views creates no edit.
 
 <a id="doc-013"></a>
