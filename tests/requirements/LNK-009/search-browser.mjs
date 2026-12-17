@@ -81,9 +81,19 @@ try {
   assert(note)
   const hiddenProject = randomUUID()
   assert(await createProject(pool, { actorId, organisationId }, hiddenProject, "Staged delivery private project"))
+  const hidden = { ...scope, projectId: hiddenProject, contractId: randomUUID() }
+  assert(await createContract(pool, hidden, "Private search agreement"))
+  const hiddenDraft = (await readContract(pool, hidden)).draft
+  hiddenDraft.clauses[hiddenDraft.order[0]].content[0].content = [{ type: "text", text: "Forest copper proof" }]
+  assert.equal((await saveContract(pool, hidden, { requestId: randomUUID(), base: 1, draft: hiddenDraft })).status, "saved")
   const otherOrganisation = randomUUID()
   assert(await createOrganisation(pool, { actorId, organisationId: otherOrganisation }, "Separate search fixture"))
-  assert(await createProject(pool, { actorId, organisationId: otherOrganisation }, randomUUID(), "Staged delivery other company"))
+  const other = { ...scope, organisationId: otherOrganisation, projectId: randomUUID(), contractId: randomUUID() }
+  assert(await createProject(pool, other, other.projectId, "Staged delivery other company"))
+  assert(await createContract(pool, other, "Other organisation agreement"))
+  const otherDraft = (await readContract(pool, other)).draft
+  otherDraft.clauses[otherDraft.order[0]].content[0].content = [{ type: "text", text: "Foreign amber index" }]
+  assert.equal((await saveContract(pool, other, { requestId: randomUUID(), base: 1, draft: otherDraft })).status, "saved")
 
   await owner.goto(project)
   await owner.getByRole("link", { name: "Search project", exact: true }).click()
@@ -109,6 +119,11 @@ try {
   await noteHit.click()
   await owner.waitForURL(project + `/contracts/${contractId}/notes#note-${note.id}`)
   await owner.getByText(noteText, { exact: true }).waitFor()
+  await owner.goto(organisation + "/search")
+  await search(owner, '"forest copper"')
+  await results(owner, "Clauses").getByRole("link", { name: /Private search agreement/ }).waitFor()
+  await search(owner, '"foreign amber"')
+  await noMatches(owner)
 
   await reader.goto(organisation + "/search")
   assert.equal(await reader.getByRole("option", { name: "Staged delivery private project", exact: true }).count(), 0)
@@ -127,6 +142,8 @@ try {
   await search(reader, "corkboard")
   await noMatches(reader)
   await search(reader, "lantern")
+  await noMatches(reader)
+  await search(reader, '"forest copper"')
   await noMatches(reader)
   await search(reader, '"approval delivery"')
   await noMatches(reader)
