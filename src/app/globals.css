@@ -346,7 +346,7 @@ button:not([disabled]) { cursor: pointer; }
 .identity-form { margin-top: 21px; }
 .identity-form fieldset { display: grid; gap: 14px; min-width: 0; }
 .identity-input { display: grid; gap: 5px; font-size: 13px; font-weight: 650; }
-.identity-input input, .identity-input select, .project-form-row input { min-height: 43px; min-width: 0; padding: 8px 10px; border: 1px solid #8192aa; border-radius: 6px; background: white; color: var(--foreground); font-size: 16px; }
+.identity-input input, .identity-input select, .identity-input textarea, .project-form-row input { min-height: 43px; min-width: 0; padding: 8px 10px; border: 1px solid #8192aa; border-radius: 6px; background: white; color: var(--foreground); font-size: 16px; }
 .identity-form button { min-height: 43px; }
 .identity-card .identity-error, .identity-error { color: #a22637; font-size: 13px; margin: 0; }
 .identity-text-button { padding: 8px 0; margin-top: 8px; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
@@ -373,6 +373,19 @@ button:not([disabled]) { cursor: pointer; }
 .organisation-facts dd { font-weight: 650; }
 .workspace-projects { display: grid; gap: 12px; margin-top: 26px; }
 .workspace-projects h2 { font-size: 18px; font-weight: 680; }
+.clause-note-form { max-width: 580px; }
+.clause-note-form button { justify-self: start; }
+.clause-note-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; }
+.clause-note-form textarea { resize: vertical; font-weight: 400; }
+.clause-note-list { display: grid; gap: 8px; }
+.clause-note { padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); }
+.clause-note:target { border-color: var(--primary); }
+.clause-note-heading, .clause-note footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.clause-note-heading h3 { font-weight: 670; }
+.clause-note-heading span { padding: 2px 6px; border-radius: 4px; background: #fff3cc; color: #674910; font-size: 11px; }
+.clause-note-body { margin-block: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.clause-note footer { font-size: 12px; color: var(--soft); }
+.clause-note footer a { color: var(--primary); text-decoration: underline; }
 .project-form { display: grid; max-width: 520px; gap: 6px; margin: 0 0 4px; }
 .project-form label { font-size: 13px; font-weight: 650; }
 .project-form-row { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 8px; }

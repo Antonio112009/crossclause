@@ -26,6 +26,7 @@ export type StoredDraft = {
   contractHref: string
   projectHref: string
   versionsHref: string
+  notesHref?: string
   revision: number
   savedAt: string
   fixed: boolean

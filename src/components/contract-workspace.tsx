@@ -19,6 +19,7 @@ import { InspectorPassage } from "@/components/inspector-passage"
 import { useDraftSave } from "@/components/use-draft-save"
 import { useDraftEvents } from "@/components/use-draft-events"
 import { reconcileDraft } from "@/lib/draft-merge"
+import { contractLink } from "@/lib/contract-links"
 import type { StoredDraft } from "@/lib/draft-save"
 import {
   addClauseInEditor, clauseAt, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
@@ -412,6 +413,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const contextBody = draft.clauses[context]
   const related = contextBody ? references(contextBody).filter(target => target !== viewed) : []
   const contextTitle = targetTitle(context, draft.clauses)
+  const notesHref = stored?.notesHref ? contractLink(stored.notesHref, {
+    clause: remote.confirmed.draft.order.includes(active) ? active : undefined,
+  }) : undefined
   const activeIndex = draft.order.indexOf(active)
   const hintedBody = hint ? draft.clauses[targetClause(hint.target)] : undefined
   const localLabel = { ready: "Local draft", saved: "Saved locally", failed: "Could not save", recover: "Sample loaded" }[saveState]
@@ -456,7 +460,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </>
         : <><span className="sample-label">Sample workspace</span><span className="avatar" aria-label="Local workspace">CC</span></>}
         <ContractCommands draft={draft} editor={editor} editable={editable} selectClause={selectClause}
-          versionsHref={stored?.versionsHref} canPrint={exportable} />
+          versionsHref={stored?.versionsHref} notesHref={notesHref} canPrint={exportable} />
       </div>
     </header>
 
@@ -593,6 +597,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       <aside className="inspector" ref={inspector} aria-label="Reference inspector" data-open={mobileInspector}>
         <div className="pane-label">
           <Link2 size={16} /><h2>References</h2>
+          {notesHref && <a className="stored-project-link" href={notesHref}>Internal notes</a>}
           <Button size="icon-xs" variant="ghost" aria-label="Close inspector" onClick={closeInspector}><X /></Button>
         </div>
         <div className="inspector-body">
