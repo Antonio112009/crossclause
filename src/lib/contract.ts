@@ -2,8 +2,8 @@
 import { contractTableExtensions, validContractTables } from "./contract-tables.ts"
 import { getSchema, Node, type Editor, type JSONContent } from "@tiptap/core"
 import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history"
-import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model"
-import { Plugin, PluginKey, Selection, TextSelection } from "@tiptap/pm/state"
+import { Fragment, type Node as ProseMirrorNode, type ResolvedPos } from "@tiptap/pm/model"
+import { Plugin, PluginKey, Selection, TextSelection, type Transaction } from "@tiptap/pm/state"
 import StarterKit from "@tiptap/starter-kit"
 import { noteText } from "./clause-notes.ts"
 import { Footnote } from "./document-footnotes.ts"
@@ -245,27 +245,31 @@ const Clause = Node.create({
       const order = documentOrder(state.doc)
       if (!order) return
       const { tr } = state
-      let footnote = 0
-      state.doc.descendants((node, pos, _parent, index) => {
-        if (node.type.name === "clause" && node.attrs.number !== index + 1) {
-          tr.setNodeMarkup(pos, undefined, { ...node.attrs, number: index + 1 })
-        }
-        if (node.type.name === "reference" && isTarget(node.attrs.target)) {
-          const attrs = referenceAttributes(node.attrs.target, order, node.attrs.wording, node.attrs.relationship)
-          if (node.attrs.label !== attrs.label || node.attrs.unresolved !== attrs.unresolved) {
-            tr.setNodeMarkup(pos, undefined, attrs)
-          }
-        }
-        if (node.type.name === "footnote") {
-          footnote += 1
-          if (node.attrs.number !== footnote) tr.setNodeMarkup(pos, undefined, { ...node.attrs, number: footnote })
-        }
-      })
+      normaliseContractMarkup(tr, order)
       if (transactions.some(transaction => transaction.getMeta(structureChange))) return closeHistory(tr)
       return tr.docChanged ? tr : undefined
     },
   })],
 })
+
+function normaliseContractMarkup(tr: Transaction, order: ClauseId[]) {
+  let footnote = 0
+  tr.doc.descendants((node, pos, _parent, index) => {
+    if (node.type.name === "clause" && node.attrs.number !== index + 1) {
+      tr.setNodeMarkup(pos, undefined, { ...node.attrs, number: index + 1 })
+    }
+    if (node.type.name === "reference" && isTarget(node.attrs.target)) {
+      const attrs = referenceAttributes(node.attrs.target, order, node.attrs.wording, node.attrs.relationship)
+      if (node.attrs.label !== attrs.label || node.attrs.unresolved !== attrs.unresolved) {
+        tr.setNodeMarkup(pos, undefined, attrs)
+      }
+    }
+    if (node.type.name === "footnote") {
+      footnote += 1
+      if (node.attrs.number !== footnote) tr.setNodeMarkup(pos, undefined, { ...node.attrs, number: footnote })
+    }
+  })
+}
 
 export function editorDocument(draft: OrderedDraft): JSONContent {
   let footnote = 0
@@ -345,6 +349,59 @@ export function addClauseInEditor(editor: Editor, after: ClauseId, id: ClauseId,
     const start = clauseStart(tr.doc, id)
     if (start === undefined) throw Error("Inserted clause is missing")
     tr.setSelection(TextSelection.create(tr.doc, start))
+    return true
+  })
+}
+
+export type ClauseSplitPoint = {
+  source: ClauseId
+  original: ProseMirrorNode
+  index: number
+  offset: number
+}
+
+export function clauseSplitPoint(editor: Editor): ClauseSplitPoint | undefined {
+  const { empty, $from } = editor.state.selection
+  if (!editor.isEditable || !empty || $from.depth !== 2 || $from.parent.type.name !== "paragraph") return
+  const source = clauseAt($from)
+  if (!source) return
+  const original = $from.node(1)
+  const index = $from.index(1)
+  const offset = $from.parentOffset
+  if ((!index && !offset) || (index === original.childCount - 1 && offset === $from.parent.content.size)) return
+  return { source, original, index, offset }
+}
+
+export function splitClauseInEditor(editor: Editor, point: ClauseSplitPoint, id: ClauseId, value: string) {
+  const title = readTitle(value)
+  if (!title || !editor.isEditable || !isAddedId(id)) return false
+  return editor.commands.command(({ state, tr }) => {
+    const start = clauseStart(state.doc, point.source)
+    if (start === undefined || clauseStart(state.doc, id) !== undefined) return false
+    const position = state.doc.resolve(start).before(1)
+    const clause = state.doc.nodeAt(position)
+    if (!clause?.eq(point.original)) return false
+    const children: ProseMirrorNode[] = []
+    clause.forEach(child => children.push(child))
+    const { index, offset } = point
+    const paragraph = children[index]
+    const before = children.slice(0, index)
+    const after = children.slice(index + 1)
+    if (offset > 0) before.push(paragraph.cut(0, offset))
+    if (offset < paragraph.content.size || !paragraph.content.size) after.unshift(paragraph.cut(offset))
+    if (!before.length || !after.length) return false
+
+    const retained = clause.copy(Fragment.fromArray(before))
+    const added = clause.type.create({ id, title }, Fragment.fromArray(after))
+    closeHistory(tr).setMeta(structureChange, true)
+    const order = documentOrder(state.doc)
+    if (!order) return false
+    order.splice(order.indexOf(point.source) + 1, 0, id)
+    tr.replaceWith(position, position + clause.nodeSize, [retained, added])
+    normaliseContractMarkup(tr, order)
+    const inserted = clauseStart(tr.doc, id)
+    if (inserted === undefined) throw Error("The new clause is missing")
+    tr.setSelection(TextSelection.create(tr.doc, inserted)).scrollIntoView()
     return true
   })
 }
