@@ -9,6 +9,7 @@ import { workspaceIdentity } from "@/app/_identity"
 import { listOrganisations, organisationNameLimit } from "@/server/organisations"
 import { openOrganisationDraftingQuestions } from "@/server/open-drafting-questions"
 import { recentOrganisationActivity } from "@/server/organisation-activity"
+import { pendingOrganisationSnapshotReviews } from "@/server/pending-snapshot-reviews"
 import { addOrganisation } from "./actions"
 import { RecentActivity } from "./[organisationId]/recent-activity"
 
@@ -21,14 +22,15 @@ export default async function WorkspacePage() {
   const organisations = await listOrganisations(pool, actorId).catch(() => null)
   if (!organisations) return <IdentityUnavailable />
   const cards = await Promise.all(organisations.map(async organisation => {
-    if (organisation.role !== "owner" || organisation.isolated) return { ...organisation, activity: null, questions: null }
+    if (organisation.role !== "owner" || organisation.isolated) return { ...organisation, activity: null, questions: null, reviews: null }
     const scope = { actorId, organisationId: organisation.id }
-    const [activity, questions] = await Promise.all([
+    const [activity, questions, reviews] = await Promise.all([
       recentOrganisationActivity(pool, scope, "home").catch(() => undefined),
       openOrganisationDraftingQuestions(pool, scope, "home").catch(() => undefined),
+      pendingOrganisationSnapshotReviews(pool, scope, "home").catch(() => undefined),
     ])
     const questionCount = questions == null ? questions : questions.reduce((total, draft) => total + draft.questions.length, 0)
-    return { ...organisation, activity, questions: questionCount }
+    return { ...organisation, activity, questions: questionCount, reviews: reviews == null ? reviews : reviews.length }
   }))
   return <IdentityShell wide actions={<><span className="identity-account">{identity.actor.name}</span><SignOutButton /></>}>
     <header className="workspace-intro"><h1>Organisations</h1></header>
@@ -46,11 +48,16 @@ export default async function WorkspacePage() {
           </span>
           <ArrowRight size={18} aria-hidden="true" />
         </Link>
-        {typeof organisation.questions === "number" && <Link className="home-drafting-questions stored-project-link"
+        {typeof organisation.reviews === "number" && <Link className="home-workload-link stored-project-link"
+          href={`/workspace/${organisation.id}/reviews`} prefetch={false}>
+          {organisation.reviews} {organisation.reviews === 1 ? "contract" : "contracts"} awaiting my review
+        </Link>}
+        {organisation.reviews === undefined && <p className="home-workload-link" role="status">The review queue is unavailable.</p>}
+        {typeof organisation.questions === "number" && <Link className="home-workload-link stored-project-link"
           href={`/workspace/${organisation.id}/questions`} prefetch={false}>
           {organisation.questions} open drafting {organisation.questions === 1 ? "question" : "questions"}
         </Link>}
-        {organisation.questions === undefined && <p className="home-drafting-questions" role="status">Open drafting questions are unavailable.</p>}
+        {organisation.questions === undefined && <p className="home-workload-link" role="status">Open drafting questions are unavailable.</p>}
         {organisation.activity !== null && <RecentActivity organisationId={organisation.id} activity={organisation.activity ?? null} compact />}
       </li>)}
     </ul> : <section className="identity-card organisation-empty">

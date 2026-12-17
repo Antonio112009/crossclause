@@ -94,6 +94,8 @@ export async function requestSnapshotReview(organisationId: string, projectId: s
   const request = await submitSnapshotForReview(identity.pool, identity.scope, snapshotId).catch(() => undefined)
   if (request === null) return "Review submission requires edit access to an active project and an available snapshot."
   if (!request) return "Could not submit this snapshot. Try again."
+  revalidatePath("/workspace")
+  revalidatePath(`/workspace/${organisationId}/reviews`)
   revalidatePath(`${identity.href}/versions`)
   redirect(`${identity.href}/versions#snapshot-${request.snapshotId}`)
 }
@@ -108,6 +110,8 @@ export async function returnSnapshotReview(organisationId: string, projectId: st
   if (result === "conflict") return "A review decision has already been saved. Reopen version history before continuing."
   if (result === "unavailable") return "Returning a snapshot requires review access to an active project."
   if (result !== "saved") return "Could not save this decision. Try again."
+  revalidatePath("/workspace")
+  revalidatePath(`/workspace/${organisationId}/reviews`)
   revalidatePath(`${identity.href}/versions`)
   redirect(`${identity.href}/versions#snapshot-${snapshotId}`)
 }

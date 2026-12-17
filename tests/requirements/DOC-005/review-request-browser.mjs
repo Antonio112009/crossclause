@@ -5,9 +5,10 @@ import { chromium } from "playwright"
 import { Pool } from "pg"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { changeOrganisationIsolation } from "../../../src/server/organisation-isolation.ts"
 import { withOrganisationWrite } from "../../../src/server/organisations.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
-import { setProjectArchived } from "../../../src/server/projects.ts"
+import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
 import { listSnapshotReviewRequests, returnSnapshotForRevision, submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -32,6 +33,8 @@ try {
   const scope = { organisationId, projectId, contractId: randomUUID(), actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID }
   assert(await createContract(pool, scope, "Synthetic review agreement"))
   const versions = project + "/contracts/" + scope.contractId + "/versions"
+  const queueUrl = origin + "/workspace/" + organisationId + "/reviews"
+  const homeUrl = origin + "/workspace"
   const first = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 1, name: "Review this first" })
   const alias = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 1, name: "Another name for the first revision" })
   assert(first && alias)
@@ -49,6 +52,19 @@ try {
   assert.equal(requests.size, 1)
   assert.equal(requests.get(1).author, "Browser Owner")
   assert(requests.get(1).submittedAt instanceof Date)
+
+  await owner.goto(homeUrl)
+  assert.equal(await owner.getByRole("link", { name: /awaiting my review/ }).count(), 0)
+  await owner.goto(queueUrl)
+  await owner.getByRole("heading", { name: "Synthetic review agreement", exact: true }).waitFor()
+  assert.equal(await changeOrganisationIsolation(pool, scope, 1, false), "saved")
+  await owner.goto(homeUrl)
+  await owner.getByRole("link", { name: "1 contract awaiting my review", exact: true }).click()
+  await owner.getByRole("heading", { name: "Contracts awaiting my review", exact: true }).waitFor()
+  await owner.getByText("Submitted by you", { exact: false }).waitFor()
+  await owner.getByRole("link", { name: "Revision 1 · " + first.name, exact: true }).click()
+  await owner.waitForURL(versions + "#snapshot-" + first.id)
+  await snapshotRow(owner, first.name).getByText("You submitted this revision.", { exact: true }).waitFor()
 
   const reviewer = await browser.newPage()
   const reader = await browser.newPage()
@@ -72,6 +88,15 @@ try {
   assert.equal(await submitSnapshotForReview(pool, { ...scope, actorId: reviewerId }, first.id), null)
   assert.equal(await submitSnapshotForReview(pool, { ...scope, actorId: readerId }, first.id), null)
 
+  assert.equal((await reader.request.get(queueUrl)).status(), 404)
+  await reviewer.goto(homeUrl)
+  assert.equal(await reviewer.getByRole("link", { name: /awaiting my review/ }).count(), 0)
+  await reviewer.goto(queueUrl)
+  await reviewer.getByRole("heading", { name: "Synthetic review agreement", exact: true }).waitFor()
+  assert.equal(await reviewer.getByText("Submitted by you", { exact: false }).count(), 0)
+  await reviewer.getByRole("link", { name: "Revision 1 · " + first.name, exact: true }).click()
+  await reviewer.waitForURL(versions + "#snapshot-" + first.id)
+
   const reason = "Add the agreed inspection period before resubmitting."
   const reviewerScope = { ...scope, actorId: reviewerId }
   assert.equal(await returnSnapshotForRevision(pool, { ...scope, actorId: readerId }, first.id, reason), "unavailable")
@@ -86,6 +111,10 @@ try {
   assert.equal(await returnSnapshotForRevision(pool, scope, first.id, "A competing decision."), "conflict")
   const reviewed = await listSnapshotReviewRequests(pool, scope)
   assert.equal(reviewed.get(1).returnReason, reason)
+  await reviewer.goto(queueUrl)
+  await reviewer.getByText("No contracts are awaiting your review.", { exact: true }).waitFor()
+  await owner.goto(homeUrl)
+  await owner.getByRole("link", { name: "0 contracts awaiting my review", exact: true }).waitFor()
   await reader.reload()
   assert.equal(await reader.getByText(reason, { exact: true }).count(), 0)
 
@@ -104,16 +133,51 @@ try {
     UPDATE crossclause.snapshot_review_request SET revision = 2 WHERE revision = 1
   `)), { code: "42501" })
 
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft })).status, "saved")
+  const laterSnapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 3, name: "Another pending revision" })
+  assert(laterSnapshot)
+  assert(await submitSnapshotForReview(pool, scope, laterSnapshot.id))
+  await owner.goto(homeUrl)
+  await owner.getByRole("link", { name: "1 contract awaiting my review", exact: true }).waitFor()
+  await reviewer.goto(queueUrl)
+  const pending = reviewer.getByRole("heading", { name: "Synthetic review agreement", exact: true })
+  await pending.waitFor()
+  assert.equal(await pending.count(), 1)
+  await reviewer.getByRole("link", { name: /Revision 2 · Second draft/ }).waitFor()
+  await reviewer.getByRole("link", { name: "Revision 3 · " + laterSnapshot.name, exact: true }).waitFor()
+  assert.equal(await reviewer.getByRole("link", { name: "Revision 1 · " + first.name, exact: true }).count(), 0)
+
+  const differentProject = { ...scope, projectId: randomUUID(), contractId: randomUUID() }
+  assert(await createProject(pool, differentProject, differentProject.projectId, "Separate review project"))
+  assert(await createContract(pool, differentProject, "Separate review agreement"))
+  const privateSnapshot = await nameContractSnapshot(pool, differentProject, {
+    id: randomUUID(), revision: 1, name: "Restricted project snapshot",
+  })
+  assert(privateSnapshot)
+  assert(await submitSnapshotForReview(pool, differentProject, privateSnapshot.id))
+  await owner.goto(homeUrl)
+  await owner.getByRole("link", { name: "2 contracts awaiting my review", exact: true }).waitFor()
+  await reviewer.goto(queueUrl)
+  await pending.waitFor()
+  assert.equal(await reviewer.getByRole("heading", { name: "Separate review agreement", exact: true }).count(), 0)
+  assert.equal(await reviewer.getByText(privateSnapshot.name, { exact: false }).count(), 0)
+  assert.equal(await returnSnapshotForRevision(pool, differentProject, privateSnapshot.id, "Use the updated scope."), "saved")
+
   await owner.goto(project + "/people")
   await button(owner, "Remove access for " + reviewerInfo.name).click()
   await button(owner, "Remove access for " + reviewerInfo.name).waitFor({ state: "hidden" })
   assert.equal((await reviewer.request.get(versions)).status(), 404)
+  const revokedQueue = await reviewer.request.get(queueUrl)
+  if (revokedQueue.status() === 200) assert(!(await revokedQueue.text()).includes("Another pending revision"))
+  else assert.equal(revokedQueue.status(), 404)
   assert.equal((await listSnapshotReviewRequests(pool, { ...scope, actorId: reviewerId })).size, 0)
 
-  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft })).status, "saved")
-  const third = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 3, name: "Unsubmitted draft" })
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 3, draft })).status, "saved")
+  const third = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 4, name: "Unsubmitted draft" })
   assert(third)
   assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
+  await owner.goto(queueUrl)
+  await owner.getByText("No contracts are awaiting your review.", { exact: true }).waitFor()
   assert.equal(await submitSnapshotForReview(pool, scope, third.id), null)
   assert.equal(await returnSnapshotForRevision(pool, scope, competing[0].snapshotId, reason), "unavailable")
   await owner.goto(versions)
