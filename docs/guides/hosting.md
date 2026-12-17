@@ -46,7 +46,7 @@ printf '%s' "$owner_password" | node --env-file=.env.owner scripts/provision-own
 unset owner_password
 ```
 
-The current trial exposes same-origin sign-in, TOTP enrolment and verification, recovery-code verification, sign-out and a protected organisation read. The fixture verifies account creation, MFA and session revocation in PostgreSQL. The browser sign-in interface, reverse-proxy integration and secure deployment walkthrough are separate iterations.
+With identity configured, the home route opens the private workspace. Sign in at `/sign-in`, enrol a time-based authenticator on the first visit and save the recovery codes offline. The workspace lists organisations where the account has an active membership. The PostgreSQL fixture exercises account creation, MFA and session revocation. A production HTTP test exercises Next.js sign-in against that fixture.
 
 ## Upgrade and recovery
 

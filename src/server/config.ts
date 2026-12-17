@@ -15,6 +15,11 @@ export function databaseSetting(name: string, env: NodeJS.ProcessEnv = process.e
   return value
 }
 
+export function hasIdentitySettings(env: NodeJS.ProcessEnv = process.env) {
+  return ["CROSSCLAUSE_ORIGIN", "CROSSCLAUSE_AUTH_SECRET", "CROSSCLAUSE_AUTH_DATABASE_URL", "CROSSCLAUSE_DATABASE_URL"]
+    .some(name => Boolean(env[name]?.trim()))
+}
+
 export function authSettings(env: NodeJS.ProcessEnv = process.env) {
   const originSetting = requiredSetting("CROSSCLAUSE_ORIGIN", env)
   const origin = URL.canParse(originSetting) ? new URL(originSetting) : null

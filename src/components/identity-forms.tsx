@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+"use client"
+
+import { useEffect, useState, type FormEvent } from "react"
+import { Button } from "@/components/ui/button"
+
+async function postAuth(path: string, values: Record<string, string>) {
+  const response = await fetch("/api/auth/" + path, {
+    method: "POST", cache: "no-store",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(values),
+  })
+  if (!response.ok) {
+    if (response.status === 429) throw Error("Too many attempts. Wait a minute and try again.")
+    if (response.status === 503) throw Error("The sign-in service is temporarily unavailable.")
+    return null
+  }
+  return response.json()
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error && !(error instanceof TypeError)
+    ? error.message
+    : "The sign-in service could not be reached. Try again."
+}
+
+function AuthInput({ name, label, type, autoComplete, code = false, maxLength }: {
+  name: string
+  label: string
+  type?: string
+  autoComplete?: string
+  code?: boolean
+  maxLength?: number
+}) {
+  return <label className="identity-input">
+    <span>{label}</span>
+    <input name={name} type={type ?? "text"} required autoComplete={autoComplete} maxLength={code ? 6 : maxLength}
+      inputMode={code ? "numeric" : undefined} pattern={code ? "[0-9]{6}" : undefined} />
+  </label>
+}
+
+export function SignInForm() {
+  const [ready, setReady] = useState(false)
+  useEffect(() => setReady(true), [])
+  const [step, setStep] = useState<"password" | "totp" | "recovery">("password")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    setBusy(true)
+    setError("")
+    try {
+      if (step === "password") {
+        const result = await postAuth("sign-in/email", {
+          email: String(fields.get("email") ?? "").trim(),
+          password: String(fields.get("password") ?? ""),
+        })
+        if (!result) setError("Sign-in failed. Check your email and password.")
+        else if (result.twoFactorRedirect === true) setStep("totp")
+        else window.location.replace("/workspace")
+      } else {
+        const path = step === "totp" ? "verify-totp" : "verify-backup-code"
+        const result = await postAuth("two-factor/" + path, { code: String(fields.get("code") ?? "").trim() })
+        if (result) window.location.replace("/workspace")
+        else setError("That code could not be verified. Try again.")
+      }
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <section className="identity-card">
+    <h1>{step === "password" ? "Sign in" : "Verify your sign-in"}</h1>
+    {step !== "password" && <p>{step === "totp" ? "Enter the code from your authenticator app." : "Enter an unused recovery code."}</p>}
+    <form className="identity-form" method="post" onSubmit={submit} key={step}>
+      <fieldset disabled={busy || !ready}>
+        {step === "password" ? <>
+          <AuthInput name="email" label="Email" type="email" autoComplete="username" maxLength={254} />
+          <AuthInput name="password" label="Password" type="password" autoComplete="current-password" maxLength={128} />
+        </> : <AuthInput name="code" label={step === "totp" ? "Authenticator code" : "Recovery code"}
+          autoComplete="one-time-code" code={step === "totp"} maxLength={64} />}
+        {error && <p className="identity-error" role="alert">{error}</p>}
+        <Button type="submit">{busy ? "Verifying…" : step === "password" ? "Sign in" : "Verify"}</Button>
+      </fieldset>
+    </form>
+    {step !== "password" && <button className="identity-text-button" type="button" disabled={busy}
+      onClick={() => { setError(""); setStep(step === "totp" ? "recovery" : "totp") }}>
+      {step === "totp" ? "Use a recovery code" : "Use an authenticator code"}
+    </button>}
+  </section>
+}
+
+export function SetupSecondFactor() {
+  const [ready, setReady] = useState(false)
+  useEffect(() => setReady(true), [])
+  const [setup, setSetup] = useState<{ key: string; recovery: string[] }>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    setBusy(true)
+    setError("")
+    try {
+      if (!setup) {
+        const result = await postAuth("two-factor/enable", { password: String(fields.get("password") ?? "") })
+        if (!result) {
+          setError("Could not start setup. Check your password.")
+          return
+        }
+        const uri = URL.canParse(result.totpURI) ? new URL(result.totpURI) : null
+        const key = uri?.protocol === "otpauth:" && uri.hostname === "totp" ? uri.searchParams.get("secret") : null
+        if (!key || !Array.isArray(result.backupCodes) || !result.backupCodes.every((code: unknown) => typeof code === "string")) {
+          setError("Could not read the setup information. Try again.")
+          return
+        }
+        setSetup({ key, recovery: result.backupCodes })
+      } else {
+        const result = await postAuth("two-factor/verify-totp", { code: String(fields.get("code") ?? "").trim() })
+        if (result) window.location.replace("/workspace")
+        else setError("That code could not be verified. Check your authenticator and try again.")
+      }
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <section className="identity-card">
+    <h1>Set up two-factor authentication</h1>
+    {!setup ? <p>Confirm your password to set up an authenticator app.</p> : <div className="identity-enrolment">
+      <div>
+        <h2>Setup key</h2>
+        <p>Add this key to your authenticator app under Crossclause.</p>
+        <code data-testid="authenticator-key">{setup.key}</code>
+      </div>
+      <div>
+        <h2>Recovery codes</h2>
+        <p>Save these somewhere secure before continuing. Each code works once.</p>
+        <ul>{setup.recovery.map(code => <li key={code}><code>{code}</code></li>)}</ul>
+      </div>
+    </div>}
+    <form className="identity-form" method="post" onSubmit={submit} key={setup ? "setup" : "password"}>
+      <fieldset disabled={busy || !ready}>
+        {setup ? <AuthInput name="code" label="Authenticator code" code autoComplete="one-time-code" /> :
+          <AuthInput name="password" label="Password" type="password" autoComplete="current-password" maxLength={128} />}
+        {error && <p className="identity-error" role="alert">{error}</p>}
+        <Button type="submit">{busy ? "Verifying…" : setup ? "Confirm and continue" : "Continue"}</Button>
+      </fieldset>
+    </form>
+  </section>
+}
+
+export function SignOutButton() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  async function signOut() {
+    setBusy(true)
+    setError("")
+    try {
+      if (await postAuth("sign-out", {})) window.location.replace("/sign-in")
+      else setError("Could not sign out. Try again.")
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <div className="identity-signout">
+    {error && <p role="alert" className="identity-error">{error}</p>}
+    <Button variant="outline" type="button" disabled={busy} onClick={signOut}>Sign out</Button>
+  </div>
+}

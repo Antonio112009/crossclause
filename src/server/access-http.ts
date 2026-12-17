@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { AuthRuntime } from "./auth.ts"
-import { readOrganisation } from "./organisations.ts"
+import { readSession, type AuthRuntime } from "./auth.ts"
+import { readOrganisation, validOrganisationId } from "./organisations.ts"
 
 const noStore = { "cache-control": "private, no-store" }
 const authPaths = new Set([
@@ -10,7 +10,6 @@ const authPaths = new Set([
   "/api/auth/two-factor/verify-totp",
   "/api/auth/two-factor/verify-backup-code",
 ])
-const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 function failure(status: number, error: string) {
   return Response.json({ error }, { status, headers: noStore })
@@ -20,17 +19,51 @@ export function identityUnavailable() {
   return failure(503, "identity_unavailable")
 }
 
+async function readAuthBody(body: ReadableStream<Uint8Array> | null) {
+  if (!body) return ""
+  const reader = body.getReader()
+  const decoder = new TextDecoder("utf-8", { fatal: true })
+  let size = 0
+  let text = ""
+  try {
+    while (true) {
+      const chunk = await reader.read()
+      if (chunk.done) return text + decoder.decode()
+      size += chunk.value.byteLength
+      if (size > 8192) {
+        await reader.cancel()
+        return undefined
+      }
+      text += decoder.decode(chunk.value, { stream: true })
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
 export async function authenticationRequest(runtime: AuthRuntime, request: Request) {
   const path = new URL(request.url).pathname
   if (request.method !== "POST" || !authPaths.has(path)) return failure(404, "not_found")
   if (request.headers.get("origin") !== runtime.origin) {
     return failure(403, "invalid_origin")
   }
+  if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") {
+    return failure(415, "json_required")
+  }
+  let body: string | undefined
+  try {
+    body = await readAuthBody(request.body)
+  } catch {
+    return failure(400, "invalid_body")
+  }
+  if (body === undefined) return failure(413, "body_too_large")
+
   const headers = new Headers(request.headers)
+  headers.delete("content-length")
   // Use one database-backed budget per endpoint until a trusted ingress supplies client identity.
   headers.set("x-crossclause-auth-source", "127.0.0.1")
   try {
-    const response = await runtime.auth.handler(new Request(request, { headers }))
+    const response = await runtime.auth.handler(new Request(request.url, { method: request.method, headers, body }))
     response.headers.set("cache-control", noStore["cache-control"])
     if (!response.ok || path === "/api/auth/two-factor/enable") return response
     const challenge = path === "/api/auth/sign-in/email" && (await response.json()).twoFactorRedirect === true
@@ -45,12 +78,10 @@ export async function authenticationRequest(runtime: AuthRuntime, request: Reque
 
 export async function organisationRequest(runtime: AuthRuntime, request: Request, organisationId: string) {
   try {
-    const session = await runtime.auth.api.getSession({
-      headers: request.headers, query: { disableCookieCache: true },
-    })
+    const session = await readSession(runtime, request.headers)
     if (!session) return failure(401, "sign_in_required")
     if (!session.user.twoFactorEnabled) return failure(403, "second_factor_required")
-    if (!uuid.test(organisationId)) return failure(404, "not_found")
+    if (!validOrganisationId(organisationId)) return failure(404, "not_found")
     const organisation = await readOrganisation(runtime.applicationPool, {
       actorId: session.user.id,
       organisationId,

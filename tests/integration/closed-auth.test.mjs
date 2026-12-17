@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
+import { spawn } from "node:child_process"
 import { createHmac, randomBytes } from "node:crypto"
+import { once } from "node:events"
 import test from "node:test"
+import { setTimeout as delay } from "node:timers/promises"
 import { Pool } from "pg"
 import { getMigrations } from "better-auth/db/migration"
 import { authenticationRequest, organisationRequest } from "../../src/server/access-http.ts"
@@ -55,11 +58,12 @@ function totp(uri) {
 
 test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads until MFA and membership are confirmed", async t => {
   const migration = new Pool({ connectionString: database("crossclause_migrator", "crossclause-migrator-fixture") })
-  const runtime = createAuthRuntime({
+  const settings = {
     origin, secret: randomBytes(32).toString("base64"),
     authDatabaseUrl: database("crossclause_auth_app", "crossclause-auth-fixture"),
     applicationDatabaseUrl: database("crossclause_app", "crossclause-adapter-fixture"),
-  })
+  }
+  const runtime = createAuthRuntime(settings)
   t.after(() => Promise.all([migration.end(), runtime.authPool.end(), runtime.applicationPool.end()]))
 
   const plan = await getMigrations(runtime.auth.options)
@@ -121,4 +125,43 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
   const staleCookie = secondDevice.header()
   assert.equal((await post("sign-out", {}, origin, secondDevice)).status, 200)
   assert.equal((await getOrganisation(organisationId, staleCookie)).status, 401)
+
+  if (process.env.CROSSCLAUSE_NEXT_TEST === "1") {
+    await t.test("the production HTTP route can accept a password and set an MFA challenge cookie", async httpTest => {
+      const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", "3000"], {
+        env: {
+          ...process.env,
+          CROSSCLAUSE_ORIGIN: settings.origin,
+          CROSSCLAUSE_AUTH_SECRET: settings.secret,
+          CROSSCLAUSE_AUTH_DATABASE_URL: settings.authDatabaseUrl,
+          CROSSCLAUSE_DATABASE_URL: settings.applicationDatabaseUrl,
+        },
+        stdio: ["ignore", "inherit", "inherit"],
+      })
+      const exited = once(server, "exit")
+      httpTest.after(async () => {
+        if (server.exitCode === null && server.signalCode === null) server.kill("SIGTERM")
+        await exited
+      })
+      let home
+      for (let attempt = 0; attempt < 50 && server.exitCode === null; attempt++) {
+        home = await fetch(origin, { redirect: "manual", signal: AbortSignal.timeout(1000) }).catch(() => undefined)
+        if (home) break
+        await delay(100)
+      }
+      assert(home, "the production server started")
+      assert.equal(home.status, 307)
+      assert.equal(home.headers.get("location"), "/workspace")
+      assert.equal((await fetch(origin + "/api/organisations/" + organisationId)).status, 401)
+
+      const headers = { origin, "content-type": "application/json" }
+      const signIn = origin + "/api/auth/sign-in/email"
+      const rejected = await fetch(signIn, { method: "POST", headers, body: JSON.stringify({ email: "a".repeat(8192) }) })
+      assert.equal(rejected.status, 413)
+      const accepted = await fetch(signIn, { method: "POST", headers, body: JSON.stringify({ email, password }) })
+      assert.equal(accepted.status, 200)
+      assert.deepEqual(await accepted.json(), { twoFactorRedirect: true })
+      assert(accepted.headers.getSetCookie().some(cookie => /;\s*httponly(?:;|$)/i.test(cookie)))
+    })
+  }
 })
