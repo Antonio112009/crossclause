@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
@@ -10,6 +9,7 @@ import { targetTitle } from "@/lib/contract"
 import { contractComparisonHref, readContractTab } from "@/lib/contract-tabs"
 import { readContractComparison } from "@/server/contract-tabs"
 import { validUuid } from "@/server/organisations"
+import { ComparisonSources } from "./comparison-sources"
 
 export default async function ContractComparisonPage({ params, searchParams }: {
   params: Promise<{ organisationId: string }>
@@ -32,20 +32,20 @@ export default async function ContractComparisonPage({ params, searchParams }: {
   }
 
   return <IdentityShell wide actions={<SignOutButton />}>
-    <Link href={`/workspace/${organisationId}`} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Workspace</Link>
+    <a href={`/workspace/${organisationId}`} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Workspace</a>
     <header className="workspace-intro"><h1>Compare contracts</h1></header>
-    <div className="clause-comparison">
+    <ComparisonSources><div className="clause-comparison">
       {comparison.map((source, position) => <section key={source.href} className="clause-comparison-card"
         aria-labelledby={`compared-contract-${position}`}>
         <h2 id={`compared-contract-${position}`}>{source.title}</h2>
         <p>{source.project} · Revision {source.revision}</p>
         <p>{source.law ? `Governing law · ${source.law}` : "Governing law to be selected"}</p>
-        <Link className="stored-project-link" href={source.href}>Open source revision</Link>
+        <a className="stored-project-link" href={source.href}>Open source revision</a>
         {source.draft.order.map((id, index) => <section className="mt-5" key={id}>
           <h3 className="text-base font-semibold">{index + 1}. {targetTitle(id, source.draft.clauses)}</h3>
           <InspectorPassage body={source.draft.clauses[id]} order={source.draft.order} />
         </section>)}
       </section>)}
-    </div>
+    </div></ComparisonSources>
   </IdentityShell>
 }
