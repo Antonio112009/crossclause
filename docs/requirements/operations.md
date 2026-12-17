@@ -7,7 +7,7 @@ Pilot targets are provisional pending initial load tests. See the [operator guid
 <a id="ops-001"></a>
 ### OPS-001 · M0 · draft · Self-host the service
 
-Ship Docker Compose, versioned images, sample configuration without secrets, migrations, readiness checks and first-owner setup without public registration. Separate migration and application accounts.
+Ship Docker Compose, versioned images, sample configuration without secrets, migrations, readiness checks and first-owner setup without public registration. Separate migration and application accounts. Record successfully applied database migrations and make a repeated run safe for an already migrated database.
 
 **Acceptance.** On a clean server without SaaS create a contract, restart and reopen the same version. Missing required secrets block service and identify the missing setting by name.
 

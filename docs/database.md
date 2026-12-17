@@ -2,7 +2,7 @@
 
 # PostgreSQL database design
 
-Proposed relational model for the first migrations. Names here describe logical storage. No migrations have been applied. Use UUID identifiers, UTC timestamps for events, dates for contractual effective periods, decimal amounts with explicit currency and integer token counters. Maintain versioned validation schemas for structured JSON. Database constraints protect identities and ownership even if application validation fails.
+The first migration implements the account, organisation and membership tables. The remaining names describe logical storage. Use UUID identifiers, UTC timestamps for events, dates for contractual effective periods, decimal amounts with explicit currency and integer token counters. Maintain versioned validation schemas for structured JSON. Database constraints protect identities and ownership even if application validation fails.
 
 ## Ownership and key paths
 
@@ -26,6 +26,14 @@ For organisation tables include organisation_id in every primary or unique key u
 | model_binding, budget_period, reservation, usage_event | provider, requested and resolved model, tariff version, currency, call_id | Unique provider call per connection. Lock budget period before reserving |
 | negotiation_round, incoming_change, amendment_effect | sent_revision, received_file, target_clause, effective_from, precedence | Compare with sent snapshot. Index effects by document and date. Preserve conflicting evidence |
 | connection, tool_grant, job, outbox, notification, audit_event | actor, scope, request_id, lease_until, action, recipient, delivered_at | Index ready jobs by available time. Deduplicate deliveries by recipient and event. Restrict audit mutations |
+
+## Initial access foundation
+
+The first migration lives under `db/`. Use PostgreSQL 19.0 and run `psql -X -f db/migrate.sql` as `crossclause_migrator` in the dedicated database. Provision that login with database CREATE permission. Provision a separate `crossclause_app` login with ordinary database access and no membership in the migration role. Supply credentials through the operator's secret configuration. The migration runner uses one transaction and an advisory lock and records successful versions in a private ledger.
+
+Application transactions must derive `crossclause.actor_id` from authenticated server identity and `crossclause.organisation_id` from the requested scope. Use bound values and transaction-local settings. The initial application role can read its own account and one organisation with an active membership. Membership and organisation rows require both context values. The role has no write or migration access. Future management operations need explicit authorisation and grants. An application login is a trusted service credential.
+
+Run `bash scripts/test-postgres.sh` to apply the migration concurrently and replay it in a disposable, network-isolated PostgreSQL instance. The pinned image uses the current supported PostgreSQL release on Debian Trixie. The two-company fixture tests positive reads, scoped membership, missing context, transaction reset, revoked membership and role separation. The test uses synthetic accounts and no production volumes.
 
 ## Physical slice for a revision
 

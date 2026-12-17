@@ -28,7 +28,7 @@ Owners create, rename, archive and restore projects. Editors [organise and tag d
 <a id="org-004"></a>
 ### ORG-004 · M0 · draft · Enforce access boundaries
 
-Check actor, organisation, project, operation and resource server-side on every read and write, including files, indices, graph, cache, events and background results. Revocation applies from the next request. Derived content requires access to every restricted input.
+Check actor, organisation, project, operation and resource server-side on every read and write, including files, indices, graph, cache, events and background results. Establish a fresh transaction context for protected database rows using the authenticated actor and selected organisation. Deny organisation rows when either context value is absent. Revocation applies from the next request. Derived content requires access to every restricted input.
 
 **Acceptance.** An unauthorised ID looks absent. Revocation hides names, excerpts, counts and previously generated reports even via old links.
 
