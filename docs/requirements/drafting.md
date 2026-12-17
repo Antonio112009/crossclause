@@ -75,6 +75,8 @@ Offer optical character recognition with page-by-page confirmation.
 
 Open paginated client preview from any clause without exporting. Show selected [presentation](templates.md#tpl-002), page breaks, headers, footers, numbering, tables and footnotes. Refresh after edits or mark stale. Warn when font availability or format may alter pagination in Word.
 
+Open the print view for a named snapshot from version history. Identify the selected revision and render an isolated client document with headings, internal links and numbered explanations. Keep the saved view fixed as colleagues edit the draft. Offer the browser's print preview for this view.
+
 **Acceptance.** Insert a paragraph before a table and check flow and footnote placement. Return to the editing position. Exclude internal findings and tooltips. A failed refresh never presents old layout as current.
 
 <a id="doc-010"></a>

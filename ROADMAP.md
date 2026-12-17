@@ -156,7 +156,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 <summary>M0 · E · Templates and rendering — 1/7</summary>
 
 - [ ] [DOC-006](docs/requirements/drafting.md#doc-006) Export a contract and report · `draft` · `untested`
-- [ ] [DOC-009](docs/requirements/drafting.md#doc-009) Preview layout while drafting · `draft` · `untested`
+- [ ] [DOC-009](docs/requirements/drafting.md#doc-009) Preview layout while drafting · `draft` · `stale`
 - [ ] [TPL-001](docs/requirements/templates.md#tpl-001) Create and choose a contract template · `draft` · `untested`
 - [ ] [TPL-002](docs/requirements/templates.md#tpl-002) Separate presentation from content · `draft` · `untested`
 - [ ] [TPL-004](docs/requirements/templates.md#tpl-004) Insert contract variables · `draft` · `untested`
