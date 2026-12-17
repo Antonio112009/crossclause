@@ -24,6 +24,8 @@ Encrypt connections, storage and backups. Require a confirmed second factor in t
 
 **Acceptance.** Revoked sessions cannot open files. Reject external writes without valid verification. Diagnostics contain no contract text.
 
+**Evidence.** [Current-session checks on a protected Word file](../../tests/requirements/OPS-002/protected-files.test.mjs).
+
 <a id="ops-003"></a>
 ### OPS-003 · M0 · draft · Keep an audit trail
 

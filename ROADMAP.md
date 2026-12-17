@@ -92,7 +92,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 <summary>M0 · A · Installation and identity — 1/10</summary>
 
 - [ ] [OPS-001](docs/requirements/operations.md#ops-001) Self-host the service · `draft` · `partial`
-- [ ] [OPS-002](docs/requirements/operations.md#ops-002) Protect data · `draft` · `untested`
+- [ ] [OPS-002](docs/requirements/operations.md#ops-002) Protect data · `draft` · `partial`
 - [ ] [OPS-003](docs/requirements/operations.md#ops-003) Keep an audit trail · `draft` · `partial`
 - [ ] [OPS-004](docs/requirements/operations.md#ops-004) Restore an installation · `draft` · `untested`
 - [ ] [OPS-005](docs/requirements/operations.md#ops-005) Manage retention · `draft` · `untested`
