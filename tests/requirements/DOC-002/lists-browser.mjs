@@ -67,8 +67,12 @@ try {
   await page.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
   await page.reload()
   await nested.getByText("Keep a written record.", { exact: true }).waitFor()
-  await secondClause.locator(`[data-reference="${first}"]`).click()
   const inspector = page.getByRole("complementary", { name: "Reference inspector" })
+  await button(firstClause, "Footnote 1").click()
+  await inspector.getByRole("heading", { name: "Footnote 1", exact: true }).waitFor()
+  await inspector.getByText(explanation, { exact: true }).waitFor()
+  await button(inspector, "Close inspector").click()
+  await secondClause.locator(`[data-reference="${first}"]`).click()
   await inspector.locator("ul > li > ul > li").getByText("Keep a written record.", { exact: true }).waitFor()
   await inspector.getByText(explanation, { exact: false }).waitFor()
 

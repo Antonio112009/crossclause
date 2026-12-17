@@ -22,6 +22,8 @@ Rename the selected clause from the outline. The document heading, outline and i
 
 Editors can toggle bulleted and numbered lists within a clause from the toolbar or use the standard typing shortcuts. Preserve clause anchors, text formatting, internal references and footnotes when creating, nesting or removing lists. Save the list structure in revisions. Show that structure in the reference inspector and print view, and use editable Word lists in DOCX. During co-editing, treat competing edits to one list as a conflict and retain both choices for review.
 
+A footnote in a list item uses the same document-wide number and opens its saved text in the editor inspector.
+
 **Acceptance.** Inserting before clause 4 moves its reference to 5 with the same ID. Deletion flags the broken reference. Undo restores it. Cross a clause boundary using the keyboard, edit a paragraph and undo without changing clause identifiers.
 
 <a id="doc-003"></a>
