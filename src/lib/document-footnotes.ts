@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { Node } from "@tiptap/core"
+import { Node, type JSONContent } from "@tiptap/core"
 import { noteText } from "./clause-notes.ts"
 import type { OrderedDraft } from "./contract.ts"
 
@@ -27,14 +27,14 @@ export const Footnote = Node.create({
 
 export function documentFootnotes(draft: OrderedDraft) {
   const notes: string[] = []
-  for (const id of draft.order) {
-    for (const paragraph of draft.clauses[id].content ?? []) {
-      for (const child of paragraph.content ?? []) {
-        if (child.type !== "footnote") continue
-        const text = noteText(child.attrs?.text)
-        if (text) notes.push(text)
-      }
+  function collect(node: JSONContent) {
+    if (node.type === "footnote") {
+      const text = noteText(node.attrs?.text)
+      if (text) notes.push(text)
+    } else {
+      node.content?.forEach(collect)
     }
   }
+  for (const id of draft.order) collect(draft.clauses[id])
   return notes
 }
