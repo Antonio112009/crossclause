@@ -42,7 +42,7 @@ try {
   const coverage = page.getByRole("region", { name: "Coverage" })
   const findings = page.getByRole("region", { name: "Findings" })
   await coverage.getByText("Starter structure · Statement of Work (SOW) · Version 1").waitFor()
-  await findings.getByText("Missing starter section", { exact: true }).waitFor()
+  await findings.getByRole("listitem").getByText("Missing starter section", { exact: true }).waitFor()
   await findings.getByText("Fees and payment", { exact: true }).waitFor()
   assert.equal(await findings.getByRole("listitem").count(), 1)
   assert.equal(await findings.getByText("Scope and deliverables", { exact: true }).count(), 0)
