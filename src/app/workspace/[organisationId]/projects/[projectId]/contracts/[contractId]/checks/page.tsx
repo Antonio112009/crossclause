@@ -9,6 +9,7 @@ import { SignOutButton } from "@/components/identity-forms"
 import { buttonVariants } from "@/components/ui/button"
 import { contractLink } from "@/lib/contract-links"
 import { findingCategories, findingSeverities, integrityCoverageGaps, integrityRulesVersion } from "@/lib/draft-integrity"
+import { listDraftingDecisions } from "@/server/drafting-decisions"
 import { integrityCheck, listIntegrityRuns } from "@/server/integrity-runs"
 import { readSnapshotIntegrity } from "@/server/snapshot-integrity"
 import { validUuid } from "@/server/organisations"
@@ -48,6 +49,15 @@ export default async function IntegrityPage({ params, searchParams }: {
   const [report, runs] = checklist
   if (!report) notFound()
   const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun } = report
+  const questionPrompts = report.questionPrompts
+  const questionDecisions = questionPrompts?.length
+    ? await listDraftingDecisions(pool, scope, snapshot.revision).catch(() => null)
+    : []
+  const questionStates = new Map(questionDecisions?.map(item => [item.question, item.state]))
+  const outstanding = questionPrompts?.filter(item => {
+    const state = questionStates.get(item.id)
+    return state !== "answered" && state !== "inapplicable"
+  })
   const runIds = new Set(runs.map(run => run.id))
   const retried = new Set(runs.map(run => run.retryOf))
   const visible = findings.filter(finding => (!type || finding.kind === type) && (!severity || finding.severity === severity))
@@ -77,6 +87,25 @@ export default async function IntegrityPage({ params, searchParams }: {
         <p>Starter structure is unavailable for this snapshot.</p>}
       <p className="projects-empty">{integrityCoverageGaps}</p>
     </section>
+    {questionPrompts && <section className="workspace-projects" aria-labelledby="review-questions-title">
+      <h2 id="review-questions-title">Open and deferred drafting questions</h2>
+      {questionDecisions === null ? <p role="status">Could not load question status. Refresh this page to try again.</p>
+        : outstanding?.length ? <ul className="organisation-list">
+          {outstanding.map(question => {
+            const state = questionStates.get(question.id)
+            return <li key={question.id} className="version-row">
+              <div className="organisation-title">
+                <strong>{question.text}</strong>
+                <span>{state === "deferred" ? "Deferred" : state === "reopened" ? "Reopened" : "Open"} · {question.heading}</span>
+              </div>
+              {question.target && <Link href={contractLink(contractHref, { revision: snapshot.revision, clause: question.target })}>
+                Open clause in revision {snapshot.revision}
+              </Link>}
+            </li>
+          })}
+        </ul> : <p className="projects-empty">{questionPrompts.length ? "No open or deferred questions in this revision."
+          : "No drafting questions are available for this snapshot."}</p>}
+    </section>}
     <section className="workspace-projects" aria-labelledby="integrity-runs-title">
       <h2 id="integrity-runs-title">Saved check runs</h2>
       <p>Run selected structural checks on this fixed revision. These checks use no AI or external services.</p>
