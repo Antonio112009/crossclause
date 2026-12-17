@@ -457,7 +457,8 @@ button:not([disabled]) { cursor: pointer; }
 .contract-layout-options { display: flex; gap: 6px; margin-block: 0 10px; }
 .contract-layout-options button { min-height: 36px; }
 .contract-layout-options [aria-pressed="true"] { border-color: var(--primary); background: var(--muted); }
-.contract-list-layout[data-layout="cards"] > .organisation-list {
+.contract-list-layout[data-layout="cards"] > .organisation-list,
+.contract-list-layout[data-layout="cards"] .contract-layout-group > .organisation-list {
   grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
   gap: 12px;
 }
@@ -488,7 +489,10 @@ button:not([disabled]) { cursor: pointer; }
 }
 .project-contract-entry { display: flex; align-items: flex-start; gap: 8px; }
 .project-contract-entry .organisation-link { flex: 1; min-width: 0; }
-.project-contract-favourite { padding: 8px; }
+.contract-layout-group + .contract-layout-group { margin-top: 12px; }
+.contract-layout-group > h3 { margin: 0 0 8px; font-size: 13px; font-weight: 650; }
+.project-contract-shortcuts { display: flex; flex-wrap: wrap; gap: 2px; padding: 6px; }
+.project-contract-shortcut { min-width: 0; }
 .organisation-link { display: grid; grid-template-columns: 42px minmax(0, 1fr) max-content; align-items: center; gap: 12px; padding: 14px; text-decoration: none; border: 1px solid var(--border); border-radius: 10px; background: white; }
 .organisation-link:hover { border-color: var(--primary); }
 .creation-method-unavailable:hover { border-color: var(--border); }
