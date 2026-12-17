@@ -25,6 +25,7 @@ import { SavedDraftCheck } from "@/components/saved-draft-check"
 import { DraftingQuestions } from "@/components/drafting-questions"
 import { InsertCommands } from "@/components/insert-commands"
 import { SplitClauseDialog } from "@/components/split-clause-dialog"
+import { MergeClauseDialog } from "@/components/merge-clause-dialog"
 import { DraftCursorOverlays, showDraftCursors } from "@/components/draft-cursors"
 import { IdentityShell } from "@/components/identity-shell"
 import { InspectorPassage } from "@/components/inspector-passage"
@@ -90,7 +91,8 @@ function Toolbar({ editor, draft }: { editor: Editor | null; draft: OrderedDraft
       aria-pressed={state?.bulleted ?? false} onClick={() => editor?.chain().focus().toggleBulletList().run()}><List /></Button>
     <Button size="icon-sm" variant="ghost" aria-label="Numbered list" title="Numbered list" disabled={!editor}
       aria-pressed={state?.numbered ?? false} onClick={() => editor?.chain().focus().toggleOrderedList().run()}><ListOrdered /></Button>
-    {editor && <><InsertCommands editor={editor} draft={draft} /><SplitClauseDialog editor={editor} draft={draft} /></>}
+    {editor && <><InsertCommands editor={editor} draft={draft} /><SplitClauseDialog editor={editor} draft={draft} />
+      <MergeClauseDialog editor={editor} draft={draft} /></>}
   </div>
 }
 
