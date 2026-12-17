@@ -9,18 +9,22 @@ import { Button } from "@/components/ui/button"
 import { ClauseLinkDialog } from "@/components/clause-link-dialog"
 import { FootnoteDialog } from "@/components/footnote-dialog"
 import { TextVariableDialog } from "@/components/text-variable-dialog"
+import { DefinitionDialog, type DefinitionLocation } from "@/components/definition-dialog"
 import { TableInsert, TableOptions } from "@/components/table-controls"
 import { insertContractTable, newContractTable } from "@/lib/contract-tables"
 import { clauseParagraphEnd, insertContractPageBreak, pageBreakInsertionPoint, type OrderedDraft } from "@/lib/contract"
 
 const commands = [
   { id: "reference", label: "Link to a clause" },
+  { id: "definition", label: "Create a definition and link to it" },
   { id: "footnote", label: "Add a footnote" },
   { id: "variable", label: "Insert a text variable" },
   { id: "table", label: "Insert a table" },
   { id: "page-break", label: "Insert a page break" },
   { id: "signature", label: "Insert a printable signature block" },
 ] as const
+
+const topLevelCommands = new Set<typeof commands[number]["id"]>(["definition", "table", "signature"])
 
 type Anchor = { doc: ProseMirrorNode; position: number; typed: boolean }
 
@@ -33,10 +37,11 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
   const table = useRef<HTMLButtonElement>(null)
   const anchor = useRef<Anchor | null>(null)
   const [query, setQuery] = useState("")
+  const [definition, setDefinition] = useState<DefinitionLocation>()
   const heading = useId()
   const paragraphEnd = clauseParagraphEnd(editor.state.selection)
   const matches = commands.filter(command =>
-    ((command.id !== "table" && command.id !== "signature") || paragraphEnd !== undefined) &&
+    (!topLevelCommands.has(command.id) || paragraphEnd !== undefined) &&
       (command.id !== "page-break" || pageBreakInsertionPoint(editor.state.selection) !== undefined) &&
       `/${command.id} ${command.label.toLowerCase()}`.includes(query.trim().toLowerCase()))
 
@@ -105,6 +110,7 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
         editor.commands.goToNextCell()
       }
     })
+    else if (id === "definition") finish(position => setDefinition({ position, document: editor.state.doc }))
     else finish(() => ({ reference, footnote, variable, table })[id].current?.click())
   }
 
@@ -136,6 +142,7 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
   }
 
   return <>
+    {definition && <DefinitionDialog editor={editor} location={definition} onClose={() => setDefinition(undefined)} />}
     <ClauseLinkDialog editor={editor} draft={draft} triggerRef={reference} />
     <FootnoteDialog editor={editor} triggerRef={footnote} />
     <TextVariableDialog editor={editor} draft={draft} triggerRef={variable} />

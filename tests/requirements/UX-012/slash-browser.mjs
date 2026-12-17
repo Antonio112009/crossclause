@@ -135,6 +135,33 @@ try {
   await button(page, "Download DOCX draft").click()
   const xml = execFileSync("unzip", ["-p", await (await download).path(), "word/document.xml"], { encoding: "utf8" })
   for (const text of ["For and on behalf of", "Example Signing Company", "Signature", "Date"]) assert(xml.includes(text))
+
+  const beforeDefinition = await readDocument()
+  await paragraph.evaluate(node => {
+    const editor = node.closest(".tiptap").editor
+    editor.commands.setTextSelection(editor.view.posAtDOM(node, 0))
+    editor.view.focus()
+  })
+  await page.keyboard.press("/")
+  await search.fill("definition")
+  await search.press("Enter")
+  const definition = page.getByRole("dialog", { name: "Create a definition", exact: true })
+  await definition.getByLabel("Term or abbreviation", { exact: true }).fill("SLA")
+  await definition.getByLabel("Meaning", { exact: true }).fill("Service level agreement for the agreed deliverables.")
+  await button(definition, "Insert definition and link").click()
+  const linked = paragraph.locator("[data-reference]").filter({ hasText: "SLA" })
+  await linked.waitFor()
+  const afterDefinition = await readDocument()
+  const next = afterDefinition.content[afterDefinition.content.findIndex(node => node.attrs.id === "services") + 1]
+  assert.equal(next.attrs.title, "SLA")
+  assert.equal(next.content[0].content[0].text, "Service level agreement for the agreed deliverables.")
+  const reference = afterDefinition.content.find(node => node.attrs.id === "services").content[0].content
+    .find(node => node.type === "reference" && node.attrs.wording === "SLA")
+  assert.equal(reference.attrs.target, next.attrs.id)
+  assert.equal(reference.attrs.relationship, "definition")
+  await button(page, "Undo").click()
+  assert.deepEqual(await readDocument(), beforeDefinition)
+
   await button(page, "Read").click()
   assert.equal(await button(page, "Insert content").count(), 0)
   await reader.goto(contract)
