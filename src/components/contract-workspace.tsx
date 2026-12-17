@@ -68,7 +68,12 @@ function scrollToClause(editor: Editor, scroller: HTMLDivElement | null, id: Cla
   }
 }
 
-function Toolbar({ editor, draft }: { editor: Editor | null; draft: OrderedDraft }) {
+function Toolbar({ editor, draft, splitTrigger, mergeTrigger }: {
+  editor: Editor | null
+  draft: OrderedDraft
+  splitTrigger: React.Ref<HTMLButtonElement>
+  mergeTrigger: React.Ref<HTMLButtonElement>
+}) {
   const state = useEditorState({
     editor,
     selector: ({ editor }) => editor && ({
@@ -92,8 +97,8 @@ function Toolbar({ editor, draft }: { editor: Editor | null; draft: OrderedDraft
       aria-pressed={state?.bulleted ?? false} onClick={() => editor?.chain().focus().toggleBulletList().run()}><List /></Button>
     <Button size="icon-sm" variant="ghost" aria-label="Numbered list" title="Numbered list" disabled={!editor}
       aria-pressed={state?.numbered ?? false} onClick={() => editor?.chain().focus().toggleOrderedList().run()}><ListOrdered /></Button>
-    {editor && <><InsertCommands editor={editor} draft={draft} /><SplitClauseDialog editor={editor} draft={draft} />
-      <MergeClauseDialog editor={editor} draft={draft} /></>}
+    {editor && <><InsertCommands editor={editor} draft={draft} /><SplitClauseDialog editor={editor} draft={draft} trigger={splitTrigger} />
+      <MergeClauseDialog editor={editor} draft={draft} trigger={mergeTrigger} /></>}
   </div>
 }
 
@@ -116,6 +121,8 @@ export function ContractWorkspace(props: { initial?: OrderedDraft; stored?: Stor
 }
 
 function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; recovered: boolean; stored?: StoredDraft }) {
+  const splitTrigger = useRef<HTMLButtonElement>(null)
+  const mergeTrigger = useRef<HTMLButtonElement>(null)
   const [draft, setDraft] = useState(initial)
   const initialCanWrite = stored?.canEdit ?? true
   const [reading, setReading] = useState(false)
@@ -704,6 +711,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </>
         : <><span className="sample-label">Sample workspace</span><span className="avatar" aria-label="Local workspace">CC</span></>}
         <ContractCommands draft={draft} editor={editor} editable={editable} selectClause={selectClause}
+          openSplit={() => splitTrigger.current?.click()} openMerge={() => mergeTrigger.current?.click()}
           versionsHref={stored?.versionsHref} notesHref={notesHref} noteRevision={!unsaved ? remote.confirmed.revision : undefined}
           canPrint={exportable} searchHref={stored?.projectSearchHref} />
       </div>
@@ -822,7 +830,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               <Button size="sm" variant="ghost" aria-pressed={structure} disabled={!editor}
                 onClick={() => changeDocumentView("structure")}>Structure</Button>
             </div>
-            {editable && <Toolbar editor={editor} draft={draft} />}
+            {editable && <Toolbar editor={editor} draft={draft} splitTrigger={splitTrigger} mergeTrigger={mergeTrigger} />}
           </div>
           <div className="editor-status">
             <Button size="icon-sm" variant="ghost" aria-label="Dark appearance" aria-pressed={darkAppearance}
