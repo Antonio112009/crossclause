@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+export async function registerColleague(access, page, { name, email, role, password }) {
+  await access.getByLabel("Email address", { exact: true }).fill(email)
+  await access.getByLabel("Project role").selectOption(role)
+  await access.getByRole("button", { name: "Create invitation", exact: true }).click()
+  await page.goto(await access.getByLabel("Invitation for " + email, { exact: true }).inputValue())
+  await page.getByLabel("Invited email address", { exact: true }).fill(email)
+  await page.getByLabel("Name", { exact: true }).fill(name)
+  await page.getByLabel("New password", { exact: true }).fill(password)
+  await page.getByRole("button", { name: "Create account and accept", exact: true }).click()
+  await page.waitForURL("**/sign-in")
+}

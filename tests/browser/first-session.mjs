@@ -13,10 +13,10 @@ function currentCode(key) {
   return ((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, "0")
 }
 
-export async function enrolFirstSession(page, { origin, email, password }) {
+export async function enrolFirstSession(page, { origin, email, password, destination }) {
   const field = name => page.getByLabel(name, { exact: true })
   const button = name => page.getByRole("button", { name, exact: true })
-  await page.goto(origin + "/sign-in")
+  await page.goto(destination ?? origin + "/sign-in")
   await field("Email").fill(email)
   await field("Password").fill(password)
   await button("Sign in").click()
@@ -26,5 +26,5 @@ export async function enrolFirstSession(page, { origin, email, password }) {
   const key = await page.getByTestId("authenticator-key").innerText()
   await field("Authenticator code").fill(currentCode(key))
   await button("Confirm and continue").click()
-  await page.waitForURL("**/workspace")
+  await page.waitForURL(destination ?? "**/workspace")
 }
