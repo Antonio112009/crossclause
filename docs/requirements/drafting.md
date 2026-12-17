@@ -53,6 +53,8 @@ Editors submit snapshots. A reviewer or owner comments on ranges, returns for re
 
 An owner or editor can submit a named snapshot for internal review from version history. Record the selected snapshot, exact revision, submitter and time. Submit a revision once even if it has several snapshot names or the request is retried. Show the pending request on its original revision for authorised owners, editors and reviewers. Subsequent changes to the draft leave the requested revision and its status in place. Readers cannot inspect the review request. Archived projects retain existing requests for authorised viewing and prevent further submissions.
 
+An authorised reviewer or owner can return a submitted snapshot for revision with a reason. Record the decision, author and time on the original review request. Disclose when the signed-in reviewer submitted the same revision. Competing decisions preserve the first accepted event and ask the other reviewer to reopen the history. Keep returned revisions readable with their reasons. Editing their working draft does not change the returned status, and a later saved revision can be submitted separately.
+
 **Acceptance.** Editing an approved version creates a draft. Keep approval and discussion on the original snapshot. List orphaned comments separately.
 
 <a id="doc-006"></a>

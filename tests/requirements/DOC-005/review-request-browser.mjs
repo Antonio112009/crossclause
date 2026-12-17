@@ -8,7 +8,7 @@ import { createContract, readContract, saveContract } from "../../../src/server/
 import { withOrganisationWrite } from "../../../src/server/organisations.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { setProjectArchived } from "../../../src/server/projects.ts"
-import { listSnapshotReviewRequests, submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
+import { listSnapshotReviewRequests, returnSnapshotForRevision, submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -39,6 +39,7 @@ try {
   await button(snapshotRow(owner, first.name), "Submit for review").click()
   await status(snapshotRow(owner, first.name)).waitFor({ timeout: 7500 })
   assert.equal(await status(owner).count(), 1)
+  await snapshotRow(owner, first.name).getByText("You submitted this revision.", { exact: true }).waitFor()
   const alternate = snapshotRow(owner, alias.name)
   assert.equal(await button(alternate, "Submit for review").count(), 0)
   assert.equal(await alternate.getByRole("link", { name: "Review request for revision 1" }).getAttribute("href"),
@@ -71,10 +72,27 @@ try {
   assert.equal(await submitSnapshotForReview(pool, { ...scope, actorId: reviewerId }, first.id), null)
   assert.equal(await submitSnapshotForReview(pool, { ...scope, actorId: readerId }, first.id), null)
 
+  const reason = "Add the agreed inspection period before resubmitting."
+  const reviewerScope = { ...scope, actorId: reviewerId }
+  assert.equal(await returnSnapshotForRevision(pool, { ...scope, actorId: readerId }, first.id, reason), "unavailable")
+  const reviewerRow = snapshotRow(reviewer, first.name)
+  await reviewerRow.getByText("Return for revision", { exact: true }).click()
+  await reviewerRow.getByLabel("Reason for returning this snapshot", { exact: true }).fill(reason)
+  await button(reviewerRow, "Return snapshot").click()
+  await reviewerRow.getByText("Returned for revision", { exact: true }).waitFor()
+  await reviewerRow.getByText("Returned by Fixture Reviewer", { exact: false }).waitFor()
+  await reviewerRow.getByText(reason, { exact: true }).waitFor()
+  assert.equal(await returnSnapshotForRevision(pool, reviewerScope, first.id, reason), "saved")
+  assert.equal(await returnSnapshotForRevision(pool, scope, first.id, "A competing decision."), "conflict")
+  const reviewed = await listSnapshotReviewRequests(pool, scope)
+  assert.equal(reviewed.get(1).returnReason, reason)
+  await reader.reload()
+  assert.equal(await reader.getByText(reason, { exact: true }).count(), 0)
+
   const { draft } = await readContract(pool, scope)
   draft.clauses[draft.order[0]].content = [{ type: "paragraph", content: [{ type: "text", text: "New working draft." }] }]
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).status, "saved")
-  assert.deepEqual(await listSnapshotReviewRequests(pool, scope), requests)
+  assert.deepEqual(await listSnapshotReviewRequests(pool, scope), reviewed)
   const second = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Second draft" })
   const secondAlias = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Second draft alternate" })
   assert(second && secondAlias)
@@ -97,8 +115,10 @@ try {
   assert(third)
   assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
   assert.equal(await submitSnapshotForReview(pool, scope, third.id), null)
+  assert.equal(await returnSnapshotForRevision(pool, scope, competing[0].snapshotId, reason), "unavailable")
   await owner.goto(versions)
-  await status(snapshotRow(owner, first.name)).waitFor()
+  await snapshotRow(owner, first.name).getByText("Returned for revision", { exact: true }).waitFor()
+  await snapshotRow(owner, first.name).getByText(reason, { exact: true }).waitFor()
   assert.equal(await button(owner, "Submit for review").count(), 0)
 } finally {
   await Promise.all([browser.close(), pool.end()])

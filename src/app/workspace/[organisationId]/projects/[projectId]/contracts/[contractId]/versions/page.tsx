@@ -16,7 +16,8 @@ import { contractTitleLimit, listContractRevisions, readContract } from "@/serve
 import { listSnapshotReviewRequests } from "@/server/snapshot-review-requests"
 import { listSigningDeclarations, type SigningDeclaration } from "@/server/snapshot-signing"
 import { validUuid } from "@/server/organisations"
-import { declareSnapshotSigned, duplicateSnapshot, nameSnapshot, requestSnapshotReview, restoreSnapshot, undoRevision } from "./actions"
+import { declareSnapshotSigned, duplicateSnapshot, nameSnapshot, requestSnapshotReview, restoreSnapshot, returnSnapshotReview, undoRevision } from "./actions"
+import { ReturnReviewForm } from "./return-review-form"
 import { ReviewRequestForm } from "./review-request-form"
 import { RestoreSnapshotForm } from "./restore-form"
 import { SigningForm } from "./signing-form"
@@ -117,10 +118,19 @@ export default async function VersionsPage({ params, searchParams }: {
             <div className="organisation-title">
               <strong>{snapshot.name}</strong>
               <span>Revision {snapshot.revision} · <time dateTime={snapshot.namedAt.toISOString()}>{utcDate.format(snapshot.namedAt)} UTC</time></span>
-              {review?.snapshotId === snapshot.id && <p>
-                <strong>Awaiting review</strong> · {review.author} ·{" "}
-                <time dateTime={review.submittedAt.toISOString()}>{utcDate.format(review.submittedAt)} UTC</time>
-              </p>}
+              {review?.snapshotId === snapshot.id && <>
+                <p><strong>{review.returnedAt ? "Returned for revision" : "Awaiting review"}</strong> · Submitted by {review.author} ·{" "}
+                  <time dateTime={review.submittedAt.toISOString()}>{utcDate.format(review.submittedAt)} UTC</time>
+                </p>
+                {review.submittedByViewer && <p>You submitted this revision.</p>}
+                {review.returnedAt ? <>
+                  <p className="clause-note-body">{review.returnReason}</p>
+                  <span className="discussion-author">Returned by {review.returnedBy} ·{" "}
+                    <time dateTime={review.returnedAt.toISOString()}>{utcDate.format(review.returnedAt)} UTC</time>
+                  </span>
+                </> : review.canReturn && <ReturnReviewForm action={returnSnapshotReview.bind(null,
+                  organisationId, projectId, contractId, snapshot.id)} />}
+              </>}
               {review && review.snapshotId !== snapshot.id &&
                 <Link href={`${versionsHref}#snapshot-${review.snapshotId}`}>Review request for revision {review.revision}</Link>}
               {current && <SigningDetails item={current} />}

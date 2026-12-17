@@ -10,7 +10,7 @@ import { validUuid } from "@/server/organisations"
 import { applyHistoricalUndo } from "@/server/historical-undo"
 import { nameContractSnapshot, restoreContractSnapshot } from "@/server/contract-snapshots"
 import { contractTitle, duplicateContractSnapshot } from "@/server/contracts"
-import { submitSnapshotForReview } from "@/server/snapshot-review-requests"
+import { returnSnapshotForRevision, submitSnapshotForReview } from "@/server/snapshot-review-requests"
 import { recordSigningDeclaration, signingDate } from "@/server/snapshot-signing"
 import { noteText } from "@/lib/clause-notes"
 import { validSnapshotName } from "@/lib/snapshots"
@@ -96,4 +96,18 @@ export async function requestSnapshotReview(organisationId: string, projectId: s
   if (!request) return "Could not submit this snapshot. Try again."
   revalidatePath(`${identity.href}/versions`)
   redirect(`${identity.href}/versions#snapshot-${request.snapshotId}`)
+}
+
+export async function returnSnapshotReview(organisationId: string, projectId: string, contractId: string,
+  snapshotId: string, _previous: string | null, form: FormData) {
+  const identity = await writeScope(organisationId, projectId, contractId)
+  if (!identity) return "Could not verify this request."
+  const reason = noteText(form.get("reason"))
+  if (!reason) return "Enter a reason for returning this snapshot."
+  const result = await returnSnapshotForRevision(identity.pool, identity.scope, snapshotId, reason).catch(() => undefined)
+  if (result === "conflict") return "A review decision has already been saved. Reopen version history before continuing."
+  if (result === "unavailable") return "Returning a snapshot requires review access to an active project."
+  if (result !== "saved") return "Could not save this decision. Try again."
+  revalidatePath(`${identity.href}/versions`)
+  redirect(`${identity.href}/versions#snapshot-${snapshotId}`)
 }
