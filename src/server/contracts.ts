@@ -2,9 +2,9 @@
 import { randomUUID } from "node:crypto"
 import type { Pool } from "pg"
 import { readDraft, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
-import { validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
+import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
+import type { ProjectScope } from "./projects.ts"
 
-export type ProjectScope = OrganisationScope & { projectId: string }
 type ContractScope = ProjectScope & { contractId: string }
 type ContractSummary = { id: string; title: string }
 type Revision = { revision: number; savedAt: Date }

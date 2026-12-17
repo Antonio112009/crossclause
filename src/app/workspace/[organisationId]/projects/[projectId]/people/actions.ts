@@ -9,6 +9,7 @@ import { hasConfirmedFactor } from "@/server/auth"
 import { accountEmail } from "@/server/credentials"
 import { validUuid } from "@/server/organisations"
 import { invitationRole, issueProjectInvitation, revokeProjectInvitation } from "@/server/project-invitations"
+import { revokeProjectAccess } from "@/server/project-access"
 
 type IssueState = {
   requestId: string
@@ -51,6 +52,17 @@ export async function revokeInvitation(organisationId: string, projectId: string
     actorId: identity.actorId, organisationId, projectId,
   }, invitationId).catch(() => false)
   if (!revoked) return "This invitation could not be revoked. Refresh the list and try again."
+  revalidatePath(`/workspace/${organisationId}/projects/${projectId}/people`)
+  return null
+}
+
+export async function removeProjectAccess(organisationId: string, projectId: string, accountId: string, version: string) {
+  const identity = await writeIdentity()
+  if (!identity || ![organisationId, projectId, accountId].every(validUuid)) return "Could not verify this request."
+  const { actorId, runtime } = identity
+  const revoked = await revokeProjectAccess(runtime.applicationPool, { actorId, organisationId, projectId }, accountId, version)
+    .catch(() => false)
+  if (!revoked) return "Could not remove this access. Refresh the list and try again."
   revalidatePath(`/workspace/${organisationId}/projects/${projectId}/people`)
   return null
 }
