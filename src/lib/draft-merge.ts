@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { ClauseId, Draft, OrderedDraft } from "./contract.ts"
+
+export type DraftSide = "mine" | "saved"
+type Choices = { order?: DraftSide; clauses: Partial<Record<ClauseId, DraftSide>> }
+
+export function sameDraft(left: OrderedDraft, right: OrderedDraft) {
+  return equal(left.order, right.order) && left.order.every(id => equal(left.clauses[id], right.clauses[id]))
+}
+
+function equal(left: unknown, right: unknown) {
+  return left === right || JSON.stringify(left) === JSON.stringify(right)
+}
+
+function completeOrder(primary: ClauseId[], secondary: ClauseId[], clauses: Draft) {
+  const order = primary.filter(id => id in clauses)
+  let next = order.length
+  for (let index = secondary.length - 1; index >= 0; index--) {
+    const id = secondary[index]
+    if (!(id in clauses)) continue
+    const existing = order.indexOf(id)
+    if (existing < 0) order.splice(next, 0, id)
+    else next = existing
+  }
+  return order
+}
+
+export function reconcileDraft(base: OrderedDraft, mine: OrderedDraft, saved: OrderedDraft, choices: Choices) {
+  const shared = base.order.filter(id => id in mine.clauses && id in saved.clauses)
+  const sharedIds = new Set(shared)
+  const mineOrder = mine.order.filter(id => sharedIds.has(id))
+  const savedOrder = saved.order.filter(id => sharedIds.has(id))
+  const mineMoved = !equal(shared, mineOrder)
+  const savedMoved = !equal(shared, savedOrder)
+  const orderConflict = mineMoved && savedMoved && !equal(mineOrder, savedOrder)
+  const conflicts: ClauseId[] = []
+  const clauses = {} as Draft
+  const ids = new Set([...mine.order, ...saved.order])
+
+  for (const id of ids) {
+    const previous = base.clauses[id]
+    const yours = mine.clauses[id]
+    const theirs = saved.clauses[id]
+    if (equal(yours, theirs) || equal(previous, theirs)) {
+      if (yours) clauses[id] = yours
+      continue
+    }
+    if (equal(previous, yours)) {
+      if (theirs) clauses[id] = theirs
+      continue
+    }
+    conflicts.push(id)
+    const selected = choices.clauses[id] === "mine" ? yours : theirs
+    if (selected) clauses[id] = selected
+  }
+
+  if ((orderConflict && !choices.order) || conflicts.some(id => !choices.clauses[id])) {
+    return { conflicts, orderConflict }
+  }
+  const chooseMine = orderConflict ? choices.order === "mine" : mineMoved
+  const order = chooseMine ? completeOrder(mine.order, saved.order, clauses) : completeOrder(saved.order, mine.order, clauses)
+  return { conflicts, orderConflict, draft: order.length ? { order, clauses } : undefined }
+}

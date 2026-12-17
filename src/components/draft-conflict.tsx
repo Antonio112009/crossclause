@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { useRef, useState } from "react"
+import { X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { InspectorPassage } from "@/components/inspector-passage"
+import { targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
+import { reconcileDraft, type DraftSide } from "@/lib/draft-merge"
+
+const sides = ["mine", "saved"] as const
+const labels = { mine: "My version", saved: "Saved version" }
+
+export function DraftConflict({ base, mine, saved, revision, apply }: {
+  base: OrderedDraft
+  mine: OrderedDraft
+  saved: OrderedDraft
+  revision: number
+  apply: (draft: OrderedDraft) => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [clauses, setClauses] = useState<Partial<Record<ClauseId, DraftSide>>>({})
+  const [order, setOrder] = useState<DraftSide>()
+  const plan = reconcileDraft(base, mine, saved, { clauses, order })
+  const alternatives = { mine, saved }
+
+  function show() {
+    setClauses({})
+    setOrder(undefined)
+    dialog.current?.showModal()
+  }
+
+  function finish() {
+    if (!plan.draft) return
+    dialog.current?.close()
+    apply(plan.draft)
+  }
+
+  return <>
+    <Button size="sm" variant="outline" aria-haspopup="dialog" onClick={show}>Compare changes</Button>
+    <dialog className="snapshot-dialog draft-conflict-dialog" aria-labelledby="draft-conflict-title" ref={dialog}
+      onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
+      <header className="snapshot-header">
+        <h2 id="draft-conflict-title">Compare draft changes</h2>
+        <Button size="icon-sm" variant="ghost" aria-label="Close comparison" onClick={() => dialog.current?.close()}><X /></Button>
+      </header>
+      <div className="snapshot-body">
+        <p>Compare your edits with saved revision {revision}. Changes that do not conflict will be kept.</p>
+        {plan.orderConflict && <fieldset className="draft-conflict-field">
+          <legend>Clause order</legend>
+          <div className="draft-conflict-choices">
+            {sides.map(side => <div key={side} className="draft-conflict-choice" data-chosen={order === side}>
+              <label><input type="radio" name="draft-order" checked={order === side} onChange={() => setOrder(side)} />{labels[side]}</label>
+              <ol>{alternatives[side].order.map(id => <li key={id}>{targetTitle(id, alternatives[side].clauses)}</li>)}</ol>
+            </div>)}
+          </div>
+        </fieldset>}
+        {plan.conflicts.map(id => <fieldset key={id} className="draft-conflict-field">
+          <legend>{targetTitle(id, { ...base.clauses, ...saved.clauses, ...mine.clauses })}</legend>
+          <div className="draft-conflict-choices">
+            {sides.map(side => {
+              const { clauses: content, order: sequence } = alternatives[side]
+              const body = content[id]
+              return <div key={side} className="draft-conflict-choice" data-chosen={clauses[id] === side}>
+                <label><input type="radio" name={id} checked={clauses[id] === side}
+                  onChange={() => setClauses(previous => ({ ...previous, [id]: side }))} />{labels[side]}</label>
+                {body ? <InspectorPassage order={sequence} body={body} /> : <p className="passage">Clause removed.</p>}
+              </div>
+            })}
+          </div>
+        </fieldset>)}
+        {!plan.draft && !plan.conflicts.some(id => !clauses[id]) && (!plan.orderConflict || order) &&
+          <p role="status">These changes remove every clause. Keep a clause or close the comparison and add one.</p>}
+        <div className="draft-conflict-actions">
+          <Button type="button" variant="ghost" onClick={() => dialog.current?.close()}>Cancel</Button>
+          <Button type="button" disabled={!plan.draft} onClick={finish}>Apply resolution</Button>
+        </div>
+      </div>
+    </dialog>
+  </>
+}

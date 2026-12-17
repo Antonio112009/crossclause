@@ -2,9 +2,10 @@
 import type { ClauseId, OrderedDraft } from "./contract"
 
 export type DraftSave = { requestId: string; base: number; draft: OrderedDraft }
+export type ConfirmedDraft = { revision: number; draft: OrderedDraft; savedAt?: string }
 type DraftSaveResult =
   | { status: "saved"; revision: number; savedAt: string }
-  | { status: "conflict"; revision: number }
+  | { status: "conflict"; revision: number; current?: ConfirmedDraft }
   | { status: "unavailable" | "retry" }
 
 export type StoredDraft = {

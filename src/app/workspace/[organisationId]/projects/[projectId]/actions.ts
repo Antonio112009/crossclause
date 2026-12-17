@@ -56,8 +56,12 @@ export async function writeContract(organisationId: string, projectId: string, c
     const result = await saveContract(identity.runtime.applicationPool, {
       organisationId, projectId, contractId, actorId: identity.actor.id,
     }, input)
-    if (result.status !== "saved") return result
-    return { ...result, savedAt: result.savedAt.toISOString() }
+    if (result.status === "saved") return { ...result, savedAt: result.savedAt.toISOString() }
+    if (result.status === "conflict") return {
+      ...result,
+      current: result.current && { ...result.current, savedAt: result.current.savedAt.toISOString() },
+    }
+    return result
   } catch {
     return { status: "retry" } as const
   }

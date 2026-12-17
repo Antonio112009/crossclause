@@ -181,6 +181,22 @@ export function draftFromEditor(document: ProseMirrorNode): OrderedDraft {
   return { order, clauses: bodies }
 }
 
+export function replaceDraftInEditor(editor: Editor, draft: OrderedDraft) {
+  editor.commands.command(({ state, tr }) => {
+    const content = state.schema.nodeFromJSON(editorDocument(draft))
+    if (content.eq(state.doc)) return true
+
+    const current = clauseAt(state.selection.$head)
+    const target = current && draft.order.includes(current) ? current : draft.order[0]
+    closeHistory(tr).setMeta(structureChange, true).setMeta("addToHistory", false).setMeta("preventUpdate", true)
+    tr.replaceWith(0, state.doc.content.size, content.content)
+    const position = clauseStart(tr.doc, target)
+    if (position === undefined) throw Error("The replacement clause is missing")
+    tr.setSelection(TextSelection.create(tr.doc, position))
+    return true
+  })
+}
+
 export function moveClause(draft: OrderedDraft, id: ClauseId, direction: -1 | 1): OrderedDraft | undefined {
   const order = [...draft.order]
   const current = order.indexOf(id)

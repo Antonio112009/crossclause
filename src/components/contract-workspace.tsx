@@ -11,12 +11,13 @@ import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
 import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
+import { DraftConflict } from "@/components/draft-conflict"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { useDraftSave } from "@/components/use-draft-save"
 import type { StoredDraft } from "@/lib/draft-save"
 import {
   addClauseInEditor, clauseAt, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
-  initialOrder, moveClauseInEditor, readDraft, references, removeClauseInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
+  initialOrder, moveClauseInEditor, readDraft, references, removeClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
   type ClauseId, type OrderedDraft, type Target,
 } from "@/lib/contract"
 
@@ -132,6 +133,15 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     editor.setEditable(!next, false)
     setReading(next)
     if (!next) editor.view.focus()
+  }
+
+  function applyConflictResolution(next: OrderedDraft) {
+    if (!editor) return
+    replaceDraftInEditor(editor, next)
+    latest.current = next
+    setDraft(next)
+    remote.resolve(next)
+    if (editable) editor.view.focus()
   }
 
   const unsaved = stored ? remote.status !== "saved" : saveState === "failed"
@@ -485,9 +495,16 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               {!stored && <p className="parties">{agreement.supplier} <span>and</span> {agreement.client}</p>}
             </header>
             {saveState === "recover" && <p className="recovery">The browser draft could not be opened. Editing this sample will replace the previous local draft.</p>}
-            {stored && remote.status === "conflict" && <p className="recovery" role="alert">
-              A newer revision exists. Your edits are still open. <a href="?" target="_blank" rel="noopener">Open the saved revision in a new tab</a>.
-            </p>}
+            {stored && remote.status === "conflict" && <div className="recovery">
+              <p role="alert">A newer revision exists. Your edits are still open.</p>
+              <div className="draft-conflict-actions">
+                {remote.conflict && <DraftConflict key={remote.conflict.revision} base={remote.confirmed.draft}
+                  mine={draft} saved={remote.conflict.draft} revision={remote.conflict.revision} apply={applyConflictResolution} />}
+                <a href={remote.conflict ? `?revision=${remote.conflict.revision}` : "?"} target="_blank" rel="noopener">
+                  Open the saved revision in a new tab
+                </a>
+              </div>
+            </div>}
             {stored && remote.status === "unavailable" && <p className="recovery" role="alert">
               Editing access has changed. Copy your unsaved text before leaving.
             </p>}
