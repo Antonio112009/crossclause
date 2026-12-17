@@ -175,7 +175,7 @@ Track every accepted content, formatting and structural change within [attribute
 
 From version history, an editor can preview undoing a saved revision against the current saved draft. Show the proposed changes when the inverse preserves later edits. If changes overlap, show the earlier, changed and current wording alongside the conflict. Report structural conflicts and any references that would lose their targets before an editor can apply an inverse. Opening a preview leaves all revisions intact.
 
-In a conflict-free undo preview, compare the structural checks for the current and proposed drafts. Show new, cleared and changed findings, including omitted starter sections and changed sets of unresolved references. Identify the clauses or starter headings involved. Keep recorded decisions with their saved revision.
+In a conflict-free undo preview, compare the structural checks for the current and proposed drafts. Show new, cleared and changed findings, including omitted starter sections and changed sets of unresolved references. Identify the clauses or starter headings involved. Keep recorded decisions with their saved revision. If a later revision changed a shared variable again, show its earlier, changed and current values in the conflict preview.
 
 An editor can apply a conflict-free preview as a new revision. Bind the action to the saved head used in that preview. Check project access, recompute the inverse on the server and require a new preview if the head has advanced. Attribute the revision to its editor and link to the revision it reverses. A repeated submission of the same confirmed preview returns the original result.
 

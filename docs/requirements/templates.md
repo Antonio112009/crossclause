@@ -34,6 +34,8 @@ Use typed company, client, transaction and clause fields. Show value sources and
 
 Editors can insert a named, manually entered text variable at the caret and choose it again elsewhere in the same draft. Require a value and keep the field identity with each use. Save its value with the revision and render the value as ordinary text in print and Word. Keep reusable field names in the editor.
 
+For an existing text variable, show its current value and the clauses containing it. Apply a confirmed new value to all occurrences in one undoable edit. Preserve separately typed wording and old revisions. If a colleague adds an occurrence while the value changes, reconcile it to the updated value. If two people change the same value differently, require a single explicit choice for all uses.
+
 **Acceptance.** A price change updates linked occurrences, preserves manually entered figures and leaves snapshots untouched. Flag missing values.
 
 <a id="tpl-005"></a>

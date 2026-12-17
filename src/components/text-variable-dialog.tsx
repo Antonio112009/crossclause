@@ -7,18 +7,34 @@ import { closeHistory } from "@tiptap/pm/history"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import { Braces, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { clauseAt, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 import { readTextVariable, textVariables, variableNameLimit, variableValueLimit, type TextVariable } from "@/lib/text-variables"
 
 type Cursor = { doc: ProseMirrorNode; position: number; variables: Map<string, TextVariable> }
 
-export function TextVariableDialog({ editor, triggerRef }: { editor: Editor; triggerRef?: Ref<HTMLButtonElement> }) {
+function variableUses(doc: ProseMirrorNode, field: string) {
+  const uses = new Map<ClauseId, number>()
+  doc.descendants((node, at) => {
+    if (node.type.name !== "textVariable" || node.attrs.id !== field) return
+    const clause = clauseAt(doc.resolve(at))
+    if (clause) uses.set(clause, (uses.get(clause) ?? 0) + 1)
+  })
+  return uses
+}
+
+export function TextVariableDialog({ editor, draft, triggerRef }: {
+  editor: Editor; draft: OrderedDraft; triggerRef?: Ref<HTMLButtonElement>
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [cursor, setCursor] = useState<Cursor | null>(null)
   const [shown, setShown] = useState(false)
   const [existingId, setExistingId] = useState("")
+  const [newValue, setNewValue] = useState("")
   const [message, setMessage] = useState("")
   const id = useId()
   const existing = cursor?.variables.get(existingId)
+  const uses = cursor && existing ? Array.from(variableUses(cursor.doc, existing.id)) : []
+  const changed = Boolean(existing && newValue.trim() !== existing.value)
 
   useEffect(() => {
     if (shown && dialog.current && !dialog.current.open) dialog.current.showModal()
@@ -29,6 +45,7 @@ export function TextVariableDialog({ editor, triggerRef }: { editor: Editor; tri
     const { doc, selection } = editor.state
     const canInsert = selection.empty && selection.$from.parent.inlineContent
     setExistingId("")
+    setNewValue("")
     setCursor(canInsert ? { doc, position: selection.from, variables: textVariables(doc) } : null)
     setMessage(canInsert ? "" : "Place the cursor in a paragraph to insert a text variable.")
     setShown(true)
@@ -36,10 +53,7 @@ export function TextVariableDialog({ editor, triggerRef }: { editor: Editor; tri
 
   function insert(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!editor.isEditable || !cursor || !cursor.doc.eq(editor.state.doc)) {
-      setMessage("Reopen the variable form to use the current document.")
-      return
-    }
+    if (changed || !cursor || !currentDocument(cursor)) return
     const form = new FormData(event.currentTarget)
     const field = existing ?? readTextVariable({ id: crypto.randomUUID(), name: form.get("name"), value: form.get("value") })
     if (!field) {
@@ -58,9 +72,35 @@ export function TextVariableDialog({ editor, triggerRef }: { editor: Editor; tri
       setMessage("Could not insert a text variable at this selection.")
       return
     }
+    finish()
+  }
+
+  function currentDocument(selection: Cursor) {
+    if (editor.isEditable && selection.doc.eq(editor.state.doc)) return true
+    setMessage("Reopen the variable form to use the current document.")
+    return false
+  }
+
+  function finish() {
     editor.view.dispatch(closeHistory(editor.state.tr))
     dialog.current?.close()
     if (!editor.isDestroyed) editor.view.focus()
+  }
+
+  function update() {
+    if (!cursor || !existing || !currentDocument(cursor)) return
+    const field = readTextVariable({ ...existing, value: newValue })
+    if (!field) {
+      setMessage("Enter a text value on one line.")
+      return
+    }
+    if (existing.value === field.value) return
+    const transaction = closeHistory(editor.state.tr)
+    editor.state.doc.descendants((node, position) => {
+      if (node.type.name === "textVariable" && node.attrs.id === field.id) transaction.setNodeAttribute(position, "value", field.value)
+    })
+    editor.view.dispatch(transaction)
+    finish()
   }
 
   return <>
@@ -80,12 +120,31 @@ export function TextVariableDialog({ editor, triggerRef }: { editor: Editor; tri
         {cursor && <>
           {cursor.variables.size > 0 && <div className="identity-input">
             <label htmlFor={id + "-existing"}>Variable</label>
-            <select id={id + "-existing"} value={existingId} onChange={event => setExistingId(event.target.value)} autoFocus>
+            <select id={id + "-existing"} value={existingId} onChange={event => {
+              const selected = event.target.value
+              setExistingId(selected)
+              setNewValue(cursor.variables.get(selected)?.value ?? "")
+              setMessage("")
+            }} autoFocus>
               <option value="">New text variable</option>
               {[...cursor.variables.values()].map(field => <option key={field.id} value={field.id}>{field.name}</option>)}
             </select>
           </div>}
-          {existing ? <p>Current value · {existing.value}</p> : <>
+          {existing ? <>
+            <p>Current value · {existing.value}</p>
+            <div className="identity-input">
+              <label htmlFor={id + "-new-value"}>New text value</label>
+              <input id={id + "-new-value"} value={newValue} maxLength={variableValueLimit}
+                onChange={event => setNewValue(event.target.value)} />
+            </div>
+            <ul className="discussion-history" aria-label="Current uses">
+              {uses.map(([clause, count]) => <li key={clause}>
+                {draft.order.indexOf(clause) + 1}. {targetTitle(clause, draft.clauses)}
+                {count > 1 && ` · ${count} uses`}
+              </li>)}
+            </ul>
+            {changed && <Button type="button" onClick={update}>Update all uses</Button>}
+          </> : <>
             <div className="identity-input">
               <label htmlFor={id + "-name"}>Variable name</label>
               <input id={id + "-name"} name="name" maxLength={variableNameLimit} required autoFocus={!cursor.variables.size} />
@@ -95,7 +154,7 @@ export function TextVariableDialog({ editor, triggerRef }: { editor: Editor; tri
               <input id={id + "-value"} name="value" maxLength={variableValueLimit} required />
             </div>
           </>}
-          <Button type="submit">Insert variable</Button>
+          <Button type="submit" disabled={changed}>Insert variable</Button>
         </>}
         {message && <p className="identity-error" role="alert">{message}</p>}
       </form>
