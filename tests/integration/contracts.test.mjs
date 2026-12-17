@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto"
 import test from "node:test"
 import { Pool } from "pg"
 import { createContract, listContractRevisions, listContracts, readContract, saveContract } from "../../src/server/contracts.ts"
-import { createClauseNote, listContractNotes } from "../../src/server/contract-notes.ts"
+import { createClauseNote, listContractNotes, recordClauseActivity } from "../../src/server/contract-notes.ts"
 import { listContractSnapshots, nameContractSnapshot, restoreContractSnapshot } from "../../src/server/contract-snapshots.ts"
 import { addClause, moveClause, removeClause } from "../../src/lib/contract.ts"
 
@@ -131,11 +131,42 @@ test("DOC-001 DOC-003 project drafts open at their saved revision and reject con
     const later = await saveContract(pool, owner, { requestId: randomUUID(), base: extended.revision, draft: moved })
     assert.equal(later.status, "saved")
     assert.equal((await readContract(pool, owner)).draft.order[1], first)
-    assert.deepEqual(await listContractNotes(pool, owner), [note])
+    assert.deepEqual(await listContractNotes(pool, owner), [{ ...note, activity: [] }])
     const next = await saveContract(pool, owner, { requestId: randomUUID(), base: later.revision, draft: removeClause(moved, first) })
     assert.equal(next.status, "saved")
     assert(!(await readContract(pool, owner)).draft.order.includes(first))
-    assert.deepEqual(await listContractNotes(pool, owner), [note])
+    assert.deepEqual(await listContractNotes(pool, owner), [{ ...note, activity: [] }])
     assert((await readContract(pool, owner, note.revision)).draft.order.includes(first))
+  })
+
+  await t.test("COL-004 clause discussions keep ordered, attributable actions with safe retries", async () => {
+    const [note] = await listContractNotes(pool, owner)
+    const reply = { id: randomUUID(), noteId: note.id, kind: "reply", body: "Please confirm the payment term." }
+    assert.equal(await recordClauseActivity(pool, reader, reply), null)
+    assert.equal(await recordClauseActivity(pool, otherOrganisation, reply), null)
+    assert.equal(await recordClauseActivity(pool, owner, { ...reply, noteId: randomUUID() }), null)
+    assert.equal(await recordClauseActivity(pool, owner, { ...reply, body: "  " }), null)
+    assert.deepEqual(await Promise.all([
+      recordClauseActivity(pool, owner, reply),
+      recordClauseActivity(pool, owner, reply),
+    ]), ["recorded", "recorded"])
+    assert.equal(await recordClauseActivity(pool, owner, { ...reply, body: "A different reply." }), null)
+
+    const first = { id: randomUUID(), noteId: note.id, kind: "resolve" }
+    const second = { ...first, id: randomUUID() }
+    const outcomes = await Promise.all([recordClauseActivity(pool, owner, first), recordClauseActivity(pool, owner, second)])
+    assert.deepEqual(outcomes.toSorted(), ["recorded", "unchanged"])
+    const unchanged = [first, second][outcomes.indexOf("unchanged")]
+    const reopened = { id: randomUUID(), noteId: note.id, kind: "reopen" }
+    assert.equal(await recordClauseActivity(pool, owner, reopened), "recorded")
+    assert.equal(await recordClauseActivity(pool, owner, unchanged), "unchanged")
+
+    const [later] = await listContractNotes(pool, owner)
+    assert.equal(later.revision, note.revision)
+    assert.equal(later.clause, note.clause)
+    assert.deepEqual(later.activity.map(event => event.kind), ["reply", "resolve", "reopen"])
+    assert.equal(later.activity[0].body, reply.body)
+    assert(later.activity.every(event => event.author === note.author && Number.isFinite(Date.parse(event.createdAt))))
+    assert.deepEqual(await listContractNotes(pool, reader), [])
   })
 })

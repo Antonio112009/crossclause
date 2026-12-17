@@ -49,6 +49,8 @@ Named snapshots reference an immutable revision of the same contract. Readers wi
 
 Internal clause notes keep their original revision, stable clause identifier, author and note reason. The database checks the selected clause against that revision and applies the project role on every access. The current head determines whether the note appears under current or removed clauses.
 
+Discussion actions append to the note with its full organisation, project and contract scope. A transaction lock orders actions per note. The request ID binds each result to the original payload and actor. A repeated state transition keeps its original outcome, and only replies and actual transitions appear in the discussion history.
+
 Run `bash scripts/test-postgres.sh` to apply the migration concurrently and replay it in a disposable, network-isolated PostgreSQL instance. The pinned image uses the current supported PostgreSQL release on Debian Trixie. The two-company fixture tests positive reads, scoped membership, missing context, transaction reset, revoked membership and role separation. After installing the application dependencies, pass `--with-adapter` to exercise the Node.js pool against the same fixture. After `pnpm build`, pass `--with-http` to add a test of the production HTTP routes in the isolated container network. The test uses synthetic accounts and no production volumes.
 
 ## Authentication and first owner

@@ -9,33 +9,54 @@ import { SignOutButton } from "@/components/identity-forms"
 import { noteReasons } from "@/lib/clause-notes"
 import { contractLink } from "@/lib/contract-links"
 import { isClauseId, targetTitle, type OrderedDraft } from "@/lib/contract"
-import { listContractNotes, type ClauseNote } from "@/server/contract-notes"
+import { listContractNotes, type ClauseDiscussion } from "@/server/contract-notes"
 import { readContract } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
-import { addClauseNote } from "../../../actions"
+import { addClauseNote, writeClauseDiscussion } from "../../../actions"
+import { DiscussionForm } from "./discussion-form"
 import { NoteForm } from "./note-form"
 
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 
-function Notes({ notes, draft, href, removed = false }: {
-  notes: ClauseNote[]
+function DiscussionTime({ date }: { date: Date }) {
+  return <time dateTime={date.toISOString()}>{utcDate.format(date)} UTC</time>
+}
+
+function Notes({ notes, draft, href, scope, removed = false }: {
+  notes: ClauseDiscussion[]
   draft: OrderedDraft
   href: string
+  scope: { organisationId: string; projectId: string; contractId: string }
   removed?: boolean
 }) {
   return <ul className="clause-note-list">
-    {notes.map(note => <li key={note.id} id={`note-${note.id}`} className="clause-note">
-      <div className="clause-note-heading">
-        <h3>{removed ? "Removed clause" : targetTitle(note.clause, draft.clauses)}</h3>
-        <span>{noteReasons[note.reason]}</span>
-      </div>
-      <p className="clause-note-body">{note.body}</p>
-      <footer>
-        <span>{note.author} · <time dateTime={note.createdAt.toISOString()}>{utcDate.format(note.createdAt)} UTC</time></span>
-        {!removed && <Link href={contractLink(href, { clause: note.clause })}>Current clause</Link>}
-        <Link href={contractLink(href, { revision: note.revision, clause: note.clause })}>Original revision {note.revision}</Link>
-      </footer>
-    </li>)}
+    {notes.map(note => {
+      const lastState = note.activity.findLast(activity => activity.kind !== "reply")
+      const resolved = lastState?.kind === "resolve"
+      const action = writeClauseDiscussion.bind(null, scope.organisationId, scope.projectId, scope.contractId, note.id)
+      const replyId = randomUUID()
+      return <li key={note.id} id={`note-${note.id}`} className="clause-note">
+        <div className="clause-note-heading">
+          <h3>{removed ? "Removed clause" : targetTitle(note.clause, draft.clauses)}</h3>
+          <span>{noteReasons[note.reason]} · {resolved ? "Resolved" : "Open"}</span>
+        </div>
+        <p className="clause-note-body">{note.body}</p>
+        <footer>
+          <span>{note.author} · <DiscussionTime date={note.createdAt} /></span>
+          {!removed && <Link href={contractLink(href, { clause: note.clause })}>Current clause</Link>}
+          <Link href={contractLink(href, { revision: note.revision, clause: note.clause })}>Original revision {note.revision}</Link>
+        </footer>
+        {note.activity.length > 0 && <ol className="discussion-history" aria-label="Discussion history">
+          {note.activity.map(event => <li key={event.id}>
+            <p className="discussion-author">{event.author} · <DiscussionTime date={new Date(event.createdAt)} /></p>
+            <p className="clause-note-body">{event.kind === "reply" ? event.body :
+              event.kind === "resolve" ? "Resolved the discussion." : "Reopened the discussion."}</p>
+          </li>)}
+        </ol>}
+        <DiscussionForm key={replyId} noteId={note.id} resolved={resolved} reply={action.bind(null, replyId, "reply")}
+          changeState={action.bind(null, randomUUID(), resolved ? "reopen" : "resolve")} />
+      </li>
+    })}
   </ul>
 }
 
@@ -75,11 +96,11 @@ export default async function ContractNotesPage({ params, searchParams }: {
     />
     <section className="workspace-projects" aria-labelledby="clause-notes-title">
       <h2 id="clause-notes-title">Current clauses</h2>
-      {attached.length ? <Notes notes={attached} draft={draft} href={href} /> : <p className="projects-empty">No notes on current clauses.</p>}
+      {attached.length ? <Notes notes={attached} draft={draft} href={href} scope={scope} /> : <p className="projects-empty">No notes on current clauses.</p>}
     </section>
     {removed.length > 0 && <section className="workspace-projects" aria-labelledby="removed-notes-title">
       <h2 id="removed-notes-title">Removed clauses</h2>
-      <Notes notes={removed} draft={draft} href={href} removed />
+      <Notes notes={removed} draft={draft} href={href} scope={scope} removed />
     </section>}
   </IdentityShell>
 }

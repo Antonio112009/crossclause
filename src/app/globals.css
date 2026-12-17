@@ -386,6 +386,16 @@ button:not([disabled]) { cursor: pointer; }
 .clause-note-body { margin-block: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .clause-note footer { font-size: 12px; color: var(--soft); }
 .clause-note footer a { color: var(--primary); text-decoration: underline; }
+.discussion-history { display: grid; gap: 8px; margin-block: 14px; padding-inline-start: 12px; border-inline-start: 2px solid var(--border); }
+.discussion-history li + li { padding-top: 8px; border-top: 1px solid var(--border); }
+.discussion-history .clause-note-body { margin-block: 3px 0; }
+.discussion-author { color: var(--soft); font-size: 12px; overflow-wrap: anywhere; }
+.discussion-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 14px; margin-top: 12px; }
+.discussion-actions details[open] { flex: 1 1 280px; }
+.discussion-actions summary { cursor: pointer; color: var(--primary); padding-block: 6px; font-size: 13px; }
+.discussion-reply { display: grid; justify-items: start; gap: 8px; margin-top: 6px; }
+.discussion-reply .identity-input { width: 100%; }
+.discussion-reply textarea { resize: vertical; font-weight: 400; }
 .project-form { display: grid; max-width: 520px; gap: 6px; margin: 0 0 4px; }
 .project-form label { font-size: 13px; font-weight: 650; }
 .project-form-row { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 8px; }
