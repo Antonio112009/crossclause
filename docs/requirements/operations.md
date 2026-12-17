@@ -55,7 +55,11 @@ In the self-hosted database walkthrough, restore draft hashes, a completed check
 
 Owners set retention by data type and explicitly confirm deletion after reviewing dependencies. Legal holds block purging. Clear indices, caches, derived data and files on deletion. Account for backup expiry.
 
+In project settings, owners can review counts of contracts, saved revisions, named snapshots, internal notes and stored integrity runs for the selected project. Keep the same inventory available while the project is archived. Show a load failure separately from an empty project. Counts describe the primary database records in these categories. Files, indices and backups require their own verification before a purge.
+
 **Acceptance.** Archiving is reversible. Purged content disappears from search. Replay deletion records before reopening a restored installation. Show when the last affected backup expires.
+
+**Evidence.** [Project inventory before archive and after restoration](../../tests/requirements/OPS-005/project-inventory.test.mjs).
 
 <a id="ops-006"></a>
 ### OPS-006 · M0 · draft · Support comfortable reading

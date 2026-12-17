@@ -47,6 +47,26 @@ export function readProjectSettings(pool: Pool, scope: ProjectScope) {
   return withOrganisationRead(pool, scope, client => ownerSettings(client, scope))
 }
 
+type ProjectInventory = { contracts: string; revisions: string; snapshots: string; notes: string; checks: string }
+
+export function readProjectInventory(pool: Pool, scope: ProjectScope) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<ProjectInventory>(`
+      SELECT
+        (SELECT count(*)::text FROM crossclause.contract WHERE organisation_id = $1 AND project_id = $2) AS contracts,
+        (SELECT count(*)::text FROM crossclause.contract_revision WHERE organisation_id = $1 AND project_id = $2) AS revisions,
+        (SELECT count(*)::text FROM crossclause.contract_snapshot WHERE organisation_id = $1 AND project_id = $2) AS snapshots,
+        (SELECT count(*)::text FROM crossclause.clause_note WHERE organisation_id = $1 AND project_id = $2) AS notes,
+        (SELECT count(*)::text FROM crossclause.integrity_run WHERE organisation_id = $1 AND project_id = $2) AS checks
+      FROM crossclause.project AS project
+      JOIN crossclause.membership AS owner USING (organisation_id)
+      WHERE project.organisation_id = $1 AND project.project_id = $2
+        AND owner.account_id = $3 AND owner.permission_role = 'owner' AND owner.revoked_at IS NULL
+    `, [scope.organisationId, scope.projectId, scope.actorId])
+    return rows[0] ?? null
+  })
+}
+
 export async function renameProject(pool: Pool, scope: ProjectScope, version: number, value: string) {
   const name = projectName(value)
   if (!name || !validUuid(scope.projectId) || !Number.isInteger(version) || version < 1 || version >= 2_147_483_647) {
