@@ -282,7 +282,9 @@ export async function writeClauseDiscussion(organisationId: string, projectId: s
   if (kind === "reply") {
     const body = noteText(form.get("body"))
     if (!body) return "Enter a reply."
-    input = { noteId, id, kind, body }
+    const mention = form.get("mention")
+    if (mention !== null && mention !== "" && (typeof mention !== "string" || !validUuid(mention))) return "Choose a colleague with access to this discussion."
+    input = { noteId, id, kind, body, mentionId: typeof mention === "string" && mention ? mention : undefined }
   } else {
     if (kind !== "resolve" && kind !== "reopen") return "This discussion action is unavailable."
     input = { noteId, id, kind }

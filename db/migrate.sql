@@ -380,4 +380,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (40);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 41
+) AS apply_discussion_mentions \gset
+
+\if :apply_discussion_mentions
+  \ir migrations/0041_discussion_mentions.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (41);
+\endif
+
 COMMIT;

@@ -11,7 +11,7 @@ import { changeOrganisationIsolation } from "@/server/organisation-isolation"
 import { createOrganisationClient, linkProjectClient } from "@/server/clients"
 import { organisationName, organisationNameLimit, validUuid } from "@/server/organisations"
 import { createProject, projectName, projectNameLimit } from "@/server/projects"
-import { markReplyNotificationsRead, setReplyNotificationRead, type ReplyNotificationKey } from "@/server/reply-notifications"
+import { markReplyNotificationsRead, setReplyNotificationRead, validDiscussionNotificationType, type DiscussionNotificationType, type ReplyNotificationKey } from "@/server/reply-notifications"
 
 async function writeIdentity() {
   const identity = await workspaceIdentity()
@@ -31,14 +31,16 @@ export async function saveReplyNotification(organisationId: string, key: ReplyNo
   return null
 }
 
-export async function markAllRepliesRead(organisationId: string, projectId: string | undefined, _previous: string | null) {
-  if (!validUuid(organisationId) || (projectId !== undefined && !validUuid(projectId))) return "This notification scope is unavailable."
+export async function markAllRepliesRead(organisationId: string, projectId: string | undefined,
+  type: DiscussionNotificationType | undefined, _previous: string | null) {
+  if (!validUuid(organisationId) || (projectId !== undefined && !validUuid(projectId)) ||
+    (type !== undefined && !validDiscussionNotificationType(type))) return "This notification scope is unavailable."
   const identity = await writeIdentity()
   if (!identity) return "Could not verify this request."
   const changed = await markReplyNotificationsRead(identity.runtime.applicationPool, {
     organisationId, actorId: identity.actor.id,
-  }, projectId).catch(() => undefined)
-  if (changed === undefined) return "Could not update the reply notifications. Try again."
+  }, projectId, type).catch(() => undefined)
+  if (changed === undefined) return "Could not update the notifications. Try again."
   revalidatePath(`/workspace/${organisationId}/notifications`)
   return null
 }

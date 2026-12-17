@@ -10,7 +10,7 @@ import { noteReasons } from "@/lib/clause-notes"
 import { contractLink } from "@/lib/contract-links"
 import { isClauseId, targetTitle, type OrderedDraft } from "@/lib/contract"
 import { listClauseReactions, type ClauseReaction } from "@/server/clause-reactions"
-import { listContractNotes, type ClauseDiscussion } from "@/server/contract-notes"
+import { listContractNotes, listDiscussionColleagues, type ClauseDiscussion, type DiscussionColleague } from "@/server/contract-notes"
 import { readContract } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
@@ -25,13 +25,14 @@ function DiscussionTime({ date }: { date: Date }) {
   return <time dateTime={date.toISOString()}>{utcDate.format(date)} UTC</time>
 }
 
-function Notes({ notes, reactions, draft, href, scope, writable, removed = false }: {
+function Notes({ notes, reactions, draft, href, scope, writable, colleagues, removed = false }: {
   notes: ClauseDiscussion[]
   reactions: Map<string, ClauseReaction[]>
   draft: OrderedDraft
   href: string
   scope: { organisationId: string; projectId: string; contractId: string }
   writable: boolean
+  colleagues: DiscussionColleague[]
   removed?: boolean
 }) {
   return <ul className="clause-note-list">
@@ -54,13 +55,14 @@ function Notes({ notes, reactions, draft, href, scope, writable, removed = false
         {note.activity.length > 0 && <ol className="discussion-history" aria-label="Discussion history">
           {note.activity.map(event => <li key={event.id}>
             <p className="discussion-author">{event.author} · <DiscussionTime date={new Date(event.createdAt)} /></p>
+            {event.mention && <p className="discussion-author">Mentioned @{event.mention}</p>}
             <p className="clause-note-body">{event.kind === "reply" ? event.body :
               event.kind === "resolve" ? "Resolved the discussion." : "Reopened the discussion."}</p>
           </li>)}
         </ol>}
         <NoteReactions reactions={reactions.get(note.id) ?? []}
           action={writable ? writeNoteReaction.bind(null, scope.organisationId, scope.projectId, scope.contractId, note.id) : undefined} />
-        {writable && <DiscussionForm key={replyId} noteId={note.id} resolved={resolved} reply={action.bind(null, replyId, "reply")}
+        {writable && <DiscussionForm key={replyId} noteId={note.id} resolved={resolved} colleagues={colleagues} reply={action.bind(null, replyId, "reply")}
           changeState={action.bind(null, randomUUID(), resolved ? "reopen" : "resolve")} />}
       </li>
     })}
@@ -78,10 +80,10 @@ export default async function ContractNotesPage({ params, searchParams }: {
   const pool = identity.runtime.applicationPool
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
   const context = await Promise.all([readContract(pool, scope), readOrganisation(pool, scope),
-    listContractNotes(pool, scope), readProject(pool, scope, projectId), listClauseReactions(pool, scope)])
+    listContractNotes(pool, scope), readProject(pool, scope, projectId), listClauseReactions(pool, scope), listDiscussionColleagues(pool, scope)])
     .catch(() => undefined)
   if (!context) return <IdentityUnavailable />
-  const [contract, organisation, notes, project, reactions] = context
+  const [contract, organisation, notes, project, reactions, colleagues] = context
   const byNote = Map.groupBy(reactions, reaction => reaction.noteId)
   if (!contract || !organisation || !project || organisation.role === "reader") notFound()
   const writable = !project.archivedAt
@@ -106,11 +108,11 @@ export default async function ContractNotesPage({ params, searchParams }: {
     />}
     <section className="workspace-projects" aria-labelledby="clause-notes-title">
       <h2 id="clause-notes-title">Current clauses</h2>
-      {attached.length ? <Notes notes={attached} reactions={byNote} draft={draft} href={href} scope={scope} writable={writable} /> : <p className="projects-empty">No notes on current clauses.</p>}
+      {attached.length ? <Notes notes={attached} reactions={byNote} draft={draft} href={href} scope={scope} writable={writable} colleagues={colleagues} /> : <p className="projects-empty">No notes on current clauses.</p>}
     </section>
     {removed.length > 0 && <section className="workspace-projects" aria-labelledby="removed-notes-title">
       <h2 id="removed-notes-title">Removed clauses</h2>
-      <Notes notes={removed} reactions={byNote} draft={draft} href={href} scope={scope} writable={writable} removed />
+      <Notes notes={removed} reactions={byNote} draft={draft} href={href} scope={scope} writable={writable} colleagues={colleagues} removed />
     </section>}
   </IdentityShell>
 }
