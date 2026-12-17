@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+export const letterheadNameLimit = 120
+export const letterheadHeadingLimit = 120
+
+export const letterheadPaper = {
+  a4: { label: "A4", width: 210, height: 297 },
+  letter: { label: "US Letter", width: 215.9, height: 279.4 },
+} as const
+
+export const letterheadTypefaces = {
+  serif: { label: "Serif", css: 'Georgia, "Liberation Serif", serif' },
+  sans: { label: "Sans-serif", css: 'Arial, "Liberation Sans", sans-serif' },
+} as const
+
+export type LetterheadStyle = {
+  paper: keyof typeof letterheadPaper
+  margin: number
+  typeface: keyof typeof letterheadTypefaces
+  colour: string
+  heading: string
+}
+
+export const plainLetterhead: Readonly<LetterheadStyle> = {
+  paper: "a4", margin: 22, typeface: "serif", colour: "#141414", heading: "",
+}
+
+export type LetterheadDetails = LetterheadStyle & { name: string }
+
+function singleLine(value: unknown, limit: number) {
+  if (typeof value !== "string" || /[\u0000-\u001f\u007f]/u.test(value)) return null
+  const trimmed = value.trim()
+  return trimmed.length <= limit ? trimmed : null
+}
+
+function darkInk(colour: string) {
+  if (colour.length !== 7 || !/^#[a-f0-9]{6}$/i.test(colour)) return false
+  const channels = [1, 3, 5].map(start => parseInt(colour.slice(start, start + 2), 16) / 255)
+  const [red, green, blue] = channels.map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+  return 1.05 / (0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05) >= 4.5
+}
+
+export function parseLetterhead(input: Record<keyof LetterheadDetails, unknown>): LetterheadDetails | null {
+  const name = singleLine(input.name, letterheadNameLimit)
+  const heading = singleLine(input.heading, letterheadHeadingLimit)
+  const { paper, typeface, colour } = input
+  const margin = typeof input.margin === "string" && /^\d{2}$/.test(input.margin) ? Number(input.margin) : input.margin
+  if (!name || heading === null || (paper !== "a4" && paper !== "letter") || (typeface !== "serif" && typeface !== "sans") ||
+    typeof margin !== "number" || !Number.isInteger(margin) || margin < 15 || margin > 35 ||
+    typeof colour !== "string" || !darkInk(colour)) return null
+  return { name, paper, margin, typeface, colour: colour.toLowerCase(), heading }
+}

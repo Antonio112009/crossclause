@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ClauseId, ClientBlock, ClientDraft, ClientInline } from "./contract.ts"
 
+import { letterheadPaper, letterheadTypefaces, plainLetterhead, type LetterheadStyle } from "./letterheads.ts"
+
 const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as const
 const marks = { bold: "strong", italic: "em", strike: "s", underline: "u", code: "code" } as const
 
@@ -37,14 +39,20 @@ function printBlock(block: ClientBlock, footnotes: string[]): string {
   return block.kind === "bulletList" ? `<ul>${items}</ul>` : `<ol start="${block.start}" type="${block.type}">${items}</ol>`
 }
 
-const printStyle = `
-  @page { size: A4; margin: 22mm; @bottom-right { content: counter(page) " / " counter(pages); font: 9pt system-ui; } }
+function printStyle(style: LetterheadStyle) {
+  const { width, height } = letterheadPaper[style.paper]
+  const margin = style.margin + "mm"
+  const font = letterheadTypefaces[style.typeface].css
+  return `
+  @page { size: ${width}mm ${height}mm; margin: ${margin}; @bottom-right { content: counter(page) " / " counter(pages); font: 9pt system-ui; } }
   * { box-sizing: border-box; }
   html { background: #e9eef4; color: #141414; }
-  body { margin: 0; font: 11.5pt/1.55 Georgia, "Liberation Serif", serif; overflow-wrap: anywhere; }
-  main { inline-size: min(100%, 210mm); min-block-size: 290mm; margin-inline: auto; padding: 22mm; background: white; }
+  body { margin: 0; font: 11.5pt/1.55 ${font}; overflow-wrap: anywhere; }
+  main { inline-size: min(100%, ${width}mm); min-block-size: ${height - 7}mm; margin-inline: auto; padding: ${margin}; background: white; }
   header { border-block-end: 1px solid #aeb8c5; padding-block-end: 14pt; margin-block-end: 15pt; break-inside: avoid; }
   header p { margin: 0; }
+  .letterhead-line { color: ${style.colour}; font-weight: bold; margin-block-end: 8pt; }
+  h1, h2 { color: ${style.colour}; }
   h1 { font-size: 30pt; line-height: 1.16; margin: 6pt 0; }
   h2 { font-size: 13pt; margin-block: 14pt 4pt; break-after: avoid; }
   p { margin-block: 0 7pt; orphans: 3; widows: 3; }
@@ -54,11 +62,12 @@ const printStyle = `
   .footnotes { margin-block-start: 20pt; border-block-start: 1px solid #aeb8c5; font-size: 10pt; }
   .footnotes ol { padding-inline-start: 18pt; }
   .footnotes li { white-space: pre-wrap; break-inside: avoid; }
-  @media screen and (max-width: 700px) { main { padding: clamp(18px, 5vw, 22mm); min-block-size: auto; } }
+  @media screen and (max-width: 700px) { main { padding: clamp(18px, 5vw, ${margin}); min-block-size: auto; } }
   @media print { html { background: white; } main { inline-size: auto; min-block-size: auto; margin: 0; padding: 0; } }
 `
+}
 
-export function renderPrintDocument(draft: ClientDraft) {
+export function renderPrintDocument(draft: ClientDraft, style: Readonly<LetterheadStyle> = plainLetterhead) {
   const footnotes: string[] = []
   const clauses = draft.clauses.map(clause => {
     const body = clause.blocks.map(block => printBlock(block, footnotes)).join("")
@@ -70,9 +79,9 @@ export function renderPrintDocument(draft: ClientDraft) {
   return `<!doctype html>
 <html lang="en-GB">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
-<style>${printStyle}</style></head>
+<style>${printStyle(style)}</style></head>
 <body><main data-print-document>
-<header><p>Draft</p><h1>${title}</h1>${parties ? `<p>${parties}</p>` : ""}</header>
+<header>${style.heading ? `<p class="letterhead-line">${escapeHtml(style.heading)}</p>` : ""}<p>Draft</p><h1>${title}</h1>${parties ? `<p>${parties}</p>` : ""}</header>
 ${clauses}
 ${notes ? `<section class="footnotes" aria-labelledby="footnotes-title"><h2 id="footnotes-title">Footnotes</h2><ol>${notes}</ol></section>` : ""}
 </main></body></html>`
