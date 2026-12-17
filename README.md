@@ -89,7 +89,7 @@ node scripts/verify-cycle.mjs
 
 The first command validates the catalogue, local links and milestone assignments. The second tests the verification tooling. The last creates a local report in `.verification/latest.md` and a JSON record for automation.
 
-A successful development cycle can still list untested features. To check whether the first milestone is ready, run `node scripts/verify-cycle.mjs --gate M0`. Expect this gate to fail while the application is being designed. [How verification works](docs/verification.md)
+A successful development cycle can still list untested features. To check whether the first milestone is ready, run `node scripts/verify-cycle.mjs --gate M0`. The gate reports which M0 criteria still need evidence. [How verification works](docs/verification.md)
 
 ## Explore the project
 
