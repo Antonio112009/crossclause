@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
+import { setContractPin } from "@/server/contract-pins"
 import { setContractFavourite } from "@/server/contract-favourites"
 import { createClauseNote, recordClauseActivity, type ClauseActivityInput } from "@/server/contract-notes"
 import { contractTitle, contractTitleLimit, createContract, saveContract } from "@/server/contracts"
@@ -75,6 +76,20 @@ export async function updateContractFavourite(organisationId: string, projectId:
   }, favourite).catch(() => undefined)
   if (result === "unavailable") return "This draft is unavailable."
   if (result !== "saved") return "Could not save your favourite. Try again."
+  revalidatePath(`/workspace/${organisationId}/projects/${projectId}`)
+  return null
+}
+
+export async function updateContractPin(organisationId: string, projectId: string, contractId: string,
+  pinned: boolean, _previous: string | null) {
+  if (![organisationId, projectId, contractId].every(validUuid) || typeof pinned !== "boolean") return "This draft is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const result = await setContractPin(identity.runtime.applicationPool, {
+    organisationId, projectId, contractId, actorId: identity.actor.id,
+  }, pinned).catch(() => undefined)
+  if (result === "unavailable") return "This draft cannot be pinned with your current access."
+  if (result !== "saved") return "Could not update the shared pin. Try again."
   revalidatePath(`/workspace/${organisationId}/projects/${projectId}`)
   return null
 }

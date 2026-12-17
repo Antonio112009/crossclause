@@ -110,4 +110,6 @@ On the project contract list, each person with current access can add or remove 
 
 Switch project contracts and folder contents between list and card layouts with the same links, order and controls. Remember the choice for the current browser account and project. Toggling the layout retains the active favourites filter and current folder.
 
+An owner or project editor can pin or unpin a contract from the project list. Show the shared pinned section to people who can read the project, in either layout. Apply the favourites filter to pinned entries as well. Show a pinned entry once, even when it is also a personal favourite. Keep a pin when the contract moves to a different folder in the same project.
+
 **Acceptance.** Switch from a filtered list to cards, reopen the project and check the remembered view. A colleague sees shared pins but cannot inspect another user’s favourites. Moving a document keeps both shortcuts valid. Revoking access removes its title and thumbnail from both.

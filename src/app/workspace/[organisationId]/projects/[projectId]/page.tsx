@@ -14,8 +14,9 @@ import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
 import { contractTitleLimit, listContracts } from "@/server/contracts"
 import { listFavouriteContractIds } from "@/server/contract-favourites"
-import { addContract, updateContractFavourite } from "./actions"
-import { FavouriteContractForm } from "./favourite-contract-form"
+import { listPinnedContractIds } from "@/server/contract-pins"
+import { addContract, updateContractFavourite, updateContractPin } from "./actions"
+import { ContractShortcutForm } from "./contract-shortcut-form"
 
 export default async function ProjectPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
@@ -33,12 +34,19 @@ export default async function ProjectPage({ params, searchParams }: {
   const [project, organisation] = parent
   if (!project || !organisation) notFound()
   const projectScope = { ...scope, projectId }
-  const results = await Promise.all([listContracts(pool, projectScope), listFavouriteContractIds(pool, projectScope)]).catch(() => null)
+  const results = await Promise.all([
+    listContracts(pool, projectScope), listFavouriteContractIds(pool, projectScope), listPinnedContractIds(pool, projectScope),
+  ]).catch(() => null)
   if (!results) return <IdentityUnavailable />
-  const [contracts, favouriteIds] = results
+  const [contracts, favouriteIds, pinnedIds] = results
   const favourites = new Set(favouriteIds)
+  const pinned = new Set(pinnedIds)
   const favouritesOnly = (await searchParams).view === "favourites"
   const visible = favouritesOnly ? contracts.filter(contract => favourites.has(contract.id)) : contracts
+  const groups = [
+    { title: "Shared pins", items: visible.filter(contract => pinned.has(contract.id)) },
+    { title: "", items: visible.filter(contract => !pinned.has(contract.id)) },
+  ]
   const projectHref = `/workspace/${organisationId}/projects/${projectId}`
   const canCreate = organisation.role === "owner" || organisation.role === "editor"
 
@@ -72,17 +80,25 @@ export default async function ProjectPage({ params, searchParams }: {
         <Link href={projectHref + "?view=favourites"} aria-current={favouritesOnly ? "page" : undefined}>Favourites</Link>
       </nav>
       <ContractListLayout key={projectId} storageKey={`crossclause:contract-layout:${identity.actor.id}:${projectId}`}>
-        {visible.length ? <ul className="organisation-list">
-          {visible.map(contract => <li key={contract.id} className="project-contract-entry">
-            <Link href={`${projectHref}/contracts/${contract.id}`} className="organisation-link">
-              <span className="file-icon" aria-hidden="true"><FileText size={20} /></span>
-              <span className="organisation-title"><strong>{contract.title}</strong></span>
-              <ArrowRight size={18} aria-hidden="true" />
-            </Link>
-            <FavouriteContractForm favourite={favourites.has(contract.id)} title={contract.title}
-              action={updateContractFavourite.bind(null, organisationId, projectId, contract.id, !favourites.has(contract.id))} />
-          </li>)}
-        </ul> : <p className="projects-empty">{favouritesOnly ? "No favourites in this project." : "No contracts yet."}</p>}
+        {visible.length ? groups.filter(group => group.items.length > 0).map(group => <section key={group.title} className="contract-layout-group"
+          aria-label={group.title || (favouritesOnly ? "Other favourites" : "Other contracts")}>
+          {group.title && <h3>{group.title}</h3>}
+          <ul className="organisation-list">
+            {group.items.map(contract => <li key={contract.id} className="project-contract-entry">
+              <Link href={`${projectHref}/contracts/${contract.id}`} className="organisation-link">
+                <span className="file-icon" aria-hidden="true"><FileText size={20} /></span>
+                <span className="organisation-title"><strong>{contract.title}</strong></span>
+                <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+              <div className="project-contract-shortcuts">
+                <ContractShortcutForm type="favourite" selected={favourites.has(contract.id)} title={contract.title}
+                  action={updateContractFavourite.bind(null, organisationId, projectId, contract.id, !favourites.has(contract.id))} />
+                {canCreate && <ContractShortcutForm type="pin" selected={pinned.has(contract.id)} title={contract.title}
+                  action={updateContractPin.bind(null, organisationId, projectId, contract.id, !pinned.has(contract.id))} />}
+              </div>
+            </li>)}
+          </ul>
+        </section>) : <p className="projects-empty">{favouritesOnly ? "No favourites in this project." : "No contracts yet."}</p>}
       </ContractListLayout>
     </section>
   </IdentityShell>
