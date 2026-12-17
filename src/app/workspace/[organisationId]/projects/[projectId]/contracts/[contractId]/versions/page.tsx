@@ -10,6 +10,7 @@ import { NameForm } from "@/components/name-form"
 import { buttonVariants } from "@/components/ui/button"
 import type { RevisionLetterhead } from "@/lib/letterheads"
 import { governingLawName, type GoverningLaw } from "@/lib/governing-law"
+import { draftingBriefFields } from "@/lib/drafting-brief"
 import { compareSnapshots, snapshotNameLimit } from "@/lib/snapshots"
 import { findStarterVersion } from "@/lib/starter-templates"
 import { listContractSnapshots } from "@/server/contract-snapshots"
@@ -109,6 +110,9 @@ export default async function VersionsPage({ params, searchParams }: {
     selected.reviewDates.assessment !== comparison.reviewDates.assessment)
   const layoutName = (letterhead: RevisionLetterhead | null) => letterhead
     ? letterhead.name + " · Version " + letterhead.version : "Plain"
+  const changedBriefFields = selected?.canEdit && comparison.canEdit
+    ? draftingBriefFields.filter(({ name }) => selected.draftingBrief[name] !== comparison.draftingBrief[name])
+    : []
   const changes = selected ? compareSnapshots(selected.draft, comparison.draft) : []
   const comparisonRevisions = Array.from(new Set([
     head.revision, comparison.revision, ...revisions.map(item => item.revision), ...snapshots.map(item => item.revision),
@@ -298,6 +302,19 @@ export default async function VersionsPage({ params, searchParams }: {
               <dd>{reviewDates.execution ? <time dateTime={reviewDates.execution}>{calendarDate.format(new Date(reviewDates.execution))}</time> : "To be decided"}</dd>
               <dt>Assessment date</dt>
               <dd>{reviewDates.assessment ? <time dateTime={reviewDates.assessment}>{calendarDate.format(new Date(reviewDates.assessment))}</time> : "To be decided"}</dd>
+            </dl>
+          </div>)}
+        </div>
+      </section>}
+      {changedBriefFields.length > 0 && <section aria-labelledby="comparison-drafting-brief">
+        <h3 id="comparison-drafting-brief">Drafting brief changed</h3>
+        <div className="snapshot-text">
+          {[selected, comparison].map(({ revision, draftingBrief }) => <div key={revision}>
+            <h4>Revision {revision}</h4>
+            <dl>
+              {changedBriefFields.map(({ name, label }) => <div key={name}>
+                <dt>{label}</dt><dd>{draftingBrief[name] ?? "Open"}</dd>
+              </div>)}
             </dl>
           </div>)}
         </div>
