@@ -308,4 +308,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (32);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 33
+) AS apply_snapshot_review_return \gset
+
+\if :apply_snapshot_review_return
+  \ir migrations/0033_snapshot_review_return.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (33);
+\endif
+
 COMMIT;
