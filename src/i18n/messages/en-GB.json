@@ -115,5 +115,20 @@
     "favouriteFailed": "Could not save your favourite. Try again.",
     "pinDenied": "This draft cannot be pinned with your current access.",
     "pinFailed": "Could not update the shared pin. Try again."
+  },
+  "insertion": {
+    "open": "Insert content",
+    "shortcut": "Insert content (/)",
+    "title": "Insert at cursor",
+    "close": "Close insertion commands",
+    "search": "Search insertion commands",
+    "empty": "No matching insertion commands.",
+    "reference": "Link to a clause",
+    "definition": "Create a definition and link to it",
+    "footnote": "Add a footnote",
+    "variable": "Insert a text variable",
+    "table": "Insert a table",
+    "page-break": "Insert a page break",
+    "signature": "Insert a printable signature block"
   }
 }
