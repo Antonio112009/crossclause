@@ -157,7 +157,9 @@ export function SetupSecondFactor({ destination = "/workspace" }: { destination?
   </section>
 }
 
-export function SignOutButton({ destination = "/sign-in" }: { destination?: string }) {
+export function SignOutButton({ destination = "/sign-in", label = "Sign out", failureLabel }: {
+  destination?: string; label?: string; failureLabel?: string
+}) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   async function signOut() {
@@ -165,9 +167,9 @@ export function SignOutButton({ destination = "/sign-in" }: { destination?: stri
     setError("")
     try {
       if (await postAuth("sign-out", {})) window.location.replace(destination)
-      else setError("Could not sign out. Try again.")
+      else setError(failureLabel ?? "Could not sign out. Try again.")
     } catch (failure) {
-      setError(errorMessage(failure))
+      setError(failureLabel ?? errorMessage(failure))
     } finally {
       setBusy(false)
     }
@@ -175,6 +177,6 @@ export function SignOutButton({ destination = "/sign-in" }: { destination?: stri
 
   return <div className="identity-signout">
     {error && <p role="alert" className="identity-error">{error}</p>}
-    <Button variant="outline" type="button" disabled={busy} onClick={signOut}>Sign out</Button>
+    <Button variant="outline" type="button" disabled={busy} onClick={signOut}>{label}</Button>
   </div>
 }

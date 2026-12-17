@@ -1,0 +1,70 @@
+{
+  "home": {
+    "heading": "Organisations",
+    "organisationName": "Organisation name",
+    "create": "Create organisation",
+    "creating": "Creating…",
+    "empty": "No organisations available",
+    "signOut": "Sign out",
+    "signOutFailed": "Could not sign out. Try again.",
+    "reviewCount": "{count, plural, one {# contract} other {# contracts}} awaiting my review",
+    "reviewsUnavailable": "The review queue is unavailable.",
+    "questionCount": "{count, plural, one {# open drafting question} other {# open drafting questions}}",
+    "questionsUnavailable": "Open drafting questions are unavailable.",
+    "flagCount": "{count, plural, one {# open clause flag} other {# open clause flags}}",
+    "flagsUnavailable": "Open clause flags are unavailable.",
+    "invalidName": "Enter an organisation name of up to {count} characters.",
+    "createFailed": "Could not create the organisation. Try again.",
+    "roles": {
+      "owner": "owner",
+      "editor": "editor",
+      "reviewer": "reviewer",
+      "reader": "reader"
+    }
+  },
+  "language": {
+    "label": "Interface language",
+    "apply": "Apply language",
+    "saving": "Saving…",
+    "invalid": "Choose a supported language.",
+    "unverified": "Could not verify this request."
+  },
+  "activity": {
+    "heading": "Recent document activity",
+    "unavailable": "Recent document activity is unavailable.",
+    "empty": "No saved document activity.",
+    "created": "Created draft",
+    "saved": "Saved edits",
+    "restored": "Restored revision {revision}",
+    "reversed": "Reversed revision {revision}"
+  },
+  "organisation": {
+    "search": "Search organisation",
+    "reviews": "Contracts awaiting my review",
+    "questions": "Open drafting questions",
+    "notifications": "Notifications",
+    "profile": "Company profile",
+    "clients": "Client directory",
+    "letterheads": "Letterheads",
+    "role": "Your role",
+    "isolation": "Isolation",
+    "on": "On",
+    "off": "Off",
+    "keepIsolated": "Keep this organisation isolated",
+    "saveIsolation": "Save isolation setting",
+    "saving": "Saving…",
+    "projects": "Projects",
+    "projectName": "Project name",
+    "createProject": "Create project",
+    "noProjects": "No active projects.",
+    "archives": "Archived projects",
+    "unavailable": "This organisation is unavailable.",
+    "invalidIsolation": "Choose an isolation setting.",
+    "ownerOnly": "This setting is only available to organisation owners.",
+    "isolationConflict": "Isolation changed. Reload the page before changing it again.",
+    "isolationFailed": "Could not save the isolation setting. Try again.",
+    "invalidProjectName": "Enter a project name of up to {count} characters.",
+    "createFailed": "Could not create the project. Try again.",
+    "projectUnavailable": "This project could not be created for this organisation."
+  }
+}

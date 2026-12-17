@@ -1,4 +1,8 @@
+allowBuilds:
+  "@parcel/watcher@2.6.0": false
+  "@swc/core@1.16.31": false
 minimumReleaseAgeExclude:
   - lucide-react@1.93.0
+  - next-intl@4.17.4
 overrides:
   'next@16.5.2>sharp:optional': '-'

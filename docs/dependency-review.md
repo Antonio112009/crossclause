@@ -36,3 +36,9 @@ The browser fixture pins `playwright` 1.66.0, the latest stable npm release chec
 ## First preview container
 
 The local Linux arm64 production image built on 17 December 2026 contains 121 npm package versions. The inspection covered the installed package directories and their accompanying notices. It confirmed the `pg-types` and `pgpass` notices in their packaged READMEs and the `client-only` MIT declaration in the original package metadata. The image retains the licence and README for `caniuse-lite`. The [third-party notices](../THIRD_PARTY_NOTICES.md) record the data attribution and these package details. Playwright is present in the build stage's development install and excluded from the final image. Review the published architecture and its SBOM on release.
+
+## Interface localisation
+
+On 17 December 2026 the npm registry reported `next-intl` 4.17.4 as the latest stable release, with an MIT licence and peers that accept the project's Next.js 16 and React 19 versions. It supplies the App Router request configuration for an account-specific locale on the existing routes. [Exact package release](https://www.npmjs.com/package/next-intl/v/4.17.4) · [Request configuration](https://next-intl.dev/docs/usage/configuration).
+
+The named SWC native archives at 1.16.31 declare `Apache-2.0 AND MIT`. We checked the macOS arm64 and x64 archives and the Linux glibc arm64 and x64 archives. Each includes the Apache licence file and the README with the Node.js MIT notice. Use both notices when redistributing the unmodified packages. The licence exceptions cover those four versions and the compound declaration exactly. [SWC native Linux x64 package](https://www.npmjs.com/package/@swc/core-linux-x64-gnu/v/1.16.31) · [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) · [MIT](https://spdx.org/licenses/MIT.html).

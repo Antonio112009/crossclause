@@ -67,3 +67,7 @@ The container includes `caniuse-lite` 1.0.30001834 from the Browserslist project
 - `pg-types` 2.2.0 ships its MIT notice in its README. Copyright (c) 2014 Brian M. Carlson. [Release source and notice](https://github.com/brianc/node-pg-types/tree/d9d9dfb87eb50914043cbc178c301b7dd3b0c50d#license).
 - `pgpass` 1.0.5 ships its MIT notice in its README. Copyright (c) 2013-2016 Hannes Hörl. [Release source and notice](https://github.com/hoegaarden/pgpass/tree/4230ed5e417ba6044ea7eb80b7c33db9ec301398#license).
 - The `client-only` 0.0.1 archive declares MIT in its package metadata. Its SHA-1 is `38bba5d403c41ab150bff64a95c85013cf73bca1`. The archive contains no separate copyright notice. The container retains the original package metadata. The MIT permission and warranty text appears above. [Exact package release](https://www.npmjs.com/package/client-only/v/0.0.1), [MIT reference text](https://spdx.org/licenses/MIT.html).
+
+## Interface localisation
+
+[next-intl 4.17.4](https://www.npmjs.com/package/next-intl/v/4.17.4) is distributed with its MIT notice. Its native SWC packages declare Apache-2.0 and MIT together. The container retains the unmodified package files, including the Apache licence in the native archive and the MIT notice for the Node.js components in its README. [SWC native package](https://www.npmjs.com/package/@swc/core-linux-x64-gnu/v/1.16.31) · [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) · [MIT](https://spdx.org/licenses/MIT.html).

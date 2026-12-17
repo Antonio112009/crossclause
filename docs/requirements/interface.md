@@ -11,6 +11,8 @@ Default to British English and support Russian. Store user language separately f
 
 The contract editor opens in light appearance. Users can switch its surrounding interface to dark and keep that preference for their account in the current browser. Apply the interface palette without changing the document or its selection. The paper and the print view render their document colours.
 
+On Home, a signed-in user can switch between British English and Russian. Remember the choice for that account in the current browser. Translate navigation, role labels, workload counts, activity summaries and feedback on Home. Translate the organisation landing page, including project creation and isolation controls. Screen readers receive the interface language. Document titles, contract text, governing law and client export metadata retain their own values.
+
 **Acceptance.** Switching to Russian and dark mode preserves the English original, jurisdiction, print colours, DOCX, PDF and reading position.
 
 <a id="ux-002"></a>

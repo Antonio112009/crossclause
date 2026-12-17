@@ -4,6 +4,7 @@
 import { revalidatePath } from "next/cache"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { readCompanyProfileForm } from "@/lib/company-profile"
 import { saveCompanyProfile } from "@/server/company-profile"
@@ -63,34 +64,36 @@ export async function saveOrganisationProfile(organisationId: string, base: numb
 }
 
 export async function saveOrganisationIsolation(organisationId: string, version: number, _previous: string | null, form: FormData) {
-  if (!validUuid(organisationId)) return "This organisation is unavailable."
+  const [t, language] = await Promise.all([getTranslations("organisation"), getTranslations("language")])
+  if (!validUuid(organisationId)) return t("unavailable")
   const identity = await writeIdentity()
-  if (!identity) return "Could not verify this request."
+  if (!identity) return language("unverified")
   const setting = form.get("isolated")
-  if (setting !== null && setting !== "on") return "Choose an isolation setting."
+  if (setting !== null && setting !== "on") return t("invalidIsolation")
   const saved = await changeOrganisationIsolation(identity.runtime.applicationPool, {
     organisationId, actorId: identity.actor.id,
   }, version, setting === "on").catch(() => undefined)
-  if (saved === "unavailable") return "This setting is only available to organisation owners."
-  if (saved === "conflict") return "Isolation changed. Reload the page before changing it again."
-  if (saved !== "saved") return "Could not save the isolation setting. Try again."
+  if (saved === "unavailable") return t("ownerOnly")
+  if (saved === "conflict") return t("isolationConflict")
+  if (saved !== "saved") return t("isolationFailed")
   revalidatePath("/workspace")
   revalidatePath(`/workspace/${organisationId}`)
   return null
 }
 
 export async function addProject(organisationId: string, requestId: string, _previous: string | null, form: FormData) {
-  if (!validUuid(organisationId) || !validUuid(requestId)) return "This organisation is unavailable."
+  const [t, language] = await Promise.all([getTranslations("organisation"), getTranslations("language")])
+  if (!validUuid(organisationId) || !validUuid(requestId)) return t("unavailable")
   const identity = await writeIdentity()
-  if (!identity) return "Could not verify this request."
+  if (!identity) return language("unverified")
   const title = projectName(form.get("name"))
-  if (!title) return `Enter a project name of up to ${projectNameLimit} characters.`
+  if (!title) return t("invalidProjectName", { count: projectNameLimit })
 
   const project = await createProject(identity.runtime.applicationPool, {
     organisationId, actorId: identity.actor.id,
   }, requestId, title).catch(() => undefined)
-  if (project === undefined) return "Could not create the project. Try again."
-  if (!project) return "This project could not be created for this organisation."
+  if (project === undefined) return t("createFailed")
+  if (!project) return t("projectUnavailable")
   redirect(`/workspace/${organisationId}/projects/${project.id}`)
 }
 
