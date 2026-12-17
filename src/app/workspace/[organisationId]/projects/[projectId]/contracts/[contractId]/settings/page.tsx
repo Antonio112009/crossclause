@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from "node:crypto"
+import Link from "next/link"
+import { notFound } from "next/navigation"
+import { ArrowLeft } from "lucide-react"
+import { workspaceIdentity } from "@/app/_identity"
+import { SignOutButton } from "@/components/identity-forms"
+import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { governingLawName } from "@/lib/governing-law"
+import { readContract } from "@/server/contracts"
+import { validUuid } from "@/server/organisations"
+import { saveContractGoverningLaw } from "../../../actions"
+import { GoverningLawForm } from "./governing-law-form"
+
+export default async function ContractSettingsPage({ params }: {
+  params: Promise<{ organisationId: string; projectId: string; contractId: string }>
+}) {
+  const { organisationId, projectId, contractId } = await params
+  if (![organisationId, projectId, contractId].every(validUuid)) notFound()
+  const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
+  const identity = await workspaceIdentity(href + "/settings")
+  if (!identity) return <IdentityUnavailable />
+  const contract = await readContract(identity.runtime.applicationPool, {
+    organisationId, projectId, contractId, actorId: identity.actor.id,
+  }).catch(() => undefined)
+  if (contract === undefined) return <IdentityUnavailable />
+  if (!contract?.canEdit) notFound()
+
+  return <IdentityShell wide actions={<SignOutButton />}>
+    <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
+    <header className="workspace-intro"><h1>Contract settings</h1><p>{contract.title} · Revision {contract.revision}</p></header>
+    <section className="workspace-projects" aria-labelledby="governing-law-title">
+      <h2 id="governing-law-title">Governing law</h2>
+      <p>Current selection · {governingLawName(contract.governingLaw) ?? "To be selected"}</p>
+      <GoverningLawForm law={contract.governingLaw} action={saveContractGoverningLaw.bind(null,
+        organisationId, projectId, contractId, randomUUID(), contract.revision)} />
+    </section>
+  </IdentityShell>
+}

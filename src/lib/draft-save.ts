@@ -4,7 +4,7 @@ import type { ClauseId, OrderedDraft } from "./contract"
 import type { DraftingGuidance } from "./drafting-questions"
 
 export type DraftSave = { requestId: string; base: number; draft: OrderedDraft }
-export type ConfirmedDraft = { revision: number; draft: OrderedDraft; savedAt?: string }
+export type ConfirmedDraft = { revision: number; draft: OrderedDraft; savedAt?: string; governingLaw?: string | null }
 export type DraftCursor = { revision: number; anchor: number; head: number }
 export type DraftParticipant = { id: string; name: string; mode: "viewing" | "editing"; cursor?: DraftCursor }
 
