@@ -23,7 +23,7 @@ At draft creation let the author explicitly select England and Wales, Scotland, 
 
 An owner or editor can change or clear governing law from the current contract. Show the previous selection and save against the displayed revision. A different selection creates one attributed revision with the same clause text and references. An identical selection leaves the revision unchanged. Retry an accepted request without creating another revision. If another editor saved first, ask the user to reopen the settings and review the current revision. Applied law on saved revisions, exports and checks still follows the selected snapshot. Readers and archived projects cannot change this setting.
 
-For the local integrity check, show the snapshot's governing law, the structural review performed and the availability of a legal pack in the workspace and report. Prompt for the intended execution date and assessment date before a legal review. Ask for the governing law when it was left open.
+For the local integrity check, show the snapshot's governing law, the structural review performed and the availability of a legal pack in the workspace and report. Prompt for the intended execution date and assessment date before a legal review. Ask for the governing law when it was left open. Editors can record or clear the two dates independently in contract settings. Saving a different selection creates an attributed revision with unchanged clause content. Reopened and restored revisions keep their dates. A copy starts with its dates open for the new agreement. The local report lists recorded dates and asks for each missing value.
 
 **Acceptance.** Selecting Scotland cannot run EW. Ask for missing dates rather than assuming today.
 

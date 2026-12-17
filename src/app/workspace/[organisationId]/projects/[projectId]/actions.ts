@@ -12,11 +12,12 @@ import { setContractFavourite } from "@/server/contract-favourites"
 import { setContractTag } from "@/server/contract-tags"
 import { setClauseReaction } from "@/server/clause-reactions"
 import { createClauseNote, recordClauseActivity, type ClauseActivityInput } from "@/server/contract-notes"
-import { changeContractGoverningLaw, changeContractLetterhead, contractTitle, contractTitleLimit, createContract, createContractFromProjectTemplate, saveContract } from "@/server/contracts"
+import { changeContractGoverningLaw, changeContractLetterhead, changeContractReviewDates, contractTitle, contractTitleLimit, createContract, createContractFromProjectTemplate, saveContract } from "@/server/contracts"
 import { recordDraftingDecision } from "@/server/drafting-decisions"
 import { validUuid } from "@/server/organisations"
 import { projectName, projectNameLimit, renameProject, setProjectArchived } from "@/server/projects"
 import type { DraftSave } from "@/lib/draft-save"
+import { parseReviewDates } from "@/lib/review-dates"
 import { isClauseId, type ClauseId } from "@/lib/contract"
 import { contractTagLabel, contractTagLimit } from "@/lib/contract-tags"
 import { noteText, validNoteReaction, validNoteReason, type ClauseNoteRange } from "@/lib/clause-notes"
@@ -212,6 +213,24 @@ export async function saveContractGoverningLaw(organisationId: string, projectId
   if (result?.status === "conflict") return "The draft changed. Reopen these settings to review the current revision."
   if (result?.status === "unavailable") return "Changing governing law requires edit access to an active project."
   if (result?.status !== "saved") return "Could not save the governing law. Try again."
+  const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
+  revalidatePath(href)
+  redirect(href)
+}
+
+export async function saveContractReviewDates(organisationId: string, projectId: string, contractId: string,
+  requestId: string, base: number, _previous: string | null, form: FormData) {
+  if (![organisationId, projectId, contractId, requestId].every(validUuid)) return "This draft is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const dates = parseReviewDates(form.get("execution"), form.get("assessment"))
+  if (!dates) return "Enter valid calendar dates or leave the fields open."
+  const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
+  const result = await changeContractReviewDates(identity.runtime.applicationPool, scope, { requestId, base, dates })
+    .catch(() => undefined)
+  if (result?.status === "conflict") return "The draft changed. Reopen these settings to review the current revision."
+  if (result?.status === "unavailable") return "Changing review dates requires edit access to an active project."
+  if (result?.status !== "saved") return "Could not save the review dates. Try again."
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   revalidatePath(href)
   redirect(href)

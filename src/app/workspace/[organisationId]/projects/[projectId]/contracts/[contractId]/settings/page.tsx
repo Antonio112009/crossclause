@@ -11,9 +11,10 @@ import { governingLawName } from "@/lib/governing-law"
 import { readContract } from "@/server/contracts"
 import { listProjectLetterheads } from "@/server/letterheads"
 import { validUuid } from "@/server/organisations"
-import { saveContractGoverningLaw, saveContractPresentation } from "../../../actions"
+import { saveContractGoverningLaw, saveContractPresentation, saveContractReviewDates } from "../../../actions"
 import { GoverningLawForm } from "./governing-law-form"
 import { LetterheadForm } from "./letterhead-form"
+import { ReviewDatesForm } from "./review-dates-form"
 
 export default async function ContractSettingsPage({ params }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
@@ -38,6 +39,11 @@ export default async function ContractSettingsPage({ params }: {
       <h2 id="governing-law-title">Governing law</h2>
       <p>Current selection · {governingLawName(contract.governingLaw) ?? "To be selected"}</p>
       <GoverningLawForm law={contract.governingLaw} action={saveContractGoverningLaw.bind(null,
+        organisationId, projectId, contractId, randomUUID(), contract.revision)} />
+    </section>
+    <section className="workspace-projects" aria-labelledby="review-dates-heading">
+      <h2 id="review-dates-heading">Legal review dates</h2>
+      <ReviewDatesForm dates={contract.reviewDates} action={saveContractReviewDates.bind(null,
         organisationId, projectId, contractId, randomUUID(), contract.revision)} />
     </section>
     <section className="workspace-projects" aria-labelledby="contract-layout-title">

@@ -65,6 +65,8 @@ export default async function IntegrityPage({ params, searchParams }: {
     <section className="workspace-projects" aria-labelledby="integrity-scope-title">
       <h2 id="integrity-scope-title">Review scope</h2>
       <p>Governing law · {governingLaw ?? "To be selected"}</p>
+      <p>Intended execution date · {reviewScope.execution ?? "To be supplied"}</p>
+      <p>Assessment date · {reviewScope.assessment ?? "To be supplied"}</p>
       <p>{reviewScope.checks} · Legal pack {reviewScope.legalPack.toLowerCase()}</p>
       <p className="projects-empty">{reviewScope.nextInput}</p>
     </section>

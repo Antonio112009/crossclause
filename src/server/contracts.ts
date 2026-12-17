@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from "pg"
 import { applyVariableValues, draftTextVariables, readTextVariable, type TextVariable } from "../lib/text-variables.ts"
 import { readDraft, remapDraftAnchors, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
 import { governingLawName, parseGoverningLaw, type GoverningLaw } from "../lib/governing-law.ts"
+import { parseReviewDates, type ReviewDates } from "../lib/review-dates.ts"
 import { findStarterTemplate, type StarterReference, type StarterTemplate } from "../lib/starter-templates.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import type { ProjectScope } from "./projects.ts"
@@ -24,6 +25,7 @@ type ContractRow = ContractSummary & Revision & {
   lawCode: string | null
   lawCustomName: string | null
   letterhead: RevisionLetterhead | null
+  reviewDates: ReviewDates
 }
 
 export const contractTitleLimit = 160
@@ -63,7 +65,9 @@ export function readContract(pool: Pool, scope: ContractScope, revision?: number
         crossclause.can_edit_project(c.organisation_id, c.project_id) AS "canEdit",
         crossclause.has_project_editor_grant(c.organisation_id, c.project_id) AS "canExport",
         c.starter_template_id AS "starterId", c.starter_template_version AS "starterVersion",
-        r.governing_law_code AS "lawCode", r.governing_law_custom_name AS "lawCustomName", r.letterhead
+        r.governing_law_code AS "lawCode", r.governing_law_custom_name AS "lawCustomName", r.letterhead,
+        jsonb_build_object('execution', to_char(r.intended_execution_date, 'YYYY-MM-DD'),
+          'assessment', to_char(r.assessment_date, 'YYYY-MM-DD')) AS "reviewDates"
       FROM crossclause.contract AS c JOIN crossclause.contract_revision AS r
         ON (c.organisation_id, c.project_id, c.contract_id) = (r.organisation_id, r.project_id, r.contract_id)
         AND r.revision = COALESCE($4::integer, c.head_revision)
@@ -83,10 +87,12 @@ export function readContractUpdate(pool: Pool, scope: ContractScope, after: numb
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<{
       revision: number; savedAt: Date | null; draft: unknown; canEdit: boolean
-      lawCode: string | null; lawCustomName: string | null; letterhead: RevisionLetterhead | null
+      lawCode: string | null; lawCustomName: string | null; letterhead: RevisionLetterhead | null; reviewDates: ReviewDates
     }>(`
       SELECT c.head_revision AS revision, r.created_at AS "savedAt", r.draft,
         r.governing_law_code AS "lawCode", r.governing_law_custom_name AS "lawCustomName", r.letterhead,
+        jsonb_build_object('execution', to_char(r.intended_execution_date, 'YYYY-MM-DD'),
+          'assessment', to_char(r.assessment_date, 'YYYY-MM-DD')) AS "reviewDates",
         crossclause.can_edit_project(c.organisation_id, c.project_id) AS "canEdit"
       FROM crossclause.contract AS c LEFT JOIN crossclause.contract_revision AS r
         ON (c.organisation_id, c.project_id, c.contract_id) = (r.organisation_id, r.project_id, r.contract_id)
@@ -102,6 +108,7 @@ export function readContractUpdate(pool: Pool, scope: ContractScope, after: numb
         revision, savedAt: savedAt.toISOString(), draft: readDraft(JSON.stringify(draft)),
         governingLaw: governingLawName(parseGoverningLaw(lawCode, lawCustomName) ?? null),
         letterhead: readRevisionLetterhead(current.letterhead),
+        reviewDates: current.reviewDates,
       } : undefined,
     }
   })
@@ -250,7 +257,7 @@ async function persistNewContract(client: PoolClient, scope: ContractScope, titl
 
 export type SaveResult =
   | ({ status: "saved" } & Revision)
-  | { status: "conflict"; revision: number; current?: Revision & { draft: OrderedDraft; governingLaw: string | null; letterhead: RevisionLetterhead | null } }
+  | { status: "conflict"; revision: number; current?: Revision & { draft: OrderedDraft; governingLaw: string | null; letterhead: RevisionLetterhead | null; reviewDates: ReviewDates } }
   | { status: "unavailable" }
 
 export async function saveContract(
@@ -258,7 +265,7 @@ export async function saveContract(
   scope: ContractScope,
   input: { requestId: string; base: number; draft: OrderedDraft },
   provenance?: { kind: "restore" | "undo"; revision: number } | { kind: "law"; value: GoverningLaw | null } |
-    { kind: "letterhead"; value: RevisionLetterhead | null },
+    { kind: "letterhead"; value: RevisionLetterhead | null } | { kind: "review-dates"; value: ReviewDates },
 ): Promise<SaveResult> {
   const { organisationId, projectId, contractId, actorId } = scope
   const { requestId, base } = input
@@ -270,6 +277,9 @@ export async function saveContract(
   const updatesLetterhead = provenance?.kind === "letterhead"
   const letterhead = updatesLetterhead ? provenance.value : null
   const presentationValues = [updatesLetterhead, letterhead]
+  const updatesReviewDates = provenance?.kind === "review-dates"
+  const reviewDates = updatesReviewDates ? provenance.value : null
+  const reviewValues = [updatesReviewDates, reviewDates?.execution ?? null, reviewDates?.assessment ?? null]
   if (![projectId, contractId, requestId].every(validUuid) || !Number.isInteger(base) || base < 1 || base >= 2147483647) {
     throw Error("Invalid contract revision")
   }
@@ -295,19 +305,26 @@ export async function saveContract(
           AND stored.governing_law_custom_name IS NOT DISTINCT FROM
             CASE WHEN $10::boolean THEN $12::text ELSE source.governing_law_custom_name END
           AND stored.letterhead IS NOT DISTINCT FROM
-            CASE WHEN $14::boolean THEN $15::jsonb ELSE source.letterhead END) AS exact
+            CASE WHEN $14::boolean THEN $15::jsonb ELSE source.letterhead END
+          AND stored.intended_execution_date IS NOT DISTINCT FROM
+            CASE WHEN $16::boolean THEN $17::date ELSE source.intended_execution_date END
+          AND stored.assessment_date IS NOT DISTINCT FROM
+            CASE WHEN $16::boolean THEN $18::date ELSE source.assessment_date END) AS exact
       FROM crossclause.contract_revision AS stored JOIN crossclause.contract_revision AS source
         USING (organisation_id, project_id, contract_id)
       WHERE stored.organisation_id = $1 AND stored.project_id = $2 AND stored.contract_id = $3
         AND stored.request_id = $4 AND source.revision = COALESCE($8::integer, $13::integer)
-    `, [...keys, requestId, base + 1, actorId, draft, restoredFrom, undoesRevision, ...lawValues, base, ...presentationValues])
+    `, [...keys, requestId, base + 1, actorId, draft, restoredFrom, undoesRevision, ...lawValues, base, ...presentationValues, ...reviewValues])
     const prior = replay.rows[0]
     if (prior?.exact) return { status: "saved", revision: prior.revision, savedAt: prior.savedAt }
     if (prior || head !== base) {
       if (provenance) return { status: "conflict", revision: head }
-      const { rows } = await client.query<Revision & Pick<ContractRow, "draft" | "lawCode" | "lawCustomName" | "letterhead">>(`
+      const { rows } = await client.query<Revision & Pick<ContractRow, "draft" | "lawCode" | "lawCustomName" | "letterhead" | "reviewDates">>(`
         SELECT revision, created_at AS "savedAt", draft, governing_law_code AS "lawCode",
-          governing_law_custom_name AS "lawCustomName", letterhead FROM crossclause.contract_revision
+          governing_law_custom_name AS "lawCustomName", letterhead,
+          jsonb_build_object('execution', to_char(intended_execution_date, 'YYYY-MM-DD'),
+            'assessment', to_char(assessment_date, 'YYYY-MM-DD')) AS "reviewDates"
+        FROM crossclause.contract_revision
         WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = $4
       `, [...keys, head])
       const latest = rows[0]
@@ -317,18 +334,21 @@ export async function saveContract(
           draft: readDraft(JSON.stringify(latest.draft)),
           governingLaw: governingLawName(parseGoverningLaw(latest.lawCode, latest.lawCustomName) ?? null),
           letterhead: readRevisionLetterhead(latest.letterhead),
+          reviewDates: latest.reviewDates,
         },
       }
     }
 
-    if (updatesLaw || updatesLetterhead) {
+    if (updatesLaw || updatesLetterhead || updatesReviewDates) {
       const existing = await client.query<Revision>(`
         SELECT revision, created_at AS "savedAt" FROM crossclause.contract_revision
         WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = $4
           AND (NOT $5::boolean OR (governing_law_code IS NOT DISTINCT FROM $6::text
             AND governing_law_custom_name IS NOT DISTINCT FROM $7::text))
           AND (NOT $8::boolean OR letterhead IS NOT DISTINCT FROM $9::jsonb)
-      `, [...keys, head, ...lawValues, ...presentationValues])
+          AND (NOT $10::boolean OR (intended_execution_date IS NOT DISTINCT FROM $11::date
+            AND assessment_date IS NOT DISTINCT FROM $12::date))
+      `, [...keys, head, ...lawValues, ...presentationValues, ...reviewValues])
       if (existing.rows[0]) return { status: "saved", ...existing.rows[0] }
     }
 
@@ -336,16 +356,18 @@ export async function saveContract(
     const saved = await client.query<Revision>(`
       INSERT INTO crossclause.contract_revision
         (organisation_id, project_id, contract_id, revision, request_id, created_by, draft, restored_from, undoes_revision,
-          governing_law_code, governing_law_custom_name, letterhead)
+          governing_law_code, governing_law_custom_name, letterhead, intended_execution_date, assessment_date)
       SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9,
         CASE WHEN $11::boolean THEN $12::text ELSE source.governing_law_code END,
         CASE WHEN $11::boolean THEN $13::text ELSE source.governing_law_custom_name END,
-        CASE WHEN $14::boolean THEN $15::jsonb ELSE source.letterhead END
+        CASE WHEN $14::boolean THEN $15::jsonb ELSE source.letterhead END,
+        CASE WHEN $16::boolean THEN $17::date ELSE source.intended_execution_date END,
+        CASE WHEN $16::boolean THEN $18::date ELSE source.assessment_date END
       FROM crossclause.contract_revision AS source
       WHERE source.organisation_id = $1 AND source.project_id = $2 AND source.contract_id = $3
         AND source.revision = COALESCE($8::integer, $10::integer)
       RETURNING revision, created_at AS "savedAt"
-    `, [...keys, revision, requestId, actorId, draft, restoredFrom, undoesRevision, base, ...lawValues, ...presentationValues])
+    `, [...keys, revision, requestId, actorId, draft, restoredFrom, undoesRevision, base, ...lawValues, ...presentationValues, ...reviewValues])
     if (saved.rowCount !== 1) throw Error("Contract revision source is unavailable")
     const updated = await client.query(`
       UPDATE crossclause.contract SET head_revision = $4
@@ -383,4 +405,16 @@ export async function changeContractLetterhead(pool: Pool, scope: ContractScope,
   return saveContract(pool, scope, { ...input, draft: version.draft }, {
     kind: "letterhead", value: readRevisionLetterhead(selected),
   })
+}
+
+export async function changeContractReviewDates(pool: Pool, scope: ContractScope, input: {
+  requestId: string; base: number; dates: ReviewDates
+}): Promise<SaveResult> {
+  const { base, requestId } = input
+  if (!validUuid(requestId) || !Number.isInteger(base) || base < 1 || base >= 2_147_483_647) return { status: "unavailable" }
+  const dates = parseReviewDates(input.dates.execution, input.dates.assessment)
+  if (!dates) return { status: "unavailable" }
+  const version = await readContract(pool, scope, base)
+  if (!version?.canEdit) return { status: "unavailable" }
+  return saveContract(pool, scope, { ...input, draft: version.draft }, { kind: "review-dates", value: dates })
 }
