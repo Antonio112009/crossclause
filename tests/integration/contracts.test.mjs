@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import test from "node:test"
 import { Pool } from "pg"
-import { createContract, listContracts, readContract, saveContract } from "../../src/server/contracts.ts"
+import { createContract, listContractRevisions, listContracts, readContract, saveContract } from "../../src/server/contracts.ts"
 
 test("DOC-001 DOC-003 project drafts open at their saved revision and reject conflicting writes", async t => {
   const pool = new Pool({ max: 2 })
@@ -45,4 +45,21 @@ test("DOC-001 DOC-003 project drafts open at their saved revision and reject con
   const saved = await readContract(pool, reader)
   assert.equal(saved.revision, 2)
   assert.deepEqual(saved.draft, winner.draft)
+  assert.deepEqual((await listContractRevisions(pool, reader)).revisions.map(entry => entry.revision), [2, 1])
+  assert.deepEqual((await listContractRevisions(pool, reader, 2)).revisions.map(entry => entry.revision), [1])
+  assert.deepEqual((await listContractRevisions(pool, otherOrganisation)).revisions, [])
+  assert.equal(await readContract(pool, otherOrganisation, 1), null)
+  assert.deepEqual((await readContract(pool, reader, 1)).draft, initial.draft)
+
+  for (let base = 2; base < 32; base++) {
+    const result = await saveContract(pool, owner, { requestId: randomUUID(), base, draft: winner.draft })
+    assert.equal(result.status, "saved")
+  }
+  const firstPage = await listContractRevisions(pool, reader)
+  assert.equal(firstPage.revisions.length, 30)
+  assert.equal(firstPage.revisions[0].revision, 32)
+  assert.equal(firstPage.olderThan, 3)
+  const olderPage = await listContractRevisions(pool, reader, firstPage.olderThan)
+  assert.deepEqual(olderPage.revisions.map(entry => entry.revision), [2, 1])
+  assert.equal(olderPage.olderThan, undefined)
 })
