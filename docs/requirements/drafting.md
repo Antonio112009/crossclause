@@ -147,6 +147,8 @@ From a named snapshot, an editor can choose a title and create an independent dr
 
 When copying a named snapshot, preview its stored text variables and optionally replace their values before creating the copy. Update every linked occurrence in the new draft, leave literal wording unchanged and keep the source snapshot fixed. Reject values for fields outside the selected snapshot.
 
+Before copying, list the separate schedules linked to the selected snapshot by contract, snapshot and revision. Explain that their links will be left out of the new draft. Show the same warning in the quick copy and variable review forms. Leave schedules linked to the source unchanged. If the list is unavailable, ask the editor to reopen the history before copying.
+
 **Acceptance.** Editing a copy leaves the original intact. Flag omitted schedules and list unconfirmed substitutions before export.
 
 <a id="doc-012"></a>
