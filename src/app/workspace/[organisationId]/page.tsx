@@ -30,7 +30,11 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
     <Link href="/workspace" className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Organisations</Link>
     <header className="workspace-intro project-heading">
       <h1>{organisation.name}</h1>
-      <Link className={buttonVariants({ variant: "outline" })} href={`/workspace/${organisationId}/search`}>Search organisation</Link>
+      <div className="project-heading-actions">
+        <Link className={buttonVariants({ variant: "outline" })} href={`/workspace/${organisationId}/search`}>Search organisation</Link>
+        {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
+          href={"/workspace/" + organisationId + "/clients"}>Client directory</Link>}
+      </div>
     </header>
     <dl className="organisation-facts">
       <div><dt>Your role</dt><dd className="role-label">{organisation.role}</dd></div>

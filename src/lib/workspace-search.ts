@@ -5,6 +5,7 @@ export const searchQueryLimit = 160
 export const searchResultLimit = 20
 export const searchKinds = {
   project: "Projects",
+  client: "Clients",
   contract: "Contracts",
   clause: "Clauses",
   note: "Internal notes",
@@ -23,13 +24,14 @@ export function parseWorkspaceSearch(value: unknown): WorkspaceSearchQuery | nul
 
 export type WorkspaceSearchHit = {
   kind: keyof typeof searchKinds
-  projectId: string
+  projectId: string | null
   projectName: string
   contractId: string | null
   contractTitle: string | null
   revision: number | null
   clause: ClauseId | null
   noteId: string | null
+  clientId: string | null
   title: string
   snippet: string | null
 }

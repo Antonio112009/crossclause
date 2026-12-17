@@ -17,18 +17,30 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
         SELECT c.project_id, project.name AS project_name, c.contract_id, c.title, c.head_revision
         FROM crossclause.contract AS c JOIN visible_projects AS project USING (project_id)
         WHERE c.organisation_id = $1
+      ), client_projects AS (
+        SELECT pc.client_id, project.project_id, project.name
+        FROM crossclause.project_client AS pc JOIN visible_projects AS project USING (project_id)
+        WHERE pc.organisation_id = $1
+      ), visible_clients AS (
+        SELECT DISTINCT ON (oc.client_id) oc.client_id, cp.project_id, coalesce(cp.name, 'Client directory') AS project_name, oc.name
+        FROM crossclause.organisation_client AS oc LEFT JOIN client_projects AS cp USING (client_id)
+        WHERE oc.organisation_id = $1 AND ($2::uuid IS NULL OR cp.project_id IS NOT NULL)
+        ORDER BY oc.client_id, cp.name, cp.project_id
       ), search_query AS (
         SELECT CASE WHEN $4::boolean THEN phraseto_tsquery('pg_catalog.simple', $3)
           ELSE plainto_tsquery('pg_catalog.simple', $3) END AS value
-      ), entries (kind, project_id, project_name, contract_id, contract_title, revision, clause_id, note_id, title, body) AS (
-        SELECT 'project', project_id, name, NULL::uuid, NULL::text, NULL::integer, NULL::text, NULL::uuid, name, NULL::text
+      ), entries (kind, project_id, project_name, contract_id, contract_title, revision, clause_id, note_id, title, body, client_id) AS (
+        SELECT 'project', project_id, name, NULL::uuid, NULL::text, NULL::integer, NULL::text, NULL::uuid, name, NULL::text, NULL::uuid
         FROM visible_projects
         UNION ALL
-        SELECT 'contract', project_id, project_name, contract_id, title, head_revision, NULL, NULL, title, NULL
+        SELECT 'client', project_id, project_name, NULL, NULL, NULL, NULL, NULL, name, NULL, client_id
+        FROM visible_clients
+        UNION ALL
+        SELECT 'contract', project_id, project_name, contract_id, title, head_revision, NULL, NULL, title, NULL, NULL
         FROM visible_contracts
         UNION ALL
         SELECT 'clause', c.project_id, c.project_name, c.contract_id, c.title, revision.revision, clause.id, NULL,
-          COALESCE(clause.document #>> '{attrs,title}', $5::jsonb ->> clause.id, 'Clause'), passage.body
+          COALESCE(clause.document #>> '{attrs,title}', $5::jsonb ->> clause.id, 'Clause'), passage.body, NULL
         FROM visible_contracts AS c JOIN crossclause.contract_revision AS revision
           ON (revision.organisation_id, revision.project_id, revision.contract_id, revision.revision) =
             ($1, c.project_id, c.contract_id, c.head_revision)
@@ -45,13 +57,13 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
         ) AS passage
         UNION ALL
         SELECT 'note', c.project_id, c.project_name, c.contract_id, c.title, note.anchor_revision, note.clause_id, note.note_id,
-          NULL, note.body
+          NULL, note.body, NULL
         FROM visible_contracts AS c JOIN crossclause.clause_note AS note
           ON (note.organisation_id, note.project_id, note.contract_id) = ($1, c.project_id, c.contract_id)
       ), ranked AS (
         SELECT entries.*, search_query.value, row_number() OVER (PARTITION BY kind
           ORDER BY greatest(ts_rank(document.title, search_query.value), ts_rank(document.body, search_query.value)) DESC,
-            project_name, contract_title, entries.title, project_id, contract_id, clause_id, note_id) AS position
+            project_name, contract_title, entries.title, project_id, contract_id, clause_id, note_id, client_id) AS position
         FROM entries CROSS JOIN search_query
         CROSS JOIN LATERAL (
           SELECT to_tsvector('pg_catalog.simple', entries.title) AS title, to_tsvector('pg_catalog.simple', entries.body) AS body
@@ -59,7 +71,7 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
         WHERE document.title @@ search_query.value OR document.body @@ search_query.value
       )
       SELECT kind, project_id AS "projectId", project_name AS "projectName", contract_id AS "contractId",
-        contract_title AS "contractTitle", revision, clause_id AS clause, note_id AS "noteId", coalesce(title, 'Internal note') AS title,
+        contract_title AS "contractTitle", revision, clause_id AS clause, note_id AS "noteId", client_id AS "clientId", coalesce(title, 'Internal note') AS title,
         ts_headline('pg_catalog.simple', body, value, 'StartSel="", StopSel="", MaxFragments=1, MinWords=6, MaxWords=18') AS snippet
       FROM ranked WHERE position <= $6 ORDER BY kind, position
     `, [scope.organisationId, projectId, query.text, query.phrase, legacyHeadings, searchResultLimit])

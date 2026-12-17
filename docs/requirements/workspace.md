@@ -75,6 +75,8 @@ Give each legal entity its own profile and permissions. Both owners confirm the 
 
 Clients exist independently of projects. Link each client to multiple projects and vice versa, showing only permitted links. With [sharing enabled](#org-006), transfer selected fields without retyping. Keep descriptions and versions local. Matching names or registration numbers never create automatic links.
 
+An owner can create a named client in the organisation directory and link that record to several projects. List only the clients linked to the current project for colleagues with access. A repeated link keeps one association. Treat two records with the same name as independent. Reject links that cross organisation boundaries or refer to an unavailable project or client.
+
 **Acceptance.** Independently created records remain separate. Preview fields before transfer. Exclude history, assessments and notes. Updates in one company cannot overwrite another’s record.
 
 <a id="org-010"></a>
