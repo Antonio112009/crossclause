@@ -64,7 +64,19 @@ try {
   await page.goto(workspace)
   await page.getByRole("link", { name: "Поиск по организации", exact: true }).waitFor()
   await page.getByRole("heading", { name: "Проекты", exact: true }).waitFor()
-  await page.getByRole("link", { name: "English synthetic project", exact: true }).waitFor()
+  await page.getByRole("link", { name: "English synthetic project", exact: true }).click()
+  await page.getByRole("heading", { name: "Договоры", exact: true }).waitFor()
+  await page.getByLabel("Название договора", { exact: true }).waitFor()
+  await page.getByLabel("Применимое право", { exact: true }).waitFor()
+  const layout = page.getByRole("group", { name: "Вид списка договоров", exact: true })
+  await button(layout, "Карточки").click()
+  await page.locator("[data-layout=cards]").getByRole("link", { name: title, exact: true }).waitFor()
+  const favourite = button(page, `Избранное · ${title}`)
+  await favourite.click()
+  await page.waitForFunction(label => document.querySelector(`[aria-label="${label}"]`)?.getAttribute("aria-pressed") === "true",
+    `Избранное · ${title}`)
+  await page.getByRole("link", { name: "Избранное", exact: true }).click()
+  await page.getByRole("link", { name: title, exact: true }).waitFor()
   const contract = project + "/contracts/" + scope.contractId
   await page.goto(contract)
   await heading(page, title).waitFor()
@@ -91,6 +103,10 @@ try {
   await button(page, "Применить язык").click()
   await heading(page, "Organisations").waitFor()
   assert.equal(await page.locator("html").getAttribute("lang"), "en-GB")
+  await page.goto(project)
+  await page.getByRole("heading", { name: "Contracts", exact: true }).waitFor()
+  await page.locator("[data-layout=cards]").getByRole("link", { name: title, exact: true }).waitFor()
+  assert.equal(await button(page, `Favourite ${title}`).getAttribute("aria-pressed"), "true")
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

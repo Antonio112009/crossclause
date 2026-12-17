@@ -7,7 +7,11 @@ import { Button } from "@/components/ui/button"
 
 type Layout = "list" | "cards"
 
-export function ContractListLayout({ storageKey, children }: { storageKey: string; children: ReactNode }) {
+export function ContractListLayout({ storageKey, children, labels = { group: "Contract layout", list: "List", cards: "Cards" } }: {
+  storageKey: string
+  children: ReactNode
+  labels?: { group: string; list: string; cards: string }
+}) {
   const [layout, setLayout] = useState<Layout>("list")
   useEffect(() => {
     try {
@@ -23,12 +27,12 @@ export function ContractListLayout({ storageKey, children }: { storageKey: strin
   }
 
   return <div className="contract-list-layout" data-layout={layout}>
-    <div className="contract-layout-options" role="group" aria-label="Contract layout">
+    <div className="contract-layout-options" role="group" aria-label={labels.group}>
       <Button type="button" variant="outline" aria-pressed={layout === "list"} onClick={() => changeLayout("list")}>
-        <List aria-hidden="true" /> List
+        <List aria-hidden="true" /> {labels.list}
       </Button>
       <Button type="button" variant="outline" aria-pressed={layout === "cards"} onClick={() => changeLayout("cards")}>
-        <LayoutGrid aria-hidden="true" /> Cards
+        <LayoutGrid aria-hidden="true" /> {labels.cards}
       </Button>
     </div>
     {children}

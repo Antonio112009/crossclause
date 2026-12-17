@@ -4,7 +4,10 @@
 import { useId } from "react"
 import { governingLawNameLimit, governingLaws } from "@/lib/governing-law"
 
-export function GoverningLawFields({ value, customName, onChange, onCustomChange }: {
+const defaultLabels = { law: "Governing law", later: "Choose later", other: "Other legal system", custom: "Name of legal system" }
+
+export function GoverningLawFields({ value, customName, onChange, onCustomChange, labels = defaultLabels }: {
+  labels?: typeof defaultLabels
   value: string
   customName: string
   onChange: (value: string) => void
@@ -13,15 +16,15 @@ export function GoverningLawFields({ value, customName, onChange, onCustomChange
   const field = useId()
   return <>
     <div className="identity-input">
-      <label htmlFor={field + "-law"}>Governing law</label>
+      <label htmlFor={field + "-law"}>{labels.law}</label>
       <select id={field + "-law"} name="governingLaw" value={value} onChange={event => onChange(event.target.value)}>
-        <option value="">Choose later</option>
+        <option value="">{labels.later}</option>
         {Object.entries(governingLaws).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-        <option value="other">Other legal system</option>
+        <option value="other">{labels.other}</option>
       </select>
     </div>
     {value === "other" && <div className="identity-input">
-      <label htmlFor={field + "-custom"}>Name of legal system</label>
+      <label htmlFor={field + "-custom"}>{labels.custom}</label>
       <input id={field + "-custom"} name="customLaw" value={customName} onChange={event => onCustomChange(event.target.value)}
         required maxLength={governingLawNameLimit} />
     </div>}
