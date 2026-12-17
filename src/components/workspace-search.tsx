@@ -3,7 +3,7 @@
 
 import { startTransition, useActionState, useState, type FormEvent } from "react"
 import Link from "next/link"
-import { useTranslations } from "next-intl"
+import { useFormatter, useTranslations } from "next-intl"
 import { ArrowRight, Search } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { draftingRoleLimit } from "@/lib/drafting-brief"
@@ -20,7 +20,9 @@ function hitHref(organisationId: string, hit: WorkspaceSearchHit) {
   if (!hit.contractId) return project
   const contract = `${project}/contracts/${hit.contractId}`
   if (hit.noteId) return `${contract}/notes#note-${hit.noteId}`
-  return hit.clause || hit.approval || hit.partyRole || hit.archived ? contractLink(contract, { revision: hit.revision ?? undefined, clause: hit.clause ?? undefined }) : contract
+  return hit.clause || hit.approval || hit.partyRole || hit.archived || hit.matchedDate
+    ? contractLink(contract, { revision: hit.revision ?? undefined, clause: hit.clause ?? undefined })
+    : contract
 }
 
 function comparisonValue(hit: WorkspaceSearchHit) {
@@ -39,6 +41,7 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
   filtered: boolean
 }) {
   const t = useTranslations("workspaceSearch")
+  const format = useFormatter()
   if (!hits.length) return <>
     <p className="projects-empty">{t("empty")}</p>
     {filtered && <p className="projects-empty">{t("broaden")}</p>}
@@ -58,7 +61,9 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
               hit.clause ? hit.contractTitle : undefined,
               hit.revision !== null && (hit.clause || hit.approval || hit.partyRole) ? t("revision", { number: hit.revision }) : undefined,
               hit.approval ? t(`reviewStatus.${hit.approval}`) : undefined,
-              hit.partyRole ? t("displayRole", { role: hit.partyRole }) : undefined].filter(Boolean).join(" · ")
+              hit.partyRole ? t("displayRole", { role: hit.partyRole }) : undefined,
+              hit.matchedDate ? format.dateTime(new Date(hit.matchedDate + "T00:00:00Z"),
+                { dateStyle: "medium", timeZone: "UTC" }) : undefined].filter(Boolean).join(" · ")
             const value = comparisonValue(hit)
             const included = clauses.some(clause => clause.value === value)
             return <li className={value ? "clause-search-result" : undefined} key={href}>
@@ -107,7 +112,7 @@ export function WorkspaceSearch({ organisationId, projects, project, canFilterRe
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
-    setFiltered(Boolean(law || approval || partyRole.trim()))
+    setFiltered(Boolean(law || approval || partyRole.trim() || fields.get("dateStart") || fields.get("dateEnd")))
     startTransition(() => submit(fields))
   }
 
@@ -161,6 +166,14 @@ export function WorkspaceSearch({ organisationId, projects, project, canFilterRe
         <input id="workspace-search-role" name="partyRole" value={partyRole} onChange={event => setPartyRole(event.target.value)}
           maxLength={draftingRoleLimit} autoComplete="off" />
       </div>}
+      <div className="identity-input">
+        <label htmlFor="workspace-search-date-start">{t("dateStart")}</label>
+        <input id="workspace-search-date-start" name="dateStart" type="date" />
+      </div>
+      <div className="identity-input">
+        <label htmlFor="workspace-search-date-end">{t("dateEnd")}</label>
+        <input id="workspace-search-date-end" name="dateEnd" type="date" />
+      </div>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="includeArchived" checked={includeArchived} onChange={event => {
           const checked = event.currentTarget.checked
