@@ -84,7 +84,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 
 | Milestone | Confirmed | Partial evidence | Other open |
 | --- | ---: | ---: | ---: |
-| M0 | 9 / 60 | 19 | 32 |
+| M0 | 9 / 60 | 20 | 31 |
 | M1 | 0 / 71 | 0 | 71 |
 | M2 | 0 / 4 | 0 | 4 |
 
@@ -108,7 +108,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 <summary>M0 · B · Workspace — 1/10</summary>
 
 - [ ] [OPS-006](docs/requirements/operations.md#ops-006) Support comfortable reading · `draft` · `partial`
-- [ ] [ORG-007](docs/requirements/workspace.md#org-007) Maintain company details · `draft` · `untested`
+- [ ] [ORG-007](docs/requirements/workspace.md#org-007) Maintain company details · `draft` · `partial`
 - [ ] [ORG-009](docs/requirements/workspace.md#org-009) Reuse client records · `draft` · `partial`
 - [ ] [ORG-011](docs/requirements/workspace.md#org-011) Organise documents in nested project folders · `draft` · `partial`
 - [x] [ORG-012](docs/requirements/workspace.md#org-012) Browse, favourite and pin documents · `verified` · `passed`

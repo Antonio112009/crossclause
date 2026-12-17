@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from "node:crypto"
+import { ArrowLeft } from "lucide-react"
+import Link from "next/link"
+import { notFound } from "next/navigation"
+import { workspaceIdentity } from "@/app/_identity"
+import { SignOutButton } from "@/components/identity-forms"
+import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { companyProfileComplete, companyProfileFields } from "@/lib/company-profile"
+import { readCompanyProfile } from "@/server/company-profile"
+import { readOrganisation, validUuid } from "@/server/organisations"
+import { saveOrganisationProfile } from "../actions"
+import { ProfileForm } from "./profile-form"
+
+const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
+
+export default async function CompanyProfilePage({ params, searchParams }: {
+  params: Promise<{ organisationId: string }>
+  searchParams: Promise<{ version?: string | string[] }>
+}) {
+  const { organisationId } = await params
+  const { version: requested } = await searchParams
+  if (!validUuid(organisationId) || (requested !== undefined && (
+    typeof requested !== "string" || !/^[1-9]\d{0,9}$/.test(requested) || Number(requested) > 2_147_483_647
+  ))) notFound()
+
+  const identity = await workspaceIdentity()
+  if (!identity) return <IdentityUnavailable />
+  const scope = { organisationId, actorId: identity.actor.id }
+  const pool = identity.runtime.applicationPool
+  const context = await Promise.all([
+    readOrganisation(pool, scope),
+    readCompanyProfile(pool, scope, requested === undefined ? null : Number(requested)),
+  ]).catch(() => null)
+  if (!context) return <IdentityUnavailable />
+  const [organisation, profile] = context
+  if (organisation?.role !== "owner" || (requested !== undefined && !profile)) notFound()
+  const workspace = `/workspace/${organisationId}`
+  const href = workspace + "/profile"
+
+  return <IdentityShell wide actions={<SignOutButton />}>
+    <Link href={workspace} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
+    <header className="workspace-intro"><h1>Company profile</h1></header>
+    <section className="identity-card" aria-label="Company details">
+      {profile && <p role="status">Version {profile.version} · {companyProfileComplete(profile) ? "Complete" : "Draft"} · {
+        <time dateTime={profile.createdAt.toISOString()}>{utcDate.format(profile.createdAt)} UTC</time>
+      }</p>}
+      {requested !== undefined && profile ? <>
+        <dl className="organisation-title">
+          {companyProfileFields.map(({ name, label }) => <div key={name}>
+            <dt>{label}</dt>
+            <dd className="whitespace-pre-line">{profile[name] || "—"}</dd>
+          </div>)}
+        </dl>
+        <Link className="workspace-back" href={href}>Current profile</Link>
+      </> : <ProfileForm key={profile?.version ?? 0}
+        action={saveOrganisationProfile.bind(null, organisationId, profile?.version ?? 0, randomUUID())} initial={profile} />}
+      {profile && profile.version > 1 && <Link className="workspace-back" href={href + "?version=" + (profile.version - 1)}>
+        Previous version
+      </Link>}
+    </section>
+  </IdentityShell>
+}

@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { workspaceIdentity } from "@/app/_identity"
+import { readCompanyProfileForm } from "@/lib/company-profile"
+import { saveCompanyProfile } from "@/server/company-profile"
 import { changeOrganisationIsolation } from "@/server/organisation-isolation"
 import { createOrganisationClient, linkProjectClient } from "@/server/clients"
 import { organisationName, organisationNameLimit, validUuid } from "@/server/organisations"
@@ -13,6 +15,23 @@ import { createProject, projectName, projectNameLimit } from "@/server/projects"
 async function writeIdentity() {
   const identity = await workspaceIdentity()
   return identity && (await headers()).get("origin") === identity.runtime.origin ? identity : null
+}
+
+export async function saveOrganisationProfile(organisationId: string, base: number, requestId: string,
+  _previous: string | null, form: FormData) {
+  if (![organisationId, requestId].every(validUuid)) return "This organisation is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const details = readCompanyProfileForm(form)
+  if (!details) return "Enter at least one detail and check the field lengths."
+  const saved = await saveCompanyProfile(identity.runtime.applicationPool, {
+    organisationId, actorId: identity.actor.id,
+  }, { base, requestId, details }).catch(() => undefined)
+  if (saved === "conflict") return "A newer profile was saved. Reload the company profile before saving your changes."
+  if (saved === "unavailable") return "This profile is only available to organisation owners."
+  if (saved !== "saved") return "Could not save the company profile. Try again."
+  revalidatePath(`/workspace/${organisationId}/profile`)
+  return null
 }
 
 export async function saveOrganisationIsolation(organisationId: string, version: number, _previous: string | null, form: FormData) {

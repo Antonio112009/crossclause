@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { Pool } from "pg"
+import { companyProfileFields, type CompanyProfileDetails } from "../lib/company-profile.ts"
+import { validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
+
+type CompanyProfile = CompanyProfileDetails & {
+  version: number
+  createdBy: string
+  createdAt: Date
+}
+
+const profileColumns = `
+  version, created_by AS "createdBy", created_at AS "createdAt",
+  legal_name AS "legalName", trading_name AS "tradingName", registration_country AS "registrationCountry",
+  registration_number AS "registrationNumber", tax_identifier AS "taxIdentifier", registered_address AS "registeredAddress"
+`
+
+export function readCompanyProfile(pool: Pool, scope: OrganisationScope, version: number | null = null) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<CompanyProfile>(`
+      SELECT ${profileColumns} FROM crossclause.company_profile_version
+      WHERE organisation_id = $1 AND ($2::integer IS NULL OR version = $2)
+      ORDER BY version DESC LIMIT 1
+    `, [scope.organisationId, version])
+    return rows[0] ?? null
+  })
+}
+
+export async function saveCompanyProfile(pool: Pool, scope: OrganisationScope, input: {
+  base: number; requestId: string; details: CompanyProfileDetails
+}): Promise<"saved" | "conflict" | "unavailable"> {
+  const { base, requestId, details } = input
+  if (!validUuid(requestId) || !Number.isInteger(base) || base < 0 || base >= 2_147_483_647) return "unavailable"
+  const { organisationId, actorId } = scope
+  return withOrganisationWrite(pool, scope, async client => {
+    const owner = await client.query(`
+      SELECT FROM crossclause.membership
+      WHERE organisation_id = $1 AND account_id = $2 AND permission_role = 'owner' AND revoked_at IS NULL
+    `, [organisationId, actorId])
+    if (!owner.rowCount) return "unavailable"
+
+    const result = await client.query(`
+      INSERT INTO crossclause.company_profile_version
+        (organisation_id, version, request_id, created_by, legal_name, trading_name, registration_country,
+          registration_number, tax_identifier, registered_address)
+      SELECT $1::uuid, $2::integer + 1, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10
+      WHERE $2 = COALESCE((
+        SELECT max(version) FROM crossclause.company_profile_version WHERE organisation_id = $1
+      ), 0)
+      ON CONFLICT DO NOTHING
+    `, [organisationId, base, requestId, actorId, details.legalName, details.tradingName,
+      details.registrationCountry, details.registrationNumber, details.taxIdentifier, details.registeredAddress])
+    if (result.rowCount === 1) return "saved"
+
+    const previous = await client.query<CompanyProfile>(`
+      SELECT ${profileColumns} FROM crossclause.company_profile_version
+      WHERE organisation_id = $1 AND request_id = $2 AND version = $3 AND created_by = $4
+    `, [organisationId, requestId, base + 1, actorId])
+    const original = previous.rows[0]
+    return original && companyProfileFields.every(({ name }) => original[name] === details[name]) ? "saved" : "conflict"
+  })
+}

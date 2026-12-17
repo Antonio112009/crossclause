@@ -63,6 +63,8 @@ An owner can change isolation from the organisation workspace. Start new organis
 
 Version legal and trading names, country of registration, registration number and mandatory registered address. Adapt tax identifiers and validation by country, including VAT where applicable. Support [branding](templates.md#tpl-002), optional payment terms and bank details. Grant separate rights to view bank details and include them in contracts. Select a legal entity and profile version per contract.
 
+Organisation owners can save the legal and trading names, country of registration, registration number, tax identifier and registered address from the organisation workspace. Keep incomplete details as a draft. The profile becomes complete once it records a legal name, country of registration and registered address. Each save appends an attributed version. Owners can open past versions and stale forms cannot replace a newer version.
+
 **Acceptance.** A profile without an address remains a draft. VAT is optional for unregistered companies. Account changes neither alter snapshots nor automatically expose details to the assistant.
 
 <a id="org-008"></a>
