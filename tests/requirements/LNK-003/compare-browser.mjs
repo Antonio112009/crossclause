@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
+import { chromium } from "playwright"
+import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
+const browser = await chromium.launch()
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const label = (title, contract) => `Compare ${title} from ${contract}, revision 2`
+
+try {
+  const owner = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const reader = await browser.newPage()
+  for (const page of [owner, reader]) page.setDefaultTimeout(7500)
+  await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
+  await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await owner.waitForURL(/\/workspace\/[a-f0-9-]+$/)
+  const workspace = owner.url()
+  const organisationId = new URL(workspace).pathname.split("/")[2]
+
+  const input = [
+    { project: "Delivery project", contract: "Consulting agreement", heading: "Invoice timing",
+      code: "EW", law: "England and Wales", text: "Payment deadline is 30 days after invoice receipt." },
+    { project: "Renewals project", contract: "Support agreement", heading: "When payment is due",
+      code: "SC", law: "Scotland", text: "Payment deadline is 14 days after written acceptance." },
+  ]
+  const cases = []
+  for (const fixture of input) {
+    const scope = { actorId, organisationId, projectId: randomUUID(), contractId: randomUUID() }
+    assert(await createProject(pool, scope, scope.projectId, fixture.project))
+    assert(await createContract(pool, scope, fixture.contract, { id: "sow", version: 1 }, { code: fixture.code, customName: null }))
+    const { draft } = await readContract(pool, scope)
+    const [clause, link] = draft.order
+    draft.clauses[clause].attrs.title = fixture.heading
+    draft.clauses[clause].content = [
+      { type: "paragraph", content: [{ type: "text", text: fixture.text, marks: [{ type: "bold" }] }] },
+      { type: "orderedList", attrs: { start: 5, type: "A" }, content: [{ type: "listItem", content: [{
+        type: "paragraph", content: [
+          { type: "reference", attrs: { target: link, wording: "See the related terms" } },
+          { type: "footnote", attrs: { text: "Proof of notice belongs with the transaction." } },
+        ],
+      }] }] },
+    ]
+    assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).status, "saved")
+    const projectUrl = workspace + "/projects/" + scope.projectId
+    cases.push({ ...fixture, scope, projectUrl, clause, draft })
+  }
+
+  const [delivery, renewals] = cases
+  await owner.goto(workspace + "/search")
+  await owner.getByLabel("Words or quoted phrase").fill('"payment deadline"')
+  await owner.getByRole("button", { name: "Search", exact: true }).click()
+  const first = owner.getByRole("checkbox", { name: label(delivery.heading, delivery.contract), exact: true })
+  const second = owner.getByRole("checkbox", { name: label(renewals.heading, renewals.contract), exact: true })
+  await first.check()
+  const compare = owner.getByRole("link", { name: "Compare selected clauses", exact: true })
+  assert.equal(await compare.count(), 0)
+  await second.check()
+
+  delivery.draft.clauses[delivery.clause].content[0].content[0].text = "The newer working draft changes the deadline to 45 days."
+  assert.equal((await saveContract(pool, delivery.scope, { requestId: randomUUID(), base: 2, draft: delivery.draft },
+    { kind: "law", value: { code: "NI", customName: null } })).status, "saved")
+  await compare.click()
+  await owner.getByRole("heading", { name: "Compare clauses", exact: true }).waitFor()
+  const comparison = owner.url()
+  for (const source of cases) {
+    const card = owner.getByRole("region", { name: "1. " + source.heading, exact: true })
+    await card.locator("strong").getByText(source.text, { exact: true }).waitFor()
+    await card.getByText(source.project + " · " + source.contract, { exact: true }).waitFor()
+    await card.getByText("Revision 2 · " + source.law, { exact: true }).waitFor()
+    await card.locator('ol[start="5"][type="A"]').getByText("See the related terms", { exact: true }).waitFor()
+    await card.getByText(/Proof of notice belongs with the transaction/).waitFor()
+    const sourcePath = new URL(source.projectUrl).pathname + `/contracts/${source.scope.contractId}?revision=2&clause=${source.clause}`
+    assert.equal(await card.getByRole("link", { name: "Open source revision", exact: true }).getAttribute("href"), sourcePath)
+  }
+  assert.equal(await owner.getByText(/Northern Ireland|45 days/).count(), 0)
+  await owner.setViewportSize({ width: 375, height: 812 })
+  const [leftCard, rightCard] = await owner.getByRole("region").all()
+  const [leftBounds, rightBounds] = await Promise.all([leftCard.boundingBox(), rightCard.boundingBox()])
+  assert(rightBounds.y >= leftBounds.y + leftBounds.height)
+
+  const invitee = { email: "reader@example.test", name: "Comparison reader", role: "reader", password }
+  await owner.goto(delivery.projectUrl + "/people")
+  await registerColleague(owner, reader, invitee)
+  await enrolFirstSession(reader, { origin, ...invitee })
+  const denied = await reader.request.get(comparison)
+  assert.equal(denied.status(), 404)
+  assert(!(await denied.text()).includes(renewals.text))
+
+  const malformed = new URL(comparison)
+  malformed.searchParams.set("right", malformed.searchParams.get("left"))
+  assert.equal((await owner.request.get(malformed.href)).status(), 404)
+  assert.equal(await setProjectArchived(pool, renewals.scope, 1, true), "saved")
+  assert.equal((await owner.request.get(comparison)).status(), 404)
+} finally {
+  await Promise.all([browser.close(), pool.end()])
+}
