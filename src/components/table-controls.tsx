@@ -8,7 +8,8 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import { Selection } from "@tiptap/pm/state"
 import { Table2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { contractTableColumns, contractTableRows, newContractTable, tableInsertionPoint } from "@/lib/contract-tables"
+import { clauseParagraphEnd } from "@/lib/contract"
+import { contractTableColumns, contractTableRows, newContractTable } from "@/lib/contract-tables"
 
 type Anchor = { position: number; document: ProseMirrorNode }
 
@@ -17,10 +18,10 @@ export function TableInsert({ editor, triggerRef }: { editor: Editor; triggerRef
   const anchor = useRef<Anchor | null>(null)
   const [message, setMessage] = useState("")
   const id = useId()
-  const available = useEditorState({ editor, selector: ({ editor }) => tableInsertionPoint(editor.state.selection) !== undefined })
+  const available = useEditorState({ editor, selector: ({ editor }) => clauseParagraphEnd(editor.state.selection) !== undefined })
 
   function show() {
-    const position = tableInsertionPoint(editor.state.selection)
+    const position = clauseParagraphEnd(editor.state.selection)
     if (!editor.isEditable || position === undefined) return
     anchor.current = { position, document: editor.state.doc }
     setMessage("")

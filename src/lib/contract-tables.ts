@@ -2,7 +2,6 @@
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table"
 import type { JSONContent } from "@tiptap/core"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
-import type { Selection } from "@tiptap/pm/state"
 
 export const contractTableRows = 100
 export const contractTableColumns = 12
@@ -42,10 +41,4 @@ export function newContractTable(rows: number, columns: number, header: boolean)
       })),
     })),
   }
-}
-
-export function tableInsertionPoint(selection: Selection) {
-  const { $from, empty } = selection
-  return empty && $from.depth >= 2 && $from.parent.type.name === "paragraph" &&
-    $from.node(-1).type.name === "clause" ? $from.after() : undefined
 }
