@@ -115,6 +115,8 @@ At an insertion point, type / to open a searchable command menu. Support /headin
 
 The first commands open the existing clause reference and footnote forms at a caret in an editable paragraph. Open the menu on a slash at the start of a paragraph or after whitespace, or through the editing toolbar. Keep the document unchanged while searching and on cancelling a form. Escape from the slash search inserts the typed slash and query as text. Escape from the toolbar-opened menu cancels it. Ignore slashes inside words, dates, fractions and web addresses.
 
+The /variable command opens the text-variable form at the same caret as the editing toolbar, with a choice of new and already used variables.
+
 **Acceptance.** Insert a definition and link to it with /reference. Undo the insertion as a single action. Escape permits a literal slash, and typing dates, fractions or URLs does not unexpectedly invoke a command. Hide unavailable actions and enforce permissions on execution.
 
 <a id="ux-013"></a>

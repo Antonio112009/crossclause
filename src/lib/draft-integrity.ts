@@ -24,7 +24,7 @@ export function checkDraftIntegrity(draft: OrderedDraft) {
     const body = draft.clauses[clause]
     const heading = `${index + 1}. ${targetTitle(clause, draft.clauses)}`
     const hasContent = contractParagraphs(body).some(paragraph => paragraph.content?.some(inline =>
-      inline.type === "reference" || (inline.type === "text" && inline.text?.trim()),
+      inline.type === "reference" || inline.type === "textVariable" || (inline.type === "text" && inline.text?.trim()),
     ))
     if (!hasContent) findings.push({ kind: "empty-clause", clause, heading })
 

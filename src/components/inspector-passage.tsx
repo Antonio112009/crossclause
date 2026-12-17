@@ -3,6 +3,8 @@ import { Fragment, type ReactNode } from "react"
 import type { JSONContent } from "@tiptap/core"
 import { contractParagraphs, isTarget, listNumbering, referenceText, type ClauseId, type Target } from "@/lib/contract"
 
+import { readTextVariable } from "@/lib/text-variables"
+
 const textMarks = { bold: "strong", italic: "em", strike: "s", underline: "u", code: "code" } as const
 
 function formatText(node: JSONContent) {
@@ -38,6 +40,7 @@ export function InspectorPassage({ body, order, open }: {
       }
       if (node.type === "footnote") return <span key={run} className="passage-footnote"> [{node.attrs?.text}]</span>
       if (node.type === "hardBreak") return <br key={run} />
+      if (node.type === "textVariable") return <Fragment key={run}>{formatText({ ...node, text: readTextVariable(node.attrs)?.value })}</Fragment>
       return <Fragment key={run}>{formatText(node)}</Fragment>
     })}</p>
   }

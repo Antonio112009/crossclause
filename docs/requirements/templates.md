@@ -32,6 +32,8 @@ During [DOCX import](drafting.md#doc-007), let editors retain structure, support
 
 Use typed company, client, transaction and clause fields. Show value sources and every use. Preview downstream effects, then update the draft in one undoable step. Confirm refreshes from newer profiles.
 
+Editors can insert a named, manually entered text variable at the caret and choose it again elsewhere in the same draft. Require a value and keep the field identity with each use. Save its value with the revision and render the value as ordinary text in print and Word. Keep reusable field names in the editor.
+
 **Acceptance.** A price change updates linked occurrences, preserves manually entered figures and leaves snapshots untouched. Flag missing values.
 
 <a id="tpl-005"></a>

@@ -164,6 +164,9 @@ button:not([disabled]) { cursor: pointer; }
 .passage { font: 15px/1.65 var(--serif); overflow-wrap: anywhere; color: #33475f; margin-bottom: 15px; }
 .passage p + p { margin-top: .65em; }
 .passage p:empty { min-block-size: 1.65em; }
+.contract-text-variable { text-decoration: underline dotted var(--primary); text-underline-offset: .18em; }
+@media print { .contract-text-variable { text-decoration: none; } }
+
 .linked { margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--border); }
 .linked h4 { color: var(--soft); font-weight: 650; font-size: 12px; margin-bottom: 11px; }
 .clause-impact summary { cursor: pointer; color: var(--primary); font-size: 13px; font-weight: 650; }
