@@ -151,4 +151,6 @@ Link multiple amendments to the original snapshot. Record execution and effectiv
 
 Track every accepted content, formatting and structural change within [attributed history](#doc-014). Group typing into meaningful edits. Local undo and redo target the current author’s actions. Authorised editors can separately select a historical change, preview its inverse against the current draft and confirm a new, attributed revision linked to the original. Preserve intervening contributions. Where later edits depend on the target, show the conflict and require manual reconciliation.
 
+From version history, an editor can preview undoing a saved revision against the current saved draft. Show the proposed changes when the inverse preserves later edits. If changes overlap, show the earlier, changed and current wording alongside the conflict. Report structural conflicts and any references that would lose their targets before an editor can apply an inverse. Opening a preview leaves all revisions intact.
+
 **Acceptance.** A changes a deadline and B edits a separate sentence. Undoing A’s deadline preserves B’s work and both original entries. If B subsequently changed that same deadline, show the conflicting versions before any reversal. Recheck affected references and findings. An approved snapshot remains immutable.
