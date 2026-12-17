@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
-import { searchResultLimit, type WorkspaceSearchHit, type WorkspaceSearchQuery } from "../lib/workspace-search.ts"
+import { searchResultLimit, type WorkspaceSearchHit, type WorkspaceSearchLaw, type WorkspaceSearchQuery } from "../lib/workspace-search.ts"
 import { validUuid, withOrganisationRead, type OrganisationScope } from "./organisations.ts"
 
-export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId: string | null, query: WorkspaceSearchQuery) {
+export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId: string | null,
+  query: WorkspaceSearchQuery, law: WorkspaceSearchLaw | null = null) {
   if (projectId !== null && !validUuid(projectId)) throw Error("Invalid project filter")
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<WorkspaceSearchHit>(`
@@ -13,7 +14,16 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
       ), visible_contracts AS MATERIALIZED (
         SELECT c.project_id, project.name AS project_name, c.contract_id, c.title, c.head_revision
         FROM crossclause.contract AS c JOIN visible_projects AS project USING (project_id)
-        WHERE c.organisation_id = $1
+        WHERE c.organisation_id = $1 AND ($6::text IS NULL OR EXISTS (
+          SELECT 1 FROM crossclause.contract_revision AS revision
+          WHERE (revision.organisation_id, revision.project_id, revision.contract_id, revision.revision) =
+            (c.organisation_id, c.project_id, c.contract_id, c.head_revision)
+          AND CASE $6::text
+            WHEN 'unset' THEN revision.governing_law_code IS NULL
+            WHEN 'other' THEN revision.governing_law_code = 'other' AND lower(revision.governing_law_custom_name) = lower($7::text)
+            ELSE revision.governing_law_code = $6::text
+          END
+        ))
       ), client_projects AS (
         SELECT pc.client_id, project.project_id, project.name
         FROM crossclause.project_client AS pc JOIN visible_projects AS project USING (project_id)
@@ -28,13 +38,13 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
           ELSE plainto_tsquery('pg_catalog.simple', $3) END AS value
       ), entries (kind, project_id, project_name, contract_id, contract_title, revision, clause_id, note_id, title, body, client_id, folder_id, title_fts, body_fts) AS (
         SELECT 'project', project_id, name, NULL::uuid, NULL::text, NULL::integer, NULL::text, NULL::uuid, name, NULL::text, NULL::uuid, NULL::uuid,
-          NULL::tsvector, NULL::tsvector FROM visible_projects
+          NULL::tsvector, NULL::tsvector FROM visible_projects WHERE $6::text IS NULL
         UNION ALL
-        SELECT 'client', project_id, project_name, NULL, NULL, NULL, NULL, NULL, name, NULL, client_id, NULL, NULL, NULL FROM visible_clients
+        SELECT 'client', project_id, project_name, NULL, NULL, NULL, NULL, NULL, name, NULL, client_id, NULL, NULL, NULL FROM visible_clients WHERE $6::text IS NULL
         UNION ALL
         SELECT 'folder', f.project_id, project.name, NULL, NULL, NULL, NULL, NULL, f.name, NULL, NULL, f.folder_id, NULL, NULL
         FROM crossclause.project_folder AS f JOIN visible_projects AS project USING (project_id)
-        WHERE f.organisation_id = $1
+        WHERE f.organisation_id = $1 AND $6::text IS NULL
         UNION ALL
         SELECT 'contract', project_id, project_name, contract_id, title, head_revision, NULL, NULL, title, NULL, NULL, NULL, NULL, NULL FROM visible_contracts
         UNION ALL
@@ -50,6 +60,7 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
           NULL, note.body, NULL, NULL, NULL, NULL
         FROM visible_contracts AS c JOIN crossclause.clause_note AS note
           ON (note.organisation_id, note.project_id, note.contract_id) = ($1, c.project_id, c.contract_id)
+        WHERE $6::text IS NULL
       ), ranked AS (
         SELECT entries.*, search_query.value, row_number() OVER (PARTITION BY kind
           ORDER BY greatest(ts_rank(document.title, search_query.value), ts_rank(document.body, search_query.value)) DESC,
@@ -65,7 +76,8 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
         contract_title AS "contractTitle", revision, clause_id AS clause, note_id AS "noteId", client_id AS "clientId", folder_id AS "folderId", coalesce(title, 'Internal note') AS title,
         ts_headline('pg_catalog.simple', body, value, 'StartSel="", StopSel="", MaxFragments=1, MinWords=6, MaxWords=18') AS snippet
       FROM ranked WHERE position <= $5 ORDER BY kind, position
-    `, [scope.organisationId, projectId, query.text, query.phrase, searchResultLimit])
+    `, [scope.organisationId, projectId, query.text, query.phrase, searchResultLimit,
+      law === "unset" ? law : law?.code ?? null, law === "unset" ? null : law?.customName ?? null])
     return rows
   })
 }

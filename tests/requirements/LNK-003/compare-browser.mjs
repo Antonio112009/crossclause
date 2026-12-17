@@ -30,12 +30,17 @@ try {
       code: "EW", law: "England and Wales", text: "Payment deadline is 30 days after invoice receipt." },
     { project: "Renewals project", contract: "Support agreement", heading: "When payment is due",
       code: "SC", law: "Scotland", text: "Payment deadline is 14 days after written acceptance." },
+    { project: "Named law project", contract: "Named law agreement", heading: "Invoicing with named law",
+      code: "other", law: "New York", text: "Payment deadline is 10 days after inspection." },
+    { project: "No law project", contract: "Agreement with no law", heading: "Invoicing with no law selected",
+      code: null, law: null, text: "Payment deadline is 21 days after delivery." },
   ]
   const cases = []
   for (const fixture of input) {
     const scope = { actorId, organisationId, projectId: randomUUID(), contractId: randomUUID() }
     assert(await createProject(pool, scope, scope.projectId, fixture.project))
-    assert(await createContract(pool, scope, fixture.contract, { id: "sow", version: 1 }, { code: fixture.code, customName: null }))
+    const choice = fixture.code ? { code: fixture.code, customName: fixture.code === "other" ? fixture.law : null } : null
+    assert(await createContract(pool, scope, fixture.contract, { id: "sow", version: 1 }, choice))
     const { draft } = await readContract(pool, scope)
     const [clause, link] = draft.order
     draft.clauses[clause].attrs.title = fixture.heading
@@ -70,7 +75,7 @@ try {
   await compare.click()
   await owner.getByRole("heading", { name: "Compare clauses", exact: true }).waitFor()
   const comparison = owner.url()
-  for (const source of cases) {
+  for (const source of [delivery, renewals]) {
     const card = owner.getByRole("region", { name: "1. " + source.heading, exact: true })
     await card.locator("strong").getByText(source.text, { exact: true }).waitFor()
     await card.getByText(source.project + " · " + source.contract, { exact: true }).waitFor()
@@ -86,6 +91,29 @@ try {
   const [leftBounds, rightBounds] = await Promise.all([leftCard.boundingBox(), rightCard.boundingBox()])
   assert(rightBounds.y >= leftBounds.y + leftBounds.height)
 
+  await owner.goto(workspace + "/search")
+  const governingLaw = owner.getByLabel("Governing law", { exact: true })
+  const words = owner.getByLabel("Words or quoted phrase", { exact: true })
+  const submitSearch = owner.getByRole("button", { name: "Search", exact: true })
+  const clauses = owner.getByRole("region", { name: "Clauses", exact: true })
+  const lawCases = [
+    ["SC", null, renewals.heading],
+    ["other", "new york", cases[2].heading],
+    ["unset", null, cases[3].heading],
+  ]
+  await words.fill('"payment deadline"')
+  for (const [law, name, heading] of lawCases) {
+    await governingLaw.selectOption(law)
+    if (name) await owner.getByLabel("Name of governing law", { exact: true }).fill(name)
+    await submitSearch.click()
+    await clauses.getByText(heading, { exact: true }).waitFor()
+    assert.equal(await clauses.getByRole("checkbox").count(), 1)
+  }
+  await governingLaw.selectOption("other")
+  await owner.getByLabel("Name of governing law", { exact: true }).fill(" ")
+  await submitSearch.click()
+  await owner.getByRole("alert").getByText("Choose a governing law or enter its full name.", { exact: true }).waitFor()
+
   const invitee = { email: "reader@example.test", name: "Comparison reader", role: "reader", password }
   await owner.goto(delivery.projectUrl + "/people")
   await registerColleague(owner, reader, invitee)
@@ -93,6 +121,12 @@ try {
   const denied = await reader.request.get(comparison)
   assert.equal(denied.status(), 404)
   assert(!(await denied.text()).includes(renewals.text))
+  await reader.goto(workspace + "/search")
+  await reader.getByLabel("Words or quoted phrase", { exact: true }).fill('"payment deadline"')
+  await reader.getByLabel("Governing law", { exact: true }).selectOption("SC")
+  await reader.getByRole("button", { name: "Search", exact: true }).click()
+  await reader.getByText("No matches. Try different words or another project.", { exact: true }).waitFor()
+  assert.equal(await reader.getByText(renewals.heading, { exact: true }).count(), 0)
 
   const malformed = new URL(comparison)
   malformed.searchParams.set("right", malformed.searchParams.get("left"))
