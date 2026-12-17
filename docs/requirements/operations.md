@@ -48,6 +48,8 @@ Provide an operator command for the single-host Compose database. Capture one co
 
 In the self-hosted database walkthrough, restore draft hashes, a completed check and a fixed-revision Word export event to an isolated database. Compare the event’s revision, snapshot, actor, request and timestamp between the backup source and restore. Check that the restored owner can read the event and an unrelated account cannot. Report elapsed fixture recovery time.
 
+**Evidence.** [Backup publication and rollback on failure](../../tests/requirements/OPS-004/archive.test.mjs). The [Compose walkthrough](../../tests/requirements/OPS-001/compose.test.mjs) exercises the PostgreSQL restore in an isolated container.
+
 <a id="ops-005"></a>
 ### OPS-005 · M0 · draft · Manage retention
 
