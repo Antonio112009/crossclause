@@ -9,7 +9,12 @@ export async function readClientSnapshot(pool: Pool, scope: ContractScope, snaps
   if (!validUuid(snapshotId)) return null
   const snapshot = await readContractSnapshot(pool, scope, snapshotId)
   if (!snapshot) return null
-  const contract = await readContract(pool, scope, snapshot.revision)
+  const draft = await readClientRevision(pool, scope, snapshot.revision)
+  return draft ? { snapshot, draft } : null
+}
+
+export async function readClientRevision(pool: Pool, scope: ContractScope, revision: number) {
+  const contract = await readContract(pool, scope, revision)
   if (!contract?.canExport) return null
-  return { snapshot, draft: clientDraftFromEditor(contract.draft, { title: contract.title, supplier: "", client: "" }) }
+  return clientDraftFromEditor(contract.draft, { title: contract.title, supplier: "", client: "" })
 }

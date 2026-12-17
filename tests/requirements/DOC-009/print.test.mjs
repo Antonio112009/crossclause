@@ -25,3 +25,6 @@ test("DOC-009 client print markup escapes content and preserves a reference and 
 
 test("DOC-009 the print view uses the selected saved snapshot and excludes internal material in Chromium", () =>
   runBrowserFixture("tests/requirements/DOC-009/print-browser.mjs"))
+
+test("DOC-009 saved client preview preserves editor position and reports stale or failed loads in Chromium", () =>
+  runBrowserFixture("tests/requirements/DOC-009/preview-browser.mjs"))

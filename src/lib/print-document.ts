@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { ClientDraft, ClientInline } from "./contract.ts"
+import type { ClauseId, ClientDraft, ClientInline } from "./contract.ts"
 
 const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as const
 const marks = { bold: "strong", italic: "em", strike: "s", underline: "u", code: "code" } as const
@@ -8,8 +8,8 @@ function escapeHtml(text: string) {
   return text.replace(/[&<>"']/g, char => entities[char as keyof typeof entities])
 }
 
-function clauseAnchor(id: string) {
-  return "clause-" + escapeHtml(id)
+export function printClauseAnchor(id: ClauseId) {
+  return "clause-" + id
 }
 
 function printInline(inline: ClientInline, footnotes: string[]) {
@@ -20,7 +20,7 @@ function printInline(inline: ClientInline, footnotes: string[]) {
       return "<br>"
     case "reference": {
       const label = escapeHtml(inline.label)
-      return inline.target ? `<a href="#${clauseAnchor(inline.target)}">${label}</a>` : `<em>${label}</em>`
+      return inline.target ? `<a href="#${escapeHtml(printClauseAnchor(inline.target))}">${label}</a>` : `<em>${label}</em>`
     }
     case "footnote": {
       const number = footnotes.push(inline.text)
@@ -53,7 +53,7 @@ export function renderPrintDocument(draft: ClientDraft) {
   const footnotes: string[] = []
   const clauses = draft.clauses.map(clause => {
     const body = clause.paragraphs.map(paragraph => `<p>${paragraph.map(inline => printInline(inline, footnotes)).join("") || "<br>"}</p>`).join("")
-    return `<section id="${clauseAnchor(clause.id)}"><h2>${escapeHtml(clause.heading)}</h2>${body}</section>`
+    return `<section id="${escapeHtml(printClauseAnchor(clause.id))}"><h2>${escapeHtml(clause.heading)}</h2>${body}</section>`
   }).join("\n")
   const notes = footnotes.map((text, index) => `<li id="footnote-${index + 1}">${escapeHtml(text)}</li>`).join("\n")
   const parties = [draft.supplier, draft.client].filter(Boolean).map(escapeHtml).join(" and ")

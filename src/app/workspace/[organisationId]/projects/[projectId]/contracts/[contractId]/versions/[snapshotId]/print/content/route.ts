@@ -2,14 +2,7 @@
 import { workspaceIdentity } from "@/app/_identity"
 import { validUuid } from "@/server/organisations"
 import { readClientSnapshot } from "@/server/client-snapshot"
-import { renderPrintDocument } from "@/lib/print-document"
-
-const headers = {
-  "Cache-Control": "private, no-store",
-  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
-  "Referrer-Policy": "no-referrer",
-  "X-Content-Type-Options": "nosniff",
-}
+import { printDocumentHeaders as headers, printDocumentResponse } from "@/server/print-response"
 
 export async function GET(_request: Request, { params }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string; snapshotId: string }>
@@ -23,7 +16,7 @@ export async function GET(_request: Request, { params }: {
   try {
     const source = await readClientSnapshot(identity.runtime.applicationPool, scope, snapshotId)
     if (!source) return new Response(null, { status: 404, headers })
-    return new Response(renderPrintDocument(source.draft), { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } })
+    return printDocumentResponse(source.draft)
   } catch {
     return new Response(null, { status: 503, headers })
   }
