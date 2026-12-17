@@ -32,3 +32,7 @@ The browser uses `diff` 9.0.0 to compare sequences from two revisions against th
 ## Browser verification
 
 The browser fixture pins `playwright` 1.66.0, the latest stable npm release checked on 17 December 2026, and the matching `playwright-core` 1.66.0. Both declare Apache-2.0 and support Node.js 20 or newer. Playwright has no peer dependencies and manages a compatible Chromium build. The packages and browser are installed only in development and verification environments. See the [Playwright 1.66 release notes](https://playwright.dev/docs/release-notes#version-166), [browser installation guide](https://playwright.dev/docs/browsers) and [upstream licence](https://github.com/microsoft/playwright/blob/v1.66.0/LICENSE).
+
+## First preview container
+
+The local Linux arm64 production image built on 17 December 2026 contains 121 npm package versions. The inspection covered the installed package directories and their accompanying notices. It confirmed the `pg-types` and `pgpass` notices in their packaged READMEs and the `client-only` MIT declaration in the original package metadata. The image retains the licence and README for `caniuse-lite`. The [third-party notices](../THIRD_PARTY_NOTICES.md) record the data attribution and these package details. Playwright is present in the build stage's development install and excluded from the final image. Review the published architecture and its SBOM on release.

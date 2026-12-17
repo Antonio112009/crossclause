@@ -57,3 +57,13 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## Browser compatibility data
+
+The container includes `caniuse-lite` 1.0.30001834 from the Browserslist project. It repackages browser compatibility data from Can I use, created and maintained by Alexis Deveria. Crossclause distributes the upstream package as published, including its licence and README. [Can I use data source](https://caniuse.com/), [caniuse-lite package](https://www.npmjs.com/package/caniuse-lite/v/1.0.30001834), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## Transitive MIT packages
+
+- `pg-types` 2.2.0 ships its MIT notice in its README. Copyright (c) 2014 Brian M. Carlson. [Release source and notice](https://github.com/brianc/node-pg-types/tree/d9d9dfb87eb50914043cbc178c301b7dd3b0c50d#license).
+- `pgpass` 1.0.5 ships its MIT notice in its README. Copyright (c) 2013-2016 Hannes Hörl. [Release source and notice](https://github.com/hoegaarden/pgpass/tree/4230ed5e417ba6044ea7eb80b7c33db9ec301398#license).
+- The `client-only` 0.0.1 archive declares MIT in its package metadata. Its SHA-1 is `38bba5d403c41ab150bff64a95c85013cf73bca1`. The archive contains no separate copyright notice. The container retains the original package metadata. The MIT permission and warranty text appears above. [Exact package release](https://www.npmjs.com/package/client-only/v/0.0.1), [MIT reference text](https://spdx.org/licenses/MIT.html).
