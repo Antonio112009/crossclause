@@ -12,9 +12,12 @@ function activityLabel(item: DocumentActivity) {
   return item.revision === 1 ? "Created draft" : "Saved edits"
 }
 
-export function RecentActivity({ organisationId, activity }: { organisationId: string; activity: DocumentActivity[] | null }) {
-  return <section className="workspace-projects" aria-labelledby="recent-activity-title">
-    <h2 id="recent-activity-title">Recent document activity</h2>
+export function RecentActivity({ organisationId, activity, compact = false }: {
+  organisationId: string; activity: DocumentActivity[] | null; compact?: boolean
+}) {
+  const titleId = `recent-activity-${organisationId}`
+  return <section className={compact ? "home-document-activity" : "workspace-projects"} aria-labelledby={titleId}>
+    <h2 id={titleId}>Recent document activity</h2>
     {activity === null ? <p role="status">Recent document activity is unavailable.</p> :
       activity.length ? <ul className="organisation-list recent-contract-activity">
         {activity.map(item => <li key={item.projectId + "/" + item.contractId}>

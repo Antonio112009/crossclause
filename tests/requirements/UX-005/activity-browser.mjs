@@ -4,7 +4,10 @@ import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { readDraft } from "../../../src/lib/contract.ts"
-import { saveContract } from "../../../src/server/contracts.ts"
+import { createContract as createStoredContract, saveContract } from "../../../src/server/contracts.ts"
+import { recentOrganisationActivity } from "../../../src/server/organisation-activity.ts"
+import { listProjectAccess } from "../../../src/server/project-access.ts"
+import { setProjectArchived } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -24,6 +27,18 @@ try {
   await page.getByRole("link", { name: /Browser Fixture Studio/ }).click()
   await page.waitForURL(/\/workspace\/[a-f0-9-]+$/)
   const organisation = page.url()
+  const home = origin + "/workspace"
+  const checkbox = page.getByRole("checkbox", { name: "Keep this organisation isolated" })
+  async function setIsolation(isolated) {
+    await page.goto(organisation)
+    await checkbox.setChecked(isolated)
+    await button(page, "Save isolation setting").click()
+    await page.getByText(isolated ? "On" : "Off", { exact: true }).waitFor()
+  }
+  await setIsolation(false)
+  await page.goto(home)
+  await feed(page).getByText("No saved document activity.", { exact: true }).waitFor()
+  await setIsolation(true)
   await feed(page).getByText("No saved document activity.", { exact: true }).waitFor()
 
   async function createContract(projectName, title) {
@@ -57,7 +72,7 @@ try {
   assert.match(await link.locator("time").getAttribute("datetime"), /^\d{4}-\d{2}-\d{2}T/)
   assert.equal(new URL(await link.getAttribute("href"), origin).href, allowed.contract + "?revision=2")
   assert.equal(new URL(await activity(page, restrictedTitle).getAttribute("href"), origin).href, restricted.contract + "?revision=1")
-  await page.goto(origin + "/workspace")
+  await page.goto(home)
   assert.equal(await feed(page).count(), 0)
   assert.equal(await page.getByText(allowedTitle, { exact: true }).count(), 0)
 
@@ -65,6 +80,30 @@ try {
   const invitee = { email: "reader@example.test", name: "Activity Reader", role: "reader", password }
   await registerColleague(page, reader, invitee)
   await enrolFirstSession(reader, { origin, ...invitee })
+  const readerAccess = (await listProjectAccess(pool, scope)).find(person => person.email === invitee.email)
+  assert(readerAccess)
+  await setIsolation(false)
+  await page.goto(home)
+  assert.equal(new URL(await activity(page, allowedTitle).getAttribute("href"), origin).href, allowed.contract + "?revision=2")
+  await reader.goto(home)
+  assert.equal(await feed(reader).count(), 0)
+  assert.equal(await recentOrganisationActivity(pool, { ...scope, actorId: readerAccess.id }, "home"), null)
+  await activity(page, restrictedTitle).waitFor()
+  const archivedProject = new URL(restricted.project).pathname.split("/").at(-1)
+  assert.equal(await setProjectArchived(pool, { ...scope, projectId: archivedProject }, 1, true), "saved")
+  const archived = await recentOrganisationActivity(pool, scope, "home")
+  assert.equal(archived.some(item => item.projectId === archivedProject), false)
+  const extraScope = { ...scope, contractId: randomUUID() }
+  assert(await createStoredContract(pool, extraScope, "More recent agreement"))
+  assert(await createStoredContract(pool, { ...scope, contractId: randomUUID() }, "Newest agreement"))
+  await page.reload()
+  await feed(page).getByRole("link", { name: /Newest agreement/ }).waitFor()
+  assert.equal(await feed(page).getByRole("link").count(), 3)
+  assert.equal(await activity(page, restrictedTitle).count(), 0)
+  await setIsolation(true)
+  assert.equal(await recentOrganisationActivity(pool, scope, "home"), null)
+  await page.goto(home)
+  assert.equal(await feed(page).count(), 0)
   await reader.goto(organisation)
   const readerLink = activity(reader, allowedTitle)
   await readerLink.waitFor()
@@ -77,7 +116,7 @@ try {
   await reader.getByText("Revision 2 · Read only", { exact: true }).waitFor()
   assert.equal(await reader.getByText("Saved after the activity page was opened.", { exact: false }).count(), 0)
 
-  await page.reload()
+  await page.goto(allowed.project + "/people")
   await button(page, "Remove access for " + invitee.name).click()
   await button(page, "Remove access for " + invitee.name).waitFor({ state: "hidden" })
   const denied = await reader.request.get(organisation)
