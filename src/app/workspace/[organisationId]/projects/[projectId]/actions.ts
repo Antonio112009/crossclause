@@ -15,6 +15,7 @@ import { createClauseNote, recordClauseActivity, type ClauseActivityInput } from
 import { changeContractDraftingBrief, changeContractGoverningLaw, changeContractLetterhead, changeContractReviewDates, contractTitle, contractTitleLimit, createContract, createContractFromProjectTemplate, saveContract } from "@/server/contracts"
 import { recordDraftingDecision } from "@/server/drafting-decisions"
 import { validUuid } from "@/server/organisations"
+import { holdReasonLimit, saveProjectHold } from "@/server/project-holds"
 import { projectName, projectNameLimit, renameProject, setProjectArchived } from "@/server/projects"
 import type { DraftSave } from "@/lib/draft-save"
 import { draftingBriefFields, parseDraftingBrief } from "@/lib/drafting-brief"
@@ -71,6 +72,23 @@ export async function saveProjectArchive(organisationId: string, projectId: stri
   revalidatePath(workspace + "/questions")
   revalidatePath(workspace + "/reviews")
   redirect(workspace + "/projects/" + projectId + "/settings")
+}
+
+export async function savePreservationHold(organisationId: string, projectId: string, base: number,
+  requestId: string, active: boolean, _previous: string | null, form: FormData) {
+  if (![organisationId, projectId].every(validUuid)) return "This project is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const result = await saveProjectHold(identity.runtime.applicationPool, {
+    organisationId, projectId, actorId: identity.actor.id,
+  }, { base, requestId, active, reason: form.get("reason") }).catch(() => undefined)
+  if (result === "invalid") return `Enter a reason of up to ${holdReasonLimit} characters.`
+  if (result === "conflict") return "The hold changed. Reopen project settings before changing it again."
+  if (result === "unavailable") return "This project is unavailable."
+  if (result !== "saved") return "Could not update the preservation hold. Try again."
+  const path = `/workspace/${organisationId}/projects/${projectId}/settings`
+  revalidatePath(path)
+  redirect(path)
 }
 
 async function createProjectDraft(organisationId: string, projectId: string, requestId: string, form: FormData,

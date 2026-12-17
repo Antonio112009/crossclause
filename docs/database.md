@@ -81,6 +81,8 @@ The internal reply inbox uses existing discussion rows. A view runs with the cal
 
 The review-request inbox uses a [security-invoker view](https://www.postgresql.org/docs/19/sql-createview.html) over authorised pending requests. Only an eligible owner or reviewer of the active project can see an entry, and the submitter is excluded. Read receipts are scoped to the recipient and request and their row policy repeats the eligibility check. Decisions remove the active inbox entry while retaining the review record.
 
+Preservation holds append attributed events for the owning organisation’s project. A foreign key to the preceding version and a unique request identifier serialise conflicting writes and preserve retry results. The application role can read and append under owner row policies. Archive and restore leave these events intact.
+
 Project access audit events are attached to invitation and grant changes by database triggers. The transaction's authenticated account supplies authorship. The application database role can read the project's events for an active owner of that organisation. It has no write privileges on the event table.
 
 Letterhead versions store optional footer text with the other presentation settings. Applying a version copies the settings into the contract revision, so changing the organisation’s letterhead cannot change a saved client copy.
