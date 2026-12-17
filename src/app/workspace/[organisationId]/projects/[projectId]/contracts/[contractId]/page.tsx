@@ -9,6 +9,7 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { contractLink, parseContractLink } from "@/lib/contract-links"
 import { readContractTab } from "@/lib/contract-tabs"
 import { findStarterVersion } from "@/lib/starter-templates"
+import { readClauseNote } from "@/server/contract-notes"
 import { readContract } from "@/server/contracts"
 import { listDraftingDecisions } from "@/server/drafting-decisions"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -17,7 +18,7 @@ import { saveDraftingDecision, writeContract } from "../../actions"
 
 export default async function ContractPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
-  searchParams: Promise<{ revision?: string | string[]; clause?: string | string[] }>
+  searchParams: Promise<{ revision?: string | string[]; clause?: string | string[]; note?: string | string[] }>
 }) {
   const { organisationId, projectId, contractId } = await params
   if (![organisationId, projectId, contractId].every(validUuid)) notFound()
@@ -50,6 +51,9 @@ export default async function ContractPage({ params, searchParams }: {
       </section>
     </IdentityShell>
   }
+  const note = target.note ? await readClauseNote(pool, scope, target.note).catch(() => undefined) : null
+  if (note === undefined) return <IdentityUnavailable />
+  const noteSelection = note && note.revision === target.revision && note.clause === target.clause ? note.selection : null
   const canEdit = !fixed && contract.canEdit
   const starter = canEdit ? findStarterVersion(contract.starterId, contract.starterVersion) : undefined
   const decisions = starter ? await listDraftingDecisions(pool, scope).catch(() => undefined) : undefined
@@ -91,6 +95,7 @@ export default async function ContractPage({ params, searchParams }: {
     savedAt: contract.savedAt.toISOString(),
     fixed,
     linkedClause: target.clause,
+    noteRange: noteSelection ? { from: noteSelection.from, to: noteSelection.to } : undefined,
     canEdit,
     canExport: contract.canExport,
     save: canEdit ? writeContract.bind(null, organisationId, projectId, contractId) : undefined,

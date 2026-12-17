@@ -9,6 +9,7 @@ import { createClauseNote, listContractNotes } from "../../../src/server/contrac
 import { createContract, saveContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
@@ -63,12 +64,32 @@ try {
   const thread = page.locator("#note-" + note.id)
   await thread.getByText(quote, { exact: true }).waitFor()
   await thread.getByRole("link", { name: "Original revision 2", exact: true }).click()
-  await page.waitForURL(href + "?revision=2&clause=definitions")
+  const annotated = href + "?revision=2&clause=definitions&note=" + note.id
+  await page.waitForURL(annotated)
+  const highlight = page.locator("mark.saved-note-highlight")
+  await highlight.getByText(quote, { exact: true }).waitFor()
+  assert.equal(await highlight.evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 237, 163)")
+  await page.emulateMedia({ media: "print" })
+  assert.equal(await highlight.evaluate(node => getComputedStyle(node).backgroundColor), "rgba(0, 0, 0, 0)")
+  await page.emulateMedia({ media: "screen" })
   const download = page.waitForEvent("download")
   await button(page, "Download DOCX draft").click()
   const document = execFileSync("unzip", ["-p", await (await download).path(), "word/document.xml"], { encoding: "utf8" })
   assert(document.includes(quote))
   assert(!document.includes(internal) && !document.includes(note.id) && !document.includes("commentRangeStart"))
+
+  const reader = await browser.newPage()
+  reader.setDefaultTimeout(7500)
+  await page.goto(workspace + "/projects/" + scope.projectId + "/people")
+  const invitee = { name: "Synthetic Quote Reader", email: "quote-reader@example.test", role: "reader", password }
+  await registerColleague(page, reader, invitee)
+  await enrolFirstSession(reader, { origin, ...invitee })
+  await reader.goto(annotated)
+  await reader.getByText("Revision 2 · Read only", { exact: true }).waitFor()
+  await reader.locator("[data-clause=definitions] .clause-body").getByText(/^Business Day means/).waitFor()
+  assert.equal(await reader.locator("mark.saved-note-highlight").count(), 0)
+  assert.equal((await reader.request.get(href + "/notes")).status(), 404)
+
   assert.equal(await createClauseNote(pool, scope, {
     id: randomUUID(), revision: 2, clause: "definitions", reason: "unresolved", body: internal,
     range: { from: 1, to: 9999 },

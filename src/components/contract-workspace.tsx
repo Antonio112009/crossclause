@@ -26,6 +26,7 @@ import { DraftingQuestions } from "@/components/drafting-questions"
 import { InsertCommands } from "@/components/insert-commands"
 import { SplitClauseDialog } from "@/components/split-clause-dialog"
 import { DraftCursorOverlays, showDraftCursors } from "@/components/draft-cursors"
+import { SavedNoteHighlight, showSavedNoteHighlight } from "@/components/saved-note-highlight"
 import { IdentityShell } from "@/components/identity-shell"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { useDraftSave } from "@/components/use-draft-save"
@@ -45,7 +46,7 @@ type ClauseForm = { kind: "add" } | { kind: "rename"; clause: ClauseId; heading:
 type ExportState = "idle" | "preparing" | "started" | "failed"
 type SaveState = "ready" | "saved" | "failed" | "recover"
 type Hint = { target: Target; edge: number; left: number; above: boolean }
-const editorExtensions = [...extensions, DraftCursorOverlays]
+const editorExtensions = [...extensions, DraftCursorOverlays, SavedNoteHighlight]
 
 function referenceButton(event: SyntheticEvent) {
   return event.target instanceof Element
@@ -335,11 +336,22 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         editor.commands.setTextSelection(position)
         setActive(target)
         scrollToClause(editor, canvas.current, target)
+        if (stored?.noteRange) {
+          const start = editor.state.doc.resolve(position).start(1)
+          const { from, to } = stored.noteRange
+          const textPosition = start + from
+          showSavedNoteHighlight(editor, { from: textPosition, to: start + to })
+          const scroller = canvas.current
+          if (scroller) {
+            const text = editor.view.coordsAtPos(textPosition)
+            scroller.scrollTop += text.top - scroller.getBoundingClientRect().top - 24
+          }
+        }
       }
       setPositionReady(true)
     })
     return () => cancelAnimationFrame(frame)
-  }, [editor, positionKey, stored?.linkedClause])
+  }, [editor, positionKey, stored?.linkedClause, stored?.noteRange])
 
   useEffect(() => {
     if (!positionKey || !positionReady || live.status === "unavailable" || !remote.confirmed.draft.order.includes(active)) return
