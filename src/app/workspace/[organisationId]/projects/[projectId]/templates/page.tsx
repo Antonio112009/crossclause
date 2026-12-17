@@ -72,7 +72,7 @@ export default async function ProjectTemplatesPage({ params, searchParams }: {
           </section>
           <section aria-labelledby="template-questions">
             <h3 id="template-questions">Questions to consider</h3>
-            <ul>{selected.questions.map(question => <li key={question}>{question}</li>)}</ul>
+            <ul>{selected.questions.map(question => <li key={question.id}>{question.text}</li>)}</ul>
           </section>
         </div>
         <DraftCreationForm key={selected.id} createLabel="Create from this template" nameLimit={contractTitleLimit} starterLaw={starterJurisdiction}

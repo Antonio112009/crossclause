@@ -8,7 +8,7 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { NameForm } from "@/components/name-form"
 import { compareSnapshots, snapshotNameLimit } from "@/lib/snapshots"
-import { findStarterTemplate } from "@/lib/starter-templates"
+import { findStarterVersion } from "@/lib/starter-templates"
 import { listContractSnapshots } from "@/server/contract-snapshots"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { contractTitleLimit, listContractRevisions, readContract } from "@/server/contracts"
@@ -68,8 +68,7 @@ export default async function VersionsPage({ params, searchParams }: {
   const versionsHref = contractHref + "/versions"
   const changes = selected ? compareSnapshots(selected.draft, head.draft) : []
   const revisionToName = selected?.revision ?? head.revision
-  const starter = findStarterTemplate(head.starterId)
-  const starterName = starter && starter.version === head.starterVersion ? starter.title : head.starterId
+  const starterName = findStarterVersion(head.starterId, head.starterVersion)?.title ?? head.starterId
   const defaultCopyTitle = head.title.length + copySuffix.length <= contractTitleLimit ? head.title + copySuffix : head.title
 
   return <IdentityShell wide actions={<SignOutButton />}>

@@ -13,6 +13,7 @@ import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
 import { DraftConflict } from "@/components/draft-conflict"
 import { DraftColleagues } from "@/components/draft-colleagues"
+import { DraftingQuestions } from "@/components/drafting-questions"
 import { DraftCursorOverlays, showDraftCursors } from "@/components/draft-cursors"
 import { IdentityShell } from "@/components/identity-shell"
 import { InspectorPassage } from "@/components/inspector-passage"
@@ -606,6 +607,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           <Button size="icon-xs" variant="ghost" aria-label="Close inspector" onClick={closeInspector}><X /></Button>
         </div>
         <div className="inspector-body">
+          {canWrite && stored?.starterQuestions && <DraftingQuestions questions={stored.starterQuestions} draft={draft}
+            active={active} hidden={Boolean(viewed)} goToClause={selectClause} />}
           {viewed ? <>
             {trail.length > 1 && <Button className="-ml-2 mb-4" variant="ghost" size="sm" onClick={back}><ArrowLeft />Back</Button>}
             <p className="eyebrow">{targetLabel(viewed, draft.order)}</p>

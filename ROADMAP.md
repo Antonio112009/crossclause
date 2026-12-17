@@ -179,7 +179,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [REV-001](docs/requirements/review.md#rev-001) Run checks · `draft` · `untested`
 - [ ] [REV-002](docs/requirements/review.md#rev-002) Check integrity · `draft` · `stale`
 - [ ] [REV-003](docs/requirements/review.md#rev-003) Triage findings · `draft` · `untested`
-- [ ] [REV-010](docs/requirements/review.md#rev-010) Ask proactive drafting questions · `draft` · `untested`
+- [ ] [REV-010](docs/requirements/review.md#rev-010) Ask proactive drafting questions · `draft` · `stale`
 - [ ] [REV-011](docs/requirements/review.md#rev-011) Turn answers into decisions · `draft` · `untested`
 
 </details>
