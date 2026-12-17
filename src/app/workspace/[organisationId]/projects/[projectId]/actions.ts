@@ -286,6 +286,10 @@ export async function writeClauseDiscussion(organisationId: string, projectId: s
     const mention = form.get("mention")
     if (mention !== null && mention !== "" && (typeof mention !== "string" || !validUuid(mention))) return "Choose a colleague with access to this discussion."
     input = { noteId, id, kind, body, mentionId: typeof mention === "string" && mention ? mention : undefined }
+  } else if (kind === "assign") {
+    const recipient = form.get("assignee")
+    if (typeof recipient !== "string" || (recipient && !validUuid(recipient))) return "Choose an eligible colleague."
+    input = recipient ? { noteId, id, kind, assigneeId: recipient } : { noteId, id, kind: "unassign" }
   } else {
     if (kind !== "resolve" && kind !== "reopen") return "This discussion action is unavailable."
     input = { noteId, id, kind }

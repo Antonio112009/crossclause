@@ -9,10 +9,10 @@ export type ReplyNotificationKey = {
   activityId: string
 }
 
-export type DiscussionNotificationType = "reply" | "mention"
+export type DiscussionNotificationType = "reply" | "mention" | "assignment"
 
 export const validDiscussionNotificationType = (type: unknown): type is DiscussionNotificationType =>
-  type === "reply" || type === "mention"
+  type === "reply" || type === "mention" || type === "assignment"
 
 type ReplyNotification = ReplyNotificationKey & {
   contractTitle: string

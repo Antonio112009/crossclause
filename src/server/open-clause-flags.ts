@@ -5,7 +5,7 @@ import { withOrganisationRead, type OrganisationScope } from "./organisations.ts
 
 type OpenFlag = {
   id: string; projectId: string; project: string; contractId: string; title: string
-  reason: NoteReason; author: string; excerpt: string; truncated: boolean; orphaned: boolean
+  reason: NoteReason; author: string; assignee: string | null; excerpt: string; truncated: boolean; orphaned: boolean
 }
 
 const scopeOfOpenFlags = `
@@ -25,7 +25,7 @@ const scopeOfOpenFlags = `
       SELECT activity.kind FROM crossclause.clause_note_activity AS activity
       WHERE (activity.organisation_id, activity.project_id, activity.contract_id, activity.note_id)
         = (note.organisation_id, note.project_id, note.contract_id, note.note_id)
-        AND activity.applied AND activity.kind <> 'reply'
+        AND activity.applied AND activity.kind IN ('resolve', 'reopen')
       ORDER BY activity.position DESC LIMIT 1
     ) IS DISTINCT FROM 'resolve'
   )
@@ -35,12 +35,19 @@ export function listOpenClauseFlags(pool: Pool, scope: OrganisationScope) {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<OpenFlag>(`${scopeOfOpenFlags}
       SELECT flags.note_id AS id, flags.project_id AS "projectId", flags.project_name AS project,
-        flags.contract_id AS "contractId", flags.title, flags.reason, flags.author_name AS author,
+        flags.contract_id AS "contractId", flags.title, flags.reason, flags.author_name AS author, assignment.assignee_name AS assignee,
         left(flags.body, 300) AS excerpt, char_length(flags.body) > 300 AS truncated,
         NOT ((head.draft -> 'clauses') ? flags.clause_id) AS orphaned
       FROM flags JOIN crossclause.contract_revision AS head
         ON (head.organisation_id, head.project_id, head.contract_id, head.revision)
           = (flags.organisation_id, flags.project_id, flags.contract_id, flags.head_revision)
+      LEFT JOIN LATERAL (
+        SELECT activity.assignee_name FROM crossclause.clause_note_activity AS activity
+        WHERE (activity.organisation_id, activity.project_id, activity.contract_id, activity.note_id)
+          = (flags.organisation_id, flags.project_id, flags.contract_id, flags.note_id)
+          AND activity.applied AND activity.kind IN ('assign', 'unassign')
+        ORDER BY activity.position DESC LIMIT 1
+      ) AS assignment ON TRUE
       ORDER BY flags.project_name, flags.title, flags.contract_id, flags.created_at DESC, flags.note_id
     `, [scope.organisationId, scope.actorId, false])
     return rows
