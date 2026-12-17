@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
+import { chromium } from "playwright"
+import { createClauseNote } from "../../../src/server/contract-notes.ts"
+import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { createOrganisation } from "../../../src/server/organisations.ts"
+import { createProject } from "../../../src/server/projects.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
+const button = (page, name) => page.getByRole("button", { name, exact: true })
+const results = (page, name) => page.getByRole("region", { name, exact: true })
+const noMatches = page => page.getByText("No matches. Try different words or another project.", { exact: true }).waitFor()
+
+async function search(page, query) {
+  await page.getByLabel("Words or quoted phrase", { exact: true }).fill(query)
+  const [response] = await Promise.all([
+    page.waitForResponse(result => result.request().method() === "POST" && Boolean(result.request().headers()["next-action"])),
+    button(page, "Search").click(),
+  ])
+  await response.finished()
+  await button(page, "Search").waitFor()
+}
+
+const browser = await chromium.launch()
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+try {
+  const owner = await browser.newPage({ viewport: { width: 375, height: 812 } })
+  const reader = await browser.newPage()
+  for (const page of [owner, reader]) page.setDefaultTimeout(7500)
+  await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
+  await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await owner.getByRole("heading", { name: "Browser Fixture Studio", exact: true }).waitFor()
+  const organisation = owner.url()
+  const [, , organisationId] = new URL(organisation).pathname.split("/")
+  await owner.getByLabel("Project name").fill("Visible commercial project")
+  await button(owner, "Create project").click()
+  await owner.getByRole("heading", { name: "Visible commercial project", exact: true }).waitFor()
+  const project = owner.url()
+  const [, , , , projectId] = new URL(project).pathname.split("/")
+  await owner.goto(project + "/people")
+  const invitee = { email: "reader@example.test", name: "Synthetic Reader", role: "reader", password }
+  await registerColleague(owner, reader, invitee)
+  await enrolFirstSession(reader, { origin, ...invitee })
+
+  const contractId = randomUUID()
+  const scope = { actorId, organisationId, projectId, contractId }
+  assert(await createContract(pool, scope, "Staged delivery agreement"))
+  const original = await readContract(pool, scope)
+  const [clause] = original.draft.order
+  const previous = structuredClone(original.draft)
+  previous.clauses[clause].content[0].content = [{ type: "text", text: "The archive-only lantern appears here." }]
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft: previous })).status, "saved")
+  const current = structuredClone(original.draft)
+  current.clauses[clause].attrs.title = "Delivery and payment"
+  current.clauses[clause].content[0].content = [
+    { type: "text", text: "Use staged del" }, { type: "text", text: "ivery approval", marks: [{ type: "bold" }] },
+    { type: "text", text: " before issuing an invoice." },
+  ]
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft: current })).status, "saved")
+  const noteText = "Internal staged delivery approval depends on a private corkboard."
+  const note = await createClauseNote(pool, scope, { id: randomUUID(), revision: 3, clause, reason: "client", body: noteText })
+  assert(note)
+  const hiddenProject = randomUUID()
+  assert(await createProject(pool, { actorId, organisationId }, hiddenProject, "Staged delivery private project"))
+  const otherOrganisation = randomUUID()
+  assert(await createOrganisation(pool, { actorId, organisationId: otherOrganisation }, "Separate search fixture"))
+  assert(await createProject(pool, { actorId, organisationId: otherOrganisation }, randomUUID(), "Staged delivery other company"))
+
+  await owner.goto(project)
+  await owner.getByRole("link", { name: "Search project", exact: true }).click()
+  await owner.getByRole("heading", { name: "Search Browser Fixture Studio", exact: true }).waitFor()
+  assert.equal(await owner.getByLabel("Project", { exact: true }).inputValue(), projectId)
+  await search(owner, '"staged delivery"')
+  await results(owner, "Contracts").getByRole("link", { name: /Staged delivery agreement/ }).waitFor()
+  const clauseHit = results(owner, "Clauses").getByRole("link", { name: /Delivery and payment/ })
+  await clauseHit.getByText(/staged delivery approval/).waitFor()
+  const noteHit = results(owner, "Internal notes").getByRole("link", { name: /private corkboard/ })
+  await noteHit.waitFor()
+  await owner.getByRole("status").getByText("3 matches found.", { exact: true }).waitFor()
+  assert.equal(new URL(owner.url()).searchParams.has("query"), false)
+  await clauseHit.click()
+  await owner.waitForURL(project + `/contracts/${contractId}?revision=3&clause=${clause}`)
+  await owner.getByTestId("canvas").getByRole("heading", { name: /Delivery and payment/ }).waitFor()
+
+  await owner.goto(organisation)
+  await owner.getByRole("link", { name: "Search organisation", exact: true }).click()
+  await search(owner, '"staged delivery"')
+  await results(owner, "Projects").getByRole("link", { name: "Staged delivery private project", exact: true }).waitFor()
+  assert.equal(await owner.getByText("Staged delivery other company", { exact: true }).count(), 0)
+  await noteHit.click()
+  await owner.waitForURL(project + `/contracts/${contractId}/notes#note-${note.id}`)
+  await owner.getByText(noteText, { exact: true }).waitFor()
+
+  await reader.goto(organisation + "/search")
+  assert.equal(await reader.getByRole("option", { name: "Staged delivery private project", exact: true }).count(), 0)
+  await search(reader, '"staged delivery"')
+  await reader.getByRole("status").getByText("2 matches found.", { exact: true }).waitFor()
+  assert.equal(await results(reader, "Internal notes").count(), 0)
+  assert.equal(await reader.getByText(/private corkboard/).count(), 0)
+  await search(reader, "corkboard")
+  await noMatches(reader)
+  await search(reader, "lantern")
+  await noMatches(reader)
+  await search(reader, '"approval delivery"')
+  await noMatches(reader)
+} finally {
+  await Promise.all([browser.close(), pool.end()])
+}

@@ -67,4 +67,6 @@ Explicitly select multiple [permitted organisations](workspace.md#org-006) from 
 
 Cover every available content type as introduced, including projects, clients, agreements, clauses, definitions, templates, attachments, notes, discussions, questions, scenarios and sources. Default to the current organisation. Extend through [LNK-008](#lnk-008). Group by type and source. Filter by project, party, date, version and status. Open the exact match.
 
+Search project and contract names, current saved clause text and internal notes from the organisation workspace. Accept words or an exact phrase in quotation marks. Offer an optional project filter from the user's visible projects. Group the results by type, identify their sources and link to the matched clause revision or note. Apply the same project and note permissions to matching text, snippets and result counts.
+
 **Acceptance.** Editors find a term in a clause and note. Readers see no trace of restricted notes in suggestions or counts. Include archives and past revisions only on request.

@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, Folder } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { NameForm } from "@/components/name-form"
+import { buttonVariants } from "@/components/ui/button"
 import { workspaceIdentity } from "@/app/_identity"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { listProjects, projectNameLimit } from "@/server/projects"
@@ -27,7 +28,10 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href="/workspace" className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Organisations</Link>
-    <header className="workspace-intro"><h1>{organisation.name}</h1></header>
+    <header className="workspace-intro project-heading">
+      <h1>{organisation.name}</h1>
+      <Link className={buttonVariants({ variant: "outline" })} href={`/workspace/${organisationId}/search`}>Search organisation</Link>
+    </header>
     <dl className="organisation-facts">
       <div><dt>Your role</dt><dd className="role-label">{organisation.role}</dd></div>
       <div><dt>Isolation</dt><dd>{organisation.isolated ? "On" : "Off"}</dd></div>
