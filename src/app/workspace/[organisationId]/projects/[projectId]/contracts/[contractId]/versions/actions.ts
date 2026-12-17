@@ -11,6 +11,7 @@ import { applyHistoricalUndo } from "@/server/historical-undo"
 import { nameContractSnapshot, restoreContractSnapshot } from "@/server/contract-snapshots"
 import { contractTitle, duplicateContractSnapshot } from "@/server/contracts"
 import { approveSnapshot, returnSnapshotForRevision, submitSnapshotForReview } from "@/server/snapshot-review-requests"
+import { linkSnapshotSchedule, unlinkSnapshotSchedule } from "@/server/snapshot-schedules"
 import { recordSigningDeclaration, signingDate } from "@/server/snapshot-signing"
 import { noteText } from "@/lib/clause-notes"
 import { validSnapshotName } from "@/lib/snapshots"
@@ -133,4 +134,21 @@ async function saveSnapshotDecision(organisationId: string, projectId: string, c
   revalidatePath(`/workspace/${organisationId}/reviews`)
   revalidatePath(`${identity.href}/versions`)
   redirect(`${identity.href}/versions#snapshot-${snapshotId}`)
+}
+
+export async function changeSnapshotSchedule(organisationId: string, projectId: string, contractId: string,
+  snapshotId: string, operation: "link" | "unlink", id: string, _previous: string | null, form: FormData) {
+  const identity = await writeScope(organisationId, projectId, contractId)
+  if (!identity || !validUuid(snapshotId)) return "Could not verify this request."
+  const scope = { ...identity.scope, snapshotId }
+  const target = form.get("schedule")
+  const operationResult = operation === "unlink" ? unlinkSnapshotSchedule(identity.pool, scope, id)
+    : operation === "link" && typeof target === "string" && target
+      ? linkSnapshotSchedule(identity.pool, scope, id, target) : null
+  if (!operationResult) return "Choose an available schedule."
+  const saved = await operationResult.catch(() => false)
+  if (!saved) return "Could not update the schedule link. Check your project access and try again."
+  const href = `${identity.href}/versions/${snapshotId}/schedules`
+  revalidatePath(href)
+  redirect(href)
 }

@@ -39,7 +39,11 @@ An owner can rename a project in its settings. Keep the existing project ID, gra
 
 Owners can archive a project from its settings and restore it from the organisation's archived projects list. Check the displayed settings version when changing archive state. Archived projects appear under that list and outside ordinary search and recent activity. Existing authorised links open the project's contracts and discussions for reading. An open editor switches to read-only when it receives the updated permission and keeps any local text. Saved snapshots remain available to people with export access. Restoring a project makes its existing drafting and organisation controls available again.
 
+From an agreement’s named snapshot, editors can link a named snapshot of another contract in the same project as a schedule. Show both revision numbers and open the exact linked revision. A newer working draft leaves the link fixed. Keep this register internal to the project. Adding and removing a link records its actor and time. A repeated link leaves one active association. A retry of a removal cannot remove a later association. Readers can follow existing links within their project grant. Archived projects keep their links available for reading and prevent changes until restored.
+
 **Acceptance.** Exclude archives from ordinary results. Restore IDs and links unchanged. Reject links to another organisation’s schedules.
+
+**Evidence.** [Archived project permissions and recovery](../../tests/requirements/ORG-003/archive.test.mjs) and [version-pinned schedules](../../tests/requirements/ORG-003/schedules.test.mjs).
 
 <a id="org-004"></a>
 ### ORG-004 · M0 · draft · Enforce access boundaries

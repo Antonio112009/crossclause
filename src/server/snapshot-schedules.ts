@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { Pool } from "pg"
+import type { ContractScope } from "./contracts.ts"
+import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
+
+type ScheduleScope = ContractScope & { snapshotId: string }
+type Schedule = { contractId: string; snapshotId: string; title: string; name: string; revision: number; linkId: string | null }
+
+export function readSnapshotScheduleRegister(pool: Pool, scope: ScheduleScope) {
+  const keys = [scope.organisationId, scope.projectId, scope.contractId, scope.snapshotId]
+  return withOrganisationRead(pool, scope, async client => {
+    const source = await client.query<{ title: string; name: string; revision: number; canEdit: boolean }>(`
+      SELECT agreement.title, snapshot.name, snapshot.revision,
+        crossclause.can_edit_project(snapshot.organisation_id, snapshot.project_id) AS "canEdit"
+      FROM crossclause.contract_snapshot AS snapshot
+      JOIN crossclause.contract AS agreement USING (organisation_id, project_id, contract_id)
+      WHERE (snapshot.organisation_id, snapshot.project_id, snapshot.contract_id, snapshot.snapshot_id) = ($1, $2, $3, $4)
+    `, keys)
+    const agreement = source.rows[0]
+    if (!agreement) return null
+    const schedules = await client.query<Schedule>(`
+      SELECT target.contract_id AS "contractId", target.snapshot_id AS "snapshotId", contract.title,
+        target.name, target.revision, link.link_id AS "linkId"
+      FROM crossclause.contract_snapshot AS target JOIN crossclause.contract USING (organisation_id, project_id, contract_id)
+      LEFT JOIN crossclause.snapshot_schedule_link AS link ON
+        (link.organisation_id, link.project_id, link.schedule_contract_id, link.schedule_snapshot_id) =
+          (target.organisation_id, target.project_id, target.contract_id, target.snapshot_id)
+        AND (link.agreement_contract_id, link.agreement_snapshot_id) = ($3, $4) AND link.removed_at IS NULL
+      WHERE target.organisation_id = $1 AND target.project_id = $2 AND target.contract_id <> $3
+        AND (link.link_id IS NOT NULL OR crossclause.can_edit_project(target.organisation_id, target.project_id))
+      ORDER BY contract.title, target.revision DESC, target.name, target.snapshot_id
+    `, keys)
+    return { agreement, links: schedules.rows.filter(item => item.linkId), candidates: schedules.rows.filter(item => !item.linkId) }
+  })
+}
+
+export async function linkSnapshotSchedule(pool: Pool, scope: ScheduleScope, requestId: string, target: string) {
+  const [contractId, snapshotId, extra] = target.split(":")
+  if (!contractId || !snapshotId || extra !== undefined || ![contractId, snapshotId, requestId].every(validUuid) ||
+    contractId.toLowerCase() === scope.contractId.toLowerCase()) return false
+  const keys = [scope.organisationId, scope.projectId, scope.contractId, scope.snapshotId, requestId, contractId, snapshotId]
+  return withOrganisationWrite(pool, scope, async client => {
+    const result = await client.query(`
+      INSERT INTO crossclause.snapshot_schedule_link (organisation_id, project_id, agreement_contract_id,
+        agreement_snapshot_id, link_id, schedule_contract_id, schedule_snapshot_id, linked_by)
+      SELECT source.organisation_id, source.project_id, source.contract_id, source.snapshot_id,
+        $5::uuid, target.contract_id, target.snapshot_id, $8::uuid
+      FROM crossclause.contract_snapshot AS source JOIN crossclause.contract_snapshot AS target USING (organisation_id, project_id)
+      WHERE (source.organisation_id, source.project_id, source.contract_id, source.snapshot_id) = ($1, $2, $3, $4)
+        AND (target.contract_id, target.snapshot_id) = ($6, $7)
+        AND crossclause.can_edit_project(source.organisation_id, source.project_id)
+      ON CONFLICT DO NOTHING
+    `, [...keys, scope.actorId])
+    if (result.rowCount) return true
+    const active = await client.query(`
+      SELECT FROM crossclause.snapshot_schedule_link AS link
+      WHERE (organisation_id, project_id, agreement_contract_id, agreement_snapshot_id, schedule_contract_id, schedule_snapshot_id)
+        = ($1, $2, $3, $4, $5, $6) AND removed_at IS NULL AND crossclause.can_edit_project(organisation_id, project_id)
+    `, [scope.organisationId, scope.projectId, scope.contractId, scope.snapshotId, contractId, snapshotId])
+    return active.rowCount === 1
+  })
+}
+
+export async function unlinkSnapshotSchedule(pool: Pool, scope: ScheduleScope, linkId: string) {
+  if (!validUuid(linkId)) return false
+  const keys = [scope.organisationId, scope.projectId, scope.contractId, scope.snapshotId, linkId]
+  return withOrganisationWrite(pool, scope, async client => {
+    const updated = await client.query(`
+      UPDATE crossclause.snapshot_schedule_link SET removed_at = now(), removed_by = $6
+      WHERE (organisation_id, project_id, agreement_contract_id, agreement_snapshot_id, link_id) = ($1, $2, $3, $4, $5)
+        AND removed_at IS NULL AND crossclause.can_edit_project(organisation_id, project_id)
+    `, [...keys, scope.actorId])
+    if (updated.rowCount) return true
+    const earlier = await client.query(`
+      SELECT FROM crossclause.snapshot_schedule_link
+      WHERE (organisation_id, project_id, agreement_contract_id, agreement_snapshot_id, link_id) = ($1, $2, $3, $4, $5)
+        AND removed_at IS NOT NULL AND crossclause.can_edit_project(organisation_id, project_id)
+    `, keys)
+    return earlier.rowCount === 1
+  })
+}
