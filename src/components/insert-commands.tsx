@@ -15,13 +15,17 @@ import { TableInsert, TableOptions } from "@/components/table-controls"
 import { insertContractTable, newContractTable } from "@/lib/contract-tables"
 import { clauseParagraphEnd, insertContractPageBreak, pageBreakInsertionPoint, type OrderedDraft } from "@/lib/contract"
 
-const commands = ["reference", "definition", "footnote", "variable", "table", "page-break", "signature"] as const
+const commands = ["reference", "clause", "definition", "footnote", "variable", "table", "page-break", "signature"] as const
 type InsertCommand = typeof commands[number]
-const topLevelCommands = new Set<InsertCommand>(["definition", "table", "signature"])
+const topLevelCommands = new Set<InsertCommand>(["clause", "definition", "table", "signature"])
 
 type Anchor = { doc: ProseMirrorNode; position: number; typed: boolean }
 
-export function InsertCommands({ editor, draft }: { editor: Editor; draft: OrderedDraft }) {
+export function InsertCommands({ editor, draft, addClause }: {
+  editor: Editor
+  draft: OrderedDraft
+  addClause: (position: number) => void
+}) {
   const t = useTranslations("insertion")
   const panel = useRef<HTMLDialogElement>(null)
   const search = useRef<HTMLInputElement>(null)
@@ -35,10 +39,12 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
   const heading = useId()
   const paragraphEnd = clauseParagraphEnd(editor.state.selection)
   const term = query.trim().toLowerCase()
+  const alias = term.replace(/^\//, "")
   const matches = commands.filter(command =>
     (!topLevelCommands.has(command) || paragraphEnd !== undefined) &&
       (command !== "page-break" || pageBreakInsertionPoint(editor.state.selection) !== undefined) &&
       `/${command} ${t(command).toLowerCase()}`.includes(term))
+    .sort((left, right) => Number(right === alias) - Number(left === alias))
 
   const open = useCallback((typed: boolean) => {
     const dialog = panel.current
@@ -105,6 +111,7 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
         editor.commands.goToNextCell()
       }
     })
+    else if (id === "clause") finish(addClause)
     else if (id === "definition") finish(position => setDefinition({ position, document: editor.state.doc }))
     else finish(() => ({ reference, footnote, variable, table })[id].current?.click())
   }

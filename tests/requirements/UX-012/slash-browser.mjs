@@ -162,6 +162,49 @@ try {
   await button(page, "Undo").click()
   assert.deepEqual(await readDocument(), beforeDefinition)
 
+  await page.setViewportSize({ width: 640, height: 810 })
+  await paragraph.evaluate(node => {
+    const editor = node.closest(".tiptap").editor
+    editor.commands.setTextSelection(editor.view.posAtDOM(node, 0) + 2)
+    editor.view.focus()
+  })
+  const originalCaret = await editor.evaluate(element => element.editor.state.selection.from)
+  const outline = page.getByRole("navigation", { name: "Document outline" })
+  const clauseTitle = outline.getByLabel("Clause title", { exact: true })
+  const openClauseForm = async () => {
+    await button(page, "Insert content").tap()
+    await menu.getByRole("button", { name: "/clause Add a clause after this one", exact: true }).tap()
+    await clauseTitle.waitFor()
+    await page.waitForFunction(() => document.activeElement?.id === "clause-title")
+  }
+  await outline.waitFor({ state: "hidden" })
+  await openClauseForm()
+  await clauseTitle.fill("Cancelled title")
+  await page.keyboard.press("Escape")
+  await outline.waitFor({ state: "hidden" })
+  assert.deepEqual(await readDocument(), beforeDefinition)
+  assert.equal(await editor.evaluate(element => element.editor.state.selection.from), originalCaret)
+
+  await editor.evaluate(element => element.editor.view.focus())
+  await paragraph.evaluate(node => {
+    const editor = node.closest(".tiptap").editor
+    editor.commands.setTextSelection(editor.view.posAtDOM(node, 0))
+  })
+  await page.keyboard.press("/")
+  await search.fill("clause")
+  await search.press("Enter")
+  await clauseTitle.fill("Additional services")
+  await button(outline, "Add").tap()
+  await outline.waitFor({ state: "hidden" })
+  const afterClause = await readDocument()
+  const sourceIndex = afterClause.content.findIndex(node => node.attrs.id === "services")
+  const addedClause = afterClause.content[sourceIndex + 1]
+  assert.equal(addedClause.attrs.title, "Additional services")
+  assert.deepEqual(addedClause.content, [{ type: "paragraph" }])
+  assert.equal(await editor.evaluate(element => element.editor.state.selection.$from.node(1).attrs.id), addedClause.attrs.id)
+  await button(page, "Undo").click()
+  assert.deepEqual(await readDocument(), beforeDefinition)
+
   await button(page, "Read").click()
   assert.equal(await button(page, "Insert content").count(), 0)
   await reader.goto(contract)
