@@ -317,4 +317,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (33);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 34
+) AS apply_project_templates \gset
+
+\if :apply_project_templates
+  \ir migrations/0034_project_templates.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (34);
+\endif
+
 COMMIT;

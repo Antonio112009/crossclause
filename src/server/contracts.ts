@@ -6,6 +6,7 @@ import { governingLawName, parseGoverningLaw, type GoverningLaw } from "../lib/g
 import { findStarterTemplate, type StarterReference, type StarterTemplate } from "../lib/starter-templates.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import type { ProjectScope } from "./projects.ts"
+import { readProjectTemplate, type ProjectTemplate } from "./project-templates.ts"
 
 export type ContractScope = ProjectScope & { contractId: string }
 type ContractSummary = { id: string; title: string }
@@ -168,25 +169,39 @@ export async function duplicateContractSnapshot(pool: Pool, scope: ContractScope
   })
 }
 
+export function createContractFromProjectTemplate(pool: Pool, scope: ContractScope, value: string,
+  source: { id: string; version: number }, governingLaw: GoverningLaw | null) {
+  const title = contractTitle(value)
+  const law = parseGoverningLaw(governingLaw?.code ?? null, governingLaw?.customName)
+  if (!title || law === undefined || ![scope.projectId, scope.contractId, source.id].every(validUuid) ||
+    !Number.isInteger(source.version) || source.version < 1 || source.version > 2_147_483_647) return Promise.resolve(null)
+  return withOrganisationWrite(pool, scope, async client => {
+    const projectTemplate = await readProjectTemplate(client, scope, source.id, source.version)
+    return projectTemplate ? persistNewContract(client, scope, title, law, { projectTemplate }) : null
+  })
+}
+
 async function persistNewContract(client: PoolClient, scope: ContractScope, title: string, law: GoverningLaw | null, input: {
   starter?: StarterTemplate
+  projectTemplate?: ProjectTemplate
   copy?: { requestId: string; draft: { version: number } & OrderedDraft }
 }): Promise<ContractSummary | null> {
-  const { starter, copy } = input
+  const { starter, projectTemplate, copy } = input
   const { organisationId, projectId, contractId, actorId } = scope
-  const keys = [organisationId, projectId, contractId, actorId, title, starter?.id ?? null, starter?.version ?? null]
+  const keys = [organisationId, projectId, contractId, actorId, title, starter?.id ?? null, starter?.version ?? null,
+    projectTemplate?.id ?? null, projectTemplate?.version ?? null]
   const lawValues = [law?.code ?? null, law?.customName ?? null]
   const requestId = copy?.requestId ?? contractId
   const result = await client.query<ContractSummary>(`
     INSERT INTO crossclause.contract (organisation_id, project_id, contract_id, created_by, title,
-      starter_template_id, starter_template_version)
-    SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7
+      starter_template_id, starter_template_version, project_template_id, project_template_version)
+    SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8, $9
     WHERE crossclause.can_edit_project($1, $2)
     ON CONFLICT (organisation_id, project_id, contract_id) DO NOTHING
     RETURNING contract_id AS id, title
   `, keys)
   if (result.rows[0]) {
-    const draft = copy?.draft ?? initialDraft(starter?.clauses ?? ["Introduction"])
+    const draft = copy?.draft ?? initialDraft(starter?.clauses ?? projectTemplate?.headings ?? ["Introduction"])
     await client.query(`
       INSERT INTO crossclause.contract_revision
         (organisation_id, project_id, contract_id, revision, request_id, created_by, draft,
@@ -201,12 +216,14 @@ async function persistNewContract(client: PoolClient, scope: ContractScope, titl
     WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND created_by = $4 AND title = $5
       AND crossclause.can_edit_project(organisation_id, project_id)
       AND starter_template_id IS NOT DISTINCT FROM $6::text AND starter_template_version IS NOT DISTINCT FROM $7::integer
+      AND project_template_id IS NOT DISTINCT FROM $8::uuid
+      AND project_template_version IS NOT DISTINCT FROM $9::integer
       AND EXISTS (
         SELECT FROM crossclause.contract_revision
-        WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = 1 AND request_id = $8
-          AND governing_law_code IS NOT DISTINCT FROM $9::text
-          AND governing_law_custom_name IS NOT DISTINCT FROM $10::text
-          AND ($11::jsonb IS NULL OR draft = $11::jsonb)
+        WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = 1 AND request_id = $10
+          AND governing_law_code IS NOT DISTINCT FROM $11::text
+          AND governing_law_custom_name IS NOT DISTINCT FROM $12::text
+          AND ($13::jsonb IS NULL OR draft = $13::jsonb)
       )
   `, [...keys, requestId, ...lawValues, copy?.draft ?? null])
   return previous.rows[0] ?? null
