@@ -20,6 +20,8 @@ Editors choose snapshot, schedules and checks. Show queue, progress, cancellatio
 
 Without a model detect broken references, blank fields, repeated numbers and missing sections required by the template. Report coverage by section and schedule.
 
+An editor can open an integrity report for a named snapshot. Show its saved revision, the rule version and the number of clauses covered. List empty bodies separately from unresolved internal references. Count repeated references to the same absent target once per clause. Link each finding to the affected clause in the saved revision. Identify the coverage of the available rules in the report.
+
 **Acceptance.** Show a missing price and reference to absent clause 9 separately. Flag an omitted schedule as a coverage gap.
 
 <a id="rev-003"></a>
