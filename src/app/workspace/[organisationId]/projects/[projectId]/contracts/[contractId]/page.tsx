@@ -53,6 +53,7 @@ export default async function ContractPage({ params, searchParams }: {
   const starter = canEdit ? findStarterVersion(contract.starterId, contract.starterVersion) : undefined
   const decisions = starter ? await listDraftingDecisions(pool, scope).catch(() => undefined) : undefined
   const draftingGuidance = starter ? {
+    preferenceKey: "crossclause:question-level:" + identity.actor.id + ":" + contractHref,
     questions: starter.questions,
     decisions: decisions ?? [],
     actions: decisions && Object.fromEntries(starter.questions.map(question => [question.id,

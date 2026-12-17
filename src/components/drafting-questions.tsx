@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useActionState, useId, useState } from "react"
+import { useActionState, useEffect, useId, useState } from "react"
 import { ArrowDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { noteLength } from "@/lib/clause-notes"
@@ -12,6 +12,13 @@ import { draftingDecisionLabels, draftingQuestions, type DraftingDecision, type 
 type Question = ReturnType<typeof draftingQuestions>[number]
 type DecisionAction = NonNullable<DraftingGuidance["actions"]>[string]
 const decisionTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
+const levels = ["Silent", "Balanced", "Thorough"] as const
+type Level = typeof levels[number]
+
+function questionLevel(value: string | null): Level {
+  return levels.find(level => level === value) ?? "Balanced"
+}
+
 
 function DecisionForm({ action, decision, revision }: {
   action: DecisionAction
@@ -43,8 +50,9 @@ function DecisionForm({ action, decision, revision }: {
   </details>
 }
 
-function QuestionCard({ question, decision, action, revision, contractHref, goToClause }: {
+function QuestionCard({ question, decision, action, revision, contractHref, goToClause, hidden }: {
   question: Question
+  hidden?: boolean
   decision?: DraftingDecision
   action?: DecisionAction
   revision: number
@@ -52,7 +60,7 @@ function QuestionCard({ question, decision, action, revision, contractHref, goTo
   goToClause: (clause: ClauseId) => void
 }) {
   const { target } = question
-  return <div className="drafting-question">
+  return <div className="drafting-question" hidden={hidden}>
     <p>{question.text}</p>
     <p className="drafting-question-reason">{question.reason}</p>
     {target && <Button variant="ghost" size="sm" onClick={() => goToClause(target)}>
@@ -80,21 +88,57 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   goToClause: (clause: ClauseId) => void
 }) {
   const [expanded, setExpanded] = useState(true)
+  const [level, setLevel] = useState<Level>("Balanced")
+  const [requested, setRequested] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const levelField = useId()
+  const showOpen = level !== "Silent" || requested
+
+  useEffect(() => {
+    try {
+      setLevel(questionLevel(sessionStorage.getItem(guidance.preferenceKey)))
+    } catch {
+      setLevel("Balanced")
+    }
+  }, [guidance.preferenceKey])
+
+  function changeLevel(value: string) {
+    const next = questionLevel(value)
+    setLevel(next)
+    setRequested(false)
+    try {
+      sessionStorage.setItem(guidance.preferenceKey, next)
+    } catch {
+      // The control remains usable when browser storage is disabled.
+    }
+  }
+
   const ranked = draftingQuestions(guidance.questions, draft, active)
   const decisions = new Map(guidance.decisions.map(decision => [decision.question, decision]))
   const open = ranked.filter(question => !decisions.has(question.id) || decisions.get(question.id)?.state === "reopened")
   const stored = ranked.filter(question => decisions.has(question.id) && decisions.get(question.id)?.state !== "reopened")
   const [first, ...others] = open
-  const card = (question: Question) => <QuestionCard key={question.id} question={question} decision={decisions.get(question.id)}
+  const card = (question: Question, hidden?: boolean) => <QuestionCard key={question.id} question={question} hidden={hidden}
+    decision={decisions.get(question.id)}
     action={guidance.actions?.[question.id]} revision={revision} contractHref={contractHref} goToClause={goToClause} />
   if (!ranked.length) return null
   return <details className="drafting-questions" hidden={hidden} open={expanded}
     onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary>Drafting questions</summary>
-    {first ? card(first) : <p className="projects-empty">Every question has a recorded decision.</p>}
+    <div className="drafting-question-settings">
+      <label htmlFor={levelField}>Guidance level</label>
+      <select id={levelField} value={level} onChange={event => changeLevel(event.currentTarget.value)}>
+        {levels.map(value => <option key={value}>{value}</option>)}
+      </select>
+    </div>
+    {first && level === "Silent" && <Button variant="outline" size="sm" onClick={() => setRequested(!requested)}>
+      {requested ? "Hide open questions" : "Show open questions"}
+    </Button>}
+    {first ? card(first, !showOpen) : <p className="projects-empty">Every question has a recorded decision.</p>}
     {!guidance.actions && <p className="projects-empty">Decision storage is unavailable. Reopen this draft to retry.</p>}
-    {others.length > 0 && <details className="drafting-questions-more">
-      <summary>Other questions ({others.length})</summary>
+    {others.length > 0 && <details className="drafting-questions-more" hidden={!showOpen} open={level === "Thorough" || moreOpen}
+      onToggle={event => { if (level !== "Thorough") setMoreOpen(event.currentTarget.open) }}>
+      <summary hidden={level === "Thorough"}>Other questions ({others.length})</summary>
       <ul>{others.map(question => <li key={question.id}>{card(question)}</li>)}</ul>
     </details>}
     {stored.length > 0 && <details className="drafting-questions-more">
