@@ -74,6 +74,7 @@ export default async function NotificationPage({ params, searchParams }: {
               <option value="reply">Replies</option>
               <option value="mention">Mentions</option>
               <option value="assignment">Assignments</option>
+              <option value="review-request">Review requests</option>
               <option value="check-completed">Completed checks</option>
               <option value="check-failed">Failed checks</option>
             </select>
@@ -88,16 +89,19 @@ export default async function NotificationPage({ params, searchParams }: {
           const key = { projectId, contractId, subjectId, eventId, source }
           const contract = `${workspace}/projects/${projectId}/contracts/${contractId}`
           const check = type === "check-completed" || type === "check-failed"
-          const destination = check ? `${contract}/checks?snapshot=${subjectId}#check-run-${eventId}`
-            : `${contract}/notes#note-${subjectId}`
-          const message = check ? type === "check-completed" ? "Saved check completed" : "Saved check failed"
+          const review = type === "review-request"
+          const destination = review ? `${contract}/versions#snapshot-${subjectId}`
+            : check ? `${contract}/checks?snapshot=${subjectId}#check-run-${eventId}` : `${contract}/notes#note-${subjectId}`
+          const message = review ? `${author} requested a snapshot review`
+            : check ? type === "check-completed" ? "Saved check completed" : "Saved check failed"
             : `${author} ${notificationMessages[type]}`
+          const openLabel = review ? "Open review request" : check ? "Open check run" : "Open discussion"
           return <li key={`${source}/${projectId}/${contractId}/${subjectId}/${eventId}`} className="version-row">
             <div className="organisation-title">
               <strong>{message}</strong>
               <span>{projectTitle} · {contractTitle} · <time dateTime={at.toISOString()}>{utcDate.format(at)} UTC</time></span>
               {read || <span className="role-label">Unread</span>}
-              <Link href={destination}>{check ? "Open check run" : "Open discussion"}</Link>
+              <Link href={destination}>{openLabel}</Link>
             </div>
             <NotificationForm key={String(read)} label={read ? "Mark unread" : "Mark read"}
               action={saveNotification.bind(null, organisationId, key, !read)} />

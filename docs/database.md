@@ -79,6 +79,8 @@ Discussion actions append to the note with its full organisation, project and co
 
 The internal reply inbox uses existing discussion rows. A view runs with the caller's role and returns replies to their own notes under the existing project policies. Read receipts reference the reply and recipient. Receipt policies require the same eligible reply for reads and changes. The notification feed has one entry per qualifying discussion action.
 
+The review-request inbox uses a [security-invoker view](https://www.postgresql.org/docs/19/sql-createview.html) over authorised pending requests. Only an eligible owner or reviewer of the active project can see an entry, and the submitter is excluded. Read receipts are scoped to the recipient and request and their row policy repeats the eligibility check. Decisions remove the active inbox entry while retaining the review record.
+
 Project access audit events are attached to invitation and grant changes by database triggers. The transaction's authenticated account supplies authorship. The application database role can read the project's events for an active owner of that organisation. It has no write privileges on the event table.
 
 Word export events capture the scoped contract, snapshot, revision, request ID, account and time. The export path appends under row security after generating the file. The insert checks the active edit grant again and reads the revision from the named snapshot. Only organisation owners can read their project's events. The application role can append specific fields and has no grants to rewrite history.
