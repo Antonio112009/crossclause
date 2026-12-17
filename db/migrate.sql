@@ -182,4 +182,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (18);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 19
+) AS apply_historical_undo \gset
+
+\if :apply_historical_undo
+  \ir migrations/0019_historical_undo.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (19);
+\endif
+
 COMMIT;

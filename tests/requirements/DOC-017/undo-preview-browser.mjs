@@ -3,7 +3,8 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { createContract, listContractRevisions, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { applyHistoricalUndo } from "../../../src/server/historical-undo.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -71,10 +72,41 @@ try {
   assert.equal((await reader.request.get(url + "?undo=3")).status(), 404)
   assert.equal((await author.request.get(url + "?undo=99")).status(), 404)
 
-  draft.clauses[clause].content[0] = paragraph(laterDeadline)
+  const lateAddition = "Keep the signed notice receipt."
+  draft.clauses[clause].content.push(paragraph(lateAddition))
   await save(5, editor)
+  const apply = page => button(page, "Apply undo as a new revision")
+  await apply(preview(3)).click()
+  await preview(3).getByRole("alert").getByText(/The draft advanced/).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, 5)
+
   await author.reload()
+  await preview(3).getByText(originalDeadline + " " + laterSentence + " " + lateAddition, { exact: true }).waitFor()
+  await apply(preview(3)).click()
+  await author.waitForURL(url + "#revision-6")
+  await author.locator("#revision-6").getByRole("link", { name: "Reverses revision 3", exact: true }).waitFor()
+  const restored = await readContract(pool, scope)
+  assert.equal(restored.revision, 6)
+  assert.deepEqual(restored.draft.clauses[clause].content, [originalDeadline, laterSentence, lateAddition].map(paragraph))
+  const [undo, collaborator, , original] = (await listContractRevisions(pool, scope)).revisions
+  assert.equal(undo.authorId, scope.actorId)
+  assert.equal(undo.undoesRevision, 3)
+  assert.equal(collaborator.authorId, editor.actorId)
+  assert.equal(original.revision, 3)
+  assert.equal(original.authorId, scope.actorId)
+
+  const replay = { revision: 6, base: 6, requestId: randomUUID() }
+  const reversion = await applyHistoricalUndo(pool, editor, replay)
+  assert.equal(reversion.status, "saved")
+  assert.equal(reversion.revision, 7)
+  assert.deepEqual(await applyHistoricalUndo(pool, editor, replay), reversion)
+  assert.equal((await readContract(pool, scope)).revision, 7)
+
+  draft.clauses[clause].content[0] = paragraph(laterDeadline)
+  await save(8, editor)
+  await author.goto(url + "?undo=3")
   await preview(3).getByText("Review the conflicting changes manually.", { exact: true }).waitFor()
+  assert.equal(await apply(preview(3)).count(), 0)
   for (const wording of [originalDeadline, changedDeadline, laterDeadline]) {
     const comparisons = preview(3).locator(".snapshot-text p").filter({ hasText: wording })
     assert.equal(await comparisons.count(), 1)
@@ -83,13 +115,15 @@ try {
   const schedule = "clause-" + randomUUID()
   draft.order.push(schedule)
   draft.clauses[schedule] = { type: "doc", attrs: { title: "Evidence schedule" }, content: [paragraph("Keep the delivery report.")] }
-  await save(6, scope)
+  await save(9, scope)
   draft.clauses[clause].content[1].content.push({ type: "reference", attrs: { target: schedule } })
-  await save(7, editor)
-  await author.goto(url + "?undo=6")
-  await preview(6).getByText("Review the references that would lose their targets.", { exact: true }).waitFor()
-  await preview(6).getByText(/→ Evidence schedule/).waitFor()
-  assert.equal((await readContract(pool, scope)).revision, 7)
+  await save(10, editor)
+  await author.goto(url + "?undo=9")
+  await preview(9).getByText("Review the references that would lose their targets.", { exact: true }).waitFor()
+  await preview(9).getByText(/→ Evidence schedule/).waitFor()
+  assert.equal(await apply(preview(9)).count(), 0)
+  assert.equal((await applyHistoricalUndo(pool, scope, { revision: 9, base: 10, requestId: randomUUID() })).status, "blocked")
+  assert.equal((await readContract(pool, scope)).revision, 10)
   const earlier = await readContract(pool, scope, 3)
   assert.equal(earlier.draft.clauses[clause].content[0].content[0].text, changedDeadline)
 } finally {

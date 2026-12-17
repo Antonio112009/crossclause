@@ -14,7 +14,7 @@ import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { contractTitleLimit, listContractRevisions, readContract } from "@/server/contracts"
 import { listSigningDeclarations, type SigningDeclaration } from "@/server/snapshot-signing"
 import { validUuid } from "@/server/organisations"
-import { declareSnapshotSigned, duplicateSnapshot, nameSnapshot, restoreSnapshot } from "./actions"
+import { declareSnapshotSigned, duplicateSnapshot, nameSnapshot, restoreSnapshot, undoRevision } from "./actions"
 import { RestoreSnapshotForm } from "./restore-form"
 import { SigningForm } from "./signing-form"
 import { UndoPreview } from "./undo-preview"
@@ -75,7 +75,8 @@ export default async function VersionsPage({ params, searchParams }: {
     const [previous, changed] = source
     if (!previous?.canEdit || !changed?.canEdit) notFound()
     undoPreview = <UndoPreview revision={undo} currentRevision={head.revision} previous={previous.draft}
-      changed={changed.draft} current={head.draft} />
+      changed={changed.draft} current={head.draft}
+      action={undoRevision.bind(null, organisationId, projectId, contractId, randomUUID(), head.revision, undo)} />
   }
 
   const contractHref = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
@@ -140,7 +141,7 @@ export default async function VersionsPage({ params, searchParams }: {
     <section className="workspace-projects" aria-labelledby="version-history-title">
       <h2 id="version-history-title">Version history</h2>
       {revisions.length > 0 ? <ul className="organisation-list">
-        {revisions.map(revision => <li key={revision.revision} className="version-row">
+        {revisions.map(revision => <li key={revision.revision} id={"revision-" + revision.revision} className="version-row">
           <div className="organisation-title">
             <strong>Revision {revision.revision}{revision.revision === head.revision && " · Current"}</strong>
             <span>
@@ -148,6 +149,10 @@ export default async function VersionsPage({ params, searchParams }: {
               {revision.authorId === identity.actor.id && " · You"}
             </span>
             {revision.restoredFrom !== null && <span>Restored from revision {revision.restoredFrom}</span>}
+            {revision.undoesRevision !== null &&
+              <Link href={contractLink(contractHref, { revision: revision.undoesRevision })}>
+                Reverses revision {revision.undoesRevision}
+              </Link>}
           </div>
           <div className="version-actions">
             <Link href={contractLink(contractHref, { revision: revision.revision })}

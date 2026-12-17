@@ -6,6 +6,7 @@ import { redirect } from "next/navigation"
 import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
 import { validUuid } from "@/server/organisations"
+import { applyHistoricalUndo } from "@/server/historical-undo"
 import { nameContractSnapshot, restoreContractSnapshot } from "@/server/contract-snapshots"
 import { contractTitle, duplicateContractSnapshot } from "@/server/contracts"
 import { recordSigningDeclaration, signingDate } from "@/server/snapshot-signing"
@@ -71,4 +72,15 @@ export async function declareSnapshotSigned(organisationId: string, projectId: s
   if (result === "unavailable") return "This snapshot is unavailable."
   if (result !== "saved") return "Could not save the signing declaration. Try again."
   redirect(`${identity.href}/versions#snapshot-${snapshot}`)
+}
+
+export async function undoRevision(organisationId: string, projectId: string, contractId: string,
+  requestId: string, base: number, revision: number, _previous: string | null, _form: FormData) {
+  const identity = await writeScope(organisationId, projectId, contractId)
+  if (!identity) return "Could not verify this request."
+  const result = await applyHistoricalUndo(identity.pool, identity.scope, { requestId, base, revision }).catch(() => undefined)
+  if (result?.status === "conflict") return "The draft advanced. Reopen version history and review a new undo preview."
+  if (result?.status === "blocked") return "This undo needs manual review. Reopen version history for the details."
+  if (result?.status !== "saved") return "Could not undo this revision. Try again."
+  redirect(identity.href + "/versions#revision-" + result.revision)
 }
