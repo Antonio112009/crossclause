@@ -98,11 +98,15 @@ Underline text with a relevant AI suggestion. Click, tap or focus and activate t
 **Acceptance.** Typing retains focus. Opening an underline never applies an edit. A missing clause is discoverable without inventing source text. Resolving a suggestion clears its marker. Print preview, DOCX and PDF contain no review decorations.
 
 <a id="ux-010"></a>
-### UX-010 · M0 · draft · Keep the contract visually prominent
+### UX-010 · M0 · verified · Keep the contract visually prominent
 
 Use a restrained corporate style with the typographic hierarchy of a legal document. In light mode place a white document on pale grey surfaces with navy headings and limited blue accents for actions, focus and selection. Use readable body type, clear clause numbering and consistent spacing. Keep toolbars compact and secondary controls visually quiet. Preserve [theme and print separation](#ux-001).
 
+Use stronger type for the active contract tab and the current clause. Retain the visible keyboard focus outline when opening an internal reference.
+
 **Acceptance.** On desktop and tablet, distinguish the active document, current clause, primary action and focused control without relying on colour alone. Check dense tables and long definitions at 200% zoom. Interface colours must not override a company’s printed letterhead.
+
+**Evidence.** [Chromium editor layout and printed letterhead at desktop, tablet and 200% zoom](../../tests/requirements/UX-010/layout.test.mjs).
 
 <a id="ux-011"></a>
 ### UX-011 · M1 · draft · Act on selected wording
