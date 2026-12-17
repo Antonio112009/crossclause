@@ -3,7 +3,7 @@
 
 import { useActionState } from "react"
 import { Button } from "@/components/ui/button"
-import { draftingBriefFields, type DraftingBrief } from "@/lib/drafting-brief"
+import { contractPreparationFields, draftingContextFields, type DraftingBrief } from "@/lib/drafting-brief"
 
 export function DraftingBriefForm({ brief, action }: {
   brief: DraftingBrief
@@ -12,10 +12,24 @@ export function DraftingBriefForm({ brief, action }: {
   const [message, submit, pending] = useActionState(action, null)
   return <form className="identity-form" action={submit}>
     <fieldset disabled={pending}>
-      {draftingBriefFields.map(({ name, label, limit }) => <div className="identity-input" key={name}>
+      {draftingContextFields.map(({ name, label, limit }) => <div className="identity-input" key={name}>
         <label htmlFor={`brief-${name}`}>{label}</label>
         <input id={`brief-${name}`} name={name} defaultValue={brief[name] ?? ""} maxLength={limit} />
       </div>)}
+      <section className="mt-4 grid gap-3" aria-labelledby="preparation-checklist-title">
+        <h3 id="preparation-checklist-title">Preparation checklist</h3>
+        {contractPreparationFields.map(({ name, label, limit, hint }) => <div className="identity-input" key={name}>
+          <div className="flex flex-wrap justify-between gap-2">
+            <label htmlFor={`brief-${name}`}>{label}</label>
+            <p id={`brief-status-${name}`} className="text-muted-foreground font-normal">
+              {brief[name] ? "Recorded in this revision" : "Open in this revision"}
+            </p>
+          </div>
+          <p id={`brief-hint-${name}`} className="text-muted-foreground font-normal">{hint}</p>
+          <input id={`brief-${name}`} name={name} defaultValue={brief[name] ?? ""} maxLength={limit}
+            aria-describedby={`brief-status-${name} brief-hint-${name}`} />
+        </div>)}
+      </section>
       {message && <p className="identity-error" role="alert">{message}</p>}
       <Button type="submit">{pending ? "Saving…" : "Save drafting brief"}</Button>
     </fieldset>

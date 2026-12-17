@@ -36,9 +36,19 @@ try {
   assert.equal(original.governingLaw, null)
   await owner.goto(contract + "/settings")
   const fields = owner.getByRole("region", { name: "Drafting brief", exact: true })
+  const checklist = owner.getByRole("region", { name: "Preparation checklist", exact: true })
+  const preparation = [
+    ["Payment amounts or basis", "paymentBasis", "Synthetic fee of GBP 2,000 for delivery"],
+    ["Currency", "paymentCurrency", "GBP"],
+    ["Key commercial dates or triggers", "commercialDates", "Within 15 days of synthetic acceptance"],
+    ["Agreed terms", "agreedTerms", "Private synthetic six-month renewal arrangement"],
+  ]
+  assert.equal(await checklist.getByText("Open in this revision", { exact: true }).count(), preparation.length)
+  const commercial = Object.fromEntries(preparation.map(([, field, value]) => [field, value]))
+  for (const [label, , value] of preparation) await checklist.getByLabel(label, { exact: true }).fill(value)
   const brief = {
     ourParty: "Synthetic North party", otherParty: "Synthetic South party", ourRole: "Synthetic supplier role",
-    transactionType: "Synthetic maintenance services", documentLanguage: "English (UK)",
+    transactionType: "Synthetic maintenance services", documentLanguage: "English (UK)", ...commercial,
   }
   await fields.getByLabel("Our party", { exact: true }).fill(brief.ourParty)
   await fields.getByLabel("Other party", { exact: true }).fill(brief.otherParty)
@@ -54,6 +64,12 @@ try {
   assert.deepEqual(confirmed.draft, original.draft)
   assert.deepEqual(confirmed.draftingBrief, brief)
   assert.equal(confirmed.governingLaw, null)
+  await owner.goto(contract + "/settings")
+  assert.equal(await checklist.getByText("Recorded in this revision", { exact: true }).count(), preparation.length)
+  for (const [label, , value] of preparation) {
+    assert.equal(await checklist.getByLabel(label, { exact: true }).inputValue(), value)
+  }
+  await owner.goto(contract)
   assert.equal((await changeContractDraftingBrief(pool, scope, { requestId: randomUUID(), base: 2, brief })).revision, 2)
   const named = await nameContractSnapshot(pool, scope, { id: randomUUID(), name: "Prepared scope", revision: 2 })
   assert(named)
@@ -85,7 +101,7 @@ try {
   const download = owner.waitForEvent("download")
   await button(owner, "Download DOCX draft").click()
   const word = execFileSync("unzip", ["-p", await (await download).path(), "word/document.xml"], { encoding: "utf8" })
-  assert(!word.includes(brief.ourParty) && !word.includes(brief.ourRole))
+  assert(!word.includes(brief.ourParty) && !word.includes(brief.ourRole) && !word.includes(brief.agreedTerms))
 
   await owner.goto(project + "/people")
   const colleague = { email: "reader@example.test", name: "Synthetic brief reader", role: "reader", password }
@@ -93,7 +109,8 @@ try {
   await enrolFirstSession(reader, { origin, ...colleague })
   const readerContract = await reader.goto(contract)
   await reader.getByText(/Our role · Synthetic supplier role/).waitFor()
-  assert(!(await readerContract.text()).includes(brief.ourParty))
+  const readerHtml = await readerContract.text()
+  assert(!readerHtml.includes(brief.ourParty) && !readerHtml.includes(brief.agreedTerms))
   assert.equal((await reader.request.get(contract + "/settings")).status(), 404)
 } finally {
   await Promise.all([browser.close(), pool.end()])
