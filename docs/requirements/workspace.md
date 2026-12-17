@@ -102,14 +102,14 @@ An editor can drag a contract onto a visible folder or an ancestor in the folder
 **Acceptance.** Move a tagged agreement into a nested folder with the mouse, then move it back using the keyboard. Its ID, revision history, open tabs, tags and clause links survive both moves. Reject cyclic nesting, unauthorised destinations and moves from a read-only archive without losing the original.
 
 <a id="org-012"></a>
-### ORG-012 · M0 · draft · Browse, favourite and pin documents
+### ORG-012 · M0 · verified · Browse, favourite and pin documents
 
-Offer list and card views with the same folder, filters, sort order and selection. Users can add or remove personal favourites. Proposed pinning policy for the pilot — owners and editors manage a shared pinned section for the project. Display each document once per result set even when both pinned and favourited.
+Offer list and card layouts for project contracts and folder contents. Both layouts keep the active folder, filters, order and pending Move destination. Remember the choice for the current browser account and project. A card thumbnail uses the contract title and an excerpt of the first paragraph from its current saved revision. A blank draft shows a title-only thumbnail. Apply project access to titles, thumbnails and controls.
 
-On the project contract list, each person with current access can add or remove a personal favourite and filter the list to their favourites. Store the shortcut by account and stable contract identifier. Other project members do not see its state. Check access again when reading the shortcut or changing it, and treat repeated requests for the same state as success. Favouriting a readable contract does not create or edit a revision.
+A person with access can add or remove a personal favourite and filter the project list to their favourites. Store the shortcut by account and stable contract identifier. Other project members do not see its state. Check access again when reading or changing the shortcut and treat repeated requests for the same state as success. Favouriting a readable contract does not create or edit a revision.
 
-Switch project contracts and folder contents between list and card layouts with the same links, order and controls. Remember the choice for the current browser account and project. Toggling the layout retains the active favourites filter and current folder.
-
-An owner or project editor can pin or unpin a contract from the project list. Show the shared pinned section to people who can read the project, in either layout. Apply the favourites filter to pinned entries as well. Show a pinned entry once, even when it is also a personal favourite. Keep a pin when the contract moves to a different folder in the same project.
+Owners and project editors can manage shared pins. Display pins in a section of both layouts and apply the favourites filter to pinned entries. Each contract appears once even when both pinned and favourited. Moving the contract within the project preserves both shortcuts.
 
 **Acceptance.** Switch from a filtered list to cards, reopen the project and check the remembered view. A colleague sees shared pins but cannot inspect another user’s favourites. Moving a document keeps both shortcuts valid. Revoking access removes its title and thumbnail from both.
+
+**Evidence.** [Layout, saved thumbnails and retained move selection](../../tests/requirements/ORG-012/layout.test.mjs), [Personal favourites and revocation](../../tests/requirements/ORG-012/favourites.test.mjs), and [Shared pins and project permissions](../../tests/requirements/ORG-012/pins.test.mjs).

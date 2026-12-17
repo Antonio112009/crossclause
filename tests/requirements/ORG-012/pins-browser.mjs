@@ -18,7 +18,8 @@ const browser = await chromium.launch()
 try {
   const page = await browser.newPage()
   const reader = await browser.newPage()
-  for (const browserPage of [page, reader]) browserPage.setDefaultTimeout(7500)
+  const editor = await browser.newPage()
+  for (const browserPage of [page, reader, editor]) browserPage.setDefaultTimeout(7500)
   const button = (root, name) => root.getByRole("button", { name, exact: true })
   const link = (root, name) => root.getByRole("link", { name, exact: true })
   const shared = root => root.getByRole("region", { name: "Shared pins" })
@@ -44,6 +45,9 @@ try {
   const invitee = { email: "reader@example.test", name: "Pin Reader", role: "reader", password }
   await registerColleague(page, reader, invitee)
   await enrolFirstSession(reader, { origin, ...invitee })
+  const writer = { email: "editor@example.test", name: "Pin Editor", role: "editor", password }
+  await registerColleague(page, editor, writer)
+  await enrolFirstSession(editor, { origin, ...writer })
   const member = (await listProjectAccess(pool, scope)).find(person => person.email === invitee.email)
   assert(member)
   const readerScope = { ...scope, actorId: member.id }
@@ -70,6 +74,15 @@ try {
   await link(reader, "Favourites").click()
   await reader.getByText("No favourites in this project.", { exact: true }).waitFor()
   assert.equal(await shared(reader).count(), 0)
+
+  await editor.goto(project)
+  await button(shared(editor), "Pin " + title).click()
+  await shared(editor).waitFor({ state: "hidden" })
+  await page.reload()
+  await shared(page).waitFor({ state: "hidden" })
+  await link(page, title).waitFor()
+  await button(page, "Pin " + title).click()
+  await link(shared(page), title).waitFor()
 
   const folder = await createProjectFolder(pool, scope, randomUUID(), null, "Pinned file folder")
   assert.equal(await moveContractToFolder(pool, scope, { contractId, folderId: folder.id, version: 1 }), "saved")

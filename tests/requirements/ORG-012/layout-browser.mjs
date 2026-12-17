@@ -3,6 +3,8 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
+import { readDraft } from "../../../src/lib/contract.ts"
+import { saveContract } from "../../../src/server/contracts.ts"
 import { createProjectFolder, moveContractToFolder } from "../../../src/server/project-folders.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -35,7 +37,13 @@ try {
   const mainContract = page.url()
   const [, , organisationId, , projectId, , contractId] = new URL(mainContract).pathname.split("/")
   const scope = { organisationId, projectId, actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID }
+  const draft = readDraft(null)
+  const excerpt = "Visible saved thumbnail text."
+  draft.clauses.definitions.content[0].content[0].text = excerpt
+  assert.equal((await saveContract(pool, { ...scope, contractId }, { requestId: randomUUID(), base: 1, draft })).status, "saved")
+  const thumbnail = root => layout(root).getByText(excerpt, { exact: true })
   await page.goto(project)
+  await thumbnail(page).waitFor({ state: "hidden" })
   await button(page, "Favourite " + names[0]).click()
   await button(page, "Favourite " + names[0]).and(page.locator('[aria-pressed="true"]')).waitFor()
   await link(page, "Favourites").click()
@@ -43,6 +51,7 @@ try {
   await button(layout(page), "Cards").tap()
   await link(layout(page), names[0]).waitFor()
   assert.equal(await layout(page).getAttribute("data-layout"), "cards")
+  await thumbnail(page).waitFor()
   assert.equal(await link(layout(page), names[1]).count(), 0)
   assert.equal(page.url(), project + "?view=favourites")
   await page.reload()
@@ -51,6 +60,7 @@ try {
   await page.waitForURL(project)
   for (const name of names) await link(layout(page), name).waitFor()
   assert.deepEqual(await layout(page).locator(".organisation-title strong").allTextContents(), names)
+  assert.equal(await link(layout(page), names[1]).locator(".contract-card-sheet > span").count(), 0)
   const first = await link(layout(page), names[0]).boundingBox()
   const second = await link(layout(page), names[1]).boundingBox()
   assert(first && second && first.x < second.x && Math.abs(first.y - second.y) < 2)
@@ -61,10 +71,16 @@ try {
   await page.goto(folderUrl)
   await layout(page).and(page.locator('[data-layout="cards"]')).waitFor()
   await link(layout(page), names[0]).waitFor()
+  await thumbnail(page).waitFor()
   assert.equal(await link(layout(page), names[1]).count(), 0)
+  await layout(page).getByText("Move", { exact: true }).tap()
+  const destination = layout(page).getByLabel("Destination folder", { exact: true })
+  await destination.selectOption("root")
   await button(layout(page), "List").tap()
   assert.equal(page.url(), folderUrl)
   assert.equal(await layout(page).getAttribute("data-layout"), "list")
+  assert.equal(await destination.inputValue(), "root")
+  await button(layout(page), "Cancel").tap()
   await button(layout(page), "Cards").tap()
   const preference = await page.evaluate(() => {
     const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:contract-layout:"))
@@ -81,6 +97,16 @@ try {
   await reader.reload()
   await link(layout(reader), names[0]).waitFor()
   assert.equal(await layout(reader).getAttribute("data-layout"), "list")
+
+  await button(layout(reader), "Cards").click()
+  await thumbnail(reader).waitFor()
+  await page.reload()
+  await button(page, "Remove access for " + invitee.name).click()
+  await button(page, "Remove access for " + invitee.name).waitFor({ state: "hidden" })
+  const revoked = await reader.request.get(project)
+  assert.equal(revoked.status(), 404)
+  assert(!(await revoked.text()).includes(excerpt))
+  assert(!(await revoked.text()).includes(names[0]))
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

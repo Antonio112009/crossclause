@@ -6,6 +6,8 @@ import { notFound } from "next/navigation"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
 import { ContractListLayout } from "@/components/contract-list-layout"
+import { ContractCardThumbnail } from "@/components/contract-card-thumbnail"
+import { listContractCardPreviews } from "@/server/contract-card-previews"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { NameForm } from "@/components/name-form"
 import { projectFoldersHref } from "@/lib/project-folders"
@@ -46,6 +48,7 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
   ]).catch(() => undefined)
   if (!content) return <IdentityUnavailable />
   const [contracts, paths] = content
+  const previews = contracts.length ? await listContractCardPreviews(pool, scope, contracts.map(contract => contract.id)).catch(() => null) : null
   const destinations = [
     { id: "root", path: "Project root" },
     ...paths.map(option => ({ id: option.id, path: ["Project root", ...option.path].join(" / ") })),
@@ -84,7 +87,10 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
           {contracts.map(contract => <li key={contract.id} className="version-row">
             <div className="folder-contract-title">
               {canEdit && destinations.length > 0 && <ContractDragHandle contract={contract.id} />}
-              <Link href={projectHref + "/contracts/" + contract.id}>{contract.title}</Link>
+              <Link className="folder-contract-link" href={projectHref + "/contracts/" + contract.id}>
+              <span>{contract.title}</span>
+              {previews?.has(contract.id) && <ContractCardThumbnail title={contract.title} excerpt={previews.get(contract.id) ?? null} />}
+            </Link>
             </div>
             {canEdit && destinations.length > 0 && <MoveContractForm contract={contract.id} destinations={destinations}
               action={moveProjectContract.bind(null, organisationId, projectId, contract.id, contract.folderVersion)} />}
