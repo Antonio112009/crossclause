@@ -8,6 +8,7 @@ import { DraftCreationForm } from "@/components/draft-creation-form"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { targetTitle } from "@/lib/contract"
+import { contractRevisionNumber } from "@/lib/contract-links"
 import { readContractSnapshot } from "@/server/contract-snapshots"
 import { contractTitleLimit, readContract } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -18,12 +19,14 @@ import { TemplateOutlineForm } from "./form"
 
 export default async function ProjectOutlineLibrary({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
-  searchParams: Promise<{ template?: string | string[]; contract?: string | string[]; snapshot?: string | string[] }>
+  searchParams: Promise<{ template?: string | string[]; version?: string | string[]; contract?: string | string[]; snapshot?: string | string[] }>
 }) {
   const { organisationId, projectId } = await params
-  const { template: requested, contract: sourceContract, snapshot: sourceSnapshot } = await searchParams
+  const { template: requested, version: requestedVersion, contract: sourceContract, snapshot: sourceSnapshot } = await searchParams
+  const version = requestedVersion === undefined ? undefined : contractRevisionNumber(requestedVersion)
   const fromSnapshot = sourceContract !== undefined || sourceSnapshot !== undefined
   if (![organisationId, projectId].every(validUuid) ||
+    version === null || (version !== undefined && requested === undefined) ||
     (requested !== undefined && (typeof requested !== "string" || !validUuid(requested))) ||
     (fromSnapshot && (requested !== undefined || typeof sourceContract !== "string" || typeof sourceSnapshot !== "string" ||
       !validUuid(sourceContract) || !validUuid(sourceSnapshot)))) notFound()
@@ -50,7 +53,8 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
   }
   const templates = source ? [] : await listProjectTemplates(pool, scope).catch(() => undefined)
   if (!templates) return <IdentityUnavailable />
-  const selected = requested === undefined ? templates[0] : templates.find(item => item.id === requested.toLowerCase())
+  const selected = requested === undefined ? templates[0] : templates.find(item =>
+    item.id === requested.toLowerCase() && (version === undefined || item.version === version))
   if (requested !== undefined && !selected) notFound()
 
   const projectHref = `/workspace/${organisationId}/projects/${projectId}`
@@ -73,8 +77,9 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
     <header className="workspace-intro"><h1>Project templates</h1><p>{project.name}</p></header>
     {selected ? <div className="template-library">
       <nav aria-label="Project template list">
-        <ul className="template-list">{templates.map(template => <li key={template.id}>
-          <Link href={library + "?template=" + template.id} aria-current={template.id === selected.id ? "page" : undefined}>
+        <ul className="template-list">{templates.map(template => <li key={`${template.id}:${template.version}`}>
+          <Link href={`${library}?${new URLSearchParams({ template: template.id, version: String(template.version) })}`}
+            aria-current={template.id === selected.id && template.version === selected.version ? "page" : undefined}>
             {template.name}
           </Link>
         </li>)}</ul>
@@ -85,7 +90,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
         <section aria-labelledby="project-template-outline"><h3 id="project-template-outline">Clause outline</h3>
           <ol>{selected.headings.map((heading, index) => <li key={index}>{heading}</li>)}</ol>
         </section>
-        <DraftCreationForm key={selected.id} createLabel="Create from this outline" nameLimit={contractTitleLimit}
+        <DraftCreationForm key={`${selected.id}:${selected.version}`} createLabel="Create from this outline" nameLimit={contractTitleLimit}
           action={addProjectTemplateContract.bind(null, organisationId, projectId, randomUUID(), selected.id, selected.version)} />
       </section>
     </div> : <p className="projects-empty">No project templates yet.</p>}

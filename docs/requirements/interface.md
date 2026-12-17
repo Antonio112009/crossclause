@@ -78,7 +78,7 @@ The right panel hosts contextual tools such as findings, [linked clauses](connec
 <a id="ux-008"></a>
 ### UX-008 · M0 · draft · Choose how to start a contract
 
-New contract opens a chooser with the [five creation methods](drafting.md#doc-001), one short example each and recently used authorised templates. Show the destination organisation and project before creating anything. Make unavailable methods clear during staged rollout. Do not select a different method silently.
+New contract opens a chooser with the [five creation methods](drafting.md#doc-001), one short example each and recently used authorised templates. Show the destination organisation and project before creating anything. Make unavailable methods clear during staged rollout. Do not select a different method silently. List up to three distinct available starter or project template versions previously used by the current account in this project, most recent first. Open the exact version for preview. Keep the shortcuts empty for a new user and exclude unavailable versions.
 
 Open the project’s New contract chooser with examples for a blank draft, starter template, copy, import and guided interview. Link each available method to its existing drafting flow. Copy lists contracts with named snapshots in the selected project. Show up to three starter versions the signed-in editor chose most recently in that project, provided those versions remain available to start a draft. Show import and interview availability explicitly. Leave the project unchanged when the editor cancels before creating a draft.
 

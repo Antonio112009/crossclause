@@ -8,7 +8,7 @@ const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const button = (page, name) => page.getByRole("button", { name, exact: true })
 const title = page => page.getByLabel("Contract title", { exact: true })
-const recent = page => page.getByRole("region", { name: "Recently used starters", exact: true })
+const recent = page => page.getByRole("region", { name: "Recently used templates", exact: true })
 const browser = await chromium.launch()
 
 try {
@@ -94,6 +94,31 @@ try {
   await editor.getByRole("heading", { name: "Second engagement", level: 1, exact: true }).waitFor()
   await editor.goto(chooser)
   assert.equal(await recent(editor).getByRole("link").count(), 1)
+
+  const outlineName = "Synthetic local outline"
+  await editor.goto(project + "/templates/project")
+  await editor.getByText("Create a template outline", { exact: true }).click()
+  await editor.getByLabel("Template name", { exact: true }).fill(outlineName)
+  await editor.getByLabel("Clause headings, one per line", { exact: true }).fill("Scope of work\nDelivery evidence")
+  await button(editor, "Save template outline").click()
+  const outline = editor.getByRole("region", { name: outlineName, exact: true })
+  await outline.waitFor()
+  await title(outline).fill("Draft from the local outline")
+  await button(outline, "Create from this outline").click()
+  await editor.waitForURL(/\/contracts\/[a-f0-9-]+$/)
+  await editor.goto(chooser)
+  const history = recent(editor).getByRole("link")
+  assert.equal(await history.count(), 2)
+  assert.match(await history.first().textContent(), /Synthetic local outline/)
+  const templateLink = new URL(await history.first().getAttribute("href"), origin)
+  assert.equal(templateLink.searchParams.get("version"), "1")
+  await history.first().click()
+  await outline.getByText("Version 1", { exact: true }).waitFor()
+  await outline.getByText("Delivery evidence", { exact: true }).waitFor()
+  templateLink.searchParams.set("version", "999")
+  assert.equal((await editor.request.get(templateLink.href)).status(), 404)
+  await owner.goto(chooser)
+  assert.equal(await recent(owner).count(), 0)
 } finally {
   await browser.close()
 }
