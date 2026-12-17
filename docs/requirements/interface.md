@@ -36,7 +36,7 @@ When reopening a contract tab, restore the last selected clause in this browser 
 <a id="ux-004"></a>
 ### UX-004 · M0 · draft · Use shortcuts and the command palette
 
-Open the palette with Cmd+K or Ctrl+K. Support search, section and tab navigation, undo, redo, version creation and preview. Display hints, shortcuts and role-appropriate commands. Offer touch equivalents on tablets.
+Open the palette with Cmd+K or Ctrl+K, including the same keyboard position on a Russian layout. Support search, section and tab navigation, undo, redo, version creation and preview. Display hints, shortcuts and role-appropriate commands. Offer touch equivalents on tablets.
 
 The contract toolbar opens the same palette as the keyboard shortcut. In a document, filter its clause headings and numbers alongside available actions. Use the arrow keys to reach results and Enter to run a command. Dismissing the palette returns focus to its previous control. Choosing a clause selects it in the outline and brings it into view. Editing commands require an editable draft, and print preview follows the contract's export access. Offer Split clause at an eligible caret and Merge with next clause when the current clause has a successor. Open the same confirmation dialogue as the toolbar and preserve the document selection until the editor confirms.
 

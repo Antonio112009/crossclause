@@ -36,9 +36,10 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
 
   useEffect(() => {
     function shortcut(event: globalThis.KeyboardEvent) {
+      const key = event.key.toLowerCase()
+      const matchesShortcut = key === "k" || key === "л" || event.code === "KeyK"
       if (event.defaultPrevented || event.isComposing || event.repeat || event.shiftKey || event.altKey ||
-        (!event.metaKey && !event.ctrlKey) || event.key.toLowerCase() !== "k" ||
-        document.querySelector("dialog:modal")) return
+        (!event.metaKey && !event.ctrlKey) || !matchesShortcut || document.querySelector("dialog:modal")) return
       event.preventDefault()
       show()
     }
