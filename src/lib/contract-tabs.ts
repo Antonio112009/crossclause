@@ -17,3 +17,7 @@ export function readContractTab(value: unknown, organisationId: string) {
   const href = contractLink(base, { revision: revision ?? undefined })
   return { href, projectId, contractId, revision }
 }
+
+export function contractComparisonHref(organisationId: string, left: string, right: string) {
+  return `/workspace/${organisationId}/compare?${new URLSearchParams({ left, right })}`
+}
