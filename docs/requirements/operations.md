@@ -25,6 +25,8 @@ Encrypt connections, storage and backups. Require a confirmed second factor in t
 
 For access, permission changes, imports, exports, decisions, agent calls and transfers, record actor, UTC time, organisation, operation, result, resource and revision IDs and requestId. Give owners read-only access within their organisation.
 
+Record successful project invitation creation, acceptance and revocation, and removal of project access. Write each event in the same transaction as the change and show it to organisation owners on the project's access page. Record account, project and request references without email addresses, invitation secrets or document text. Retries retain a single event for each state change.
+
 **Acceptance.** Trace an export to its initiator and revision without content, keys or full prompts. The ordinary application role cannot rewrite history.
 
 <a id="ops-004"></a>

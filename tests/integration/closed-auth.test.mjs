@@ -11,6 +11,7 @@ import { authenticationRequest, organisationRequest } from "../../src/server/acc
 import { createAuthRuntime } from "../../src/server/auth.ts"
 import { createContract, readContract, saveContract } from "../../src/server/contracts.ts"
 import { listProjectAccess, revokeProjectAccess } from "../../src/server/project-access.ts"
+import { listProjectAccessEvents } from "../../src/server/project-access-events.ts"
 import { acceptProjectInvitation, issueProjectInvitation, listProjectInvitations, registerProjectInvitee, revokeProjectInvitation } from "../../src/server/project-invitations.ts"
 import { createProject, listProjects } from "../../src/server/projects.ts"
 import { OwnerAlreadyProvisioned, provisionFirstOwner } from "../../src/server/provision-owner.ts"
@@ -225,6 +226,34 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
       assert.deepEqual(await acceptProjectInvitation(pool, restored.token, reader.actorId), { organisationId, projectId })
       assert.equal(await revokeProjectAccess(pool, scope, reader.actorId, grantVersion), false)
       assert(await readContract(pool, readerContract))
+    })
+
+    await invitationTest.test("OPS-003 project owners see attributed access events without invitation secrets or retries", async () => {
+      const { events, earlier } = await listProjectAccessEvents(pool, scope)
+      assert.equal(earlier, null)
+      assert.deepEqual(events.filter(event => event.request === input.id).map(event => [event.operation, event.actorId]), [
+        ["accepted", reader.actorId],
+        ["invited", ownerScope.actorId],
+      ])
+      assert.equal(events.filter(event => event.request === revokedId && event.operation === "invitation_revoked").length, 1)
+      assert.equal(events.filter(event => event.operation === "access_removed" && event.resourceId === reader.actorId).length, 1)
+      assert(events.every(event => event.actor && Number.isFinite(event.at.getTime())))
+      const metadata = JSON.stringify(events)
+      assert(!metadata.includes(invitee.email) && !metadata.includes(invites[0].token))
+      assert.deepEqual((await listProjectAccessEvents(pool, { ...reader, projectId })).events, [])
+      assert.deepEqual((await listProjectAccessEvents(pool, otherScope)).events, [])
+      assert.deepEqual((await listProjectAccessEvents(pool, { ...scope, projectId: secondProjectId })).events
+        .map(event => event.operation), ["accepted", "invited"])
+      await assert.rejects(pool.query("DELETE FROM crossclause.project_access_event"), { code: "42501" })
+
+      for (let index = 0; index < 25; index++) {
+        assert(await issueProjectInvitation(pool, settings.secret, scope, { ...input, id: randomUUID() }))
+      }
+      const latest = await listProjectAccessEvents(pool, scope)
+      assert.equal(latest.events.length, 25)
+      assert(latest.earlier)
+      const older = await listProjectAccessEvents(pool, scope, latest.earlier)
+      assert.deepEqual(older.events, events)
     })
   })
 
