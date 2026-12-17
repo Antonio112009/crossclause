@@ -81,7 +81,7 @@ The project library previews the initial England and Wales starter entries. Each
 <a id="tpl-008"></a>
 ### TPL-008 · M0 · draft · Design document branding visually
 
-Extend [versioned letterheads](#tpl-002) with a visual designer. Expose all page and typography controls alongside live sample pages. Configure hierarchical clause numbering, first and subsequent page headers and footers, logo placement, Draft and Confidential watermarks, cover page, generated contents, signature blocks and dynamic page counts such as Page 1 of 12. Allow preview, undo, reset and save as a new version. Signature blocks are printable layout elements only.
+Extend [versioned letterheads](#tpl-002) with a visual designer. Expose all page and typography controls alongside live sample pages. Configure hierarchical clause numbering, first and subsequent page headers and footers, logo placement, Draft and Confidential watermarks, cover page, generated contents, signature blocks and dynamic page counts such as Page 1 of 12. Allow preview, undo, reset and save as a new version. [Signature blocks](interface.md#ux-012) provide printable layout for signing.
 
 The organisation owner can create and version named letterheads. The first designer controls paper size, uniform margins, typeface, heading colour and a first-page heading line. Preview changes on a synthetic sample using the client print renderer. Reset the form to its saved settings. Saving changed settings appends an attributed version. Reopen earlier versions for viewing. If a colleague saves a newer version while the form is open, keep the unsaved choices and ask the owner to reopen the latest version before saving again. Keep the Draft label visible in the sample.
 
