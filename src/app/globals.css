@@ -393,6 +393,19 @@ button:not([disabled]) { cursor: pointer; }
 .contract-command-results [data-command-result]:hover,
 .contract-command-results [data-command-result]:focus-visible { background: var(--muted); }
 .contract-command-results [data-command-result] span { flex-shrink: 0; color: var(--soft); font-size: 11px; }
+.insert-commands {
+  --insert-width: min(320px, calc(100dvw - 16px));
+  inset: auto;
+  top: clamp(8px, var(--insert-y), calc(100dvh - 185px));
+  left: clamp(8px, var(--insert-x), calc(100dvw - var(--insert-width) - 8px));
+  width: var(--insert-width);
+  max-height: calc(100dvh - 16px);
+  margin: 0;
+}
+.insert-commands[data-above="true"] { top: auto; bottom: clamp(8px, var(--insert-y), calc(100dvh - 185px)); }
+.insert-commands::backdrop { background: transparent; }
+.insert-commands .snapshot-header { padding-block: 8px; }
+@media print { .insert-commands { display: none; } }
 @media (max-width: 720px) {
   .contract-commands-trigger span { display: none; }
   .contract-commands-trigger { min-width: 36px; }

@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
+import { chromium } from "playwright"
+import { readDraft } from "../../../src/lib/contract.ts"
+import { saveContract } from "../../../src/server/contracts.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const browser = await chromium.launch()
+
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, hasTouch: true })
+  const reader = await browser.newPage()
+  for (const browserPage of [page, reader]) browserPage.setDefaultTimeout(7500)
+  const button = (root, name) => root.getByRole("button", { name, exact: true })
+  await enrolFirstSession(page, { origin, email: "owner@example.test", password })
+  await page.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await page.getByLabel("Project name").fill("Insertion commands project")
+  await button(page, "Create project").click()
+  await page.getByRole("heading", { name: "Insertion commands project" }).waitFor()
+  const project = page.url()
+  await page.goto(project + "/people")
+  const invitee = { email: "reader@example.test", name: "Synthetic Reader", role: "reader", password }
+  await registerColleague(page, reader, invitee)
+  await enrolFirstSession(reader, { origin, ...invitee })
+  await page.goto(project)
+  await page.getByLabel("Contract title", { exact: true }).fill("Synthetic insertion agreement")
+  await button(page, "Create blank draft").click()
+  await page.waitForURL(/\/contracts\/[a-f0-9-]+$/)
+  const contract = page.url()
+  const [, , organisationId, , projectId, , contractId] = new URL(contract).pathname.split("/")
+  const scope = { organisationId, projectId, contractId, actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID }
+  const draft = readDraft(null)
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).status, "saved")
+  await page.goto(contract + "?clause=services")
+  const editor = page.getByTestId("canvas").locator(".tiptap")
+  const paragraph = editor.locator('[data-clause="services"] .clause-body p').first()
+  const menu = page.getByRole("dialog", { name: "Insert at cursor" })
+  const search = menu.getByRole("textbox", { name: "Search insertion commands" })
+  const readDocument = () => editor.evaluate(element => element.editor.state.doc.toJSON())
+
+  await paragraph.click()
+  await page.keyboard.press("Home")
+  await page.keyboard.insertText("Opening wording ")
+  const position = await editor.evaluate(element => element.editor.state.selection.from)
+  const before = await readDocument()
+  await page.keyboard.press("/")
+  await search.waitFor()
+  assert.deepEqual(await readDocument(), before)
+  const caret = await editor.evaluate(element => element.editor.view.coordsAtPos(element.editor.state.selection.from))
+  const bounds = await menu.boundingBox()
+  assert(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= 1440 && bounds.y + bounds.height <= 900)
+  assert(Math.abs(bounds.y - caret.bottom) < 190 || Math.abs(bounds.y + bounds.height - caret.top) < 190)
+  await search.fill("ref")
+  assert.equal(await menu.getByRole("button", { name: /footnote/ }).count(), 0)
+  await page.keyboard.press("ArrowDown")
+  await page.keyboard.press("Enter")
+  const linkForm = page.getByRole("dialog", { name: "Insert clause reference" })
+  await linkForm.getByLabel("Destination clause").selectOption("definitions")
+  await button(linkForm, "Insert reference").click()
+  const inserted = await editor.evaluate((element, from) => element.editor.state.doc.nodeAt(from)?.attrs.target, position)
+  assert.equal(inserted, "definitions")
+  await button(page, "Undo").click()
+  assert.deepEqual(await readDocument(), before)
+
+  await editor.evaluate((element, from) => {
+    element.editor.commands.setTextSelection(from)
+    element.editor.view.focus()
+  }, position)
+  await page.keyboard.press("/")
+  await search.fill("foot")
+  await page.keyboard.press("Enter")
+  const footnoteForm = page.getByRole("dialog", { name: "Add footnote" })
+  await button(footnoteForm, "Close footnote form").click()
+  await footnoteForm.waitFor({ state: "hidden" })
+  assert.deepEqual(await readDocument(), before)
+
+  await editor.evaluate(element => element.editor.view.focus())
+  await page.keyboard.press("/")
+  await search.fill("literal")
+  await page.keyboard.press("Escape")
+  await paragraph.filter({ hasText: "Opening wording /literal" }).waitFor()
+  await page.keyboard.type(" 2026/12/17 7/8 https://example.test")
+  await paragraph.filter({ hasText: "2026/12/17 7/8 https://example.test" }).waitFor()
+  assert.equal(await menu.count(), 0)
+
+  await page.setViewportSize({ width: 800, height: 810 })
+  await paragraph.scrollIntoViewIfNeeded()
+  const tabletPosition = position - "Opening wording ".length + 4
+  await editor.evaluate((element, from) => {
+    element.editor.commands.setTextSelection(from)
+    element.editor.view.focus()
+  }, tabletPosition)
+  await page.waitForFunction(from => document.querySelector(".tiptap")?.editor.state.selection.from === from, tabletPosition)
+  await button(page, "Insert content").tap()
+  await menu.getByRole("button", { name: /\/footnote/ }).tap()
+  await footnoteForm.getByLabel("Footnote text").fill("Retain the evidence.")
+  await button(footnoteForm, "Insert footnote").tap()
+  await footnoteForm.waitFor({ state: "hidden" })
+  const notePosition = await editor.evaluate(element => {
+    let found
+    element.editor.state.doc.descendants((node, at) => {
+      if (node.type.name === "footnote" && node.attrs.text === "Retain the evidence.") found = at
+    })
+    return found
+  })
+  assert.equal(notePosition, tabletPosition)
+  await button(page, "Read").click()
+  assert.equal(await button(page, "Insert content").count(), 0)
+  await reader.goto(contract)
+  await reader.getByRole("heading", { name: "Synthetic insertion agreement", level: 1 }).waitFor()
+  assert.equal(await button(reader, "Insert content").count(), 0)
+  assert.equal(await reader.getByTestId("canvas").locator(".tiptap").getAttribute("contenteditable"), "false")
+} finally {
+  await Promise.all([browser.close(), pool.end()])
+}
