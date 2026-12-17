@@ -531,6 +531,7 @@ button:not([disabled]) { cursor: pointer; }
 .organisation-link > svg { color: var(--primary); }
 .organisation-title { display: grid; gap: 2px; overflow-wrap: anywhere; }
 .role-label { text-transform: capitalize; }
+.activity-details { display: flex; flex-wrap: wrap; column-gap: 12px; color: var(--soft); font-size: 12px; }
 .organisation-title .role-label { color: var(--soft); font-size: 12px; }
 .organisation-empty h2 { font-weight: 680; }
 .workspace-back { color: var(--primary); display: inline-flex; gap: 6px; align-items: center; margin-bottom: 13px; }
