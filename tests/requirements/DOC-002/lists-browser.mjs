@@ -51,12 +51,14 @@ try {
   await button(page, "Bulleted list").click()
   await firstClause.locator("ul > li").getByText(action, { exact: true }).waitFor()
   await firstClause.locator("ul > li strong").getByText(action, { exact: true }).waitFor()
-  await firstClause.locator("ul > li > p").evaluate(paragraph => {
+  await firstClause.locator("ul > li:first-child > p").first().evaluate(paragraph => {
     const editor = paragraph.closest(".tiptap").editor
-    const position = editor.state.selection.$from.end()
-    editor.chain().focus().setTextSelection(position).run()
+    const endOfItem = editor.view.posAtDOM(paragraph, paragraph.childNodes.length)
+    editor.view.focus()
+    editor.commands.setTextSelection(endOfItem)
   })
   await page.keyboard.press("Enter")
+  await firstClause.locator("ul > li:nth-child(2) > p").first().waitFor()
   await page.keyboard.insertText("Keep a written record.")
   await firstClause.locator("ul > li:nth-child(2)").getByText("Keep a written record.", { exact: true }).waitFor()
   await page.keyboard.press("Tab")
