@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
+import { chromium } from "playwright"
+import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { createOrganisation } from "../../../src/server/organisations.ts"
+import { listProjectAccess } from "../../../src/server/project-access.ts"
+import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
+import { linkSnapshotSchedule, readSnapshotScheduleRegister, unlinkSnapshotSchedule } from "../../../src/server/snapshot-schedules.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const browser = await chromium.launch()
+const button = (page, name) => page.getByRole("button", { name, exact: true })
+
+async function createNamedSnapshot(scope, title, name, wording) {
+  assert(await createContract(pool, scope, title))
+  const { draft } = await readContract(pool, scope)
+  const active = draft.clauses[draft.order[0]]
+  active.content = [{ type: "paragraph", content: [{ type: "text", text: wording }] }]
+  assert.equal((await saveContract(pool, scope, { base: 1, requestId: randomUUID(), draft })).revision, 2)
+  const snapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), name, revision: 2 })
+  assert(snapshot)
+  return { ...scope, snapshotId: snapshot.id, draft }
+}
+
+try {
+  const owner = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const reader = await browser.newPage()
+  for (const page of [owner, reader]) page.setDefaultTimeout(7500)
+  await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
+  await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await owner.waitForURL(/\/workspace\/[a-f0-9-]+$/)
+  const org = owner.url()
+  const organisationId = new URL(org).pathname.split("/")[2]
+  const project = { organisationId, actorId, projectId: randomUUID() }
+  assert(await createProject(pool, project, project.projectId, "Synthetic schedule project"))
+  const home = `${org}/projects/${project.projectId}`
+  const agreement = await createNamedSnapshot({ ...project, contractId: randomUUID() }, "Synthetic master agreement",
+    "Agreed wording", "The contract uses an agreed delivery schedule.")
+  const schedule = await createNamedSnapshot({ ...project, contractId: randomUUID() }, "Synthetic delivery terms",
+    "Original dates", "Keep the original delivery dates.")
+  const otherOrg = { organisationId: randomUUID(), actorId, projectId: randomUUID() }
+  assert(await createOrganisation(pool, otherOrg, "Synthetic separate provider"))
+  assert(await createProject(pool, otherOrg, otherOrg.projectId, "Unrelated project"))
+  const outsider = await createNamedSnapshot({ ...otherOrg, contractId: randomUUID() }, "Unrelated schedule title",
+    "Separate dates", "Unrelated company data.")
+  const otherProject = { organisationId, actorId, projectId: randomUUID() }
+  assert(await createProject(pool, otherProject, otherProject.projectId, "Second project in original company"))
+  const wrongProject = await createNamedSnapshot({ ...otherProject, contractId: randomUUID() }, "Different project schedule",
+    "Other dates", "Outside the project's schedule register.")
+  for (const inaccessible of [outsider, wrongProject, agreement]) {
+    assert.equal(await linkSnapshotSchedule(pool, agreement, randomUUID(), `${inaccessible.contractId}:${inaccessible.snapshotId}`), false)
+  }
+  const agreementVersions = home + `/contracts/${agreement.contractId}/versions`
+  await owner.goto(agreementVersions)
+  await owner.getByRole("link", { name: "Schedules for snapshot Agreed wording", exact: true }).click()
+  await owner.getByRole("heading", { name: "Linked schedules", exact: true }).waitFor()
+  const register = owner.url()
+  const picker = owner.getByLabel("Schedule snapshot", { exact: true })
+  assert.equal(await picker.locator("option").count(), 2)
+  const choice = `${schedule.contractId}:${schedule.snapshotId}`
+  await picker.selectOption(choice)
+  await button(owner, "Link schedule").click()
+  const savedLink = owner.getByRole("link", { name: "Open Synthetic delivery terms, revision 2", exact: true })
+  await savedLink.waitFor()
+  assert.equal(await linkSnapshotSchedule(pool, agreement, randomUUID(), choice), true)
+  const initialLinks = (await readSnapshotScheduleRegister(pool, agreement)).links
+  assert.equal(initialLinks.length, 1)
+
+  const newer = structuredClone(schedule.draft)
+  newer.clauses[newer.order[0]].content[0].content[0].text = "Working revision now changes the delivery dates."
+  assert.equal((await saveContract(pool, schedule, { base: 2, requestId: randomUUID(), draft: newer })).revision, 3)
+  await savedLink.click()
+  await owner.waitForURL(home + `/contracts/${schedule.contractId}?revision=2`)
+  await owner.getByTestId("canvas").getByText("Keep the original delivery dates.", { exact: true }).waitFor()
+
+  await owner.goto(home + "/people")
+  const invited = { email: "schedule-reader@example.test", name: "Synthetic schedule reader", role: "reader", password }
+  await registerColleague(owner, reader, invited)
+  await enrolFirstSession(reader, { origin, ...invited })
+  await reader.goto(register)
+  await reader.getByRole("link", { name: "Open Synthetic delivery terms, revision 2", exact: true }).waitFor()
+  assert.equal(await button(reader, "Remove schedule").count(), 0)
+  assert.equal(await reader.getByLabel("Schedule snapshot", { exact: true }).count(), 0)
+  const blocked = await readSnapshotScheduleRegister(pool, { ...agreement, actorId: randomUUID() })
+  assert.equal(blocked, null)
+  assert.equal((await reader.request.get(register.replace(organisationId, otherOrg.organisationId))).status(), 404)
+
+  const firstLink = initialLinks[0].linkId
+  const access = await listProjectAccess(pool, project)
+  const readerId = access.find(person => person.email === invited.email)?.id
+  assert(readerId)
+  const readerScope = { ...agreement, actorId: readerId }
+  assert.equal(await linkSnapshotSchedule(pool, readerScope, randomUUID(), choice), false)
+  assert.equal(await unlinkSnapshotSchedule(pool, readerScope, firstLink), false)
+  assert.equal(await setProjectArchived(pool, project, 1, true), "saved")
+  await owner.goto(register)
+  await savedLink.waitFor()
+  assert.equal(await button(owner, "Remove schedule").count(), 0)
+  assert.equal(await unlinkSnapshotSchedule(pool, agreement, firstLink), false)
+  assert.equal(await setProjectArchived(pool, project, 2, false), "saved")
+  await owner.reload()
+  await button(owner, "Remove schedule").click()
+  await owner.getByText("No schedules linked to this snapshot.", { exact: true }).waitFor()
+  assert.equal(await unlinkSnapshotSchedule(pool, agreement, firstLink), true)
+  await picker.selectOption(choice)
+  await button(owner, "Link schedule").click()
+  await savedLink.waitFor()
+  assert.equal(await unlinkSnapshotSchedule(pool, agreement, firstLink), true)
+  const currentLinks = (await readSnapshotScheduleRegister(pool, agreement)).links
+  assert.equal(currentLinks.length, 1)
+  assert.notEqual(currentLinks[0].linkId, firstLink)
+} finally {
+  await Promise.all([browser.close(), pool.end()])
+}

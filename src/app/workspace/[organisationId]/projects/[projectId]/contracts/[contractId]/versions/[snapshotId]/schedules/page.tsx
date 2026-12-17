@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from "node:crypto"
+import Link from "next/link"
+import { notFound } from "next/navigation"
+import { ArrowLeft } from "lucide-react"
+import { workspaceIdentity } from "@/app/_identity"
+import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { SignOutButton } from "@/components/identity-forms"
+import { contractLink } from "@/lib/contract-links"
+import { validUuid } from "@/server/organisations"
+import { readSnapshotScheduleRegister } from "@/server/snapshot-schedules"
+import { changeSnapshotSchedule } from "../../actions"
+import { ScheduleForm } from "./schedule-form"
+
+export default async function ScheduleRegisterPage({ params }: {
+  params: Promise<{ organisationId: string; projectId: string; contractId: string; snapshotId: string }>
+}) {
+  const { organisationId, projectId, contractId, snapshotId } = await params
+  if (![organisationId, projectId, contractId, snapshotId].every(validUuid)) notFound()
+  const projectHref = `/workspace/${organisationId}/projects/${projectId}`
+  const versionsHref = `${projectHref}/contracts/${contractId}/versions`
+  const identity = await workspaceIdentity(`${versionsHref}/${snapshotId}/schedules`)
+  if (!identity) return <IdentityUnavailable />
+  const register = await readSnapshotScheduleRegister(identity.runtime.applicationPool,
+    { organisationId, projectId, contractId, snapshotId, actorId: identity.actor.id }).catch(() => undefined)
+  if (register === undefined) return <IdentityUnavailable />
+  if (!register) notFound()
+  const { agreement, links, candidates } = register
+
+  return <IdentityShell wide actions={<SignOutButton />}>
+    <Link href={`${versionsHref}#snapshot-${snapshotId}`} className="workspace-back">
+      <ArrowLeft size={16} aria-hidden="true" /> Back to version history
+    </Link>
+    <header className="workspace-intro"><h1>Linked schedules</h1>
+      <p>{agreement.title} · {agreement.name} · Revision {agreement.revision}</p>
+    </header>
+    <section className="workspace-projects" aria-labelledby="linked-schedules-title">
+      <h2 id="linked-schedules-title">Schedules for this snapshot</h2>
+      {links.length ? <ul className="organisation-list">
+        {links.map(item => <li key={item.linkId} className="version-row">
+          <div className="organisation-title">
+            <strong>{item.title}</strong>
+            <span>{item.name} · Revision {item.revision}</span>
+          </div>
+          <div className="version-actions">
+            <Link href={contractLink(`${projectHref}/contracts/${item.contractId}`, { revision: item.revision })}
+              aria-label={`Open ${item.title}, revision ${item.revision}`}>Open schedule</Link>
+            {agreement.canEdit && item.linkId && <ScheduleForm label="Remove schedule"
+              action={changeSnapshotSchedule.bind(null, organisationId, projectId, contractId, snapshotId, "unlink", item.linkId)} />}
+          </div>
+        </li>)}
+      </ul> : <p className="projects-empty">No schedules linked to this snapshot.</p>}
+      {agreement.canEdit && (candidates.length ? <ScheduleForm label="Link schedule"
+        action={changeSnapshotSchedule.bind(null, organisationId, projectId, contractId, snapshotId, "link", randomUUID())}>
+        <div className="identity-input">
+          <label htmlFor="schedule-snapshot">Schedule snapshot</label>
+          <select id="schedule-snapshot" name="schedule" required defaultValue="">
+            <option value="">Choose a named snapshot</option>
+            {candidates.map(item => <option key={`${item.contractId}:${item.snapshotId}`} value={`${item.contractId}:${item.snapshotId}`}>
+              {item.title} · {item.name} · Revision {item.revision}
+            </option>)}
+          </select>
+        </div>
+      </ScheduleForm> : <p className="projects-empty">No other named snapshots are available in this project.</p>)}
+    </section>
+  </IdentityShell>
+}

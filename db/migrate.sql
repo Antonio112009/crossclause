@@ -479,4 +479,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (51);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 52
+) AS apply_snapshot_schedule_links \gset
+
+\if :apply_snapshot_schedule_links
+  \ir migrations/0052_snapshot_schedule_links.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (52);
+\endif
+
 COMMIT;

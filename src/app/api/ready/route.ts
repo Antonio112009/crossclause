@@ -16,6 +16,7 @@ export async function GET() {
         FROM crossclause.contract LIMIT 0
       `),
       applicationPool.query("SELECT governing_law_code, governing_law_custom_name, letterhead, intended_execution_date, assessment_date, drafting_brief FROM crossclause.contract_revision LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.snapshot_schedule_link LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.drafting_question_decision LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.integrity_finding_decision LIMIT 0"),
       applicationPool.query("SELECT status, result, retry_of FROM crossclause.integrity_run LIMIT 0"),

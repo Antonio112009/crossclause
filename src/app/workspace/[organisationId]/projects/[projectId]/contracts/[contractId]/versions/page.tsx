@@ -206,6 +206,7 @@ export default async function VersionsPage({ params, searchParams }: {
             <div className="version-actions">
               <Link href={contractLink(contractHref, { revision: snapshot.revision })} aria-label={`Open snapshot ${snapshot.name}`}>Open</Link>
               <Link href={`${versionsHref}?compare=${snapshot.revision}`} aria-label={`Compare snapshot ${snapshot.name}`}>Compare</Link>
+              <Link href={`${versionsHref}/${snapshot.id}/schedules`} aria-label={`Schedules for snapshot ${snapshot.name}`}>Schedules</Link>
               {head.canExport && <Link href={`${versionsHref}/${snapshot.id}/print`}
                 aria-label={`Print view for snapshot ${snapshot.name}`}>Print view</Link>}
               {(head.canExport || organisation?.role === "reviewer") && <Link href={`${contractHref}/checks?snapshot=${snapshot.id}`}

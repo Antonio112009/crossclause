@@ -59,6 +59,8 @@ Contract rows and their revisions reference the same project through composite k
 
 Named snapshots reference an immutable revision of the same contract. Readers with project access can open snapshots, and editors can name a saved revision or restore its content. A restoration appends a revision that records its source and author, using the same head check and request retry semantics as other saves.
 
+Schedule links carry the agreement and schedule snapshot keys under one project and organisation. A partial unique index admits one active pair. A removal records its actor and time against the original link ID, preserving the row when a new association is created. The application role can set the removal fields without updating the snapshot keys.
+
 An external signing declaration references the named snapshot. A unique predecessor constraint serialises corrections against the declaration an editor saw. Declaration events are append-only and carry the signing date, explanation, author and recording time. The draft history stays independent.
 
 Contract creation from a bundled starter saves the starter ID and version with the first revision in the same transaction. Each draft gets its own clause identifiers and empty bodies. A creation retry matches the original starter reference along with the actor and title.
