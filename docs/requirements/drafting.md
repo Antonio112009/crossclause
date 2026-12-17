@@ -119,6 +119,8 @@ Group consecutive edits by author, clause and session into meaningful changes. R
 
 An editor can mark a snapshot as signed with a date and explanation without uploading the signed original. Attribute the user declaration and audit corrections. Distinguish internal approval from external signing.
 
+Record the external signing declaration against a named snapshot. Show its date and explanation in version history. A correction adds a new declaration with its own author and recording time, and retains the previous declaration. If another colleague has corrected it, reopen version history before applying a further correction.
+
 **Acceptance.** Mark V2 while V3 exists. V3 stays a draft. The marker neither authenticates the signature nor copies the original. Duplication drops the marker.
 
 <a id="doc-016"></a>

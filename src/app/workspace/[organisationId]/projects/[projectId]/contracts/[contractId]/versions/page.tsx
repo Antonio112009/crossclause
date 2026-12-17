@@ -11,11 +11,24 @@ import { compareSnapshots, snapshotNameLimit } from "@/lib/snapshots"
 import { listContractSnapshots } from "@/server/contract-snapshots"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { listContractRevisions, readContract } from "@/server/contracts"
+import { listSigningDeclarations, type SigningDeclaration } from "@/server/snapshot-signing"
 import { validUuid } from "@/server/organisations"
-import { nameSnapshot, restoreSnapshot } from "./actions"
+import { declareSnapshotSigned, nameSnapshot, restoreSnapshot } from "./actions"
 import { RestoreSnapshotForm } from "./restore-form"
+import { SigningForm } from "./signing-form"
 
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
+const calendarDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
+
+function SigningDetails({ item }: { item: SigningDeclaration }) {
+  return <>
+    <p>Declared signed externally on <time dateTime={item.signedOn}>{calendarDate.format(new Date(item.signedOn))}</time></p>
+    <p className="clause-note-body">{item.explanation}</p>
+    <span className="discussion-author">{item.author} · <time dateTime={item.declaredAt.toISOString()}>
+      {utcDate.format(item.declaredAt)} UTC
+    </time></span>
+  </>
+}
 
 function revisionNumber(value: string | string[] | undefined) {
   if (value === undefined) return undefined
@@ -43,9 +56,10 @@ export default async function VersionsPage({ params, searchParams }: {
     listContractRevisions(pool, scope, before),
     compare === undefined ? null : readContract(pool, scope, compare),
     listContractSnapshots(pool, scope),
+    listSigningDeclarations(pool, scope),
   ]).catch(() => null)
   if (!history) return <IdentityUnavailable />
-  const [head, { revisions, olderThan }, selected, snapshots] = history
+  const [head, { revisions, olderThan }, selected, snapshots, signing] = history
   if (!head || (compare !== undefined && !selected)) notFound()
 
   const contractHref = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
@@ -62,18 +76,31 @@ export default async function VersionsPage({ params, searchParams }: {
         action={nameSnapshot.bind(null, organisationId, projectId, contractId, randomUUID(), revisionToName)}
         label={`Snapshot name for revision ${revisionToName}`} createLabel="Save snapshot" nameLimit={snapshotNameLimit} />}
       {snapshots.length ? <ul className="organisation-list">
-        {snapshots.map(snapshot => <li key={snapshot.id} className="version-row">
-          <div className="organisation-title">
-            <strong>{snapshot.name}</strong>
-            <span>Revision {snapshot.revision} · <time dateTime={snapshot.namedAt.toISOString()}>{utcDate.format(snapshot.namedAt)} UTC</time></span>
-          </div>
-          <div className="version-actions">
-            <Link href={contractLink(contractHref, { revision: snapshot.revision })} aria-label={`Open snapshot ${snapshot.name}`}>Open</Link>
-            <Link href={`${versionsHref}?compare=${snapshot.revision}`} aria-label={`Compare snapshot ${snapshot.name}`}>Compare</Link>
-            {head.canEdit && <RestoreSnapshotForm name={snapshot.name}
-              action={restoreSnapshot.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID(), head.revision)} />}
-          </div>
-        </li>)}
+        {snapshots.map(snapshot => {
+          const [current, ...earlier] = signing.get(snapshot.id) ?? []
+          const declarationId = randomUUID()
+          return <li key={snapshot.id} id={`snapshot-${snapshot.id}`} className="version-row snapshot-version">
+            <div className="organisation-title">
+              <strong>{snapshot.name}</strong>
+              <span>Revision {snapshot.revision} · <time dateTime={snapshot.namedAt.toISOString()}>{utcDate.format(snapshot.namedAt)} UTC</time></span>
+              {current && <SigningDetails item={current} />}
+              {earlier.length > 0 && <details className="snapshot-signing-form">
+                <summary>Earlier declarations</summary>
+                <ol className="discussion-history">
+                  {earlier.map(item => <li key={item.id}><SigningDetails item={item} /></li>)}
+                </ol>
+              </details>}
+              {head.canEdit && <SigningForm key={current?.id ?? snapshot.id} declaration={current}
+                action={declareSnapshotSigned.bind(null, organisationId, projectId, contractId, snapshot.id, declarationId, current?.id ?? null)} />}
+            </div>
+            <div className="version-actions">
+              <Link href={contractLink(contractHref, { revision: snapshot.revision })} aria-label={`Open snapshot ${snapshot.name}`}>Open</Link>
+              <Link href={`${versionsHref}?compare=${snapshot.revision}`} aria-label={`Compare snapshot ${snapshot.name}`}>Compare</Link>
+              {head.canEdit && <RestoreSnapshotForm name={snapshot.name}
+                action={restoreSnapshot.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID(), head.revision)} />}
+            </div>
+          </li>
+        })}
       </ul> : <p className="projects-empty">No named snapshots yet.</p>}
     </section>
     <section className="workspace-projects" aria-labelledby="version-history-title">

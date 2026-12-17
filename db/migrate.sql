@@ -146,4 +146,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (14);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 15
+) AS apply_snapshot_signing_declaration \gset
+
+\if :apply_snapshot_signing_declaration
+  \ir migrations/0015_snapshot_signing_declaration.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (15);
+\endif
+
 COMMIT;
