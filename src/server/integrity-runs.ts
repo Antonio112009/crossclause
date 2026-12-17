@@ -21,6 +21,8 @@ type IntegrityRun = {
   status: "queued" | "running" | "completed" | "failed" | "cancelled"
   revision: number
   rulesVersion: number
+  retryOf: string | null
+  retryable: boolean
   result: RunResult | null
   requestedAt: Date
   updatedAt: Date
@@ -31,11 +33,13 @@ export function listIntegrityRuns(pool: Pool, scope: ContractScope, snapshotId: 
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<IntegrityRun>(`
       SELECT run_id AS id, checks, status, revision, rules_version AS "rulesVersion", result,
+        retry_of AS "retryOf",
+        status = 'failed' AND rules_version = $6 AND executor_version = $7 AS retryable,
         requested_at AS "requestedAt", updated_at AS "updatedAt", requester_id = $5 AS "requestedByMe"
       FROM crossclause.integrity_run
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND snapshot_id = $4
       ORDER BY requested_at DESC, run_id DESC LIMIT 20
-    `, [scope.organisationId, scope.projectId, scope.contractId, snapshotId, scope.actorId])
+    `, [scope.organisationId, scope.projectId, scope.contractId, snapshotId, scope.actorId, integrityRulesVersion, integrityExecutorVersion])
     return rows
   })
 }
@@ -60,6 +64,32 @@ export function enqueueIntegrityRun(pool: Pool, scope: ContractScope, snapshotId
         AND requester_id = $6 AND checks = $7 AND crossclause.can_edit_project($1, $2)
     `, values)
     return Boolean(prior.rowCount)
+  })
+}
+
+export function retryIntegrityRun(pool: Pool, scope: ContractScope, snapshotId: string, previousId: string, runId: string) {
+  if (![snapshotId, previousId, runId].every(validUuid) || previousId.toLowerCase() === runId.toLowerCase()) return null
+  const values = [scope.organisationId, scope.projectId, scope.contractId, snapshotId, previousId, runId,
+    scope.actorId, integrityRulesVersion, integrityExecutorVersion]
+  return withOrganisationWrite(pool, scope, async client => {
+    const result = await client.query(`
+      INSERT INTO crossclause.integrity_run
+        (organisation_id, project_id, contract_id, snapshot_id, run_id, revision, requester_id,
+         rules_version, executor_version, checks, retry_of)
+      SELECT organisation_id, project_id, contract_id, snapshot_id, $6, revision, $7,
+        rules_version, executor_version, checks, run_id
+      FROM crossclause.integrity_run
+      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND snapshot_id = $4 AND run_id = $5
+        AND status = 'failed' AND rules_version = $8 AND executor_version = $9 AND crossclause.can_edit_project($1, $2)
+      ON CONFLICT DO NOTHING
+    `, values)
+    if (result.rowCount) return true
+    const previouslyRetried = await client.query(`
+      SELECT FROM crossclause.integrity_run
+      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND snapshot_id = $4 AND retry_of = $5
+        AND crossclause.can_edit_project($1, $2)
+    `, values.slice(0, 5))
+    return Boolean(previouslyRetried.rowCount)
   })
 }
 

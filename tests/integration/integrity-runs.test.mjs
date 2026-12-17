@@ -6,7 +6,7 @@ import { Pool } from "pg"
 import { readDraft, removeClause } from "../../src/lib/contract.ts"
 import { nameContractSnapshot } from "../../src/server/contract-snapshots.ts"
 import { createContract, saveContract } from "../../src/server/contracts.ts"
-import { cancelIntegrityRun, enqueueIntegrityRun, listIntegrityRuns, processIntegrityRun } from "../../src/server/integrity-runs.ts"
+import { cancelIntegrityRun, enqueueIntegrityRun, listIntegrityRuns, processIntegrityRun, retryIntegrityRun } from "../../src/server/integrity-runs.ts"
 import { createProject, setProjectArchived } from "../../src/server/projects.ts"
 
 const owner = "10000000-0000-4000-8000-000000000001"
@@ -58,13 +58,34 @@ test("REV-001 database claims, cancellations and results stay attached to an aut
   assert.equal(await cancelIntegrityRun(pool, scope, snapshot, cancelled), true)
   assert.equal((await pool.query("SELECT crossclause.finish_integrity_run($1, 'completed', '{}'::jsonb) AS result", [lease])).rows[0].result, false)
 
+  const failed = randomUUID()
+  assert.equal(await enqueueIntegrityRun(pool, scope, snapshot, failed, 2), true)
+  const failedLease = randomUUID()
+  assert.equal((await pool.query("SELECT run_id FROM crossclause.claim_integrity_run($1, 1)", [failedLease])).rows[0].run_id, failed)
+  assert.equal((await pool.query("SELECT crossclause.finish_integrity_run($1, 'failed', NULL) AS result", [failedLease])).rows[0].result, true)
+  assert.equal(await retryIntegrityRun(pool, { ...scope, actorId: reader }, snapshot, failed, randomUUID()), false)
+  assert.equal(await retryIntegrityRun(pool, scope, snapshot, id, randomUUID()), false)
+  assert.deepEqual(await Promise.all([
+    retryIntegrityRun(pool, scope, snapshot, failed, randomUUID()),
+    retryIntegrityRun(pool, scope, snapshot, failed, randomUUID()),
+  ]), [true, true])
+  assert.equal(await processIntegrityRun(pool), true)
+  const attempts = await listIntegrityRuns(pool, scope, snapshot)
+  assert.equal(attempts.find(run => run.id === failed).status, "failed")
+  const [retry] = attempts.filter(run => run.retryOf === failed)
+  assert.equal(attempts.filter(run => run.retryOf === failed).length, 1)
+  assert.equal(retry.status, "completed")
+  assert.equal(retry.revision, 2)
+  assert.equal(retry.checks, 2)
+  assert.equal(retry.result.checkedClauses, null)
+
   const archived = randomUUID()
   assert.equal(await enqueueIntegrityRun(pool, scope, snapshot, archived, 2), true)
   assert.equal(await setProjectArchived(pool, projectScope, 1, true), "saved")
   assert.equal(await enqueueIntegrityRun(pool, scope, snapshot, randomUUID(), 2), false)
   assert.equal(await processIntegrityRun(pool), true)
   const runs = await listIntegrityRuns(pool, scope, snapshot)
-  assert.equal(runs.length, 3)
+  assert.equal(runs.length, 5)
   for (const id of [cancelled, archived]) {
     const run = runs.find(item => item.id === id)
     assert.equal(run.status, "cancelled")

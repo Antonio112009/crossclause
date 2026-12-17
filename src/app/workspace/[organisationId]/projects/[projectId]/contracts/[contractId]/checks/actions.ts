@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use server"
 
+import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { headers } from "next/headers"
 import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
 import { validUuid } from "@/server/organisations"
-import { cancelIntegrityRun, enqueueIntegrityRun, integrityCheck } from "@/server/integrity-runs"
+import { cancelIntegrityRun, enqueueIntegrityRun, integrityCheck, retryIntegrityRun } from "@/server/integrity-runs"
 import { recordIntegrityDecision } from "@/server/snapshot-integrity"
 
 export async function saveFindingDecision(organisationId: string, projectId: string, contractId: string,
@@ -27,7 +28,7 @@ export async function saveFindingDecision(organisationId: string, projectId: str
 }
 
 export async function changeIntegrityRun(organisationId: string, projectId: string, contractId: string,
-  snapshotId: string, runId: string, command: "queue" | "cancel", _previous: string | null, form: FormData) {
+  snapshotId: string, runId: string, command: "queue" | "cancel" | "retry", _previous: string | null, form: FormData) {
   const identity = await pageIdentity()
   if (!identity?.session || !hasConfirmedFactor(identity.session) || (await headers()).get("origin") !== identity.runtime.origin ||
     ![organisationId, projectId, contractId, snapshotId, runId].every(validUuid)) return "Could not verify this request."
@@ -37,12 +38,19 @@ export async function changeIntegrityRun(organisationId: string, projectId: stri
   const checks = (form.get("clauses") === "on" ? integrityCheck.clauses : 0) |
     (form.get("starter") === "on" ? integrityCheck.starter : 0)
   if (command === "queue" && !checks) return "Select at least one check."
-  const result = await (command === "queue"
-    ? enqueueIntegrityRun(pool, scope, snapshotId, runId, checks)
-    : cancelIntegrityRun(pool, scope, snapshotId, runId))?.catch(() => undefined)
+  const operations = {
+    queue: () => enqueueIntegrityRun(pool, scope, snapshotId, runId, checks),
+    cancel: () => cancelIntegrityRun(pool, scope, snapshotId, runId),
+    retry: () => retryIntegrityRun(pool, scope, snapshotId, runId, randomUUID()),
+  }
+  const unavailable = {
+    queue: "This snapshot requires edit access to an active project.",
+    cancel: "This run can no longer be cancelled.",
+    retry: "This run can no longer be retried. You can queue new checks on a supported snapshot.",
+  }
+  const result = await operations[command]()?.catch(() => undefined)
   if (result === undefined) return "Could not update this check run. Try again."
-  if (!result) return command === "queue" ? "This snapshot requires edit access to an active project."
-    : "This run can no longer be cancelled."
+  if (!result) return unavailable[command]
   revalidatePath(`/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/checks`)
   return null
 }

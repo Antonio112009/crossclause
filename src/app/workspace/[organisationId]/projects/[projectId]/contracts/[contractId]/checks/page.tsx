@@ -48,6 +48,8 @@ export default async function IntegrityPage({ params, searchParams }: {
   const [report, runs] = checklist
   if (!report) notFound()
   const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun } = report
+  const runIds = new Set(runs.map(run => run.id))
+  const retried = new Set(runs.map(run => run.retryOf))
   const visible = findings.filter(finding => (!type || finding.kind === type) && (!severity || finding.severity === severity))
 
   return <IdentityShell wide actions={<SignOutButton />}>
@@ -76,7 +78,7 @@ export default async function IntegrityPage({ params, searchParams }: {
     <section className="workspace-projects" aria-labelledby="integrity-runs-title">
       <h2 id="integrity-runs-title">Saved check runs</h2>
       <p>Run selected structural checks on this fixed revision. These checks use no AI or external services.</p>
-      {canRun && <IntegrityRunForm key={runs[0]?.id ?? snapshot.id} queue
+      {canRun && <IntegrityRunForm key={runs[0]?.id ?? snapshot.id} operation="queue"
         action={changeIntegrityRun.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID(), "queue")} />}
       {runs.length > 0 && <>
         <form method="get" className="my-3">
@@ -86,7 +88,7 @@ export default async function IntegrityPage({ params, searchParams }: {
           <button type="submit" className={buttonVariants({ variant: "outline" })}>Refresh run status</button>
         </form>
         <ol className="organisation-list">
-          {runs.map(run => <li key={run.id} className="version-row">
+          {runs.map(run => <li key={run.id} id={`check-run-${run.id}`} className="version-row">
             <div className="organisation-title">
               <strong className="capitalize">{run.status}</strong>
               <p>Revision {run.revision} · Rules version {run.rulesVersion} ·{" "}
@@ -95,6 +97,9 @@ export default async function IntegrityPage({ params, searchParams }: {
                 run.checks & integrityCheck.clauses ? "Empty clauses and unresolved references" : null,
                 run.checks & integrityCheck.starter ? "Missing starter sections" : null,
               ].filter(Boolean).join(" · ")}</p>
+              {run.retryOf && <p>{runIds.has(run.retryOf)
+                ? <Link href={`#check-run-${run.retryOf}`}>Retry of failed run</Link>
+                : "Retry of a previous failed run"}</p>}
               {run.result && <details>
                 <summary>{run.result.findings.length} {run.result.findings.length === 1 ? "finding" : "findings"}</summary>
                 {run.result.checkedClauses !== null && <p>Clauses checked · {run.result.checkedClauses}</p>}
@@ -110,8 +115,10 @@ export default async function IntegrityPage({ params, searchParams }: {
               </details>}
             </div>
             {canRun && run.requestedByMe && (run.status === "queued" || run.status === "running") &&
-              <IntegrityRunForm queue={false}
+              <IntegrityRunForm operation="cancel"
                 action={changeIntegrityRun.bind(null, organisationId, projectId, contractId, snapshot.id, run.id, "cancel")} />}
+            {canRun && run.retryable && !retried.has(run.id) && <IntegrityRunForm operation="retry"
+              action={changeIntegrityRun.bind(null, organisationId, projectId, contractId, snapshot.id, run.id, "retry")} />}
           </li>)}
         </ol>
       </>}
