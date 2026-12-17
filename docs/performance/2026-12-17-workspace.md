@@ -11,4 +11,13 @@ The run warmed up for 30 seconds and measured 900.8 seconds. Each operation comp
 | Search | 841.9 ms | 2,696.8 ms | 1,000 ms | Above target |
 | Save | 15 ms | 26 ms | 500 ms | Within target |
 
-The measurements cover the database adapters. HTTP processing, client rendering and concurrent review remain open under OPS-007. The workspace search target also remains open.
+## Repeat with the current-clause index
+
+The indexed application adapters at commit dcc18f3147d1891baf6908212ad488ae5869f786 used the same fixture, resource limits and 30-second warm-up. Across 900.3 measured seconds each operation completed 21,125 samples without an error. All ten drafts reopened at the expected revision with their last acknowledged wording.
+
+| Operation | p50 | p95 | Target p95 | Result |
+| --- | ---: | ---: | ---: | --- |
+| Search | 248 ms | 974.9 ms | 1,000 ms | Within target |
+| Save | 22 ms | 38.4 ms | 500 ms | Within target |
+
+Both runs measure database adapters. HTTP processing, client rendering and concurrent review remain open under OPS-007.

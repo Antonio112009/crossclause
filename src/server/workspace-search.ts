@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
-import { clauses } from "../lib/contract.ts"
 import { searchResultLimit, type WorkspaceSearchHit, type WorkspaceSearchQuery } from "../lib/workspace-search.ts"
 import { validUuid, withOrganisationRead, type OrganisationScope } from "./organisations.ts"
-
-const legacyHeadings = Object.fromEntries(clauses.map(({ id, title }) => [id, title]))
 
 export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId: string | null, query: WorkspaceSearchQuery) {
   if (projectId !== null && !validUuid(projectId)) throw Error("Invalid project filter")
@@ -29,51 +26,28 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
       ), search_query AS (
         SELECT CASE WHEN $4::boolean THEN phraseto_tsquery('pg_catalog.simple', $3)
           ELSE plainto_tsquery('pg_catalog.simple', $3) END AS value
-      ), entries (kind, project_id, project_name, contract_id, contract_title, revision, clause_id, note_id, title, body, client_id, folder_id) AS (
-        SELECT 'project', project_id, name, NULL::uuid, NULL::text, NULL::integer, NULL::text, NULL::uuid, name, NULL::text, NULL::uuid, NULL::uuid
-        FROM visible_projects
+      ), entries (kind, project_id, project_name, contract_id, contract_title, revision, clause_id, note_id, title, body, client_id, folder_id, title_fts, body_fts) AS (
+        SELECT 'project', project_id, name, NULL::uuid, NULL::text, NULL::integer, NULL::text, NULL::uuid, name, NULL::text, NULL::uuid, NULL::uuid,
+          NULL::tsvector, NULL::tsvector FROM visible_projects
         UNION ALL
-        SELECT 'client', project_id, project_name, NULL, NULL, NULL, NULL, NULL, name, NULL, client_id, NULL
-        FROM visible_clients
+        SELECT 'client', project_id, project_name, NULL, NULL, NULL, NULL, NULL, name, NULL, client_id, NULL, NULL, NULL FROM visible_clients
         UNION ALL
-        SELECT 'folder', f.project_id, project.name, NULL, NULL, NULL, NULL, NULL, f.name, NULL, NULL, f.folder_id
+        SELECT 'folder', f.project_id, project.name, NULL, NULL, NULL, NULL, NULL, f.name, NULL, NULL, f.folder_id, NULL, NULL
         FROM crossclause.project_folder AS f JOIN visible_projects AS project USING (project_id)
         WHERE f.organisation_id = $1
         UNION ALL
-        SELECT 'contract', project_id, project_name, contract_id, title, head_revision, NULL, NULL, title, NULL, NULL, NULL
-        FROM visible_contracts
+        SELECT 'contract', project_id, project_name, contract_id, title, head_revision, NULL, NULL, title, NULL, NULL, NULL, NULL, NULL FROM visible_contracts
         UNION ALL
-        SELECT 'clause', c.project_id, c.project_name, c.contract_id, c.title, revision.revision, clause.id, NULL,
-          COALESCE(clause.document #>> '{attrs,title}', $5::jsonb ->> clause.id, 'Clause'), passage.body, NULL, NULL
-        FROM visible_contracts AS c JOIN crossclause.contract_revision AS revision
-          ON (revision.organisation_id, revision.project_id, revision.contract_id, revision.revision) =
-            ($1, c.project_id, c.contract_id, c.head_revision)
-        CROSS JOIN LATERAL jsonb_each(revision.draft -> 'clauses') AS clause(id, document)
-        CROSS JOIN LATERAL (
-          WITH RECURSIVE blocks(document, path) AS (
-            SELECT block.document, ARRAY[block.position]
-            FROM jsonb_array_elements(clause.document -> 'content') WITH ORDINALITY AS block(document, position)
-            UNION ALL
-            SELECT child.document, parent.path || child.position
-            FROM blocks AS parent CROSS JOIN LATERAL jsonb_array_elements(
-              CASE WHEN parent.document ->> 'type' IN ('orderedList', 'bulletList', 'listItem', 'table', 'tableRow', 'tableHeader', 'tableCell')
-                THEN parent.document -> 'content' END
-            ) WITH ORDINALITY AS child(document, position)
-          )
-          SELECT string_agg(block.body, ' ' ORDER BY paragraph.path) AS body
-          FROM blocks AS paragraph
-          CROSS JOIN LATERAL (
-            SELECT string_agg(CASE inline.node ->> 'type' WHEN 'text' THEN inline.node ->> 'text'
-                WHEN 'footnote' THEN ' ' || (inline.node #>> '{attrs,text}') || ' '
-                WHEN 'textVariable' THEN inline.node #>> '{attrs,value}' ELSE ' ' END,
-              '' ORDER BY inline.position) AS body
-            FROM jsonb_array_elements(paragraph.document -> 'content') WITH ORDINALITY AS inline(node, position)
-          ) AS block
-          WHERE paragraph.document ->> 'type' = 'paragraph'
-        ) AS passage
+        SELECT 'clause', c.project_id, c.project_name, c.contract_id, c.title, passage.revision, passage.clause_id, NULL,
+          passage.title, passage.body, NULL, NULL, passage.title_fts, passage.body_fts
+        FROM crossclause.contract_clause_search AS passage JOIN visible_contracts AS c
+          ON (passage.project_id, passage.contract_id, passage.revision) =
+            (c.project_id, c.contract_id, c.head_revision)
+        CROSS JOIN search_query
+        WHERE passage.organisation_id = $1 AND (passage.title_fts @@ search_query.value OR passage.body_fts @@ search_query.value)
         UNION ALL
         SELECT 'note', c.project_id, c.project_name, c.contract_id, c.title, note.anchor_revision, note.clause_id, note.note_id,
-          NULL, note.body, NULL, NULL
+          NULL, note.body, NULL, NULL, NULL, NULL
         FROM visible_contracts AS c JOIN crossclause.clause_note AS note
           ON (note.organisation_id, note.project_id, note.contract_id) = ($1, c.project_id, c.contract_id)
       ), ranked AS (
@@ -82,15 +56,16 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
             project_name, contract_title, entries.title, project_id, contract_id, clause_id, note_id, client_id, folder_id) AS position
         FROM entries CROSS JOIN search_query
         CROSS JOIN LATERAL (
-          SELECT to_tsvector('pg_catalog.simple', entries.title) AS title, to_tsvector('pg_catalog.simple', entries.body) AS body
+          SELECT coalesce(entries.title_fts, to_tsvector('pg_catalog.simple', entries.title)) AS title,
+            coalesce(entries.body_fts, to_tsvector('pg_catalog.simple', entries.body)) AS body
         ) AS document
         WHERE document.title @@ search_query.value OR document.body @@ search_query.value
       )
       SELECT kind, project_id AS "projectId", project_name AS "projectName", contract_id AS "contractId",
         contract_title AS "contractTitle", revision, clause_id AS clause, note_id AS "noteId", client_id AS "clientId", folder_id AS "folderId", coalesce(title, 'Internal note') AS title,
         ts_headline('pg_catalog.simple', body, value, 'StartSel="", StopSel="", MaxFragments=1, MinWords=6, MaxWords=18') AS snippet
-      FROM ranked WHERE position <= $6 ORDER BY kind, position
-    `, [scope.organisationId, projectId, query.text, query.phrase, legacyHeadings, searchResultLimit])
+      FROM ranked WHERE position <= $5 ORDER BY kind, position
+    `, [scope.organisationId, projectId, query.text, query.phrase, searchResultLimit])
     return rows
   })
 }

@@ -371,4 +371,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (39);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 40
+) AS apply_current_clause_index \gset
+
+\if :apply_current_clause_index
+  \ir migrations/0040_index_current_clauses.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (40);
+\endif
+
 COMMIT;

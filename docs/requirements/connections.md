@@ -83,4 +83,6 @@ Search ordered and unordered lists inside saved clauses, including nested items 
 
 Include accessible project folder names with a link to the matching folder. Include accessible client names. A project filter includes clients linked to that project. Return each matching client record once and link to its visible directory or project entry.
 
+Maintain a PostgreSQL full-text index of the current saved clause content. Add and advance index entries in the same transaction as the corresponding revision and remove old head entries. Backfill existing contracts during installation updates. Keep the existing phrase, ranking, project scope and access rules. Search results link to the exact indexed revision.
+
 **Acceptance.** Editors find a term in a clause and note. Readers see no trace of restricted notes in suggestions or counts. Include archives and past revisions only on request.
