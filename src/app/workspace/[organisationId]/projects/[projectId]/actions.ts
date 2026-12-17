@@ -60,7 +60,9 @@ export async function saveProjectArchive(organisationId: string, projectId: stri
   if (result === "unavailable") return "This project is unavailable."
   if (result !== "saved") return "Could not update the project archive. Try again."
   const workspace = `/workspace/${organisationId}`
+  revalidatePath("/workspace")
   revalidatePath(workspace)
+  revalidatePath(workspace + "/questions")
   redirect(workspace + "/projects/" + projectId + "/settings")
 }
 
@@ -159,6 +161,8 @@ export async function saveDraftingDecision(organisationId: string, projectId: st
   if (result === "conflict") return "This question changed. Reopen the draft to see the latest decision."
   if (result === "unavailable") return "This drafting question is unavailable."
   if (result !== "saved") return "Could not save your decision. Try again."
+  revalidatePath("/workspace")
+  revalidatePath(`/workspace/${organisationId}/questions`)
   revalidatePath(`/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`)
   return null
 }
