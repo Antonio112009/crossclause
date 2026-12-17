@@ -1,12 +1,45 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { setTimeout as delay } from "node:timers/promises"
 import { contractRevisionNumber } from "../lib/contract-links.ts"
+import { validDraftCursor } from "../lib/draft-save.ts"
+import { readLimitedBody } from "./access-http.ts"
 import { hasConfirmedFactor, readSession, type AuthRuntime } from "./auth.ts"
 import { readContractUpdate, type ContractScope } from "./contracts.ts"
-import { joinDraft } from "./draft-presence.ts"
+import { joinDraft, recordDraftCursor } from "./draft-presence.ts"
 import { validUuid } from "./organisations.ts"
 
 const noCache = { "cache-control": "private, no-store" }
+
+export async function publishDraftCursor(runtime: AuthRuntime, request: Request, contract: Omit<ContractScope, "actorId">) {
+  const reply = (status: number) => new Response(null, { status, headers: noCache })
+  const tab = new URL(request.url).searchParams.get("tab")
+  if (request.headers.get("origin") !== runtime.origin || !tab || !validUuid(tab) ||
+    !Object.values(contract).every(validUuid)) return reply(404)
+  if (request.headers.get("content-type")?.split(";", 1)[0].trim() !== "application/json") return reply(415)
+
+  const session = await readSession(runtime, request.headers)
+  if (!session) return reply(401)
+  if (!hasConfirmedFactor(session)) return reply(403)
+
+  let payload: { cursor?: unknown; sequence?: number }
+  try {
+    const body = await readLimitedBody(request.body, 1024)
+    if (body === undefined) return reply(413)
+    payload = JSON.parse(body)
+  } catch {
+    return reply(400)
+  }
+  const sequence = payload?.sequence
+  const cursor = payload?.cursor
+  if (typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1 ||
+    (cursor !== null && !validDraftCursor(cursor))) return reply(400)
+
+  const scope = { ...contract, actorId: session.user.id }
+  const current = await readContractUpdate(runtime.applicationPool, scope, 2_147_483_647)
+  if (!current?.canEdit) return reply(404)
+  if (cursor && cursor.revision !== current.revision) return reply(409)
+  return reply(recordDraftCursor(scope, tab, sequence, cursor) ? 204 : 404)
+}
 
 export async function workingDraftEvents(runtime: AuthRuntime, request: Request, contract: Omit<ContractScope, "actorId">) {
   const origin = request.headers.get("origin")

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type SyntheticEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type SyntheticEvent } from "react"
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, Download, FileText,
@@ -13,6 +13,7 @@ import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
 import { DraftConflict } from "@/components/draft-conflict"
 import { DraftColleagues } from "@/components/draft-colleagues"
+import { DraftCursorOverlays, showDraftCursors } from "@/components/draft-cursors"
 import { IdentityShell } from "@/components/identity-shell"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { useDraftSave } from "@/components/use-draft-save"
@@ -28,6 +29,7 @@ import {
 type ExportState = "idle" | "preparing" | "started" | "failed"
 type SaveState = "ready" | "saved" | "failed" | "recover"
 type Hint = { target: Target; edge: number; left: number; above: boolean }
+const editorExtensions = [...extensions, DraftCursorOverlays]
 
 function referenceButton(event: SyntheticEvent) {
   return event.target instanceof Element
@@ -87,6 +89,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const remote = useDraftSave(initial, draft, stored)
   const canWrite = stored?.canEdit ?? true
   const [reading, setReading] = useState(false)
+  const [showCursors, setShowCursors] = useState(true)
   const editable = canWrite && !reading
   const live = useDraftEvents(stored && !stored.fixed ? `${stored.contractHref}/events?after=${stored.revision}` : undefined,
     editable ? "editing" : "viewing")
@@ -115,7 +118,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const viewed = trail.at(-1)
   const editor = useEditor({
     content: editorDocument(initial),
-    extensions,
+    extensions: editorExtensions,
     immediatelyRender: false,
     editable,
     editorProps: { attributes: { "aria-label": "Agreement text", role: "textbox", "aria-multiline": "true" } },
@@ -162,6 +165,47 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     latest.current = live.incoming.draft
     setDraft(live.incoming.draft)
   }, [editor, live.incoming, live.status, remote.confirmed.revision, remote.status])
+
+  useEffect(() => {
+    if (!editor || !stored?.canEdit || stored.fixed || live.status !== "connected") return
+    let timer: number | undefined
+    function scheduleCursor() {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        const active = editor?.isFocused && editable && remote.status === "saved"
+        const selection = editor?.state.selection
+        live.publishCursor(active && selection ? {
+          revision: remote.confirmed.revision, anchor: selection.anchor, head: selection.head,
+        } : null)
+      }, 180)
+    }
+
+    scheduleCursor()
+    editor.on("selectionUpdate", scheduleCursor).on("focus", scheduleCursor).on("blur", scheduleCursor)
+    return () => {
+      window.clearTimeout(timer)
+      editor.off("selectionUpdate", scheduleCursor).off("focus", scheduleCursor).off("blur", scheduleCursor)
+    }
+  }, [editor, editable, live.publishCursor, live.status, remote.confirmed.revision, remote.status, stored?.canEdit, stored?.fixed])
+
+  const positions = useMemo(() => {
+    if (!editor || remote.status !== "saved") return []
+    const document = editor.state.doc
+    return live.colleagues.flatMap(participant => {
+      const { cursor } = participant
+      if (!cursor || cursor.revision !== remote.confirmed.revision ||
+        Math.max(cursor.anchor, cursor.head) > document.content.size) return []
+      const head = document.resolve(cursor.head)
+      if (!head.parent.inlineContent || !document.resolve(cursor.anchor).parent.inlineContent) return []
+      const id = clauseAt(head)
+      const clause = id ? draft.order.indexOf(id) + 1 : 0
+      return clause ? [{ participant, cursor, clause }] : []
+    })
+  }, [draft, editor, live.colleagues, remote.confirmed.revision, remote.status])
+
+  useEffect(() => {
+    if (editor) showDraftCursors(editor, showCursors ? positions : [])
+  }, [editor, positions, showCursors])
 
   const unsaved = stored ? remote.status !== "saved" && live.status !== "unavailable" : saveState === "failed"
   useEffect(() => {
@@ -503,7 +547,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                 : exportState === "preparing" ? "Preparing DOCX…"
                 : exportState === "started" ? "DOCX download started" : "Could not export DOCX. Try again."}
             </span>
-            <DraftColleagues people={live.colleagues} />
+            <DraftColleagues people={live.colleagues}
+              locations={new Map(positions.map(({ participant, clause }) => [participant.id, clause]))}
+              showCursors={showCursors} setShowCursors={setShowCursors} />
           </div>
         </div>
         <div className="canvas" ref={canvas} onScroll={() => setHint(null)} data-testid="canvas">

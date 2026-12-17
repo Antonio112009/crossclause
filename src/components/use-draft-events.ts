@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useEffect, useRef, useState } from "react"
-import type { ConfirmedDraft, DraftParticipant } from "@/lib/draft-save"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { validDraftCursor, type ConfirmedDraft, type DraftCursor, type DraftParticipant } from "@/lib/draft-save"
 import { contractRevisionNumber } from "@/lib/contract-links"
 
 export function useDraftEvents(url: string | undefined, mode: DraftParticipant["mode"]) {
@@ -9,8 +9,11 @@ export function useDraftEvents(url: string | undefined, mode: DraftParticipant["
   const [colleagues, setColleagues] = useState<DraftParticipant[]>([])
   const tab = useRef<string | undefined>(undefined)
   const seen = useRef<number | undefined>(undefined)
+  const sequence = useRef(0)
+  const sentCursor = useRef<string | undefined>(undefined)
   useEffect(() => {
     if (!url) return
+    setStatus("connecting")
     const channel = new URL(url, window.location.origin)
     tab.current ??= crypto.randomUUID()
     channel.searchParams.set("tab", tab.current)
@@ -23,7 +26,11 @@ export function useDraftEvents(url: string | undefined, mode: DraftParticipant["
     function connect() {
       if (lifetime.signal.aborted) return
       stream = new EventSource(channel)
-      stream.onopen = () => { if (!lifetime.signal.aborted) setStatus("connected") }
+      stream.onopen = () => {
+        if (lifetime.signal.aborted) return
+        sentCursor.current = undefined
+        setStatus("connected")
+      }
       stream.onerror = async () => {
         if (lifetime.signal.aborted) return
         setStatus("reconnecting")
@@ -65,7 +72,8 @@ export function useDraftEvents(url: string | undefined, mode: DraftParticipant["
         try {
           const people: DraftParticipant[] = JSON.parse(event.data)
           if (Array.isArray(people) && people.every(person => typeof person?.id === "string" &&
-            typeof person.name === "string" && (person.mode === "editing" || person.mode === "viewing"))) {
+            typeof person.name === "string" && (person.mode === "editing" || person.mode === "viewing") &&
+            (person.cursor === undefined || validDraftCursor(person.cursor)))) {
             setColleagues(people)
           }
         } catch {
@@ -81,5 +89,23 @@ export function useDraftEvents(url: string | undefined, mode: DraftParticipant["
       stream?.close()
     }
   }, [mode, url])
-  return { status, incoming, colleagues }
+
+  const publishCursor = useCallback((cursor: DraftCursor | null) => {
+    if (!url || !tab.current || (mode === "viewing" && cursor)) return
+    const serialised = JSON.stringify(cursor)
+    if (sentCursor.current === serialised) return
+    sentCursor.current = serialised
+    const serial = ++sequence.current
+    const path = new URL(url, window.location.origin)
+    path.searchParams.set("tab", tab.current)
+    void fetch(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ sequence: serial, cursor }),
+    }).then(response => {
+      if (!response.ok && sequence.current === serial) sentCursor.current = undefined
+    }).catch(() => { if (sequence.current === serial) sentCursor.current = undefined })
+  }, [mode, url])
+
+  return { status, incoming, colleagues, publishCursor }
 }
