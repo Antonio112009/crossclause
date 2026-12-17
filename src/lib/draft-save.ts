@@ -22,6 +22,7 @@ export type StoredDraft = {
   title: string
   organisation: string
   project: string
+  governingLaw?: string | null
   origin: string
   contractHref: string
   projectHref: string

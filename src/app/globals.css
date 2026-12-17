@@ -400,7 +400,6 @@ button:not([disabled]) { cursor: pointer; }
 .project-form label { font-size: 13px; font-weight: 650; }
 .project-form-row { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 8px; }
 .contract-create-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; }
-.contract-create-actions .project-form { margin-bottom: 0; }
 .template-library { display: grid; grid-template-columns: minmax(205px, 250px) minmax(0, 1fr); align-items: start; gap: 18px; }
 .template-list { display: grid; gap: 2px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: white; }
 .template-list a { display: block; padding: 8px 10px; border-radius: 6px; font-size: 13px; overflow-wrap: anywhere; }
@@ -421,6 +420,11 @@ button:not([disabled]) { cursor: pointer; }
 @media (max-width: 700px) {
   .template-library { grid-template-columns: minmax(0, 1fr); }
 }
+.draft-creation-form { margin-top: 0; max-width: 640px; }
+.draft-creation-form fieldset { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 8px 12px; }
+.draft-creation-form button { grid-column: 1 / -1; justify-self: start; }
+.draft-creation-form p { grid-column: 1 / -1; }
+.draft-law-mismatch { padding: 8px 10px; border-radius: 6px; background: #fff3cc; color: #674910; font-size: 13px; }
 .projects-empty { padding-block: 4px; color: var(--soft); }
 .stored-project-link { display: inline-flex; gap: 5px; align-items: center; color: var(--primary); }
 .saved-at { color: var(--soft); }

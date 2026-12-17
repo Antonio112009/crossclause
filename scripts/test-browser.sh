@@ -62,11 +62,17 @@ export CROSSCLAUSE_FIXTURE_PASSWORD=Synthetic-owner-53
 printf '%s' "$CROSSCLAUSE_FIXTURE_PASSWORD" | \
   CROSSCLAUSE_MIGRATION_DATABASE_URL="postgresql://crossclause_migrator:crossclause-migrator-fixture@$address/crossclause" \
   node scripts/provision-owner.ts owner@example.test "Browser Owner" "Browser Fixture Studio" >/dev/null
+fixture_actor=$(
+  docker exec "$container" psql -X -At -v ON_ERROR_STOP=1 -d crossclause -U postgres \
+    -c "SELECT account_id FROM crossclause.account WHERE display_name = 'Browser Owner'"
+)
+export CROSSCLAUSE_FIXTURE_ACTOR_ID="$fixture_actor"
+export CROSSCLAUSE_FIXTURE_APP_DATABASE_URL="postgresql://crossclause_app:crossclause-adapter-fixture@$address/crossclause"
 
 CROSSCLAUSE_ORIGIN="$CROSSCLAUSE_URL" \
 CROSSCLAUSE_AUTH_SECRET=browser-fixture-secret-with-a-long-random-enough-test-value \
 CROSSCLAUSE_AUTH_DATABASE_URL="postgresql://crossclause_auth_app:crossclause-auth-fixture@$address/crossclause" \
-CROSSCLAUSE_DATABASE_URL="postgresql://crossclause_app:crossclause-adapter-fixture@$address/crossclause" \
+CROSSCLAUSE_DATABASE_URL="$CROSSCLAUSE_FIXTURE_APP_DATABASE_URL" \
   node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port "$port" >"$work/server.log" 2>&1 &
 server_pid=$!
 for ((attempt = 0; attempt < 40; attempt++)); do

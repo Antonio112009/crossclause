@@ -67,7 +67,8 @@ export default async function VersionsPage({ params, searchParams }: {
   const versionsHref = contractHref + "/versions"
   const changes = selected ? compareSnapshots(selected.draft, head.draft) : []
   const revisionToName = selected?.revision ?? head.revision
-  const starterName = findStarterTemplate(head.starterId)?.title ?? head.starterId
+  const starter = findStarterTemplate(head.starterId)
+  const starterName = starter && starter.version === head.starterVersion ? starter.title : head.starterId
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={contractHref} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>

@@ -5,7 +5,7 @@ import { notFound } from "next/navigation"
 import { ArrowLeft, ArrowRight, FileText } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { NameForm } from "@/components/name-form"
+import { DraftCreationForm } from "@/components/draft-creation-form"
 import { buttonVariants } from "@/components/ui/button"
 import { workspaceIdentity } from "@/app/_identity"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -44,8 +44,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ organi
     <section className="workspace-projects" aria-labelledby="project-contracts-title">
       <h2 id="project-contracts-title">Contracts</h2>
       {canCreate && <div className="contract-create-actions">
-        <NameForm action={addContract.bind(null, organisationId, projectId, randomUUID())}
-          label="Contract title" createLabel="Create blank draft" nameLimit={contractTitleLimit} />
+        <DraftCreationForm action={addContract.bind(null, organisationId, projectId, randomUUID())}
+          createLabel="Create blank draft" nameLimit={contractTitleLimit} />
         <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/templates"}>Browse starter templates</Link>
       </div>}
       {contracts.length ? <ul className="organisation-list">

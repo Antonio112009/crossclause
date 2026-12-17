@@ -6,7 +6,7 @@ import { notFound } from "next/navigation"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { NameForm } from "@/components/name-form"
+import { DraftCreationForm } from "@/components/draft-creation-form"
 import { findStarterTemplate, starterJurisdiction, starterReviewStatus, starterTemplates } from "@/lib/starter-templates"
 import { contractTitleLimit } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -75,7 +75,7 @@ export default async function ProjectTemplatesPage({ params, searchParams }: {
             <ul>{selected.questions.map(question => <li key={question}>{question}</li>)}</ul>
           </section>
         </div>
-        <NameForm key={selected.id} label="Contract title" createLabel="Create from this template" nameLimit={contractTitleLimit}
+        <DraftCreationForm key={selected.id} createLabel="Create from this template" nameLimit={contractTitleLimit} starterLaw={starterJurisdiction}
           action={addStarterContract.bind(null, organisationId, projectId, randomUUID(), selected.id, selected.version)} />
       </section>
     </div>
