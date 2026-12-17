@@ -56,6 +56,7 @@ export default async function OrganisationQuestionsPage({ params }: { params: Pr
                 <Link className="stored-project-link" href={`${href}/projects/${flag.projectId}/contracts/${flag.contractId}/notes#note-${flag.id}`}>
                   {noteReasons[flag.reason]}{flag.orphaned ? " · Removed clause" : ""} · {flag.author}
                 </Link>
+                {flag.assignee && <p>Assigned to {flag.assignee}</p>}
                 <p className="clause-note-body">{flag.excerpt}{flag.truncated && "…"}</p>
               </li>)}</ul>
             </div>

@@ -46,6 +46,8 @@ The working draft receives newly saved content over a same-origin connection. Sh
 
 Extend [internal notes and assignments](drafting.md#doc-013) with replies, reactions, @mentions of eligible colleagues, reassignment, resolution and reopening. Show author and time per contribution. Anchor threads to a clause or text range and retain the original revision for context. Reactions never constitute approval. A mention triggers an [internal notification](#col-005) without changing permissions.
 
+A collaborator can assign a discussion to an eligible project colleague or to themselves, reassign it or clear its assignee. Show the current assignee and the attributed changes in the thread. Assignment leaves its open or resolved state unchanged. Keep existing assignments read-only in archived projects.
+
 An authorised colleague can reply, resolve or reopen an internal note on a current or removed clause. Show the current state and a chronological record of replies and state changes. A reply leaves the current state intact. Record each accepted action once, including after a retry, and keep both the original note and its anchor intact.
 
 An authorised collaborator can add or remove a Useful or Acknowledged reaction on an internal clause note. Show counts and the recorded names and times of current reactions. Each colleague can change their own reaction independently, including on an orphaned note. Repeating the same action preserves the count. Archived projects show existing reactions read-only.
@@ -63,6 +65,6 @@ An organisation's inbox shows a colleague's reply to a clause note authored by t
 
 Filter discussion replies by accessible project and unread status. Show the unread count for the selected project or the organisation. Mark all replies in that scope read in one action, including older replies beyond the current page. Recheck access and ownership of each notification while applying the action.
 
-Show a mention in the same internal inbox with a direct link to its discussion. If the recipient also authored the original note, show one notification for that reply. The project, unread and event-type filters apply to both the list and bulk read action. Hide a mention after the recipient loses access to the discussion.
+Show a mention in the same internal inbox with a direct link to its discussion. If the recipient also authored the original note, show one notification for that reply. The project, unread and event-type filters apply to both the list and bulk read action. Hide a mention after the recipient loses access to the discussion. Show a new assignment to its eligible recipient with a direct discussion link. Self-assignment and repeating the current assignment create no notification. Recheck access after revocation.
 
 **Acceptance.** A burst of edits creates a grouped update, while a new material risk remains separately visible with a reason and suggested action. Reading an alert does not resolve its finding. Respect [isolation](workspace.md#org-006) even in counts and recheck permissions before display and navigation. No email, Telegram, Slack or other external notification is sent.

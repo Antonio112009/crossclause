@@ -153,7 +153,7 @@ A collaborator can open a note form from a saved selection of text in one paragr
 
 Open the internal notes for a working draft from the current clause. An owner, editor or reviewer can flag a saved clause with a reason and a note. Record the author and original revision with the stable clause ID. Keep the note attached when a clause moves. When its clause is missing, show the note under Removed clauses and retain the original revision link. Limit the notes and their metadata to authorised owners, editors and reviewers.
 
-List open clause flags in the organisation’s question directory under the relevant contract. Show their reason, author, short excerpt and discussion link. Keep a flag available when its clause is removed. Resolving a flag or archiving its project removes it from the open list. Reopening an eligible flag makes it visible again. Ordinary notes do not count as flags.
+List open clause flags in the organisation’s question directory under the relevant contract. Show their reason, author, current assignee, short excerpt and discussion link. Keep a flag available when its clause is removed. Resolving a flag or archiving its project removes it from the open list. Reopening an eligible flag makes it visible again. Ordinary notes do not count as flags.
 
 **Acceptance.** Test shared notes, moved clauses and orphaned flags after deletion. Exclude highlighting, names and notes from client exports.
 

@@ -12,6 +12,12 @@ import { listProjects } from "@/server/projects"
 import { markAllRepliesRead, saveReplyNotification } from "../actions"
 import { NotificationForm } from "./notification-form"
 
+const notificationMessages = {
+  reply: "replied to your note",
+  mention: "mentioned you in a reply",
+  assignment: "assigned a discussion to you",
+}
+
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 
 export default async function NotificationPage({ params, searchParams }: {
@@ -66,6 +72,7 @@ export default async function NotificationPage({ params, searchParams }: {
               <option value="">All types</option>
               <option value="reply">Replies</option>
               <option value="mention">Mentions</option>
+              <option value="assignment">Assignments</option>
             </select>
           </div>
           <button type="submit" className={buttonVariants({ variant: "outline" })}>Filter notifications</button>
@@ -79,7 +86,7 @@ export default async function NotificationPage({ params, searchParams }: {
           const discussion = `${workspace}/projects/${projectId}/contracts/${contractId}/notes#note-${noteId}`
           return <li key={`${projectId}/${contractId}/${noteId}/${activityId}`} className="version-row">
             <div className="organisation-title">
-              <strong>{author} {type === "mention" ? "mentioned you in a reply" : "replied to your note"}</strong>
+              <strong>{author} {notificationMessages[type]}</strong>
               <span>{projectTitle} · {contractTitle} · <time dateTime={at.toISOString()}>{utcDate.format(at)} UTC</time></span>
               {read || <span className="role-label">Unread</span>}
               <Link href={discussion}>Open discussion</Link>
