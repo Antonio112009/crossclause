@@ -65,5 +65,5 @@ export async function restoreContractSnapshot(pool: Pool, scope: ContractScope, 
   if (!snapshot) return { status: "unavailable" }
   const source = await readContract(pool, scope, snapshot.revision)
   if (!source?.canEdit) return { status: "unavailable" }
-  return saveContract(pool, scope, { ...input, draft: source.draft }, snapshot.revision)
+  return saveContract(pool, scope, { ...input, draft: source.draft }, { kind: "restore", revision: snapshot.revision })
 }

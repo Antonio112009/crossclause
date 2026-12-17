@@ -10,7 +10,7 @@ import type { ProjectScope } from "./projects.ts"
 export type ContractScope = ProjectScope & { contractId: string }
 type ContractSummary = { id: string; title: string }
 type Revision = { revision: number; savedAt: Date }
-type HistoryEntry = Revision & { authorId: string; restoredFrom: number | null }
+type HistoryEntry = Revision & { authorId: string; restoredFrom: number | null; undoesRevision: number | null }
 type ContractRow = ContractSummary & Revision & {
   draft: unknown
   canEdit: boolean
@@ -94,7 +94,8 @@ export function listContractRevisions(pool: Pool, scope: ContractScope, before?:
   const pageSize = 30
   return withOrganisationRead(pool, scope, async client => {
     const result = await client.query<HistoryEntry>(`
-      SELECT revision, created_at AS "savedAt", created_by AS "authorId", restored_from AS "restoredFrom"
+      SELECT revision, created_at AS "savedAt", created_by AS "authorId", restored_from AS "restoredFrom",
+        undoes_revision AS "undoesRevision"
       FROM crossclause.contract_revision
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3
         AND ($4::integer IS NULL OR revision < $4)
@@ -210,10 +211,12 @@ export async function saveContract(
   pool: Pool,
   scope: ContractScope,
   input: { requestId: string; base: number; draft: OrderedDraft },
-  restoredFrom: number | null = null,
+  provenance?: { kind: "restore" | "undo"; revision: number },
 ): Promise<SaveResult> {
   const { organisationId, projectId, contractId, actorId } = scope
   const { requestId, base } = input
+  const restoredFrom = provenance?.kind === "restore" ? provenance.revision : null
+  const undoesRevision = provenance?.kind === "undo" ? provenance.revision : null
   if (![projectId, contractId, requestId].every(validUuid) || !Number.isInteger(base) || base < 1 || base >= 2147483647) {
     throw Error("Invalid contract revision")
   }
@@ -231,14 +234,15 @@ export async function saveContract(
 
     const replay = await client.query<Revision & { exact: boolean }>(`
       SELECT revision, created_at AS "savedAt",
-        (revision = $5 AND created_by = $6 AND draft = $7::jsonb AND restored_from IS NOT DISTINCT FROM $8::integer) AS exact
+        (revision = $5 AND created_by = $6 AND draft = $7::jsonb AND restored_from IS NOT DISTINCT FROM $8::integer
+          AND undoes_revision IS NOT DISTINCT FROM $9::integer) AS exact
       FROM crossclause.contract_revision
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND request_id = $4
-    `, [...keys, requestId, base + 1, actorId, draft, restoredFrom])
+    `, [...keys, requestId, base + 1, actorId, draft, restoredFrom, undoesRevision])
     const prior = replay.rows[0]
     if (prior?.exact) return { status: "saved", revision: prior.revision, savedAt: prior.savedAt }
     if (prior || head !== base) {
-      if (restoredFrom !== null) return { status: "conflict", revision: head }
+      if (provenance) return { status: "conflict", revision: head }
       const { rows } = await client.query<Revision & { draft: unknown }>(`
         SELECT revision, created_at AS "savedAt", draft FROM crossclause.contract_revision
         WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = $4
@@ -253,14 +257,14 @@ export async function saveContract(
     const revision = head + 1
     const saved = await client.query<Revision>(`
       INSERT INTO crossclause.contract_revision
-        (organisation_id, project_id, contract_id, revision, request_id, created_by, draft, restored_from,
+        (organisation_id, project_id, contract_id, revision, request_id, created_by, draft, restored_from, undoes_revision,
           governing_law_code, governing_law_custom_name)
-      SELECT $1, $2, $3, $4, $5, $6, $7, $8, source.governing_law_code, source.governing_law_custom_name
+      SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, source.governing_law_code, source.governing_law_custom_name
       FROM crossclause.contract_revision AS source
       WHERE source.organisation_id = $1 AND source.project_id = $2 AND source.contract_id = $3
-        AND source.revision = COALESCE($8::integer, $9::integer)
+        AND source.revision = COALESCE($8::integer, $10::integer)
       RETURNING revision, created_at AS "savedAt"
-    `, [...keys, revision, requestId, actorId, draft, restoredFrom, base])
+    `, [...keys, revision, requestId, actorId, draft, restoredFrom, undoesRevision, base])
     if (saved.rowCount !== 1) throw Error("Contract revision source is unavailable")
     const updated = await client.query(`
       UPDATE crossclause.contract SET head_revision = $4

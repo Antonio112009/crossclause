@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { excerpt, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 import { previewHistoricalUndo } from "@/lib/historical-undo"
+import { ApplyUndoForm } from "./apply-undo-form"
 
 function ClauseText({ draft, clause }: { draft: OrderedDraft; clause: ClauseId }) {
   const body = draft.clauses[clause]
   return <p>{body ? excerpt(body, draft.order) || "Empty clause" : "Clause absent"}</p>
 }
 
-export function UndoPreview({ revision, previous, changed, current, currentRevision }: {
+export function UndoPreview({ revision, previous, changed, current, currentRevision, action }: {
   revision: number; previous: OrderedDraft; changed: OrderedDraft; current: OrderedDraft; currentRevision: number
+  action: (_previous: string | null, form: FormData) => Promise<string | null>
 }) {
   const preview = previewHistoricalUndo(previous, changed, current)
   const titles = { ...previous.clauses, ...changed.clauses, ...current.clauses }
   return <section className="workspace-projects snapshot-comparison" aria-labelledby="historical-undo-title">
     <h2 id="historical-undo-title">Preview undo of revision {revision}</h2>
-    <p>Current saved revision {currentRevision} · Preview only</p>
+    <p>Based on saved revision {currentRevision}</p>
     {preview.status === "empty" && <p>Reversing this revision would leave the draft without clauses.</p>}
     {preview.status === "conflict" && <>
       <p>Review the conflicting changes manually.</p>
@@ -43,5 +45,6 @@ export function UndoPreview({ revision, previous, changed, current, currentRevis
         {change.current && <div><h3>Proposed clause {change.current.number}</h3><p>{change.current.text || "Empty clause"}</p></div>}
       </div>
     </details>) : <p>The current draft already contains the earlier wording.</p>)}
+    {preview.status === "ready" && preview.changes.length > 0 && <ApplyUndoForm action={action} />}
   </section>
 }

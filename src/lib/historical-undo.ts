@@ -20,5 +20,5 @@ export function previewHistoricalUndo(before: OrderedDraft, changed: OrderedDraf
   })
   const changes = compareSnapshots(current, proposed)
   return dependencies.length ? { status: "dependencies", dependencies } as const :
-    { status: "ready", changes } as const
+    { status: "ready", changes, draft: proposed } as const
 }
