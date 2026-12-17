@@ -27,6 +27,8 @@ The reference inspector shows which clauses depend on the selected clause throug
 
 Search project words and exact phrases by default. Explicitly extend to authorised projects or [multiple organisations](#lnk-008). Find clauses by catalogue purpose regardless of heading. Filter by topic, date, approval status, party role and law. Show context, source, revision and approval.
 
+Select two saved clause matches from workspace search and open them side by side. Keep the saved revisions fixed when the live drafts change. Show the project, contract, governing law and exact source link for each clause. Preserve the wording, paragraphs, lists, cross-references and footnotes. Check both sources in the current organisation and active projects on every comparison load. If either source is unavailable, withhold the comparison.
+
 **Acceptance.** Find tagged Fees and Invoicing clauses by payment deadline. Compare days and triggering events side by side. Suggest adjusting filters on empty results.
 
 <a id="lnk-004"></a>

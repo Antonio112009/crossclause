@@ -651,6 +651,17 @@ button:not([disabled]) { cursor: pointer; }
 .workspace-search-results .workspace-projects { margin-top: 18px; }
 .workspace-search-result { grid-template-columns: minmax(0, 1fr) max-content; }
 .workspace-search-snippet { overflow-wrap: anywhere; }
+.clause-search-result { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: center; }
+.clause-search-select { display: flex; align-items: center; gap: 6px; padding: 8px; margin-inline-end: 8px; font-size: 13px; }
+.clause-search-select input { accent-color: var(--primary); }
+.clause-search-selection, .clause-search-selection ul { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.clause-search-selection { margin-block: 12px; }
+.clause-comparison { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.clause-comparison-card { min-width: 0; border: 1px solid var(--border); border-radius: 12px; padding: 20px; overflow-wrap: anywhere; }
+.clause-comparison-card h2 { font-size: 18px; font-weight: 650; }
+.clause-comparison-card > p { color: var(--soft); }
+.clause-comparison-card .passage { margin-block: 16px; }
+
 :is(.clause-body, .passage) :is(ul, ol) { margin-block: 4px 8px; padding-inline-start: 1.5em; list-style: revert; }
 :is(.clause-body, .passage) li > p { margin-block: 2px; }
 .contract-preview { width: min(940px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
