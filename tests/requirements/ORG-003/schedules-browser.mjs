@@ -80,6 +80,18 @@ try {
   await savedLink.click()
   await owner.waitForURL(home + `/contracts/${schedule.contractId}?revision=2`)
   await owner.getByTestId("canvas").getByText("Keep the original delivery dates.", { exact: true }).waitFor()
+  const scheduleRegister = `${home}/contracts/${schedule.contractId}/versions/${schedule.snapshotId}/schedules`
+  const usage = page => page.getByRole("region", { name: "Agreements using this snapshot", exact: true })
+  const agreementLink = page => usage(page).getByRole("link", { name: "Open Synthetic master agreement, revision 2", exact: true })
+  await owner.goto(scheduleRegister)
+  await agreementLink(owner).waitFor()
+  assert.equal(new URL(await agreementLink(owner).getAttribute("href"), origin).href,
+    `${home}/contracts/${agreement.contractId}?revision=2`)
+  await usage(owner).getByText("Agreed wording · Revision 2", { exact: true }).waitFor()
+  const newerSnapshot = await nameContractSnapshot(pool, schedule, { id: randomUUID(), name: "Changed dates", revision: 3 })
+  assert(newerSnapshot)
+  await owner.goto(scheduleRegister.replace(schedule.snapshotId, newerSnapshot.id))
+  await usage(owner).getByText("No agreements link to this snapshot.", { exact: true }).waitFor()
 
   await owner.goto(home + "/people")
   const invited = { email: "schedule-reader@example.test", name: "Synthetic schedule reader", role: "reader", password }
@@ -89,6 +101,8 @@ try {
   await reader.getByRole("link", { name: "Open Synthetic delivery terms, revision 2", exact: true }).waitFor()
   assert.equal(await button(reader, "Remove schedule").count(), 0)
   assert.equal(await reader.getByLabel("Schedule snapshot", { exact: true }).count(), 0)
+  await reader.goto(scheduleRegister)
+  await agreementLink(reader).waitFor()
   const blocked = await readSnapshotScheduleRegister(pool, { ...agreement, actorId: randomUUID() })
   assert.equal(blocked, null)
   assert.equal((await reader.request.get(register.replace(organisationId, otherOrg.organisationId))).status(), 404)
@@ -104,11 +118,15 @@ try {
   await owner.goto(register)
   await savedLink.waitFor()
   assert.equal(await button(owner, "Remove schedule").count(), 0)
+  await reader.reload()
+  await agreementLink(reader).waitFor()
   assert.equal(await unlinkSnapshotSchedule(pool, agreement, firstLink), false)
   assert.equal(await setProjectArchived(pool, project, 2, false), "saved")
   await owner.reload()
   await button(owner, "Remove schedule").click()
   await owner.getByText("No schedules linked to this snapshot.", { exact: true }).waitFor()
+  await reader.reload()
+  await usage(reader).getByText("No agreements link to this snapshot.", { exact: true }).waitFor()
   assert.equal(await unlinkSnapshotSchedule(pool, agreement, firstLink), true)
   await picker.selectOption(choice)
   await button(owner, "Link schedule").click()
@@ -117,6 +135,8 @@ try {
   const currentLinks = (await readSnapshotScheduleRegister(pool, agreement)).links
   assert.equal(currentLinks.length, 1)
   assert.notEqual(currentLinks[0].linkId, firstLink)
+  await reader.reload()
+  await agreementLink(reader).waitFor()
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
