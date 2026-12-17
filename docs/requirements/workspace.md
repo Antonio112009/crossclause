@@ -13,6 +13,8 @@ An authenticated account can create an additional organisation from the director
 
 **Acceptance.** Create identically named projects in two companies. On switching, offer to save edits in the original company first, then clear search, workspace history and selected files.
 
+**Evidence.** [Create and switch between isolated companies with identically named projects](../../tests/requirements/ORG-001/organisation-directory.test.mjs).
+
 <a id="org-002"></a>
 ### ORG-002 · M0 · draft · Manage membership and permissions
 

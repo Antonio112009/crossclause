@@ -96,7 +96,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [OPS-003](docs/requirements/operations.md#ops-003) Keep an audit trail · `draft` · `partial`
 - [ ] [OPS-004](docs/requirements/operations.md#ops-004) Restore an installation · `draft` · `untested`
 - [ ] [OPS-005](docs/requirements/operations.md#ops-005) Manage retention · `draft` · `untested`
-- [ ] [ORG-001](docs/requirements/workspace.md#org-001) Create and switch organisations · `draft` · `untested`
+- [ ] [ORG-001](docs/requirements/workspace.md#org-001) Create and switch organisations · `draft` · `partial`
 - [ ] [ORG-002](docs/requirements/workspace.md#org-002) Manage membership and permissions · `draft` · `untested`
 - [ ] [ORG-003](docs/requirements/workspace.md#org-003) Organise project material · `draft` · `partial`
 - [ ] [ORG-004](docs/requirements/workspace.md#org-004) Enforce access boundaries · `draft` · `untested`
