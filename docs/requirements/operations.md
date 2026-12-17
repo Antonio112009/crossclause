@@ -57,9 +57,11 @@ Owners set retention by data type and explicitly confirm deletion after reviewin
 
 In project settings, owners can review counts of contracts, saved revisions, named snapshots, internal notes and stored integrity runs for the selected project. Keep the same inventory available while the project is archived. Show a load failure separately from an empty project. Counts describe the primary database records in these categories. Files, indices and backups require their own verification before a purge.
 
+An organisation owner can place or release a preservation hold on a project, including an archived project. Require a reason and show the current state and its attributed history in project settings. Keep each decision as an immutable event. A retry preserves the event for that request and a competing change requires the owner to reopen the settings. A hold stays attached to the project across archive and restoration.
+
 **Acceptance.** Archiving is reversible. Purged content disappears from search. Replay deletion records before reopening a restored installation. Show when the last affected backup expires.
 
-**Evidence.** [Project inventory before archive and after restoration](../../tests/requirements/OPS-005/project-inventory.test.mjs).
+**Evidence.** [Project inventory before archive and after restoration](../../tests/requirements/OPS-005/project-inventory.test.mjs) and [owner-only hold history, conflicts and archive handling](../../tests/requirements/OPS-005/holds.test.mjs).
 
 <a id="ops-006"></a>
 ### OPS-006 · M0 · draft · Support comfortable reading

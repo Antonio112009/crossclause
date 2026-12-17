@@ -515,4 +515,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (55);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 56
+) AS apply_project_preservation_holds \gset
+
+\if :apply_project_preservation_holds
+  \ir migrations/0056_project_preservation_holds.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (56);
+\endif
+
 COMMIT;
