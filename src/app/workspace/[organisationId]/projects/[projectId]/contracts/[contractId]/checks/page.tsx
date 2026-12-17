@@ -7,8 +7,10 @@ import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { buttonVariants } from "@/components/ui/button"
+import { noteReasons } from "@/lib/clause-notes"
 import { contractLink } from "@/lib/contract-links"
 import { findingCategories, findingSeverities, integrityCoverageGaps, integrityRulesVersion } from "@/lib/draft-integrity"
+import { listNotesOnRemovedClauses } from "@/server/contract-notes"
 import { listDraftingDecisions } from "@/server/drafting-decisions"
 import { integrityCheck, listIntegrityRuns } from "@/server/integrity-runs"
 import { readSnapshotIntegrity } from "@/server/snapshot-integrity"
@@ -50,9 +52,10 @@ export default async function IntegrityPage({ params, searchParams }: {
   if (!report) notFound()
   const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun } = report
   const questionPrompts = report.questionPrompts
-  const questionDecisions = questionPrompts?.length
-    ? await listDraftingDecisions(pool, scope, snapshot.revision).catch(() => null)
-    : []
+  const [questionDecisions, removedNotes] = await Promise.all([
+    questionPrompts?.length ? listDraftingDecisions(pool, scope, snapshot.revision).catch(() => null) : [],
+    listNotesOnRemovedClauses(pool, scope, snapshot.revision).catch(() => null),
+  ])
   const questionStates = new Map(questionDecisions?.map(item => [item.question, item.state]))
   const outstanding = questionPrompts?.filter(item => {
     const state = questionStates.get(item.id)
@@ -105,6 +108,23 @@ export default async function IntegrityPage({ params, searchParams }: {
           })}
         </ul> : <p className="projects-empty">{questionPrompts.length ? "No open or deferred questions in this revision."
           : "No drafting questions are available for this snapshot."}</p>}
+    </section>}
+    {(removedNotes === null || removedNotes.length > 0) && <section className="workspace-projects" aria-labelledby="removed-review-notes-title">
+      <h2 id="removed-review-notes-title">Notes on clauses missing from this revision</h2>
+      {removedNotes === null ? <p role="status">Could not load notes. Refresh this page to try again.</p> :
+        <ul className="organisation-list">
+          {removedNotes.map(note => <li key={note.id} className="version-row">
+            <div className="organisation-title">
+              <strong>{noteReasons[note.reason]}</strong>
+              <span>{note.author} · Revision {note.revision}</span>
+            </div>
+            <div className="version-actions">
+              <Link href={`${contractHref}/notes#note-${note.id}`}>Open discussion</Link>
+              <Link href={contractLink(contractHref, { revision: note.revision, clause: note.clause,
+                note: note.hasSelection ? note.id : undefined })}>Original clause</Link>
+            </div>
+          </li>)}
+        </ul>}
     </section>}
     <section className="workspace-projects" aria-labelledby="integrity-runs-title">
       <h2 id="integrity-runs-title">Saved check runs</h2>
