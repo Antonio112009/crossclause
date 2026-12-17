@@ -302,7 +302,8 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
         const invitation = await issueProjectInvitation(pool, settings.secret, projectScope,
           { id: randomUUID(), role: "reader", email: "private-reader@example.test" })
         assert.deepEqual(await acceptProjectInvitation(pool, invitation.token, projectReaderId), { organisationId, projectId })
-        const reader = await fetch(path + "?after=1&mode=editing&tab=" + randomUUID(),
+        const readerTab = randomUUID()
+        const reader = await fetch(path + "?after=1&mode=editing&tab=" + readerTab,
           { headers: readerHeaders, signal: AbortSignal.timeout(8000) })
         assert.equal(reader.status, 200)
         assert.match(reader.headers.get("content-type"), /^text\/event-stream/)
@@ -321,13 +322,26 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
 
         const channel = reader.body.getReader()
         try {
-          const ownerEvents = await fetch(path + "?after=1&mode=editing&tab=" + randomUUID(), {
+          const ownerTab = randomUUID()
+          const ownerEvents = await fetch(path + "?after=1&mode=editing&tab=" + ownerTab, {
             headers: { cookie: browser.header() }, signal: AbortSignal.timeout(8000),
           })
           const observation = ownerEvents.body.getReader()
           try {
             const notice = await readUntil(observation, '"name":"Synthetic Reader"')
             assert.match(notice, /"name":"Synthetic Reader","mode":"viewing"/)
+            const position = { revision: 1, anchor: 2, head: 2 }
+            const sendCursor = (tab, cookie, cursor, caller = origin) => fetch(path + "?tab=" + tab, {
+              method: "POST",
+              headers: { origin: caller, "content-type": "application/json", cookie },
+              body: JSON.stringify({ cursor, sequence: 1 }),
+            })
+            assert.equal((await sendCursor(readerTab, projectReaderCookie, position)).status, 404)
+            assert.equal((await sendCursor(ownerTab, browser.header(), position, "https://other.example.test")).status, 404)
+            assert.equal((await sendCursor(ownerTab, browser.header(), { ...position, revision: 2 })).status, 409)
+            assert.equal((await sendCursor(ownerTab, browser.header(), position)).status, 204)
+            const broadcast = await readUntil(channel, '"anchor":2,"head":2')
+            assert.match(broadcast, /"mode":"editing","cursor":{"revision":1/)
           } finally {
             await observation.cancel().catch(() => undefined)
           }

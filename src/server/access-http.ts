@@ -19,7 +19,7 @@ export function identityUnavailable() {
   return failure(503, "identity_unavailable")
 }
 
-async function readAuthBody(body: ReadableStream<Uint8Array> | null) {
+export async function readLimitedBody(body: ReadableStream<Uint8Array> | null, limit: number) {
   if (!body) return ""
   const reader = body.getReader()
   const decoder = new TextDecoder("utf-8", { fatal: true })
@@ -30,7 +30,7 @@ async function readAuthBody(body: ReadableStream<Uint8Array> | null) {
       const chunk = await reader.read()
       if (chunk.done) return text + decoder.decode()
       size += chunk.value.byteLength
-      if (size > 8192) {
+      if (size > limit) {
         await reader.cancel()
         return undefined
       }
@@ -52,7 +52,7 @@ export async function authenticationRequest(runtime: AuthRuntime, request: Reque
   }
   let body: string | undefined
   try {
-    body = await readAuthBody(request.body)
+    body = await readLimitedBody(request.body, 8192)
   } catch {
     return failure(400, "invalid_body")
   }

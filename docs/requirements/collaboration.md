@@ -20,6 +20,8 @@ Show the names of connected colleagues, viewing or editing state, arrival and de
 
 List colleagues connected to the same working draft and show whether each is editing or viewing. Show an account once, even if it has several tabs open. Historical views do not enter the list. Renew presence while the authorised connection is active and remove it when the connection closes or its lease expires.
 
+Show an editor's name at their caret and mark their selection in the shared revision. Show its clause number in the colleague list. Publish positions from the saved editor state and display them on the corresponding revision so that intervening edits cannot move an overlay to the wrong text. Let each viewer switch off the markers while keeping document updates and the colleague list active.
+
 **Acceptance.** Two editors see each other’s names and positions without relying on colour. Reconnection does not duplicate participants. A disconnected participant expires after a bounded timeout. Revocation ends live access and removes presence. No presence data enters client files.
 
 <a id="col-003"></a>

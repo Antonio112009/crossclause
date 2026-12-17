@@ -91,6 +91,19 @@ button:not([disabled]) { cursor: pointer; }
 .draft-colleagues-list li { display: flex; justify-content: space-between; gap: 8px; padding-block: 6px; }
 .draft-colleagues-list li + li { border-top: 1px solid var(--border); }
 .draft-colleagues-list strong { min-width: 0; overflow-wrap: anywhere; color: var(--foreground); }
+.draft-cursor-location { display: block; text-align: end; }
+.draft-cursor-toggle { display: flex; align-items: center; gap: 7px; padding-block: 8px; border-top: 1px solid var(--border); }
+.draft-caret { position: relative; border-inline-start: 2px solid #1c61bc; pointer-events: none; user-select: none; }
+.draft-caret > span {
+  position: absolute; z-index: 1; inset-block-end: 100%; inset-inline-start: -2px; max-width: 165px; overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis; padding: 2px 5px; border-radius: 4px 4px 4px 0;
+  background: #194f99; color: white; font: 600 10px/1.35 system-ui, sans-serif;
+}
+.draft-peer-selection { background: #dae9fb; }
+@media print {
+  .draft-caret { display: none; }
+  .draft-peer-selection { background: transparent; }
+}
 @media (max-width: 540px) {
   .editor-bar { padding-inline: 8px; }
   .editor-status:has(.draft-colleagues) .export-status:not([data-error="true"]) { position: absolute; clip-path: inset(50%); }

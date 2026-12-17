@@ -3,7 +3,16 @@ import type { ClauseId, OrderedDraft } from "./contract"
 
 export type DraftSave = { requestId: string; base: number; draft: OrderedDraft }
 export type ConfirmedDraft = { revision: number; draft: OrderedDraft; savedAt?: string }
-export type DraftParticipant = { id: string; name: string; mode: "viewing" | "editing" }
+export type DraftCursor = { revision: number; anchor: number; head: number }
+export type DraftParticipant = { id: string; name: string; mode: "viewing" | "editing"; cursor?: DraftCursor }
+
+export function validDraftCursor(value: unknown): value is DraftCursor {
+  if (!value || typeof value !== "object") return false
+  const { revision, anchor, head } = value as Partial<DraftCursor>
+  const positiveInteger = (candidate: unknown, maximum: number) =>
+    typeof candidate === "number" && Number.isInteger(candidate) && candidate >= 1 && candidate <= maximum
+  return positiveInteger(revision, 2_147_483_647) && positiveInteger(anchor, 1_000_000) && positiveInteger(head, 1_000_000)
+}
 type DraftSaveResult =
   | { status: "saved"; revision: number; savedAt: string }
   | { status: "conflict"; revision: number; current?: ConfirmedDraft }
