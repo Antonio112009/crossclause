@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { getLocale, getTranslations } from "next-intl/server"
 import { ArrowLeft, ArrowRight, FileText } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
 import { ContractListLayout } from "@/components/contract-list-layout"
@@ -38,6 +39,7 @@ export default async function ProjectPage({ params, searchParams }: {
   const parent = await Promise.all([readProject(pool, scope, projectId), readOrganisation(pool, scope)]).catch(() => null)
   if (!parent) return <IdentityUnavailable />
   const [project, organisation] = parent
+  const [locale, t, home] = await Promise.all([getLocale(), getTranslations("project"), getTranslations("home")])
   if (!project || !organisation) notFound()
   const projectScope = { ...scope, projectId }
   const results = await Promise.all([
@@ -54,7 +56,7 @@ export default async function ProjectPage({ params, searchParams }: {
   const visible = contracts.filter(contract => (!favouritesOnly || favourites.has(contract.id)) && tagFilter.matches(contract.id))
   const previews = visible.length ? await listContractCardPreviews(pool, projectScope, visible.map(contract => contract.id)).catch(() => null) : null
   const groups = [
-    { title: "Shared pins", items: visible.filter(contract => pinned.has(contract.id)) },
+    { title: t("sharedPins"), items: visible.filter(contract => pinned.has(contract.id)) },
     { title: "", items: visible.filter(contract => !pinned.has(contract.id)) },
   ]
   const projectHref = `/workspace/${organisationId}/projects/${projectId}`
@@ -67,41 +69,45 @@ export default async function ProjectPage({ params, searchParams }: {
     return query.size ? projectHref + "?" + query : projectHref
   }
 
-  return <IdentityShell wide actions={<SignOutButton />}>
+  return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
     <Link href={`/workspace/${organisationId}`} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {organisation.name}
     </Link>
     <header className="workspace-intro project-heading">
       <h1>{project.name}</h1>
-      {project.archivedAt && <span className="role-label">Archived · Read only</span>}
+      {project.archivedAt && <span className="role-label">{t("archived")}</span>}
       <div className="project-heading-actions">
-        {canCreate && <Link className={buttonVariants()} href={projectHref + "/contracts/new"}>New contract</Link>}
+        {canCreate && <Link className={buttonVariants()} href={projectHref + "/contracts/new"}>{t("newContract")}</Link>}
         {!project.archivedAt && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/search?project=${projectId}`}>Search project</Link>}
-        <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/clients"}>Clients</Link>
-        <Link className={buttonVariants({ variant: "outline" })} href={projectFoldersHref(projectHref)}>Folders</Link>
+          href={`/workspace/${organisationId}/search?project=${projectId}`}>{t("search")}</Link>}
+        <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/clients"}>{t("clients")}</Link>
+        <Link className={buttonVariants({ variant: "outline" })} href={projectFoldersHref(projectHref)}>{t("folders")}</Link>
         {organisation.role === "owner" && <>
-          <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/people"}>Manage access</Link>
-          <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/settings"}>Project settings</Link>
+          <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/people"}>{t("access")}</Link>
+          <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/settings"}>{t("settings")}</Link>
         </>}
       </div>
     </header>
     <section className="workspace-projects" aria-labelledby="project-contracts-title">
-      <h2 id="project-contracts-title">Contracts</h2>
+      <h2 id="project-contracts-title">{t("contracts")}</h2>
       {canCreate && <div className="contract-create-actions">
         <DraftCreationForm action={addContract.bind(null, organisationId, projectId, randomUUID())}
-          createLabel="Create blank draft" nameLimit={contractTitleLimit} />
-        <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/templates"}>Browse starter templates</Link>
+          createLabel={t("createBlank")} nameLimit={contractTitleLimit}
+          labels={{ title: t("contractTitle"), creating: t("creating"), lawFields: {
+            law: t("governingLaw"), later: t("chooseLawLater"), other: t("otherLaw"), custom: t("customLaw"),
+          } }} />
+        <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/templates"}>{t("browseStarters")}</Link>
       </div>}
-      <nav className="revision-navigation" aria-label="Contract list">
-        <Link href={viewHref(false)} aria-current={favouritesOnly ? undefined : "page"}>All contracts</Link>
-        <Link href={viewHref(true)} aria-current={favouritesOnly ? "page" : undefined}>Favourites</Link>
+      <nav className="revision-navigation" aria-label={t("contractList")}>
+        <Link href={viewHref(false)} aria-current={favouritesOnly ? undefined : "page"}>{t("allContracts")}</Link>
+        <Link href={viewHref(true)} aria-current={favouritesOnly ? "page" : undefined}>{t("favourites")}</Link>
       </nav>
       <ContractTagFilter action={projectHref} choices={tagFilter.choices} selected={tagFilter.selected}
+        labels={{ tag: t("tag"), all: t("allTags"), apply: t("applyTag") }}
         context={favouritesOnly ? { name: "view", value: "favourites" } : undefined} />
-      <ContractListLayout key={projectId} storageKey={`crossclause:contract-layout:${identity.actor.id}:${projectId}`}>
+      <ContractListLayout key={projectId} labels={{ group: t("layout"), list: t("list"), cards: t("cards") }} storageKey={`crossclause:contract-layout:${identity.actor.id}:${projectId}`}>
         {visible.length ? groups.filter(group => group.items.length > 0).map(group => <section key={group.title} className="contract-layout-group"
-          aria-label={group.title || (favouritesOnly ? "Other favourites" : "Other contracts")}>
+          aria-label={group.title || (favouritesOnly ? t("otherFavourites") : t("otherContracts"))}>
           {group.title && <h3>{group.title}</h3>}
           <ul className="organisation-list">
             {group.items.map(contract => <li key={contract.id} className="project-contract-entry">
@@ -117,15 +123,17 @@ export default async function ProjectPage({ params, searchParams }: {
                 {previews?.has(contract.id) && <ContractCardThumbnail title={contract.title} excerpt={previews.get(contract.id) ?? null} />}
               </Link>
               <div className="project-contract-shortcuts">
-                <ContractShortcutForm type="favourite" selected={favourites.has(contract.id)} title={contract.title}
+                <ContractShortcutForm type="favourite" selected={favourites.has(contract.id)}
+                  label={t("favourite", { title: contract.title })} help={t(favourites.has(contract.id) ? "removeFavourite" : "addFavourite")}
                   action={updateContractFavourite.bind(null, organisationId, projectId, contract.id, !favourites.has(contract.id))} />
-                {canCreate && <ContractShortcutForm type="pin" selected={pinned.has(contract.id)} title={contract.title}
+                {canCreate && <ContractShortcutForm type="pin" selected={pinned.has(contract.id)}
+                  label={t("pin", { title: contract.title })} help={t(pinned.has(contract.id) ? "removePin" : "addPin")}
                   action={updateContractPin.bind(null, organisationId, projectId, contract.id, !pinned.has(contract.id))} />}
               </div>
             </li>)}
           </ul>
-        </section>) : <p className="projects-empty">{tagFilter.selected ? "No contracts match the selected tag." :
-          favouritesOnly ? "No favourites in this project." : "No contracts yet."}</p>}
+        </section>) : <p className="projects-empty">{tagFilter.selected ? t("emptyTag") :
+          favouritesOnly ? t("emptyFavourites") : t("empty")}</p>}
       </ContractListLayout>
     </section>
   </IdentityShell>

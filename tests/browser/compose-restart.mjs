@@ -21,8 +21,8 @@ try {
   await page.getByLabel("Название проекта", { exact: true }).fill("Restart fixture project")
   await page.getByRole("button", { name: "Создать проект", exact: true }).click()
   await page.getByRole("heading", { name: "Restart fixture project", exact: true }).waitFor()
-  await page.getByLabel("Contract title").fill("Restart fixture contract")
-  await page.getByRole("button", { name: "Create blank draft", exact: true }).click()
+  await page.getByLabel("Название договора", { exact: true }).fill("Restart fixture contract")
+  await page.getByRole("button", { name: "Создать пустой черновик", exact: true }).click()
   await page.waitForURL(/\/contracts\/[a-f0-9-]+$/)
 
   const contract = page.url()

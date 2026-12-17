@@ -3,6 +3,7 @@
 
 import { headers } from "next/headers"
 import { revalidatePath } from "next/cache"
+import { getTranslations } from "next-intl/server"
 import { redirect } from "next/navigation"
 import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
@@ -72,15 +73,16 @@ export async function saveProjectArchive(organisationId: string, projectId: stri
 
 async function createProjectDraft(organisationId: string, projectId: string, requestId: string, form: FormData,
   template?: { kind: "starter" | "project"; id: string; version: number }) {
-  if (![organisationId, projectId, requestId].every(validUuid)) return "This project is unavailable."
+  const [t, preference] = await Promise.all([getTranslations("project"), getTranslations("language")])
+  if (![organisationId, projectId, requestId].every(validUuid)) return t("unavailable")
   const identity = await writeIdentity()
-  if (!identity) return "Could not verify this request."
+  if (!identity) return preference("unverified")
   const title = contractTitle(form.get("name"))
-  if (!title) return `Enter a contract title of up to ${contractTitleLimit} characters.`
+  if (!title) return t("invalidTitle", { count: contractTitleLimit })
   const law = parseGoverningLaw(form.get("governingLaw"), form.get("customLaw"))
-  if (law === undefined) return "Choose a governing law, enter another legal system or leave it open."
+  if (law === undefined) return t("invalidLaw")
   if (template?.kind === "starter" && findStarterTemplate(template.id)?.version !== template.version) {
-    return "This starter version is unavailable. Reopen the catalogue and select a version."
+    return t("starterUnavailable")
   }
 
   const pool = identity.runtime.applicationPool
@@ -88,35 +90,37 @@ async function createProjectDraft(organisationId: string, projectId: string, req
   const contract = await (template?.kind === "project"
     ? createContractFromProjectTemplate(pool, scope, title, template, law)
     : createContract(pool, scope, title, template, law)).catch(() => undefined)
-  if (contract === undefined) return "Could not create the draft. Try again."
-  if (!contract) return "This draft could not be created for this project."
+  if (contract === undefined) return t("draftCreateFailed")
+  if (!contract) return t("draftDenied")
   redirect(`/workspace/${organisationId}/projects/${projectId}/contracts/${contract.id}`)
 }
 
 export async function updateContractFavourite(organisationId: string, projectId: string, contractId: string,
   favourite: boolean, _previous: string | null) {
-  if (![organisationId, projectId, contractId].every(validUuid) || typeof favourite !== "boolean") return "This draft is unavailable."
+  const [t, preference] = await Promise.all([getTranslations("project"), getTranslations("language")])
+  if (![organisationId, projectId, contractId].every(validUuid) || typeof favourite !== "boolean") return t("draftUnavailable")
   const identity = await writeIdentity()
-  if (!identity) return "Could not verify this request."
+  if (!identity) return preference("unverified")
   const result = await setContractFavourite(identity.runtime.applicationPool, {
     organisationId, projectId, contractId, actorId: identity.actor.id,
   }, favourite).catch(() => undefined)
-  if (result === "unavailable") return "This draft is unavailable."
-  if (result !== "saved") return "Could not save your favourite. Try again."
+  if (result === "unavailable") return t("draftUnavailable")
+  if (result !== "saved") return t("favouriteFailed")
   revalidatePath(`/workspace/${organisationId}/projects/${projectId}`)
   return null
 }
 
 export async function updateContractPin(organisationId: string, projectId: string, contractId: string,
   pinned: boolean, _previous: string | null) {
-  if (![organisationId, projectId, contractId].every(validUuid) || typeof pinned !== "boolean") return "This draft is unavailable."
+  const [t, preference] = await Promise.all([getTranslations("project"), getTranslations("language")])
+  if (![organisationId, projectId, contractId].every(validUuid) || typeof pinned !== "boolean") return t("draftUnavailable")
   const identity = await writeIdentity()
-  if (!identity) return "Could not verify this request."
+  if (!identity) return preference("unverified")
   const result = await setContractPin(identity.runtime.applicationPool, {
     organisationId, projectId, contractId, actorId: identity.actor.id,
   }, pinned).catch(() => undefined)
-  if (result === "unavailable") return "This draft cannot be pinned with your current access."
-  if (result !== "saved") return "Could not update the shared pin. Try again."
+  if (result === "unavailable") return t("pinDenied")
+  if (result !== "saved") return t("pinFailed")
   revalidatePath(`/workspace/${organisationId}/projects/${projectId}`)
   return null
 }
