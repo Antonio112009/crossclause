@@ -42,3 +42,9 @@ The local Linux arm64 production image built on 17 December 2026 contains 121 np
 On 17 December 2026 the npm registry reported `next-intl` 4.17.4 as the latest stable release, with an MIT licence and peers that accept the project's Next.js 16 and React 19 versions. It supplies the App Router request configuration for an account-specific locale on the existing routes. [Exact package release](https://www.npmjs.com/package/next-intl/v/4.17.4) · [Request configuration](https://next-intl.dev/docs/usage/configuration).
 
 The named SWC native archives at 1.16.31 declare `Apache-2.0 AND MIT`. We checked the macOS arm64 and x64 archives and the Linux glibc arm64 and x64 archives. Each includes the Apache licence file and the README with the Node.js MIT notice. Use both notices when redistributing the unmodified packages. The licence exceptions cover those four versions and the compound declaration exactly. [SWC native Linux x64 package](https://www.npmjs.com/package/@swc/core-linux-x64-gnu/v/1.16.31) · [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) · [MIT](https://spdx.org/licenses/MIT.html).
+
+## Next.js 16.5.3
+
+On 17 December 2026 the npm registry reported Next.js 16.5.3 as the latest stable release. Its MIT licence, Node.js 20.9 minimum and React 19 peers accept the project's Node.js 26 and React 19 pins. Next-intl 4.17.4 supports Next.js 16. The Next.js environment package and all eight Next.js SWC platform packages for this release also declare MIT. [Release notes](https://github.com/vercel/next.js/releases/tag/v16.5.3) · [Exact npm package](https://www.npmjs.com/package/next/v/16.5.3).
+
+The release was less than a day old at installation. Pnpm recorded release-age exceptions for the exact 16.5.3 versions of Next.js, its environment package and its eight matching platform packages. The existing Sharp exclusion continues to apply to the pinned Next.js version.
