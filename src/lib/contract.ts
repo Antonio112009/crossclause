@@ -349,3 +349,78 @@ export function excerpt(content: JSONContent, order: readonly ClauseId[]): strin
     return node.type === "hardBreak" ? " " : node.text ?? ""
   }).join("")).join(" ")
 }
+
+export const sampleAgreement = {
+  title: "Services Agreement",
+  supplier: "Northbank Studio Ltd",
+  client: "Alder Works Ltd",
+  draftFilename: "services-agreement-draft.docx",
+}
+
+const exportMarks = ["bold", "italic", "strike", "underline", "code"] as const
+type ExportMark = typeof exportMarks[number]
+
+export type ClientInline =
+  | { kind: "text"; text: string; marks: ExportMark[] }
+  | { kind: "break" }
+  | { kind: "reference"; label: string; target?: ClauseId }
+
+export type ClientDraft = {
+  title: string
+  supplier: string
+  client: string
+  clauses: { id: ClauseId; heading: string; paragraphs: ClientInline[][] }[]
+}
+
+function exportText(text: string) {
+  // Reject malformed XML text before asking the packer to write a file.
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ud800-\udfff\ufffe\uffff]/u.test(text)) {
+    throw Error("Contract text contains a character that cannot be exported to Word")
+  }
+  return text
+}
+
+function clientInline(node: JSONContent, order: readonly ClauseId[]): ClientInline {
+  if (node.type === "hardBreak") return { kind: "break" }
+  if (node.type === "reference" && isTarget(node.attrs?.target)) {
+    const target = targetClause(node.attrs.target)
+    return {
+      kind: "reference",
+      label: referenceText(node.attrs.target, order),
+      target: order.includes(target) ? target : undefined,
+    }
+  }
+  if (node.type === "text" && typeof node.text === "string") {
+    const marks = (node.marks ?? []).map(mark => {
+      const match = exportMarks.find(supported => supported === mark.type)
+      if (!match) throw Error("Unsupported contract formatting")
+      return match
+    })
+    return { kind: "text", text: exportText(node.text), marks }
+  }
+  throw Error("Unsupported contract content")
+}
+
+export function clientDraftFromEditor(
+  draft: OrderedDraft,
+  agreement: Pick<ClientDraft, "title" | "supplier" | "client">,
+): ClientDraft {
+  if (!validOrder(draft.order)) throw Error("Invalid clause order")
+  return {
+    title: exportText(agreement.title),
+    supplier: exportText(agreement.supplier),
+    client: exportText(agreement.client),
+    clauses: draft.order.map((id, index) => {
+      const body = draft.clauses[id]
+      if (body?.type !== "doc" || !body.content?.length) throw Error("Invalid clause body")
+      return {
+        id,
+        heading: exportText((index + 1) + ". " + targetTitle(id, draft.clauses)),
+        paragraphs: body.content.map(node => {
+          if (node.type !== "paragraph") throw Error("Unsupported contract block")
+          return (node.content ?? []).map(inline => clientInline(inline, draft.order))
+        }),
+      }
+    }),
+  }
+}

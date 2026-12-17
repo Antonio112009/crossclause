@@ -42,7 +42,7 @@ Editors submit snapshots. A reviewer or owner comments on ranges, returns for re
 <a id="doc-006"></a>
 ### DOC-006 · M0 · draft · Export a contract and report
 
-Editors select a snapshot, open [preview](#doc-009) and choose editable DOCX or print-ready PDF with reproducible fonts and numbering. Offer a separate Markdown report with revision ID, scope, evidence, decisions and gaps. Mark drafts clearly.
+Editors select a snapshot, open [preview](#doc-009) and choose editable DOCX or print-ready PDF with reproducible fonts and numbering. Generate the client copy from the chosen document content without reading workspace panels or transient editor state. An unresolved link remains visible as draft text without a broken hyperlink. Offer a separate Markdown report with revision ID, scope, evidence, decisions and gaps. Mark drafts clearly.
 
 **Acceptance.** Match text, numbering, links and footnotes across formats. Exclude internal notes, answers, What If conversations, saved situations, dispute scenarios, profiles and history even from metadata. Test DOCX in Word or LibreOffice and PDF against paginated preview. Preserve long table rows and searchable PDF text. Never deliver partial files after failure.
 

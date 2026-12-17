@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import {
+  AlignmentType, Bookmark, Document, Footer, HeadingLevel, InternalHyperlink, PageNumber, Packer, Paragraph, TextRun,
+  type ParagraphChild,
+} from "docx"
+import type { ClauseId, ClientDraft, ClientInline } from "./contract"
+
+function bookmarkName(id: ClauseId) {
+  // Word bookmark names have a 40-character limit. Added clause IDs carry a UUID.
+  return "cc_" + (id.startsWith("clause-") ? id.slice(7).replaceAll("-", "") : id)
+}
+
+function writeInline(inline: ClientInline): ParagraphChild {
+  switch (inline.kind) {
+    case "break":
+      return new TextRun({ break: 1 })
+    case "reference":
+      return inline.target
+        ? new InternalHyperlink({
+          anchor: bookmarkName(inline.target),
+          children: [new TextRun({ text: inline.label, style: "Hyperlink" })],
+        })
+        : new TextRun({ text: inline.label, italics: true })
+    case "text":
+      return new TextRun({
+        text: inline.text,
+        bold: inline.marks.includes("bold"),
+        italics: inline.marks.includes("italic"),
+        strike: inline.marks.includes("strike"),
+        underline: inline.marks.includes("underline") ? {} : undefined,
+        font: inline.marks.includes("code") ? "Courier New" : undefined,
+      })
+  }
+}
+
+// A4 and 22 mm margins match the prototype's print stylesheet.
+const margins = { top: 1247, bottom: 1247, left: 1247, right: 1247 }
+const bodyFont = { font: "Georgia", size: 23, color: "141414", language: { value: "en-GB" } }
+
+export function writeDraftDocx(draft: ClientDraft): Promise<Blob> {
+  const title = new Paragraph({
+    heading: HeadingLevel.TITLE,
+    children: [new TextRun({ text: draft.title, size: 50, color: "141414" })],
+  })
+  const parties = new Paragraph({ text: draft.supplier + " and " + draft.client })
+  const content = draft.clauses.flatMap(clause => [
+    new Paragraph({
+      heading: HeadingLevel.HEADING_1,
+      children: [new Bookmark({
+        id: bookmarkName(clause.id),
+        children: [new TextRun({ text: clause.heading, bold: true, size: 26, color: "141414" })],
+      })],
+    }),
+    ...clause.paragraphs.map(inline => new Paragraph({ children: inline.map(writeInline), widowControl: true })),
+  ])
+
+  const document = new Document({
+    title: draft.title,
+    creator: "Crossclause",
+    styles: { default: {
+      document: { run: bodyFont, paragraph: { spacing: { after: 120, line: 335 } } },
+      title: { run: bodyFont, paragraph: { keepNext: true, spacing: { after: 160 } } },
+      heading1: { run: bodyFont, paragraph: { keepNext: true, spacing: { before: 240, after: 80 } } },
+    } },
+    sections: [{
+      properties: { page: { size: { width: 11906, height: 16838 }, margin: margins } },
+      footers: { default: new Footer({ children: [new Paragraph({
+        alignment: AlignmentType.RIGHT,
+        children: [new TextRun({ size: 18, children: [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES] })],
+      })] }) },
+      children: [
+        new Paragraph({ keepNext: true, children: [new TextRun({ text: "Draft", bold: true, size: 20 })] }),
+        title,
+        parties,
+        ...content,
+      ],
+    }],
+  })
+  return Packer.toBlob(document)
+}
