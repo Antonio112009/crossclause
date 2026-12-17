@@ -48,3 +48,5 @@ jobs:
       - name: Check committed progress
         if: always()
         run: git diff --exit-code -- README.md ROADMAP.md
+      - name: Build and reopen a draft in the self-hosted stack
+        run: bash scripts/test-compose.sh
