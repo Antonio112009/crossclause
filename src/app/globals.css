@@ -610,6 +610,9 @@ button:not([disabled]) { cursor: pointer; }
 .discussion-reply { display: grid; justify-items: start; gap: 8px; margin-top: 6px; }
 .discussion-reply .identity-input { width: 100%; }
 .discussion-reply textarea { resize: vertical; font-weight: 400; }
+.note-reactions, .note-reactions form { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem; }
+.note-reactions summary { cursor: pointer; color: var(--primary); padding-block: 4px; }
+.note-reactions .discussion-history { margin-block: 4px; }
 .project-form { display: grid; max-width: 520px; gap: 6px; margin: 0 0 4px; }
 .project-form label { font-size: 13px; font-weight: 650; }
 .project-form-row { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 8px; }
