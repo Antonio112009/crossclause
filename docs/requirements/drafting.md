@@ -28,6 +28,8 @@ Insert a table in a clause with an optional header row. Edit cells as paragraphs
 
 An editor can split a clause at the caret within a top-level paragraph if both portions contain content. Name the new clause before inserting it immediately after the source. Keep the original anchor, assign a new anchor to the second portion, and preserve inline formatting and subsequent blocks. Warn when existing references to the original clause may need review. Leave their destinations unchanged until the editor chooses an alternative. A concurrent change to the original clause requires reopening the split. Undo restores the previous structure in one action.
 
+An editor can merge two neighbouring clauses from Write. Keep the first heading and anchor and append the second clause's body in order. Before merging, show how many links point to the second clause. Let the editor redirect direct clause links to the combined clause or leave them unresolved for review. Defined-term links to the removed heading stay flagged for review. Keep the previous structure in saved revisions and undo the merge and any link changes together.
+
 **Acceptance.** Inserting before clause 4 moves its reference to 5 with the same ID. Deletion flags the broken reference. Undo restores it. Cross a clause boundary using the keyboard, edit a paragraph and undo without changing clause identifiers.
 
 <a id="doc-003"></a>

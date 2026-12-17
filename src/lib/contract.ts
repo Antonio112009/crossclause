@@ -406,6 +406,59 @@ export function splitClauseInEditor(editor: Editor, point: ClauseSplitPoint, id:
   })
 }
 
+type ClauseMergePair = { first: ProseMirrorNode; second: ProseMirrorNode }
+
+export function adjacentClauses(editor: Editor): ClauseMergePair | undefined {
+  const { doc, selection } = editor.state
+  const head = selection.$head
+  if (!editor.isEditable || !selection.empty || head.depth < 1) return
+  const index = head.index(0)
+  if (index + 1 >= doc.childCount) return
+  return { first: doc.child(index), second: doc.child(index + 1) }
+}
+
+export function clauseMergeLinks(doc: ProseMirrorNode, removed: ClauseId) {
+  let direct = 0
+  let definedTerms = 0
+  doc.descendants(node => {
+    const target = node.attrs.target
+    if (node.type.name !== "reference" || !isTarget(target) || targetClause(target) !== removed) return
+    if (target === removed) direct++
+    else definedTerms++
+  })
+  return { direct, definedTerms }
+}
+
+export function mergeClausesInEditor(editor: Editor, pair: ClauseMergePair, links: ReturnType<typeof clauseMergeLinks>,
+  redirect: boolean) {
+  if (!editor.isEditable) return false
+  return editor.commands.command(({ state, tr }) => {
+    const order = documentOrder(state.doc)
+    const retained = pair.first.attrs.id as ClauseId
+    const removed = pair.second.attrs.id as ClauseId
+    const index = order?.indexOf(retained) ?? -1
+    const start = clauseStart(state.doc, retained)
+    if (!order || index < 0 || order[index + 1] !== removed || start === undefined ||
+      !state.doc.child(index).eq(pair.first) || !state.doc.child(index + 1).eq(pair.second)) return false
+    const currentLinks = clauseMergeLinks(state.doc, removed)
+    if (currentLinks.direct !== links.direct || currentLinks.definedTerms !== links.definedTerms) return false
+
+    const position = state.doc.resolve(start).before(1)
+    const boundary = position + 1 + pair.first.content.size
+    const combined = pair.first.copy(pair.first.content.append(pair.second.content))
+    closeHistory(tr).setMeta(structureChange, true)
+    tr.replaceWith(position, position + pair.first.nodeSize + pair.second.nodeSize, combined)
+    order.splice(index + 1, 1)
+    if (redirect) tr.doc.descendants((node, at) => {
+      if (node.type.name !== "reference" || node.attrs.target !== removed) return
+      tr.setNodeMarkup(at, undefined, referenceAttributes(retained, order, node.attrs.wording, node.attrs.relationship))
+    })
+    normaliseContractMarkup(tr, order)
+    tr.setSelection(Selection.near(tr.doc.resolve(boundary))).scrollIntoView()
+    return true
+  })
+}
+
 export function renameClauseInEditor(editor: Editor, id: ClauseId, value: string) {
   return editor.commands.command(({ state, tr }) => {
     const title = readTitle(value)
