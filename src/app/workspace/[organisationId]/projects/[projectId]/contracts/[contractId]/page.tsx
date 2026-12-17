@@ -11,6 +11,7 @@ import { readContractTab } from "@/lib/contract-tabs"
 import { findStarterVersion } from "@/lib/starter-templates"
 import { readClauseNote } from "@/server/contract-notes"
 import { readContract } from "@/server/contracts"
+import { contractDraftingQuestions } from "@/lib/drafting-questions"
 import { listDraftingDecisions } from "@/server/drafting-decisions"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
@@ -56,12 +57,13 @@ export default async function ContractPage({ params, searchParams }: {
   const noteSelection = note && note.revision === target.revision && note.clause === target.clause ? note.selection : null
   const canEdit = !fixed && contract.canEdit
   const starter = canEdit ? findStarterVersion(contract.starterId, contract.starterVersion) : undefined
-  const decisions = starter ? await listDraftingDecisions(pool, scope).catch(() => undefined) : undefined
-  const draftingGuidance = starter ? {
+  const questions = canEdit ? contractDraftingQuestions(contract.starterId, contract.starterVersion) : []
+  const decisions = questions.length ? await listDraftingDecisions(pool, scope).catch(() => undefined) : undefined
+  const draftingGuidance = questions.length ? {
     preferenceKey: "crossclause:question-level:" + identity.actor.id + ":" + contractHref,
-    questions: starter.questions,
+    questions,
     decisions: decisions ?? [],
-    actions: decisions && Object.fromEntries(starter.questions.map(question => [question.id,
+    actions: decisions && Object.fromEntries(questions.map(question => [question.id,
       saveDraftingDecision.bind(null, organisationId, projectId, contractId, question.id, randomUUID()),
     ])),
   } : undefined

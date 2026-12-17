@@ -83,7 +83,7 @@ try {
   await owner.getByRole("link", { name: secondTitle, exact: true }).waitFor()
   assert.equal(await owner.getByRole("link", { name: firstTitle, exact: true }).count(), 0)
   await editor.goto(directory)
-  await editor.getByText("No open starter questions in your editable drafts.", { exact: true }).waitFor()
+  await editor.getByText("No open drafting questions in your editable drafts.", { exact: true }).waitFor()
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

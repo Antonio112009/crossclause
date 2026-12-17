@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
-import { findStarterVersion } from "../lib/starter-templates.ts"
+import { contractDraftingQuestions } from "../lib/drafting-questions.ts"
 import { withOrganisationRead, type OrganisationScope } from "./organisations.ts"
 
 type DraftingQuestionRow = {
   projectId: string; project: string; contractId: string; title: string
-  starterId: string; starterVersion: number; recorded: string[]
+  starterId: string | null; starterVersion: number | null; recorded: string[]
 }
 
 export function openOrganisationDraftingQuestions(pool: Pool, scope: OrganisationScope, location: "workspace" | "home" = "workspace") {
@@ -30,7 +30,7 @@ export function openOrganisationDraftingQuestions(pool: Pool, scope: Organisatio
             ) AS latest WHERE latest.state <> 'reopened'
           ) AS recorded
         FROM crossclause.contract AS c JOIN crossclause.project AS project USING (organisation_id, project_id)
-        WHERE c.organisation_id = visible_organisation.organisation_id AND c.starter_template_id IS NOT NULL
+        WHERE c.organisation_id = visible_organisation.organisation_id
           AND crossclause.can_edit_project(c.organisation_id, c.project_id)
       ) AS draft ON TRUE
       ORDER BY draft.project, draft.title, draft."contractId"
@@ -38,9 +38,8 @@ export function openOrganisationDraftingQuestions(pool: Pool, scope: Organisatio
     if (!rows.length) return null
     return rows.flatMap(row => {
       if (!row.projectId) return []
-      const starter = findStarterVersion(row.starterId, row.starterVersion)
       const recorded = new Set(row.recorded)
-      const questions = starter?.questions.filter(question => !recorded.has(question.id)) ?? []
+      const questions = contractDraftingQuestions(row.starterId, row.starterVersion).filter(question => !recorded.has(question.id))
       return questions.length ? [{ projectId: row.projectId, project: row.project, contractId: row.contractId,
         title: row.title, questions }] : []
     })
