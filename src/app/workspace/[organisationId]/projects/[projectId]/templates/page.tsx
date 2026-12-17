@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from "node:crypto"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { NameForm } from "@/components/name-form"
 import { findStarterTemplate, starterJurisdiction, starterReviewStatus, starterTemplates } from "@/lib/starter-templates"
+import { contractTitleLimit } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
+import { addStarterContract } from "../actions"
 
 export default async function ProjectTemplatesPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
@@ -71,6 +75,8 @@ export default async function ProjectTemplatesPage({ params, searchParams }: {
             <ul>{selected.questions.map(question => <li key={question}>{question}</li>)}</ul>
           </section>
         </div>
+        <NameForm key={selected.id} label="Contract title" createLabel="Create from this template" nameLimit={contractTitleLimit}
+          action={addStarterContract.bind(null, organisationId, projectId, randomUUID(), selected.id, selected.version)} />
       </section>
     </div>
   </IdentityShell>

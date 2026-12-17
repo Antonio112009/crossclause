@@ -8,6 +8,7 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { NameForm } from "@/components/name-form"
 import { compareSnapshots, snapshotNameLimit } from "@/lib/snapshots"
+import { findStarterTemplate } from "@/lib/starter-templates"
 import { listContractSnapshots } from "@/server/contract-snapshots"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { listContractRevisions, readContract } from "@/server/contracts"
@@ -66,10 +67,14 @@ export default async function VersionsPage({ params, searchParams }: {
   const versionsHref = contractHref + "/versions"
   const changes = selected ? compareSnapshots(selected.draft, head.draft) : []
   const revisionToName = selected?.revision ?? head.revision
+  const starterName = findStarterTemplate(head.starterId)?.title ?? head.starterId
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={contractHref} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
-    <header className="workspace-intro"><h1>{head.title}</h1></header>
+    <header className="workspace-intro">
+      <h1>{head.title}</h1>
+      {starterName && <p>Starter template {starterName} · Version {head.starterVersion}</p>}
+    </header>
     <section className="workspace-projects" aria-labelledby="named-snapshots-title">
       <h2 id="named-snapshots-title">Named snapshots</h2>
       {head.canEdit && <NameForm

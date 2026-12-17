@@ -8,6 +8,7 @@ import { createClauseNote, listContractNotes, recordClauseActivity } from "../..
 import { listContractSnapshots, nameContractSnapshot, restoreContractSnapshot } from "../../src/server/contract-snapshots.ts"
 import { listSigningDeclarations, recordSigningDeclaration } from "../../src/server/snapshot-signing.ts"
 import { addClause, moveClause, removeClause } from "../../src/lib/contract.ts"
+import { findStarterTemplate } from "../../src/lib/starter-templates.ts"
 
 test("DOC-001 DOC-003 project drafts open at their saved revision and reject conflicting writes", async t => {
   const pool = new Pool({ max: 2 })
@@ -204,5 +205,38 @@ test("DOC-001 DOC-003 project drafts open at their saved revision and reject con
     assert.equal(later.activity[0].body, reply.body)
     assert(later.activity.every(event => event.author === note.author && Number.isFinite(Date.parse(event.createdAt))))
     assert.deepEqual(await listContractNotes(pool, reader), [])
+  })
+
+  await t.test("TPL-007 a starter creates independent clause identities and records its version", async () => {
+    const starter = findStarterTemplate("sow")
+    const reference = { id: starter.id, version: starter.version }
+    const firstScope = { ...owner, contractId: randomUUID() }
+    const secondScope = { ...owner, contractId: randomUUID() }
+    const title = "Synthetic starter draft"
+    assert.equal(await createContract(pool, { ...reader, contractId: firstScope.contractId }, title, reference), null)
+    assert.equal(await createContract(pool, firstScope, title, { ...reference, version: starter.version + 1 }), null)
+
+    const [first, retried] = await Promise.all([
+      createContract(pool, firstScope, title, reference),
+      createContract(pool, firstScope, title, reference),
+    ])
+    assert(first)
+    assert.deepEqual(first, retried)
+    assert.equal(await createContract(pool, firstScope, title), null)
+    assert(await createContract(pool, secondScope, title, reference))
+
+    const stored = await readContract(pool, firstScope)
+    const copy = await readContract(pool, secondScope)
+    assert.equal(stored.revision, 1)
+    assert.equal(stored.starterId, reference.id)
+    assert.equal(stored.starterVersion, reference.version)
+    assert.deepEqual(stored.draft.order.map(id => stored.draft.clauses[id].attrs.title), starter.clauses)
+    assert(stored.draft.order.every(id => stored.draft.clauses[id].content.length === 1 &&
+      stored.draft.clauses[id].content[0].type === "paragraph" && !stored.draft.clauses[id].content[0].content?.length))
+    assert(stored.draft.order.every(id => !copy.draft.order.includes(id)))
+
+    stored.draft.clauses[stored.draft.order[0]].content[0].content = [{ type: "text", text: "Independent draft text." }]
+    assert.equal((await saveContract(pool, firstScope, { requestId: randomUUID(), base: 1, draft: stored.draft })).status, "saved")
+    assert.deepEqual(await readContract(pool, secondScope), copy)
   })
 })

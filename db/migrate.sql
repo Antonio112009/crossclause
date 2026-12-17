@@ -155,4 +155,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (15);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 16
+) AS apply_starter_template_provenance \gset
+
+\if :apply_starter_template_provenance
+  \ir migrations/0016_starter_template_provenance.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (16);
+\endif
+
 COMMIT;

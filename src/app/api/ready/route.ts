@@ -11,7 +11,7 @@ export async function GET() {
       authPool.query('SELECT "factorVerified" FROM crossclause_auth.session LIMIT 0'),
       applicationPool.query("SELECT FROM crossclause.visible_organisations() LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.project LIMIT 0"),
-      applicationPool.query("SELECT FROM crossclause.contract LIMIT 0"),
+      applicationPool.query("SELECT starter_template_id, starter_template_version FROM crossclause.contract LIMIT 0"),
     ])
     return new Response(null, { status: 204, headers })
   } catch {

@@ -49,6 +49,8 @@ Named snapshots reference an immutable revision of the same contract. Readers wi
 
 An external signing declaration references the named snapshot. A unique predecessor constraint serialises corrections against the declaration an editor saw. Declaration events are append-only and carry the signing date, explanation, author and recording time. The draft history stays independent.
 
+Contract creation from a bundled starter saves the starter ID and version with the first revision in the same transaction. Each draft gets its own clause identifiers and empty bodies. A creation retry matches the original starter reference along with the actor and title.
+
 Internal clause notes keep their original revision, stable clause identifier, author and note reason. The database checks the selected clause against that revision and applies the project role on every access. The current head determines whether the note appears under current or removed clauses.
 
 Discussion actions append to the note with its full organisation, project and contract scope. A transaction lock orders actions per note. The request ID binds each result to the original payload and actor. A repeated state transition keeps its original outcome, and only replies and actual transitions appear in the discussion history.
