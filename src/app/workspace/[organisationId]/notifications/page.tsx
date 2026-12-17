@@ -32,7 +32,7 @@ export default async function NotificationPage({ params, searchParams }: {
     (requestedType && !validWorkspaceNotificationType(requestedType))) notFound()
   const projectId = requested || undefined
   const type = validWorkspaceNotificationType(requestedType) ? requestedType : undefined
-  const identity = await workspaceIdentity()
+  const identity = await workspaceIdentity(organisationId)
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool

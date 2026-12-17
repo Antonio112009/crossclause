@@ -16,7 +16,7 @@ export default async function SearchPage({ params, searchParams }: {
 }) {
   const { organisationId } = await params
   if (!validUuid(organisationId)) notFound()
-  const identity = await workspaceIdentity()
+  const identity = await workspaceIdentity(organisationId)
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool

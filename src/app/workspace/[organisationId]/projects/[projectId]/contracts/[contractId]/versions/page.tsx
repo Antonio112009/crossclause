@@ -58,9 +58,9 @@ export default async function VersionsPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
   searchParams: Promise<{ before?: string | string[]; compare?: string | string[]; against?: string | string[]; undo?: string | string[]; copy?: string | string[] }>
 }) {
-  const identity = await workspaceIdentity()
-  if (!identity) return <IdentityUnavailable />
   const { organisationId, projectId, contractId } = await params
+  const identity = await workspaceIdentity(organisationId)
+  if (!identity) return <IdentityUnavailable />
   if (![organisationId, projectId, contractId].every(validUuid)) notFound()
 
   const query = await searchParams

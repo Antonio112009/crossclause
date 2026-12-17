@@ -13,7 +13,7 @@ export async function GET(request: Request, { params }: {
 }) {
   const { organisationId, projectId, contractId, snapshotId } = await params
   if (![organisationId, projectId, contractId, snapshotId].every(validUuid)) return new Response(null, { status: 404, headers })
-  const identity = await workspaceIdentity()
+  const identity = await workspaceIdentity(organisationId)
   if (!identity) return new Response(null, { status: 503, headers })
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
 

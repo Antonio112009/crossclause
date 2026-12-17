@@ -61,7 +61,7 @@ export function SignInForm({ destination = "/workspace" }: { destination?: strin
         })
         if (!result) setError("Sign-in failed. Check your email and password.")
         else if (result.twoFactorRedirect === true) setStep("totp")
-        else window.location.replace(destination)
+        else window.location.replace(signInLocation("sign-in/second-factor", destination === "/workspace" ? undefined : destination))
       } else {
         const path = step === "totp" ? "verify-totp" : "verify-backup-code"
         const result = await postAuth("two-factor/" + path, { code: String(fields.get("code") ?? "").trim() })

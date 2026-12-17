@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { identityUnavailable } from "@/server/access-http"
-import { getAuthRuntime, hasConfirmedFactor, readSession } from "@/server/auth"
+import { getAuthRuntime, readSession } from "@/server/auth"
+import { organisationSessionAccess } from "@/server/organisation-two-factor"
 import { readVisibleContractTabs } from "@/server/contract-tabs"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { contractTabLimit, readContractTab } from "@/lib/contract-tabs"
@@ -17,7 +18,9 @@ export async function GET(request: Request, context: { params: Promise<{ organis
     const runtime = getAuthRuntime()
     const session = await readSession(runtime, request.headers)
     if (!session) return Response.json({ error: "sign_in_required" }, { status: 401, headers })
-    if (!hasConfirmedFactor(session)) return Response.json({ error: "second_factor_required" }, { status: 403, headers })
+    const access = await organisationSessionAccess(runtime, session, organisationId)
+    if (access === "second-factor") return Response.json({ error: "second_factor_required" }, { status: 403, headers })
+    if (access !== "allowed") return Response.json({ error: "not_found" }, { status: 404, headers })
     const scope = { organisationId, actorId: session.user.id }
     if (!await readOrganisation(runtime.applicationPool, scope)) {
       return Response.json({ error: "not_found" }, { status: 404, headers })

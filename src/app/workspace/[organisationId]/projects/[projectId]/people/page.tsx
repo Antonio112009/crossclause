@@ -20,9 +20,9 @@ export default async function ProjectPeoplePage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
   searchParams: Promise<{ before?: string | string[]; exportsBefore?: string | string[] }>
 }) {
-  const identity = await workspaceIdentity()
-  if (!identity) return <IdentityUnavailable />
   const { organisationId, projectId } = await params
+  const identity = await workspaceIdentity(organisationId)
+  if (!identity) return <IdentityUnavailable />
   if (!validUuid(organisationId) || !validUuid(projectId)) notFound()
 
   const scope = { organisationId, projectId, actorId: identity.actor.id }

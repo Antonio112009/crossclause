@@ -85,9 +85,9 @@ export default async function ContractNotesPage({ params, searchParams }: {
     clause?: string | string[]; from?: string | string[]; to?: string | string[]; revision?: string | string[]
   }>
 }) {
-  const identity = await workspaceIdentity()
-  if (!identity) return <IdentityUnavailable />
   const { organisationId, projectId, contractId } = await params
+  const identity = await workspaceIdentity(organisationId)
+  if (!identity) return <IdentityUnavailable />
   if (![organisationId, projectId, contractId].every(validUuid)) notFound()
   const pool = identity.runtime.applicationPool
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }

@@ -25,7 +25,7 @@ export default async function OrganisationLetterheads({ params, searchParams }: 
     (version !== undefined && (!requested || typeof version !== "string" || !/^[1-9]\d{0,9}$/.test(version) ||
       Number(version) > 2_147_483_647))) notFound()
 
-  const identity = await workspaceIdentity()
+  const identity = await workspaceIdentity(organisationId)
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool

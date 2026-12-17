@@ -52,9 +52,11 @@ printf '%s' "$owner_password" | docker compose run --rm -T --no-deps owner provi
 unset owner_password
 ```
 
-Sign in at `/sign-in`, enrol a time-based authenticator on the first visit and save the recovery codes offline. The workspace lists organisations where the account has an active membership. The content-free `/api/ready` endpoint returns HTTP 204 when both database logins can read their required schema objects. Test the HTTPS proxy separately from the local readiness probe.
+Sign in at `/sign-in`. To open the organisation created during provisioning, enrol a time-based authenticator and save the recovery codes offline. To try the app first, choose **Set up later** and then **Create trial organisation** on Home. After enrolling an authenticator, an owner can set the organisation requirement under **Security**. Home only lists organisations the current session may open.
 
-Open a project as its organisation owner and choose **Manage access**. Copy the invitation link and share it privately with the nominated recipient. The link opens the invitation on the configured Crossclause origin. The recipient can accept while signed in or create an account with the invited address. New accounts enrol a second factor before viewing the project. Remove a colleague's access from the same page. This also cancels their pending invitations to that project.
+The content-free `/api/ready` endpoint returns HTTP 204 when both database logins can read their required schema objects. Test the HTTPS proxy separately from the local readiness probe.
+
+Open a project as its organisation owner and choose **Manage access**. Copy the invitation link and share it privately with the nominated recipient. The link opens the invitation on the configured Crossclause origin. The recipient can accept while signed in or create an account with the invited address. The project follows its organisation’s two-factor requirement. Remove a colleague's access from the same page. This also cancels their pending invitations to that project.
 
 ## Optional Companies House lookup
 

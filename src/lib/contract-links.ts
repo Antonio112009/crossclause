@@ -45,6 +45,13 @@ export function contractContinuation(value: unknown) {
   return target ? contractLink(destination.pathname, target) : undefined
 }
 
+export function workspaceContinuation(value: unknown) {
+  const contract = contractContinuation(value)
+  if (contract) return contract
+  if (typeof value !== "string") return undefined
+  return new RegExp(`^/workspace(?:/${uuid}(?:/security)?)?$`).test(value) ? value : undefined
+}
+
 export function signInLocation(page: "sign-in" | "sign-in/second-factor", destination?: string) {
   return destination ? `/${page}?${new URLSearchParams({ next: destination })}` : "/" + page
 }

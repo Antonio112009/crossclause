@@ -3,9 +3,10 @@ import { setTimeout as delay } from "node:timers/promises"
 import { contractRevisionNumber } from "../lib/contract-links.ts"
 import { validDraftCursor } from "../lib/draft-save.ts"
 import { readLimitedBody } from "./access-http.ts"
-import { hasConfirmedFactor, readSession, type AuthRuntime } from "./auth.ts"
+import { readSession, type AuthRuntime } from "./auth.ts"
 import { readContractUpdate, type ContractScope } from "./contracts.ts"
 import { joinDraft, recordDraftCursor } from "./draft-presence.ts"
+import { organisationSessionAccess } from "./organisation-two-factor.ts"
 import { validUuid } from "./organisations.ts"
 
 const noCache = { "cache-control": "private, no-store" }
@@ -19,7 +20,7 @@ export async function publishDraftCursor(runtime: AuthRuntime, request: Request,
 
   const session = await readSession(runtime, request.headers)
   if (!session) return reply(401)
-  if (!hasConfirmedFactor(session)) return reply(403)
+  if (await organisationSessionAccess(runtime, session, contract.organisationId) !== "allowed") return reply(403)
 
   let payload: { cursor?: unknown; sequence?: number }
   try {
@@ -49,7 +50,7 @@ export async function workingDraftEvents(runtime: AuthRuntime, request: Request,
 
   const session = await readSession(runtime, request.headers)
   if (!session) return new Response(null, { status: 401, headers: noCache })
-  if (!hasConfirmedFactor(session)) return new Response(null, { status: 403, headers: noCache })
+  if (await organisationSessionAccess(runtime, session, contract.organisationId) !== "allowed") return new Response(null, { status: 403, headers: noCache })
   const scope = { ...contract, actorId: session.user.id }
   const query = new URL(request.url).searchParams
   let latest = contractRevisionNumber(request.headers.get("last-event-id")) ??
@@ -96,7 +97,7 @@ export async function workingDraftEvents(runtime: AuthRuntime, request: Request,
         await delay(1500, undefined, { signal: request.signal })
         if (cancelled) return
         const identity = await readSession(runtime, request.headers)
-        const current = identity && identity.user.id === scope.actorId && hasConfirmedFactor(identity)
+        const current = identity && identity.user.id === scope.actorId && await organisationSessionAccess(runtime, identity, scope.organisationId) === "allowed"
           ? await readContractUpdate(runtime.applicationPool, scope, latest)
           : null
         if (cancelled) return

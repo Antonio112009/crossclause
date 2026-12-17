@@ -4,7 +4,7 @@
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { pageIdentity } from "@/app/_identity"
-import { hasConfirmedFactor } from "@/server/auth"
+import { permitsAccountSession } from "@/server/organisation-two-factor"
 import { accountEmail, accountName, accountPassword } from "@/server/credentials"
 import { acceptProjectInvitation, registerProjectInvitee } from "@/server/project-invitations"
 
@@ -17,7 +17,7 @@ export async function redeemInvitation(_previous: string | null, form: FormData)
   const { applicationPool } = identity.runtime
   const token = form.get("token")
   if (identity.session) {
-    if (!hasConfirmedFactor(identity.session)) return "Finish signing in before accepting the invitation."
+    if (!permitsAccountSession(identity.session)) return "Finish signing in before accepting the invitation."
     const project = await acceptProjectInvitation(applicationPool, token, identity.session.user.id).catch(() => null)
     if (!project) return unavailable
     redirect(`/workspace/${project.organisationId}/projects/${project.projectId}`)
