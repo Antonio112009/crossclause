@@ -17,6 +17,7 @@ export async function GET() {
       `),
       applicationPool.query("SELECT governing_law_code, governing_law_custom_name FROM crossclause.contract_revision LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.drafting_question_decision LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.integrity_finding_decision LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.word_export_event LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.project_template LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.snapshot_review_request LIMIT 0"),

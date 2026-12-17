@@ -1,17 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
+import { noteText } from "../lib/clause-notes.ts"
+import { integrityDecisionOutcomes, isIntegrityDecisionOutcome, type IntegrityDecision } from "../lib/integrity-decisions.ts"
 import { contractLink } from "../lib/contract-links.ts"
 import { checkDraftIntegrity, checkStarterSections, integrityCoverageGaps, findingSeverities, integrityReviewFindings, integrityRulesVersion } from "../lib/draft-integrity.ts"
 import { governingLawName } from "../lib/governing-law.ts"
 import { findStarterVersion } from "../lib/starter-templates.ts"
 import { readContractSnapshot } from "./contract-snapshots.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
+import { readOrganisation, validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
+import { readProject } from "./projects.ts"
 
-export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, snapshotId: string) {
-  const snapshot = await readContractSnapshot(pool, scope, snapshotId)
-  if (!snapshot) return null
+async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: string) {
+  const [snapshot, organisation, project] = await Promise.all([
+    readContractSnapshot(pool, scope, snapshotId), readOrganisation(pool, scope), readProject(pool, scope, scope.projectId),
+  ])
+  if (!snapshot || !organisation || !project || organisation.role === "reader") return null
   const contract = await readContract(pool, scope, snapshot.revision)
-  if (!contract?.canExport) return null
+  if (!contract) return null
 
   const governingLaw = governingLawName(contract.governingLaw)
   const starter = checkStarterSections(contract.draft, findStarterVersion(contract.starterId, contract.starterVersion))
@@ -20,6 +26,7 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
     contractHref: "/workspace/" + scope.organisationId + "/projects/" + scope.projectId + "/contracts/" + scope.contractId,
     snapshot,
     title: contract.title,
+    canDecide: !project.archivedAt && (organisation.role === "owner" || organisation.role === "reviewer"),
     governingLaw,
     reviewScope: {
       checks: "Contract structure",
@@ -32,12 +39,72 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
   }
 }
 
+export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, snapshotId: string) {
+  const report = await snapshotFindings(pool, scope, snapshotId)
+  if (!report) return null
+  const decisions = await withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<IntegrityDecision>(`
+      SELECT decision_id AS id, finding, outcome, reason, author_name AS author, recorded_at AS "recordedAt"
+      FROM crossclause.integrity_finding_decision
+      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = $4 AND rules_version = $5
+      ORDER BY position DESC
+    `, [scope.organisationId, scope.projectId, scope.contractId, report.snapshot.revision, integrityRulesVersion])
+    return Map.groupBy(rows, decision => decision.finding)
+  })
+  return { ...report, decisions }
+}
+
+type DecisionInput = {
+  id: string; snapshotId: string; finding: string; replaces: string | null; outcome: unknown; reason: unknown
+}
+
+export async function recordIntegrityDecision(pool: Pool, scope: ContractScope, input: DecisionInput) {
+  const { id, snapshotId, finding, replaces, outcome } = input
+  const reason = noteText(input.reason)
+  if (!reason || ![id, snapshotId].every(validUuid) || !isIntegrityDecisionOutcome(outcome) ||
+    !finding || finding.length > 160 || (replaces !== null && (!validUuid(replaces) || id.toLowerCase() === replaces.toLowerCase())) ||
+    (outcome === "reopened" && !replaces)) return "invalid"
+  const report = await snapshotFindings(pool, scope, snapshotId)
+  if (!report?.canDecide || !report.findings.some(item => item.id === finding)) return "unavailable"
+
+  const { organisationId, projectId, contractId, actorId } = scope
+  const values = [organisationId, projectId, contractId, report.snapshot.revision, integrityRulesVersion,
+    finding, id, replaces, outcome, reason, actorId]
+  return withOrganisationWrite(pool, scope, async client => {
+    const decision = await client.query(`
+      INSERT INTO crossclause.integrity_finding_decision
+        (organisation_id, project_id, contract_id, revision, rules_version, finding, decision_id, replaces_id,
+         outcome, reason, recorded_by, author_name)
+      SELECT $1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7::uuid, $8::uuid, $9, $10, actor.account_id, actor.display_name
+      FROM crossclause.account AS actor WHERE actor.account_id = $11 AND actor.auth_user_id = $11
+        AND crossclause.can_discuss_contract($1, $2, $3) AND crossclause.project_is_active($1, $2)
+        AND EXISTS (
+          SELECT FROM crossclause.membership AS reviewer
+          WHERE reviewer.organisation_id = $1 AND reviewer.account_id = $11 AND reviewer.revoked_at IS NULL
+            AND reviewer.permission_role IN ('owner', 'reviewer')
+        ) AND ($8::uuid IS NULL OR EXISTS (
+          SELECT FROM crossclause.integrity_finding_decision
+          WHERE (organisation_id, project_id, contract_id, revision, rules_version, finding, decision_id) = ($1, $2, $3, $4, $5, $6, $8)
+        ))
+      ON CONFLICT DO NOTHING
+    `, values)
+    if (decision.rowCount) return "saved"
+
+    const prior = await client.query(`
+      SELECT FROM crossclause.integrity_finding_decision
+      WHERE (organisation_id, project_id, contract_id, revision, rules_version, finding, decision_id) = ($1, $2, $3, $4, $5, $6, $7)
+        AND replaces_id IS NOT DISTINCT FROM $8::uuid AND outcome = $9 AND reason = $10 AND recorded_by = $11
+    `, values)
+    return prior.rowCount ? "saved" : "conflict"
+  })
+}
+
 function markdownText(value: string) {
   return value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/[\\<>\[\]()*_~|&:`]/g, "\\$&")
 }
 
 export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof readSnapshotIntegrity>>>, origin: string) {
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions } = report
   const jurisdiction = governingLaw ? markdownText(governingLaw) : "To be selected"
   const evidenceLink = (clause?: typeof findings[number]["clause"]) =>
     new URL(contractLink(contractHref, { revision: snapshot.revision, clause }), origin).href
@@ -80,7 +147,10 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
     "",
     "## Decisions",
     "",
-    "Decision tracking is unavailable for these checks.",
+    ...(decisions.size ? findings.flatMap(finding => (decisions.get(finding.id) ?? []).map(decision =>
+      "- " + markdownText(finding.heading) + " · " + integrityDecisionOutcomes[decision.outcome] +
+      " · " + markdownText(decision.author) + " · " + decision.recordedAt.toISOString() + " · " + markdownText(decision.reason)))
+      : ["No decisions have been recorded for this revision and rule version."]),
     "",
     "## Coverage gaps",
     "",

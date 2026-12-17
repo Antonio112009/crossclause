@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
@@ -10,6 +11,19 @@ import { contractLink } from "@/lib/contract-links"
 import { findingCategories, findingSeverities, integrityCoverageGaps, integrityRulesVersion } from "@/lib/draft-integrity"
 import { readSnapshotIntegrity } from "@/server/snapshot-integrity"
 import { validUuid } from "@/server/organisations"
+import { integrityDecisionOutcomes, type IntegrityDecision } from "@/lib/integrity-decisions"
+import { saveFindingDecision } from "./actions"
+import { FindingDecisionForm } from "./finding-decision-form"
+
+const entryDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
+
+function ReviewDecision({ entry }: { entry: IntegrityDecision }) {
+  return <>
+    <p><strong>{integrityDecisionOutcomes[entry.outcome]}</strong> · {entry.author} ·{" "}
+      <time dateTime={entry.recordedAt.toISOString()}>{entryDate.format(entry.recordedAt)} UTC</time></p>
+    <p className="clause-note-body">{entry.reason}</p>
+  </>
+}
 
 export default async function IntegrityPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
@@ -27,7 +41,7 @@ export default async function IntegrityPage({ params, searchParams }: {
   const report = await readSnapshotIntegrity(identity.runtime.applicationPool, scope, snapshotId).catch(() => undefined)
   if (report === undefined) return <IdentityUnavailable />
   if (!report) notFound()
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide } = report
   const visible = findings.filter(finding => (!type || finding.kind === type) && (!severity || finding.severity === severity))
 
   return <IdentityShell wide actions={<SignOutButton />}>
@@ -74,20 +88,33 @@ export default async function IntegrityPage({ params, searchParams }: {
         <button type="submit" className={buttonVariants({ variant: "outline" })}>Filter findings</button>
       </form>}
       {visible.length ? <ul className="organisation-list">
-        {visible.map(finding => <li key={finding.id} className="version-row">
-          <div className="organisation-title">
-            <strong>{finding.label}</strong>
-            <span>{finding.heading}</span>
-            <span className="integrity-finding-severity">{findingSeverities[finding.severity]}</span>
-            <p>{finding.consequence}</p>
-            <p>{finding.next}</p>
-          </div>
-          <Link href={contractLink(contractHref, { revision: snapshot.revision, clause: finding.clause })}
-            aria-label={finding.clause ? `Open ${finding.heading} in revision ${snapshot.revision}` :
-              `Open revision ${snapshot.revision} for missing section ${finding.heading}`}>
-            {finding.clause ? "Open clause" : "Open revision"}
-          </Link>
-        </li>)}
+        {visible.map(finding => {
+          const [current, ...earlier] = decisions.get(finding.id) ?? []
+          return <li key={finding.id} className="version-row">
+            <div className="organisation-title">
+              <strong>{finding.label}</strong>
+              <span>{finding.heading}</span>
+              <span className="integrity-finding-severity">{findingSeverities[finding.severity]}</span>
+              <p>{finding.consequence}</p>
+              <p>{finding.next}</p>
+              {current && <ReviewDecision entry={current} />}
+              {earlier.length > 0 && <details className="snapshot-signing-form">
+                <summary>Earlier decisions</summary>
+                <ol className="discussion-history">
+                  {earlier.map(entry => <li key={entry.id}><ReviewDecision entry={entry} /></li>)}
+                </ol>
+              </details>}
+              {canDecide && <FindingDecisionForm key={current?.id ?? finding.id} hasDecision={Boolean(current)}
+                action={saveFindingDecision.bind(null, organisationId, projectId, contractId, snapshot.id, finding.id,
+                  randomUUID(), current?.id ?? null)} />}
+            </div>
+            <Link href={contractLink(contractHref, { revision: snapshot.revision, clause: finding.clause })}
+              aria-label={finding.clause ? `Open ${finding.heading} in revision ${snapshot.revision}` :
+                `Open revision ${snapshot.revision} for missing section ${finding.heading}`}>
+              {finding.clause ? "Open clause" : "Open revision"}
+            </Link>
+          </li>
+        })}
       </ul> : <p className="projects-empty">{findings.length
         ? "No findings match these filters."
         : "All checked clauses contain content and all internal references resolve."}</p>}

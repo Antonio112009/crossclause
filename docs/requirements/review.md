@@ -33,6 +33,8 @@ Show basis, clauses, excerpts, impact, reasoned severity, certainty, question or
 
 On a saved structural report, filter findings by type and severity. An unresolved reference requires action because the reader cannot reach its destination. An empty body or missing starter section needs review because the intended wording or omission requires an editor’s decision. Show the structural basis, possible consequence and next action for each finding. Keep its saved revision link and include the same details in the complete Markdown report. Filters affect only the visible list and distinguish no matching findings from a clean check.
 
+From a saved structural report, owners and authorised reviewers can confirm, dismiss, accept the risk, refer or reopen a finding with a reason. Keep the decision history, author and time with that exact revision and rule version, including when a second snapshot names the same revision. Competing decisions preserve the first accepted event and ask the other reviewer to reopen the report. Eligible editors can read the decisions, and archived projects retain their history without accepting new decisions. Include the same history in the internal Markdown report.
+
 **Acceptance.** Open highlighted text from the summary. Closure preserves history. Carry decisions forward only after verifying that grounds and dependencies remain unchanged.
 
 <a id="rev-004"></a>

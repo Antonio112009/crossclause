@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+"use server"
+
+import { revalidatePath } from "next/cache"
+import { headers } from "next/headers"
+import { pageIdentity } from "@/app/_identity"
+import { hasConfirmedFactor } from "@/server/auth"
+import { validUuid } from "@/server/organisations"
+import { recordIntegrityDecision } from "@/server/snapshot-integrity"
+
+export async function saveFindingDecision(organisationId: string, projectId: string, contractId: string,
+  snapshotId: string, finding: string, id: string, replaces: string | null, _previous: string | null, form: FormData) {
+  const identity = await pageIdentity()
+  if (!identity?.session || !hasConfirmedFactor(identity.session) || (await headers()).get("origin") !== identity.runtime.origin ||
+    ![organisationId, projectId, contractId, snapshotId, id].every(validUuid)) return "Could not verify this request."
+
+  const result = await recordIntegrityDecision(identity.runtime.applicationPool, {
+    organisationId, projectId, contractId, actorId: identity.session.user.id,
+  }, { snapshotId, finding, id, replaces, outcome: form.get("outcome"), reason: form.get("reason") }).catch(() => undefined)
+  if (result === "invalid") return "Select a decision and enter a reason."
+  if (result === "unavailable") return "This finding requires review access to an active project."
+  if (result === "conflict") return "This finding has changed. Reopen the report to review the current decision."
+  if (result !== "saved") return "Could not save this decision. Try again."
+  revalidatePath(`/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/checks`)
+  return null
+}
