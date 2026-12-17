@@ -32,6 +32,8 @@ For access, permission changes, imports, exports, decisions, agent calls and tra
 
 Automate daily consistent backups of database, files and configuration. Store keys independently. Pilot targets are at most 24 hours of data loss and four hours to recover. Take a separate pre-upgrade backup.
 
+Provide an operator command for the single-host Compose database. Capture one consistent PostgreSQL archive with the roles' object ownership and grants intact. Publish it in the chosen backup directory with a UTC timestamp, the application version and checksums after the dump succeeds. Keep configuration and key material outside the database archive. Return a failure without publishing a partial backup.
+
 **Acceptance.** Restore revisions, permissions, attachments and audit trail in isolation. Verify hashes, elapsed time and denial to an unrelated user. Notify operators on backup failure.
 
 <a id="ops-005"></a>
