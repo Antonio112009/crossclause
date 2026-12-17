@@ -38,4 +38,26 @@ Run the same workload with the disposable database fixture.
 CROSSCLAUSE_BENCHMARK_REVIEW=1 bash scripts/test-postgres.sh --benchmark
 ```
 
-All three runs measure the server adapters and PostgreSQL. HTTP and browser rendering remain open under OPS-007.
+## Repeat after current-revision search filters
+
+This adapter run merged archive search candidate `37f925a18988ec4cb6bdc1c1ad359e3ce979737f` onto main `cf8b63f0f21e0cbb67095f300ffbf5180877140a` (tree `e4d53055c0f566a11cfe3b5f346c2af2000a6436`). It used the same PostgreSQL and Node.js versions and resource limits. The workload used default project and organisation search scopes. Archive opt-in and individual filters were outside the timed queries.
+
+The 30-second warm-up preceded 900.2 seconds of measurement. PostgreSQL and the worker completed all 2,683 checks across both phases. Every check retained its fixed revision and coverage of 100 clauses. The ten drafts reopened with the last acknowledged wording and expected revision.
+
+| Operation | Measured samples | Errors | p50 | p95 | Target p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Search | 25,879 | 0 | 222.7 ms | 725 ms | 1,000 ms |
+| Save | 25,879 | 0 | 20.1 ms | 30.1 ms | 500 ms |
+| Submit check | 2,592 | 0 | 19 ms | 28 ms | 2,000 ms |
+
+These four runs cover the server adapters and PostgreSQL.
+
+## Production HTTPS smoke run
+
+The browser workload used the Compose stack with a loopback HTTPS proxy. Ten synthetic editors signed in and completed second-factor enrolment before the timed work. The sample held 1,000 clauses and ran for 12.7 seconds after a three-second warm-up. All 30 checks completed on their fixed snapshots and all ten drafts reopened at the expected revisions. The timing starts with the browser's HTTP request and ends with its response, excluding client rendering and autosave debounce. This is a short check of the HTTPS measurement path.
+
+| Operation | Measured samples | Errors | p50 | p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Search | 155 | 0 | 28.5 ms | 57.5 ms |
+| Save | 155 | 0 | 28.3 ms | 53.7 ms |
+| Submit check | 20 | 0 | 67.9 ms | 114.2 ms |
