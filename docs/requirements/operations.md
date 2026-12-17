@@ -72,6 +72,8 @@ Switching a working draft from Write to Read folds both panels and centres the d
 
 **Acceptance.** At 768 and 1440 px toggle Read halfway through a long contract, inspect a finding, compare passages and return to the selection without mouse or lost text. At 360 px read a clause and return from a link.
 
+**Evidence.** [Reading position and reference overlays at desktop, tablet and phone widths](../../tests/requirements/OPS-006/read-view.test.mjs).
+
 <a id="ops-007"></a>
 ### OPS-007 · M0 · draft · Measure performance
 
