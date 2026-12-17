@@ -93,7 +93,7 @@ Start with internal transaction notes and verified facts. With separate permissi
 **Acceptance.** Namesakes and unverified negative reviews cannot change profiles or terms. For confirmed late payment, let the author select a negotiation goal and compare payment options for both parties. Use only the authorised profile version and never assign an automatic trust score.
 
 <a id="org-011"></a>
-### ORG-011 · M0 · draft · Organise documents in nested project folders
+### ORG-011 · M0 · verified · Organise documents in nested project folders
 
 Owners and editors can create, rename and nest folders within a project, apply custom tags and move documents between folders by drag and drop or an accessible Move command. Show the destination path before committing a move. Folder structure does not change project permissions. Keep cross-organisation transfers subject to [LNK-008](connections.md#lnk-008).
 
@@ -108,6 +108,8 @@ Owners and editors can apply and remove project tags on a contract. Show its tag
 Filter the accessible contracts in a project or the selected folder by a project tag. The project tag filter combines with Favourites, and list and card layouts show the same filtered contracts.
 
 **Acceptance.** Move a tagged agreement into a nested folder with the mouse, then move it back using the keyboard. Its ID, revision history, open tabs, tags and clause links survive both moves. Reject cyclic nesting, unauthorised destinations and moves from a read-only archive without losing the original.
+
+**Evidence.** [Folder permissions, tag filters and move recovery](../../tests/requirements/ORG-011/folders.test.mjs) and [Tagged moves with saved revisions, tabs, references and archives](../../tests/requirements/ORG-011/tagged-moves.test.mjs).
 
 <a id="org-012"></a>
 ### ORG-012 · M0 · verified · Browse, favourite and pin documents
