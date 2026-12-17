@@ -81,11 +81,16 @@ CROSSCLAUSE_DATABASE_URL="$CROSSCLAUSE_FIXTURE_APP_DATABASE_URL" \
   node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port "$port" >"$work/server.log" 2>&1 &
 server_pid=$!
 for ((attempt = 0; attempt < 40; attempt++)); do
-  if curl --silent --fail --output /dev/null "$CROSSCLAUSE_URL/sign-in"; then break; fi
+  if ! kill -0 "$server_pid" 2>/dev/null; then break; fi
+  if curl --silent --fail --output /dev/null "$CROSSCLAUSE_URL/api/ready"; then break; fi
   sleep 0.25
 done
-if ! curl --silent --fail --output /dev/null "$CROSSCLAUSE_URL/sign-in"; then
+if ! kill -0 "$server_pid" 2>/dev/null || ! curl --silent --fail --output /dev/null "$CROSSCLAUSE_URL/api/ready"; then
   cat "$work/server.log" >&2
   exit 1
 fi
-node "$1"
+node "$1" || {
+  status=$?
+  cat "$work/server.log" >&2
+  exit "$status"
+}

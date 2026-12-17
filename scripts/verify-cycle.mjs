@@ -43,7 +43,7 @@ async function evaluate(row) {
   let failure
   try {
     result = await exec(process.execPath, [
-      '--test', '--test-reporter=./scripts/test-results.mjs',
+      '--test', '--test-concurrency=1', '--test-reporter=./scripts/test-results.mjs',
       ...files.map(f => join(dir,f))
     ], {cwd:root, env, encoding:'utf8', timeout:120000, killSignal:'SIGKILL'})
   } catch (error) {
