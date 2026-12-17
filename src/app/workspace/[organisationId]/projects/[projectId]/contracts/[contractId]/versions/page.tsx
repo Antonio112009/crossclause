@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
-import { compareSnapshots } from "@/lib/snapshots"
+import { NameForm } from "@/components/name-form"
+import { compareSnapshots, snapshotNameLimit } from "@/lib/snapshots"
+import { listContractSnapshots } from "@/server/contract-snapshots"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { listContractRevisions, readContract } from "@/server/contracts"
 import { validUuid } from "@/server/organisations"
+import { nameSnapshot, restoreSnapshot } from "./actions"
+import { RestoreSnapshotForm } from "./restore-form"
 
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 
@@ -37,18 +42,40 @@ export default async function VersionsPage({ params, searchParams }: {
     readContract(pool, scope),
     listContractRevisions(pool, scope, before),
     compare === undefined ? null : readContract(pool, scope, compare),
+    listContractSnapshots(pool, scope),
   ]).catch(() => null)
   if (!history) return <IdentityUnavailable />
-  const [head, { revisions, olderThan }, selected] = history
+  const [head, { revisions, olderThan }, selected, snapshots] = history
   if (!head || (compare !== undefined && !selected)) notFound()
 
   const contractHref = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   const versionsHref = contractHref + "/versions"
   const changes = selected ? compareSnapshots(selected.draft, head.draft) : []
+  const revisionToName = selected?.revision ?? head.revision
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={contractHref} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
     <header className="workspace-intro"><h1>{head.title}</h1></header>
+    <section className="workspace-projects" aria-labelledby="named-snapshots-title">
+      <h2 id="named-snapshots-title">Named snapshots</h2>
+      {head.canEdit && <NameForm
+        action={nameSnapshot.bind(null, organisationId, projectId, contractId, randomUUID(), revisionToName)}
+        label={`Snapshot name for revision ${revisionToName}`} createLabel="Save snapshot" nameLimit={snapshotNameLimit} />}
+      {snapshots.length ? <ul className="organisation-list">
+        {snapshots.map(snapshot => <li key={snapshot.id} className="version-row">
+          <div className="organisation-title">
+            <strong>{snapshot.name}</strong>
+            <span>Revision {snapshot.revision} · <time dateTime={snapshot.namedAt.toISOString()}>{utcDate.format(snapshot.namedAt)} UTC</time></span>
+          </div>
+          <div className="version-actions">
+            <Link href={contractLink(contractHref, { revision: snapshot.revision })} aria-label={`Open snapshot ${snapshot.name}`}>Open</Link>
+            <Link href={`${versionsHref}?compare=${snapshot.revision}`} aria-label={`Compare snapshot ${snapshot.name}`}>Compare</Link>
+            {head.canEdit && <RestoreSnapshotForm name={snapshot.name}
+              action={restoreSnapshot.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID(), head.revision)} />}
+          </div>
+        </li>)}
+      </ul> : <p className="projects-empty">No named snapshots yet.</p>}
+    </section>
     <section className="workspace-projects" aria-labelledby="version-history-title">
       <h2 id="version-history-title">Version history</h2>
       {revisions.length > 0 ? <ul className="organisation-list">
@@ -59,6 +86,7 @@ export default async function VersionsPage({ params, searchParams }: {
               <time dateTime={revision.savedAt.toISOString()}>{utcDate.format(revision.savedAt)} UTC</time>
               {revision.authorId === identity.actor.id && " · You"}
             </span>
+            {revision.restoredFrom !== null && <span>Restored from revision {revision.restoredFrom}</span>}
           </div>
           <div className="version-actions">
             <Link href={contractLink(contractHref, { revision: revision.revision })}

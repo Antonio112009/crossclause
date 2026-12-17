@@ -79,6 +79,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [draft, setDraft] = useState(initial)
   const remote = useDraftSave(initial, draft, stored)
   const editable = stored?.canEdit ?? true
+  const exportable = stored?.canExport ?? true
   const agreement = stored
     ? { title: stored.title, supplier: "", client: "", draftFilename: "contract-draft.docx" }
     : sampleAgreement
@@ -377,12 +378,12 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </span>
         {stored && remote.status === "retry" && <Button variant="outline" onClick={remote.save}>Retry</Button>}
         {!stored && saveState === "failed" && <Button variant="outline" onClick={() => save(latest.current)}>Retry</Button>}
-        {editable && <Button className="print-control" variant="outline" aria-label="Download DOCX draft" title="Download DOCX draft"
+        {exportable && <Button className="print-control" variant="outline" aria-label="Download DOCX draft" title="Download DOCX draft"
           disabled={!editor || exportState === "preparing"} onClick={() => downloadDocx()}><Download /><span>DOCX</span></Button>
         }
         {!stored && <SnapshotDialog draft={draft} capture={editor ? () => draftFromEditor(editor.state.doc) : undefined}
           download={downloadDocx} exportBusy={exportState === "preparing"} />}
-        {editable && <Button className="print-control" variant="outline" aria-label="Print draft" title="Print draft"
+        {exportable && <Button className="print-control" variant="outline" aria-label="Print draft" title="Print draft"
           disabled={!editor} onClick={() => window.print()}><Printer /><span>Print</span></Button>}
         <Button className="outline-toggle" variant="outline" size="icon" aria-label="Toggle outline" aria-expanded={outlineVisible}
           onClick={() => { setOutlineVisible(!outlineVisible); setMobileInspector(false) }}><ListTree /></Button>

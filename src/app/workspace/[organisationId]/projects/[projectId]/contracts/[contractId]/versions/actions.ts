@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+"use server"
+
+import { headers } from "next/headers"
+import { redirect } from "next/navigation"
+import { pageIdentity } from "@/app/_identity"
+import { hasConfirmedFactor } from "@/server/auth"
+import { validUuid } from "@/server/organisations"
+import { nameContractSnapshot, restoreContractSnapshot } from "@/server/contract-snapshots"
+import { validSnapshotName } from "@/lib/snapshots"
+
+async function writeScope(organisationId: string, projectId: string, contractId: string) {
+  const identity = await pageIdentity()
+  if (!identity?.session || !hasConfirmedFactor(identity.session) || (await headers()).get("origin") !== identity.runtime.origin ||
+    ![organisationId, projectId, contractId].every(validUuid)) return null
+  return {
+    pool: identity.runtime.applicationPool,
+    scope: { organisationId, projectId, contractId, actorId: identity.session.user.id },
+    href: `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`,
+  }
+}
+
+export async function nameSnapshot(organisationId: string, projectId: string, contractId: string,
+  id: string, revision: number, _previous: string | null, form: FormData) {
+  const identity = await writeScope(organisationId, projectId, contractId)
+  if (!identity) return "Could not verify this request."
+  const value = form.get("name")
+  const name = typeof value === "string" ? value.trim() : null
+  if (!validSnapshotName(name)) return "Enter a name for the snapshot."
+  const saved = await nameContractSnapshot(identity.pool, identity.scope, { id, revision, name }).catch(() => null)
+  if (!saved) return "Could not name this revision. Try again."
+  redirect(`${identity.href}/versions?compare=${saved.revision}`)
+}
+
+export async function restoreSnapshot(organisationId: string, projectId: string, contractId: string,
+  id: string, requestId: string, base: number) {
+  const identity = await writeScope(organisationId, projectId, contractId)
+  if (!identity) return "Could not verify this request."
+  const restored = await restoreContractSnapshot(identity.pool, identity.scope, id, { requestId, base }).catch(() => null)
+  if (restored?.status === "conflict") return "The draft changed before the restore. Reopen version history and review the current revision."
+  if (restored?.status !== "saved") return "Could not restore this snapshot. Try again."
+  redirect(identity.href)
+}

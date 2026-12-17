@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto"
 import test from "node:test"
 import { Pool } from "pg"
 import { createContract, listContractRevisions, listContracts, readContract, saveContract } from "../../src/server/contracts.ts"
+import { listContractSnapshots, nameContractSnapshot, restoreContractSnapshot } from "../../src/server/contract-snapshots.ts"
 
 test("DOC-001 DOC-003 project drafts open at their saved revision and reject conflicting writes", async t => {
   const pool = new Pool({ max: 2 })
@@ -62,4 +63,35 @@ test("DOC-001 DOC-003 project drafts open at their saved revision and reject con
   const olderPage = await listContractRevisions(pool, reader, firstPage.olderThan)
   assert.deepEqual(olderPage.revisions.map(entry => entry.revision), [2, 1])
   assert.equal(olderPage.olderThan, undefined)
+
+  await t.test("DOC-004 named snapshots stay fixed and restoring the first creates another attributed revision", async () => {
+    const first = { id: randomUUID(), revision: 1, name: "Original terms" }
+    const later = { id: randomUUID(), revision: 32, name: "Reviewed terms" }
+    assert.equal(await nameContractSnapshot(pool, reader, first), null)
+    assert.equal(await nameContractSnapshot(pool, otherOrganisation, first), null)
+    assert.equal(await nameContractSnapshot(pool, owner, { ...first, revision: 33 }), null)
+    const original = await nameContractSnapshot(pool, owner, first)
+    assert(original)
+    assert.deepEqual(await nameContractSnapshot(pool, owner, first), original)
+    const reviewed = await nameContractSnapshot(pool, owner, later)
+    assert(reviewed)
+    assert.deepEqual((await listContractSnapshots(pool, reader)).map(snapshot => snapshot.revision), [32, 1])
+    assert.deepEqual(await listContractSnapshots(pool, otherOrganisation), [])
+
+    const input = { requestId: randomUUID(), base: 32 }
+    assert.deepEqual(await restoreContractSnapshot(pool, reader, first.id, input), { status: "unavailable" })
+    assert.deepEqual(await restoreContractSnapshot(pool, owner, first.id, { ...input, base: 1 }), { status: "conflict", revision: 32 })
+    const restored = await restoreContractSnapshot(pool, owner, first.id, input)
+    assert.equal(restored.status, "saved")
+    assert.equal(restored.revision, 33)
+    assert.deepEqual(await restoreContractSnapshot(pool, owner, first.id, input), restored)
+    assert.deepEqual((await readContract(pool, reader)).draft, initial.draft)
+    assert.deepEqual((await readContract(pool, reader, 32)).draft, winner.draft)
+    assert.deepEqual(await listContractSnapshots(pool, reader), [reviewed, original])
+    const history = (await listContractRevisions(pool, reader)).revisions
+    assert.equal(history[0].restoredFrom, 1)
+    assert.equal(history[0].authorId, owner.actorId)
+    assert.equal(history[1].revision, 32)
+    assert.equal(history[1].authorId, owner.actorId)
+  })
 })
