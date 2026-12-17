@@ -80,6 +80,13 @@ try {
   const contents = execFileSync("unzip", ["-p", await file.path(), "word/document.xml"], { encoding: "utf8" })
   assert(contents.includes(body))
   console.log("The working draft and its fixed revision reopened after restarting Compose, and the DOCX retained the saved text.")
+
+  await reopened.goto(contract + "/versions")
+  await reopened.getByRole("link", { name: "Print view for snapshot Queued before restart", exact: true }).click()
+  const namedExport = reopened.waitForEvent("download")
+  await reopened.getByRole("link", { name: "Download Word draft", exact: true }).click()
+  const namedContents = execFileSync("unzip", ["-p", await (await namedExport).path(), "word/document.xml"], { encoding: "utf8" })
+  assert(namedContents.includes(body))
 } finally {
   await browser.close()
 }

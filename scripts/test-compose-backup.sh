@@ -33,6 +33,7 @@ test -z "$(find "$work/failed" -mindepth 1 -print -quit)"
 archive=$(bash scripts/backup-database.sh "$work" --env-file "$fixture" --project-name "$project")
 (cd -- "$archive" && sha256sum --check SHA256SUMS)
 
+restore_started=$SECONDS
 database_image=$(docker inspect --format '{{.Config.Image}}' "$("${compose[@]}" ps -q db)")
 restored=$(docker run --rm --detach --network none \
   --env POSTGRES_DB=crossclause --env POSTGRES_PASSWORD=crossclause-restore-fixture \
@@ -60,18 +61,29 @@ SELECT set_config('crossclause.actor_id', :'original_actor', true) AS actor_cont
 SELECT 'owner-visible=' || count(*) FROM crossclause.contract_revision;
 SELECT 'owner-completed-checks=' || count(*) FROM crossclause.integrity_run
   WHERE status = 'completed' AND revision = 2 AND result->>'checkedClauses' = '1';
+SELECT 'owner-visible-exports=' || count(*) FROM crossclause.word_export_event;
+SELECT 'owner-export-fingerprint=' || encode(sha256(convert_to(
+    jsonb_build_array(actor_id, snapshot_id, revision, request_id, created_at)::text, 'UTF8')), 'hex')
+  FROM crossclause.word_export_event
+  WHERE actor_id = :'original_actor'::uuid AND revision = 2 AND snapshot_id IN (
+    SELECT snapshot_id FROM crossclause.contract_snapshot WHERE name = 'Queued before restart'
+  );
 SELECT set_config('crossclause.actor_id', '10000000-0000-4000-8000-000000000099', true) AS actor_context \gset
 SELECT 'outsider-visible=' || count(*) FROM crossclause.contract_revision;
 SELECT 'outsider-visible-checks=' || count(*) FROM crossclause.integrity_run;
+SELECT 'outsider-visible-exports=' || count(*) FROM crossclause.word_export_event;
 ROLLBACK;
 SQL
 inspect=(psql -X -Atq -v ON_ERROR_STOP=1 -d crossclause -U postgres)
 source_state=$("${compose[@]}" exec -T db "${inspect[@]}" < "$work/inspect.sql")
 restored_state=$(docker exec -i "$restored" "${inspect[@]}" < "$work/inspect.sql")
 test "$source_state" = "$restored_state"
-test "$(printf '%s\n' "$restored_state" | wc -l | tr -d '[:space:]')" = 6
+test "$(printf '%s\n' "$restored_state" | wc -l | tr -d '[:space:]')" = 9
 printf '%s\n' "$restored_state" | grep -Fxq 'owner-visible=2'
 printf '%s\n' "$restored_state" | grep -Fxq 'outsider-visible=0'
 printf '%s\n' "$restored_state" | grep -Fxq 'owner-completed-checks=1'
 printf '%s\n' "$restored_state" | grep -Fxq 'outsider-visible-checks=0'
-echo "OPS-004 the isolated restore retained draft revisions, check results, ownership and access boundaries."
+printf '%s\n' "$restored_state" | grep -Fxq 'owner-visible-exports=1'
+printf '%s\n' "$restored_state" | grep -Eq '^owner-export-fingerprint=[0-9a-f]{64}$'
+printf '%s\n' "$restored_state" | grep -Fxq 'outsider-visible-exports=0'
+echo "OPS-004 the isolated restore retained revisions, check results and export attribution in $((SECONDS - restore_started))s. Access boundaries held."

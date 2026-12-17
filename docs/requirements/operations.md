@@ -44,6 +44,8 @@ Provide an operator command for the single-host Compose database. Capture one co
 
 **Acceptance.** Restore revisions, permissions, attachments and audit trail in isolation. Verify hashes, elapsed time and denial to an unrelated user. Notify operators on backup failure.
 
+In the self-hosted database walkthrough, restore draft hashes, a completed check and a fixed-revision Word export event to an isolated database. Compare the event’s revision, snapshot, actor, request and timestamp between the backup source and restore. Check that the restored owner can read the event and an unrelated account cannot. Report elapsed fixture recovery time.
+
 <a id="ops-005"></a>
 ### OPS-005 · M0 · draft · Manage retention
 
