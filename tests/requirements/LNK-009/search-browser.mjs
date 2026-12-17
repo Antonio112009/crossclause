@@ -17,14 +17,14 @@ const button = (page, name) => page.getByRole("button", { name, exact: true })
 const results = (page, name) => page.getByRole("region", { name, exact: true })
 const noMatches = page => page.getByText("No matches. Try different words or another project.", { exact: true }).waitFor()
 
-async function search(page, query) {
-  await page.getByLabel("Words or quoted phrase", { exact: true }).fill(query)
+async function search(page, query, labels = { query: "Words or quoted phrase", submit: "Search" }) {
+  await page.getByLabel(labels.query, { exact: true }).fill(query)
   const [response] = await Promise.all([
     page.waitForResponse(result => result.request().method() === "POST" && Boolean(result.request().headers()["next-action"])),
-    button(page, "Search").click(),
+    button(page, labels.submit).click(),
   ])
   await response.finished()
-  await button(page, "Search").waitFor()
+  await button(page, labels.submit).waitFor()
 }
 
 const browser = await chromium.launch()
@@ -181,6 +181,28 @@ try {
   assert.equal(await reader.getByRole("option", { name: /Staged delivery private project/ }).count(), 0)
   await search(reader, '"forest copper"')
   await noMatches(reader)
+
+  await owner.goto(origin + "/workspace")
+  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
+  await button(owner, "Apply language").click()
+  await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
+  await owner.goto(organisation + "/search")
+  await owner.getByRole("heading", { name: "Поиск в организации «Browser Fixture Studio»", exact: true }).waitFor()
+  assert.equal(await owner.locator("html").getAttribute("lang"), "ru")
+  const russianLabels = { query: "Слова или фраза в кавычках", submit: "Найти" }
+  await owner.getByRole("checkbox", { name: "Включить архивные проекты", exact: true }).check()
+  const russianProject = owner.getByLabel("Проект", { exact: true })
+  await russianProject.selectOption({ label: "Visible commercial project · В архиве" })
+  assert.equal(await russianProject.inputValue(), projectId)
+  await search(owner, '"staged delivery"', russianLabels)
+  await owner.getByRole("status").getByText("Найдено 3 совпадения.", { exact: true }).waitFor()
+  const russianClause = results(owner, "Пункты договора").getByRole("link", { name: /Delivery and payment/ })
+  await russianClause.getByText(/staged delivery approval/).waitFor()
+  assert.equal(await russianClause.getAttribute("href"), new URL(project).pathname + `/contracts/${contractId}?revision=3&clause=${clause}`)
+  await results(owner, "Внутренние заметки").getByText("Внутренняя заметка", { exact: true }).waitFor()
+  assert.equal(await owner.getByLabel(russianLabels.query, { exact: true }).inputValue(), '"staged delivery"')
+  await search(owner, "--", russianLabels)
+  await owner.getByRole("alert").filter({ hasText: "Введите слово или фразу в кавычках." }).waitFor()
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
