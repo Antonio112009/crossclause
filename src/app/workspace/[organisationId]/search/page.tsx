@@ -26,6 +26,7 @@ export default async function SearchPage({ params, searchParams }: {
   if (!organisation) notFound()
   const requested = (await searchParams).project
   const project = projects.find(item => item.id === requested)?.id
+  if (requested !== undefined && !project) notFound()
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={`/workspace/${organisationId}`} className="workspace-back">

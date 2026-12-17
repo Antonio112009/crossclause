@@ -80,6 +80,7 @@ export default async function ContractPage({ params, searchParams }: {
       current: { href: tab.href, title: contract.title, revision: tab.revision },
     },
     projectHref,
+    projectSearchHref: project.archivedAt ? undefined : `/workspace/${organisationId}/search?project=${projectId}`,
     versionsHref: contractHref + "/versions",
     draftingGuidance,
     notesHref: !fixed && organisation.role !== "reader" ? contractHref + "/notes" : undefined,
