@@ -10,11 +10,15 @@ import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
 import { listProjectInvitations } from "@/server/project-invitations"
 import { listProjectAccess } from "@/server/project-access"
+import { accessEventCursor, accessEventLabels, listProjectAccessEvents } from "@/server/project-access-events"
 import { ProjectInvitationForm, RemoveProjectAccessButton, RevokeInvitationButton } from "./invitation-form"
 
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 
-export default async function ProjectPeoplePage({ params }: { params: Promise<{ organisationId: string; projectId: string }> }) {
+export default async function ProjectPeoplePage({ params, searchParams }: {
+  params: Promise<{ organisationId: string; projectId: string }>
+  searchParams: Promise<{ before?: string | string[] }>
+}) {
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
   const { organisationId, projectId } = await params
@@ -26,9 +30,13 @@ export default async function ProjectPeoplePage({ params }: { params: Promise<{ 
   if (!context) return <IdentityUnavailable />
   const [project, organisation] = context
   if (!project || organisation?.role !== "owner") notFound()
-  const access = await Promise.all([listProjectAccess(pool, scope), listProjectInvitations(pool, scope)]).catch(() => null)
+  const before = accessEventCursor((await searchParams).before)
+  const access = await Promise.all([
+    listProjectAccess(pool, scope), listProjectInvitations(pool, scope), listProjectAccessEvents(pool, scope, before),
+  ]).catch(() => null)
   if (!access) return <IdentityUnavailable />
-  const [people, pending] = access
+  const [people, pending, history] = access
+  const activityHref = `/workspace/${organisationId}/projects/${projectId}/people`
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={`/workspace/${organisationId}/projects/${projectId}`} className="workspace-back">
@@ -66,6 +74,27 @@ export default async function ProjectPeoplePage({ params }: { params: Promise<{ 
           <RevokeInvitationButton organisationId={organisationId} projectId={projectId} id={invitation.id} />
         </li>)}
       </ul> : <p className="projects-empty">No pending invitations.</p>}
+    </section>
+    <section className="workspace-projects" id="access-activity" aria-labelledby="access-activity-title">
+      <h2 id="access-activity-title">Access activity</h2>
+      {history.events.length > 0 ? <ol className="organisation-list">
+        {history.events.map(event => <li key={event.id} className="version-row access-event">
+          <div className="organisation-title">
+            <strong>{accessEventLabels[event.operation]}</strong>
+            <span>{event.actor} · <time dateTime={event.at.toISOString()}>{utcDate.format(event.at)} UTC</time></span>
+          </div>
+          <details>
+            <summary>Event details</summary>
+            <dl className="organisation-title">
+              <div><dt>Account ID</dt><dd>{event.actorId}</dd></div>
+              <div><dt>Resource ID</dt><dd>{event.resourceId}</dd></div>
+              <div><dt>Request reference</dt><dd>{event.request}</dd></div>
+            </dl>
+          </details>
+        </li>)}
+      </ol> : <p className="projects-empty">No access activity on this page.</p>}
+      {before && <Link className="workspace-back" href={activityHref + "#access-activity"}>Latest activity</Link>}
+      {history.earlier && <Link className="workspace-back" href={`${activityHref}?before=${history.earlier}#access-activity`}>Older activity</Link>}
     </section>
   </IdentityShell>
 }
