@@ -65,12 +65,33 @@ export type SnapshotChange = {
   current?: { number: number; text: string }
 }
 
+function stableClauseOrder(shared: ClauseId[], previousIndex: ReadonlyMap<ClauseId, number>) {
+  const previousPositions = shared.map(id => previousIndex.get(id)!)
+  // The longest increasing sequence of old positions is a maximal unchanged order.
+  const endingAt: number[] = []
+  const predecessor: number[] = []
+  for (const [index, position] of previousPositions.entries()) {
+    let lower = 0
+    let upper = endingAt.length
+    while (lower < upper) {
+      const middle = Math.floor((lower + upper) / 2)
+      if (previousPositions[endingAt[middle]] < position) lower = middle + 1
+      else upper = middle
+    }
+    predecessor[index] = lower > 0 ? endingAt[lower - 1] : -1
+    endingAt[lower] = index
+  }
+
+  const stable = new Set<ClauseId>()
+  for (let index = endingAt.at(-1) ?? -1; index >= 0; index = predecessor[index]) stable.add(shared[index])
+  return stable
+}
+
 export function compareSnapshots(previous: OrderedDraft, current: OrderedDraft): SnapshotChange[] {
   const previousIndex = new Map(previous.order.map((id, index) => [id, index]))
   const currentIndex = new Map(current.order.map((id, index) => [id, index]))
-  const previousShared = previous.order.filter(id => currentIndex.has(id))
   const currentShared = current.order.filter(id => previousIndex.has(id))
-  const moved = new Set(currentShared.filter((id, index) => id !== previousShared[index]))
+  const stable = stableClauseOrder(currentShared, previousIndex)
   const sequence = new Set([...current.order, ...previous.order])
   const changes: SnapshotChange[] = []
   for (const id of sequence) {
@@ -80,7 +101,7 @@ export function compareSnapshots(previous: OrderedDraft, current: OrderedDraft):
     if (before === undefined) kinds.push("Added")
     else if (after === undefined) kinds.push("Removed")
     else {
-      if (moved.has(id)) kinds.push("Moved")
+      if (!stable.has(id)) kinds.push("Moved")
       if (JSON.stringify(previous.clauses[id]) !== JSON.stringify(current.clauses[id])) kinds.push("Edited")
     }
     if (kinds.length) changes.push({

@@ -42,6 +42,8 @@ The revision history opens within the contract's project scope. Browse older sav
 
 Give the displayed saved revision a snapshot name from the contract's version history. Restore a named snapshot as a newly attributed revision and record the original revision it came from. Check that the working head still matches the revision shown when the editor chose to restore. A concurrent change takes precedence and the editor can review it before retrying.
 
+Choose the comparison target from the available saved revisions or the current saved head. Identify both sides by revision number. Infer a minimal set of moved clauses from their relative order. Inserting or removing a clause does not mark the remaining clauses as moved solely because their numbers shift. A moved clause can also show an edit.
+
 **Acceptance.** Identify moves without edits separately. Restoring the first of three versions preserves the others and their attribution.
 
 <a id="doc-005"></a>
