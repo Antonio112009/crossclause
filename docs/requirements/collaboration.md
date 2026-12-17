@@ -57,4 +57,6 @@ Show unread counts and a chronological inbox with filters for organisation, proj
 
 An organisation's inbox shows a colleague's reply to a clause note authored by the signed-in user. Each reply appears once and links to the original discussion. Count unread replies in that organisation. Mark an individual reply read or unread independently of the discussion state. Recheck access to the project and note when listing, counting or changing a reply notification.
 
+Filter discussion replies by accessible project and unread status. Show the unread count for the selected project or the organisation. Mark all replies in that scope read in one action, including older replies beyond the current page. Recheck access and ownership of each notification while applying the action.
+
 **Acceptance.** A burst of edits creates a grouped update, while a new material risk remains separately visible with a reason and suggested action. Reading an alert does not resolve its finding. Respect [isolation](workspace.md#org-006) even in counts and recheck permissions before display and navigation. No email, Telegram, Slack or other external notification is sent.

@@ -4,14 +4,14 @@
 import { useActionState } from "react"
 import { Button } from "@/components/ui/button"
 
-export function NotificationForm({ action, read }: {
+export function NotificationForm({ action, label }: {
   action: (_previous: string | null) => Promise<string | null>
-  read: boolean
+  label: string
 }) {
   const [message, submit, pending] = useActionState(action, null)
   return <form action={submit}>
     <Button size="sm" type="submit" variant="outline" disabled={pending}>
-      {pending ? "Saving…" : read ? "Mark unread" : "Mark read"}
+      {pending ? "Saving…" : label}
     </Button>
     {message && <p className="identity-error" role="alert">{message}</p>}
   </form>
