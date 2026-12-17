@@ -57,6 +57,21 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
     return () => window.clearTimeout(timer)
   }, [stored, current, save, status])
 
+  useEffect(() => {
+    if (status !== "retry") return
+    window.addEventListener("online", save)
+    return () => window.removeEventListener("online", save)
+  }, [save, status])
+
+  function follow(next: ConfirmedDraft) {
+    if (inFlight.current || attempt.current || revision.current >= next.revision ||
+      latest.current !== acknowledged.current) return false
+    revision.current = next.revision
+    latest.current = acknowledged.current = next.draft
+    setConfirmed(next)
+    return true
+  }
+
   function resolve(next: OrderedDraft) {
     if (!conflict) return
     revision.current = conflict.revision
@@ -69,5 +84,5 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
     setStatus(unchanged ? "saved" : "pending")
   }
 
-  return { status, confirmed, conflict, save, edited, resolve }
+  return { status, confirmed, conflict, save, edited, resolve, follow }
 }
