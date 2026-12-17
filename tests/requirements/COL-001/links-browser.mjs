@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { chromium } from "playwright"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
-import { registerColleague } from "../../browser/invite-colleague.mjs"
+import { createInvitationLink, registerColleague } from "../../browser/invite-colleague.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
@@ -53,8 +53,7 @@ try {
   const access = await ownerContext.newPage()
   const colleague = await browser.newPage()
   const reader = await browser.newPage()
-  const outsider = await browser.newPage()
-  for (const page of [owner, access, colleague, reader, outsider]) page.setDefaultTimeout(7500)
+  for (const page of [owner, access, colleague, reader]) page.setDefaultTimeout(7500)
   await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
   await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
   await owner.waitForURL(/\/workspace\/[a-f0-9-]+$/)
@@ -81,23 +80,32 @@ try {
   const clause = await share(owner, /^Copy live clause link$/)
   const clauseId = new URL(clause).searchParams.get("clause")
   assert.match(clauseId, /^clause-[a-f0-9-]+$/)
+  const anonymous = await reader.request.get(clause, { maxRedirects: 0 })
+  assert.equal(anonymous.status(), 307)
+  const signIn = new URL(anonymous.headers().location, origin)
+  const target = new URL(clause)
+  assert.equal(signIn.pathname, "/sign-in")
+  assert.equal(signIn.searchParams.get("next"), target.pathname + target.search)
 
   const unrelated = await createProject(owner, organisation, "Separate project")
   await access.goto(unrelated + "/people")
-  const outsiderLogin = await addAccount(access, outsider, "Synthetic Outsider", "reader")
-  await enrolFirstSession(outsider, { origin, email: outsiderLogin, password })
-  const denied = await outsider.request.get(clause)
+  const readerLogin = await addAccount(access, reader, "Synthetic Reader", "reader")
+  await enrolFirstSession(reader, { origin, email: readerLogin, password })
+  const denied = await reader.request.get(clause)
   assert.equal(denied.status(), 404)
   const deniedPage = await denied.text()
   assert(!deniedPage.includes(title) && !deniedPage.includes(body))
+  assert.equal((await reader.request.head(draft + "/events")).status(), 404)
 
   await access.goto(project + "/people")
   const editorLogin = await addAccount(access, colleague, "Synthetic Editor", "editor")
-  const readerLogin = await addAccount(access, reader, "Synthetic Reader", "reader")
-  await enrolFirstSession(colleague, { origin, email: editorLogin, password, destination: live })
+  const recoveryCode = await enrolFirstSession(colleague, { origin, email: editorLogin, password, destination: live })
   await colleague.getByText(body, { exact: true }).waitFor()
   assert.equal(await editor(colleague).getAttribute("contenteditable"), "true")
-  await enrolFirstSession(reader, { origin, email: readerLogin, password, destination: clause })
+  await reader.goto(await createInvitationLink(access, { email: readerLogin, role: "reader" }))
+  await button(reader, "Accept invitation").click()
+  await reader.waitForURL(project)
+  await reader.goto(clause)
   await reader.getByText(body, { exact: true }).waitFor()
   assert.equal(await editor(reader).getAttribute("contenteditable"), "false")
   const outline = page => page.getByRole("navigation", { name: "Document outline" })
@@ -125,6 +133,19 @@ try {
   await reader.goto(fixedClause)
   await reader.getByTestId("canvas").getByRole("heading", { name: new RegExp(linkedHeading) }).waitFor()
   assert.equal(await reader.getByTestId("canvas").getByRole("heading", { name: new RegExp(replacementHeading) }).count(), 0)
+
+  const returningEditor = await browser.newPage()
+  returningEditor.setDefaultTimeout(7500)
+  await returningEditor.goto(fixedClause)
+  await returningEditor.getByLabel("Email", { exact: true }).fill(editorLogin)
+  await returningEditor.getByLabel("Password", { exact: true }).fill(password)
+  await button(returningEditor, "Sign in").click()
+  await button(returningEditor, "Use a recovery code").click()
+  await returningEditor.getByLabel("Recovery code", { exact: true }).fill(recoveryCode)
+  await button(returningEditor, "Verify").click()
+  await returningEditor.waitForURL(fixedClause)
+  await returningEditor.getByTestId("canvas").getByRole("heading", { name: new RegExp(linkedHeading) }).waitFor()
+  assert.equal(await editor(returningEditor).getAttribute("contenteditable"), "false")
 } finally {
   await browser.close()
 }

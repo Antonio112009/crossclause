@@ -5,13 +5,15 @@
 Use [project roles](workspace.md#org-002) for collaboration. The initial scope covers authenticated colleagues inside Crossclause.
 
 <a id="col-001"></a>
-### COL-001 · M0 · draft · Share an internal document link
+### COL-001 · M0 · verified · Share an internal document link
 
 Copy a link to the current draft, an immutable revision or a specific clause. Clearly label live and fixed links. Recipients sign in with their own accounts. A link neither grants access nor changes roles. Apply [access checks](workspace.md#org-004) before returning previews or joining a live session.
 
 The editor can copy a link to the saved working draft, the currently displayed saved revision or the selected clause. A clause link retains its stable ID and carries the revision number when copied from a fixed revision. Preserve a valid internal destination through sign-in and second-factor enrolment or challenge. A fixed revision opens read-only, including for editors. If the selected clause is absent, show a clear message and offer a deliberate return to the containing draft or revision.
 
 **Acceptance.** An editor opens the linked draft, a reader sees the same text without editing rights and an unauthorised account sees no document details. A revision link stays fixed. Removed clauses never redirect silently to a different clause with the same number.
+
+**Evidence.** [Contract link and Chromium acceptance tests](../../tests/requirements/COL-001/links.test.mjs).
 
 <a id="col-002"></a>
 ### COL-002 · M0 · verified · See who is working in the document

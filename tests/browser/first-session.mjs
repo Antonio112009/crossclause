@@ -20,11 +20,13 @@ export async function enrolFirstSession(page, { origin, email, password, destina
   await field("Email").fill(email)
   await field("Password").fill(password)
   await button("Sign in").click()
-  await page.waitForURL("**/sign-in/second-factor")
+  await page.waitForURL(url => url.pathname === "/sign-in/second-factor")
   await field("Password").fill(password)
   await button("Continue").click()
   const key = await page.getByTestId("authenticator-key").innerText()
+  const recoveryCode = await page.locator(".identity-enrolment li code").first().innerText()
   await field("Authenticator code").fill(currentCode(key))
   await button("Confirm and continue").click()
   await page.waitForURL(destination ?? "**/workspace")
+  return recoveryCode
 }
