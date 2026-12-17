@@ -8,6 +8,7 @@ import {
   Italic, Link2, ListTree, PanelRight, Plus, Printer, Redo2, Trash2, Undo2, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { SnapshotDialog } from "@/components/snapshot-dialog"
 import {
   addClauseInEditor, clauseAt, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
   initialOrder, moveClauseInEditor, readDraft, references, removeClauseInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
@@ -126,11 +127,11 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
     }
   }
 
-  async function downloadDocx() {
-    if (!editor || exportState === "preparing") return
+  async function downloadDocx(snapshot?: OrderedDraft): Promise<boolean> {
+    if (!editor || exportState === "preparing") return false
     setExportState("preparing")
     try {
-      const draft = clientDraftFromEditor(draftFromEditor(editor.state.doc), sampleAgreement)
+      const draft = clientDraftFromEditor(snapshot ?? draftFromEditor(editor.state.doc), sampleAgreement)
       const { writeDraftDocx } = await import("@/lib/docx")
       const file = await writeDraftDocx(draft)
       const url = URL.createObjectURL(file)
@@ -141,12 +142,14 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
         document.body.append(download)
         download.click()
         setExportState("started")
+        return true
       } finally {
         download.remove()
         window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
       }
     } catch {
       setExportState("failed")
+      return false
     }
   }
 
@@ -323,7 +326,9 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
         </span>
         {saveState === "failed" && <Button variant="outline" onClick={() => save(latest.current)}>Retry</Button>}
         <Button className="print-control" variant="outline" aria-label="Download DOCX draft" title="Download DOCX draft"
-          disabled={!editor || exportState === "preparing"} onClick={downloadDocx}><Download /><span>DOCX</span></Button>
+          disabled={!editor || exportState === "preparing"} onClick={() => downloadDocx()}><Download /><span>DOCX</span></Button>
+        <SnapshotDialog draft={draft} capture={editor ? () => draftFromEditor(editor.state.doc) : undefined}
+          download={downloadDocx} exportBusy={exportState === "preparing"} />
         <Button className="print-control" variant="outline" aria-label="Print draft" title="Print draft"
           disabled={!editor} onClick={() => window.print()}><Printer /><span>Print</span></Button>
         <Button className="outline-toggle" variant="outline" size="icon" aria-label="Toggle outline" aria-expanded={outlineVisible}

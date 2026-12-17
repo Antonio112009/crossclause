@@ -42,6 +42,10 @@ Use the editor's DOCX action to download a draft from the contract as it stood w
 
 The local adapter implements a portion of [DOC-006](requirements/drafting.md#doc-006) and [DOC-010](requirements/drafting.md#doc-010). The product still needs an authorised snapshot chooser, shared preview, footnotes, tables and a verifiable release distribution. Draft files generated in the browser use the current document state and involve no server upload. The Chrome trial downloaded edited text after a simulated save failure, retried a simulated download failure and kept the action usable at phone width. OOXML inspection checked the renumbered link, its bookmark and the absence of private fields in content and metadata. The downloaded draft rendered in LibreOffice on one A4 page with the current numbering and a page field.
 
+## Named snapshot trial
+
+Open Versions to capture the working contract under a name. Save each snapshot independently in browser storage, then compare it with the current draft or export its DOCX. Compare stable clause identifiers, relative order and clause content. Additions do not mark surviving clauses as moved when their relative order is unchanged. An unreadable snapshot is reported without removing other versions. This trial exercises parts of [DOC-004](requirements/drafting.md#doc-004) and [DOC-006](requirements/drafting.md#doc-006). Chrome confirmed that a saved version could be reopened at phone width, kept its original clause number in a Word download and remained accessible after an unsuccessful attempt to save another version. The download excluded the private version name. Restoration, shared author attribution and audited server storage remain open.
+
 ## Compare the same risks
 
 | Criterion | Tiptap with Yjs | Lexical with Yjs | Server-ordered editing without a CRDT |
