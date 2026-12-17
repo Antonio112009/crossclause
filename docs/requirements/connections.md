@@ -5,7 +5,7 @@
 [Access controls](workspace.md#org-004) apply throughout traversal. Record each link’s type, direction, origin, source and target ranges and confirmation state.
 
 <a id="lnk-001"></a>
-### LNK-001 · M0 · draft · Trace dependencies
+### LNK-001 · M0 · verified · Trace dependencies
 
 Show incoming and outgoing references, definitions, exceptions, precedence and obligation dependencies in the side panel. If a target is removed, show the unresolved reference in the text and inspector until the author resolves it or restores the target. Editors add and reject links. Distinguish explicit numbers and defined terms from inferred links.
 
@@ -13,7 +13,11 @@ When inserting a clause link, an editor can identify it as a cross-reference, de
 
 From an inline reference’s inspector, an editor can change its destination, relationship and displayed wording, or remove the link while retaining custom wording. An unresolved link always allows reselection of its destination. If headings repeat, show numbered destinations and ask the editor to choose by clause number. Apply the edit to the source reference as one undoable change. Reopen the link if the document has changed since the editor opened the form.
 
+In the selected clause, identify plain-text mentions of a single whole clause number. List their possible destinations separately from explicit links. Resolve each candidate against the displayed revision’s numbering. Omit ambiguous ranges, subclauses and numbers with no destination. Open a candidate in the inspector on request and leave the wording, selection and dependency graph unchanged.
+
 **Acceptance.** Navigate from payment to the business day definition and back without losing the cursor. Ask about ambiguous titles. Terminate cycles safely.
+
+**Evidence.** [Typed links, cycles and plain mentions](../../tests/requirements/LNK-001/link-types.test.mjs) and [nested inspection with cursor restoration](../../tests/requirements/LNK-007/inspector.test.mjs).
 
 <a id="lnk-002"></a>
 ### LNK-002 · M0 · draft · Assess the impact of an edit
