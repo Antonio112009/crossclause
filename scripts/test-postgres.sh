@@ -13,6 +13,11 @@ if [[ "$mode" == "--benchmark" ]]; then
   benchmark_seconds=${CROSSCLAUSE_BENCHMARK_SECONDS:-900}
   benchmark_warmup=${CROSSCLAUSE_BENCHMARK_WARMUP:-30}
   benchmark_contracts=${CROSSCLAUSE_BENCHMARK_CONTRACTS:-1000}
+  benchmark_review=${CROSSCLAUSE_BENCHMARK_REVIEW:-0}
+  if [[ "$benchmark_review" != 0 && "$benchmark_review" != 1 ]]; then
+    echo "Choose 0 or 1 for the concurrent review benchmark option." >&2
+    exit 2
+  fi
   if ! [[ "$benchmark_seconds" =~ ^[1-9][0-9]{0,2}$ && "$benchmark_seconds" -le 900 &&
     "$benchmark_warmup" =~ ^[1-9][0-9]?$ && "$benchmark_warmup" -le 60 &&
     "$benchmark_contracts" =~ ^[1-9][0-9]{1,3}$ && "$benchmark_contracts" -le 1000 ]]; then
@@ -61,6 +66,7 @@ if [[ "$mode" == "--benchmark" ]]; then
   docker run --rm --network "container:$container" --cpuset-cpus 0-3 --memory 500000000 --memory-swap 500000000 \
     --env PGHOST=127.0.0.1 --env PGDATABASE=crossclause --env PGUSER=crossclause_app \
     --env PGPASSWORD=crossclause-adapter-fixture --env CROSSCLAUSE_BENCHMARK_SECONDS="$benchmark_seconds" \
+    --env CROSSCLAUSE_BENCHMARK_REVIEW="$benchmark_review" \
     --env CROSSCLAUSE_BENCHMARK_WARMUP="$benchmark_warmup" --env CROSSCLAUSE_BENCHMARK_CONTRACTS="$benchmark_contracts" \
     --mount "type=bind,source=$root/node_modules,target=/workspace/node_modules,readonly" \
     --mount "type=bind,source=$root/package.json,target=/workspace/package.json,readonly" \

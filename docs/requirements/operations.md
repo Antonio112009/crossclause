@@ -63,7 +63,7 @@ Switching a working draft from Write to Read folds both panels and centres the d
 
 After warm-up on 4 vCPUs, 8 GB RAM, SSD, 100,000 clauses and ten concurrent users, target server p95 of one second for search, 500 ms for clause saves and two seconds for queueing a check.
 
-Provide an opt-in benchmark using a disposable database seeded with 100,000 fictional clauses and ten authorised editors. After warm-up, alternate scoped searches with saves to separate drafts. Report duration, sample count, p50, p95, error totals and final revision checks for each operation. Mark shorter smoke runs and the absence of the HTTP layer or review queue in adapter measurements.
+Provide an opt-in benchmark using a disposable database seeded with 100,000 fictional clauses and ten authorised editors. After warm-up, alternate scoped searches with saves to separate drafts. Report duration, sample count, p50, p95, error totals and final revision checks for each operation. Mark shorter smoke runs and the absence of the HTTP layer or review queue in adapter measurements. In the combined adapter workload each editor also enqueues selected structural checks on a fixed snapshot every tenth search and save cycle. Run a concurrent worker and report queue submission latency, successful completion on the exact revision and any jobs left pending.
 
 **Acceptance.** Publish workload and 15-minute results. Check latency, errors and lost writes during background review.
 
