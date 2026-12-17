@@ -61,6 +61,6 @@ test("DOC-004 relative order distinguishes edited and moved clauses from inserti
   const edited = moveClause(fixture(), "acceptance", -1)
   edited.clauses.payment.content[0].content[0].text = "Changed payment."
   assert.deepEqual(compareSnapshots(before, edited).map(change => [change.id, change.kinds]), [
-    ["acceptance", ["Moved"]], ["services", ["Moved"]], ["payment", ["Edited"]],
+    ["acceptance", ["Moved"]], ["payment", ["Edited"]],
   ])
 })

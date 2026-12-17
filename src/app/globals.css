@@ -444,6 +444,7 @@ button:not([disabled]) { cursor: pointer; }
 .snapshot-list button:hover, .snapshot-list button[aria-pressed="true"] { background: var(--muted); }
 .snapshot-list time, .snapshot-muted { color: var(--soft); font-size: 12px; }
 .snapshot-selected h3 { font-weight: 680; overflow-wrap: anywhere; }
+.version-comparison-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-block: 8px; }
 .snapshot-comparison h4 { margin: 14px 0 8px; color: var(--soft); font-size: 12px; }
 .snapshot-comparison details { padding: 7px 0; border-top: 1px solid var(--border); }
 .snapshot-comparison summary { cursor: pointer; font-size: 13px; overflow-wrap: anywhere; }
