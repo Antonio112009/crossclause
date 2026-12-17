@@ -13,6 +13,8 @@ The contract editor opens in light appearance. Users can switch its surrounding 
 
 On Home, a signed-in user can switch between British English and Russian. Remember the choice for that account in the current browser. Translate navigation, role labels, workload counts, activity summaries and feedback on Home. Translate the organisation landing page, including project creation and isolation controls. Translate project navigation and the contract list, including tags, favourites, shared pins, list and card controls and the blank draft form. Keep project names, contract titles, tag names and the law selection independent of the interface. Screen readers receive the interface language. Document titles, contract text, governing law and client export metadata retain their own values.
 
+Use the selected language for the editor’s organisation switcher, including its confirmation, save and recovery feedback. Keep organisation names as entered.
+
 **Acceptance.** Switching to Russian and dark mode preserves the English original, jurisdiction, print colours, DOCX, PDF and reading position.
 
 <a id="ux-002"></a>
