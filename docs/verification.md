@@ -18,6 +18,16 @@ node --test scripts/tests/*.test.mjs
 
 The ordinary cycle permits unfinished drafts. It fails on a failing suite, a regression from a previously passing check, an unsupported verified claim or an invalid run. A gate additionally requires every active ID through the selected milestone to be confirmed. M1 includes M0. Use the same command after each automatic iteration and immediately before claiming completion. No background timer is required.
 
+The mapped browser suites use Docker, `curl`, `unzip`, the pinned pnpm version and Playwright's Chromium. Install the project and browser packages before running the verification cycle.
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+pnpm exec playwright install chromium
+node scripts/verify-cycle.mjs
+```
+
+On Linux, use `pnpm exec playwright install --with-deps chromium` to install the browser's system libraries too. The collaboration suite builds the application from the checkout, starts a loopback-only production server and uses a disposable PostgreSQL container with synthetic accounts. Set `CROSSCLAUSE_BROWSER_BUILD_WEBPACK=1` to use Next.js's Webpack build in environments where Turbopack cannot start. A missing browser or fixture is a test failure.
+
 ## Evidence contract
 
 1. Read the acceptance paragraph and linked constraints. Place executable Node test files under `tests/requirements/<ID>/*.test.mjs`. Each suite owns one ID. It may invoke a shared browser, integration or manual-evidence validator. Start every test name with its ID and a space, for example `DOC-003 reconnection preserves edits`. Unlabelled tests count as incomplete. The timeout is 120 seconds per requirement. A passing assertion on a placeholder is never sufficient. Review coverage of success, failure, permissions and retry before sign-off.
