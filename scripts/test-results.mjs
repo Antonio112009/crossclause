@@ -6,7 +6,12 @@ export default async function* results(events) {
   for await (const {type,data} of events) {
     if (type !== 'test:pass' && type !== 'test:fail') continue
     if (data.skip || data.todo) counts.skipped++
-    else if (type === 'test:fail') counts.fail++
+    else if (type === 'test:fail') {
+      counts.fail++
+      if (process.env.CROSSCLAUSE_REQUIREMENT_DIAGNOSTICS === '1') {
+        process.stderr.write(data.name + '\n' + (data.details?.error?.message ?? 'Test failed') + '\n')
+      }
+    }
     else if (data.details?.type !== 'suite') {
       if (data.name.startsWith(id+' ')) counts.pass++
       else counts.skipped++

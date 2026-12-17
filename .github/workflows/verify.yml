@@ -38,6 +38,7 @@ jobs:
         run: node scripts/verify-cycle.mjs
         env:
           NEXT_TELEMETRY_DISABLED: '1'
+          CROSSCLAUSE_REQUIREMENT_DIAGNOSTICS: '1'
       - name: Publish the run summary
         if: always()
         run: |

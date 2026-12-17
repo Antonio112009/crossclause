@@ -28,6 +28,8 @@ node scripts/verify-cycle.mjs
 
 On Linux, use `pnpm exec playwright install --with-deps chromium` to install the browser's system libraries too. The collaboration suite builds the application from the checkout, starts a loopback-only production server and uses a disposable PostgreSQL container with synthetic accounts. Set `CROSSCLAUSE_BROWSER_BUILD_WEBPACK=1` to use Next.js's Webpack build in environments where Turbopack cannot start. A missing browser or fixture is a test failure.
 
+Set `CROSSCLAUSE_REQUIREMENT_DIAGNOSTICS=1` to print failed assertions in the terminal. The public verification job enables this setting. Use synthetic data in automated acceptance suites and keep failure messages free of credentials. The local run records retain aggregate counts and outcomes.
+
 ## Evidence contract
 
 1. Read the acceptance paragraph and linked constraints. Place executable Node test files under `tests/requirements/<ID>/*.test.mjs`. Each suite owns one ID. It may invoke a shared browser, integration or manual-evidence validator. Start every test name with its ID and a space, for example `DOC-003 reconnection preserves edits`. Unlabelled tests count as incomplete. The timeout is 120 seconds per requirement. A passing assertion on a placeholder is never sufficient. Review coverage of success, failure, permissions and retry before sign-off.

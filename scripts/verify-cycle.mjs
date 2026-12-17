@@ -31,6 +31,9 @@ function evaluate(row) {
   try { counts = JSON.parse(result.stdout) } catch { /* invalid reporter output fails closed */ }
   const details = {files, counts}
   if (result.status !== 0 || !Number.isInteger(counts?.pass) || counts.fail !== 0) {
+    if (env.CROSSCLAUSE_REQUIREMENT_DIAGNOSTICS === '1' && result.stderr) {
+      process.stderr.write(row.id + '\n' + result.stderr)
+    }
     return {...details,state:'failed', reason:result.error?.code ?? 'suite or reporter error'}
   }
   if (!counts.pass || counts.skipped) return {...details,state:'incomplete'}
