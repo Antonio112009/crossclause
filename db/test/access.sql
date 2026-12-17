@@ -1,0 +1,83 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
+DO $test$
+BEGIN
+  IF current_user <> 'crossclause_app' OR session_user <> 'crossclause_app'
+     OR pg_has_role(current_user, 'crossclause_migrator', 'MEMBER') THEN
+    RAISE EXCEPTION 'OPS-001 the test connection must be the independent application login';
+  END IF;
+  IF EXISTS (SELECT FROM crossclause.account)
+     OR EXISTS (SELECT FROM crossclause.organisation)
+     OR EXISTS (SELECT FROM crossclause.membership) THEN
+    RAISE EXCEPTION 'ORG-004 a missing actor and scope must hide all rows';
+  END IF;
+END
+$test$;
+
+BEGIN;
+SET LOCAL crossclause.actor_id = '10000000-0000-4000-8000-000000000001';
+DO $test$
+BEGIN
+  IF EXISTS (SELECT FROM crossclause.organisation) OR EXISTS (SELECT FROM crossclause.membership) THEN
+    RAISE EXCEPTION 'ORG-004 an actor without a selected organisation must see no organisation data';
+  END IF;
+END
+$test$;
+SET LOCAL crossclause.organisation_id = '20000000-0000-4000-8000-000000000001';
+
+DO $test$
+BEGIN
+  IF (SELECT count(*) FROM crossclause.organisation) <> 1
+     OR NOT EXISTS (SELECT FROM crossclause.organisation WHERE isolated)
+     OR (SELECT count(*) FROM crossclause.membership) <> 1
+     OR NOT EXISTS (SELECT FROM crossclause.membership WHERE permission_role = 'owner')
+     OR (SELECT count(*) FROM crossclause.account) <> 1
+     OR NOT EXISTS (SELECT FROM crossclause.account WHERE display_name = 'Account A') THEN
+    RAISE EXCEPTION 'ORG-004 an active owner must see only their own rows';
+  END IF;
+  BEGIN
+    UPDATE crossclause.organisation SET name = 'Unexpected change';
+    RAISE EXCEPTION 'ORG-004 ordinary application role must lack write privileges in this slice';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+  BEGIN
+    SELECT FROM crossclause.schema_migration;
+    RAISE EXCEPTION 'OPS-001 the migration ledger must be private to the migration role';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+END
+$test$;
+
+SET LOCAL crossclause.organisation_id = '20000000-0000-4000-8000-000000000002';
+DO $test$
+BEGIN
+  IF EXISTS (SELECT FROM crossclause.organisation) OR EXISTS (SELECT FROM crossclause.membership) THEN
+    RAISE EXCEPTION 'ORG-004 knowing another company identifier must not reveal its rows';
+  END IF;
+END
+$test$;
+COMMIT;
+
+DO $test$
+BEGIN
+  IF EXISTS (SELECT FROM crossclause.account)
+     OR EXISTS (SELECT FROM crossclause.organisation)
+     OR EXISTS (SELECT FROM crossclause.membership) THEN
+    RAISE EXCEPTION 'ORG-004 a reused connection must not inherit the previous transaction scope';
+  END IF;
+END
+$test$;
+
+BEGIN;
+SET LOCAL crossclause.actor_id = '10000000-0000-4000-8000-000000000002';
+SET LOCAL crossclause.organisation_id = '20000000-0000-4000-8000-000000000002';
+DO $test$
+BEGIN
+  IF (SELECT count(*) FROM crossclause.organisation) <> 1
+     OR NOT EXISTS (SELECT FROM crossclause.membership WHERE permission_role = 'reader') THEN
+    RAISE EXCEPTION 'ORG-004 the second actor sees their own identically named company only';
+  END IF;
+END
+$test$;
+COMMIT;

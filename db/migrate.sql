@@ -1,0 +1,32 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
+\set ON_ERROR_STOP on
+BEGIN;
+SET LOCAL search_path = pg_catalog;
+DO $migration$
+BEGIN
+  IF current_user <> 'crossclause_migrator' THEN
+    RAISE EXCEPTION 'Connect as crossclause_migrator to apply migrations';
+  END IF;
+END
+$migration$;
+
+SELECT pg_advisory_xact_lock(2083811305);
+
+CREATE SCHEMA IF NOT EXISTS crossclause;
+REVOKE ALL ON SCHEMA crossclause FROM PUBLIC;
+
+CREATE TABLE IF NOT EXISTS crossclause.schema_migration (
+  version integer PRIMARY KEY CHECK (version > 0),
+  applied_at timestamptz NOT NULL DEFAULT now()
+);
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 1
+) AS apply_identity_foundation \gset
+
+\if :apply_identity_foundation
+  \ir migrations/0001_identity.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (1);
+\endif
+
+COMMIT;
