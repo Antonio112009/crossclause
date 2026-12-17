@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
-  AlignmentType, Bookmark, Document, Footer, FootnoteReferenceRun, HeadingLevel, InternalHyperlink, LevelFormat, LevelSuffix, PageNumber, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType,
+  AlignmentType, Bookmark, Document, Footer, FootnoteReferenceRun, HeadingLevel, InternalHyperlink, LevelFormat, LevelSuffix, PageBreak, PageNumber, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType,
   type NumberingDefinition, type ParagraphChild,
 } from "docx"
 import type { ClauseId, ClientBlock, ClientDraft, ClientInline } from "./contract"
@@ -74,6 +74,7 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
 
   function writeBlock(block: ClientBlock, depth = 0): (Paragraph | Table)[] {
     if (block.kind === "paragraph") return [writeText(block.content, depth)]
+    if (block.kind === "page-break") return [new Paragraph({ children: [new PageBreak()] })]
     if (block.kind === "table") {
       return [new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },

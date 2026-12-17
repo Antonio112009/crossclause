@@ -10,14 +10,14 @@ import { ClauseLinkDialog } from "@/components/clause-link-dialog"
 import { FootnoteDialog } from "@/components/footnote-dialog"
 import { TextVariableDialog } from "@/components/text-variable-dialog"
 import { TableInsert, TableOptions } from "@/components/table-controls"
-import { tableInsertionPoint } from "@/lib/contract-tables"
-import type { OrderedDraft } from "@/lib/contract"
+import { clauseParagraphEnd, insertContractPageBreak, pageBreakInsertionPoint, type OrderedDraft } from "@/lib/contract"
 
 const commands = [
   { id: "reference", label: "Link to a clause" },
   { id: "footnote", label: "Add a footnote" },
   { id: "variable", label: "Insert a text variable" },
   { id: "table", label: "Insert a table" },
+  { id: "page-break", label: "Insert a page break" },
 ] as const
 
 type Anchor = { doc: ProseMirrorNode; position: number; typed: boolean }
@@ -33,7 +33,8 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
   const [query, setQuery] = useState("")
   const heading = useId()
   const matches = commands.filter(command =>
-    (command.id !== "table" || tableInsertionPoint(editor.state.selection) !== undefined) &&
+    (command.id !== "table" || clauseParagraphEnd(editor.state.selection) !== undefined) &&
+      (command.id !== "page-break" || pageBreakInsertionPoint(editor.state.selection) !== undefined) &&
       `/${command.id} ${command.label.toLowerCase()}`.includes(query.trim().toLowerCase()))
 
   const open = useCallback((typed: boolean) => {
@@ -92,7 +93,8 @@ export function InsertCommands({ editor, draft }: { editor: Editor; draft: Order
   }
 
   function select(id: typeof commands[number]["id"]) {
-    finish(() => ({ reference, footnote, variable, table })[id].current?.click())
+    if (id === "page-break") finish(() => { insertContractPageBreak(editor) })
+    else finish(() => ({ reference, footnote, variable, table })[id].current?.click())
   }
 
   function navigate(event: KeyboardEvent<HTMLDialogElement>) {

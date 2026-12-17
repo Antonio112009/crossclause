@@ -211,7 +211,7 @@ function validListDepth(document: ProseMirrorNode) {
 
 const Clause = Node.create({
   name: "clause",
-  content: "(paragraph | bulletList | orderedList | table)+",
+  content: "(paragraph | bulletList | orderedList | table | pageBreak)+",
   defining: true,
   isolating: true,
   addAttributes: () => ({ id: { default: null }, number: { default: null }, title: { default: null }, originalTitle: { default: null } }),
@@ -477,9 +477,43 @@ export function clauseStart(document: ProseMirrorNode, id: ClauseId) {
   return start
 }
 
+export function clauseParagraphEnd(selection: Selection) {
+  const { $from, empty } = selection
+  return empty && $from.depth === 2 && $from.parent.type.name === "paragraph" &&
+    $from.node(1).type.name === "clause" ? $from.after() : undefined
+}
+
+export function pageBreakInsertionPoint(selection: Selection) {
+  const position = clauseParagraphEnd(selection)
+  return position !== undefined && selection.$from.doc.nodeAt(position)?.type.name !== "pageBreak" ? position : undefined
+}
+
+export function insertContractPageBreak(editor: Editor) {
+  if (!editor.isEditable) return false
+  return editor.commands.command(({ state, tr }) => {
+    const position = pageBreakInsertionPoint(state.selection)
+    if (position === undefined) return false
+    const breakNode = state.schema.nodes.pageBreak.create()
+    const block = state.doc.nodeAt(position)
+    closeHistory(tr).insert(position, block ? breakNode : [breakNode, state.schema.nodes.paragraph.create()])
+    const cursor = Selection.findFrom(tr.doc.resolve(position + breakNode.nodeSize), 1, true)
+    if (cursor) tr.setSelection(cursor).scrollIntoView()
+    return true
+  })
+}
+
+const PageBreak = Node.create({
+  name: "pageBreak",
+  atom: true,
+  parseHTML: () => [{ tag: "[data-manual-page-break]" }],
+  renderHTML: () => ["div", { "data-manual-page-break": "", role: "separator", "aria-label": "Page break" },
+    ["span", {}, "Page break"]],
+})
+
 export const extensions = [
   Node.create({ name: "doc", topNode: true, content: "clause+" }),
   Clause,
+  PageBreak,
   Footnote,
   TextVariable,
   ...contractTableExtensions,
@@ -627,7 +661,7 @@ export type ClientList = { kind: "bulletList"; items: ClientBlock[][] } |
   { kind: "orderedList"; start: number; type: ListNumberingType; items: ClientBlock[][] }
 type ClientParagraph = { kind: "paragraph"; content: ClientInline[] }
 export type ClientTable = { kind: "table"; rows: { header: boolean; paragraphs: ClientParagraph[] }[][] }
-export type ClientBlock = ClientParagraph | ClientList | ClientTable
+export type ClientBlock = ClientParagraph | ClientList | ClientTable | { kind: "page-break" }
 
 export type ClientDraft = {
   title: string
@@ -678,6 +712,7 @@ function clientParagraph(node: JSONContent, order: readonly ClauseId[]): ClientP
 
 function clientBlock(node: JSONContent, order: readonly ClauseId[]): ClientBlock {
   if (node.type === "paragraph") return clientParagraph(node, order)
+  if (node.type === "pageBreak") return { kind: "page-break" }
   if (node.type === "table") {
     return { kind: "table", rows: (node.content ?? []).map(row => (row.content ?? []).map(cell => ({
       header: cell.type === "tableHeader", paragraphs: (cell.content ?? []).map(paragraph => clientParagraph(paragraph, order)),

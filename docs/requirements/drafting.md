@@ -105,6 +105,8 @@ Open the print view for a named snapshot from version history. Identify the sele
 
 Open a client preview of the last confirmed revision from the editor toolbar without creating a named snapshot. Start at the current clause when it exists in that revision. Render the saved content with the same client layout and links as the snapshot print view, using an isolated frame. Show the revision and disclose unsaved edits or a newer revision while the preview is open. Refresh on request and keep failed loads visible. Closing the preview returns to the editor without changing its selection or scroll position. Require the current export permission for each preview load. Open the browser’s print dialog from the loaded client preview so it uses that saved revision and layout.
 
+A saved manual page break is visible as a separator in the editor and client preview. It starts the following content on a new page in the browser’s print output and becomes an editable page break in Word. The separator label is omitted from printed and exported copies.
+
 **Acceptance.** Insert a paragraph before a table and check flow and footnote placement. Return to the editing position. Exclude internal findings and tooltips. A failed refresh never presents old layout as current.
 
 <a id="doc-010"></a>

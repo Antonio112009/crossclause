@@ -35,6 +35,7 @@ function printBlock(block: ClientBlock, footnotes: string[]): string {
   if (block.kind === "paragraph") {
     return `<p>${block.content.map(inline => printInline(inline, footnotes)).join("") || "<br>"}</p>`
   }
+  if (block.kind === "page-break") return `<div class="client-page-break" aria-hidden="true"><span>Page break</span></div>`
   if (block.kind === "table") {
     const rows = block.rows.map((row, index) => {
       const cells = row.map(cell => {
@@ -77,9 +78,15 @@ function printStyle(style: LetterheadStyle) {
   a:focus-visible { text-decoration: underline; }
   .footnotes { margin-block-start: 20pt; border-block-start: 1px solid #aeb8c5; font-size: 10pt; }
   .footnotes ol { padding-inline-start: 18pt; }
+  .client-page-break { border-block-start: 1px dashed #aeb8c5; margin-block: 14pt; color: #52637b; font-size: 9pt; }
   .footnotes li { white-space: pre-wrap; break-inside: avoid; }
   @media screen and (max-width: 700px) { main { padding: clamp(18px, 5vw, ${margin}); min-block-size: auto; } }
-  @media print { html { background: white; } main { inline-size: auto; min-block-size: auto; margin: 0; padding: 0; } }
+  @media print {
+    html { background: white; }
+    main { inline-size: auto; min-block-size: auto; margin: 0; padding: 0; }
+    .client-page-break { border: 0; margin: 0; break-after: page; }
+    .client-page-break span { display: none; }
+  }
 `
 }
 
