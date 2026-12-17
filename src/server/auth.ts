@@ -19,7 +19,23 @@ export function createAuthRuntime(settings: ReturnType<typeof authSettings>) {
     database: authPool,
     logger: { disabled: true },
     emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 12, maxPasswordLength: 128 },
-    session: { expiresIn: 8 * 60 * 60, cookieCache: { enabled: false } },
+    session: {
+      expiresIn: 8 * 60 * 60,
+      cookieCache: { enabled: false },
+      additionalFields: { factorVerified: { type: "boolean", defaultValue: false, input: false } },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session, context) => {
+            const path = context?.path
+            // These plugin handlers create the replacement session after verification.
+            const factorVerified = path === "/two-factor/verify-totp" || path === "/two-factor/verify-backup-code"
+            return { data: { ...session, factorVerified } }
+          },
+        },
+      },
+    },
     plugins: [twoFactor({ issuer: "Crossclause", trustDeviceMaxAge: 0 })],
     advanced: {
       database: { generateId: "uuid" },
@@ -48,4 +64,8 @@ export function getAuthRuntime() {
 
 export function readSession(runtime: AuthRuntime, headers: Headers) {
   return runtime.auth.api.getSession({ headers, query: { disableCookieCache: true } })
+}
+
+export function hasConfirmedFactor(identity: NonNullable<Awaited<ReturnType<typeof readSession>>>) {
+  return identity.user.twoFactorEnabled === true && identity.session.factorVerified === true
 }

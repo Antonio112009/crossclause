@@ -101,6 +101,8 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
   assert.deepEqual(await login.json(), { ok: true })
   assert.equal((await getOrganisation(organisationId)).status, 403)
 
+  const passwordOnly = cookieJar()
+  assert.equal((await post("sign-in/email", { email, password }, origin, passwordOnly)).status, 200)
   const setup = await post("two-factor/enable", { password })
   assert.equal(setup.status, 200)
   const { totpURI, backupCodes } = await setup.json()
@@ -111,6 +113,7 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
   assert.equal(own.headers.get("cache-control"), "private, no-store")
   assert.deepEqual(await own.json(), { id: organisationId, name: "Private Organisation", isolated: true, role: "owner" })
   assert.equal((await getOrganisation(otherOrganisation)).status, 404)
+  assert.equal((await getOrganisation(organisationId, passwordOnly.header())).status, 403)
 
   // A fresh device must complete the challenge before the organisation endpoint accepts its session.
   const secondDevice = cookieJar()
