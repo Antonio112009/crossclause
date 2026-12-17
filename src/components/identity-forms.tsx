@@ -39,7 +39,7 @@ function AuthInput({ name, label, type, autoComplete, code = false, maxLength }:
   </label>
 }
 
-export function SignInForm() {
+export function SignInForm({ destination = "/workspace" }: { destination?: string }) {
   const [ready, setReady] = useState(false)
   useEffect(() => setReady(true), [])
   const [step, setStep] = useState<"password" | "totp" | "recovery">("password")
@@ -59,11 +59,11 @@ export function SignInForm() {
         })
         if (!result) setError("Sign-in failed. Check your email and password.")
         else if (result.twoFactorRedirect === true) setStep("totp")
-        else window.location.replace("/workspace")
+        else window.location.replace(destination)
       } else {
         const path = step === "totp" ? "verify-totp" : "verify-backup-code"
         const result = await postAuth("two-factor/" + path, { code: String(fields.get("code") ?? "").trim() })
-        if (result) window.location.replace("/workspace")
+        if (result) window.location.replace(destination)
         else setError("That code could not be verified. Try again.")
       }
     } catch (failure) {
@@ -94,7 +94,7 @@ export function SignInForm() {
   </section>
 }
 
-export function SetupSecondFactor() {
+export function SetupSecondFactor({ destination = "/workspace" }: { destination?: string }) {
   const [ready, setReady] = useState(false)
   useEffect(() => setReady(true), [])
   const [setup, setSetup] = useState<{ key: string; recovery: string[] }>()
@@ -122,7 +122,7 @@ export function SetupSecondFactor() {
         setSetup({ key, recovery: result.backupCodes })
       } else {
         const result = await postAuth("two-factor/verify-totp", { code: String(fields.get("code") ?? "").trim() })
-        if (result) window.location.replace("/workspace")
+        if (result) window.location.replace(destination)
         else setError("That code could not be verified. Check your authenticator and try again.")
       }
     } catch (failure) {
@@ -157,14 +157,14 @@ export function SetupSecondFactor() {
   </section>
 }
 
-export function SignOutButton() {
+export function SignOutButton({ destination = "/sign-in" }: { destination?: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   async function signOut() {
     setBusy(true)
     setError("")
     try {
-      if (await postAuth("sign-out", {})) window.location.replace("/sign-in")
+      if (await postAuth("sign-out", {})) window.location.replace(destination)
       else setError("Could not sign out. Try again.")
     } catch (failure) {
       setError(errorMessage(failure))

@@ -4,19 +4,21 @@ import { SignInForm, SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
+import { contractContinuation, signInLocation } from "@/lib/contract-links"
 
-export default async function SignInPage() {
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+  const destination = contractContinuation((await searchParams).next)
   const identity = await pageIdentity()
   if (!identity) return <IdentityUnavailable />
   if (identity.session) {
-    if (!identity.session.user.twoFactorEnabled) redirect("/sign-in/second-factor")
-    if (hasConfirmedFactor(identity.session)) redirect("/workspace")
-    return <IdentityShell actions={<SignOutButton />}>
+    if (!identity.session.user.twoFactorEnabled) redirect(signInLocation("sign-in/second-factor", destination))
+    if (hasConfirmedFactor(identity.session)) redirect(destination ?? "/workspace")
+    return <IdentityShell actions={<SignOutButton destination={signInLocation("sign-in", destination)} />}>
       <section className="identity-card">
         <h1>Verify a new session</h1>
         <p>Sign out and sign in again to verify this session with your second factor.</p>
       </section>
     </IdentityShell>
   }
-  return <IdentityShell><SignInForm /></IdentityShell>
+  return <IdentityShell><SignInForm destination={destination} /></IdentityShell>
 }

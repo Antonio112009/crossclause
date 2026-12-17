@@ -9,7 +9,7 @@ type Status = "saved" | "pending" | "saving" | "retry" | "conflict" | "unavailab
 
 export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, stored?: StoredDraft) {
   const [status, setStatus] = useState<Status>("saved")
-  const [savedAt, setSavedAt] = useState(stored?.savedAt)
+  const [confirmed, setConfirmed] = useState({ savedAt: stored?.savedAt, revision: stored?.revision ?? 0, draft: initial })
   const latest = useRef(initial)
   const acknowledged = useRef(initial)
   const revision = useRef(stored?.revision ?? 0)
@@ -22,7 +22,7 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
   }
 
   const save = useCallback(async () => {
-    if (!stored?.canEdit || inFlight.current || (latest.current === acknowledged.current && !attempt.current)) return
+    if (!stored?.save || inFlight.current || (latest.current === acknowledged.current && !attempt.current)) return
 
     const request = attempt.current ?? { requestId: crypto.randomUUID(), base: revision.current, draft: latest.current }
     attempt.current = request
@@ -38,7 +38,7 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
       attempt.current = undefined
       revision.current = result.revision
       acknowledged.current = request.draft
-      setSavedAt(result.savedAt)
+      setConfirmed({ savedAt: result.savedAt, revision: result.revision, draft: request.draft })
       setStatus(request.draft === latest.current ? "saved" : "pending")
     } catch {
       // The server may have committed the write before the response was lost.
@@ -54,5 +54,5 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
     return () => window.clearTimeout(timer)
   }, [stored, current, save, status])
 
-  return { status, savedAt, save, edited }
+  return { status, confirmed, save, edited }
 }
