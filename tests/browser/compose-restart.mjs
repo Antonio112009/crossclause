@@ -10,10 +10,14 @@ const [docker, ...compose] = process.argv.slice(2)
 const browser = await chromium.launch()
 
 try {
-  const context = await browser.newContext()
+  const context = await browser.newContext({ ignoreHTTPSErrors: true })
   const page = await context.newPage()
   page.setDefaultTimeout(10_000)
   await enrolFirstSession(page, { origin, email: "owner@example.test", password })
+  assert.equal(await page.evaluate(() => performance.getEntriesByType("navigation")[0].nextHopProtocol), "h2")
+  const sessionCookie = (await context.cookies(origin)).find(cookie => cookie.name.endsWith("session_token"))
+  assert(sessionCookie?.secure && sessionCookie.httpOnly)
+  console.log("OPS-001 Chromium negotiated HTTP/2 and received a secure HttpOnly session cookie.")
   await page.getByLabel("Interface language", { exact: true }).selectOption("ru")
   await page.getByRole("button", { name: "Apply language", exact: true }).click()
   await page.getByRole("heading", { name: "Организации", exact: true }).waitFor()
@@ -22,8 +26,11 @@ try {
   await page.getByRole("button", { name: "Создать проект", exact: true }).click()
   await page.getByRole("heading", { name: "Restart fixture project", exact: true }).waitFor()
   await page.getByLabel("Название договора", { exact: true }).fill("Restart fixture contract")
+  const streamHeaders = page.waitForResponse(response => new URL(response.url()).pathname.endsWith("/events") && response.status() === 200)
   await page.getByRole("button", { name: "Создать пустой черновик", exact: true }).click()
   await page.waitForURL(/\/contracts\/[a-f0-9-]+$/)
+  assert.match((await streamHeaders).headers()["content-type"], /^text\/event-stream/)
+  console.log("COL-003 the working draft opened its same-origin event stream through the HTTPS proxy.")
 
   const contract = page.url()
   const body = "The parties will exchange signed copies within seven days."
