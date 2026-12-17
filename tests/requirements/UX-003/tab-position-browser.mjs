@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
+import { chromium } from "playwright"
+import { readDraft } from "../../../src/lib/contract.ts"
+import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { createProject } from "../../../src/server/projects.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
+const browser = await chromium.launch()
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const active = page => page.locator(".outline-item[aria-current=location]")
+const select = (page, heading) => page.getByRole("navigation", { name: "Document outline" })
+  .getByRole("button", { name: new RegExp(heading + "$") }).click()
+
+try {
+  const view = { viewport: { width: 1440, height: 900 } }
+  const owner = await browser.newPage(view)
+  const reader = await browser.newPage(view)
+  for (const page of [owner, reader]) page.setDefaultTimeout(7500)
+  await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
+  await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await owner.waitForURL(/\/workspace\/[a-f0-9-]+$/)
+  const organisation = owner.url()
+  const scope = {
+    organisationId: new URL(organisation).pathname.split("/")[2],
+    actorId,
+    projectId: randomUUID(),
+    contractId: randomUUID(),
+  }
+  assert(await createProject(pool, scope, scope.projectId, "Position fixture project"))
+  assert(await createContract(pool, scope, "Synthetic position draft"))
+  const draft = readDraft(null)
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).status, "saved")
+  const project = organisation + "/projects/" + scope.projectId
+  const contract = project + "/contracts/" + scope.contractId
+  const exact = contract + "?revision=2"
+  const storageKey = "crossclause:tab-position:" + actorId + ":" + new URL(contract).pathname
+
+  await owner.goto(contract)
+  await select(owner, "Term and termination")
+  await owner.waitForFunction(key => localStorage.getItem(key) === "termination", storageKey)
+  await owner.goto(exact)
+  await select(owner, "Confidentiality")
+  const exactKey = storageKey + "?revision=2"
+  await owner.waitForFunction(key => localStorage.getItem(key) === "confidentiality", exactKey)
+  await owner.reload()
+  await active(owner).getByText("Confidentiality", { exact: true }).waitFor()
+  await owner.goto(contract)
+  await active(owner).getByText("Term and termination", { exact: true }).waitFor()
+  assert.equal(await owner.getByTestId("canvas").locator(".tiptap").evaluate(node =>
+    node.editor.state.selection.$head.node(1).attrs.id), "termination")
+  await owner.goto(contract + "?clause=services")
+  await active(owner).getByText("Scope of services", { exact: true }).waitFor()
+  await owner.waitForFunction(key => localStorage.getItem(key) === "services", storageKey)
+  const records = await owner.evaluate(keys => keys.map(key => [key, localStorage.getItem(key)]), [storageKey, exactKey])
+
+  await owner.goto(project + "/people")
+  const invitee = { email: "position-reader@example.test", name: "Synthetic Position Reader", role: "reader", password }
+  await registerColleague(owner, reader, invitee)
+  await enrolFirstSession(reader, { origin, ...invitee })
+  await reader.evaluate(entries => entries.forEach(([key, value]) => localStorage.setItem(key, value)), records)
+  await reader.goto(contract)
+  await reader.waitForFunction(href => Object.keys(localStorage).some(key => key.startsWith("crossclause:tab-position:") &&
+    key.endsWith(href) && localStorage.getItem(key) === "definitions"), new URL(contract).pathname)
+  await active(reader).getByText("Definitions", { exact: true }).waitFor()
+  assert.equal(await reader.evaluate(key => localStorage.getItem(key), storageKey), "services")
+
+  const { services, ...clauses } = draft.clauses
+  const updated = { order: draft.order.filter(id => id !== "services"), clauses }
+  assert(services)
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft: updated })).status, "saved")
+  await owner.goto(contract)
+  await active(owner).getByText("Definitions", { exact: true }).waitFor()
+  await owner.waitForFunction(key => localStorage.getItem(key) === "definitions", storageKey)
+  assert.equal(await owner.evaluate(key => localStorage.getItem(key), exactKey), "confidentiality")
+  assert.equal((await readContract(pool, scope)).revision, 3)
+} finally {
+  await Promise.all([browser.close(), pool.end()])
+}

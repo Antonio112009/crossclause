@@ -23,6 +23,7 @@ type DraftSaveResult =
 
 export type StoredDraft = {
   appearanceKey?: string
+  positionKey?: string
   title: string
   organisation: string
   project: string
