@@ -97,6 +97,18 @@ export async function createOrganisation(pool: DatabasePool, scope: Organisation
   })
 }
 
+type OrganisationMember = { id: string; name: string; role: Organisation["role"]; joinedAt: Date }
+
+export function listOrganisationMembers(pool: DatabasePool, scope: OrganisationScope): Promise<OrganisationMember[]> {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<OrganisationMember>(`
+      SELECT account_id AS id, display_name AS name, permission_role AS role, joined_at AS "joinedAt"
+      FROM crossclause.list_organisation_members($1)
+    `, [scope.organisationId])
+    return rows
+  })
+}
+
 export function readOrganisation(pool: DatabasePool, scope: OrganisationScope): Promise<Organisation | null> {
   const { actorId, organisationId } = scope
   return withOrganisationRead(pool, { actorId, organisationId }, async client => {

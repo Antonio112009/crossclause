@@ -39,6 +39,10 @@
     "reversed": "Отменены изменения версии {revision}"
   },
   "organisation": {
+    "members": "Участники",
+    "memberName": "Имя",
+    "memberRole": "Роль в организации",
+    "memberJoined": "Дата вступления",
     "search": "Поиск по организации",
     "reviews": "Договоры на моей проверке",
     "questions": "Открытые вопросы по черновикам",

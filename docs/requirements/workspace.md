@@ -22,11 +22,15 @@ From a stored contract, open a switcher that loads current organisation membersh
 
 Owners manage membership, settings, project grants and ownership transfers. Editors create, edit, run checks and export. Reviewers read, comment and resolve findings. Readers can only view and search. Internal discussions are visible to owners and the project’s editors and reviewers. Non-owners need explicit project grants. Invitations are single-use, time-limited and recipient-specific.
 
+Owners can open an organisation-level members directory with each active member’s display name, organisation role and joining date. Membership in this list confers no project access. Recheck ownership before returning the directory and exclude revoked memberships and members of other organisations.
+
 An owner can create, copy and revoke a 24-hour invitation for an email address, one project and an editor, reviewer or reader role. The link carries a secret and is shared by the owner. Its secret is stored as a digest and stays out of request URLs. Existing accounts must accept while signed in with the nominated email and a confirmed second factor. A recipient without an account can set up credentials through the invitation and must enrol a second factor before opening the workspace. Accept the invitation, membership and explicit project grant together. An invitation can add a project to an active membership with the same role. Restoring a revoked membership and changing an existing role require owner action outside the invitation flow.
 
 Owners can review active explicit project grants and revoke a colleague's access to one project. Cancel that recipient's outstanding invitations to the same project in the same operation. Keep other project grants active and enforce the revocation on the next request, including requests made with an existing session or document link. A retry applies to the grant the owner originally selected. A replacement grant issued later remains valid.
 
 **Acceptance.** Prevent removal of the last owner. Reject revoked invitations and direct write requests from readers. Membership alone never opens existing projects.
+
+**Evidence.** [Owner membership directory and independent project grants](../../tests/requirements/ORG-002/members.test.mjs).
 
 <a id="org-003"></a>
 ### ORG-003 · M0 · draft · Organise project material

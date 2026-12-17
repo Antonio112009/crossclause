@@ -488,4 +488,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (52);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 53
+) AS apply_organisation_members_directory \gset
+
+\if :apply_organisation_members_directory
+  \ir migrations/0053_organisation_members_directory.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (53);
+\endif
+
 COMMIT;

@@ -53,6 +53,8 @@ Project archive state uses the settings version and an archive timestamp. Ordina
 
 Project invitations store a digest and their project, recipient and issuer. The proposal and revocation path uses the owner's existing organisation scope. Redemption locks the pending invitation while it creates or checks the recipient's membership and adds the explicit project grant. The signup path creates the authentication identity, credential and application account in the same transaction. The database functions do not update a pre-existing credential.
 
+The organisation members directory uses the existing owner scope guard inside a read-only database function. It projects active membership identities, display names, roles and joining dates. It grants no additional access to the membership or account tables.
+
 The owner views project grants through a scoped read function. Revocation locks pending invitations before the matching grant, in the same order used for redemption. It checks the grant's original timestamp at database precision. This lets a repeat request recognise the same revoked grant and protects a grant issued later.
 
 Contract rows and their revisions reference the same project through composite keys. The contract points to an existing revision through a deferred constraint, so the first revision and contract commit together. Saves lock the contract row, check the base revision, append content with authorship and advance the head in one transaction. The application role cannot rewrite revision rows. Request IDs are unique per contract and let an editor safely retry a lost response.
