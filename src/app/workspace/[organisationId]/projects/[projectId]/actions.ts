@@ -18,6 +18,8 @@ import { contractRevisionNumber } from "@/lib/contract-links"
 import { isDraftingDecisionState } from "@/lib/drafting-questions"
 import { findStarterTemplate, type StarterReference } from "@/lib/starter-templates"
 import { parseGoverningLaw } from "@/lib/governing-law"
+import { projectFoldersHref } from "@/lib/project-folders"
+import { createProjectFolder, renameProjectFolder } from "@/server/project-folders"
 
 async function writeIdentity() {
   const identity = await pageIdentity()
@@ -155,4 +157,43 @@ export async function writeClauseDiscussion(organisationId: string, projectId: s
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/notes`
   revalidatePath(href)
   redirect(`${href}#note-${noteId}`)
+}
+
+export async function addProjectFolder(organisationId: string, projectId: string, parentId: string | null, requestId: string,
+  _previous: string | null, form: FormData) {
+  if (![organisationId, projectId, requestId].every(validUuid) || (parentId !== null && !validUuid(parentId))) {
+    return "This project or parent folder is unavailable."
+  }
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const title = projectName(form.get("name"))
+  if (!title) return "Enter a folder name of up to " + projectNameLimit + " characters."
+
+  const folder = await createProjectFolder(identity.runtime.applicationPool, {
+    organisationId, projectId, actorId: identity.actor.id,
+  }, requestId, parentId, title).catch(() => undefined)
+  if (folder === undefined) return "Could not create the folder. Try again."
+  if (!folder) return "This folder could not be created in this project."
+  const project = "/workspace/" + organisationId + "/projects/" + projectId
+  revalidatePath(projectFoldersHref(project))
+  redirect(projectFoldersHref(project, folder.id))
+}
+
+export async function updateProjectFolderName(organisationId: string, projectId: string, folderId: string, version: number,
+  _previous: string | null, form: FormData) {
+  if (![organisationId, projectId, folderId].every(validUuid)) return "This folder is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const name = projectName(form.get("name"))
+  if (!name) return "Enter a folder name of up to " + projectNameLimit + " characters."
+
+  const result = await renameProjectFolder(identity.runtime.applicationPool, {
+    organisationId, projectId, actorId: identity.actor.id,
+  }, folderId, version, name).catch(() => undefined)
+  if (result === "conflict") return "The folder changed. Reopen it before renaming."
+  if (result === "unavailable") return "This folder is unavailable."
+  if (result !== "saved") return "Could not rename the folder. Try again."
+  const project = "/workspace/" + organisationId + "/projects/" + projectId
+  revalidatePath(projectFoldersHref(project))
+  redirect(projectFoldersHref(project, folderId))
 }

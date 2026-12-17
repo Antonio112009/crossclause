@@ -6,11 +6,13 @@ import Link from "next/link"
 import { ArrowRight, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { contractLink } from "@/lib/contract-links"
+import { projectFoldersHref } from "@/lib/project-folders"
 import { searchKinds, searchQueryLimit, searchResultLimit, type WorkspaceSearchHit, type WorkspaceSearchState } from "@/lib/workspace-search"
 
 function hitHref(organisationId: string, hit: WorkspaceSearchHit) {
   const organisation = "/workspace/" + organisationId
   const project = hit.projectId ? organisation + "/projects/" + hit.projectId : organisation
+  if (hit.folderId) return projectFoldersHref(project, hit.folderId)
   if (hit.clientId) return project + "/clients#client-" + hit.clientId
   if (!hit.contractId) return project
   const contract = `${project}/contracts/${hit.contractId}`

@@ -110,7 +110,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [OPS-006](docs/requirements/operations.md#ops-006) Support comfortable reading · `draft` · `stale`
 - [ ] [ORG-007](docs/requirements/workspace.md#org-007) Maintain company details · `draft` · `untested`
 - [ ] [ORG-009](docs/requirements/workspace.md#org-009) Reuse client records · `draft` · `stale`
-- [ ] [ORG-011](docs/requirements/workspace.md#org-011) Organise documents in nested project folders · `draft` · `untested`
+- [ ] [ORG-011](docs/requirements/workspace.md#org-011) Organise documents in nested project folders · `draft` · `stale`
 - [ ] [ORG-012](docs/requirements/workspace.md#org-012) Browse, favourite and pin documents · `draft` · `untested`
 - [ ] [UX-001](docs/requirements/interface.md#ux-001) Choose interface language and appearance · `draft` · `untested`
 - [ ] [UX-003](docs/requirements/interface.md#ux-003) Use tabs and compare documents · `draft` · `untested`

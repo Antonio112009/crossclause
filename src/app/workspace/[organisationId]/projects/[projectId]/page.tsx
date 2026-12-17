@@ -7,6 +7,7 @@ import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { DraftCreationForm } from "@/components/draft-creation-form"
 import { buttonVariants } from "@/components/ui/button"
+import { projectFoldersHref } from "@/lib/project-folders"
 import { workspaceIdentity } from "@/app/_identity"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
@@ -41,6 +42,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ organi
         <Link className={buttonVariants({ variant: "outline" })}
           href={`/workspace/${organisationId}/search?project=${projectId}`}>Search project</Link>
         <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/clients"}>Clients</Link>
+        <Link className={buttonVariants({ variant: "outline" })} href={projectFoldersHref(projectHref)}>Folders</Link>
         {organisation.role === "owner" && <>
           <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/people"}>Manage access</Link>
           <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/settings"}>Project settings</Link>

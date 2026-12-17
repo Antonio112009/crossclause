@@ -91,6 +91,8 @@ Start with internal transaction notes and verified facts. With separate permissi
 
 Owners and editors can create, rename and nest folders within a project, apply custom tags and move documents between folders by drag and drop or an accessible Move command. Show the destination path before committing a move. Folder structure does not change project permissions. Keep cross-organisation transfers subject to [LNK-008](connections.md#lnk-008).
 
+Open the project folder browser at its root or a named folder. Show the path back to the root. Owners and editors can create a named child under the current folder and rename a folder in place. Keep folder links stable across renames. Apply the project grant to every folder and reject a parent outside the project. Reusing the same creation request keeps one folder.
+
 **Acceptance.** Move a tagged agreement into a nested folder with the mouse, then move it back using the keyboard. Its ID, revision history, open tabs, tags and clause links survive both moves. Reject cyclic nesting, unauthorised destinations and moves from a read-only archive without losing the original.
 
 <a id="org-012"></a>
