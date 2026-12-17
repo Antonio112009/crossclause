@@ -9,6 +9,8 @@
 
 Show incoming and outgoing references, definitions, exceptions, precedence and obligation dependencies in the side panel. If a target is removed, show the unresolved reference in the text and inspector until the author resolves it or restores the target. Editors add and reject links. Distinguish explicit numbers and defined terms from inferred links.
 
+When inserting a clause link, an editor can identify it as a cross-reference, definition, exception, rule of precedence or obligation dependency. Store that choice with the explicit link. Show the recorded link type with outgoing links and direct incoming references in the inspector. Multiple link types between the same two clauses remain distinguishable. Copying or renumbering a draft preserves the type. Client copies use the author’s link text or current clause number.
+
 **Acceptance.** Navigate from payment to the business day definition and back without losing the cursor. Ask about ambiguous titles. Terminate cycles safely.
 
 <a id="lnk-002"></a>

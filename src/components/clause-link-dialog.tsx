@@ -7,7 +7,7 @@ import { closeHistory } from "@tiptap/pm/history"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import { Link2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { isClauseId, referenceWording, targetTitle, type OrderedDraft } from "@/lib/contract"
+import { isClauseId, referenceRelationship, referenceRelationshipLabels, referenceWording, targetTitle, type OrderedDraft } from "@/lib/contract"
 
 type LinkSelection = { doc: ProseMirrorNode; from: number; to: number; wording?: string }
 
@@ -54,7 +54,8 @@ export function ClauseLinkDialog({ editor, draft, triggerRef }: { editor: Editor
       return
     }
 
-    const attrs = { target, wording: form.get("keepWording") === "on" ? chosen.wording : undefined }
+    const attrs = { target, relationship: referenceRelationship(form.get("relationship")),
+      wording: form.get("keepWording") === "on" ? chosen.wording : undefined }
     editor.chain().command(({ tr }) => { closeHistory(tr); return true }).insertContentAt({ from: chosen.from, to: chosen.to }, { type: "reference", attrs }).run()
     if (editor.state.doc.eq(chosen.doc)) {
       setMessage("Could not insert a link at this selection.")
@@ -87,6 +88,13 @@ export function ClauseLinkDialog({ editor, draft, triggerRef }: { editor: Editor
             <select id={`${id}-target`} name="target" defaultValue="" required autoFocus>
               <option value="" disabled>Choose a clause</option>
               {draft.order.map((clause, index) => <option key={clause} value={clause}>{index + 1}. {targetTitle(clause, draft.clauses)}</option>)}
+            </select>
+          </div>
+          <div className="identity-input">
+            <label htmlFor={`${id}-relationship`}>Link type</label>
+            <select id={`${id}-relationship`} name="relationship" defaultValue="cross-reference">
+              {Object.entries(referenceRelationshipLabels).map(([relation, label]) =>
+                <option key={relation} value={relation}>{label}</option>)}
             </select>
           </div>
           {wording && <label className="clause-link-wording">
