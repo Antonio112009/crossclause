@@ -27,7 +27,7 @@ export default async function ProjectTemplatesPage({ params, searchParams }: {
     .catch(() => undefined)
   if (!access) return <IdentityUnavailable />
   const [project, organisation] = access
-  if (!project || (organisation?.role !== "owner" && organisation?.role !== "editor")) notFound()
+  if (!project || project.archivedAt || (organisation?.role !== "owner" && organisation?.role !== "editor")) notFound()
 
   const requested = (await searchParams).template
   const selected = requested === undefined ? starterTemplates[0] : findStarterTemplate(requested)

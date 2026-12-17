@@ -69,7 +69,8 @@ export async function createClauseNote(pool: Pool, scope: ContractScope,
         clause_id, reason, body, author_id, author_name)
       SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::integer, $6, $7, $8, actor.account_id, actor.display_name
       FROM crossclause.account AS actor
-      WHERE actor.account_id = $9 AND crossclause.can_discuss_contract($1, $2, $3) AND EXISTS (
+      WHERE actor.account_id = $9 AND crossclause.can_discuss_contract($1, $2, $3)
+        AND crossclause.project_is_active($1, $2) AND EXISTS (
         SELECT FROM crossclause.contract_revision
         WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = $5
           AND (draft -> 'clauses') ? $6
@@ -133,6 +134,7 @@ export async function recordClauseActivity(pool: Pool, scope: ContractScope, inp
       SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6, $7, $8, $9, actor.account_id, actor.display_name
       FROM crossclause.account AS actor
       WHERE actor.account_id = $10 AND crossclause.can_discuss_contract($1, $2, $3)
+        AND crossclause.project_is_active($1, $2)
     `, [...keys, input.id, head.position + 1, kind, body, applied, scope.actorId])
     if (saved.rowCount !== 1) return null
     return applied ? "recorded" : "unchanged"

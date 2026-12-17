@@ -102,15 +102,16 @@ export function ContractWorkspace(props: { initial?: OrderedDraft; stored?: Stor
 
 function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; recovered: boolean; stored?: StoredDraft }) {
   const [draft, setDraft] = useState(initial)
-  const remote = useDraftSave(initial, draft, stored)
-  const canWrite = stored?.canEdit ?? true
+  const initialCanWrite = stored?.canEdit ?? true
   const [reading, setReading] = useState(false)
   const [darkAppearance, setDarkAppearance] = useState(false)
   const appearanceKey = stored?.appearanceKey ?? "crossclause:editor-appearance:sample"
   const [showCursors, setShowCursors] = useState(true)
-  const editable = canWrite && !reading
   const live = useDraftEvents(stored && !stored.fixed ? `${stored.contractHref}/events?after=${stored.revision}` : undefined,
-    editable ? "editing" : "viewing")
+    initialCanWrite && !reading ? "editing" : "viewing")
+  const canWrite = initialCanWrite && live.canEdit !== false
+  const editable = canWrite && !reading
+  const remote = useDraftSave(initial, draft, stored, canWrite)
   const exportable = stored?.canExport ?? true
   const agreement = stored
     ? { title: stored.title, supplier: "", client: "", draftFilename: "contract-draft.docx" }
@@ -155,6 +156,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     onSelectionUpdate: ({ editor }) => syncOutline(editor),
     onFocus: ({ editor }) => syncOutline(editor),
   })
+
+  useEffect(() => {
+    if (editor && editor.isEditable !== editable) editor.setEditable(editable, false)
+  }, [editor, editable])
 
   useEffect(() => {
     try {
@@ -572,7 +577,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const localLabel = { ready: "Local draft", saved: "Saved locally", failed: "Could not save", recover: "Sample loaded" }[saveState]
   const remoteLabel = {
     saved: stored?.fixed ? `Revision ${stored.revision} · Read only` : canWrite ? "Saved" : "Read only",
-    pending: "Unsaved edits",
+    pending: canWrite ? "Unsaved edits" : "Unsaved edits · Read only",
     saving: "Saving…",
     retry: "Could not save",
     conflict: "Newer revision",
@@ -636,7 +641,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           {stored && canWrite && remote.status === "saved" && remote.confirmed.savedAt &&
             <time dateTime={remote.confirmed.savedAt} className="saved-at">{remote.confirmed.savedAt.slice(11, 16)} UTC</time>}
         </span>
-        {stored && remote.status === "retry" && <Button variant="outline" onClick={remote.save}>Retry</Button>}
+        {stored && canWrite && (remote.status === "retry" || remote.status === "unavailable") &&
+          <Button variant="outline" onClick={remote.save}>Retry</Button>}
         {!stored && saveState === "failed" && <Button variant="outline" onClick={() => save(latest.current)}>Retry</Button>}
         {exportable && <Button className="print-control" variant="outline" aria-label="Download DOCX draft" title="Download DOCX draft"
           disabled={!editor || exportState === "preparing"} onClick={() => downloadDocx()}><Download /><span>DOCX</span></Button>
@@ -782,7 +788,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                 </a>
               </div>
             </div>}
-            {stored && remote.status === "unavailable" && <p className="recovery" role="alert">
+            {stored && (remote.status === "unavailable" || (!canWrite && unsaved)) && <p className="recovery" role="alert">
               Editing access has changed. Copy your unsaved text before leaving.
             </p>}
             <EditorContent editor={editor} className="editor-document" />

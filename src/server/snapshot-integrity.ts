@@ -11,7 +11,7 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
   const snapshot = await readContractSnapshot(pool, scope, snapshotId)
   if (!snapshot) return null
   const contract = await readContract(pool, scope, snapshot.revision)
-  if (!contract?.canEdit) return null
+  if (!contract?.canExport) return null
 
   return {
     contractHref: "/workspace/" + scope.organisationId + "/projects/" + scope.projectId + "/contracts/" + scope.contractId,

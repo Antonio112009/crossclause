@@ -8,7 +8,7 @@ import type { ConfirmedDraft, DraftSave, StoredDraft } from "@/lib/draft-save"
 
 type Status = "saved" | "pending" | "saving" | "retry" | "conflict" | "unavailable"
 
-export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, stored?: StoredDraft) {
+export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, stored: StoredDraft | undefined, writeAllowed: boolean) {
   const [status, setStatus] = useState<Status>("saved")
   const [confirmed, setConfirmed] = useState<ConfirmedDraft>({ savedAt: stored?.savedAt, revision: stored?.revision ?? 0, draft: initial })
   const [conflict, setConflict] = useState<ConfirmedDraft>()
@@ -24,7 +24,7 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
   }
 
   const save = useCallback(async () => {
-    if (!stored?.save || inFlight.current || (latest.current === acknowledged.current && !attempt.current)) return
+    if (!writeAllowed || !stored?.save || inFlight.current || (latest.current === acknowledged.current && !attempt.current)) return
 
     const request = attempt.current ?? { requestId: crypto.randomUUID(), base: revision.current, draft: latest.current }
     attempt.current = request
@@ -49,19 +49,19 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
     } finally {
       inFlight.current = false
     }
-  }, [stored])
+  }, [stored, writeAllowed])
 
   useEffect(() => {
-    if (!stored?.canEdit || status !== "pending") return
+    if (!writeAllowed || !stored?.canEdit || status !== "pending") return
     const timer = window.setTimeout(save, 650)
     return () => window.clearTimeout(timer)
-  }, [stored, current, save, status])
+  }, [stored, current, save, status, writeAllowed])
 
   useEffect(() => {
-    if (status !== "retry") return
+    if (!writeAllowed || status !== "retry") return
     window.addEventListener("online", save)
     return () => window.removeEventListener("online", save)
-  }, [save, status])
+  }, [save, status, writeAllowed])
 
   function follow(next: ConfirmedDraft) {
     if (inFlight.current || attempt.current || revision.current >= next.revision ||

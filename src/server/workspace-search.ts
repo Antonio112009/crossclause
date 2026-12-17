@@ -12,7 +12,7 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
     const { rows } = await client.query<WorkspaceSearchHit>(`
       WITH visible_projects AS MATERIALIZED (
         SELECT project_id, name FROM crossclause.project
-        WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
+        WHERE organisation_id = $1 AND archived_at IS NULL AND ($2::uuid IS NULL OR project_id = $2)
       ), visible_contracts AS MATERIALIZED (
         SELECT c.project_id, project.name AS project_name, c.contract_id, c.title, c.head_revision
         FROM crossclause.contract AS c JOIN visible_projects AS project USING (project_id)

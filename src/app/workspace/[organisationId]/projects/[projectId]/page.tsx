@@ -54,7 +54,7 @@ export default async function ProjectPage({ params, searchParams }: {
     { title: "", items: visible.filter(contract => !pinned.has(contract.id)) },
   ]
   const projectHref = `/workspace/${organisationId}/projects/${projectId}`
-  const canCreate = organisation.role === "owner" || organisation.role === "editor"
+  const canCreate = !project.archivedAt && (organisation.role === "owner" || organisation.role === "editor")
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={`/workspace/${organisationId}`} className="workspace-back">
@@ -62,10 +62,11 @@ export default async function ProjectPage({ params, searchParams }: {
     </Link>
     <header className="workspace-intro project-heading">
       <h1>{project.name}</h1>
+      {project.archivedAt && <span className="role-label">Archived · Read only</span>}
       <div className="project-heading-actions">
         {canCreate && <Link className={buttonVariants()} href={projectHref + "/contracts/new"}>New contract</Link>}
-        <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/search?project=${projectId}`}>Search project</Link>
+        {!project.archivedAt && <Link className={buttonVariants({ variant: "outline" })}
+          href={`/workspace/${organisationId}/search?project=${projectId}`}>Search project</Link>}
         <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/clients"}>Clients</Link>
         <Link className={buttonVariants({ variant: "outline" })} href={projectFoldersHref(projectHref)}>Folders</Link>
         {organisation.role === "owner" && <>

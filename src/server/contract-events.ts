@@ -67,8 +67,13 @@ export async function workingDraftEvents(runtime: AuthRuntime, request: Request,
     ? joinDraft(scope, tab, session.user.name, mode(initial.canEdit))
     : undefined
   let lastColleagues: string | undefined
+  let lastCanEdit: boolean | undefined
   function revisionFrame(current: NonNullable<typeof initial>) {
     let frame = current.update ? `id: ${current.revision}\nevent: revision\ndata: ${JSON.stringify(current.update)}\n\n` : ""
+    if (lastCanEdit !== current.canEdit) {
+      lastCanEdit = current.canEdit
+      frame += `event: editing\ndata: ${current.canEdit}\n\n`
+    }
     if (presence) {
       const colleagues = JSON.stringify(presence.colleagues())
       if (lastColleagues !== colleagues) {

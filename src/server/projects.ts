@@ -5,7 +5,8 @@ import { validUuid, withOrganisationRead, withOrganisationWrite, type Organisati
 export const projectNameLimit = 160
 export type ProjectScope = OrganisationScope & { projectId: string }
 type Project = { id: string; name: string }
-type ProjectSettings = { name: string; version: number }
+type ProjectDetails = Project & { archivedAt: Date | null }
+type ProjectSettings = { name: string; version: number; archivedAt: Date | null }
 
 export function projectName(value: unknown) {
   if (typeof value !== "string") return null
@@ -13,20 +14,20 @@ export function projectName(value: unknown) {
   return name && name.length <= projectNameLimit && !name.includes("\0") ? name : null
 }
 
-export function listProjects(pool: Pool, scope: OrganisationScope): Promise<Project[]> {
+export function listProjects(pool: Pool, scope: OrganisationScope, archived = false): Promise<Project[]> {
   return withOrganisationRead(pool, scope, async client => {
     const result = await client.query<Project>(`
       SELECT project_id AS id, name FROM crossclause.project
-      WHERE organisation_id = $1 ORDER BY name, project_id
-    `, [scope.organisationId])
+      WHERE organisation_id = $1 AND (archived_at IS NOT NULL) = $2 ORDER BY name, project_id
+    `, [scope.organisationId, archived])
     return result.rows
   })
 }
 
-export function readProject(pool: Pool, scope: OrganisationScope, projectId: string): Promise<Project | null> {
+export function readProject(pool: Pool, scope: OrganisationScope, projectId: string): Promise<ProjectDetails | null> {
   return withOrganisationRead(pool, scope, async client => {
-    const result = await client.query<Project>(`
-      SELECT project_id AS id, name FROM crossclause.project
+    const result = await client.query<ProjectDetails>(`
+      SELECT project_id AS id, name, archived_at AS "archivedAt" FROM crossclause.project
       WHERE organisation_id = $1 AND project_id = $2
     `, [scope.organisationId, projectId])
     return result.rows[0] ?? null
@@ -35,7 +36,7 @@ export function readProject(pool: Pool, scope: OrganisationScope, projectId: str
 
 async function ownerSettings(client: PoolClient, scope: ProjectScope): Promise<ProjectSettings | null> {
   const { rows } = await client.query<ProjectSettings>(`
-    SELECT p.name, p.settings_version AS version FROM crossclause.project AS p
+    SELECT p.name, p.settings_version AS version, p.archived_at AS "archivedAt" FROM crossclause.project AS p
     JOIN crossclause.membership AS member USING (organisation_id)
     WHERE p.organisation_id = $1 AND p.project_id = $2 AND member.permission_role = 'owner'
   `, [scope.organisationId, scope.projectId])
@@ -54,13 +55,33 @@ export async function renameProject(pool: Pool, scope: ProjectScope, version: nu
   return withOrganisationWrite(pool, scope, async client => {
     const updated = await client.query(`
       UPDATE crossclause.project SET name = $4, settings_version = settings_version + 1
-      WHERE organisation_id = $1 AND project_id = $2 AND settings_version = $3 AND name <> $4
+      WHERE organisation_id = $1 AND project_id = $2 AND settings_version = $3 AND name <> $4 AND archived_at IS NULL
     `, [scope.organisationId, scope.projectId, version, name])
     if (updated.rowCount === 1) return "saved"
 
     const current = await ownerSettings(client, scope)
-    if (!current) return "unavailable"
+    if (!current || current.archivedAt) return "unavailable"
     if (current.name === name && (current.version === version || current.version === version + 1)) return "saved"
+    return "conflict"
+  })
+}
+
+export async function setProjectArchived(pool: Pool, scope: ProjectScope, version: number, archived: boolean) {
+  if (!validUuid(scope.projectId) || !Number.isInteger(version) || version < 1 || version >= 2_147_483_647 ||
+    typeof archived !== "boolean") return "unavailable"
+  return withOrganisationWrite(pool, scope, async client => {
+    const changed = await client.query(`
+      UPDATE crossclause.project
+      SET archived_at = CASE WHEN $4::boolean THEN clock_timestamp() ELSE NULL END,
+        settings_version = settings_version + 1
+      WHERE organisation_id = $1 AND project_id = $2 AND settings_version = $3
+        AND (archived_at IS NOT NULL) <> $4
+    `, [scope.organisationId, scope.projectId, version, archived])
+    if (changed.rowCount === 1) return "saved"
+
+    const current = await ownerSettings(client, scope)
+    if (!current) return "unavailable"
+    if (Boolean(current.archivedAt) === archived && (current.version === version || current.version === version + 1)) return "saved"
     return "conflict"
   })
 }

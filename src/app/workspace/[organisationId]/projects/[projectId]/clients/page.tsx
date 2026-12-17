@@ -25,7 +25,7 @@ export default async function ProjectClientsPage({ params }: {
   if (!parent) return <IdentityUnavailable />
   const [project, organisation] = parent
   if (!project || !organisation) notFound()
-  const canLink = organisation.role === "owner"
+  const canLink = organisation.role === "owner" && !project.archivedAt
   const rows = await Promise.all([
     listProjectClients(pool, scope),
     canLink ? listOrganisationClients(pool, scope) : [],
@@ -48,7 +48,7 @@ export default async function ProjectClientsPage({ params }: {
       {linked.length ? <ul className="organisation-list">
         {linked.map(({ id, name }) => <li key={id} id={"client-" + id} className="version-row">
           <div className="organisation-title"><strong>{name}</strong>
-            {canLink && <Link href={directoryHref + "#client-" + id}>Open client record</Link>}
+            {organisation.role === "owner" && <Link href={directoryHref + "#client-" + id}>Open client record</Link>}
           </div>
         </li>)}
       </ul> : <p className="projects-empty">No clients linked to this project.</p>}

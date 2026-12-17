@@ -33,6 +33,8 @@ Create a named project from the active organisation and show it in that organisa
 
 An owner can rename a project in its settings. Keep the existing project ID, grants and contract links. If another save changed the settings since they were opened, ask the owner to refresh before overwriting a different name.
 
+Owners can archive a project from its settings and restore it from the organisation's archived projects list. Check the displayed settings version when changing archive state. Archived projects appear under that list and outside ordinary search and recent activity. Existing authorised links open the project's contracts and discussions for reading. An open editor switches to read-only when it receives the updated permission and keeps any local text. Saved snapshots remain available to people with export access. Restoring a project makes its existing drafting and organisation controls available again.
+
 **Acceptance.** Exclude archives from ordinary results. Restore IDs and links unchanged. Reject links to another organisation’s schedules.
 
 <a id="org-004"></a>

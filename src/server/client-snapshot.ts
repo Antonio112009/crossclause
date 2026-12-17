@@ -10,6 +10,6 @@ export async function readClientSnapshot(pool: Pool, scope: ContractScope, snaps
   const snapshot = await readContractSnapshot(pool, scope, snapshotId)
   if (!snapshot) return null
   const contract = await readContract(pool, scope, snapshot.revision)
-  if (!contract?.canEdit) return null
+  if (!contract?.canExport) return null
   return { snapshot, draft: clientDraftFromEditor(contract.draft, { title: contract.title, supplier: "", client: "" }) }
 }

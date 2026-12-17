@@ -12,6 +12,7 @@ import { isClauseId, targetTitle, type OrderedDraft } from "@/lib/contract"
 import { listContractNotes, type ClauseDiscussion } from "@/server/contract-notes"
 import { readContract } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
+import { readProject } from "@/server/projects"
 import { addClauseNote, writeClauseDiscussion } from "../../../actions"
 import { DiscussionForm } from "./discussion-form"
 import { NoteForm } from "./note-form"
@@ -22,11 +23,12 @@ function DiscussionTime({ date }: { date: Date }) {
   return <time dateTime={date.toISOString()}>{utcDate.format(date)} UTC</time>
 }
 
-function Notes({ notes, draft, href, scope, removed = false }: {
+function Notes({ notes, draft, href, scope, writable, removed = false }: {
   notes: ClauseDiscussion[]
   draft: OrderedDraft
   href: string
   scope: { organisationId: string; projectId: string; contractId: string }
+  writable: boolean
   removed?: boolean
 }) {
   return <ul className="clause-note-list">
@@ -53,8 +55,8 @@ function Notes({ notes, draft, href, scope, removed = false }: {
               event.kind === "resolve" ? "Resolved the discussion." : "Reopened the discussion."}</p>
           </li>)}
         </ol>}
-        <DiscussionForm key={replyId} noteId={note.id} resolved={resolved} reply={action.bind(null, replyId, "reply")}
-          changeState={action.bind(null, randomUUID(), resolved ? "reopen" : "resolve")} />
+        {writable && <DiscussionForm key={replyId} noteId={note.id} resolved={resolved} reply={action.bind(null, replyId, "reply")}
+          changeState={action.bind(null, randomUUID(), resolved ? "reopen" : "resolve")} />}
       </li>
     })}
   </ul>
@@ -70,11 +72,13 @@ export default async function ContractNotesPage({ params, searchParams }: {
   if (![organisationId, projectId, contractId].every(validUuid)) notFound()
   const pool = identity.runtime.applicationPool
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
-  const context = await Promise.all([readContract(pool, scope), readOrganisation(pool, scope), listContractNotes(pool, scope)])
+  const context = await Promise.all([readContract(pool, scope), readOrganisation(pool, scope),
+    listContractNotes(pool, scope), readProject(pool, scope, projectId)])
     .catch(() => undefined)
   if (!context) return <IdentityUnavailable />
-  const [contract, organisation, notes] = context
-  if (!contract || !organisation || organisation.role === "reader") notFound()
+  const [contract, organisation, notes, project] = context
+  if (!contract || !organisation || !project || organisation.role === "reader") notFound()
+  const writable = !project.archivedAt
   const { draft, revision, title } = contract
   const requested = (await searchParams).clause
   const selected = isClauseId(requested) && draft.order.includes(requested) ? requested : undefined
@@ -89,18 +93,18 @@ export default async function ContractNotesPage({ params, searchParams }: {
       <ArrowLeft size={16} aria-hidden="true" /> Back to contract
     </Link>
     <header className="workspace-intro"><h1>Internal notes</h1><p>{title}</p></header>
-    <NoteForm key={requestId}
+    {writable && <NoteForm key={requestId}
       action={addClauseNote.bind(null, organisationId, projectId, contractId, requestId, revision)}
       clauses={draft.order.map((id, index) => ({ id, label: `${index + 1}. ${targetTitle(id, draft.clauses)}` }))}
       selected={selected}
-    />
+    />}
     <section className="workspace-projects" aria-labelledby="clause-notes-title">
       <h2 id="clause-notes-title">Current clauses</h2>
-      {attached.length ? <Notes notes={attached} draft={draft} href={href} scope={scope} /> : <p className="projects-empty">No notes on current clauses.</p>}
+      {attached.length ? <Notes notes={attached} draft={draft} href={href} scope={scope} writable={writable} /> : <p className="projects-empty">No notes on current clauses.</p>}
     </section>
     {removed.length > 0 && <section className="workspace-projects" aria-labelledby="removed-notes-title">
       <h2 id="removed-notes-title">Removed clauses</h2>
-      <Notes notes={removed} draft={draft} href={href} scope={scope} removed />
+      <Notes notes={removed} draft={draft} href={href} scope={scope} writable={writable} removed />
     </section>}
   </IdentityShell>
 }

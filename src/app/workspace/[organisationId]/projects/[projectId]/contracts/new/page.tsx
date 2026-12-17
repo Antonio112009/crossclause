@@ -56,7 +56,7 @@ export default async function NewContractPage({ params, searchParams }: {
   const access = await Promise.all([readProject(pool, scope, projectId), readOrganisation(pool, scope)]).catch(() => undefined)
   if (!access) return <IdentityUnavailable />
   const [project, organisation] = access
-  if (!project || (organisation?.role !== "owner" && organisation?.role !== "editor")) notFound()
+  if (!project || project.archivedAt || (organisation?.role !== "owner" && organisation?.role !== "editor")) notFound()
 
   const projectHref = "/workspace/" + organisationId + "/projects/" + projectId
   const href = projectHref + "/contracts/new"

@@ -38,7 +38,7 @@ test("ORG-002 ORG-003 ORG-004 projects require ownership to create and a grant f
   assert.deepEqual(await listProjects(pool, ownerA), [projectA, shared])
   assert.deepEqual(await listProjects(pool, ownerB), [projectB])
   assert.deepEqual(await listProjects(pool, readerA), [shared])
-  assert.deepEqual(await readProject(pool, readerA, shared.id), shared)
+  assert.deepEqual(await readProject(pool, readerA, shared.id), { ...shared, archivedAt: null })
   assert.equal(await readProject(pool, readerA, projectA.id), null)
   assert.deepEqual(await listProjects(pool, readerB), [])
   assert.deepEqual(await listProjects(pool, { ...ownerA, organisationId: organisationB }), [])
@@ -47,7 +47,7 @@ test("ORG-002 ORG-003 ORG-004 projects require ownership to create and a grant f
   await t.test("ORG-003 project renames preserve project identity and reject stale or unapproved changes", async () => {
     const scope = { ...ownerA, projectId: projectA.id }
     const sharedScope = { ...readerA, projectId: shared.id }
-    assert.deepEqual(await readProjectSettings(pool, scope), { name, version: 1 })
+    assert.deepEqual(await readProjectSettings(pool, scope), { name, version: 1, archivedAt: null })
     assert.equal(await readProjectSettings(pool, sharedScope), null)
     assert.equal(await renameProject(pool, sharedScope, 1, "Reader rename"), "unavailable")
     assert.equal(await renameProject(pool, { ...ownerB, projectId: projectA.id }, 1, "Cross-company rename"), "unavailable")
@@ -59,10 +59,10 @@ test("ORG-002 ORG-003 ORG-004 projects require ownership to create and a grant f
     assert.deepEqual([...renames].sort(), ["conflict", "saved"])
     const winner = proposed[renames.indexOf("saved")]
     assert.equal(await renameProject(pool, scope, 1, winner), "saved")
-    assert.deepEqual(await readProjectSettings(pool, scope), { name: winner, version: 2 })
-    assert.deepEqual(await readProject(pool, ownerA, projectA.id), { id: projectA.id, name: winner })
+    assert.deepEqual(await readProjectSettings(pool, scope), { name: winner, version: 2, archivedAt: null })
+    assert.deepEqual(await readProject(pool, ownerA, projectA.id), { id: projectA.id, name: winner, archivedAt: null })
     assert.equal(await renameProject(pool, scope, 2, name), "saved")
     assert.equal(await renameProject(pool, scope, 1, winner), "conflict")
-    assert.deepEqual(await readProjectSettings(pool, scope), { name, version: 3 })
+    assert.deepEqual(await readProjectSettings(pool, scope), { name, version: 3, archivedAt: null })
   })
 })
