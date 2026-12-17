@@ -41,6 +41,12 @@ esac
 "${compose[@]}" config --quiet
 "${compose[@]}" up -d --wait --wait-timeout 90
 test "$(curl -fsS -o /dev/null -w '%{http_code}' "$origin/api/ready")" = 204
+db_fixture=(exec -T db psql -X -q -v ON_ERROR_STOP=1 -d crossclause -U postgres)
+"${compose[@]}" "${db_fixture[@]}" -c 'REVOKE SELECT ON crossclause.project_template FROM crossclause_app'
+test "$(curl -sS -o /dev/null -w '%{http_code}:%{size_download}' "$origin/api/ready")" = '503:0'
+"${compose[@]}" "${db_fixture[@]}" -c 'GRANT SELECT ON crossclause.project_template TO crossclause_app'
+test "$(curl -fsS -o /dev/null -w '%{http_code}:%{size_download}' "$origin/api/ready")" = '204:0'
+
 test "$(curl -fsS -o /dev/null -w '%{redirect_url}' "$origin/")" = "$origin/workspace"
 test -z "$(docker inspect --format '{{range .HostConfig.PortBindings}}{{println .}}{{end}}' "$("${compose[@]}" ps -q db)")"
 "${compose[@]}" exec -T web sh -ec '
