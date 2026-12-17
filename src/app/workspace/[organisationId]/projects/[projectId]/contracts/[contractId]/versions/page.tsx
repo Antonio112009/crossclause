@@ -8,6 +8,7 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { NameForm } from "@/components/name-form"
 import { buttonVariants } from "@/components/ui/button"
+import { governingLawName, type GoverningLaw } from "@/lib/governing-law"
 import { compareSnapshots, snapshotNameLimit } from "@/lib/snapshots"
 import { findStarterVersion } from "@/lib/starter-templates"
 import { listContractSnapshots } from "@/server/contract-snapshots"
@@ -35,6 +36,11 @@ function SigningDetails({ item }: { item: SigningDeclaration }) {
       {utcDate.format(item.declaredAt)} UTC
     </time></span>
   </>
+}
+
+function lawForComparison(law: GoverningLaw | null) {
+  const name = governingLawName(law) ?? "To be selected"
+  return law?.code === "other" ? `${name} · Other legal system` : name
 }
 
 function revisionNumber(value: string | string[] | undefined) {
@@ -89,6 +95,8 @@ export default async function VersionsPage({ params, searchParams }: {
   const contractHref = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   const versionsHref = contractHref + "/versions"
   const comparison = target ?? head
+  const lawChanged = selected && (selected.governingLaw?.code !== comparison.governingLaw?.code ||
+    selected.governingLaw?.customName !== comparison.governingLaw?.customName)
   const changes = selected ? compareSnapshots(selected.draft, comparison.draft) : []
   const comparisonRevisions = Array.from(new Set([
     head.revision, comparison.revision, ...revisions.map(item => item.revision), ...snapshots.map(item => item.revision),
@@ -217,6 +225,13 @@ export default async function VersionsPage({ params, searchParams }: {
         </div>
         <button type="submit" className={buttonVariants({ variant: "outline" })}>Compare revisions</button>
       </form>
+      {lawChanged && <section aria-labelledby="comparison-governing-law">
+        <h3 id="comparison-governing-law">Governing law changed</h3>
+        <dl className="snapshot-text">
+          <div><dt>Revision {selected.revision}</dt><dd>{lawForComparison(selected.governingLaw)}</dd></div>
+          <div><dt>Revision {comparison.revision}</dt><dd>{lawForComparison(comparison.governingLaw)}</dd></div>
+        </dl>
+      </section>}
       {changes.length === 0 && <p className="projects-empty">The saved text matches.</p>}
       {changes.map(change => <details key={change.id} open>
         <summary>{change.title} <span>{change.kinds.join(", ")}</span></summary>
