@@ -68,6 +68,7 @@ try {
   const preview = revision => author.getByRole("region", { name: "Preview undo of revision " + revision, exact: true })
   await preview(3).getByText(originalDeadline + " " + laterSentence, { exact: true }).waitFor()
   await preview(3).getByText(changedDeadline + " " + laterSentence, { exact: true }).waitFor()
+  await preview(3).getByText("No structural findings would change.", { exact: true }).waitFor()
   assert.equal((await readContract(pool, scope)).revision, 4)
   assert.equal((await reader.request.get(url + "?undo=3")).status(), 404)
   assert.equal((await author.request.get(url + "?undo=99")).status(), 404)
@@ -126,6 +127,26 @@ try {
   assert.equal((await readContract(pool, scope)).revision, 10)
   const earlier = await readContract(pool, scope, 3)
   assert.equal(earlier.draft.clauses[clause].content[0].content[0].text, changedDeadline)
+
+  const response = `clause-${randomUUID()}`
+  draft.order.push(response)
+  draft.clauses[response] = { type: "doc", attrs: { title: "Response time" }, content: [{ type: "paragraph" }] }
+  await save(11, scope)
+  draft.clauses[response].content = [paragraph("Respond within two working days.")]
+  await save(12, scope)
+  await author.goto(url + "?undo=12")
+  await preview(12).getByText(/New finding · Empty clause · .*Response time/).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, 12)
+
+  draft.clauses[response].content = [{ type: "paragraph" }]
+  await save(13, editor)
+  await author.goto(url + "?undo=13")
+  await preview(13).getByText(/Cleared finding · Empty clause · .*Response time/).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, 13)
+  await apply(preview(13)).click()
+  await author.waitForURL(url + "#revision-14")
+  assert.equal((await readContract(pool, scope)).draft.clauses[response].content[0].content[0].text,
+    "Respond within two working days.")
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

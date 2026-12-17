@@ -8,7 +8,7 @@ export const integrityRulesVersion = 2
 type IntegrityFinding = {
   clause: ClauseId
   heading: string
-} & ({ kind: "empty-clause" } | { kind: "broken-reference"; count: number })
+} & ({ kind: "empty-clause" } | { kind: "broken-reference"; count: number; missing: ClauseId[] })
 
 export const integrityCoverageGaps = "Coverage gaps include schedule contents and structured fields."
 
@@ -30,7 +30,7 @@ export function checkDraftIntegrity(draft: OrderedDraft) {
 
     const missing = new Set(references(body).map(targetClause).filter(target => !present.has(target)))
     const count = missing.size
-    if (count) findings.push({ kind: "broken-reference", clause, heading, count })
+    if (count) findings.push({ kind: "broken-reference", clause, heading, count, missing: [...missing].sort() })
   }
   return { coveredClauses: draft.order.length, findings }
 }
@@ -91,4 +91,24 @@ export function integrityReviewFindings(findings: IntegrityFinding[], missing: r
       ...findingGuidance["missing-section"],
     })),
   ]
+}
+
+export function compareIntegrityFindings(current: OrderedDraft, proposed: OrderedDraft, starter: StarterTemplate | null | undefined) {
+  function findings(draft: OrderedDraft) {
+    return integrityReviewFindings(checkDraftIntegrity(draft).findings, checkStarterSections(draft, starter)?.missing ?? [])
+  }
+
+  const before = findings(current)
+  const after = findings(proposed)
+  const previous = new Map(before.map(finding => [finding.id, finding]))
+  const next = new Set(after.map(finding => finding.id))
+  const introduced = after.filter(finding => !previous.has(finding.id))
+  const cleared = before.filter(finding => !next.has(finding.id))
+  const changed = after.flatMap(finding => {
+    const original = previous.get(finding.id)
+    if (finding.kind !== "broken-reference" || original?.kind !== "broken-reference" ||
+      (finding.count === original.count && finding.missing.every((target, index) => target === original.missing[index]))) return []
+    return [{ before: original, after: finding }]
+  })
+  return { introduced, cleared, changed }
 }

@@ -16,8 +16,8 @@ test("REV-002 empty bodies and absent link destinations are separate findings", 
   const result = checkDraftIntegrity(draft)
   assert.equal(result.coveredClauses, 5)
   assert.deepEqual(result.findings, [
-    { kind: "broken-reference", clause: "services", heading: "1. Scope of services", count: 1 },
-    { kind: "broken-reference", clause: "acceptance", heading: "2. Delivery and acceptance", count: 1 },
+    { kind: "broken-reference", clause: "services", heading: "1. Scope of services", count: 1, missing: ["definitions"] },
+    { kind: "broken-reference", clause: "acceptance", heading: "2. Delivery and acceptance", count: 1, missing: ["definitions"] },
     { kind: "empty-clause", clause: "confidentiality", heading: "4. Confidentiality" },
   ])
 })

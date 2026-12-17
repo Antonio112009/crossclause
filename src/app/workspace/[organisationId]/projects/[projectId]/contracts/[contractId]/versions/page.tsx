@@ -88,7 +88,7 @@ export default async function VersionsPage({ params, searchParams }: {
     const [previous, changed] = source
     if (!previous?.canEdit || !changed?.canEdit) notFound()
     undoPreview = <UndoPreview revision={undo} currentRevision={head.revision} previous={previous.draft}
-      changed={changed.draft} current={head.draft}
+      changed={changed.draft} current={head.draft} starter={findStarterVersion(head.starterId, head.starterVersion)}
       action={undoRevision.bind(null, organisationId, projectId, contractId, randomUUID(), head.revision, undo)} />
   }
 
