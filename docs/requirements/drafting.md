@@ -44,6 +44,8 @@ Give the displayed saved revision a snapshot name from the contract's version hi
 
 Choose the comparison target from the available saved revisions or the current saved head. Identify both sides by revision number. Infer a minimal set of moved clauses from their relative order. Inserting or removing a clause does not mark the remaining clauses as moved solely because their numbers shift. A moved clause can also show an edit.
 
+When the compared revisions record different governing law, show both selections beside their revision numbers. Distinguish an open selection and a custom legal system from a built-in selection. Show a change in governing law even when the clause text matches. Use the metadata from the chosen revisions when a newer draft exists.
+
 **Acceptance.** Identify moves without edits separately. Restoring the first of three versions preserves the others and their attribution.
 
 <a id="doc-005"></a>

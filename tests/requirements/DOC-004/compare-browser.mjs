@@ -5,7 +5,7 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { readDraft } from "../../../src/lib/contract.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
-import { listContractRevisions, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { changeContractGoverningLaw, listContractRevisions, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -72,6 +72,24 @@ try {
   assert.deepEqual((await readContract(pool, scope)).draft, original)
   assert.deepEqual((await readContract(pool, scope, 4)).draft, edited)
   assert.equal((await page.request.get(versions + "?compare=2&against=9876")).status(), 404)
+
+  const lawRevision = await changeContractGoverningLaw(pool, scope, {
+    requestId: randomUUID(), base: 5, law: { code: "other", customName: "New York" },
+  })
+  assert.equal(lawRevision.revision, 6)
+  assert.equal((await changeContractGoverningLaw(pool, scope, {
+    requestId: randomUUID(), base: 6, law: { code: "SC", customName: null },
+  })).revision, 7)
+  await page.goto(versions + "?compare=5&against=6")
+  await comparison.getByRole("heading", { name: "Revision 5 compared with 6", exact: true }).waitFor()
+  const law = comparison.getByRole("region", { name: "Governing law changed", exact: true })
+  await law.getByText("To be selected", { exact: true }).waitFor()
+  await law.getByText("New York · Other legal system", { exact: true }).waitFor()
+  assert.equal(await law.getByText("Scotland", { exact: true }).count(), 0)
+  await comparison.getByText("The saved text matches.", { exact: true }).waitFor()
+  await page.goto(versions + "?compare=5")
+  await law.getByText("Scotland", { exact: true }).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, 7)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
