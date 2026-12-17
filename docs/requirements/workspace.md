@@ -108,4 +108,6 @@ Offer list and card views with the same folder, filters, sort order and selectio
 
 On the project contract list, each person with current access can add or remove a personal favourite and filter the list to their favourites. Store the shortcut by account and stable contract identifier. Other project members do not see its state. Check access again when reading the shortcut or changing it, and treat repeated requests for the same state as success. Favouriting a readable contract does not create or edit a revision.
 
+Switch project contracts and folder contents between list and card layouts with the same links, order and controls. Remember the choice for the current browser account and project. Toggling the layout retains the active favourites filter and current folder.
+
 **Acceptance.** Switch from a filtered list to cards, reopen the project and check the remembered view. A colleague sees shared pins but cannot inspect another user’s favourites. Moving a document keeps both shortcuts valid. Revoking access removes its title and thumbnail from both.

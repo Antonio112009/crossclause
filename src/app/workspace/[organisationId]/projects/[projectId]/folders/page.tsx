@@ -5,6 +5,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
+import { ContractListLayout } from "@/components/contract-list-layout"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { NameForm } from "@/components/name-form"
 import { projectFoldersHref } from "@/lib/project-folders"
@@ -78,16 +79,18 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
     </section>
     <section className="workspace-projects" aria-labelledby="folder-contracts-title">
       <h2 id="folder-contracts-title">Contracts</h2>
-      {contracts.length ? <ul className="organisation-list">
-        {contracts.map(contract => <li key={contract.id} className="version-row">
-          <div className="folder-contract-title">
-            {canEdit && destinations.length > 0 && <ContractDragHandle contract={contract.id} />}
-            <Link href={projectHref + "/contracts/" + contract.id}>{contract.title}</Link>
-          </div>
-          {canEdit && destinations.length > 0 && <MoveContractForm contract={contract.id} destinations={destinations}
-            action={moveProjectContract.bind(null, organisationId, projectId, contract.id, contract.folderVersion)} />}
-        </li>)}
-      </ul> : <p className="projects-empty">No contracts in this folder.</p>}
+      <ContractListLayout key={projectId} storageKey={`crossclause:contract-layout:${identity.actor.id}:${projectId}`}>
+        {contracts.length ? <ul className="organisation-list">
+          {contracts.map(contract => <li key={contract.id} className="version-row">
+            <div className="folder-contract-title">
+              {canEdit && destinations.length > 0 && <ContractDragHandle contract={contract.id} />}
+              <Link href={projectHref + "/contracts/" + contract.id}>{contract.title}</Link>
+            </div>
+            {canEdit && destinations.length > 0 && <MoveContractForm contract={contract.id} destinations={destinations}
+              action={moveProjectContract.bind(null, organisationId, projectId, contract.id, contract.folderVersion)} />}
+          </li>)}
+        </ul> : <p className="projects-empty">No contracts in this folder.</p>}
+      </ContractListLayout>
     </section>
     {canEdit && current && <section className="workspace-projects" aria-labelledby="folder-rename-title">
       <h2 id="folder-rename-title">Rename folder</h2>

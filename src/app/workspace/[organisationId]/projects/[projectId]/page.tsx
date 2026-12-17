@@ -4,6 +4,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft, ArrowRight, FileText } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
+import { ContractListLayout } from "@/components/contract-list-layout"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { DraftCreationForm } from "@/components/draft-creation-form"
 import { buttonVariants } from "@/components/ui/button"
@@ -70,17 +71,19 @@ export default async function ProjectPage({ params, searchParams }: {
         <Link href={projectHref} aria-current={favouritesOnly ? undefined : "page"}>All contracts</Link>
         <Link href={projectHref + "?view=favourites"} aria-current={favouritesOnly ? "page" : undefined}>Favourites</Link>
       </nav>
-      {visible.length ? <ul className="organisation-list">
-        {visible.map(contract => <li key={contract.id} className="project-contract-entry">
-          <Link href={`${projectHref}/contracts/${contract.id}`} className="organisation-link">
-            <span className="file-icon" aria-hidden="true"><FileText size={20} /></span>
-            <span className="organisation-title"><strong>{contract.title}</strong></span>
-            <ArrowRight size={18} aria-hidden="true" />
-          </Link>
-          <FavouriteContractForm favourite={favourites.has(contract.id)} title={contract.title}
-            action={updateContractFavourite.bind(null, organisationId, projectId, contract.id, !favourites.has(contract.id))} />
-        </li>)}
-      </ul> : <p className="projects-empty">{favouritesOnly ? "No favourites in this project." : "No contracts yet."}</p>}
+      <ContractListLayout key={projectId} storageKey={`crossclause:contract-layout:${identity.actor.id}:${projectId}`}>
+        {visible.length ? <ul className="organisation-list">
+          {visible.map(contract => <li key={contract.id} className="project-contract-entry">
+            <Link href={`${projectHref}/contracts/${contract.id}`} className="organisation-link">
+              <span className="file-icon" aria-hidden="true"><FileText size={20} /></span>
+              <span className="organisation-title"><strong>{contract.title}</strong></span>
+              <ArrowRight size={18} aria-hidden="true" />
+            </Link>
+            <FavouriteContractForm favourite={favourites.has(contract.id)} title={contract.title}
+              action={updateContractFavourite.bind(null, organisationId, projectId, contract.id, !favourites.has(contract.id))} />
+          </li>)}
+        </ul> : <p className="projects-empty">{favouritesOnly ? "No favourites in this project." : "No contracts yet."}</p>}
+      </ContractListLayout>
     </section>
   </IdentityShell>
 }
