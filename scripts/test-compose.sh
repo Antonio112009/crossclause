@@ -5,7 +5,13 @@ set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 project="crossclause-smoke-$$"
-port=${CROSSCLAUSE_SMOKE_PORT:-33673}
+port=${CROSSCLAUSE_SMOKE_PORT:-$(node --input-type=module -e '
+  import { createServer } from "node:net"
+  const listener = createServer().listen(0, "127.0.0.1", () => {
+    console.log(listener.address().port)
+    listener.close()
+  })
+')}
 origin="http://127.0.0.1:$port"
 fixture=$(mktemp)
 compose=(docker compose --env-file "$fixture" --project-name "$project" --file compose.yaml)
@@ -19,6 +25,8 @@ clean_up() {
   rm -f "$fixture"
 }
 trap clean_up EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 image="$project:local"
 {
@@ -45,6 +53,9 @@ db_fixture=(exec -T db psql -X -q -v ON_ERROR_STOP=1 -d crossclause -U postgres)
 "${compose[@]}" "${db_fixture[@]}" -c 'REVOKE SELECT ON crossclause.project_template FROM crossclause_app'
 test "$(curl -sS -o /dev/null -w '%{http_code}:%{size_download}' "$origin/api/ready")" = '503:0'
 "${compose[@]}" "${db_fixture[@]}" -c 'GRANT SELECT ON crossclause.project_template TO crossclause_app'
+"${compose[@]}" "${db_fixture[@]}" -c 'REVOKE SELECT ON crossclause_auth.session FROM crossclause_auth_app'
+test "$(curl -sS -o /dev/null -w '%{http_code}:%{size_download}' "$origin/api/ready")" = '503:0'
+"${compose[@]}" "${db_fixture[@]}" -c 'GRANT SELECT ON crossclause_auth.session TO crossclause_auth_app'
 test "$(curl -fsS -o /dev/null -w '%{http_code}:%{size_download}' "$origin/api/ready")" = '204:0'
 
 test "$(curl -fsS -o /dev/null -w '%{redirect_url}' "$origin/")" = "$origin/workspace"
