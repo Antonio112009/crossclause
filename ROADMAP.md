@@ -82,11 +82,11 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 <!-- progress:start -->
 **9 of 135 requirements verified.**
 
-| Milestone | Confirmed | Partial evidence | Other open |
-| --- | ---: | ---: | ---: |
-| M0 | 9 / 60 | 23 | 28 |
-| M1 | 0 / 71 | 0 | 71 |
-| M2 | 0 / 4 | 0 | 4 |
+| Milestone | Confirmed | Open |
+| --- | ---: | ---: |
+| M0 | 9 / 60 | 51 |
+| M1 | 0 / 71 | 71 |
+| M2 | 0 / 4 | 4 |
 
 <details>
 <summary>M0 · A · Installation and identity — 0/10</summary>

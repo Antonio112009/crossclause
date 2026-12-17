@@ -40,3 +40,15 @@ test('First confirmed release survives regression and recovery', () => {
   assert.throws(() => record(new Map(), 'v0.1.0', ''))
   assert.throws(() => record(new Map(), 'v0.1.0', snapshot(false, 'untested').replace('[ ]','[x]')))
 })
+
+test('Partial evidence changes the requirement row without changing shared milestones or the badge', () => {
+  const requirement = {
+    id: 'DOC-001', workPackage: 'C', stage: 'M0', path: 'draft.md', title: 'Write',
+    confirmed: false, state: 'untested', status: 'draft',
+  }
+  const previous = publicProgress([requirement])
+  const current = publicProgress([{ ...requirement, state: 'partial' }])
+  assert.equal(current.badge, previous.badge)
+  assert.equal(current.checklist, previous.checklist.replace('`untested`', '`partial`'))
+  assert.match(current.checklist, /\| M0 \| 0 \/ 1 \| 1 \|/)
+})
