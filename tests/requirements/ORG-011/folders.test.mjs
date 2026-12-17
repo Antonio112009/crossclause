@@ -2,5 +2,5 @@
 import test from "node:test"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
-test("ORG-011 keyboard moves and drag-and-drop retain tags, paths, revision identities and project boundaries", () =>
+test("ORG-011 tag filters, keyboard moves and drag-and-drop retain project boundaries and revision identities", () =>
   runBrowserFixture("tests/requirements/ORG-011/folders-browser.mjs"))

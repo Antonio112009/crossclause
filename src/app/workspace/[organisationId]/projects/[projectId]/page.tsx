@@ -6,11 +6,13 @@ import { ArrowLeft, ArrowRight, FileText } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
 import { ContractListLayout } from "@/components/contract-list-layout"
 import { ContractCardThumbnail } from "@/components/contract-card-thumbnail"
+import { ContractTagFilter } from "@/components/contract-tag-filter"
 import { ContractTagLabels } from "@/components/contract-tag-labels"
 import { listContractCardPreviews } from "@/server/contract-card-previews"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { DraftCreationForm } from "@/components/draft-creation-form"
 import { buttonVariants } from "@/components/ui/button"
+import { contractTagFilter } from "@/lib/contract-tags"
 import { projectFoldersHref } from "@/lib/project-folders"
 import { workspaceIdentity } from "@/app/_identity"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -24,7 +26,7 @@ import { ContractShortcutForm } from "./contract-shortcut-form"
 
 export default async function ProjectPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
-  searchParams: Promise<{ view?: string | string[] }>
+  searchParams: Promise<{ view?: string | string[]; tag?: string | string[] }>
 }) {
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
@@ -46,8 +48,10 @@ export default async function ProjectPage({ params, searchParams }: {
   const [contracts, favouriteIds, pinnedIds, tags] = results
   const favourites = new Set(favouriteIds)
   const pinned = new Set(pinnedIds)
-  const favouritesOnly = (await searchParams).view === "favourites"
-  const visible = favouritesOnly ? contracts.filter(contract => favourites.has(contract.id)) : contracts
+  const search = await searchParams
+  const favouritesOnly = search.view === "favourites"
+  const tagFilter = contractTagFilter(tags, search.tag)
+  const visible = contracts.filter(contract => (!favouritesOnly || favourites.has(contract.id)) && tagFilter.matches(contract.id))
   const previews = visible.length ? await listContractCardPreviews(pool, projectScope, visible.map(contract => contract.id)).catch(() => null) : null
   const groups = [
     { title: "Shared pins", items: visible.filter(contract => pinned.has(contract.id)) },
@@ -55,6 +59,13 @@ export default async function ProjectPage({ params, searchParams }: {
   ]
   const projectHref = `/workspace/${organisationId}/projects/${projectId}`
   const canCreate = !project.archivedAt && (organisation.role === "owner" || organisation.role === "editor")
+
+  function viewHref(favourites: boolean) {
+    const query = new URLSearchParams()
+    if (favourites) query.set("view", "favourites")
+    if (tagFilter.selected) query.set("tag", tagFilter.selected)
+    return query.size ? projectHref + "?" + query : projectHref
+  }
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={`/workspace/${organisationId}`} className="workspace-back">
@@ -83,9 +94,11 @@ export default async function ProjectPage({ params, searchParams }: {
         <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/templates"}>Browse starter templates</Link>
       </div>}
       <nav className="revision-navigation" aria-label="Contract list">
-        <Link href={projectHref} aria-current={favouritesOnly ? undefined : "page"}>All contracts</Link>
-        <Link href={projectHref + "?view=favourites"} aria-current={favouritesOnly ? "page" : undefined}>Favourites</Link>
+        <Link href={viewHref(false)} aria-current={favouritesOnly ? undefined : "page"}>All contracts</Link>
+        <Link href={viewHref(true)} aria-current={favouritesOnly ? "page" : undefined}>Favourites</Link>
       </nav>
+      <ContractTagFilter action={projectHref} choices={tagFilter.choices} selected={tagFilter.selected}
+        context={favouritesOnly ? { name: "view", value: "favourites" } : undefined} />
       <ContractListLayout key={projectId} storageKey={`crossclause:contract-layout:${identity.actor.id}:${projectId}`}>
         {visible.length ? groups.filter(group => group.items.length > 0).map(group => <section key={group.title} className="contract-layout-group"
           aria-label={group.title || (favouritesOnly ? "Other favourites" : "Other contracts")}>
@@ -111,7 +124,8 @@ export default async function ProjectPage({ params, searchParams }: {
               </div>
             </li>)}
           </ul>
-        </section>) : <p className="projects-empty">{favouritesOnly ? "No favourites in this project." : "No contracts yet."}</p>}
+        </section>) : <p className="projects-empty">{tagFilter.selected ? "No contracts match the selected tag." :
+          favouritesOnly ? "No favourites in this project." : "No contracts yet."}</p>}
       </ContractListLayout>
     </section>
   </IdentityShell>
