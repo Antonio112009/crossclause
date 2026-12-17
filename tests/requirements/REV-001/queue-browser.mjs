@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { processIntegrityRun } from "../../../src/server/integrity-runs.ts"
@@ -42,6 +43,20 @@ try {
   await button(runs, "Cancel run").click()
   await runs.getByText("cancelled", { exact: true }).waitFor()
   assert.equal(await processIntegrityRun(pool), false)
+  await button(runs, "Queue selected checks").click()
+  await runs.getByText("queued", { exact: true }).waitFor()
+  const lease = randomUUID()
+  assert.equal((await pool.query("SELECT run_id FROM crossclause.claim_integrity_run($1, 1)", [lease])).rowCount, 1)
+  assert.equal((await pool.query("SELECT crossclause.finish_integrity_run($1, 'failed', NULL) AS result", [lease])).rows[0].result, true)
+  await button(runs, "Refresh run status").click()
+  await button(runs, "Retry failed run").click()
+  const retry = runs.getByRole("listitem").filter({ hasText: "Retry of failed run" })
+  await retry.getByText("queued", { exact: true }).waitFor()
+  assert.equal(await processIntegrityRun(pool), true)
+  await button(runs, "Refresh run status").click()
+  await retry.getByText("completed", { exact: true }).waitFor()
+  await runs.getByText("failed", { exact: true }).waitFor()
+  assert.equal(await button(runs, "Retry failed run").count(), 0)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
