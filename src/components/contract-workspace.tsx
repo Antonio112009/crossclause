@@ -9,6 +9,8 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
+import { useDraftSave } from "@/components/use-draft-save"
+import type { StoredDraft } from "@/lib/draft-save"
 import {
   addClauseInEditor, clauseAt, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
   initialOrder, moveClauseInEditor, readDraft, references, removeClauseInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
@@ -60,12 +62,18 @@ function RestoreDraft({ children }: { children: (draft: OrderedDraft, recovered:
   return restored ? children(restored.draft, restored.recovered) : <div className="loading" role="status">Opening agreement…</div>
 }
 
-export function ContractWorkspace() {
+export function ContractWorkspace(props: { initial?: OrderedDraft; stored?: StoredDraft }) {
+  if (props.initial && props.stored) return <Workspace initial={props.initial} stored={props.stored} recovered={false} />
   return <RestoreDraft>{(draft, recovered) => <Workspace initial={draft} recovered={recovered} />}</RestoreDraft>
 }
 
-function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: boolean }) {
+function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; recovered: boolean; stored?: StoredDraft }) {
   const [draft, setDraft] = useState(initial)
+  const remote = useDraftSave(initial, draft, stored)
+  const editable = stored?.canEdit ?? true
+  const agreement = stored
+    ? { title: stored.title, supplier: "", client: "", draftFilename: "contract-draft.docx" }
+    : sampleAgreement
   const [saveState, setSaveState] = useState<SaveState>(recovered ? "recover" : "ready")
   const [active, setActive] = useState<ClauseId>(initial.order[0])
   const [trail, setTrail] = useState<Target[]>([])
@@ -89,11 +97,13 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
     content: editorDocument(initial),
     extensions,
     immediatelyRender: false,
+    editable,
     editorProps: { attributes: { "aria-label": "Agreement text", role: "textbox", "aria-multiline": "true" } },
     onUpdate: ({ editor }) => {
       latest.current = draftFromEditor(editor.state.doc)
       setDraft(latest.current)
-      save(latest.current)
+      if (stored) remote.edited(latest.current)
+      else save(latest.current)
     },
     onSelectionUpdate: ({ editor }) => syncOutline(editor),
     onFocus: ({ editor }) => syncOutline(editor),
@@ -104,12 +114,13 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
     if (id) setActive(id)
   }
 
+  const unsaved = stored ? remote.status !== "saved" : saveState === "failed"
   useEffect(() => {
-    if (saveState !== "failed") return
+    if (!unsaved) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener("beforeunload", warn)
     return () => window.removeEventListener("beforeunload", warn)
-  }, [saveState])
+  }, [unsaved])
 
   useEffect(() => {
     if (trail.length) {
@@ -131,14 +142,14 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
     if (!editor || exportState === "preparing") return false
     setExportState("preparing")
     try {
-      const draft = clientDraftFromEditor(snapshot ?? draftFromEditor(editor.state.doc), sampleAgreement)
+      const draft = clientDraftFromEditor(snapshot ?? draftFromEditor(editor.state.doc), agreement)
       const { writeDraftDocx } = await import("@/lib/docx")
       const file = await writeDraftDocx(draft)
       const url = URL.createObjectURL(file)
       const download = document.createElement("a")
       try {
         download.href = url
-        download.download = sampleAgreement.draftFilename
+        download.download = agreement.draftFilename
         document.body.append(download)
         download.click()
         setExportState("started")
@@ -226,6 +237,13 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
     if (button && isTarget(target)) {
       event.preventDefault()
       openTarget(target, button)
+      return
+    }
+
+    const paragraph = event.target instanceof Element ? event.target.closest(".clause-body p") : null
+    if (editable && editor && paragraph && !paragraph.textContent && !event.shiftKey) {
+      editor.commands.setTextSelection(editor.view.posAtDOM(paragraph, 0))
+      editor.view.focus()
     }
   }
 
@@ -299,6 +317,18 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
   const contextTitle = targetTitle(context, draft.clauses)
   const activeIndex = draft.order.indexOf(active)
   const hintedBody = hint ? draft.clauses[targetClause(hint.target)] : undefined
+  const localLabel = { ready: "Local draft", saved: "Saved locally", failed: "Could not save", recover: "Sample loaded" }[saveState]
+  const remoteLabel = {
+    saved: editable ? "Saved" : "Read only",
+    pending: "Unsaved edits",
+    saving: "Saving…",
+    retry: "Could not save",
+    conflict: "Newer revision",
+    unavailable: "Access changed",
+  }[remote.status]
+  const saveError = stored
+    ? remote.status === "retry" || remote.status === "conflict" || remote.status === "unavailable"
+    : saveState === "failed" || saveState === "recover"
 
   return <div className="workspace"
     onKeyDown={event => {
@@ -310,27 +340,34 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
     }}>
     <header className="topbar">
       <div className="brand"><span className="brand-mark" aria-hidden="true">C<span>.</span></span>Crossclause</div>
-      <div className="breadcrumbs"><span>Studio workspace</span><ChevronRight /><span>Contracts</span></div>
-      <div className="header-end"><span className="sample-label">Sample workspace</span><span className="avatar" aria-label="Local workspace">CC</span></div>
+      {stored ? <div className="breadcrumbs"><span>{stored.organisation}</span><ChevronRight /><span>{stored.project}</span></div>
+        : <div className="breadcrumbs"><span>Studio workspace</span><ChevronRight /><span>Contracts</span></div>}
+      <div className="header-end">{stored
+        ? <a href={stored.projectHref} className="stored-project-link"><ArrowLeft size={15} aria-hidden="true" /> Project</a>
+        : <><span className="sample-label">Sample workspace</span><span className="avatar" aria-label="Local workspace">CC</span></>}</div>
     </header>
 
     <header className="document-bar">
       <div className="document-name">
         <span className="file-icon"><FileText size={21} /></span>
-        <div><h1>{sampleAgreement.title}</h1><p>{sampleAgreement.supplier} <span>·</span> {sampleAgreement.client}</p></div>
+        <div><h1>{agreement.title}</h1>{!stored && <p>{agreement.supplier} <span>·</span> {agreement.client}</p>}</div>
       </div>
       <div className="document-actions">
-        <span className="save-status" role="status" data-error={saveState === "failed" || saveState === "recover"}>
-          {saveState === "ready" || saveState === "saved" ? <Check /> : <CircleAlert />}
-          {saveState === "ready" ? "Local draft" : saveState === "saved" ? "Saved locally" : saveState === "failed" ? "Could not save" : "Sample loaded"}
+        <span className="save-status" role="status" data-error={saveError}>
+          {saveError ? <CircleAlert /> : !unsaved && (editable || !stored) ? <Check /> : null}
+          {stored ? remoteLabel : localLabel}
+          {stored && editable && remote.status === "saved" && remote.savedAt &&
+            <time dateTime={remote.savedAt} className="saved-at">{remote.savedAt.slice(11, 16)} UTC</time>}
         </span>
-        {saveState === "failed" && <Button variant="outline" onClick={() => save(latest.current)}>Retry</Button>}
-        <Button className="print-control" variant="outline" aria-label="Download DOCX draft" title="Download DOCX draft"
+        {stored && remote.status === "retry" && <Button variant="outline" onClick={remote.save}>Retry</Button>}
+        {!stored && saveState === "failed" && <Button variant="outline" onClick={() => save(latest.current)}>Retry</Button>}
+        {editable && <Button className="print-control" variant="outline" aria-label="Download DOCX draft" title="Download DOCX draft"
           disabled={!editor || exportState === "preparing"} onClick={() => downloadDocx()}><Download /><span>DOCX</span></Button>
-        <SnapshotDialog draft={draft} capture={editor ? () => draftFromEditor(editor.state.doc) : undefined}
-          download={downloadDocx} exportBusy={exportState === "preparing"} />
-        <Button className="print-control" variant="outline" aria-label="Print draft" title="Print draft"
-          disabled={!editor} onClick={() => window.print()}><Printer /><span>Print</span></Button>
+        }
+        {!stored && <SnapshotDialog draft={draft} capture={editor ? () => draftFromEditor(editor.state.doc) : undefined}
+          download={downloadDocx} exportBusy={exportState === "preparing"} />}
+        {editable && <Button className="print-control" variant="outline" aria-label="Print draft" title="Print draft"
+          disabled={!editor} onClick={() => window.print()}><Printer /><span>Print</span></Button>}
         <Button className="outline-toggle" variant="outline" size="icon" aria-label="Toggle outline" aria-expanded={outlineVisible}
           onClick={() => { setOutlineVisible(!outlineVisible); setMobileInspector(false) }}><ListTree /></Button>
         <Button variant="outline" size="icon" aria-label="Toggle inspector" title="Toggle inspector"
@@ -348,8 +385,8 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
       <nav className="outline-pane" aria-label="Document outline" data-open={outlineVisible}>
         <div className="pane-label">
           <ListTree size={16} /><h2>Outline</h2>
-          <Button ref={addControl} size="icon-sm" variant="ghost" aria-label="Add clause" title="Add clause"
-            aria-expanded={addingClause} onClick={() => addingClause ? cancelClause() : setAddingClause(true)}><Plus /></Button>
+          {editable && <Button ref={addControl} size="icon-sm" variant="ghost" aria-label="Add clause" title="Add clause"
+            aria-expanded={addingClause} onClick={() => addingClause ? cancelClause() : setAddingClause(true)}><Plus /></Button>}
         </div>
         <div className="outline-items">
           {draft.order.map((id, index) => <button key={id} type="button" className="outline-item"
@@ -369,22 +406,22 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
         </form>}
         <div className="outline-footer">
           <span className="outline-count"><FileText size={15} />{draft.order.length} clauses</span>
-          <div className="outline-move" aria-label="Move the selected clause">
+          {editable && <div className="outline-move" aria-label="Move the selected clause">
             <Button size="icon-sm" variant="ghost" disabled={!editor || activeIndex <= 0}
               aria-label="Move selected clause up" title="Move selected clause up" onClick={() => reorder(-1)}><ArrowUp /></Button>
             <Button size="icon-sm" variant="ghost" disabled={!editor || activeIndex >= draft.order.length - 1}
               aria-label="Move selected clause down" title="Move selected clause down" onClick={() => reorder(1)}><ArrowDown /></Button>
             <Button size="icon-sm" variant="ghost" disabled={!editor || draft.order.length <= 1}
               aria-label="Remove selected clause" title="Remove selected clause" onClick={removeSelected}><Trash2 /></Button>
-          </div>
+          </div>}
         </div>
       </nav>
 
       <main className="editor-area" aria-label="Contract editor">
         <div className="editor-bar">
-          <Toolbar editor={editor} />
+          {editable && <Toolbar editor={editor} />}
           <span role="status" className="export-status" data-error={exportState === "failed"}>
-            {exportState === "idle" ? "Editing" : exportState === "preparing" ? "Preparing DOCX…"
+            {exportState === "idle" ? editable ? "Editing" : "Reading" : exportState === "preparing" ? "Preparing DOCX…"
               : exportState === "started" ? "DOCX download started" : "Could not export DOCX. Try again."}
           </span>
         </div>
@@ -404,10 +441,16 @@ function Workspace({ initial, recovered }: { initial: OrderedDraft; recovered: b
             onMouseOut={() => setHint(null)} onBlur={() => setHint(null)}>
             <header className="paper-header">
               <p className="paper-kicker">Commercial agreement<span className="print-draft"> · Draft</span></p>
-              <h2>{sampleAgreement.title}</h2>
-              <p className="parties">{sampleAgreement.supplier} <span>and</span> {sampleAgreement.client}</p>
+              <h2>{agreement.title}</h2>
+              {!stored && <p className="parties">{agreement.supplier} <span>and</span> {agreement.client}</p>}
             </header>
             {saveState === "recover" && <p className="recovery">The browser draft could not be opened. Editing this sample will replace the previous local draft.</p>}
+            {stored && remote.status === "conflict" && <p className="recovery" role="alert">
+              A newer revision exists. Your edits are still open. <a href="?" target="_blank" rel="noopener">Open the saved revision in a new tab</a>.
+            </p>}
+            {stored && remote.status === "unavailable" && <p className="recovery" role="alert">
+              Editing access has changed. Copy your unsaved text before leaving.
+            </p>}
             <EditorContent editor={editor} className="editor-document" />
           </article>
         </div>

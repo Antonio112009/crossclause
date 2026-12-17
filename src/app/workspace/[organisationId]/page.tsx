@@ -5,10 +5,11 @@ import { notFound } from "next/navigation"
 import { ArrowLeft, ArrowRight, Folder } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { NameForm } from "@/components/name-form"
 import { workspaceIdentity } from "@/app/_identity"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { listProjects, projectNameLimit } from "@/server/projects"
-import { ProjectForm } from "./project-form"
+import { addProject } from "./actions"
 
 export default async function OrganisationPage({ params }: { params: Promise<{ organisationId: string }> }) {
   const identity = await workspaceIdentity()
@@ -33,7 +34,8 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
     </dl>
     <section className="workspace-projects" aria-labelledby="projects-title">
       <h2 id="projects-title">Projects</h2>
-      {organisation.role === "owner" && <ProjectForm organisationId={organisationId} requestId={randomUUID()} nameLimit={projectNameLimit} />}
+      {organisation.role === "owner" && <NameForm action={addProject.bind(null, organisationId, randomUUID())}
+        label="Project name" createLabel="Create project" nameLimit={projectNameLimit} />}
       {projects.length ? <ul className="organisation-list">
         {projects.map(project => <li key={project.id}>
           <Link href={`/workspace/${organisationId}/projects/${project.id}`} className="organisation-link">

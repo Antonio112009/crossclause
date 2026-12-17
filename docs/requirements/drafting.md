@@ -9,6 +9,8 @@ Clauses have stable IDs and position-dependent numbers. A snapshot fixes the tex
 
 The primary journey starts inside the application without a file. Offer a blank document, a versioned [template](templates.md#tpl-001), a [duplicate](#doc-011), [import](#doc-007) or an [AI interview](assistant.md#ast-002) within a project. Record parties, our role, transaction type, language, governing law and separately the forum or dispute process. Show missing amounts, currency, dates and agreed terms in a preparation checklist.
 
+A blank draft starts with a title and an empty editable clause. Persist the draft and its first revision together within the selected project. An owner or a project editor can create it. Opening the existing draft and retrying a create request both preserve its identity.
+
 **Acceptance.** Save without a forum or price. Template substitutions leave the original intact. Never infer governing law from location without confirmation.
 
 <a id="doc-002"></a>
@@ -22,6 +24,8 @@ Add, move, nest, split and merge sections and clauses. Support definitions, list
 ### DOC-003 · M0 · draft · Save without losing work
 
 Show autosave state and last confirmed save time. Check the base revision on write. On disconnection retain unsynchronised text in the open tab, warn before leaving and allow retry and manual comparison.
+
+Store each accepted save as an attributed revision and advance the document head atomically. Serialise competing saves for the same document. If an authorised editor submits a stale base, report the current head while retaining their edits. A repeated save request with the same base and content returns the original revision.
 
 **Acceptance.** During [live co-editing](collaboration.md#col-003), merge independent changes. For incompatible edits show both versions and prevent silent overwrites. Retrying with the same key creates no duplicate.
 

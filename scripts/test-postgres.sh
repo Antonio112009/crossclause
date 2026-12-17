@@ -41,7 +41,7 @@ second_migrator=$!
 wait "$first_migrator"
 wait "$second_migrator"
 run_sql crossclause_migrator -f /crossclause-db/migrate.sql
-test "$(run_sql crossclause_migrator -Atc 'SELECT version FROM crossclause.schema_migration ORDER BY version')" = $'1\n2\n3\n4\n5'
+test "$(run_sql crossclause_migrator -Atc 'SELECT version FROM crossclause.schema_migration ORDER BY version')" = $'1\n2\n3\n4\n5\n6'
 run_sql postgres -f /crossclause-db/test/seed.sql
 run_sql crossclause_app -f /crossclause-db/test/access.sql
 if [[ -n "$mode" ]]; then
@@ -57,7 +57,7 @@ if [[ -n "$mode" ]]; then
     "${adapter_args[@]}" \
     --mount "type=bind,source=$root/node_modules,target=/workspace/node_modules,readonly" \
     --mount "type=bind,source=$root/package.json,target=/workspace/package.json,readonly" \
-    --mount "type=bind,source=$root/src/server,target=/workspace/src/server,readonly" \
+    --mount "type=bind,source=$root/src,target=/workspace/src,readonly" \
     --mount "type=bind,source=$root/tests/integration,target=/workspace/tests/integration,readonly" \
     --workdir /workspace "$node_image" node --test tests/integration/*.test.mjs
 fi
