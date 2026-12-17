@@ -25,24 +25,38 @@ type ReplyNotification = ReplyNotificationKey & {
 
 export const recentNotificationLimit = 25
 
+export const discussionInboxRows = `
+  SELECT organisation_id, project_id, contract_id, note_id AS subject_id, activity_id AS event_id,
+    reply.reply_author AS author, reply.event_type, reply.replied_at AS occurred_at, receipt.read_at
+  FROM crossclause.clause_reply_notification AS reply
+  LEFT JOIN crossclause.clause_reply_receipt AS receipt
+    USING (organisation_id, project_id, contract_id, note_id, activity_id, recipient_id)
+`
+
+export const insertDiscussionReceipts = `
+  INSERT INTO crossclause.clause_reply_receipt (organisation_id, project_id, contract_id, note_id, activity_id, recipient_id)
+  SELECT organisation_id, project_id, contract_id, note_id, activity_id, recipient_id
+  FROM crossclause.clause_reply_notification
+  WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
+    AND ($3::text IS NULL OR event_type = $3)
+  ON CONFLICT DO NOTHING
+`
+
 export function listReplyNotifications(pool: Pool, scope: OrganisationScope,
   filter: { projectId?: string; unreadOnly?: boolean; type?: DiscussionNotificationType } = {}) {
   if (filter.projectId !== undefined && !validUuid(filter.projectId)) throw Error("Invalid notification project")
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<ReplyNotification & { unread: number }>(`
-      SELECT project_id AS "projectId", contract_id AS "contractId", note_id AS "noteId", activity_id AS "activityId",
-        contract.title AS "contractTitle", project.name AS "projectTitle", reply.reply_author AS author, reply.replied_at AS at,
-        reply.event_type AS type,
-        receipt.read_at IS NOT NULL AS read, (count(*) FILTER (WHERE receipt.read_at IS NULL) OVER ())::integer AS unread
-      FROM crossclause.clause_reply_notification AS reply
+      SELECT project_id AS "projectId", contract_id AS "contractId", subject_id AS "noteId", event_id AS "activityId",
+        contract.title AS "contractTitle", project.name AS "projectTitle", author, occurred_at AS at,
+        event_type AS type, read_at IS NOT NULL AS read, (count(*) FILTER (WHERE read_at IS NULL) OVER ())::integer AS unread
+      FROM (${discussionInboxRows}) AS reply
       JOIN crossclause.contract AS contract USING (organisation_id, project_id, contract_id)
       JOIN crossclause.project AS project USING (organisation_id, project_id)
-      LEFT JOIN crossclause.clause_reply_receipt AS receipt
-        USING (organisation_id, project_id, contract_id, note_id, activity_id, recipient_id)
       WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
-        AND (NOT $3::boolean OR receipt.read_at IS NULL)
-        AND ($5::text IS NULL OR reply.event_type = $5)
-      ORDER BY reply.replied_at DESC, project_id DESC, contract_id DESC, note_id DESC, activity_id DESC
+        AND (NOT $3::boolean OR read_at IS NULL)
+        AND ($5::text IS NULL OR event_type = $5)
+      ORDER BY occurred_at DESC, project_id DESC, contract_id DESC, subject_id DESC, event_id DESC
       LIMIT $4
     `, [scope.organisationId, filter.projectId ?? null, filter.unreadOnly ?? false, recentNotificationLimit + 1, filter.type ?? null])
     return { notifications: rows.slice(0, recentNotificationLimit), unread: rows[0]?.unread ?? 0,
@@ -77,14 +91,7 @@ export function setReplyNotificationRead(pool: Pool, scope: OrganisationScope, k
 export function markReplyNotificationsRead(pool: Pool, scope: OrganisationScope, projectId?: string, type?: DiscussionNotificationType) {
   if (projectId !== undefined && !validUuid(projectId)) throw Error("Invalid notification project")
   return withOrganisationWrite(pool, scope, async client => {
-    const { rowCount } = await client.query(`
-      INSERT INTO crossclause.clause_reply_receipt (organisation_id, project_id, contract_id, note_id, activity_id, recipient_id)
-      SELECT organisation_id, project_id, contract_id, note_id, activity_id, recipient_id
-      FROM crossclause.clause_reply_notification
-      WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
-        AND ($3::text IS NULL OR event_type = $3)
-      ON CONFLICT DO NOTHING
-    `, [scope.organisationId, projectId ?? null, type ?? null])
+    const { rowCount } = await client.query(insertDiscussionReceipts, [scope.organisationId, projectId ?? null, type ?? null])
     return rowCount ?? 0
   })
 }

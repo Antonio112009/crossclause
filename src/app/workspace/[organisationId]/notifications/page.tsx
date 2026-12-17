@@ -7,9 +7,10 @@ import { buttonVariants } from "@/components/ui/button"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { readOrganisation, validUuid } from "@/server/organisations"
-import { listReplyNotifications, recentNotificationLimit, validDiscussionNotificationType } from "@/server/reply-notifications"
+import { recentNotificationLimit } from "@/server/reply-notifications"
+import { listWorkspaceNotifications, validWorkspaceNotificationType } from "@/server/workspace-notifications"
 import { listProjects } from "@/server/projects"
-import { markAllRepliesRead, saveReplyNotification } from "../actions"
+import { markAllNotificationsRead, saveNotification } from "../actions"
 import { NotificationForm } from "./notification-form"
 
 const notificationMessages = {
@@ -28,16 +29,16 @@ export default async function NotificationPage({ params, searchParams }: {
   const { project: requested, view, type: requestedType } = await searchParams
   if (!validUuid(organisationId) || (requested && (typeof requested !== "string" || !validUuid(requested))) ||
     (view !== undefined && view !== "all" && view !== "unread") ||
-    (requestedType && !validDiscussionNotificationType(requestedType))) notFound()
+    (requestedType && !validWorkspaceNotificationType(requestedType))) notFound()
   const projectId = requested || undefined
-  const type = validDiscussionNotificationType(requestedType) ? requestedType : undefined
+  const type = validWorkspaceNotificationType(requestedType) ? requestedType : undefined
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool
   const result = await Promise.all([
     readOrganisation(pool, scope), listProjects(pool, scope), listProjects(pool, scope, true),
-    listReplyNotifications(pool, scope, { projectId, unreadOnly: view === "unread", type }),
+    listWorkspaceNotifications(pool, scope, { projectId, unreadOnly: view === "unread", type }),
   ]).catch(() => null)
   if (!result) return <IdentityUnavailable />
   const [organisation, active, archived, inbox] = result
@@ -48,10 +49,10 @@ export default async function NotificationPage({ params, searchParams }: {
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={workspace} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
     <header className="workspace-intro"><h1>Notifications</h1><p role="status">{inbox.unread} unread</p></header>
-    <section className="workspace-projects" aria-labelledby="discussion-notifications-title">
-      <h2 id="discussion-notifications-title">Discussion activity</h2>
+    <section className="workspace-projects" aria-labelledby="notification-activity-title">
+      <h2 id="notification-activity-title">Workspace activity</h2>
       <div className="flex flex-wrap items-end gap-3">
-        <form method="get" className="flex flex-wrap items-end gap-3" aria-label="Filter discussion activity">
+        <form method="get" className="flex flex-wrap items-end gap-3" aria-label="Filter workspace activity">
           <div className="identity-input">
             <label htmlFor="notification-project">Project</label>
             <select id="notification-project" name="project" defaultValue={projectId ?? ""}>
@@ -73,28 +74,36 @@ export default async function NotificationPage({ params, searchParams }: {
               <option value="reply">Replies</option>
               <option value="mention">Mentions</option>
               <option value="assignment">Assignments</option>
+              <option value="check-completed">Completed checks</option>
+              <option value="check-failed">Failed checks</option>
             </select>
           </div>
           <button type="submit" className={buttonVariants({ variant: "outline" })}>Filter notifications</button>
         </form>
-        {inbox.unread > 0 && <NotificationForm label="Mark all read" action={markAllRepliesRead.bind(null, organisationId, projectId, type)} />}
+        {inbox.unread > 0 && <NotificationForm label="Mark all read" action={markAllNotificationsRead.bind(null, organisationId, projectId, type)} />}
       </div>
       {inbox.more && <p className="projects-empty">Showing the latest {recentNotificationLimit} notifications.</p>}
       {inbox.notifications.length > 0 ? <ol className="organisation-list">
-        {inbox.notifications.map(({ projectId, contractId, noteId, activityId, contractTitle, projectTitle, author, at, read, type }) => {
-          const key = { projectId, contractId, noteId, activityId }
-          const discussion = `${workspace}/projects/${projectId}/contracts/${contractId}/notes#note-${noteId}`
-          return <li key={`${projectId}/${contractId}/${noteId}/${activityId}`} className="version-row">
+        {inbox.notifications.map(({ projectId, contractId, subjectId, eventId, source, contractTitle, projectTitle, author, at, read, type }) => {
+          const key = { projectId, contractId, subjectId, eventId, source }
+          const contract = `${workspace}/projects/${projectId}/contracts/${contractId}`
+          const check = type === "check-completed" || type === "check-failed"
+          const destination = check ? `${contract}/checks?snapshot=${subjectId}#check-run-${eventId}`
+            : `${contract}/notes#note-${subjectId}`
+          const message = check ? type === "check-completed" ? "Saved check completed" : "Saved check failed"
+            : `${author} ${notificationMessages[type]}`
+          return <li key={`${source}/${projectId}/${contractId}/${subjectId}/${eventId}`} className="version-row">
             <div className="organisation-title">
-              <strong>{author} {notificationMessages[type]}</strong>
+              <strong>{message}</strong>
               <span>{projectTitle} · {contractTitle} · <time dateTime={at.toISOString()}>{utcDate.format(at)} UTC</time></span>
               {read || <span className="role-label">Unread</span>}
-              <Link href={discussion}>Open discussion</Link>
+              <Link href={destination}>{check ? "Open check run" : "Open discussion"}</Link>
             </div>
-            <NotificationForm key={String(read)} label={read ? "Mark unread" : "Mark read"} action={saveReplyNotification.bind(null, organisationId, key, !read)} />
+            <NotificationForm key={String(read)} label={read ? "Mark unread" : "Mark read"}
+              action={saveNotification.bind(null, organisationId, key, !read)} />
           </li>
         })}
-      </ol> : <p className="projects-empty">{view === "unread" ? "No unread discussion notifications." : "No discussion notifications."}</p>}
+      </ol> : <p className="projects-empty">{view === "unread" ? "No unread notifications." : "No notifications."}</p>}
     </section>
   </IdentityShell>
 }
