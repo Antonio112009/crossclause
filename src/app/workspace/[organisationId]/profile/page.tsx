@@ -10,6 +10,8 @@ import { companyProfileComplete, companyProfileFields } from "@/lib/company-prof
 import { readCompanyProfile } from "@/server/company-profile"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { saveOrganisationProfile } from "../actions"
+import { companiesHouseKey } from "@/server/companies-house"
+import { lookupOrganisationCompany } from "./actions"
 import { ProfileForm } from "./profile-form"
 
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
@@ -54,7 +56,8 @@ export default async function CompanyProfilePage({ params, searchParams }: {
         </dl>
         <Link className="workspace-back" href={href}>Current profile</Link>
       </> : <ProfileForm key={profile?.version ?? 0}
-        action={saveOrganisationProfile.bind(null, organisationId, profile?.version ?? 0, randomUUID())} initial={profile} />}
+        action={saveOrganisationProfile.bind(null, organisationId, profile?.version ?? 0, randomUUID())} initial={profile}
+        lookup={companiesHouseKey() ? lookupOrganisationCompany.bind(null, organisationId) : undefined} />}
       {profile && profile.version > 1 && <Link className="workspace-back" href={href + "?version=" + (profile.version - 1)}>
         Previous version
       </Link>}

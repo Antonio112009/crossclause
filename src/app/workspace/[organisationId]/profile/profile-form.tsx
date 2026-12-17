@@ -4,29 +4,36 @@
 import { useActionState, useState, type ChangeEvent } from "react"
 import { Button } from "@/components/ui/button"
 import { companyProfileFields, type CompanyProfileDetails } from "@/lib/company-profile"
+import type { CompaniesHouseLookup } from "@/server/companies-house"
+import { CompaniesHouseLookupForm } from "./companies-house-lookup"
 
-export function ProfileForm({ action, initial }: {
+export function ProfileForm({ action, initial, lookup }: {
   action: (_previous: string | null, form: FormData) => Promise<string | null>
   initial: CompanyProfileDetails | null
+  lookup?: (_previous: CompaniesHouseLookup, form: FormData) => Promise<CompaniesHouseLookup>
 }) {
   const [message, submit, pending] = useActionState(action, null)
   const [fields, setFields] = useState<Partial<CompanyProfileDetails>>(initial ?? {})
 
-  return <form className="identity-form" action={submit}>
-    {companyProfileFields.map(({ name, label, limit }) => {
-      const input = {
-        id: name, name, maxLength: limit, value: fields[name] ?? "",
-        onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-          const value = event.target.value
-          setFields(current => ({ ...current, [name]: value }))
-        },
-      }
-      return <div key={name} className="identity-input">
-        <label htmlFor={name}>{label}</label>
-        {name === "registeredAddress" ? <textarea {...input} rows={4} /> : <input {...input} />}
-      </div>
-    })}
-    <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save company profile"}</Button>
-    {message && <p className="identity-error" role="alert">{message}</p>}
-  </form>
+  return <>
+    {lookup && <CompaniesHouseLookupForm action={lookup} initialNumber={fields.registrationNumber ?? ""} disabled={pending}
+      useDetails={details => setFields(current => ({ ...current, ...details }))} />}
+    <form className="identity-form" action={submit}>
+      {companyProfileFields.map(({ name, label, limit }) => {
+        const input = {
+          id: name, name, maxLength: limit, value: fields[name] ?? "",
+          onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+            const value = event.target.value
+            setFields(current => ({ ...current, [name]: value }))
+          },
+        }
+        return <div key={name} className="identity-input">
+          <label htmlFor={name}>{label}</label>
+          {name === "registeredAddress" ? <textarea {...input} rows={4} /> : <input {...input} />}
+        </div>
+      })}
+      <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save company profile"}</Button>
+      {message && <p className="identity-error" role="alert">{message}</p>}
+    </form>
+  </>
 }
