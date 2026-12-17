@@ -3,8 +3,10 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
+import { listContractSnapshots, nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { createContract, readContract } from "../../../src/server/contracts.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
-import { createProjectFolder, renameProjectFolder } from "../../../src/server/project-folders.ts"
+import { createProjectFolder, moveContractToFolder, renameProjectFolder } from "../../../src/server/project-folders.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -60,6 +62,44 @@ try {
   assert.equal(await createProjectFolder(pool, other, randomUUID(), parentId, "Foreign folder"), null)
   assert.equal((await owner.request.get(organisation + "/projects/" + other.projectId + "/folders?folder=" + childId)).status(), 404)
 
+  const contractId = randomUUID()
+  const contractScope = { ...scope, contractId }
+  const title = "Synthetic equipment agreement"
+  const contract = project + "/contracts/" + contractId
+  assert(await createContract(pool, contractScope, title))
+  const original = await readContract(pool, contractScope)
+  const snapshot = await nameContractSnapshot(pool, contractScope, { id: randomUUID(), revision: 1, name: "Initial terms" })
+  const foreignTarget = await createProjectFolder(pool, other, randomUUID(), null, "Another project folder")
+  assert(snapshot && foreignTarget)
+  assert.equal(await moveContractToFolder(pool, scope, { contractId, folderId: foreignTarget.id, version: 1 }), "unavailable")
+  const contractRow = page => page.getByRole("region", { name: "Contracts", exact: true })
+    .getByRole("listitem").filter({ hasText: title })
+
+  await owner.goto(root)
+  const row = contractRow(owner)
+  await row.getByText("Move", { exact: true }).press("Enter")
+  const destination = "Project root / Agreement material / Invoice records"
+  await row.getByLabel("Destination folder", { exact: true }).selectOption({ label: destination })
+  await row.getByText("Destination · " + destination, { exact: true }).waitFor()
+  await button(row, "Move contract").press("Enter")
+  await owner.waitForURL(child)
+  await row.getByRole("link", { name: title, exact: true }).waitFor()
+  assert.equal(new URL(await row.getByRole("link", { name: title, exact: true }).getAttribute("href"), origin).href, contract)
+  assert.equal(await moveContractToFolder(pool, scope, { contractId, folderId: childId, version: 1 }), "saved")
+  assert.equal(await moveContractToFolder(pool, scope, { contractId, folderId: null, version: 1 }), "conflict")
+  await owner.goto(root)
+  await owner.getByRole("region", { name: "Contracts", exact: true })
+    .getByText("No contracts in this folder.", { exact: true }).waitFor()
+
+  await owner.goto(child)
+  await row.getByText("Move", { exact: true }).press("Enter")
+  await row.getByLabel("Destination folder", { exact: true }).selectOption({ label: "Project root" })
+  await button(row, "Move contract").press("Enter")
+  await owner.waitForURL(root)
+  await row.getByRole("link", { name: title, exact: true }).waitFor()
+  assert.deepEqual(await readContract(pool, contractScope), original)
+  assert.deepEqual(await listContractSnapshots(pool, contractScope), [snapshot])
+
   await owner.goto(project + "/people")
   const invitee = { email: "reader@example.test", name: "Folder reader", role: "reader", password }
   await registerColleague(owner, reader, invitee)
@@ -72,6 +112,10 @@ try {
   assert.equal(await button(reader, "Create folder").count(), 0)
   assert.equal(await createProjectFolder(pool, { ...scope, actorId: readerId }, randomUUID(), parentId, "Reader write"), null)
   assert.equal(await renameProjectFolder(pool, { ...scope, actorId: readerId }, childId, 2, "Reader rename"), "unavailable")
+  await reader.goto(root)
+  await contractRow(reader).getByRole("link", { name: title, exact: true }).waitFor()
+  assert.equal(await contractRow(reader).getByText("Move", { exact: true }).count(), 0)
+  assert.equal(await moveContractToFolder(pool, { ...scope, actorId: readerId }, { contractId, folderId: childId, version: 3 }), "unavailable")
 
   await reader.goto(organisation + "/search")
   await reader.getByLabel("Words or quoted phrase", { exact: true }).fill('"Invoice records"')

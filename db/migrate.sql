@@ -209,4 +209,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (21);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 22
+) AS apply_contract_folder_placement \gset
+
+\if :apply_contract_folder_placement
+  \ir migrations/0022_contract_folder_placement.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (22);
+\endif
+
 COMMIT;

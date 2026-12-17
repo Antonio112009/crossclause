@@ -41,6 +41,8 @@ The pilot client directory uses organisation-owned records and a project associa
 
 Project folders use an optional parent key in the same project. Creation takes an idempotency identifier. Renames check a folder settings version while keeping its identifier and parent. The application role has permission to update the name and settings version.
 
+A contract references its optional folder through the organisation and project key. The folder placement version is independent of the content revision. A move checks and advances the placement version in a single update.
+
 The project settings version protects a rename from overwriting a newer name. Only an owner can update the name and settings version. Project identity and foreign keys stay fixed.
 
 Project invitations store a digest and their project, recipient and issuer. The proposal and revocation path uses the owner's existing organisation scope. Redemption locks the pending invitation while it creates or checks the recipient's membership and adds the explicit project grant. The signup path creates the authentication identity, credential and application account in the same transaction. The database functions do not update a pre-existing credential.
