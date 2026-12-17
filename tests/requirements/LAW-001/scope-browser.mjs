@@ -3,8 +3,8 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
-import { createContract } from "../../../src/server/contracts.ts"
+import { nameContractSnapshot, restoreContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { changeContractReviewDates, createContract, duplicateContractSnapshot, readContract } from "../../../src/server/contracts.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -52,6 +52,56 @@ try {
     assert(report.includes("- Legal pack: Unavailable"))
     assert(report.includes(prompt))
     assert(!report.includes("England and Wales"))
+    if (law) {
+      const contract = project + "/contracts/" + contractId
+      const settings = contract + "/settings"
+      await owner.goto(settings)
+      const execution = owner.getByLabel("Intended execution date", { exact: true })
+      const assessment = owner.getByLabel("Assessment date", { exact: true })
+      assert.equal(await execution.inputValue(), "")
+      assert.equal(await assessment.inputValue(), "")
+      await execution.fill("2028-02-29")
+      await assessment.fill("2027-01-03")
+      await owner.getByRole("button", { name: "Save review dates", exact: true }).click()
+      await owner.waitForURL(contract)
+      await owner.locator('time[datetime="2028-02-29"]').waitFor()
+      await owner.locator('time[datetime="2027-01-03"]').waitFor()
+      const version = await readContract(pool, scope)
+      assert.equal(version.revision, 2)
+      assert.deepEqual(version.draft, (await readContract(pool, scope, 1)).draft)
+      assert.deepEqual(version.governingLaw, law)
+      assert.deepEqual(version.reviewDates, { execution: "2028-02-29", assessment: "2027-01-03" })
+      assert.equal((await changeContractReviewDates(pool, scope, {
+        requestId: randomUUID(), base: 2, dates: version.reviewDates,
+      })).revision, 2)
+
+      const dated = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Dated terms" })
+      await owner.goto(endpoint + "?snapshot=" + dated.id)
+      await review.getByText("Intended execution date · 2028-02-29", { exact: true }).waitFor()
+      await review.getByText("Assessment date · 2027-01-03", { exact: true }).waitFor()
+      await review.getByText("A legal pack is required to assess this scope.", { exact: true }).waitFor()
+      const datedReport = await (await owner.request.get(endpoint + "/report?snapshot=" + dated.id)).text()
+      assert(datedReport.includes("- Intended execution date: 2028-02-29"))
+      assert(datedReport.includes("- Assessment date: 2027-01-03"))
+
+      const change = { requestId: randomUUID(), base: 2, dates: { execution: "2028-02-29", assessment: null } }
+      const persisted = await changeContractReviewDates(pool, scope, change)
+      assert.equal(persisted.revision, 3)
+      assert.deepEqual(await changeContractReviewDates(pool, scope, change), persisted)
+      assert.equal((await changeContractReviewDates(pool, scope, { ...change, requestId: randomUUID() })).status, "conflict")
+      const awaiting = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 3, name: "Awaiting assessment" })
+      await owner.goto(endpoint + "?snapshot=" + awaiting.id)
+      await review.getByText("Confirm the assessment date for legal review.", { exact: true }).waitFor()
+
+      assert.equal((await restoreContractSnapshot(pool, scope, dated.id, { base: 3, requestId: randomUUID() })).revision, 4)
+      assert.deepEqual((await readContract(pool, scope)).reviewDates, version.reviewDates)
+      const copyId = randomUUID()
+      assert(await duplicateContractSnapshot(pool, scope, { copyId, snapshotId: dated.id, title: "Different synthetic agreement" }))
+      assert.deepEqual((await readContract(pool, { ...scope, contractId: copyId })).reviewDates, { execution: null, assessment: null })
+      await owner.goto(endpoint + "?snapshot=" + snapshot.id)
+      await review.getByText("Assessment date · To be supplied", { exact: true }).waitFor()
+      await review.getByText(prompt, { exact: true }).waitFor()
+    }
   }
 } finally {
   await Promise.all([browser.close(), pool.end()])
