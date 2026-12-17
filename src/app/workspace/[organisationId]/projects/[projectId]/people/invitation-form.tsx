@@ -3,7 +3,7 @@
 
 import { useActionState, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { inviteToProject, revokeInvitation } from "./actions"
+import { inviteToProject, removeProjectAccess, revokeInvitation } from "./actions"
 
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 
@@ -58,6 +58,18 @@ export function RevokeInvitationButton({ organisationId, projectId, id }: {
   const [error, submit, pending] = useActionState(revokeInvitation.bind(null, organisationId, projectId, id), null)
   return <form action={submit}>
     <Button type="submit" variant="outline" disabled={pending}>{pending ? "Revoking…" : "Revoke"}</Button>
+    {error && <p className="identity-error" role="alert">{error}</p>}
+  </form>
+}
+
+export function RemoveProjectAccessButton({ organisationId, projectId, id, name, version }: {
+  organisationId: string; projectId: string; id: string; name: string; version: string
+}) {
+  const [error, submit, pending] = useActionState(removeProjectAccess.bind(null, organisationId, projectId, id, version), null)
+  return <form action={submit}>
+    <Button type="submit" variant="outline" aria-label={`Remove access for ${name}`} disabled={pending}>
+      {pending ? "Removing…" : "Remove access"}
+    </Button>
     {error && <p className="identity-error" role="alert">{error}</p>}
   </form>
 }

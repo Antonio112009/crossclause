@@ -3,6 +3,7 @@ import type { Pool } from "pg"
 import { validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
 
 export const projectNameLimit = 160
+export type ProjectScope = OrganisationScope & { projectId: string }
 type Project = { id: string; name: string }
 
 export function projectName(value: unknown) {

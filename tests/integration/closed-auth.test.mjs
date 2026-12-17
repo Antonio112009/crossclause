@@ -9,7 +9,8 @@ import { Pool } from "pg"
 import { getMigrations } from "better-auth/db/migration"
 import { authenticationRequest, organisationRequest } from "../../src/server/access-http.ts"
 import { createAuthRuntime } from "../../src/server/auth.ts"
-import { createContract } from "../../src/server/contracts.ts"
+import { createContract, readContract } from "../../src/server/contracts.ts"
+import { listProjectAccess, revokeProjectAccess } from "../../src/server/project-access.ts"
 import { acceptProjectInvitation, issueProjectInvitation, listProjectInvitations, registerProjectInvitee, revokeProjectInvitation } from "../../src/server/project-invitations.ts"
 import { createProject, listProjects } from "../../src/server/projects.ts"
 import { OwnerAlreadyProvisioned, provisionFirstOwner } from "../../src/server/provision-owner.ts"
@@ -133,7 +134,7 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
   assert.equal((await getOrganisation(organisationId, staleCookie)).status, 401)
 
   let projectReaderCookie
-  await t.test("ORG-002 project invitations preserve account identity and grant only the selected project", async () => {
+  await t.test("ORG-002 project invitations preserve account identity and grant only the selected project", async invitationTest => {
     const pool = runtime.applicationPool
     const ownerScope = { organisationId, actorId: successes[0].value.actorId }
     const projectId = randomUUID()
@@ -196,6 +197,33 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
     assert.deepEqual(await acceptProjectInvitation(pool, followUp.token, reader.actorId), { organisationId, projectId: secondProjectId })
     assert.equal(await acceptProjectInvitation(pool, followUp.token, reader.actorId), null)
     assert.deepEqual(new Set((await listProjects(pool, reader)).map(project => project.id)), new Set([projectId, secondProjectId]))
+
+    await invitationTest.test("ORG-002 ORG-004 revoking a project grant closes saved links and cancels outstanding invitations", async () => {
+      const contractId = randomUUID()
+      await createContract(pool, { ...scope, contractId }, "Private project agreement")
+      const readerContract = { ...reader, projectId, contractId }
+      assert(await readContract(pool, readerContract))
+      const [person] = await listProjectAccess(pool, scope)
+      const { grantVersion, ...profile } = person
+      assert.deepEqual(profile, { id: reader.actorId, name: invitee.name, email: invitee.email, role: "reader" })
+      assert.deepEqual(await listProjectAccess(pool, { ...reader, projectId }), [])
+      assert.equal(await revokeProjectAccess(pool, { ...reader, projectId }, reader.actorId, grantVersion), false)
+      const outstanding = await issueProjectInvitation(pool, settings.secret, scope, { ...input, id: randomUUID() })
+
+      assert.equal(await revokeProjectAccess(pool, scope, reader.actorId, grantVersion), true)
+      assert.equal(await revokeProjectAccess(pool, scope, reader.actorId, grantVersion), true)
+      assert.deepEqual(await listProjectAccess(pool, scope), [])
+      assert.deepEqual(await listProjectInvitations(pool, scope), [])
+      assert.equal(await acceptProjectInvitation(pool, outstanding.token, reader.actorId), null)
+      assert.equal(await readContract(pool, readerContract), null)
+      assert.deepEqual((await listProjects(pool, reader)).map(project => project.id), [secondProjectId])
+      assert.equal((await getOrganisation(organisationId, readerBrowser.header())).status, 200)
+
+      const restored = await issueProjectInvitation(pool, settings.secret, scope, { ...input, id: randomUUID() })
+      assert.deepEqual(await acceptProjectInvitation(pool, restored.token, reader.actorId), { organisationId, projectId })
+      assert.equal(await revokeProjectAccess(pool, scope, reader.actorId, grantVersion), false)
+      assert(await readContract(pool, readerContract))
+    })
   })
 
   if (process.env.CROSSCLAUSE_NEXT_TEST === "1") {

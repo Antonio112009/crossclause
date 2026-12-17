@@ -3,11 +3,11 @@ import { createHash, createHmac, randomUUID } from "node:crypto"
 import { hashPassword } from "better-auth/crypto"
 import type { Pool } from "pg"
 import { accountEmail, accountName, accountPassword } from "./credentials.ts"
-import { validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
+import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
+import type { ProjectScope } from "./projects.ts"
 
 export const invitationRoles = ["editor", "reviewer", "reader"] as const
 export type InvitationRole = (typeof invitationRoles)[number]
-type ProjectScope = OrganisationScope & { projectId: string }
 type Invitation = { id: string; email: string; role: InvitationRole; expiresAt: Date }
 type Destination = { organisationId: string; projectId: string }
 

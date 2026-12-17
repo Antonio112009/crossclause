@@ -9,7 +9,8 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
 import { listProjectInvitations } from "@/server/project-invitations"
-import { ProjectInvitationForm, RevokeInvitationButton } from "./invitation-form"
+import { listProjectAccess } from "@/server/project-access"
+import { ProjectInvitationForm, RemoveProjectAccessButton, RevokeInvitationButton } from "./invitation-form"
 
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 
@@ -25,15 +26,30 @@ export default async function ProjectPeoplePage({ params }: { params: Promise<{ 
   if (!context) return <IdentityUnavailable />
   const [project, organisation] = context
   if (!project || organisation?.role !== "owner") notFound()
-  const pending = await listProjectInvitations(pool, scope).catch(() => null)
-  if (!pending) return <IdentityUnavailable />
+  const access = await Promise.all([listProjectAccess(pool, scope), listProjectInvitations(pool, scope)]).catch(() => null)
+  if (!access) return <IdentityUnavailable />
+  const [people, pending] = access
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={`/workspace/${organisationId}/projects/${projectId}`} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {project.name}
     </Link>
-    <header className="workspace-intro"><h1>Project invitations</h1></header>
-    <section className="identity-card">
+    <header className="workspace-intro"><h1>Project access</h1></header>
+    <section className="workspace-projects" aria-labelledby="project-colleagues">
+      <h2 id="project-colleagues">Colleagues with access</h2>
+      {people.length > 0 ? <ul className="organisation-list">
+        {people.map(person => <li key={person.id} className="version-row">
+          <div className="organisation-title">
+            <strong>{person.name}</strong>
+            <span>{person.email}</span>
+            <span className="role-label">{person.role}</span>
+          </div>
+          <RemoveProjectAccessButton organisationId={organisationId} projectId={projectId} id={person.id}
+            name={person.name} version={person.grantVersion} />
+        </li>)}
+      </ul> : <p className="projects-empty">Only organisation owners have access to this project.</p>}
+    </section>
+    <section className="identity-card project-invite-card">
       <h2>Invite a colleague</h2>
       <ProjectInvitationForm organisationId={organisationId} projectId={projectId} requestId={randomUUID()}
         pendingIds={pending.map(invitation => invitation.id)} />
