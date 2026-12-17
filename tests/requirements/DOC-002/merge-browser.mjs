@@ -48,9 +48,14 @@ try {
   const second = canvas.locator(`[data-clause="${removed}"]`)
   const trigger = button(page, "Merge with next clause")
   const dialog = page.getByRole("dialog", { name: "Merge with next clause", exact: true })
-  const begin = async () => {
+  const begin = async (viaCommands = false) => {
     await first.getByText(firstText, { exact: true }).click()
-    await trigger.click()
+    if (viaCommands) {
+      await page.keyboard.press("Control+k")
+      const search = page.getByRole("searchbox", { name: "Search commands and clauses", exact: true })
+      await search.fill("merge with next")
+      await search.press("Enter")
+    } else await trigger.click()
     await dialog.getByText("1 link points to the second clause", { exact: true }).waitFor()
     await dialog.getByText("Defined-term links to the second clause need review after merging.", { exact: true }).waitFor()
   }
@@ -77,7 +82,7 @@ try {
   assert.deepEqual((await readContract(pool, scope)).draft.order, original.order)
   assert.equal(await first.getByText(nextText, { exact: true }).count(), 0)
 
-  await begin()
+  await begin(true)
   await dialog.getByRole("radio", { name: "Redirect clause links to the combined clause" }).check()
   await button(dialog, "Merge clauses").click()
   await saved()

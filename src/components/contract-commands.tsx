@@ -3,9 +3,9 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { useEditorState, type Editor } from "@tiptap/react"
 import { Command, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { selectionForNote, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
+import { adjacentClauses, clauseSplitPoint, selectionForNote, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 
-export function ContractCommands({ draft, editor, editable, selectClause, versionsHref, notesHref, noteRevision, canPrint, searchHref }: {
+export function ContractCommands({ draft, editor, editable, selectClause, versionsHref, notesHref, noteRevision, canPrint, searchHref, openSplit, openMerge }: {
   draft: OrderedDraft
   editor: Editor | null
   editable: boolean
@@ -15,12 +15,15 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   noteRevision?: number
   canPrint: boolean
   searchHref?: string
+  openSplit: () => void
+  openMerge: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState("")
-  const history = useEditorState({ editor, selector: ({ editor }) => ({
+  const editing = useEditorState({ editor, selector: ({ editor }) => ({
     undo: editor?.can().undo() ?? false, redo: editor?.can().redo() ?? false,
+    split: editor ? Boolean(clauseSplitPoint(editor)) : false, merge: editor ? Boolean(adjacentClauses(editor)) : false,
   }) })
 
   const noteSelection = useEditorState({ editor, selector: ({ editor }) => editor && selectionForNote(editor.state.selection) })
@@ -46,8 +49,10 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
 
   const actions: { id: string; label: string; run: () => void }[] = []
   if (editor && editable) {
-    if (history?.undo) actions.push({ id: "undo", label: "Undo edit", run: () => editor.chain().focus().undo().run() })
-    if (history?.redo) actions.push({ id: "redo", label: "Redo edit", run: () => editor.chain().focus().redo().run() })
+    if (editing?.undo) actions.push({ id: "undo", label: "Undo edit", run: () => editor.chain().focus().undo().run() })
+    if (editing?.redo) actions.push({ id: "redo", label: "Redo edit", run: () => editor.chain().focus().redo().run() })
+    if (editing?.split) actions.push({ id: "split-clause", label: "Split clause at caret", run: openSplit })
+    if (editing?.merge) actions.push({ id: "merge-clause", label: "Merge with next clause", run: openMerge })
   }
   if (versionsHref) actions.push({ id: "versions", label: "Open version history", run: () => window.location.assign(versionsHref) })
   if (notesHref) actions.push({ id: "notes", label: "Open internal notes", run: () => window.location.assign(notesHref) })

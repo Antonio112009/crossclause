@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useId, useRef, useState, type FormEvent } from "react"
+import { useId, useRef, useState, type FormEvent, type Ref } from "react"
 import { useEditorState, type Editor } from "@tiptap/react"
 import { Combine, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -12,7 +12,7 @@ type MergeSelection = {
   links: ReturnType<typeof clauseMergeLinks>
 }
 
-export function MergeClauseDialog({ editor, draft }: { editor: Editor; draft: OrderedDraft }) {
+export function MergeClauseDialog({ editor, draft, trigger }: { editor: Editor; draft: OrderedDraft; trigger: Ref<HTMLButtonElement> }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const [selection, setSelection] = useState<MergeSelection>()
@@ -40,7 +40,7 @@ export function MergeClauseDialog({ editor, draft }: { editor: Editor; draft: Or
   }
 
   return <>
-    <Button size="icon-sm" variant="ghost" type="button" aria-label="Merge with next clause" title="Merge with next clause"
+    <Button ref={trigger} size="icon-sm" variant="ghost" type="button" aria-label="Merge with next clause" title="Merge with next clause"
       disabled={!available} aria-haspopup="dialog" onClick={open}><Combine /></Button>
     <dialog ref={dialog} className="snapshot-dialog contract-commands" aria-labelledby={heading}
       onClose={() => setSelection(undefined)} onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
