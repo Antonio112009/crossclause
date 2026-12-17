@@ -24,11 +24,13 @@ export function publicProgress(rows) {
   const packages = Map.groupBy(active, r=>r.workPackage)
   const lines = [
     '**'+done+' of '+active.length+' requirements verified.**',
-    '', '| Milestone | Confirmed | Remaining |', '| --- | ---: | ---: |'
+    '', '| Milestone | Confirmed | Partial evidence | Other open |', '| --- | ---: | ---: | ---: |'
   ]
   for (const stage of ['M0','M1','M2']) {
     const group = active.filter(r=>r.stage===stage)
-    lines.push('| '+stage+' | '+confirmed(group)+' / '+group.length+' | '+(group.length-confirmed(group))+' |')
+    const done = confirmed(group)
+    const partial = group.filter(row => row.state === 'partial').length
+    lines.push('| '+stage+' | '+done+' / '+group.length+' | '+partial+' | '+(group.length-done-partial)+' |')
   }
   for (const label of [...packages.keys()].sort()) {
     if (!label) throw Error('Missing work package for public checklist')

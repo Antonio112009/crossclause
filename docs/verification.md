@@ -47,7 +47,8 @@ The walkthrough also takes a database backup using the operator command and rest
 | --- | --- |
 | untested | No mapped executable suite |
 | incomplete | Empty suite, skipped test or TODO |
-| stale | Passing checks lack a matching reviewed requirement digest |
+| partial | Passing checks with requirement coverage awaiting review and no pinned digest |
+| stale | The reviewed digest does not match the current requirement, or a declared verification lacks its digest |
 | failed | Assertion, load, timeout or test process failure |
 | passed | All executed checks passed against the reviewed text |
 | retired | Historical entry only |
@@ -62,7 +63,7 @@ Use the report to select the next dependency-ready item in the [roadmap](roadmap
 
 Every cycle refreshes the generated sections of the [README](../README.md) and [product roadmap](../ROADMAP.md). Commit their changes with the behaviour and evidence. These sections contain public IDs, titles, package names, statuses and totals only. Local run history stays private. Do not edit the generated ticks directly.
 
-The roadmap groups active requirements by package. A tick requires a confirmed row under the evidence contract above. A failing, skipped, missing or stale suite clears the tick on the next valid cycle. A package is complete only when all its active requirements are confirmed. A feature count is independent of the milestone release decision. A development workflow badge can be green while the product is unfinished.
+The roadmap groups active requirements by package. The milestone table shows partial evidence alongside the confirmed and other open totals. A tick requires a confirmed row under the evidence contract above. A failing, skipped, missing or stale suite clears the tick on the next valid cycle. A package is complete only when all its active requirements are confirmed. A feature count is independent of the milestone release decision. A development workflow badge can be green while the product is unfinished.
 
 GitHub Actions runs the tracker tests and a fresh cycle on pushes to main, pull requests and manual dispatch. It fails on a stale public snapshot, without writing to the repository. Open the run summary for the current results, including failures. On a clean runner the committed checklist is the public comparison point. Local history-based regression flags require retained history. An invalid catalogue cannot refresh the checklist, so check the workflow status before relying on the last committed snapshot.
 

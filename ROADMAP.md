@@ -82,11 +82,11 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 <!-- progress:start -->
 **8 of 135 requirements verified.**
 
-| Milestone | Confirmed | Remaining |
-| --- | ---: | ---: |
-| M0 | 8 / 60 | 52 |
-| M1 | 0 / 71 | 71 |
-| M2 | 0 / 4 | 4 |
+| Milestone | Confirmed | Partial evidence | Other open |
+| --- | ---: | ---: | ---: |
+| M0 | 8 / 60 | 13 | 39 |
+| M1 | 0 / 71 | 0 | 71 |
+| M2 | 0 / 4 | 0 | 4 |
 
 <details>
 <summary>M0 · A · Installation and identity — 0/10</summary>
@@ -107,10 +107,10 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 <details>
 <summary>M0 · B · Workspace — 0/10</summary>
 
-- [ ] [OPS-006](docs/requirements/operations.md#ops-006) Support comfortable reading · `draft` · `stale`
+- [ ] [OPS-006](docs/requirements/operations.md#ops-006) Support comfortable reading · `draft` · `partial`
 - [ ] [ORG-007](docs/requirements/workspace.md#org-007) Maintain company details · `draft` · `untested`
-- [ ] [ORG-009](docs/requirements/workspace.md#org-009) Reuse client records · `draft` · `stale`
-- [ ] [ORG-011](docs/requirements/workspace.md#org-011) Organise documents in nested project folders · `draft` · `stale`
+- [ ] [ORG-009](docs/requirements/workspace.md#org-009) Reuse client records · `draft` · `partial`
+- [ ] [ORG-011](docs/requirements/workspace.md#org-011) Organise documents in nested project folders · `draft` · `partial`
 - [ ] [ORG-012](docs/requirements/workspace.md#org-012) Browse, favourite and pin documents · `draft` · `untested`
 - [ ] [UX-001](docs/requirements/interface.md#ux-001) Choose interface language and appearance · `draft` · `untested`
 - [ ] [UX-003](docs/requirements/interface.md#ux-003) Use tabs and compare documents · `draft` · `untested`
@@ -131,11 +131,11 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [DOC-011](docs/requirements/drafting.md#doc-011) Duplicate a contract · `draft` · `untested`
 - [ ] [DOC-012](docs/requirements/drafting.md#doc-012) Switch document views · `draft` · `untested`
 - [ ] [DOC-014](docs/requirements/drafting.md#doc-014) Trace authorship and label versions · `draft` · `untested`
-- [ ] [DOC-017](docs/requirements/drafting.md#doc-017) Undo an individual change safely · `draft` · `stale`
+- [ ] [DOC-017](docs/requirements/drafting.md#doc-017) Undo an individual change safely · `draft` · `partial`
 - [ ] [LAW-001](docs/requirements/evidence.md#law-001) Set the scope of analysis · `draft` · `untested`
-- [ ] [UX-006](docs/requirements/interface.md#ux-006) Navigate the editor from the left · `draft` · `stale`
+- [ ] [UX-006](docs/requirements/interface.md#ux-006) Navigate the editor from the left · `draft` · `partial`
 - [ ] [UX-007](docs/requirements/interface.md#ux-007) Inspect references alongside work in progress · `draft` · `untested`
-- [ ] [UX-008](docs/requirements/interface.md#ux-008) Choose how to start a contract · `draft` · `stale`
+- [ ] [UX-008](docs/requirements/interface.md#ux-008) Choose how to start a contract · `draft` · `partial`
 - [ ] [UX-012](docs/requirements/interface.md#ux-012) Insert structured content with slash commands · `draft` · `untested`
 
 </details>
@@ -155,8 +155,8 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 <details>
 <summary>M0 · E · Templates and rendering — 1/7</summary>
 
-- [ ] [DOC-006](docs/requirements/drafting.md#doc-006) Export a contract and report · `draft` · `stale`
-- [ ] [DOC-009](docs/requirements/drafting.md#doc-009) Preview layout while drafting · `draft` · `stale`
+- [ ] [DOC-006](docs/requirements/drafting.md#doc-006) Export a contract and report · `draft` · `partial`
+- [ ] [DOC-009](docs/requirements/drafting.md#doc-009) Preview layout while drafting · `draft` · `partial`
 - [ ] [TPL-001](docs/requirements/templates.md#tpl-001) Create and choose a contract template · `draft` · `untested`
 - [ ] [TPL-002](docs/requirements/templates.md#tpl-002) Separate presentation from content · `draft` · `untested`
 - [ ] [TPL-004](docs/requirements/templates.md#tpl-004) Insert contract variables · `draft` · `untested`
@@ -171,16 +171,16 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [DOC-005](docs/requirements/drafting.md#doc-005) Approve a revision · `draft` · `untested`
 - [x] [DOC-015](docs/requirements/drafting.md#doc-015) Record external signing · `verified` · `passed`
 - [ ] [LNK-001](docs/requirements/connections.md#lnk-001) Trace dependencies · `draft` · `untested`
-- [ ] [LNK-002](docs/requirements/connections.md#lnk-002) Assess the impact of an edit · `draft` · `stale`
+- [ ] [LNK-002](docs/requirements/connections.md#lnk-002) Assess the impact of an edit · `draft` · `partial`
 - [ ] [LNK-003](docs/requirements/connections.md#lnk-003) Find comparable clauses · `draft` · `untested`
 - [x] [LNK-007](docs/requirements/connections.md#lnk-007) Inspect references without losing position · `verified` · `passed`
-- [ ] [LNK-009](docs/requirements/connections.md#lnk-009) Search the workspace · `draft` · `stale`
+- [ ] [LNK-009](docs/requirements/connections.md#lnk-009) Search the workspace · `draft` · `partial`
 - [ ] [OPS-007](docs/requirements/operations.md#ops-007) Measure performance · `draft` · `untested`
 - [ ] [REV-001](docs/requirements/review.md#rev-001) Run checks · `draft` · `untested`
-- [ ] [REV-002](docs/requirements/review.md#rev-002) Check integrity · `draft` · `stale`
+- [ ] [REV-002](docs/requirements/review.md#rev-002) Check integrity · `draft` · `partial`
 - [ ] [REV-003](docs/requirements/review.md#rev-003) Triage findings · `draft` · `untested`
-- [ ] [REV-010](docs/requirements/review.md#rev-010) Ask proactive drafting questions · `draft` · `stale`
-- [ ] [REV-011](docs/requirements/review.md#rev-011) Turn answers into decisions · `draft` · `stale`
+- [ ] [REV-010](docs/requirements/review.md#rev-010) Ask proactive drafting questions · `draft` · `partial`
+- [ ] [REV-011](docs/requirements/review.md#rev-011) Turn answers into decisions · `draft` · `partial`
 
 </details>
 
