@@ -7,14 +7,14 @@ Pilot targets are provisional pending initial load tests. See the [operator guid
 <a id="ops-001"></a>
 ### OPS-001 · M0 · draft · Self-host the service
 
-Ship Docker Compose, versioned images, sample configuration without secrets, migrations, readiness checks and first-owner setup without public registration. Separate migration and application accounts. Record successfully applied database migrations and make a repeated run safe for an already migrated database.
+Ship Docker Compose, versioned images, sample configuration without secrets, migrations, readiness checks and first-owner setup without public registration. Separate migration, authentication and application database accounts. Provision the first owner and their first isolated organisation from an operator command. The first-owner operation is atomic and refuses repeats. Record successfully applied database migrations and make a repeated run safe for an already migrated database.
 
 **Acceptance.** On a clean server without SaaS create a contract, restart and reopen the same version. Missing required secrets block service and identify the missing setting by name.
 
 <a id="ops-002"></a>
 ### OPS-002 · M0 · draft · Protect data
 
-Encrypt connections, storage and backups. Provide owner MFA, session expiry and revocation. Prohibit public file access, limit login attempts and verify the origin of modifying requests.
+Encrypt connections, storage and backups. Require a confirmed second factor before access to organisation data. Read each protected session from the authentication store so expiry and revocation take effect on the next request. Prohibit public file access, limit login attempts and verify the origin of modifying requests.
 
 **Acceptance.** Revoked sessions cannot open files. Reject external writes without valid verification. Diagnostics contain no contract text.
 

@@ -37,6 +37,12 @@ The server adapter acquires one pooled client for each organisation lookup and k
 
 Run `bash scripts/test-postgres.sh` to apply the migration concurrently and replay it in a disposable, network-isolated PostgreSQL instance. The pinned image uses the current supported PostgreSQL release on Debian Trixie. The two-company fixture tests positive reads, scoped membership, missing context, transaction reset, revoked membership and role separation. After installing the application dependencies, pass `--with-adapter` to exercise the real Node.js pool against the same fixture. The test uses synthetic accounts and no production volumes.
 
+## Authentication and first owner
+
+Migration 2 creates a separate authentication schema for the pinned Better Auth release. The authentication login `crossclause_auth_app` has CRUD access only to that schema. The application login uses the existing organisation policies and has no access to credentials, second-factor secrets or authentication sessions. The operator runs the first-owner command with the migrator connection, which creates the login credential, linked account, isolated organisation and owner membership in one transaction. A private singleton row prevents repeat provisioning and rolls back if any insert fails.
+
+Authenticated organisation reads require an active session, a confirmed second factor and a business account linked to the session identity. Direct calls never accept the actor identifier from the caller. Cookie-based writes require the configured origin. The first implementation uses a shared, database-backed attempt budget per sign-in or verification endpoint while trusted ingress addresses are unavailable. Session payloads and bearer tokens remain server-side.
+
 ## Physical slice for a revision
 
 The following illustrative SQL shows the required key shape. The project and document parent tables must exist first. Application migrations must also install policies, grants, deferred tree validation and retention handling.

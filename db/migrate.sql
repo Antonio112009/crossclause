@@ -29,4 +29,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (1);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 2
+) AS apply_closed_auth \gset
+
+\if :apply_closed_auth
+  \ir migrations/0002_closed_auth.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (2);
+\endif
+
 COMMIT;

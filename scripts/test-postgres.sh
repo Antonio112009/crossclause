@@ -40,7 +40,7 @@ second_migrator=$!
 wait "$first_migrator"
 wait "$second_migrator"
 run_sql crossclause_migrator -f /crossclause-db/migrate.sql
-test "$(run_sql crossclause_migrator -Atc 'SELECT version FROM crossclause.schema_migration')" = "1"
+test "$(run_sql crossclause_migrator -Atc 'SELECT version FROM crossclause.schema_migration ORDER BY version')" = $'1\n2'
 run_sql postgres -f /crossclause-db/test/seed.sql
 run_sql crossclause_app -f /crossclause-db/test/access.sql
 if [[ "${1:-}" == "--with-adapter" ]]; then
@@ -52,7 +52,7 @@ if [[ "${1:-}" == "--with-adapter" ]]; then
     --mount "type=bind,source=$root/tests/integration,target=/workspace/tests/integration,readonly" \
     --env PGHOST=127.0.0.1 --env PGDATABASE=crossclause --env PGUSER=crossclause_app \
     --env PGPASSWORD=crossclause-adapter-fixture \
-    --workdir /workspace "$node_image" node --test tests/integration/postgres-pool.test.mjs
+    --workdir /workspace "$node_image" node --test tests/integration/*.test.mjs
 fi
 run_sql postgres -c "UPDATE crossclause.membership SET revoked_at = now() WHERE account_id = '10000000-0000-4000-8000-000000000001'"
 run_sql crossclause_app -f /crossclause-db/test/revocation.sql

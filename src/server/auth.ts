@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { betterAuth } from "better-auth"
+import { twoFactor } from "better-auth/plugins"
+import { Pool } from "pg"
+import { authSettings } from "./config.ts"
+
+export function createAuthRuntime(settings: ReturnType<typeof authSettings>) {
+  const authConnection = new URL(settings.authDatabaseUrl)
+  authConnection.searchParams.set("options", "-c search_path=crossclause_auth,pg_catalog")
+  const authPool = new Pool({ connectionString: authConnection.toString(), connectionTimeoutMillis: 5000 })
+  const applicationPool = new Pool({ connectionString: settings.applicationDatabaseUrl, connectionTimeoutMillis: 5000 })
+  // An idle client error must not terminate the HTTP process. Request failures are handled at the route boundary.
+  authPool.on("error", () => { console.error("Authentication database disconnected") })
+  applicationPool.on("error", () => { console.error("Application database disconnected") })
+  const auth = betterAuth({
+    baseURL: settings.origin,
+    trustedOrigins: [settings.origin],
+    secret: settings.secret,
+    database: authPool,
+    logger: { disabled: true },
+    emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 12, maxPasswordLength: 128 },
+    session: { expiresIn: 8 * 60 * 60, cookieCache: { enabled: false } },
+    plugins: [twoFactor({ issuer: "Crossclause", trustDeviceMaxAge: 0 })],
+    advanced: {
+      database: { generateId: "uuid" },
+      ipAddress: { ipAddressHeaders: ["x-crossclause-auth-source"] },
+      useSecureCookies: settings.origin.startsWith("https:"),
+    },
+    rateLimit: {
+      enabled: true, storage: "database", window: 60, max: 120,
+      customRules: {
+        "/sign-in/email": { window: 60, max: 12 },
+        "/two-factor/verify-totp": { window: 60, max: 12 },
+        "/two-factor/verify-backup-code": { window: 60, max: 12 },
+      },
+    },
+  })
+  return { auth, authPool, applicationPool, origin: settings.origin }
+}
+
+export type AuthRuntime = ReturnType<typeof createAuthRuntime>
+let sharedRuntime: AuthRuntime | undefined
+
+export function getAuthRuntime() {
+  return sharedRuntime ??= createAuthRuntime(authSettings())
+}
