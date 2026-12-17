@@ -103,6 +103,8 @@ Offer Silent, Essential, Balanced and Thorough settings for local drafting quest
 
 An editor can record an answer, defer a starter or general question, mark it inapplicable with a reason or reopen it for further drafting. Keep these records with the working contract, attributed to the author and the saved revision. Link to the matched clause in that revision when there is one. Show the latest decision beside the original question and preserve earlier decisions when colleagues update it. Keep the saved answers in the internal question pane and leave their use in contract wording to the editor.
 
+In the integrity view for a named snapshot, owners and active project editors can see unresolved, reopened and deferred drafting questions for the selected revision. Use the latest recorded decision at or before that revision. Link questions to a matching clause in the snapshot when one exists. Keep answer and reason text in the internal drafting pane. Leave structural findings and approval decisions independent of this list.
+
 **Acceptance.** After “five business days”, ask about silence after expiry. Avoid repeating answered questions unless relevant inputs change. Explain why a changed trigger requires reconsideration. Declining insertion preserves answer and original. Deferred items stay listed without repeated pop-ups.
 
 <a id="rev-012"></a>

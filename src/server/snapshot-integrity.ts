@@ -4,6 +4,7 @@ import { noteText } from "../lib/clause-notes.ts"
 import { integrityDecisionOutcomes, isIntegrityDecisionOutcome, type IntegrityDecision } from "../lib/integrity-decisions.ts"
 import { contractLink } from "../lib/contract-links.ts"
 import { checkDraftIntegrity, checkStarterSections, integrityCoverageGaps, findingSeverities, integrityReviewFindings, integrityRulesVersion } from "../lib/draft-integrity.ts"
+import { contractDraftingQuestions, draftingQuestions } from "../lib/drafting-questions.ts"
 import { governingLawName } from "../lib/governing-law.ts"
 import { findStarterVersion } from "../lib/starter-templates.ts"
 import { readContractSnapshot } from "./contract-snapshots.ts"
@@ -43,6 +44,8 @@ async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: st
       nextInput,
     },
     starter, coveredClauses, findings: integrityReviewFindings(findings, starter?.missing ?? []),
+    questionPrompts: contract.canEdit ? draftingQuestions(contractDraftingQuestions(contract.starterId, contract.starterVersion),
+      contract.draft, contract.draft.order[0]) : null,
   }
 }
 
