@@ -131,6 +131,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [structure, setStructure] = useState(false)
   const [darkAppearance, setDarkAppearance] = useState(false)
   const appearanceKey = stored?.appearanceKey ?? "crossclause:editor-appearance:sample"
+  const inspectorPreferenceKey = appearanceKey + ":inspector"
   const [showCursors, setShowCursors] = useState(true)
   const live = useDraftEvents(stored && !stored.fixed ? `${stored.contractHref}/events?after=${stored.revision}` : undefined,
     initialCanWrite && (!reading || structure) ? "editing" : "viewing")
@@ -192,10 +193,12 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   useEffect(() => {
     try {
       setDarkAppearance(localStorage.getItem(appearanceKey) === "dark")
+      setInspectorVisible(localStorage.getItem(inspectorPreferenceKey) !== "hidden")
     } catch {
       setDarkAppearance(false)
+      setInspectorVisible(true)
     }
-  }, [appearanceKey])
+  }, [appearanceKey, inspectorPreferenceKey])
 
   function toggleAppearance() {
     const next = !darkAppearance
@@ -772,8 +775,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         <Button variant="outline" size="icon" aria-label="Toggle inspector" title="Toggle inspector"
           onClick={event => {
             if (!reading && window.matchMedia("(min-width: 1050px)").matches) {
-              if (inspectorVisible) { closeInspector(); setInspectorVisible(false) }
-              else setInspectorVisible(true)
+              const next = !inspectorVisible
+              if (!next) closeInspector()
+              setInspectorVisible(next)
+              try {
+                localStorage.setItem(inspectorPreferenceKey, next ? "visible" : "hidden")
+              } catch {
+                // The inspector remains usable without local storage.
+              }
             } else if (mobileInspector) closeInspector()
             else { source.current = event.currentTarget; setMobileInspector(true); setOutlineVisible(false) }
           }}><PanelRight /></Button>
