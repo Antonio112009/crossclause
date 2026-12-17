@@ -80,11 +80,11 @@ The [editor evaluation](docs/editor.md) sets out the candidates, test fixtures a
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**7 of 135 requirements verified.**
+**8 of 135 requirements verified.**
 
 | Milestone | Confirmed | Remaining |
 | --- | ---: | ---: |
-| M0 | 7 / 60 | 53 |
+| M0 | 8 / 60 | 52 |
 | M1 | 0 / 71 | 71 |
 | M2 | 0 / 4 | 4 |
 
@@ -166,14 +166,14 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · F · Local review and search — 1/13</summary>
+<summary>M0 · F · Local review and search — 2/13</summary>
 
 - [ ] [DOC-005](docs/requirements/drafting.md#doc-005) Approve a revision · `draft` · `untested`
 - [x] [DOC-015](docs/requirements/drafting.md#doc-015) Record external signing · `verified` · `passed`
 - [ ] [LNK-001](docs/requirements/connections.md#lnk-001) Trace dependencies · `draft` · `untested`
 - [ ] [LNK-002](docs/requirements/connections.md#lnk-002) Assess the impact of an edit · `draft` · `stale`
 - [ ] [LNK-003](docs/requirements/connections.md#lnk-003) Find comparable clauses · `draft` · `untested`
-- [ ] [LNK-007](docs/requirements/connections.md#lnk-007) Inspect references without losing position · `draft` · `untested`
+- [x] [LNK-007](docs/requirements/connections.md#lnk-007) Inspect references without losing position · `verified` · `passed`
 - [ ] [LNK-009](docs/requirements/connections.md#lnk-009) Search the workspace · `draft` · `stale`
 - [ ] [OPS-007](docs/requirements/operations.md#ops-007) Measure performance · `draft` · `untested`
 - [ ] [REV-001](docs/requirements/review.md#rev-001) Run checks · `draft` · `untested`

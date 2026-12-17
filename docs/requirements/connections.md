@@ -49,13 +49,15 @@ Combine full-text and vector retrieval. Explain matches and display index versio
 **Acceptance.** Compare the first five results with hand-labelled paraphrased queries. Text search remains available without the model.
 
 <a id="lnk-007"></a>
-### LNK-007 · M0 · draft · Inspect references without losing position
+### LNK-007 · M0 · verified · Inspect references without losing position
 
 In editing and reading views, hover or focus for an excerpt or a defined term’s expansion. Click, tap or press Enter for full text on the right, or an overlay on narrow screens. Open nested links in the same panel. Back restores the previous passage and panel scroll position. Keep the initiating reference visually marked while its inspector is open. Keep the excerpt inside the viewport. Closing returns focus to the source and preserves the document selection. Print ordinary references with current numbering.
 
-The inspector keeps the clause’s paragraphs, line breaks and inline formatting. Follow a nested reference directly from the passage. Selecting a different reference in the document starts a new inspection from that location.
+The inspector keeps the clause’s paragraphs, line breaks and inline formatting. Long passages scroll inside the inspector. Follow a nested reference directly from the passage. Selecting a different reference in the document starts a new inspection from that location.
 
 **Acceptance.** From clause 3 open 20, then a definition in 1. Return to 20 and close. Preserve main scroll and cursor. Print no panel controls. Never show cached excerpts for inaccessible targets.
+
+**Evidence.** [Nested inspection, focus, touch and access revocation in Chromium](../../tests/requirements/LNK-007/inspector.test.mjs).
 
 <a id="lnk-008"></a>
 ### LNK-008 · M1 · draft · Search and transfer across organisations
