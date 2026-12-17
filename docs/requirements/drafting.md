@@ -180,6 +180,8 @@ Group consecutive edits by author, clause and session into meaningful changes. R
 
 Show the recorded author's display name and save time beside each revision in the contract's version history. Capture the name when a new revision is committed, including restoration and reversal. For older revisions populate the name from their stored author account during migration. Keep the original account identifier and display name when project access changes. Exclude revision attribution from client copies.
 
+From an attributed revision after the first save, open its changes from the immediately preceding revision. Compare those two fixed saves even when a newer working draft exists. Keep both revisions and their attribution intact.
+
 **Acceptance.** Two people and an agent edit one clause. Show three attributable changes without logging keystrokes. Moving a label cannot replace a previously exported snapshot. Restoration creates a new version.
 
 <a id="doc-015"></a>
