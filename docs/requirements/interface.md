@@ -27,6 +27,8 @@ Open contracts and revisions in internal tabs. Compare two documents side by sid
 
 Opening a saved draft or an exact revision adds a tab for the current organisation and account in this browser. Retain up to 12 tab identifiers between visits. Request tab labels from the server with the current session and project grants before showing them. Remove entries the server confirms are unavailable. Keep each revision distinct from the working draft and warn before switching from or closing a tab with unsaved edits.
 
+When reopening a contract tab, restore the last selected clause in this browser for the signed-in account. Store its stable identifier separately for a working draft and each fixed revision. An explicit clause link opens its own target. If a previously selected clause is absent, open the first available clause. Remembering a position neither writes a revision nor stores document text.
+
 **Acceptance.** Compare an agreement and statement of work on desktop. Rearrange or switch between them on tablet. Recheck permissions before restoring titles or text. Warn before closing unsaved work.
 
 <a id="ux-004"></a>

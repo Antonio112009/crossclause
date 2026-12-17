@@ -37,7 +37,7 @@ import type { StoredDraft } from "@/lib/draft-save"
 import {
   addClauseInEditor, clauseAt, clauseTitleLimit, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
   initialOrder, moveClauseInEditor, readDraft, referenceRelationshipLabels, referenceRelationships, removeClauseInEditor, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
-  type ClauseId, type OrderedDraft, type Target,
+  isClauseId, type ClauseId, type OrderedDraft, type Target,
 } from "@/lib/contract"
 
 type ClauseForm = { kind: "add" } | { kind: "rename"; clause: ClauseId; heading: string }
@@ -130,6 +130,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     : sampleAgreement
   const [saveState, setSaveState] = useState<SaveState>(recovered ? "recover" : "ready")
   const [active, setActive] = useState<ClauseId>(stored?.linkedClause ?? initial.order[0])
+  const [positionReady, setPositionReady] = useState(false)
+  const positionKey = stored?.positionKey
   const [trail, setTrail] = useState<Target[]>([])
   const [documentReference, setDocumentReference] = useState<HTMLButtonElement | null>(null)
   const [footnote, setFootnote] = useState<{ number: number; text: string } | null>(null)
@@ -316,16 +318,36 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   }, [unsaved])
 
   useEffect(() => {
-    const target = stored?.linkedClause
-    if (!editor || !target) return
-    const position = clauseStart(editor.state.doc, target)
-    if (position === undefined) return
+    if (!editor) return
+    let target: ClauseId | undefined = stored?.linkedClause
+    if (!target && positionKey) {
+      try {
+        const previous = localStorage.getItem(positionKey)
+        if (isClauseId(previous)) target = previous
+      } catch {
+        // The editor can open at its default position without browser storage.
+      }
+    }
+    const position = target && clauseStart(editor.state.doc, target)
     const frame = requestAnimationFrame(() => {
-      editor.commands.setTextSelection(position)
-      scrollToClause(editor, canvas.current, target)
+      if (target && typeof position === "number") {
+        editor.commands.setTextSelection(position)
+        setActive(target)
+        scrollToClause(editor, canvas.current, target)
+      }
+      setPositionReady(true)
     })
     return () => cancelAnimationFrame(frame)
-  }, [editor, stored?.linkedClause])
+  }, [editor, positionKey, stored?.linkedClause])
+
+  useEffect(() => {
+    if (!positionKey || !positionReady || live.status === "unavailable" || !remote.confirmed.draft.order.includes(active)) return
+    try {
+      localStorage.setItem(positionKey, active)
+    } catch {
+      // The selected clause still works when browser storage is unavailable.
+    }
+  }, [active, live.status, positionKey, positionReady, remote.confirmed.draft.order])
 
   useEffect(() => {
     if (trail.length || footnote) {
