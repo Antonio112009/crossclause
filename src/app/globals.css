@@ -336,6 +336,7 @@ button:not([disabled]) { cursor: pointer; }
 .invitation-action { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .invitation-result { display: grid; gap: 6px; margin-top: 16px; }
 .project-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.project-heading-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .project-invite-card { margin-top: 24px; }
 .version-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: white; }
 .version-row time { color: var(--soft); font-size: 13px; }

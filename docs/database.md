@@ -37,6 +37,8 @@ The server adapter acquires one pooled client for each organisation lookup and k
 
 Project reads and writes reuse the same transaction scope. Project grants reference both a project and a membership in the same organisation. Row policies keep project reads scoped to owners and active grant holders, and restrict project insertion to owners. A repeated creation with the same project ID, owner and name returns the existing record. Independent projects can share a name.
 
+The project settings version protects a rename from overwriting a newer name. Only an owner can update the name and settings version. Project identity and foreign keys stay fixed.
+
 Project invitations store a digest and their project, recipient and issuer. The proposal and revocation path uses the owner's existing organisation scope. Redemption locks the pending invitation while it creates or checks the recipient's membership and adds the explicit project grant. The signup path creates the authentication identity, credential and application account in the same transaction. The database functions do not update a pre-existing credential.
 
 The owner views project grants through a scoped read function. Revocation locks pending invitations before the matching grant, in the same order used for redemption. It checks the grant's original timestamp at database precision. This lets a repeat request recognise the same revoked grant and protects a grant issued later.

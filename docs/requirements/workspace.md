@@ -31,6 +31,8 @@ Owners create, rename, archive and restore projects. Editors [organise and tag d
 
 Create a named project from the active organisation and show it in that organisation's workspace. The server requires an active owner membership for creation. Owners see their organisation's projects. Other members see only projects for which they hold an explicit active grant. Use a request identifier so retrying the same creation does not create duplicates.
 
+An owner can rename a project in its settings. Keep the existing project ID, grants and contract links. If another save changed the settings since they were opened, ask the owner to refresh before overwriting a different name.
+
 **Acceptance.** Exclude archives from ordinary results. Restore IDs and links unchanged. Reject links to another organisation’s schedules.
 
 <a id="org-004"></a>

@@ -7,12 +7,30 @@ import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
 import { contractTitle, contractTitleLimit, createContract, saveContract } from "@/server/contracts"
 import { validUuid } from "@/server/organisations"
+import { projectName, projectNameLimit, renameProject } from "@/server/projects"
 import type { DraftSave } from "@/lib/draft-save"
 
 async function writeIdentity() {
   const identity = await pageIdentity()
   if (!identity?.session || !hasConfirmedFactor(identity.session) || (await headers()).get("origin") !== identity.runtime.origin) return null
   return { runtime: identity.runtime, actor: identity.session.user }
+}
+
+export async function saveProjectName(organisationId: string, projectId: string, version: number,
+  _previous: string | null, form: FormData) {
+  if (![organisationId, projectId].every(validUuid)) return "This project is unavailable."
+  const identity = await writeIdentity()
+  if (!identity) return "Could not verify this request."
+  const name = projectName(form.get("name"))
+  if (!name) return `Enter a project name of up to ${projectNameLimit} characters.`
+
+  const renamed = await renameProject(identity.runtime.applicationPool, {
+    organisationId, projectId, actorId: identity.actor.id,
+  }, version, name).catch(() => undefined)
+  if (renamed === "conflict") return "The project changed. Reload the page before renaming it."
+  if (renamed === "unavailable") return "This project is unavailable."
+  if (!renamed) return "Could not rename the project. Try again."
+  redirect(`/workspace/${organisationId}/projects/${projectId}`)
 }
 
 export async function addContract(organisationId: string, projectId: string, requestId: string, _previous: string | null, form: FormData) {
