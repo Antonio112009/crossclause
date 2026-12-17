@@ -5,6 +5,7 @@ import { useActionState, useState } from "react"
 import Link from "next/link"
 import { ArrowRight, Search } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { governingLawNameLimit, governingLaws } from "@/lib/governing-law"
 import { contractLink } from "@/lib/contract-links"
 import { projectFoldersHref } from "@/lib/project-folders"
 import { searchKinds, searchQueryLimit, searchResultLimit, type WorkspaceSearchHit, type WorkspaceSearchState } from "@/lib/workspace-search"
@@ -81,6 +82,8 @@ export function WorkspaceSearch({ organisationId, projects, project, action }: {
   const [state, submit, pending] = useActionState(action, { hits: null })
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState(project ?? "")
+  const [law, setLaw] = useState("")
+  const [lawName, setLawName] = useState("")
   const [clauses, setClauses] = useState<SelectedClause[]>([])
 
   function selectClause(clause: SelectedClause) {
@@ -105,6 +108,20 @@ export function WorkspaceSearch({ organisationId, projects, project, action }: {
           {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </div>
+      <div className="identity-input">
+        <label htmlFor="workspace-search-law">Governing law</label>
+        <select id="workspace-search-law" name="law" value={law} onChange={event => setLaw(event.target.value)}>
+          <option value="">All governing laws</option>
+          {Object.entries(governingLaws).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+          <option value="other">Other named law</option>
+          <option value="unset">No law selected</option>
+        </select>
+      </div>
+      {law === "other" && <div className="identity-input">
+        <label htmlFor="workspace-search-law-name">Name of governing law</label>
+        <input id="workspace-search-law-name" name="lawName" value={lawName} onChange={event => setLawName(event.target.value)}
+          maxLength={governingLawNameLimit} required />
+      </div>}
       <Button type="submit" disabled={pending}><Search aria-hidden="true" /> {pending ? "Searching…" : "Search"}</Button>
     </form>
     <div role="status" className="workspace-search-status">

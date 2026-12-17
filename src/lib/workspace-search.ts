@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ClauseId } from "./contract.ts"
+import { parseGoverningLaw, type GoverningLaw } from "./governing-law.ts"
 
 export const searchQueryLimit = 160
 export const searchResultLimit = 20
@@ -11,6 +12,12 @@ export const searchKinds = {
   clause: "Clauses",
   note: "Internal notes",
 } as const
+
+export type WorkspaceSearchLaw = GoverningLaw | "unset"
+
+export function parseWorkspaceSearchLaw(code: unknown, name: unknown): WorkspaceSearchLaw | null | undefined {
+  return code === "unset" ? "unset" : parseGoverningLaw(code, name)
+}
 
 export type WorkspaceSearchQuery = { text: string; phrase: boolean }
 
