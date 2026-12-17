@@ -28,7 +28,7 @@ Show autosave state and last confirmed save time. Check the base revision on wri
 <a id="doc-004"></a>
 ### DOC-004 · M0 · draft · Compare and restore snapshots
 
-Editors name immutable snapshots. Capture a revision before review, submission for approval and export. Distinguish additions, deletions, moves, text changes and parameter changes. Restoration creates a revision.
+Editors name immutable snapshots. A named snapshot keeps the captured content even if the working draft changes, and editors can choose it for comparison and export. Capture a revision before review, submission for approval and export. Distinguish additions, deletions, moves, text changes and parameter changes. Restoration creates a revision.
 
 **Acceptance.** Identify moves without edits separately. Restoring the first of three versions preserves the others and their attribution.
 

@@ -204,3 +204,46 @@ button:not([disabled]) { cursor: pointer; }
 }
 
 .export-status[data-error="true"] { color: #a22637; }
+
+.snapshot-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(660px, calc(100vw - 24px));
+  max-height: min(720px, calc(100dvh - 32px));
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 24px 80px #17243a2e;
+}
+.snapshot-dialog::backdrop { background: #17243a66; }
+.snapshot-header, .snapshot-selected { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.snapshot-header { padding: 15px 20px; border-bottom: 1px solid var(--border); }
+.snapshot-header h2 { font-size: 17px; font-weight: 720; }
+.snapshot-body { padding: 16px 20px 20px; }
+.snapshot-form { display: flex; gap: 9px; align-items: end; }
+.snapshot-form div { flex: 1; min-width: 0; }
+.snapshot-form label { display: block; font-size: 12px; font-weight: 650; margin-bottom: 5px; }
+.snapshot-form input { width: 100%; height: 32px; border: 1px solid #8192aa; border-radius: 6px; padding: 4px 8px; }
+.snapshot-message { margin-top: 6px; font-size: 12px; color: var(--soft); }
+.snapshot-message:empty { display: none; }
+.snapshot-layout { display: grid; grid-template-columns: minmax(0, 155px) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+.snapshot-list { display: flex; flex-direction: column; gap: 5px; }
+.snapshot-list button { display: flex; flex-direction: column; text-align: left; gap: 4px; padding: 7px 8px; border-radius: 6px; overflow-wrap: anywhere; }
+.snapshot-list button:hover, .snapshot-list button[aria-pressed="true"] { background: var(--muted); }
+.snapshot-list time, .snapshot-muted { color: var(--soft); font-size: 12px; }
+.snapshot-selected h3 { font-weight: 680; overflow-wrap: anywhere; }
+.snapshot-comparison h4 { margin: 14px 0 8px; color: var(--soft); font-size: 12px; }
+.snapshot-comparison details { padding: 7px 0; border-top: 1px solid var(--border); }
+.snapshot-comparison summary { cursor: pointer; font-size: 13px; overflow-wrap: anywhere; }
+.snapshot-comparison summary span { color: var(--primary); font-size: 11px; }
+.snapshot-text { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; padding: 10px 0 2px; overflow-wrap: anywhere; }
+.snapshot-text h5 { font-size: 11px; color: var(--soft); margin-bottom: 3px; }
+.snapshot-text p { font-size: 12px; }
+
+@media (max-width: 540px) {
+  .snapshot-layout { grid-template-columns: 1fr; }
+  .snapshot-header, .snapshot-body { padding-inline: 14px; }
+}
