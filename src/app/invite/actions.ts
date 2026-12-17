@@ -26,7 +26,8 @@ export async function redeemInvitation(_previous: string | null, form: FormData)
   const email = accountEmail(form.get("email"))
   const name = accountName(form.get("name"))
   const password = form.get("password")
-  if (!email || !name || !accountPassword(password)) return "Enter your invited email, name and a 12–128 character password."
+  if (!email || !name) return "Enter your invited email and name."
+  if (!accountPassword(password)) return "Use 10–128 characters with an uppercase letter, a lowercase letter, a digit and a symbol."
   const project = await registerProjectInvitee(applicationPool, token, { email, name, password }).catch(() => null)
   if (!project) return unavailable
   redirect("/sign-in")

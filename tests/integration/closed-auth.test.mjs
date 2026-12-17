@@ -93,7 +93,7 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
   assert.equal((await post("sign-up/email", { email, password, name: "Synthetic Owner" })).status, 404)
   assert.equal((await post("sign-in/email", { email, password }, "https://unrelated.example")).status, 403)
   const input = { email, password, name: "Synthetic Owner", organisation: "Private Organisation" }
-  await assert.rejects(provisionFirstOwner(migration, { ...input, password: "short" }), /12–128/)
+  await assert.rejects(provisionFirstOwner(migration, { ...input, password: "short" }), /10–128/)
   const attempts = await Promise.allSettled([provisionFirstOwner(migration, input), provisionFirstOwner(migration, input)])
   const successes = attempts.filter(result => result.status === "fulfilled")
   assert.equal(successes.length, 1, attempts.filter(result => result.status === "rejected").map(result => result.reason.message).join(", "))
@@ -196,7 +196,7 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
     assert.equal(await createContract(pool, { ...reader, projectId, contractId: randomUUID() }, "Reader write"), null)
 
     const followUp = await issueProjectInvitation(pool, settings.secret, { ...scope, projectId: secondProjectId }, { ...input, id: randomUUID() })
-    assert.equal(await registerProjectInvitee(pool, followUp.token, { ...invitee, password: "A-different-test-password" }), null)
+    assert.equal(await registerProjectInvitee(pool, followUp.token, { ...invitee, password: "A-different-test-password1" }), null)
     assert.deepEqual(await acceptProjectInvitation(pool, followUp.token, reader.actorId), { organisationId, projectId: secondProjectId })
     assert.equal(await acceptProjectInvitation(pool, followUp.token, reader.actorId), null)
     assert.deepEqual(new Set((await listProjects(pool, reader)).map(project => project.id)), new Set([projectId, secondProjectId]))

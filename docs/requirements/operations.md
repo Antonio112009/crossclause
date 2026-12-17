@@ -22,9 +22,11 @@ The readiness probe checks the organisation members directory, the revision pres
 
 Encrypt connections, storage and backups. Require a confirmed second factor in the current session before access to organisation data. Enrolling a second factor does not authenticate other sessions. Read each protected session from the authentication store so expiry and revocation take effect on the next request. Prohibit public file access, limit login attempts and verify the origin of modifying requests.
 
+Mask password fields by default and let the user show or hide what they just entered using a keyboard-accessible control. Mask the field again when it is submitted. Keep password manager autocomplete working. For a new password show whether it has 10–128 characters, an uppercase letter, a lowercase letter, a digit and a symbol. Apply the same rules during invitation registration and first-owner provisioning. Continue to accept existing credentials at sign-in. Offer a way to return to the sign-in form from a second-factor challenge and to cancel an unfinished enrolment by signing out.
+
 **Acceptance.** Revoked sessions cannot open files. Reject external writes without valid verification. Diagnostics contain no contract text.
 
-**Evidence.** [Current-session checks on a protected Word file](../../tests/requirements/OPS-002/protected-files.test.mjs).
+**Evidence.** [Current-session checks on a protected Word file](../../tests/requirements/OPS-002/protected-files.test.mjs) and [password and enrolment controls](../../tests/requirements/OPS-002/password-controls.test.mjs).
 
 <a id="ops-003"></a>
 ### OPS-003 · M0 · draft · Keep an audit trail
