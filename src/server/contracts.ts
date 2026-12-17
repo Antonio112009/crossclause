@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { randomUUID } from "node:crypto"
-import type { Pool } from "pg"
-import { readDraft, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
+import { createHash, randomUUID } from "node:crypto"
+import type { Pool, PoolClient } from "pg"
+import { readDraft, remapDraftAnchors, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
 import { parseGoverningLaw, type GoverningLaw } from "../lib/governing-law.ts"
-import { findStarterTemplate, type StarterReference } from "../lib/starter-templates.ts"
+import { findStarterTemplate, type StarterReference, type StarterTemplate } from "../lib/starter-templates.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import type { ProjectScope } from "./projects.ts"
 
@@ -113,42 +113,92 @@ export async function createContract(pool: Pool, scope: ContractScope, value: st
   if (starter && (!template || template.version !== starter.version)) return null
   const law = parseGoverningLaw(governingLaw?.code ?? null, governingLaw?.customName)
   if (law === undefined) return null
-  const { organisationId, projectId, contractId, actorId } = scope
-  const keys = [organisationId, projectId, contractId, actorId, title, template?.id ?? null, template?.version ?? null]
-  const lawValues = [law?.code ?? null, law?.customName ?? null]
-  return withOrganisationWrite(pool, scope, async client => {
-    const result = await client.query<ContractSummary>(`
-      INSERT INTO crossclause.contract (organisation_id, project_id, contract_id, created_by, title,
-        starter_template_id, starter_template_version)
-      SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7
-      WHERE crossclause.can_edit_project($1, $2)
-      ON CONFLICT (organisation_id, project_id, contract_id) DO NOTHING
-      RETURNING contract_id AS id, title
-    `, keys)
-    if (result.rows[0]) {
-      await client.query(`
-        INSERT INTO crossclause.contract_revision
-          (organisation_id, project_id, contract_id, revision, request_id, created_by, draft,
-            governing_law_code, governing_law_custom_name)
-        VALUES ($1, $2, $3, 1, $3, $4, $5, $6, $7)
-      `, [organisationId, projectId, contractId, actorId, initialDraft(template?.clauses ?? ["Introduction"]), ...lawValues])
-      return result.rows[0]
-    }
 
-    const previous = await client.query<ContractSummary>(`
-      SELECT contract_id AS id, title FROM crossclause.contract
-      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND created_by = $4 AND title = $5
-        AND crossclause.can_edit_project(organisation_id, project_id)
-        AND starter_template_id IS NOT DISTINCT FROM $6::text AND starter_template_version IS NOT DISTINCT FROM $7::integer
-        AND EXISTS (
-          SELECT FROM crossclause.contract_revision
-          WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = 1
-            AND governing_law_code IS NOT DISTINCT FROM $8::text
-            AND governing_law_custom_name IS NOT DISTINCT FROM $9::text
-        )
-    `, [...keys, ...lawValues])
-    return previous.rows[0] ?? null
+  return withOrganisationWrite(pool, scope, client => persistNewContract(client, scope, title, law, {
+    starter: template,
+  }))
+}
+
+function copyUuid(copyId: string, key: string) {
+  const hash = createHash("sha256").update(`crossclause-snapshot-copy:${copyId.toLowerCase()}:${key}`).digest()
+  // Use RFC 9562 custom UUID version and variant bits for retry-stable anchors.
+  hash[6] = (hash[6] & 0x0f) | 0x80
+  hash[8] = (hash[8] & 0x3f) | 0x80
+  const hex = hash.subarray(0, 16).toString("hex")
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+export async function duplicateContractSnapshot(pool: Pool, scope: ContractScope, input: {
+  snapshotId: string; copyId: string; title: string
+}) {
+  const title = contractTitle(input.title)
+  if (!title || ![scope.projectId, scope.contractId, input.snapshotId, input.copyId].every(validUuid) ||
+    scope.contractId.toLowerCase() === input.copyId.toLowerCase()) return null
+
+  return withOrganisationWrite(pool, scope, async client => {
+    const { rows } = await client.query<Pick<ContractRow, "draft" | "lawCode" | "lawCustomName">>(`
+      SELECT r.draft, r.governing_law_code AS "lawCode", r.governing_law_custom_name AS "lawCustomName"
+      FROM crossclause.contract_snapshot AS s JOIN crossclause.contract_revision AS r
+        USING (organisation_id, project_id, contract_id, revision)
+      WHERE s.organisation_id = $1 AND s.project_id = $2 AND s.contract_id = $3 AND s.snapshot_id = $4
+        AND crossclause.can_edit_project(s.organisation_id, s.project_id)
+    `, [scope.organisationId, scope.projectId, scope.contractId, input.snapshotId])
+    const source = rows[0]
+    if (!source) return null
+
+    const law = parseGoverningLaw(source.lawCode, source.lawCustomName)
+    if (law === undefined) throw Error("Invalid snapshot governing law")
+    const original = readDraft(JSON.stringify(source.draft))
+    const draft = { version: 3, ...remapDraftAnchors(original, id => `clause-${copyUuid(input.copyId, id)}`) }
+    const requestId = copyUuid(input.copyId, `${scope.contractId.toLowerCase()}:${input.snapshotId.toLowerCase()}`)
+    return persistNewContract(client, { ...scope, contractId: input.copyId }, title, law, {
+      copy: { requestId, draft },
+    })
   })
+}
+
+async function persistNewContract(client: PoolClient, scope: ContractScope, title: string, law: GoverningLaw | null, input: {
+  starter?: StarterTemplate
+  copy?: { requestId: string; draft: { version: number } & OrderedDraft }
+}): Promise<ContractSummary | null> {
+  const { starter, copy } = input
+  const { organisationId, projectId, contractId, actorId } = scope
+  const keys = [organisationId, projectId, contractId, actorId, title, starter?.id ?? null, starter?.version ?? null]
+  const lawValues = [law?.code ?? null, law?.customName ?? null]
+  const requestId = copy?.requestId ?? contractId
+  const result = await client.query<ContractSummary>(`
+    INSERT INTO crossclause.contract (organisation_id, project_id, contract_id, created_by, title,
+      starter_template_id, starter_template_version)
+    SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7
+    WHERE crossclause.can_edit_project($1, $2)
+    ON CONFLICT (organisation_id, project_id, contract_id) DO NOTHING
+    RETURNING contract_id AS id, title
+  `, keys)
+  if (result.rows[0]) {
+    const draft = copy?.draft ?? initialDraft(starter?.clauses ?? ["Introduction"])
+    await client.query(`
+      INSERT INTO crossclause.contract_revision
+        (organisation_id, project_id, contract_id, revision, request_id, created_by, draft,
+          governing_law_code, governing_law_custom_name)
+      VALUES ($1, $2, $3, 1, $4, $5, $6, $7, $8)
+    `, [organisationId, projectId, contractId, requestId, actorId, draft, ...lawValues])
+    return result.rows[0]
+  }
+
+  const previous = await client.query<ContractSummary>(`
+    SELECT contract_id AS id, title FROM crossclause.contract
+    WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND created_by = $4 AND title = $5
+      AND crossclause.can_edit_project(organisation_id, project_id)
+      AND starter_template_id IS NOT DISTINCT FROM $6::text AND starter_template_version IS NOT DISTINCT FROM $7::integer
+      AND EXISTS (
+        SELECT FROM crossclause.contract_revision
+        WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = 1 AND request_id = $8
+          AND governing_law_code IS NOT DISTINCT FROM $9::text
+          AND governing_law_custom_name IS NOT DISTINCT FROM $10::text
+          AND ($11::jsonb IS NULL OR draft = $11::jsonb)
+      )
+  `, [...keys, requestId, ...lawValues, copy?.draft ?? null])
+  return previous.rows[0] ?? null
 }
 
 export type SaveResult =

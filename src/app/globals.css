@@ -438,10 +438,10 @@ button:not([disabled]) { cursor: pointer; }
 .version-row time { color: var(--soft); font-size: 13px; }
 .version-row a, .revision-navigation a { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .snapshot-version { flex-wrap: wrap; align-items: flex-start; }
-.snapshot-signing-form { max-width: 420px; }
-.snapshot-signing-form summary { cursor: pointer; color: var(--primary); font-size: 13px; }
+.snapshot-signing-form, .snapshot-copy-form { max-width: 420px; }
+.snapshot-signing-form summary, .snapshot-copy-form summary { cursor: pointer; color: var(--primary); font-size: 13px; }
 .snapshot-signing-form textarea { resize: vertical; font-weight: 400; }
-.snapshot-signing-form .identity-form { margin-top: 8px; }
+.snapshot-signing-form .identity-form, .snapshot-copy-form .identity-form { margin-top: 8px; }
 .access-event { flex-wrap: wrap; align-items: flex-start; }
 .access-event details { min-width: 0; max-width: 100%; }
 .access-event summary { cursor: pointer; color: var(--primary); }
