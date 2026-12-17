@@ -58,6 +58,17 @@ Open Versions to capture the working contract under a name. Save each snapshot i
 
 The first candidate has a documented collaboration path and a pagination option to compare against the independent renderer. Lexical is the fallback if custom nodes, performance or dependency constraints block that path. Server ordering is a separate synchronisation choice if the shared document cannot preserve conflict semantics. Record actual licence, deployment, distribution and version constraints for each dependency before adoption.
 
+## Concurrent replacement trial
+
+On 17 December 2026, two isolated Node.js 26.15.0 trials started with the same synthetic clause, `Pay £30. Notice in ten days.` One pair of editors replaced `30` with `45` and `ten` with `five`. A second pair independently replaced `30` with `45` and `60` against the same starting text. Each trial applied the changes after both editors had made their local edit.
+
+| Candidate | Independent replacements | Competing amounts |
+| --- | --- | --- |
+| Yjs 13.6.33 | Both changes survived and replaying the same update left the result unchanged | Both insertions appeared together as `£4560` in the observed run |
+| ProseMirror collaboration 1.3.1 | Both changes survived rebasing | Applying and acknowledging the first edit before rebasing the second left `£60` |
+
+Both clients converged in each trial. The competing-amount outcome in each trial fails [COL-003](requirements/collaboration.md#col-003). The next trial will capture replacements against their original clause and span so it can present both amounts for resolution before advancing the saved draft. Tiptap remains the editor for that trial. Presence, authorisation, reconnect and persisted history require the integrated fixture.
+
 ## Document boundary
 
 The collaboration layer owns mutable text while a draft is open. The server validates changes and materialises immutable snapshots. A snapshot contains a schema version, stable node IDs, ordered children, typed inline content, explicit references, footnotes, values, schedule versions and a presentation version. Store computed numbering as a projection. Keep review marks, presence, private notes and conversations outside the export tree.
