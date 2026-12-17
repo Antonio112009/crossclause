@@ -21,6 +21,8 @@ Show governing law, region and pack version in editor and report independently o
 
 At draft creation let the author explicitly select England and Wales, Scotland, Northern Ireland or another named legal system. The author can leave the selection open. Preserve the chosen governing law in the saved revision and retain it when reopening or restoring that revision. Show the selected law in the editor separately from its document text.
 
+For the local integrity check, show the snapshot's governing law, the structural review performed and the availability of a legal pack in the workspace and report. Prompt for the intended execution date and assessment date before a legal review. Ask for the governing law when it was left open.
+
 **Acceptance.** Selecting Scotland cannot run EW. Ask for missing dates rather than assuming today.
 
 <a id="law-002"></a>

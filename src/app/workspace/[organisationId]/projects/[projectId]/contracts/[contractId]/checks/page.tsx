@@ -25,7 +25,7 @@ export default async function IntegrityPage({ params, searchParams }: {
   const report = await readSnapshotIntegrity(identity.runtime.applicationPool, scope, snapshotId).catch(() => undefined)
   if (report === undefined) return <IdentityUnavailable />
   if (!report) notFound()
-  const { contractHref, snapshot, title, governingLaw, coveredClauses, findings, starter } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter } = report
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={`${contractHref}/versions#snapshot-${snapshot.id}`} className="workspace-back">
@@ -34,10 +34,15 @@ export default async function IntegrityPage({ params, searchParams }: {
     <header className="workspace-intro">
       <h1>Integrity check</h1>
       <p>{title} · {snapshot.name} · Revision {snapshot.revision} · Rules version {integrityRulesVersion}</p>
-      <p>Governing law · {governingLaw ?? "To be selected"}</p>
       <a href={contractHref + "/checks/report?snapshot=" + snapshot.id} download
         className={buttonVariants({ variant: "outline", className: "mt-3" })}>Download Markdown report</a>
     </header>
+    <section className="workspace-projects" aria-labelledby="integrity-scope-title">
+      <h2 id="integrity-scope-title">Review scope</h2>
+      <p>Governing law · {governingLaw ?? "To be selected"}</p>
+      <p>{reviewScope.checks} · Legal pack {reviewScope.legalPack.toLowerCase()}</p>
+      <p className="projects-empty">{reviewScope.nextInput}</p>
+    </section>
     <section className="workspace-projects" aria-labelledby="integrity-coverage-title">
       <h2 id="integrity-coverage-title">Coverage</h2>
       <p>{coveredClauses} {coveredClauses === 1 ? "clause" : "clauses"} checked for empty bodies and unresolved internal references.</p>

@@ -132,7 +132,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [DOC-012](docs/requirements/drafting.md#doc-012) Switch document views · `draft` · `untested`
 - [ ] [DOC-014](docs/requirements/drafting.md#doc-014) Trace authorship and label versions · `draft` · `partial`
 - [ ] [DOC-017](docs/requirements/drafting.md#doc-017) Undo an individual change safely · `draft` · `partial`
-- [ ] [LAW-001](docs/requirements/evidence.md#law-001) Set the scope of analysis · `draft` · `untested`
+- [ ] [LAW-001](docs/requirements/evidence.md#law-001) Set the scope of analysis · `draft` · `partial`
 - [ ] [UX-006](docs/requirements/interface.md#ux-006) Navigate the editor from the left · `draft` · `partial`
 - [ ] [UX-007](docs/requirements/interface.md#ux-007) Inspect references alongside work in progress · `draft` · `untested`
 - [ ] [UX-008](docs/requirements/interface.md#ux-008) Choose how to start a contract · `draft` · `partial`
