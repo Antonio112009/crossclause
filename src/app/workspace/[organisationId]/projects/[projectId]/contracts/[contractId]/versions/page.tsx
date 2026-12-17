@@ -166,6 +166,14 @@ export default async function VersionsPage({ params, searchParams }: {
                     <time dateTime={review.decidedAt.toISOString()}>{utcDate.format(review.decidedAt)} UTC</time>
                   </span>
                   {approved && <p>Integrity rules version {review.rulesVersion}</p>}
+                  {approved && review.exceptions.length > 0 && <details>
+                    <summary>Accepted risks at approval ({review.exceptions.length})</summary>
+                    <ul>{review.exceptions.map(exception => <li key={exception.finding}>
+                      <Link href={`${contractHref}/checks?snapshot=${snapshot.id}#${encodeURIComponent("finding-" + exception.finding)}`}>
+                        {exception.label} · {exception.heading}
+                      </Link>
+                    </li>)}</ul>
+                  </details>}
                 </> : review.canDecide && <>
                   <ReviewDecisionForm mode="return" action={returnSnapshotReview.bind(null,
                     organisationId, projectId, contractId, snapshot.id)} />

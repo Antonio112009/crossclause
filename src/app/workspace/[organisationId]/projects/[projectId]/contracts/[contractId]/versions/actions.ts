@@ -126,7 +126,7 @@ async function saveSnapshotDecision(organisationId: string, projectId: string, c
   const decide = mode === "approve" ? approveSnapshot : returnSnapshotForRevision
   const result = await decide(identity.pool, identity.scope, snapshotId, reason).catch(() => undefined)
   if (result === "conflict") return "A review decision has already been saved. Reopen version history before continuing."
-  if (result === "findings") return "Review the structural findings before approving a new snapshot."
+  if (result === "findings") return "Review the structural findings before approving. Action-required findings must be fixed and any review-level risk needs an accepted reason."
   if (result === "unavailable") return "This decision requires review access to an active project."
   if (result !== "saved") return "Could not save this decision. Try again."
   revalidatePath("/workspace")

@@ -90,7 +90,7 @@ export default async function IntegrityPage({ params, searchParams }: {
       {visible.length ? <ul className="organisation-list">
         {visible.map(finding => {
           const [current, ...earlier] = decisions.get(finding.id) ?? []
-          return <li key={finding.id} className="version-row">
+          return <li key={finding.id} id={"finding-" + finding.id} className="version-row">
             <div className="organisation-title">
               <strong>{finding.label}</strong>
               <span>{finding.heading}</span>
