@@ -2,19 +2,18 @@
 import { randomUUID } from "node:crypto"
 import { hashPassword } from "better-auth/crypto"
 import type { Pool } from "pg"
+import { accountEmail, accountName, accountPassword } from "./credentials.ts"
 
 export type FirstOwner = { email: string; name: string; organisation: string; password: string }
 
 export class OwnerAlreadyProvisioned extends Error {}
 
 export async function provisionFirstOwner(pool: Pick<Pool, "connect">, input: FirstOwner) {
-  const email = input.email.trim().toLowerCase()
-  const name = input.name.trim()
+  const email = accountEmail(input.email)
+  const name = accountName(input.name)
   const organisation = input.organisation.trim()
   const { password } = input
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-      !name || name.length > 160 || !organisation || organisation.length > 200 ||
-      password.length < 12 || password.length > 128 || /[\r\n\x00]/.test(password)) {
+  if (!email || !name || !organisation || organisation.length > 200 || !accountPassword(password)) {
     throw Error("Provide an email, owner name, organisation name and a 12–128 character password")
   }
 

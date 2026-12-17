@@ -48,6 +48,8 @@ unset owner_password
 
 Sign in at `/sign-in`, enrol a time-based authenticator on the first visit and save the recovery codes offline. The workspace lists organisations where the account has an active membership. The content-free `/api/ready` endpoint returns HTTP 204 when both database logins can read their required schema objects. Test the HTTPS proxy separately from the local readiness probe.
 
+Open a project as its organisation owner and choose **Invite people**. Copy the invitation link and share it privately with the nominated recipient. The link opens the invitation on the configured Crossclause origin. The recipient can accept while signed in or create an account with the invited address. New accounts enrol a second factor before viewing the project.
+
 ## Run outside Compose
 
 Provision three database logins in a dedicated PostgreSQL database before running `psql -X -f db/migrate.sql` as `crossclause_migrator`. The web process uses `crossclause_auth_app` for authentication and `crossclause_app` for application data. Run operator actions with the migration credential in a separate process.

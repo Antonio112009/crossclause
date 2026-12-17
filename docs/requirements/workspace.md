@@ -18,6 +18,8 @@ An authenticated account can create an additional organisation from the director
 
 Owners manage membership, settings, project grants and ownership transfers. Editors create, edit, run checks and export. Reviewers read, comment and resolve findings. Readers can only view and search. Internal discussions are visible to owners and the project’s editors and reviewers. Non-owners need explicit project grants. Invitations are single-use, time-limited and recipient-specific.
 
+An owner can create, copy and revoke a 24-hour invitation for an email address, one project and an editor, reviewer or reader role. The link carries a secret and is shared by the owner. Its secret is stored as a digest and stays out of request URLs. Existing accounts must accept while signed in with the nominated email and a confirmed second factor. A recipient without an account can set up credentials through the invitation and must enrol a second factor before opening the workspace. Accept the invitation, membership and explicit project grant together. An invitation can add a project to an active membership with the same role. Restoring a revoked membership and changing an existing role require owner action outside the invitation flow.
+
 **Acceptance.** Prevent removal of the last owner. Reject revoked invitations and direct write requests from readers. Membership alone never opens existing projects.
 
 <a id="org-003"></a>

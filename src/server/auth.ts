@@ -51,7 +51,7 @@ export function createAuthRuntime(settings: ReturnType<typeof authSettings>) {
       },
     },
   })
-  return { auth, authPool, applicationPool, origin: settings.origin }
+  return { auth, authPool, applicationPool, origin: settings.origin, secret: settings.secret }
 }
 
 export type AuthRuntime = ReturnType<typeof createAuthRuntime>
