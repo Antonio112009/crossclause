@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
 import { contractLink } from "../lib/contract-links.ts"
-import { checkDraftIntegrity, integrityCoverageGaps, integrityFindingLabel, integrityRulesVersion } from "../lib/draft-integrity.ts"
+import { checkDraftIntegrity, checkStarterSections, integrityCoverageGaps, integrityFindingLabel, integrityRulesVersion } from "../lib/draft-integrity.ts"
 import { governingLawName } from "../lib/governing-law.ts"
+import { findStarterVersion } from "../lib/starter-templates.ts"
 import { readContractSnapshot } from "./contract-snapshots.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
 
@@ -17,6 +18,7 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
     snapshot,
     title: contract.title,
     governingLaw: governingLawName(contract.governingLaw),
+    starter: checkStarterSections(contract.draft, findStarterVersion(contract.starterId, contract.starterVersion)),
     ...checkDraftIntegrity(contract.draft),
   }
 }
@@ -26,7 +28,7 @@ function markdownText(value: string) {
 }
 
 export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof readSnapshotIntegrity>>>, origin: string) {
-  const { contractHref, snapshot, title, governingLaw, coveredClauses, findings } = report
+  const { contractHref, snapshot, title, governingLaw, coveredClauses, findings, starter } = report
   const jurisdiction = governingLaw ? markdownText(governingLaw) : "To be selected"
   const evidenceLink = (clause?: typeof findings[number]["clause"]) =>
     new URL(contractLink(contractHref, { revision: snapshot.revision, clause }), origin).href
@@ -43,12 +45,17 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
     "- Governing law: " + jurisdiction,
     "- Clauses checked: " + coveredClauses,
     "- Checks: Empty clause bodies and unresolved internal references",
+    starter
+      ? "- Starter structure: " + markdownText(starter.title) + " · Version " + starter.version
+      : "- Starter structure: Unavailable for this snapshot",
     "",
     "## Findings and evidence",
     "",
     ...(findings.length ? findings.map(finding =>
       "- " + integrityFindingLabel(finding) + " · [" + markdownText(finding.heading) + "](" + evidenceLink(finding.clause) + ")") :
       ["All checked clauses contain content and all internal references resolve."]),
+    ...(starter?.missing.length ? starter.missing.map(heading =>
+      "- Missing starter section · " + markdownText(heading) + " · [Saved revision](" + evidenceLink() + ")") : []),
     "",
     "## Decisions",
     "",

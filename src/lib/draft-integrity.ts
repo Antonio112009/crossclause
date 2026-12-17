@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { references, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "./contract.ts"
 
-export const integrityRulesVersion = 1
+import type { StarterTemplate } from "./starter-templates.ts"
+
+export const integrityRulesVersion = 2
 
 type IntegrityFinding = {
   clause: ClauseId
   heading: string
 } & ({ kind: "empty-clause" } | { kind: "broken-reference"; count: number })
 
-export const integrityCoverageGaps = "Coverage gaps include schedule contents, structured fields and required template sections."
+export const integrityCoverageGaps = "Coverage gaps include schedule contents and structured fields."
 
 export function integrityFindingLabel(finding: IntegrityFinding) {
   if (finding.kind === "empty-clause") return "Empty clause"
@@ -31,4 +33,16 @@ export function checkDraftIntegrity(draft: OrderedDraft) {
     if (count) findings.push({ kind: "broken-reference", clause, heading, count })
   }
   return { coveredClauses: draft.order.length, findings }
+}
+
+export function checkStarterSections(draft: OrderedDraft, starter: StarterTemplate | null | undefined) {
+  if (!starter) return null
+  const headings = new Set(draft.order.map(clause =>
+    draft.clauses[clause].attrs?.originalTitle ?? targetTitle(clause, draft.clauses),
+  ))
+  return {
+    title: starter.title,
+    version: starter.version,
+    missing: starter.clauses.filter(heading => !headings.has(heading)),
+  }
 }

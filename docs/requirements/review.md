@@ -22,6 +22,8 @@ Without a model detect broken references, blank fields, repeated numbers and mis
 
 An editor can open an integrity report for a named snapshot. Show its saved revision, the rule version and the number of clauses covered. List empty bodies separately from unresolved internal references. Count repeated references to the same absent target once per clause. Link each finding to the affected clause in the saved revision. Identify the coverage of the available rules in the report.
 
+When a snapshot records a bundled starter version, compare its sections with the headings provided by that version. A renamed section retains its original starter heading and still counts as present. List omitted starter sections separately, with the starter and its version as the basis. Mark this coverage unavailable for standalone drafts or unavailable starter versions. Keep the same findings and coverage in the report and Markdown export.
+
 **Acceptance.** Show a missing price and reference to absent clause 9 separately. Flag an omitted schedule as a coverage gap.
 
 <a id="rev-003"></a>

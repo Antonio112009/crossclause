@@ -21,7 +21,7 @@ async function openReport(page, contract, revision, name) {
   await button(page, "Save snapshot").click()
   await check(page, name).click()
   await page.getByRole("heading", { name: "Integrity check", exact: true }).waitFor()
-  await page.getByText(`Synthetic integrity agreement · ${name} · Revision ${revision} · Rules version 1`, { exact: true }).waitFor()
+  await page.getByText(`Synthetic integrity agreement · ${name} · Revision ${revision} · Rules version 2`, { exact: true }).waitFor()
   return page.url()
 }
 
@@ -56,6 +56,7 @@ try {
   const report = await openReport(owner, contract, 2, "Needs clarification")
   await coverage(owner).getByText("5 clauses checked for empty bodies and unresolved internal references.", { exact: true }).waitFor()
   await coverage(owner).getByText(/Coverage gaps include schedule contents/).waitFor()
+  await coverage(owner).getByText("Starter structure is unavailable for this snapshot.", { exact: true }).waitFor()
   const broken = findings(owner).getByRole("listitem").filter({ hasText: "1 unresolved internal reference" })
   const empty = findings(owner).getByRole("listitem").filter({ hasText: "Empty clause" })
   await broken.getByText("2. Delivery and acceptance", { exact: true }).waitFor()
