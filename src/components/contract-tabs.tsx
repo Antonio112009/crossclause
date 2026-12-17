@@ -2,9 +2,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { X } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { contractTabLimit, readContractTab, type ContractTab, type ContractTabScope } from "@/lib/contract-tabs"
+import { Columns2, X } from "lucide-react"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { contractComparisonHref, contractTabLimit, readContractTab, type ContractTab, type ContractTabScope } from "@/lib/contract-tabs"
 
 function storedPaths(key: string, organisationId: string) {
   try {
@@ -102,6 +102,12 @@ export function ContractTabs({ scope, projectHref, unsaved }: {
             <span>{tab.title}</span>
             {tab.revision && <small>Revision {tab.revision}</small>}
           </a>
+          {tab.href.split("?", 1)[0] !== current.href.split("?", 1)[0] &&
+            <a className={buttonVariants({ size: "icon-xs", variant: "ghost" })}
+              href={contractComparisonHref(organisationId, current.href, tab.href)} target="_blank" rel="noopener"
+              aria-label={`Compare with ${label} in a new tab`} title={`Compare with ${label}`}>
+              <Columns2 aria-hidden="true" />
+            </a>}
           <Button size="icon-xs" type="button" variant="ghost" aria-label={`Close ${label}`} onClick={event => close(tab.href, event.currentTarget)}>
             <X aria-hidden="true" />
           </Button>
