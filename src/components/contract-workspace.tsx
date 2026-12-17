@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
 import { ContractShare } from "@/components/contract-share"
+import { ContractCommands } from "@/components/contract-commands"
 import { useDraftSave } from "@/components/use-draft-save"
 import type { StoredDraft } from "@/lib/draft-save"
 import {
@@ -361,7 +362,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           <ContractShare origin={stored.origin} href={stored.contractHref} revision={remote.confirmed.revision} fixed={stored.fixed}
             clause={remote.confirmed.draft.order.includes(active) ? active : undefined} />
         </>
-        : <><span className="sample-label">Sample workspace</span><span className="avatar" aria-label="Local workspace">CC</span></>}</div>
+        : <><span className="sample-label">Sample workspace</span><span className="avatar" aria-label="Local workspace">CC</span></>}
+        <ContractCommands draft={draft} editor={editor} editable={editable} selectClause={selectClause}
+          versionsHref={stored?.versionsHref} canPrint={exportable} />
+      </div>
     </header>
 
     <header className="document-bar">

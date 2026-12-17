@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { useEditorState, type Editor } from "@tiptap/react"
+import { Command, Search, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
+
+export function ContractCommands({ draft, editor, editable, selectClause, versionsHref, canPrint }: {
+  draft: OrderedDraft
+  editor: Editor | null
+  editable: boolean
+  selectClause: (id: ClauseId) => void
+  versionsHref?: string
+  canPrint: boolean
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const search = useRef<HTMLInputElement>(null)
+  const [query, setQuery] = useState("")
+  const history = useEditorState({ editor, selector: ({ editor }) => ({
+    undo: editor?.can().undo() ?? false, redo: editor?.can().redo() ?? false,
+  }) })
+
+  function show() {
+    setQuery("")
+    dialog.current?.showModal()
+    search.current?.focus()
+  }
+
+  useEffect(() => {
+    function shortcut(event: globalThis.KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.repeat || event.shiftKey || event.altKey ||
+        (!event.metaKey && !event.ctrlKey) || event.key.toLowerCase() !== "k" ||
+        document.querySelector("dialog:modal")) return
+      event.preventDefault()
+      show()
+    }
+
+    window.addEventListener("keydown", shortcut)
+    return () => window.removeEventListener("keydown", shortcut)
+  }, [])
+
+  const actions: { id: string; label: string; run: () => void }[] = []
+  if (editor && editable) {
+    if (history?.undo) actions.push({ id: "undo", label: "Undo edit", run: () => editor.chain().focus().undo().run() })
+    if (history?.redo) actions.push({ id: "redo", label: "Redo edit", run: () => editor.chain().focus().redo().run() })
+  }
+  if (versionsHref) actions.push({ id: "versions", label: "Open version history", run: () => window.location.assign(versionsHref) })
+  if (versionsHref && editable) actions.push({
+    id: "snapshot", label: "Name a snapshot", run: () => window.location.assign(versionsHref + "#item-name"),
+  })
+  if (canPrint && editor) actions.push({ id: "print", label: "Print preview", run: () => window.print() })
+
+  const terms = query.toLowerCase().trim().split(/\s+/)
+  const matches = (label: string) => terms.every(term => label.toLowerCase().includes(term))
+  const matchingActions = actions.filter(action => matches(action.label))
+  const matchingClauses = draft.order.map((id, index) => ({
+    id, number: index + 1, title: targetTitle(id, draft.clauses),
+  })).filter(clause => matches(`Clause ${clause.number} ${clause.title}`))
+
+  function run(action: () => void) {
+    dialog.current?.close()
+    action()
+  }
+
+  function navigate(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.key === "Escape") {
+      event.stopPropagation()
+      if (!event.nativeEvent.isComposing) {
+        event.preventDefault()
+        dialog.current?.close()
+      }
+      return
+    }
+    if (event.nativeEvent.isComposing || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-command-result]:enabled"))
+    const focused = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    if (event.target === search.current && event.key === "Enter" && buttons[0]) {
+      event.preventDefault()
+      buttons[0].click()
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      if (event.target !== search.current && focused < 0) return
+      const step = event.key === "ArrowDown" ? 1 : -1
+      const next = focused === -1 && step === -1 ? buttons.at(-1) : buttons[focused + step]
+      if (!next && focused === -1) return
+      event.preventDefault()
+      const destination = next ?? search.current
+      destination?.focus()
+    }
+  }
+
+  return <>
+    <Button size="sm" variant="outline" className="contract-commands-trigger" aria-label="Open commands"
+      aria-keyshortcuts="Meta+K Control+K" aria-haspopup="dialog" title="Commands (⌘K / Ctrl+K)" onClick={show}>
+      <Command /><span>Commands</span>
+    </Button>
+    <dialog aria-labelledby="contract-commands-title" className="snapshot-dialog contract-commands" ref={dialog} onKeyDown={navigate}>
+      <header className="snapshot-header">
+        <h2 id="contract-commands-title">Commands</h2>
+        <Button size="icon-sm" variant="ghost" aria-label="Close commands" onClick={() => dialog.current?.close()}><X /></Button>
+      </header>
+      <label className="contract-command-search">
+        <Search size={16} aria-hidden="true" />
+        <input ref={search} type="search" aria-label="Search commands and clauses" placeholder="Search commands and clauses"
+          value={query} onChange={event => setQuery(event.target.value)} />
+      </label>
+      <div className="contract-command-results">
+        {matchingActions.length > 0 && <section aria-labelledby="contract-command-actions">
+          <h3 id="contract-command-actions">Actions</h3>
+          {matchingActions.map(action => <button key={action.id} type="button" data-command-result onClick={() => run(action.run)}>
+            {action.label}
+          </button>)}
+        </section>}
+        {matchingClauses.length > 0 && <section aria-labelledby="contract-command-clauses">
+          <h3 id="contract-command-clauses">Clauses</h3>
+          {matchingClauses.map(clause => <button key={clause.id} type="button" data-command-result
+            disabled={!editor} onClick={() => run(() => selectClause(clause.id))}>
+            <span>Clause {clause.number}</span>{clause.title}
+          </button>)}
+        </section>}
+        {!matchingActions.length && !matchingClauses.length && <p role="status">No matching commands or clauses.</p>}
+      </div>
+    </dialog>
+  </>
+}
