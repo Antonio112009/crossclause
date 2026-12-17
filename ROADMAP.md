@@ -175,7 +175,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [LNK-003](docs/requirements/connections.md#lnk-003) Find comparable clauses · `draft` · `partial`
 - [x] [LNK-007](docs/requirements/connections.md#lnk-007) Inspect references without losing position · `verified` · `passed`
 - [ ] [LNK-009](docs/requirements/connections.md#lnk-009) Search the workspace · `draft` · `partial`
-- [ ] [OPS-007](docs/requirements/operations.md#ops-007) Measure performance · `draft` · `untested`
+- [ ] [OPS-007](docs/requirements/operations.md#ops-007) Measure performance · `draft` · `partial`
 - [ ] [REV-001](docs/requirements/review.md#rev-001) Run checks · `draft` · `partial`
 - [ ] [REV-002](docs/requirements/review.md#rev-002) Check integrity · `draft` · `partial`
 - [ ] [REV-003](docs/requirements/review.md#rev-003) Triage findings · `draft` · `partial`

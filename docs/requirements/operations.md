@@ -71,6 +71,8 @@ Provide an opt-in benchmark using a disposable database seeded with 100,000 fict
 
 **Acceptance.** Publish workload and 15-minute results. Check latency, errors and lost writes during background review.
 
+**Evidence.** The [concurrent workload smoke test](../../tests/requirements/OPS-007/concurrent-workspace.test.mjs) checks the workload report, preserved drafts and drained review jobs on a smaller fixture. The [15-minute adapter report](../performance/2026-12-17-workspace.md) records the larger workload and its measurement scope.
+
 <a id="ops-008"></a>
 ### OPS-008 · M1 · draft · Control external processing
 
