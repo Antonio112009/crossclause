@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { Pool } from "pg"
+import { contractLink } from "../lib/contract-links.ts"
+import { checkDraftIntegrity, integrityCoverageGaps, integrityFindingLabel, integrityRulesVersion } from "../lib/draft-integrity.ts"
+import { governingLawName } from "../lib/governing-law.ts"
+import { readContractSnapshot } from "./contract-snapshots.ts"
+import { readContract, type ContractScope } from "./contracts.ts"
+
+export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, snapshotId: string) {
+  const snapshot = await readContractSnapshot(pool, scope, snapshotId)
+  if (!snapshot) return null
+  const contract = await readContract(pool, scope, snapshot.revision)
+  if (!contract?.canEdit) return null
+
+  return {
+    contractHref: "/workspace/" + scope.organisationId + "/projects/" + scope.projectId + "/contracts/" + scope.contractId,
+    snapshot,
+    title: contract.title,
+    governingLaw: governingLawName(contract.governingLaw),
+    ...checkDraftIntegrity(contract.draft),
+  }
+}
+
+function markdownText(value: string) {
+  return value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/[\\<>\[\]()*_~|&:`]/g, "\\$&")
+}
+
+export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof readSnapshotIntegrity>>>, origin: string) {
+  const { contractHref, snapshot, title, governingLaw, coveredClauses, findings } = report
+  const jurisdiction = governingLaw ? markdownText(governingLaw) : "To be selected"
+  const evidenceLink = (clause?: typeof findings[number]["clause"]) =>
+    new URL(contractLink(contractHref, { revision: snapshot.revision, clause }), origin).href
+  return [
+    "# Contract integrity report",
+    "",
+    "Internal review · Draft snapshot",
+    "",
+    "- Contract: " + markdownText(title),
+    "- Snapshot: " + markdownText(snapshot.name),
+    "- Snapshot ID: " + snapshot.id,
+    "- Revision: [" + snapshot.revision + "](" + evidenceLink() + ")",
+    "- Integrity rules version: " + integrityRulesVersion,
+    "- Governing law: " + jurisdiction,
+    "- Clauses checked: " + coveredClauses,
+    "- Checks: Empty clause bodies and unresolved internal references",
+    "",
+    "## Findings and evidence",
+    "",
+    ...(findings.length ? findings.map(finding =>
+      "- " + integrityFindingLabel(finding) + " · [" + markdownText(finding.heading) + "](" + evidenceLink(finding.clause) + ")") :
+      ["All checked clauses contain content and all internal references resolve."]),
+    "",
+    "## Decisions",
+    "",
+    "Decision tracking is unavailable for these checks.",
+    "",
+    "## Coverage gaps",
+    "",
+    integrityCoverageGaps,
+    "The checks are textual. Legal analysis is unavailable.",
+    "",
+  ].join("\n")
+}
