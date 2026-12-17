@@ -53,6 +53,25 @@ export function readContract(pool: Pool, scope: ContractScope, revision?: number
   })
 }
 
+export function readContractUpdate(pool: Pool, scope: ContractScope, after: number) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<{ revision: number; savedAt: Date | null; draft: unknown }>(`
+      SELECT c.head_revision AS revision, r.created_at AS "savedAt", r.draft
+      FROM crossclause.contract AS c LEFT JOIN crossclause.contract_revision AS r
+        ON (c.organisation_id, c.project_id, c.contract_id) = (r.organisation_id, r.project_id, r.contract_id)
+        AND r.revision = c.head_revision AND r.revision > $4
+      WHERE c.organisation_id = $1 AND c.project_id = $2 AND c.contract_id = $3
+    `, [scope.organisationId, scope.projectId, scope.contractId, after])
+    const current = rows[0]
+    if (!current) return null
+    const { revision, savedAt, draft } = current
+    return {
+      revision,
+      update: savedAt ? { revision, savedAt: savedAt.toISOString(), draft: readDraft(JSON.stringify(draft)) } : undefined,
+    }
+  })
+}
+
 export function listContractRevisions(pool: Pool, scope: ContractScope, before?: number) {
   const pageSize = 30
   return withOrganisationRead(pool, scope, async client => {

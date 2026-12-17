@@ -12,8 +12,10 @@ import { SnapshotDialog } from "@/components/snapshot-dialog"
 import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
 import { DraftConflict } from "@/components/draft-conflict"
+import { IdentityShell } from "@/components/identity-shell"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { useDraftSave } from "@/components/use-draft-save"
+import { useDraftEvents } from "@/components/use-draft-events"
 import { reconcileDraft } from "@/lib/draft-merge"
 import type { StoredDraft } from "@/lib/draft-save"
 import {
@@ -82,6 +84,7 @@ export function ContractWorkspace(props: { initial?: OrderedDraft; stored?: Stor
 function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; recovered: boolean; stored?: StoredDraft }) {
   const [draft, setDraft] = useState(initial)
   const remote = useDraftSave(initial, draft, stored)
+  const live = useDraftEvents(stored && !stored.fixed ? `${stored.contractHref}/events?after=${stored.revision}` : undefined)
   const canWrite = stored?.canEdit ?? true
   const [reading, setReading] = useState(false)
   const editable = canWrite && !reading
@@ -151,7 +154,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     if (plan.draft) applyConflictResolution(plan.draft, false)
   }, [editor, draft, remote.conflict, remote.confirmed.draft])
 
-  const unsaved = stored ? remote.status !== "saved" : saveState === "failed"
+  useEffect(() => {
+    if (!editor || !live.incoming || live.status === "unavailable" || !remote.follow(live.incoming)) return
+    replaceDraftInEditor(editor, live.incoming.draft)
+    latest.current = live.incoming.draft
+    setDraft(live.incoming.draft)
+  }, [editor, live.incoming, live.status, remote.confirmed.revision, remote.status])
+
+  const unsaved = stored ? remote.status !== "saved" && live.status !== "unavailable" : saveState === "failed"
   useEffect(() => {
     if (!unsaved) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
@@ -371,6 +381,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     ? remote.status === "retry" || remote.status === "conflict" || remote.status === "unavailable"
     : saveState === "failed" || saveState === "recover"
 
+  if (live.status === "unavailable") return <IdentityShell>
+    <section className="identity-card">
+      <h1>Draft unavailable</h1>
+      <p>Access to this working draft has ended.</p>
+      <a className="workspace-back" href="/workspace">Return to workspace</a>
+    </section>
+  </IdentityShell>
+
   return <div className="workspace"
     onKeyDown={event => {
       if (event.key !== "Escape") return
@@ -478,7 +496,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             {editable && <Toolbar editor={editor} />}
           </div>
           <span role="status" className="export-status" data-error={exportState === "failed"}>
-            {exportState === "idle" ? editable ? "Editing" : "Reading" : exportState === "preparing" ? "Preparing DOCX…"
+            {exportState === "idle" ? live.status === "reconnecting" ? "Reconnecting live updates…" : editable ? "Editing" : "Reading"
+              : exportState === "preparing" ? "Preparing DOCX…"
               : exportState === "started" ? "DOCX download started" : "Could not export DOCX. Try again."}
           </span>
         </div>

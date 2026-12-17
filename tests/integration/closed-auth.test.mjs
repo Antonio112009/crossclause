@@ -9,7 +9,7 @@ import { Pool } from "pg"
 import { getMigrations } from "better-auth/db/migration"
 import { authenticationRequest, organisationRequest } from "../../src/server/access-http.ts"
 import { createAuthRuntime } from "../../src/server/auth.ts"
-import { createContract, readContract } from "../../src/server/contracts.ts"
+import { createContract, readContract, saveContract } from "../../src/server/contracts.ts"
 import { listProjectAccess, revokeProjectAccess } from "../../src/server/project-access.ts"
 import { acceptProjectInvitation, issueProjectInvitation, listProjectInvitations, registerProjectInvitee, revokeProjectInvitation } from "../../src/server/project-invitations.ts"
 import { createProject, listProjects } from "../../src/server/projects.ts"
@@ -134,6 +134,7 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
   assert.equal((await getOrganisation(organisationId, staleCookie)).status, 401)
 
   let projectReaderCookie
+  let projectReaderId
   await t.test("ORG-002 project invitations preserve account identity and grant only the selected project", async invitationTest => {
     const pool = runtime.applicationPool
     const ownerScope = { organisationId, actorId: successes[0].value.actorId }
@@ -189,6 +190,7 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
     projectReaderCookie = readerBrowser.header()
     const { rows } = await runtime.authPool.query('SELECT id FROM "user" WHERE email = $1', [invitee.email])
     const reader = { organisationId, actorId: rows[0].id }
+    projectReaderId = reader.actorId
     assert.deepEqual((await listProjects(pool, reader)).map(project => project.id), [projectId])
     assert.equal(await createContract(pool, { ...reader, projectId, contractId: randomUUID() }, "Reader write"), null)
 
@@ -286,6 +288,65 @@ test("OPS-001 OPS-002 and ORG-004 provision once and deny organisation reads unt
         const html = await ownerRevision.text()
         assert(html.includes(title))
         assert(html.includes("Revision 1 · Read only"))
+      })
+
+      await httpTest.test("COL-003 readers receive saved revisions and an open stream closes on revocation", async () => {
+        const path = origin + shared.split("?")[0] + "/events"
+        const readerHeaders = { cookie: projectReaderCookie }
+        assert.equal((await fetch(path)).status, 401)
+        assert.equal((await fetch(path, { headers: readerHeaders })).status, 404)
+        assert.equal((await fetch(path, { headers: { cookie: browser.header(), origin: "https://other.example.test" } })).status, 404)
+
+        const pool = runtime.applicationPool
+        const projectScope = { ...ownerScope, projectId }
+        const invitation = await issueProjectInvitation(pool, settings.secret, projectScope,
+          { id: randomUUID(), role: "reader", email: "private-reader@example.test" })
+        assert.deepEqual(await acceptProjectInvitation(pool, invitation.token, projectReaderId), { organisationId, projectId })
+        const reader = await fetch(path + "?after=1", { headers: readerHeaders, signal: AbortSignal.timeout(8000) })
+        assert.equal(reader.status, 200)
+        assert.match(reader.headers.get("content-type"), /^text\/event-stream/)
+        assert.equal(reader.headers.get("cache-control"), "private, no-store")
+
+        async function readUntil(stream, phrase) {
+          const decoder = new TextDecoder()
+          let text = ""
+          while (!text.includes(phrase)) {
+            const chunk = await stream.read()
+            if (chunk.done) throw Error("The stream closed before " + phrase)
+            text += decoder.decode(chunk.value, { stream: true })
+          }
+          return text
+        }
+
+        const channel = reader.body.getReader()
+        try {
+          const scope = { ...projectScope, contractId }
+          const { draft } = await readContract(pool, scope)
+          draft.clauses[draft.order[0]].content[0].content = [{ type: "text", text: "Synthetic revision for a reader." }]
+          assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).status, "saved")
+          const text = await readUntil(channel, "Synthetic revision for a reader.")
+          assert.match(text, /id: 2\nevent: revision/)
+        } finally {
+          await channel.cancel().catch(() => undefined)
+        }
+
+        const reconnected = await fetch(path + "?after=1", {
+          headers: { ...readerHeaders, "last-event-id": "2" }, signal: AbortSignal.timeout(8000),
+        })
+        const resumed = reconnected.body.getReader()
+        try {
+          const initial = await readUntil(resumed, ": current")
+          assert(!initial.includes("event: revision"))
+          const [grant] = await listProjectAccess(pool, projectScope)
+          assert(await revokeProjectAccess(pool, projectScope, projectReaderId, grant.grantVersion))
+          const end = await readUntil(resumed, "event: unavailable")
+          assert.match(end, /event: unavailable\ndata: \{\}\n\n/)
+          assert(!end.includes("event: revision"))
+          assert.equal((await resumed.read()).done, true)
+          assert.equal((await fetch(path, { method: "HEAD", headers: readerHeaders })).status, 404)
+        } finally {
+          await resumed.cancel().catch(() => undefined)
+        }
       })
     })
   }
