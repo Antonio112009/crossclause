@@ -84,7 +84,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 
 | Milestone | Confirmed | Partial evidence | Other open |
 | --- | ---: | ---: | ---: |
-| M0 | 8 / 60 | 15 | 37 |
+| M0 | 8 / 60 | 16 | 36 |
 | M1 | 0 / 71 | 0 | 71 |
 | M2 | 0 / 4 | 0 | 4 |
 
@@ -100,7 +100,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [ORG-002](docs/requirements/workspace.md#org-002) Manage membership and permissions · `draft` · `untested`
 - [ ] [ORG-003](docs/requirements/workspace.md#org-003) Organise project material · `draft` · `untested`
 - [ ] [ORG-004](docs/requirements/workspace.md#org-004) Enforce access boundaries · `draft` · `untested`
-- [ ] [ORG-006](docs/requirements/workspace.md#org-006) Control organisation isolation · `draft` · `untested`
+- [ ] [ORG-006](docs/requirements/workspace.md#org-006) Control organisation isolation · `draft` · `partial`
 
 </details>
 

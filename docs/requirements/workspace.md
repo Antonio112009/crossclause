@@ -54,6 +54,8 @@ Editors record legal entities, roles, business facts, goals, constraints and the
 
 Owners toggle isolation. Proposed default is on. Both organisations must permit sharing. Only a user’s own organisations participate by default. Invitees need the owner’s explicit permission per action and direction. Enforce [project permissions](#org-004) separately. Isolation blocks cross-organisation search, copying, shared memory, examples, comparison, personal library access and background exchange in both directions.
 
+An owner can change isolation from the organisation workspace. Start new organisations in isolated mode. Save each change against the displayed settings version and record its author, time and previous and new state. Reject a stale change when another owner saved a different decision. Readers, reviewers and editors cannot change the policy. Local project access is independent of the switch.
+
 **Acceptance.** Recheck permissions before returning results. On isolation, remove shared results and AI context and stop synchronisation. Local work continues. Explain that existing authorised independent copies cannot be recalled and the system clipboard is outside the application’s control.
 
 <a id="org-007"></a>
