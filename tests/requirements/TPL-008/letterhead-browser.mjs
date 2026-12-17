@@ -16,6 +16,7 @@ const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DA
 const browser = await chromium.launch()
 const button = (page, name) => page.getByRole("button", { name, exact: true })
 const heading = page => page.getByLabel("First-page heading line", { exact: true })
+const footer = page => page.getByLabel("Footer line", { exact: true })
 const sample = page => page.frameLocator('iframe[title="Sample contract layout"]')
 const cover = page => page.getByLabel("Add a title page", { exact: true })
 
@@ -37,7 +38,10 @@ try {
   await owner.getByLabel("Typeface", { exact: true }).selectOption("sans")
   await owner.getByLabel("Heading colour", { exact: true }).fill("#1e4f71")
   const originalHeading = "Example Studio & <Partners>"
+  const originalFooter = "Fictitious Studio & Partners"
   await heading(owner).fill(originalHeading)
+  await footer(owner).fill(originalFooter)
+  await sample(owner).getByText(originalFooter, { exact: true }).waitFor()
   await sample(owner).getByText(originalHeading, { exact: true }).waitFor()
   const sampleTitle = sample(owner).getByRole("heading", { name: "Sample services agreement", exact: true })
   assert.equal(await sampleTitle.evaluate(element => getComputedStyle(element).color), "rgb(30, 79, 113)")
@@ -61,14 +65,18 @@ try {
   await heading(stale).fill("An unsaved alternative")
 
   const revised = "Example Studio Ltd"
+  const revisedFooter = "Fictitious Studio Ltd"
   await cover(owner).check()
   await sample(owner).locator(".client-cover").getByRole("heading", { name: "Sample services agreement" }).waitFor()
   await heading(owner).fill(revised)
+  await footer(owner).fill(revisedFooter)
   await button(owner, "Reset").click()
   assert.equal(await heading(owner).inputValue(), originalHeading)
+  assert.equal(await footer(owner).inputValue(), originalFooter)
   assert.equal(await cover(owner).isChecked(), false)
   assert(await button(owner, "Save new version").isDisabled())
   await heading(owner).fill(revised)
+  await footer(owner).fill(revisedFooter)
   await cover(owner).check()
   await button(owner, "Save new version").click()
   await owner.getByText(name + " · Version 2", { exact: true }).waitFor()
@@ -79,16 +87,24 @@ try {
   await stale.getByRole("alert").filter({ hasText: /A newer version may exist/ }).waitFor()
   assert.equal(await heading(stale).inputValue(), "An unsaved alternative")
   const stored = await listLetterheadVersions(pool, scope, id)
-  assert.deepEqual(stored.map(entry => [entry.version, entry.heading, entry.createdBy]), [
-    [2, revised, scope.actorId], [1, originalHeading, scope.actorId],
+  assert.deepEqual(stored.map(entry => [entry.version, entry.heading, entry.footer, entry.createdBy]), [
+    [2, revised, revisedFooter, scope.actorId], [1, originalHeading, originalFooter, scope.actorId],
   ])
   await owner.getByRole("link", { name: "Version 1", exact: true }).click()
   await sample(owner).getByText(originalHeading, { exact: true }).waitFor()
   assert(await heading(owner).isDisabled())
+  assert.equal(await footer(owner).inputValue(), originalFooter)
   assert.equal(await cover(owner).isChecked(), false)
   assert.equal(await button(owner, "Save new version").count(), 0)
   await owner.getByRole("link", { name: "Current version", exact: true }).click()
   await sample(owner).getByText(revised, { exact: true }).waitFor()
+
+  const cleared = { ...stored[0], footer: "" }
+  assert.equal(await saveLetterhead(pool, scope, { id, base: 2, requestId: randomUUID(), details: cleared }), "saved")
+  assert.equal(await saveLetterhead(pool, scope, { id, base: 3, requestId: randomUUID(), details: cleared }), "unchanged")
+  assert.deepEqual((await listLetterheadVersions(pool, scope, id)).map(entry => [entry.version, entry.footer]), [
+    [3, ""], [2, revisedFooter], [1, originalFooter],
+  ])
 
   const other = { ...scope, organisationId: randomUUID() }
   assert(await createOrganisation(pool, other, "Other letterhead organisation"))
@@ -109,7 +125,7 @@ try {
   const editorScope = { ...scope, actorId: access.id }
   assert.deepEqual(await listLetterheadVersions(pool, editorScope, id), [])
   assert.equal(await saveLetterhead(pool, editorScope, {
-    id, base: 2, requestId: randomUUID(), details: stored[0],
+    id, base: 3, requestId: randomUUID(), details: stored[0],
   }), "unavailable")
 } finally {
   await Promise.all([browser.close(), pool.end()])

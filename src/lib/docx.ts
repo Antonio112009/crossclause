@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
-  AlignmentType, Bookmark, Document, Footer, FootnoteReferenceRun, HeadingLevel, InternalHyperlink, LevelFormat, LevelSuffix, PageBreak, PageNumber, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType,
+  AlignmentType, Bookmark, Document, Footer, FootnoteReferenceRun, HeadingLevel, InternalHyperlink, LevelFormat, LevelSuffix, PageBreak, PageNumber, Packer, Paragraph, Tab, Table, TableCell, TableRow, TabStopType, TextRun, WidthType,
   type NumberingDefinition, type ParagraphChild,
 } from "docx"
 import type { ClauseId, ClientBlock, ClientDraft, ClientInline } from "./contract"
@@ -132,8 +132,12 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
       properties: { page: { size: { width: twips(size.width), height: twips(size.height) },
         margin: { top: margin, bottom: margin, left: margin, right: margin } } },
       footers: { default: new Footer({ children: [new Paragraph({
-        alignment: AlignmentType.RIGHT,
-        children: [new TextRun({ size: 18, children: [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES] })],
+        alignment: style.footer ? AlignmentType.LEFT : AlignmentType.RIGHT,
+        tabStops: style.footer ? [{ type: TabStopType.RIGHT, position: twips(size.width) - 2 * margin }] : undefined,
+        children: [new TextRun({ size: 18, children: style.footer
+          ? [style.footer, new Tab(), PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES]
+          : [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES],
+        })],
       })] }) },
       children: [
         ...(style.heading ? [new Paragraph({ keepNext: true, alignment: coverAlignment,

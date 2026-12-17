@@ -52,12 +52,19 @@ function printBlock(block: ClientBlock, footnotes: string[]): string {
   return block.kind === "bulletList" ? `<ul>${items}</ul>` : `<ol start="${block.start}" type="${block.type}">${items}</ol>`
 }
 
+function cssString(value: string) {
+  return '"' + value.replace(/["\\<>&]/g, character => "\\" + character.charCodeAt(0).toString(16) + " ") + '"'
+}
+
 function printStyle(style: LetterheadStyle) {
   const { width, height } = letterheadPaper[style.paper]
   const margin = style.margin + "mm"
   const font = letterheadTypefaces[style.typeface].css
+  const footer = style.footer
+    ? `@bottom-left { content: ${cssString(style.footer)}; width: ${width - style.margin * 2 - 25}mm; overflow-wrap: anywhere; font: 8pt ${font}; }`
+    : ""
   return `
-  @page { size: ${width}mm ${height}mm; margin: ${margin}; @bottom-right { content: counter(page) " / " counter(pages); font: 9pt system-ui; } }
+  @page { size: ${width}mm ${height}mm; margin: ${margin}; @bottom-right { content: counter(page) " / " counter(pages); font: 9pt system-ui; } ${footer} }
   * { box-sizing: border-box; }
   html { background: #e9eef4; color: #141414; }
   body { margin: 0; font: 11.5pt/1.55 ${font}; overflow-wrap: anywhere; }
@@ -84,13 +91,14 @@ function printStyle(style: LetterheadStyle) {
   .footnotes ol { padding-inline-start: 18pt; }
   .client-page-break { border-block-start: 1px dashed #aeb8c5; margin-block: 14pt; color: #52637b; font-size: 9pt; }
   .footnotes li { white-space: pre-wrap; break-inside: avoid; }
+  .client-footer-line { border-block-start: 1px solid #aeb8c5; margin-block-start: 15pt; padding-block-start: 6pt; font-size: 9pt; }
   @media screen and (max-width: 700px) { main { padding: clamp(18px, 5vw, ${margin}); min-block-size: auto; } }
   @media print {
     html { background: white; }
     main { inline-size: auto; min-block-size: auto; margin: 0; padding: 0; }
     .client-cover { break-after: page; border: 0; margin: 0; padding-block-end: 0; }
     .client-page-break { border: 0; margin: 0; break-after: page; }
-    .client-page-break span { display: none; }
+    .client-page-break span, .client-footer-line { display: none; }
   }
 `
 }
@@ -112,5 +120,6 @@ export function renderPrintDocument(draft: ClientDraft, style: Readonly<Letterhe
 <header${style.cover ? ' class="client-cover"' : ""}>${style.heading ? `<p class="letterhead-line">${escapeHtml(style.heading)}</p>` : ""}<p>Draft</p><h1>${title}</h1>${parties ? `<p>${parties}</p>` : ""}</header>
 ${clauses}
 ${notes ? `<section class="footnotes" aria-labelledby="footnotes-title"><h2 id="footnotes-title">Footnotes</h2><ol>${notes}</ol></section>` : ""}
+${style.footer ? `<footer class="client-footer-line">${escapeHtml(style.footer)}</footer>` : ""}
 </main></body></html>`
 }

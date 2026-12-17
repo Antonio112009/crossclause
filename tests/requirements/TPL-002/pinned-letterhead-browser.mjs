@@ -45,7 +45,7 @@ try {
 
   const id = randomUUID()
   const details = { ...plainLetterhead, name: "Synthetic company layout", paper: "letter", margin: 27,
-    typeface: "sans", colour: "#1e4f71", heading: "Example Studio & Partners" }
+    typeface: "sans", colour: "#1e4f71", heading: "Example Studio & Partners", footer: "Fictitious footer & partners" }
   assert.equal(await saveLetterhead(pool, scope, { id, base: 0, requestId: randomUUID(), details }), "saved")
   const foreign = { ...scope, organisationId: randomUUID() }
   const foreignId = randomUUID()
@@ -76,6 +76,7 @@ try {
   await button(editor, "Preview layout").click()
   const preview = editor.frameLocator('iframe[title="Contract layout preview"]')
   await preview.getByText(details.heading, { exact: true }).waitFor()
+  await preview.getByText(details.footer, { exact: true }).waitFor()
   await preview.getByText(body, { exact: true }).waitFor()
   const reference = preview.getByRole("link", { name: /clause 1/i })
   assert.equal(await reference.getAttribute("href"), "#clause-" + first)
@@ -95,9 +96,13 @@ try {
   await button(editor, "Download DOCX draft").click()
   const draftWord = await (await firstWord).path()
   assert.match(word(draftWord, "document"), /Example Studio &amp; Partners/)
+  const draftFooter = word(draftWord, "footer1")
+  assert.match(draftFooter, /Fictitious footer &amp; partners/)
+  assert.match(draftFooter, /w:val="right"/)
+  assert.match(draftFooter, /NUMPAGES/)
   assert.match(word(draftWord, "document"), /w:w="12240" w:h="15840"/)
 
-  const next = { ...details, heading: "Later Studio Letterhead", cover: true }
+  const next = { ...details, heading: "Later Studio Letterhead", footer: "Updated company footer", cover: true }
   assert.equal(await saveLetterhead(pool, scope, { id, base: 1, requestId: randomUUID(), details: next }), "saved")
   assert.deepEqual((await readContract(pool, scope)).letterhead, branded.letterhead)
   const printable = await editor.request.get(printHref + "/content")
@@ -106,6 +111,8 @@ try {
   assert.match(html, /Example Studio &amp; Partners/)
   assert.match(html, /size: 215\.9mm 279\.4mm; margin: 27mm/)
   assert(!html.includes(next.heading))
+  assert.match(html, /Fictitious footer &amp; partners/)
+  assert(!html.includes(next.footer))
   const finalWord = editor.waitForEvent("download")
   await editor.goto(printHref)
   await editor.getByRole("link", { name: "Download Word draft", exact: true }).click()
@@ -115,6 +122,8 @@ try {
   assert.match(xml, /w:w="12240" w:h="15840"/)
   assert.match(xml, /w:color w:val="1E4F71"/)
   assert.match(word(path, "styles"), /w:rFonts [^>]*w:ascii="Arial"/)
+  assert.match(word(path, "footer1"), /Fictitious footer &amp; partners/)
+  assert(!word(path, "footer1").includes(next.footer))
 
   await editor.goto(contract + "/settings")
   await letterhead.selectOption("plain")
@@ -149,7 +158,9 @@ try {
   const coverDownload = editor.waitForEvent("download")
   await editor.goto(withCover)
   await editor.getByRole("link", { name: "Download Word draft", exact: true }).click()
-  const coverXml = word(await (await coverDownload).path(), "document")
+  const coverFile = await (await coverDownload).path()
+  const coverXml = word(coverFile, "document")
+  assert(word(coverFile, "footer1").includes(next.footer))
   const breakAt = coverXml.indexOf('<w:br w:type="page"/>')
   assert(breakAt > 0)
   assert(coverXml.slice(0, breakAt).includes("Synthetic branded agreement"))

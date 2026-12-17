@@ -7,11 +7,11 @@ import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
 test("TPL-008 letterhead values are bounded and enter client markup as literal text", () => {
   const values = { name: " Durable layout ", ...plainLetterhead, paper: "letter", margin: "27",
-    typeface: "sans", colour: "#1E4F71", heading: "Company <Sales> & partners" }
+    typeface: "sans", colour: "#1E4F71", heading: "Company <Sales> & partners", footer: 'Company </style> & "partners"' }
   const parsed = parseLetterhead(values)
   assert.deepEqual(parsed, { ...values, name: "Durable layout", margin: 27, colour: "#1e4f71" })
   for (const change of [{ paper: "custom" }, { margin: "28.1" }, { margin: 8 }, { typeface: "external" },
-    { colour: "#ffffff" }, { colour: "#151515\n" }, { colour: "</style>" }, { heading: "First\nSecond" }, { cover: "yes" }]) {
+    { colour: "#ffffff" }, { colour: "#151515\n" }, { colour: "</style>" }, { heading: "First\nSecond" }, { footer: "a".repeat(65) }, { footer: "First\u2028Second" }, { cover: "yes" }]) {
     assert.equal(parseLetterhead({ ...values, ...change }), null)
   }
   const rendered = renderPrintDocument({ title: "Test", supplier: "", client: "", clauses: [] }, parsed)
@@ -19,6 +19,9 @@ test("TPL-008 letterhead values are bounded and enter client markup as literal t
   assert.match(rendered, /Arial, "Liberation Sans", sans-serif/)
   assert.match(rendered, /h1, h2 \{ color: #1e4f71; \}/)
   assert.match(rendered, /Company &lt;Sales&gt; &amp; partners/)
+  assert.match(rendered, /Company &lt;\/style&gt; &amp; &quot;partners&quot;/)
+  assert.equal((rendered.match(/<\/style>/g) ?? []).length, 1)
+  assert.match(rendered, /@bottom-left \{ content:/)
   assert.match(rendered, /<p>Draft<\/p>/)
   assert(!rendered.includes("Durable layout"))
 })
