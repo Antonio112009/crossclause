@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type SyntheticEvent } from "react"
+import {
+  useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type SyntheticEvent,
+} from "react"
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, Download, FileText,
@@ -123,6 +125,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [inspectorVisible, setInspectorVisible] = useState(true)
   const [mobileInspector, setMobileInspector] = useState(false)
   const [outlineVisible, setOutlineVisible] = useState(false)
+  const [outlineFocus, setOutlineFocus] = useState<ClauseId | null>(null)
   const [addingClause, setAddingClause] = useState(false)
   const [clauseTitleError, setClauseTitleError] = useState(false)
   const addControl = useRef<HTMLButtonElement>(null)
@@ -453,6 +456,23 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     scrollToClause(editor, canvas.current, id)
   }
 
+  function navigateOutline(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(".outline-item"))
+    const selected = event.target instanceof HTMLButtonElement ? buttons.indexOf(event.target) : -1
+    if (selected < 0) return
+    let next = selected
+    switch (event.key) {
+      case "ArrowUp": next--; break
+      case "ArrowDown": next++; break
+      case "Home": next = 0; break
+      case "End": next = buttons.length - 1; break
+      default: return
+    }
+    event.preventDefault()
+    buttons[Math.max(0, Math.min(next, buttons.length - 1))]?.focus()
+  }
+
   function reorder(direction: -1 | 1) {
     if (!editor || !moveClauseInEditor(editor, active, direction)) return
     if (source.current) delete source.current.dataset.inspecting
@@ -502,6 +522,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     clause: remote.confirmed.draft.order.includes(active) ? active : undefined,
   }) : undefined
   const activeIndex = draft.order.indexOf(active)
+  const outlineTabStop = outlineFocus && draft.clauses[outlineFocus] ? outlineFocus : draft.order[Math.max(activeIndex, 0)]
   const hintedBody = hint ? draft.clauses[targetClause(hint.target)] : undefined
   const localLabel = { ready: "Local draft", saved: "Saved locally", failed: "Could not save", recover: "Sample loaded" }[saveState]
   const remoteLabel = {
@@ -608,9 +629,13 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           {editable && <Button ref={addControl} size="icon-sm" variant="ghost" aria-label="Add clause" title="Add clause"
             aria-expanded={addingClause} onClick={() => addingClause ? cancelClause() : setAddingClause(true)}><Plus /></Button>}
         </div>
-        <div className="outline-items">
+        <div className="outline-items" onKeyDown={navigateOutline} onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setOutlineFocus(null)
+        }}>
           {draft.order.map((id, index) => <button key={id} type="button" className="outline-item"
-            aria-current={active === id ? "location" : undefined} onClick={() => selectClause(id)}>
+            tabIndex={outlineTabStop === id ? 0 : -1}
+            aria-current={active === id ? "location" : undefined}
+            onFocus={() => setOutlineFocus(id)} onClick={() => selectClause(id)}>
             <span>{String(index + 1).padStart(2, "0")}</span><span>{targetTitle(id, draft.clauses)}</span>
           </button>)}
         </div>

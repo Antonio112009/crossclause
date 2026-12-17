@@ -46,6 +46,8 @@ After sign-in show a card for each accessible organisation with a direct route t
 
 Keep the document central. Switch the collapsible left panel between page thumbnails and a hierarchical outline. Highlight the current page or clause and support two-way navigation by keyboard, mouse and touch. Selecting an outline row brings the clause into view and places the caret at the start of its text in editing mode. Moving the caret into a different clause updates the selected row. Provide a separate route to projects without losing the document. Use current pagination for thumbnails and flag pending layout updates.
 
+Tab enters the outline at the active clause. Arrow keys move keyboard focus between clauses, and Home and End reach the first and last entries. Activate the focused clause to bring it into view and place the caret in its first paragraph. Moving focus through the outline leaves the document selection in place until activation.
+
 **Acceptance.** Select a page, switch to the outline, move a heading and return to thumbnails. Both views follow the same clause even after repagination. Collapsing the panel preserves selection and reading position. Activate the final outline row by keyboard and type in the selected clause immediately.
 
 <a id="ux-007"></a>
