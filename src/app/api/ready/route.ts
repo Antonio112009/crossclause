@@ -11,10 +11,16 @@ export async function GET() {
       authPool.query('SELECT "factorVerified" FROM crossclause_auth.session LIMIT 0'),
       applicationPool.query("SELECT FROM crossclause.visible_organisations() LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.project LIMIT 0"),
-      applicationPool.query("SELECT starter_template_id, starter_template_version FROM crossclause.contract LIMIT 0"),
+      applicationPool.query(`
+        SELECT starter_template_id, starter_template_version, project_template_id, project_template_version
+        FROM crossclause.contract LIMIT 0
+      `),
       applicationPool.query("SELECT governing_law_code, governing_law_custom_name FROM crossclause.contract_revision LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.drafting_question_decision LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.word_export_event LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.project_template LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.snapshot_review_request LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.snapshot_review_return LIMIT 0"),
     ])
     return new Response(null, { status: 204, headers })
   } catch {
