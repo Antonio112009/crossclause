@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
 import { noteText } from "../lib/clause-notes.ts"
-import { draftingQuestions, isDraftingDecisionState, type DraftingDecision, type DraftingDecisionState } from "../lib/drafting-questions.ts"
-import { findStarterVersion } from "../lib/starter-templates.ts"
+import { contractDraftingQuestions, draftingQuestions, isDraftingDecisionState, type DraftingDecision, type DraftingDecisionState } from "../lib/drafting-questions.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 
@@ -39,8 +38,7 @@ export async function recordDraftingDecision(pool: Pool, scope: ContractScope, i
 
   const contract = await readContract(pool, scope, revision)
   if (!contract?.canEdit) return "unavailable"
-  const starter = findStarterVersion(contract.starterId, contract.starterVersion)
-  const selected = starter?.questions.find(item => item.id === question)
+  const selected = contractDraftingQuestions(contract.starterId, contract.starterVersion).find(item => item.id === question)
   if (!selected) return "unavailable"
   const [{ target }] = draftingQuestions([selected], contract.draft, contract.draft.order[0])
 

@@ -30,7 +30,7 @@ export default async function OrganisationQuestionsPage({ params }: { params: Pr
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to {organisation.name}</Link>
     <header className="workspace-intro"><h1>Open drafting questions</h1><p>{organisation.name}</p></header>
-    {drafts !== null && <section aria-label="Starter questions">
+    {drafts !== null && <section aria-label="Drafting questions">
       {drafts === undefined ? <p role="status">Open drafting questions are unavailable.</p> : drafts.length ?
         <ul className="organisation-list drafting-question-directory">
           {drafts.map(draft => <li key={`${draft.projectId}/${draft.contractId}`} className="version-row">
@@ -42,7 +42,7 @@ export default async function OrganisationQuestionsPage({ params }: { params: Pr
               <ul>{draft.questions.map(question => <li key={question.id}>{question.text}</li>)}</ul>
             </div>
           </li>)}
-        </ul> : <p className="projects-empty">No open starter questions in your editable drafts.</p>}
+        </ul> : <p className="projects-empty">No open drafting questions in your editable drafts.</p>}
     </section>}
     <section className="workspace-projects" aria-labelledby="open-clause-flags">
       <h2 id="open-clause-flags">Open clause flags</h2>

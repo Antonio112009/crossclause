@@ -1,6 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { targetTitle, type ClauseId, type OrderedDraft } from "./contract.ts"
-import type { StarterQuestion } from "./starter-templates.ts"
+import { findStarterVersion, type StarterQuestion } from "./starter-templates.ts"
+
+const generalDraftingQuestions = [
+  { id: "general-agreed-scope", clause: "Scope", material: true,
+    text: "What have the parties agreed to deliver?", reason: "Describe the work and its limits so both parties can identify what is included." },
+  { id: "general-completion-evidence", clause: "Acceptance", material: true,
+    text: "How will the parties show the work is complete?", reason: "Agree the evidence and who checks it so completion can be confirmed." },
+  { id: "general-missed-deadline", clause: "Delays",
+    text: "What should happen if a deadline is missed?", reason: "Agree how each party gives notice and what happens to dependent dates or payments." },
+] as const satisfies readonly StarterQuestion[]
+
+export function contractDraftingQuestions(starterId: string | null, starterVersion: number | null): readonly StarterQuestion[] {
+  if (starterId === null && starterVersion === null) return generalDraftingQuestions
+  return findStarterVersion(starterId, starterVersion)?.questions ?? []
+}
 
 export const draftingDecisionLabels = {
   answered: "Answered",
