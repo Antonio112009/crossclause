@@ -9,11 +9,11 @@ test("DOC-009 client print markup escapes content and preserves a reference and 
     title: "Synthetic <script> & company",
     supplier: "Supplier Ltd",
     client: "Client Ltd",
-    clauses: [{ id: "definitions", heading: "1. Defined terms", paragraphs: [[
+    clauses: [{ id: "definitions", heading: "1. Defined terms", blocks: [{ kind: "paragraph", content: [
       { kind: "text", text: "SLA <conditions>", marks: ["bold"] },
       { kind: "reference", label: "chosen terms", target: "definitions" },
       { kind: "footnote", text: "Formula <input>\nNext explanation." },
-    ]] }],
+    ] }] }],
   })
   assert(print.includes("<title>Synthetic &lt;script&gt; &amp; company</title>"))
   assert(print.includes("<strong>SLA &lt;conditions&gt;</strong>"))

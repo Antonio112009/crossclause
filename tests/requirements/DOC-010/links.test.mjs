@@ -18,7 +18,7 @@ test("DOC-010 a labelled link retains its wording through storage, numbering cha
   assert.equal(excerpt(moved.clauses.services, moved.order), "SLA under Clause 2")
   const ids = new Map(moved.order.map(id => [id, `clause-${randomUUID()}`]))
   const copy = remapDraftAnchors(moved, id => ids.get(id))
-  assert.deepEqual(clientDraftFromEditor(copy, { title: "Synthetic terms", supplier: "", client: "" }).clauses[0].paragraphs[0]
+  assert.deepEqual(clientDraftFromEditor(copy, { title: "Synthetic terms", supplier: "", client: "" }).clauses[0].blocks[0].content
     .filter(run => run.kind === "reference"), [
     { kind: "reference", label: "SLA", target: ids.get("definitions") },
     { kind: "reference", label: "Clause 2", target: ids.get("definitions") },

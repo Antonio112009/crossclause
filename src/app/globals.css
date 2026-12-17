@@ -645,6 +645,8 @@ button:not([disabled]) { cursor: pointer; }
 .workspace-search-results .workspace-projects { margin-top: 18px; }
 .workspace-search-result { grid-template-columns: minmax(0, 1fr) max-content; }
 .workspace-search-snippet { overflow-wrap: anywhere; }
+:is(.clause-body, .passage) :is(ul, ol) { margin-block: 4px 8px; padding-inline-start: 1.5em; list-style: revert; }
+:is(.clause-body, .passage) li > p { margin-block: 2px; }
 .contract-preview { width: min(940px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
 .contract-preview-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-inline: 16px; }
 .contract-preview-status:not(:empty) { padding-block: 8px; }

@@ -15,6 +15,10 @@ function tokensFor(body: JSONContent): Token[] {
   const tokens: Token[] = []
   const emit = (nodes: JSONContent[]) => tokens.push({ nodes, key: JSON.stringify(nodes) })
   for (const paragraph of body.content ?? []) {
+    if (paragraph.type !== "paragraph") {
+      emit([paragraph])
+      continue
+    }
     const { content, ...marker } = paragraph
     emit([marker])
     let runs: TextNode[] = []
@@ -103,6 +107,11 @@ function applyChanges(base: Token[], changes: Change[], attrs: JSONContent["attr
         if (node.type === "paragraph") {
           paragraph = { ...node }
           content.push(paragraph)
+          continue
+        }
+        if (node.type === "orderedList" || node.type === "bulletList") {
+          content.push(node)
+          paragraph = undefined
           continue
         }
         if (!paragraph) return false
