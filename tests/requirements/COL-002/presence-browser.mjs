@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { createHmac } from "node:crypto"
 import { chromium } from "playwright"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
@@ -10,18 +10,6 @@ const ownerName = "Browser Owner"
 const editorName = "Synthetic Co-editor"
 const readerName = "Synthetic Live Reader"
 const contractTitle = "Shared payment agreement"
-
-function currentCode(key) {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
-  const bits = [...key.toUpperCase().replace(/=+$/, "")]
-    .map(char => alphabet.indexOf(char).toString(2).padStart(5, "0")).join("")
-  const secret = Buffer.from((bits.match(/.{8}/g) ?? []).map(byte => Number.parseInt(byte, 2)))
-  const counter = Buffer.alloc(8)
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)))
-  const digest = createHmac("sha1", secret).update(counter).digest()
-  const offset = digest[digest.length - 1] & 15
-  return ((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, "0")
-}
 
 const button = (page, name) => page.getByRole("button", { name, exact: true })
 const label = (page, name) => page.getByLabel(name, { exact: true })
@@ -34,20 +22,6 @@ const caret = (page, name) => text(page.locator(".draft-caret"), name)
 const isStream = response => response.request().method() === "GET" &&
   new URL(response.url()).pathname.endsWith("/events") && response.ok()
 
-async function signIn(page, email) {
-  await page.goto(origin + "/sign-in")
-  await label(page, "Email").fill(email)
-  await label(page, "Password").fill(password)
-  await button(page, "Sign in").click()
-  await page.waitForURL("**/sign-in/second-factor")
-  await label(page, "Password").fill(password)
-  await button(page, "Continue").click()
-  const key = await page.getByTestId("authenticator-key").innerText()
-  await label(page, "Authenticator code").fill(currentCode(key))
-  await button(page, "Confirm and continue").click()
-  await page.waitForURL("**/workspace")
-}
-
 async function invite(access, page, name, email, role) {
   await label(access, "Email address").fill(email)
   await access.getByLabel("Project role").selectOption(role)
@@ -58,7 +32,7 @@ async function invite(access, page, name, email, role) {
   await label(page, "New password").fill(password)
   await button(page, "Create account and accept").click()
   await page.waitForURL("**/sign-in")
-  await signIn(page, email)
+  await enrolFirstSession(page, { origin, email, password })
 }
 
 async function select(page, start, end) {
@@ -103,7 +77,7 @@ async function exercise(browser) {
     page.on("pageerror", error => errors.push(error.message))
   }
 
-  await signIn(owner, "owner@example.test")
+  await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
   await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
   await label(owner, "Project name").fill("Agreement review")
   await button(owner, "Create project").click()

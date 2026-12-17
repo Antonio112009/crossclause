@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { chromium } from "playwright"
+import { enrolFirstSession } from "./first-session.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const [docker, ...compose] = process.argv.slice(2)
+const browser = await chromium.launch()
+
+try {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  page.setDefaultTimeout(10_000)
+  await enrolFirstSession(page, { origin, email: "owner@example.test", password })
+  await page.getByRole("link", { name: /Synthetic Organisation/ }).click()
+  await page.getByLabel("Project name").fill("Restart fixture project")
+  await page.getByRole("button", { name: "Create project", exact: true }).click()
+  await page.getByRole("heading", { name: "Restart fixture project", exact: true }).waitFor()
+  await page.getByLabel("Contract title").fill("Restart fixture contract")
+  await page.getByRole("button", { name: "Create blank draft", exact: true }).click()
+  await page.waitForURL(/\/contracts\/[a-f0-9-]+$/)
+
+  const contract = page.url()
+  const body = "The parties will exchange signed copies within seven days."
+  await page.locator(".clause-body p").first().click()
+  await page.keyboard.insertText(body)
+  await page.getByText(body, { exact: true }).waitFor()
+  await page.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
+  await page.goto(contract + "?revision=2")
+  await page.getByText("Revision 2 · Read only", { exact: true }).waitFor()
+  await page.getByText(body, { exact: true }).waitFor()
+  await page.close()
+
+  execFileSync(docker, [...compose, "down"], { stdio: "inherit", timeout: 60_000 })
+  execFileSync(docker, [...compose, "up", "-d", "--wait", "--wait-timeout", "90"], { stdio: "inherit", timeout: 105_000 })
+
+  const reopened = await context.newPage()
+  reopened.setDefaultTimeout(10_000)
+  await reopened.goto(contract)
+  await reopened.getByRole("heading", { name: "Restart fixture contract", exact: true, level: 1 }).waitFor()
+  await reopened.getByText(body, { exact: true }).waitFor()
+  await reopened.goto(contract + "?revision=2")
+  await reopened.getByText("Revision 2 · Read only", { exact: true }).waitFor()
+  await reopened.getByText(body, { exact: true }).waitFor()
+  const download = reopened.waitForEvent("download")
+  await reopened.getByRole("button", { name: "Download DOCX draft", exact: true }).click()
+  const file = await download
+  assert.match(file.suggestedFilename(), /[.]docx$/)
+  const contents = execFileSync("unzip", ["-p", await file.path(), "word/document.xml"], { encoding: "utf8" })
+  assert(contents.includes(body))
+  console.log("The working draft and its fixed revision reopened after restarting Compose, and the DOCX retained the saved text.")
+} finally {
+  await browser.close()
+}

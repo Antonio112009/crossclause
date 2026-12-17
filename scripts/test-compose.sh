@@ -51,25 +51,25 @@ test -z "$(docker inspect --format '{{range .HostConfig.PortBindings}}{{println 
 '
 
 owner=(run --rm -T --no-deps owner provision-owner owner@example.test "Synthetic Owner" "Synthetic Organisation")
-printf '%s\n' 'Synthetic-owner-53' | "${compose[@]}" "${owner[@]}"
-"${compose[@]}" run --rm -T --no-deps migrate
-"${compose[@]}" down
-"${compose[@]}" up -d --wait --wait-timeout 90
-if printf '%s\n' 'Synthetic-owner-53' | "${compose[@]}" "${owner[@]}"; then
-  echo "Repeated owner provisioning unexpectedly succeeded" >&2
-  exit 1
-fi
-
+export CROSSCLAUSE_FIXTURE_PASSWORD=Synthetic-owner-53
+printf '%s\n' "$CROSSCLAUSE_FIXTURE_PASSWORD" | "${compose[@]}" "${owner[@]}"
 node --input-type=module - "$origin" <<'JS'
 import assert from "node:assert/strict"
 const origin = process.argv[2]
 const response = await fetch(origin + "/api/auth/sign-in/email", {
   method: "POST",
   headers: { origin, "content-type": "application/json" },
-  body: JSON.stringify({ email: "owner@example.test", password: "Synthetic-owner-53" }),
+  body: JSON.stringify({ email: "owner@example.test", password: process.env.CROSSCLAUSE_FIXTURE_PASSWORD }),
 })
 assert.equal(response.status, 200)
 assert.deepEqual(await response.json(), { ok: true })
 assert(response.headers.getSetCookie().some(cookie => /;\s*httponly(?:;|$)/i.test(cookie)))
 JS
-echo "OPS-001 the hosted identity stack survived a restart with its original owner."
+"${compose[@]}" run --rm -T --no-deps migrate
+CROSSCLAUSE_URL="$origin" node tests/browser/compose-restart.mjs "${compose[@]}"
+if printf '%s\n' "$CROSSCLAUSE_FIXTURE_PASSWORD" | "${compose[@]}" "${owner[@]}"; then
+  echo "Repeated owner provisioning unexpectedly succeeded" >&2
+  exit 1
+fi
+
+echo "OPS-001 the hosted stack retained its first owner and the saved contract after a restart."
