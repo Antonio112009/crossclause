@@ -21,6 +21,7 @@ import { List, ListOrdered } from "lucide-react"
 import { ContractPreview } from "@/components/contract-preview"
 import { ContractStructure } from "@/components/contract-structure"
 import { DraftColleagues } from "@/components/draft-colleagues"
+import { SavedDraftCheck } from "@/components/saved-draft-check"
 import { DraftingQuestions } from "@/components/drafting-questions"
 import { InsertCommands } from "@/components/insert-commands"
 import { DraftCursorOverlays, showDraftCursors } from "@/components/draft-cursors"
@@ -862,6 +863,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           <Button size="icon-xs" variant="ghost" aria-label="Close inspector" onClick={closeInspector}><X /></Button>
         </div>
         <div className="inspector-body">
+          {canWrite && stored && <SavedDraftCheck saved={remote.confirmed} starter={stored.integrityStarter}
+            href={stored.contractHref} unsaved={unsaved} hidden={Boolean(viewed || footnote)} />}
           {canWrite && stored?.draftingGuidance && <DraftingQuestions guidance={stored.draftingGuidance} draft={draft}
             active={active} hidden={Boolean(viewed || footnote)} goToClause={selectClause} contractHref={stored.contractHref}
             revision={remote.confirmed.revision} />}

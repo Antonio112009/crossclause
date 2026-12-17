@@ -35,7 +35,9 @@ export function checkDraftIntegrity(draft: OrderedDraft) {
   return { coveredClauses: draft.order.length, findings }
 }
 
-export function checkStarterSections(draft: OrderedDraft, starter: StarterTemplate | null | undefined) {
+export type IntegrityStarter = Pick<StarterTemplate, "title" | "version" | "clauses">
+
+export function checkStarterSections(draft: OrderedDraft, starter: IntegrityStarter | null | undefined) {
   if (!starter) return null
   const headings = new Set(draft.order.map(clause =>
     draft.clauses[clause].attrs?.originalTitle ?? targetTitle(clause, draft.clauses),
