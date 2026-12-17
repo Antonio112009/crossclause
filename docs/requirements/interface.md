@@ -36,6 +36,8 @@ Open the palette with Cmd+K or Ctrl+K. Support search, section and tab navigatio
 
 The contract toolbar opens the same palette as the keyboard shortcut. In a document, filter its clause headings and numbers alongside available actions. Use the arrow keys to reach results and Enter to run a command. Dismissing the palette returns focus to its previous control. Choosing a clause selects it in the outline and brings it into view. Editing commands require an editable draft, and print preview follows the contract's export access.
 
+From a saved contract in an active project, Search this project opens workspace search with that project selected. Readers can use the command. The results retain [workspace search permissions](connections.md#lnk-009), including when a project-specific route is reopened after an archive or access change.
+
 **Acceptance.** In both keyboard layouts, open the palette and reach a clause without a mouse. Restore focus on dismissal. Readers cannot edit. Shortcuts do not interfere with typing.
 
 <a id="ux-005"></a>

@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
+import { chromium } from "playwright"
+import { createContract } from "../../../src/server/contracts.ts"
+import { setProjectArchived } from "../../../src/server/projects.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const browser = await chromium.launch()
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const palette = page => page.getByRole("dialog", { name: "Commands" })
+const search = page => palette(page).getByRole("searchbox", { name: "Search commands and clauses" })
+const trigger = page => page.getByRole("button", { name: "Open commands", exact: true })
+
+try {
+  const owner = await browser.newPage()
+  const reader = await browser.newPage({ viewport: { width: 768, height: 900 }, hasTouch: true })
+  for (const page of [owner, reader]) page.setDefaultTimeout(7500)
+  await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
+  await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await owner.getByLabel("Project name").fill("Command palette fixture")
+  await owner.getByRole("button", { name: "Create project", exact: true }).click()
+  await owner.getByRole("heading", { name: "Command palette fixture", exact: true }).waitFor()
+  const project = owner.url()
+  const [, , organisationId, , projectId] = new URL(project).pathname.split("/")
+  const contractId = randomUUID()
+  const scope = { organisationId, projectId, contractId, actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID }
+  assert(await createContract(pool, scope, "Synthetic palette draft", { id: "sow", version: 1 }))
+  const contract = project + "/contracts/" + contractId
+
+  await owner.goto(project + "/people")
+  const colleague = { email: "reader@example.test", name: "Palette Reader", role: "reader", password }
+  await registerColleague(owner, reader, colleague)
+  await enrolFirstSession(reader, { origin, ...colleague })
+  await owner.goto(contract)
+  const canvas = owner.getByTestId("canvas")
+  const editor = canvas.locator(".tiptap[contenteditable=true]")
+  await editor.waitFor()
+  await editor.locator("[data-clause] p").first().click()
+  await owner.keyboard.press("k")
+  assert.match(await editor.textContent(), /k/)
+  assert.equal(await palette(owner).count(), 0)
+  await owner.keyboard.press("Control+k")
+  await search(owner).fill("6 fees")
+  const fees = palette(owner).getByRole("button", { name: /Fees and payment/ })
+  await fees.waitFor()
+  await owner.keyboard.press("ArrowDown")
+  assert(await fees.evaluate(element => document.activeElement === element))
+  await owner.keyboard.press("Enter")
+  await palette(owner).waitFor({ state: "hidden" })
+  await owner.locator(".outline-item[aria-current=location]").getByText("Fees and payment", { exact: true }).waitFor()
+
+  await trigger(owner).focus()
+  await owner.keyboard.press("Meta+k")
+  await search(owner).fill("search this project")
+  await owner.keyboard.press("Escape")
+  await palette(owner).waitFor({ state: "hidden" })
+  assert(await trigger(owner).evaluate(element => document.activeElement === element))
+
+  await reader.goto(contract)
+  await trigger(reader).tap()
+  await search(reader).waitFor()
+  for (const name of ["Name a snapshot", "Undo edit", "Redo edit", "Print preview", "Open internal notes"]) {
+    assert.equal(await palette(reader).getByRole("button", { name, exact: true }).count(), 0)
+  }
+  await search(reader).fill("search this project")
+  await palette(reader).getByRole("button", { name: "Search this project", exact: true }).tap()
+  await reader.waitForURL(`${origin}/workspace/${organisationId}/search?project=${projectId}`)
+  assert.equal(await reader.getByLabel("Project", { exact: true }).inputValue(), projectId)
+  await reader.getByLabel("Words or quoted phrase").fill("synthetic palette draft")
+  await reader.getByRole("button", { name: "Search", exact: true }).click()
+  await reader.getByRole("region", { name: "Contracts" }).getByRole("link", { name: /Synthetic palette draft/ }).waitFor()
+  assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
+  assert.equal((await reader.request.get(reader.url())).status(), 404)
+  await reader.goto(contract)
+  await trigger(reader).tap()
+  await search(reader).waitFor()
+  assert.equal(await palette(reader).getByRole("button", { name: "Search this project", exact: true }).count(), 0)
+} finally {
+  await Promise.all([browser.close(), pool.end()])
+}

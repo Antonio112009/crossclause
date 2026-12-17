@@ -30,6 +30,7 @@ export type StoredDraft = {
   contractHref: string
   tabs: ContractTabScope
   projectHref: string
+  projectSearchHref?: string
   versionsHref: string
   notesHref?: string
   draftingGuidance?: DraftingGuidance
