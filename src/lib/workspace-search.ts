@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { parseDraftingBrief } from "./drafting-brief.ts"
 import type { ClauseId } from "./contract.ts"
 import { parseGoverningLaw, type GoverningLaw } from "./governing-law.ts"
 
@@ -32,6 +33,12 @@ export function isWorkspaceSearchApproval(value: unknown): value is WorkspaceSea
   return typeof value === "string" && Object.hasOwn(searchApprovalLabels, value)
 }
 
+export function parseWorkspaceSearchRole(value: unknown): string | null | undefined {
+  if (value === null) return null
+  const brief = parseDraftingBrief({ ourRole: value })
+  return brief ? brief.ourRole ?? null : undefined
+}
+
 export type WorkspaceSearchQuery = { text: string; phrase: boolean }
 
 export function parseWorkspaceSearch(value: unknown): WorkspaceSearchQuery | null {
@@ -57,6 +64,7 @@ export type WorkspaceSearchHit = {
   title: string
   snippet: string | null
   approval: WorkspaceSearchApproval | null
+  partyRole: string | null
 }
 
 export type WorkspaceSearchState = { hits: WorkspaceSearchHit[] | null; error?: string }

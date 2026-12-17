@@ -34,6 +34,6 @@ export default async function SearchPage({ params, searchParams }: {
     </Link>
     <header className="workspace-intro"><h1>Search {organisation.name}</h1></header>
     <WorkspaceSearch organisationId={organisationId} projects={projects} project={project} canFilterReview={organisation.role !== "reader"}
-      action={searchOrganisation.bind(null, organisationId)} />
+      canFilterRole={organisation.role === "owner" || organisation.role === "editor"} action={searchOrganisation.bind(null, organisationId)} />
   </IdentityShell>
 }

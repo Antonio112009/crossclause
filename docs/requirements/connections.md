@@ -35,6 +35,8 @@ In organisation and project search, a governing-law filter limits results to con
 
 Owners, editors and reviewers can filter contracts and clauses by the internal approval status of the latest accessible saved revision. Distinguish approved, awaiting review, returned and unsubmitted revisions. Display the selected status and link matches to the exact saved revision. When a new draft revision exists, an earlier approval remains in its history and does not qualify the new revision. Apply the same [review permissions](drafting.md#doc-005) to eligibility and result metadata.
 
+An owner or editor can filter contract and clause matches by Our party’s role in the current saved drafting brief. Match the complete role without case sensitivity. Return only contracts whose brief the viewer can edit. Show the recorded role and link to that exact saved revision. Keep the role independent of governing law and review status. When filters yield no matches, suggest broadening the active filters.
+
 Select two saved clause matches from workspace search and open them side by side. Keep the saved revisions fixed when the live drafts change. Show the project, contract, governing law and exact source link for each clause. Preserve the wording, paragraphs, lists, cross-references and footnotes. Check both sources in the current organisation and active projects on every comparison load. If either source is unavailable, withhold the comparison.
 
 **Acceptance.** Find tagged Fees and Invoicing clauses by payment deadline. Compare days and triggering events side by side. Suggest adjusting filters on empty results.
