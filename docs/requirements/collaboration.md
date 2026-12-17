@@ -50,6 +50,8 @@ An authorised colleague can reply, resolve or reopen an internal note on a curre
 
 An authorised collaborator can add or remove a Useful or Acknowledged reaction on an internal clause note. Show counts and the recorded names and times of current reactions. Each colleague can change their own reaction independently, including on an orphaned note. Repeating the same action preserves the count. Archived projects show existing reactions read-only.
 
+When replying, a collaborator can choose a colleague with current owner, editor or reviewer access to the project. Display the selected @mention separately from the reply text and retain the recorded name in the thread history. Reject an ineligible recipient when saving, including one whose access ended while the reply was open.
+
 **Acceptance.** Reply to a clause comment, mention a reviewer, assign the question and react. Move the clause, resolve and reopen the discussion. If its anchor disappears, retain it in the orphan list. Exclude unauthorised recipients from suggestions and block direct mentions. Keep threads out of client exports.
 
 <a id="col-005"></a>
@@ -60,5 +62,7 @@ Show unread counts and a chronological inbox with filters for organisation, proj
 An organisation's inbox shows a colleague's reply to a clause note authored by the signed-in user. Each reply appears once and links to the original discussion. Count unread replies in that organisation. Mark an individual reply read or unread independently of the discussion state. Recheck access to the project and note when listing, counting or changing a reply notification.
 
 Filter discussion replies by accessible project and unread status. Show the unread count for the selected project or the organisation. Mark all replies in that scope read in one action, including older replies beyond the current page. Recheck access and ownership of each notification while applying the action.
+
+Show a mention in the same internal inbox with a direct link to its discussion. If the recipient also authored the original note, show one notification for that reply. The project, unread and event-type filters apply to both the list and bulk read action. Hide a mention after the recipient loses access to the discussion.
 
 **Acceptance.** A burst of edits creates a grouped update, while a new material risk remains separately visible with a reason and suggested action. Reading an alert does not resolve its finding. Respect [isolation](workspace.md#org-006) even in counts and recheck permissions before display and navigation. No email, Telegram, Slack or other external notification is sent.

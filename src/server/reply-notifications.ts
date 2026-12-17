@@ -9,10 +9,16 @@ export type ReplyNotificationKey = {
   activityId: string
 }
 
+export type DiscussionNotificationType = "reply" | "mention"
+
+export const validDiscussionNotificationType = (type: unknown): type is DiscussionNotificationType =>
+  type === "reply" || type === "mention"
+
 type ReplyNotification = ReplyNotificationKey & {
   contractTitle: string
   projectTitle: string
   author: string
+  type: DiscussionNotificationType
   at: Date
   read: boolean
 }
@@ -20,12 +26,13 @@ type ReplyNotification = ReplyNotificationKey & {
 export const recentNotificationLimit = 25
 
 export function listReplyNotifications(pool: Pool, scope: OrganisationScope,
-  filter: { projectId?: string; unreadOnly?: boolean } = {}) {
+  filter: { projectId?: string; unreadOnly?: boolean; type?: DiscussionNotificationType } = {}) {
   if (filter.projectId !== undefined && !validUuid(filter.projectId)) throw Error("Invalid notification project")
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<ReplyNotification & { unread: number }>(`
       SELECT project_id AS "projectId", contract_id AS "contractId", note_id AS "noteId", activity_id AS "activityId",
         contract.title AS "contractTitle", project.name AS "projectTitle", reply.reply_author AS author, reply.replied_at AS at,
+        reply.event_type AS type,
         receipt.read_at IS NOT NULL AS read, (count(*) FILTER (WHERE receipt.read_at IS NULL) OVER ())::integer AS unread
       FROM crossclause.clause_reply_notification AS reply
       JOIN crossclause.contract AS contract USING (organisation_id, project_id, contract_id)
@@ -34,9 +41,10 @@ export function listReplyNotifications(pool: Pool, scope: OrganisationScope,
         USING (organisation_id, project_id, contract_id, note_id, activity_id, recipient_id)
       WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
         AND (NOT $3::boolean OR receipt.read_at IS NULL)
+        AND ($5::text IS NULL OR reply.event_type = $5)
       ORDER BY reply.replied_at DESC, project_id DESC, contract_id DESC, note_id DESC, activity_id DESC
       LIMIT $4
-    `, [scope.organisationId, filter.projectId ?? null, filter.unreadOnly ?? false, recentNotificationLimit + 1])
+    `, [scope.organisationId, filter.projectId ?? null, filter.unreadOnly ?? false, recentNotificationLimit + 1, filter.type ?? null])
     return { notifications: rows.slice(0, recentNotificationLimit), unread: rows[0]?.unread ?? 0,
       more: rows.length > recentNotificationLimit }
   })
@@ -66,7 +74,7 @@ export function setReplyNotificationRead(pool: Pool, scope: OrganisationScope, k
   })
 }
 
-export function markReplyNotificationsRead(pool: Pool, scope: OrganisationScope, projectId?: string) {
+export function markReplyNotificationsRead(pool: Pool, scope: OrganisationScope, projectId?: string, type?: DiscussionNotificationType) {
   if (projectId !== undefined && !validUuid(projectId)) throw Error("Invalid notification project")
   return withOrganisationWrite(pool, scope, async client => {
     const { rowCount } = await client.query(`
@@ -74,8 +82,9 @@ export function markReplyNotificationsRead(pool: Pool, scope: OrganisationScope,
       SELECT organisation_id, project_id, contract_id, note_id, activity_id, recipient_id
       FROM crossclause.clause_reply_notification
       WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
+        AND ($3::text IS NULL OR event_type = $3)
       ON CONFLICT DO NOTHING
-    `, [scope.organisationId, projectId ?? null])
+    `, [scope.organisationId, projectId ?? null, type ?? null])
     return rowCount ?? 0
   })
 }

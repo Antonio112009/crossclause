@@ -63,7 +63,7 @@ try {
   await owner.getByRole("link", { name: "Notifications", exact: true }).click()
   await owner.waitForURL(inbox)
   await unread(owner, 1).waitFor()
-  const entries = owner.getByRole("region", { name: "Discussion replies", exact: true }).getByRole("listitem")
+  const entries = owner.getByRole("region", { name: "Discussion activity", exact: true }).getByRole("listitem")
   assert.equal(await entries.count(), 1)
   await entries.getByText("Reply Editor replied to your note", { exact: true }).waitFor()
   assert.equal(await entries.getByText(firstReply.body, { exact: true }).count(), 0)
@@ -106,15 +106,15 @@ try {
   await unread(owner, 27).waitFor()
   await owner.getByLabel("Project", { exact: true }).selectOption(projectId)
   await owner.getByLabel("Status", { exact: true }).selectOption("unread")
-  await button(owner, "Filter replies").click()
-  const scopeUrl = inbox + "?project=" + projectId + "&view=unread"
+  await button(owner, "Filter notifications").click()
+  const scopeUrl = inbox + "?project=" + projectId + "&view=unread&type="
   await owner.waitForURL(scopeUrl)
   await unread(owner, 26).waitFor()
   assert.equal(await entries.count(), 25)
   assert.equal(await entries.getByText(/Other synthetic discussion/).count(), 0)
   await button(owner, "Mark all read").click()
   await unread(owner, 0).waitFor()
-  await owner.getByText("No unread discussion replies.", { exact: true }).waitFor()
+  await owner.getByText("No unread discussion notifications.", { exact: true }).waitFor()
   assert.equal(await markReplyNotificationsRead(pool, scope, projectId), 0)
 
   await owner.goto(inbox + "?view=unread")
@@ -136,7 +136,7 @@ try {
   await button(owner, "Remove access for Reply Editor").waitFor({ state: "hidden" })
   await editor.reload()
   await unread(editor, 0).waitFor()
-  await editor.getByText("No discussion replies.", { exact: true }).waitFor()
+  await editor.getByText("No discussion notifications.", { exact: true }).waitFor()
   assert.equal(await setReplyNotificationRead(pool, editorScope,
     { projectId, contractId, noteId: editorNote.id, activityId: secondReply.id }, false), false)
   assert.equal((await editor.request.get(contract + "/notes")).status(), 404)

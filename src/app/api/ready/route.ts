@@ -23,6 +23,7 @@ export async function GET() {
       applicationPool.query("SELECT FROM crossclause.letterhead_version LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.clause_note_reaction LIMIT 0"),
       applicationPool.query("SELECT title_fts, body_fts FROM crossclause.contract_clause_search LIMIT 0"),
+      applicationPool.query("SELECT event_type FROM crossclause.clause_reply_notification LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.snapshot_review_request LIMIT 0"),
       applicationPool.query("SELECT outcome, rules_version FROM crossclause.snapshot_review_return LIMIT 0"),
     ])
