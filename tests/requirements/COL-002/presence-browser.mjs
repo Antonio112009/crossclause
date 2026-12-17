@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { chromium } from "playwright"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
@@ -23,15 +24,7 @@ const isStream = response => response.request().method() === "GET" &&
   new URL(response.url()).pathname.endsWith("/events") && response.ok()
 
 async function invite(access, page, name, email, role) {
-  await label(access, "Email address").fill(email)
-  await access.getByLabel("Project role").selectOption(role)
-  await button(access, "Create invitation").click()
-  await page.goto(await label(access, "Invitation for " + email).inputValue())
-  await label(page, "Invited email address").fill(email)
-  await label(page, "Name").fill(name)
-  await label(page, "New password").fill(password)
-  await button(page, "Create account and accept").click()
-  await page.waitForURL("**/sign-in")
+  await registerColleague(access, page, { name, email, role, password })
   await enrolFirstSession(page, { origin, email, password })
 }
 

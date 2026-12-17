@@ -13,18 +13,20 @@ function currentCode(key) {
   return ((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, "0")
 }
 
-export async function enrolFirstSession(page, { origin, email, password }) {
+export async function enrolFirstSession(page, { origin, email, password, destination }) {
   const field = name => page.getByLabel(name, { exact: true })
   const button = name => page.getByRole("button", { name, exact: true })
-  await page.goto(origin + "/sign-in")
+  await page.goto(destination ?? origin + "/sign-in")
   await field("Email").fill(email)
   await field("Password").fill(password)
   await button("Sign in").click()
-  await page.waitForURL("**/sign-in/second-factor")
+  await page.waitForURL(url => url.pathname === "/sign-in/second-factor")
   await field("Password").fill(password)
   await button("Continue").click()
   const key = await page.getByTestId("authenticator-key").innerText()
+  const recoveryCode = await page.locator(".identity-enrolment li code").first().innerText()
   await field("Authenticator code").fill(currentCode(key))
   await button("Confirm and continue").click()
-  await page.waitForURL("**/workspace")
+  await page.waitForURL(destination ?? "**/workspace")
+  return recoveryCode
 }
