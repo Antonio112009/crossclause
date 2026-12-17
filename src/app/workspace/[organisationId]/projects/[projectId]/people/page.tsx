@@ -10,14 +10,15 @@ import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
 import { listProjectInvitations } from "@/server/project-invitations"
 import { listProjectAccess } from "@/server/project-access"
-import { accessEventCursor, accessEventLabels, listProjectAccessEvents } from "@/server/project-access-events"
+import { accessEventLabels, listProjectAccessEvents, projectEventCursor } from "@/server/project-access-events"
+import { listWordExportEvents } from "@/server/word-export-events"
 import { ProjectInvitationForm, RemoveProjectAccessButton, RevokeInvitationButton } from "./invitation-form"
 
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 
 export default async function ProjectPeoplePage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
-  searchParams: Promise<{ before?: string | string[] }>
+  searchParams: Promise<{ before?: string | string[]; exportsBefore?: string | string[] }>
 }) {
   const identity = await workspaceIdentity()
   if (!identity) return <IdentityUnavailable />
@@ -30,16 +31,20 @@ export default async function ProjectPeoplePage({ params, searchParams }: {
   if (!context) return <IdentityUnavailable />
   const [project, organisation] = context
   if (!project || organisation?.role !== "owner") notFound()
-  const before = accessEventCursor((await searchParams).before)
+  const search = await searchParams
+  const before = projectEventCursor(search.before)
+  const exportsBefore = projectEventCursor(search.exportsBefore)
   const access = await Promise.all([
-    listProjectAccess(pool, scope), listProjectInvitations(pool, scope), listProjectAccessEvents(pool, scope, before),
+    listProjectAccess(pool, scope), listProjectInvitations(pool, scope),
+    listProjectAccessEvents(pool, scope, before), listWordExportEvents(pool, scope, exportsBefore),
   ]).catch(() => null)
   if (!access) return <IdentityUnavailable />
-  const [people, pending, history] = access
-  const activityHref = `/workspace/${organisationId}/projects/${projectId}/people`
+  const [people, pending, history, exports] = access
+  const projectHref = `/workspace/${organisationId}/projects/${projectId}`
+  const activityHref = projectHref + "/people"
 
   return <IdentityShell wide actions={<SignOutButton />}>
-    <Link href={`/workspace/${organisationId}/projects/${projectId}`} className="workspace-back">
+    <Link href={projectHref} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {project.name}
     </Link>
     <header className="workspace-intro"><h1>Project access</h1></header>
@@ -95,6 +100,29 @@ export default async function ProjectPeoplePage({ params, searchParams }: {
       </ol> : <p className="projects-empty">No access activity on this page.</p>}
       {before && <Link className="workspace-back" href={activityHref + "#access-activity"}>Latest activity</Link>}
       {history.earlier && <Link className="workspace-back" href={`${activityHref}?before=${history.earlier}#access-activity`}>Older activity</Link>}
+    </section>
+    <section className="workspace-projects" id="word-exports" aria-labelledby="word-exports-title">
+      <h2 id="word-exports-title">Word export history</h2>
+      {exports.events.length > 0 ? <ol className="organisation-list">
+        {exports.events.map(event => <li key={event.id} className="version-row access-event">
+          <div className="organisation-title">
+            <strong>Word copy prepared</strong>
+            <span>{event.actor} · <time dateTime={event.at.toISOString()}>{utcDate.format(event.at)} UTC</time></span>
+            <Link href={`${projectHref}/contracts/${event.contractId}?revision=${event.revision}`}>Revision {event.revision}</Link>
+          </div>
+          <details>
+            <summary>Event details</summary>
+            <dl className="organisation-title">
+              <div><dt>Account ID</dt><dd>{event.actorId}</dd></div>
+              <div><dt>Contract ID</dt><dd>{event.contractId}</dd></div>
+              <div><dt>Snapshot ID</dt><dd>{event.snapshotId}</dd></div>
+              <div><dt>Request ID</dt><dd>{event.requestId}</dd></div>
+            </dl>
+          </details>
+        </li>)}
+      </ol> : <p className="projects-empty">No Word exports on this page.</p>}
+      {exportsBefore && <Link className="workspace-back" href={activityHref + "#word-exports"}>Latest Word exports</Link>}
+      {exports.earlier && <Link className="workspace-back" href={`${activityHref}?exportsBefore=${exports.earlier}#word-exports`}>Older Word exports</Link>}
     </section>
   </IdentityShell>
 }

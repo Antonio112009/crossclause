@@ -22,7 +22,7 @@ type ProjectAccessEvent = {
 
 const pageSize = 25
 
-export function accessEventCursor(value: unknown) {
+export function projectEventCursor(value: unknown) {
   return typeof value === "string" && /^[1-9]\d{0,18}$/.test(value) && BigInt(value) <= 9_223_372_036_854_775_807n
     ? value : null
 }
@@ -35,7 +35,7 @@ export function listProjectAccessEvents(pool: Pool, scope: ProjectScope, before:
       FROM crossclause.project_access_event
       WHERE organisation_id = $1 AND project_id = $2 AND ($3::bigint IS NULL OR event_id < $3::bigint)
       ORDER BY event_id DESC LIMIT $4
-    `, [scope.organisationId, scope.projectId, accessEventCursor(before), pageSize + 1])
+    `, [scope.organisationId, scope.projectId, projectEventCursor(before), pageSize + 1])
     return {
       events: rows.slice(0, pageSize),
       earlier: rows.length > pageSize ? rows[pageSize - 1].id : null,
