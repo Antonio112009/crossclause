@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
+import { chromium } from "playwright"
+import { createClauseNote, recordClauseActivity } from "../../../src/server/contract-notes.ts"
+import { createContract, readContract } from "../../../src/server/contracts.ts"
+import { createOrganisation } from "../../../src/server/organisations.ts"
+import { listProjectAccess } from "../../../src/server/project-access.ts"
+import { listReplyNotifications, setReplyNotificationRead } from "../../../src/server/reply-notifications.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
+const browser = await chromium.launch()
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const button = (page, name) => page.getByRole("button", { name, exact: true })
+const unread = (page, count) => page.getByRole("status").filter({ hasText: new RegExp(`^${count} unread$`) })
+
+try {
+  const owner = await browser.newPage()
+  const editor = await browser.newPage()
+  for (const page of [owner, editor]) page.setDefaultTimeout(7500)
+  await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
+  await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await owner.getByRole("heading", { name: "Browser Fixture Studio", exact: true }).waitFor()
+  const organisation = owner.url()
+  const inbox = organisation + "/notifications"
+  await owner.getByLabel("Project name").fill("Reply notification project")
+  await button(owner, "Create project").click()
+  await owner.getByRole("heading", { name: "Reply notification project", exact: true }).waitFor()
+  const project = owner.url()
+  const [, , organisationId, , projectId] = new URL(project).pathname.split("/")
+  const contractId = randomUUID()
+  const scope = { organisationId, projectId, contractId, actorId }
+  const contract = project + "/contracts/" + contractId
+  assert(await createContract(pool, scope, "Synthetic notification contract"))
+  const initial = await readContract(pool, scope)
+  const clause = initial.draft.order[0]
+  await owner.goto(project + "/people")
+  const colleague = { email: "editor@example.test", name: "Reply Editor", role: "editor", password }
+  await registerColleague(owner, editor, colleague)
+  await enrolFirstSession(editor, { origin, ...colleague })
+  const [grant] = await listProjectAccess(pool, scope)
+  const editorScope = { ...scope, actorId: grant.id }
+
+  const ownerNote = { id: randomUUID(), revision: 1, clause, reason: "note", body: "Synthetic question from the owner." }
+  const editorNote = { id: randomUUID(), revision: 1, clause, reason: "note", body: "Synthetic question from the editor." }
+  assert(await createClauseNote(pool, scope, ownerNote))
+  assert(await createClauseNote(pool, editorScope, editorNote))
+  const firstReply = { id: randomUUID(), noteId: ownerNote.id, kind: "reply", body: "A private reply from the editor." }
+  const secondReply = { id: randomUUID(), noteId: editorNote.id, kind: "reply", body: "A private reply from the owner." }
+  assert.equal(await recordClauseActivity(pool, editorScope, firstReply), "recorded")
+  assert.equal(await recordClauseActivity(pool, editorScope, firstReply), "recorded")
+  assert.equal(await recordClauseActivity(pool, scope, secondReply), "recorded")
+  assert.equal(await recordClauseActivity(pool, scope,
+    { id: randomUUID(), noteId: ownerNote.id, kind: "reply", body: "An update to my own note." }), "recorded")
+
+  await owner.goto(organisation)
+  await owner.getByRole("link", { name: "Notifications", exact: true }).click()
+  await owner.waitForURL(inbox)
+  await unread(owner, 1).waitFor()
+  const entries = owner.getByRole("region", { name: "Discussion replies", exact: true }).getByRole("listitem")
+  assert.equal(await entries.count(), 1)
+  await entries.getByText("Reply Editor replied to your note", { exact: true }).waitFor()
+  assert.equal(await entries.getByText(firstReply.body, { exact: true }).count(), 0)
+  await button(entries, "Mark read").click()
+  await unread(owner, 0).waitFor()
+  await owner.reload()
+  await unread(owner, 0).waitFor()
+  await button(entries, "Mark unread").click()
+  await unread(owner, 1).waitFor()
+  await entries.getByRole("link", { name: "Open discussion", exact: true }).click()
+  await owner.waitForURL(`${contract}/notes#note-${ownerNote.id}`)
+  await owner.getByText(firstReply.body, { exact: true }).waitFor()
+  await owner.locator(`#note-${ownerNote.id}`).getByText(/· Open$/).waitFor()
+
+  const otherOrganisation = await createOrganisation(pool, { ...scope, organisationId: randomUUID() }, "Other inbox company")
+  assert(otherOrganisation)
+  assert.equal((await listReplyNotifications(pool, { ...scope, organisationId: otherOrganisation.id })).unread, 0)
+  assert.equal(await setReplyNotificationRead(pool, editorScope,
+    { projectId, contractId, noteId: ownerNote.id, activityId: firstReply.id }, true), false)
+  await editor.goto(inbox)
+  await unread(editor, 1).waitFor()
+  await editor.getByText("Browser Owner replied to your note", { exact: true }).waitFor()
+  await button(editor, "Mark read").click()
+  await unread(editor, 0).waitFor()
+  await owner.goto(project + "/people")
+  await button(owner, "Remove access for Reply Editor").click()
+  await button(owner, "Remove access for Reply Editor").waitFor({ state: "hidden" })
+  await editor.reload()
+  await unread(editor, 0).waitFor()
+  await editor.getByText("No discussion replies.", { exact: true }).waitFor()
+  assert.equal(await setReplyNotificationRead(pool, editorScope,
+    { projectId, contractId, noteId: editorNote.id, activityId: secondReply.id }, false), false)
+  assert.equal((await editor.request.get(contract + "/notes")).status(), 404)
+} finally {
+  await Promise.all([browser.close(), pool.end()])
+}
