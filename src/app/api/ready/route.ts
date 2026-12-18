@@ -28,7 +28,7 @@ export async function GET() {
       applicationPool.query("SELECT FROM crossclause.word_export_event LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.project_template LIMIT 0"),
       applicationPool.query("SELECT payment_terms FROM crossclause.company_profile_version LIMIT 0"),
-      applicationPool.query("SELECT cover_page, footer, watermark, logo_sha256 FROM crossclause.letterhead_version LIMIT 0"),
+      applicationPool.query("SELECT cover_page, footer, watermark, logo_sha256, show_contents FROM crossclause.letterhead_version LIMIT 0"),
       applicationPool.query("SELECT png, width, height FROM crossclause.letterhead_logo LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.clause_note_reaction LIMIT 0"),
       applicationPool.query("SELECT selection_start, selection_end, selection_quote FROM crossclause.clause_note LIMIT 0"),

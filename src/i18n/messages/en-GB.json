@@ -382,6 +382,7 @@
     "labelHelp": "The text value appears in the client copy."
   },
   "letterheadDesigner": {
+    "contents": "Add a contents list",
     "logo": "Company logo",
     "logoHelp": "Static PNG up to 256 KiB and 1,024 pixels on each side.",
     "removeLogo": "Remove logo",

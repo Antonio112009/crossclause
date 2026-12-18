@@ -92,6 +92,10 @@ function printStyle(style: LetterheadStyle) {
   th p:last-child, td p:last-child { margin-block-end: 0; }
   a { color: inherit; text-decoration: none; }
   a:focus-visible { text-decoration: underline; }
+  .client-contents { padding-block-end: 10pt; border-block-end: 1px solid #aeb8c5; }
+  .client-contents ul { list-style: none; margin-block: 4pt 0; padding: 0; }
+  .client-contents li { margin-block: 3pt; break-inside: avoid; }
+  .client-contents a:hover { text-decoration: underline; }
   .footnotes { margin-block-start: 20pt; border-block-start: 1px solid #aeb8c5; font-size: 10pt; }
   .footnotes ol { padding-inline-start: 18pt; }
   .client-page-break { border-block-start: 1px dashed #aeb8c5; margin-block: 14pt; color: #52637b; font-size: 9pt; }
@@ -115,6 +119,9 @@ export function renderPrintDocument(draft: ClientDraft, style: Readonly<Letterhe
     const body = clause.blocks.map(block => printBlock(block, footnotes)).join("")
     return `<section id="${escapeHtml(printClauseAnchor(clause.id))}"><h2>${escapeHtml(clause.heading)}</h2>${body}</section>`
   }).join("\n")
+  const contents = style.contents && draft.clauses.length ? `<nav class="client-contents" aria-labelledby="contents-title">
+<h2 id="contents-title">Contents</h2><ul>${draft.clauses.map(clause =>
+    `<li><a href="#${escapeHtml(printClauseAnchor(clause.id))}">${escapeHtml(clause.heading)}</a></li>`).join("")}</ul></nav>` : ""
   const notes = footnotes.map((text, index) => `<li id="footnote-${index + 1}">${escapeHtml(text)}</li>`).join("\n")
   const parties = [draft.supplier, draft.client].filter(Boolean).map(escapeHtml).join(" and ")
   const title = escapeHtml(draft.title)
@@ -126,6 +133,7 @@ export function renderPrintDocument(draft: ClientDraft, style: Readonly<Letterhe
 <body><main data-print-document>
 ${watermark ? `<p class="client-watermark"><span>${escapeHtml(watermark)}</span></p>` : ""}
 <header${style.cover ? ' class="client-cover"' : ""}>${logoSrc ? `<img class="client-logo" src="${escapeHtml(logoSrc)}" alt="Company logo">` : ""}${style.heading ? `<p class="letterhead-line">${escapeHtml(style.heading)}</p>` : ""}<p>Draft</p><h1>${title}</h1>${parties ? `<p>${parties}</p>` : ""}</header>
+${contents}
 ${clauses}
 ${notes ? `<section class="footnotes" aria-labelledby="footnotes-title"><h2 id="footnotes-title">Footnotes</h2><ol>${notes}</ol></section>` : ""}
 ${style.footer ? `<footer class="client-footer-line">${escapeHtml(style.footer)}</footer>` : ""}

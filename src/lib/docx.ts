@@ -119,6 +119,17 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
     ...clause.blocks.flatMap(block => writeBlock(block)),
   ])
 
+  const contents = style.contents && draft.clauses.length ? [
+    new Paragraph({ keepNext: true, spacing: { before: 240, after: 80 },
+      children: [new TextRun({ text: "Contents", bold: true, size: 26, color: colour })],
+    }),
+    ...draft.clauses.map(clause => new Paragraph({
+      children: [new InternalHyperlink({ anchor: bookmarkName(clause.id), children: [new TextRun({
+        text: clause.heading, style: "Hyperlink",
+      })] })],
+    })),
+  ] : []
+
   const document = new Document({
     title: draft.title,
     creator: "Crossclause",
@@ -169,6 +180,7 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
         title,
         ...(parties ? [new Paragraph({ text: parties, alignment: coverAlignment })] : []),
         ...(style.cover && content.length ? [new Paragraph({ children: [new PageBreak()] })] : []),
+        ...contents,
         ...content,
       ],
     }],

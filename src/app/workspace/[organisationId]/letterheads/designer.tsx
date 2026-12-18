@@ -34,18 +34,18 @@ const sample: ClientDraft = {
 
 type SaveLetterhead = (_previous: string | null, form: FormData) => Promise<string | null>
 type LogoUpload = { file: File; source: string }
-type LetterheadForm = Omit<LetterheadDetails, "margin" | "cover" | "footer" | "watermark"> & {
-  margin: string; cover: boolean; footer: string; watermark: LetterheadWatermark; logo?: LogoUpload | null
+type LetterheadForm = Omit<LetterheadDetails, "margin" | "cover" | "contents" | "footer" | "watermark"> & {
+  margin: string; cover: boolean; contents: boolean; footer: string; watermark: LetterheadWatermark; logo?: LogoUpload | null
 }
 type LetterheadEdits = { values: LetterheadForm; previous: LetterheadForm[]; field?: keyof LetterheadForm }
 
-export function LetterheadDesigner({ initial, action, editing, undoLabel, watermarkLabel, watermarks, initialLogo, logoLabels }: {
+export function LetterheadDesigner({ initial, action, editing, undoLabel, watermarkLabel, watermarks, initialLogo, logoLabels, contentsLabel }: {
   initial: LetterheadDetails; action?: SaveLetterhead; editing: boolean; undoLabel: string
   watermarkLabel: string; watermarks: Record<LetterheadWatermark, string>
-  initialLogo?: string; logoLabels: { field: string; help: string; remove: string; invalid: string }
+  contentsLabel: string; initialLogo?: string; logoLabels: { field: string; help: string; remove: string; invalid: string }
 }) {
   const saved: LetterheadForm = { ...initial, margin: String(initial.margin), cover: Boolean(initial.cover),
-    footer: initial.footer ?? "", watermark: initial.watermark ?? "none", logo: undefined }
+    contents: Boolean(initial.contents), footer: initial.footer ?? "", watermark: initial.watermark ?? "none", logo: undefined }
   const [edits, setEdits] = useState<LetterheadEdits>({ values: saved, previous: [] })
   const [message, submit, pending] = useActionState(action ?? (async () => null), null)
   const [logoError, setLogoError] = useState(false)
@@ -193,6 +193,11 @@ export function LetterheadDesigner({ initial, action, editing, undoLabel, waterm
         <label className="flex items-center gap-2">
           <input type="checkbox" name="cover" checked={values.cover} onChange={event => field("cover", event.target.checked)} />
           Add a title page
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" name="contents" checked={values.contents}
+            onChange={event => field("contents", event.target.checked)} />
+          {contentsLabel}
         </label>
         {action && <div className="drafting-decision-actions">
           <Button type="submit" disabled={logoLoading || !style || !values.name.trim() || (editing && !changed)}>
