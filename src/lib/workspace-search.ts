@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { parseCalendarDate } from "./calendar-date.ts"
 import { parseDraftingBrief } from "./drafting-brief.ts"
+import { contractTagLabel } from "./contract-tags.ts"
 import type { ClauseId } from "./contract.ts"
 import { parseGoverningLaw, type GoverningLaw } from "./governing-law.ts"
 
@@ -26,6 +27,11 @@ export function parseWorkspaceSearchRole(value: unknown): string | null | undefi
   if (value === null) return null
   const brief = parseDraftingBrief({ ourRole: value })
   return brief ? brief.ourRole ?? null : undefined
+}
+
+export function parseWorkspaceSearchTag(value: unknown): string | null | undefined {
+  if (value === null || (typeof value === "string" && !value.trim())) return null
+  return contractTagLabel(value) ?? undefined
 }
 
 export type WorkspaceSearchDates = { start: string | null; end: string | null }
@@ -68,7 +74,7 @@ export type WorkspaceSearchHit = {
 }
 
 type SearchError = "unavailable" | "unverified" | "query" | "project" | "law" | "approval" |
-  "role" | "dates" | "reviewAccess" | "roleAccess" | "failed"
+  "role" | "tag" | "dates" | "reviewAccess" | "roleAccess" | "failed"
 export type WorkspaceSearchState = { hits: WorkspaceSearchHit[] | null; error?: SearchError }
 
 export type RevisionSearchHit = { clause: ClauseId; title: string; snippet: string | null }

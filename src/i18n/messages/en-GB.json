@@ -439,6 +439,7 @@
       "unsubmitted": "Unsubmitted"
     },
     "partyRole": "Our party’s role",
+    "tag": "Contract tag",
     "dateStart": "From date (UTC)",
     "dateEnd": "To date (UTC)",
     "includeArchived": "Include archived projects",
@@ -476,6 +477,7 @@
       "approval": "Choose a review status from the list.",
       "role": "Enter a valid role from the drafting brief.",
       "reviewAccess": "Review status requires access to internal reviews.",
+      "tag": "Enter a valid contract tag.",
       "dates": "Enter a valid date range with the start on or before the end.",
       "roleAccess": "The role filter requires access to edit drafting briefs.",
       "failed": "Could not search this organisation. Try again."

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { setContractTag } from "../../../src/server/contract-tags.ts"
 import { approveSnapshot, returnSnapshotForRevision, submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
 import { changeContractDraftingBrief, createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { searchWorkspace } from "../../../src/server/workspace-search.ts"
@@ -67,12 +68,15 @@ try {
   }
 
   const [delivery, renewals] = cases
+  for (const fixture of [delivery, renewals]) assert(await setContractTag(pool, fixture.scope, "Fees and invoicing", true))
   await owner.goto(workspace + "/search")
   await owner.getByLabel("Words or quoted phrase").fill('"payment deadline"')
+  await owner.getByLabel("Contract tag", { exact: true }).fill("Fees and invoicing")
   await owner.getByRole("button", { name: "Search", exact: true }).click()
   const first = owner.getByRole("checkbox", { name: label(delivery.heading, delivery.contract), exact: true })
   const second = owner.getByRole("checkbox", { name: label(renewals.heading, renewals.contract), exact: true })
   await first.check()
+  assert.equal(await owner.getByRole("region", { name: "Clauses", exact: true }).getByRole("checkbox").count(), 2)
   const compare = owner.getByRole("link", { name: "Compare selected clauses", exact: true })
   assert.equal(await compare.count(), 0)
   await second.check()
@@ -104,6 +108,25 @@ try {
   const words = owner.getByLabel("Words or quoted phrase", { exact: true })
   const submitSearch = owner.getByRole("button", { name: "Search", exact: true })
   const clauses = owner.getByRole("region", { name: "Clauses", exact: true })
+  const tag = owner.getByLabel("Contract tag", { exact: true })
+  const renewalTag = "Renewal review"
+  assert(await setContractTag(pool, renewals.scope, renewalTag, true))
+  assert(await setContractTag(pool, cases[2].scope, `${renewalTag} backlog`, true))
+  await words.fill('"payment deadline"')
+  await tag.fill(" RENEWAL REVIEW ")
+  await submitSearch.click()
+  await clauses.getByText(renewals.heading, { exact: true }).waitFor()
+  assert.equal(await clauses.getByRole("checkbox").count(), 1)
+  assert.equal(await tag.inputValue(), " RENEWAL REVIEW ")
+  await governingLaw.selectOption("SC")
+  await submitSearch.click()
+  await clauses.getByText(renewals.heading, { exact: true }).waitFor()
+  assert(await setContractTag(pool, renewals.scope, renewalTag, false))
+  await submitSearch.click()
+  await owner.getByText("You can also remove a filter to broaden the search.", { exact: true }).waitFor()
+  assert.equal(await clauses.getByText(renewals.heading, { exact: true }).count(), 0)
+  assert(await setContractTag(pool, renewals.scope, renewalTag, true))
+  await tag.fill("")
   const lawCases = [
     ["SC", null, renewals.heading],
     ["other", "new york", cases[2].heading],
@@ -207,6 +230,20 @@ try {
   await reader.getByLabel("Governing law", { exact: true }).selectOption("SC")
   await reader.getByRole("button", { name: "Search", exact: true }).click()
   await reader.getByText("No matches. Try different words or another project.", { exact: true }).waitFor()
+  assert.equal(await reader.getByText(renewals.heading, { exact: true }).count(), 0)
+  await reader.getByLabel("Governing law", { exact: true }).selectOption("")
+  const readerTag = reader.getByLabel("Contract tag", { exact: true })
+  const readerWords = reader.getByLabel("Words or quoted phrase", { exact: true })
+  const readerSubmit = reader.getByRole("button", { name: "Search", exact: true })
+  assert(await setContractTag(pool, delivery.scope, "Delivery revision", true))
+  await readerWords.fill('"newer working draft"')
+  await readerTag.fill("delivery revision")
+  await readerSubmit.click()
+  await reader.getByRole("region", { name: "Clauses", exact: true }).getByText(delivery.heading, { exact: true }).waitFor()
+  await readerWords.fill('"payment deadline"')
+  await readerTag.fill(renewalTag)
+  await readerSubmit.click()
+  await reader.getByText("You can also remove a filter to broaden the search.", { exact: true }).waitFor()
   assert.equal(await reader.getByText(renewals.heading, { exact: true }).count(), 0)
 
   const malformed = new URL(comparison)

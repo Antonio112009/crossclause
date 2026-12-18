@@ -8,6 +8,7 @@ import { ArrowRight, Search } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { draftingRoleLimit } from "@/lib/drafting-brief"
 import { governingLawNameLimit, governingLaws } from "@/lib/governing-law"
+import { contractTagLimit } from "@/lib/contract-tags"
 import { contractLink } from "@/lib/contract-links"
 import { projectFoldersHref } from "@/lib/project-folders"
 import { searchApprovals, searchKinds, searchQueryLimit, searchResultLimit, type WorkspaceSearchHit, type WorkspaceSearchState } from "@/lib/workspace-search"
@@ -106,13 +107,14 @@ export function WorkspaceSearch({ organisationId, projects, project, canFilterRe
   const [lawName, setLawName] = useState("")
   const [approval, setApproval] = useState("")
   const [partyRole, setPartyRole] = useState("")
+  const [contractTag, setContractTag] = useState("")
   const [filtered, setFiltered] = useState(false)
   const [clauses, setClauses] = useState<SelectedClause[]>([])
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
-    setFiltered(Boolean(law || approval || partyRole.trim() || fields.get("dateStart") || fields.get("dateEnd")))
+    setFiltered(Boolean(law || approval || partyRole.trim() || contractTag.trim() || fields.get("dateStart") || fields.get("dateEnd")))
     startTransition(() => submit(fields))
   }
 
@@ -166,6 +168,11 @@ export function WorkspaceSearch({ organisationId, projects, project, canFilterRe
         <input id="workspace-search-role" name="partyRole" value={partyRole} onChange={event => setPartyRole(event.target.value)}
           maxLength={draftingRoleLimit} autoComplete="off" />
       </div>}
+      <div className="identity-input">
+        <label htmlFor="workspace-search-tag">{t("tag")}</label>
+        <input id="workspace-search-tag" name="contractTag" value={contractTag} onChange={event => setContractTag(event.target.value)}
+          maxLength={contractTagLimit} autoComplete="off" />
+      </div>
       <div className="identity-input">
         <label htmlFor="workspace-search-date-start">{t("dateStart")}</label>
         <input id="workspace-search-date-start" name="dateStart" type="date" />

@@ -47,11 +47,13 @@ Owners, editors and reviewers can filter contracts and clauses by the internal a
 
 An owner or editor can filter contract and clause matches by Our party’s role in the current saved drafting brief. Match the complete role without case sensitivity. Return only contracts whose brief the viewer can edit. Show the recorded role and link to that exact saved revision. Keep the role independent of governing law and review status. When filters yield no matches, suggest broadening the active filters.
 
+In workspace search, filter contract and clause matches by an exact [contract tag](workspace.md#org-011). Match the complete label without case sensitivity or leading and trailing spaces. Treat the tag as a filter on the accessible contract and retain the original keyword or phrase query. Apply the project, archive, law and other selected filters together. A removed tag stops qualifying that contract on the next search.
+
 Select two saved clause matches from workspace search and open them side by side. Keep the saved revisions fixed when the live drafts change. Show the project, contract, governing law and exact source link for each clause. Preserve the wording, paragraphs, lists, cross-references and footnotes. Check both sources in the current organisation and active projects on every comparison load. If either source is unavailable, withhold the comparison.
 
 **Acceptance.** Find tagged Fees and Invoicing clauses by payment deadline. Compare days and triggering events side by side. Suggest adjusting filters on empty results.
 
-**Evidence.** [Saved clause comparisons, law and internal approval filters](../../tests/requirements/LNK-003/compare.test.mjs).
+**Evidence.** [Saved clause comparisons, contract tags, law and internal approval filters](../../tests/requirements/LNK-003/compare.test.mjs).
 
 <a id="lnk-004"></a>
 ### LNK-004 · M1 · draft · Curate reusable wording
