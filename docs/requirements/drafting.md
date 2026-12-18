@@ -131,7 +131,7 @@ Offer optical character recognition with page-by-page confirmation.
 **Acceptance.** Require confirmation for low-confidence amounts. Flag unchecked pages in the import list.
 
 <a id="doc-009"></a>
-### DOC-009 · M0 · draft · Preview layout while drafting
+### DOC-009 · M0 · verified · Preview layout while drafting
 
 Open paginated client preview from any clause without exporting. Show selected [presentation](templates.md#tpl-002), page breaks, headers, footers, numbering, tables and footnotes. Refresh after edits or mark stale. Warn when font availability or format may alter pagination in Word.
 
@@ -157,7 +157,7 @@ When the local renderer is available, the editor's client preview can show the p
 
 **Acceptance.** Insert a paragraph before a table and check flow and footnote placement. Return to the editing position. Exclude internal findings and tooltips. A failed refresh never presents old layout as current.
 
-**Evidence.** [Saved preview and print behaviour](../../tests/requirements/DOC-009/print.test.mjs), [manual page breaks in client copies](../../tests/requirements/DOC-009/page-break.test.mjs) and [the saved snapshot PDF page view, retry and preparation history](../../tests/requirements/OPS-003/word-export.test.mjs).
+**Evidence.** [Saved preview, repagination after inserting text before a table, numbered footnotes, private review findings, pinned branding and failure recovery](../../tests/requirements/DOC-009/print.test.mjs), [manual page breaks in client copies](../../tests/requirements/DOC-009/page-break.test.mjs) and [the saved snapshot PDF page view, retry and preparation history](../../tests/requirements/OPS-003/word-export.test.mjs).
 
 <a id="doc-010"></a>
 ### DOC-010 · M0 · verified · Explain terms and abbreviations
