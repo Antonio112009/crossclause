@@ -459,6 +459,8 @@
     "empty": "No client records yet."
   },
   "notificationInbox": {
+    "checksRequiringAction": "Checks requiring action",
+    "reviewCheckIssues": "Review the affected clauses before seeking approval.",
     "colleagueEdits": "Colleague edits",
     "openRevision": "Open saved revision",
     "title": "Notifications",
@@ -510,6 +512,7 @@
       "colleague-edit": "{author} saved {count, plural, one {one change} other {# changes}}.",
       "review-request": "{author} requested a snapshot review",
       "check-completed": "Saved check completed",
+      "check-action-required": "Saved check found {count, plural, one {one issue requiring action} other {# issues requiring action}}.",
       "check-failed": "Saved check failed"
     }
   },

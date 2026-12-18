@@ -459,6 +459,8 @@
     "empty": "Клиентов пока нет."
   },
   "notificationInbox": {
+    "checksRequiringAction": "Проверки, требующие действий",
+    "reviewCheckIssues": "Проверьте указанные пункты перед согласованием договора.",
     "colleagueEdits": "Правки коллег",
     "openRevision": "Открыть сохранённую редакцию",
     "title": "Уведомления",
@@ -510,6 +512,7 @@
       "colleague-edit": "{author} · {count, plural, one {# правка} few {# правки} many {# правок} other {# правки}}",
       "review-request": "Запрос на проверку снимка · {author}",
       "check-completed": "Сохранённая проверка завершена",
+      "check-action-required": "{count, plural, one {Обнаружена # проблема} few {Обнаружены # проблемы} many {Обнаружено # проблем} other {Обнаружено # проблемы}}. Требуются действия.",
       "check-failed": "Сохранённая проверка завершилась с ошибкой"
     }
   },
