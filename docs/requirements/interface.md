@@ -41,7 +41,9 @@ When reopening a contract tab, restore the last selected clause in this browser 
 
 From an open contract, compare it with another authorised contract in the same organisation using its open tab. Keep the editor open while a separate browser tab shows two read-only copies side by side, with the project, governing law, clause numbers and exact saved revision on each side. Resolve working tabs to their current saved revisions and pin both versions in the comparison address. Stack the two copies in reading order on narrow screens. Open either original revision directly. If either source is unavailable, hide both copies. When the browser restores the comparison from its back or forward cache, keep the copies hidden until a fresh request rechecks both sources. Allow archived projects where the actor still has read access.
 
-**Acceptance.** Compare an agreement and statement of work on desktop. Rearrange or switch between them on tablet. Recheck permissions before restoring titles or text. Warn before closing unsaved work.
+Inside an organisation, offer a link to the last active working draft or fixed revision from this browser. Remember the active tab separately for each account and organisation. Recheck the target’s current access before showing its title or opening it. Keep the workspace usable if browser storage is unavailable or the target can no longer be opened.
+
+**Acceptance.** Compare an agreement and statement of work on desktop. Rearrange or switch between them on tablet. Reopen the last active fixed revision from the organisation workspace. Recheck permissions before restoring titles or text. Warn before closing unsaved work.
 
 <a id="ux-004"></a>
 ### UX-004 · M0 · verified · Use shortcuts and the command palette

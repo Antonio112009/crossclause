@@ -7,7 +7,7 @@ import { ContractWorkspace } from "@/components/contract-workspace"
 import { governingLawName } from "@/lib/governing-law"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { contractLink, parseContractLink } from "@/lib/contract-links"
-import { readContractTab } from "@/lib/contract-tabs"
+import { contractTabStorageKey, readContractTab } from "@/lib/contract-tabs"
 import { findStarterVersion } from "@/lib/starter-templates"
 import { readClauseNote } from "@/server/contract-notes"
 import { readContract } from "@/server/contracts"
@@ -86,7 +86,7 @@ export default async function ContractPage({ params, searchParams }: {
     contractHref,
     tabs: {
       organisationId: tabOrganisation,
-      storageKey: `crossclause:tabs:${identity.actor.id}:${tabOrganisation}`,
+      storageKey: contractTabStorageKey(identity.actor.id, tabOrganisation),
       current: { href: tab.href, title: contract.title, revision: tab.revision },
     },
     projectHref,

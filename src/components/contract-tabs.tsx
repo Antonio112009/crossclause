@@ -2,6 +2,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { flushSync } from "react-dom"
 import { Columns2, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -29,6 +30,78 @@ function persistPaths(key: string, paths: string[]) {
   }
 }
 
+async function requestTabs(organisationId: string, paths: string[], signal: AbortSignal) {
+  const query = new URLSearchParams(paths.map(href => ["tab", href]))
+  const response = await fetch(`/api/organisations/${organisationId}/contract-tabs?${query}`, { cache: "no-store", signal })
+  if (!response.ok) return undefined
+  const data: { tabs: ContractTab[] } = await response.json()
+  return data.tabs
+}
+
+function rememberActiveTab(storageKey: string, href: string) {
+  if (document.hidden) return
+  try {
+    localStorage.setItem(storageKey + ":active", href)
+  } catch {
+    // The active contract remains usable with browser storage disabled.
+  }
+}
+
+function forgetActiveTab(storageKey: string, href: string) {
+  try {
+    const key = storageKey + ":active"
+    if (localStorage.getItem(key) === href) localStorage.removeItem(key)
+  } catch {
+    // Tab controls remain usable with browser storage disabled.
+  }
+}
+
+export function ResumeContractTab({ organisationId, storageKey }: { organisationId: string; storageKey: string }) {
+  const t = useTranslations("palette")
+  const [tab, setTab] = useState<ContractTab>()
+
+  useEffect(() => {
+    let pending: AbortController | undefined
+    async function refresh() {
+      pending?.abort()
+      const controller = new AbortController()
+      pending = controller
+      setTab(undefined)
+      try {
+        const path = readContractTab(localStorage.getItem(storageKey + ":active"), organisationId)
+        if (!path) return
+        const tabs = await requestTabs(organisationId, [path.href], controller.signal)
+        if (!tabs || controller.signal.aborted) return
+        setTab(tabs.find(candidate => candidate.href === path.href))
+      } catch {
+        // The workspace remains usable without the resume link.
+      }
+    }
+
+    function cache(event: PageTransitionEvent) {
+      if (!event.persisted) return
+      pending?.abort()
+      flushSync(() => setTab(undefined))
+    }
+    function restored(event: PageTransitionEvent) { if (event.persisted) void refresh() }
+
+    void refresh()
+    window.addEventListener("focus", refresh)
+    window.addEventListener("pagehide", cache)
+    window.addEventListener("pageshow", restored)
+    return () => {
+      pending?.abort()
+      window.removeEventListener("focus", refresh)
+      window.removeEventListener("pagehide", cache)
+      window.removeEventListener("pageshow", restored)
+    }
+  }, [organisationId, storageKey])
+
+  if (!tab) return null
+  const title = tab.revision ? t("tabRevision", { title: tab.title, revision: tab.revision }) : tab.title
+  return <a className="workspace-back" href={tab.href}>{t("resumeTab", { title })}</a>
+}
+
 export function useContractTabs(scope: ContractTabScope | undefined, projectHref: string | undefined, unsaved: boolean) {
   const current = scope?.current
   const storageKey = scope?.storageKey
@@ -47,18 +120,14 @@ export function useContractTabs(scope: ContractTabScope | undefined, projectHref
       const paths = storedPaths(storageKey, organisationId)
       const tracked = paths.includes(current.href) ? paths : [...paths.slice(-(contractTabLimit - 1)), current.href]
       persistPaths(storageKey, tracked)
+      rememberActiveTab(storageKey, current.href)
       setTabs([current])
       if (tracked.length <= 1) return
-      const parameters = new URLSearchParams(tracked.map(href => ["tab", href]))
       try {
-        const response = await fetch(`/api/organisations/${organisationId}/contract-tabs?${parameters}`, {
-          cache: "no-store", signal: controller.signal,
-        })
-        if (!response.ok) return
-        const data: { tabs: ContractTab[] } = await response.json()
-        if (controller.signal.aborted) return
+        const verified = await requestTabs(organisationId, tracked, controller.signal)
+        if (!verified || controller.signal.aborted) return
         const currentPaths = storedPaths(storageKey, organisationId)
-        const available = new Map(data.tabs.map(tab => [tab.href, tab]))
+        const available = new Map(verified.map(tab => [tab.href, tab]))
         available.set(current.href, current)
         persistPaths(storageKey, currentPaths.filter(href => !tracked.includes(href) || available.has(href)))
         setTabs(tracked.flatMap(href => {
@@ -98,10 +167,14 @@ export function useContractTabs(scope: ContractTabScope | undefined, projectHref
       return
     }
     persistPaths(storageKey, storedPaths(storageKey, organisationId).filter(path => path !== href))
+    forgetActiveTab(storageKey, href)
     const remaining = tabs.filter(tab => tab.href !== href)
     setTabs(remaining)
     if (href === current.href) window.location.assign(remaining.at(-1)?.href ?? projectHref)
-    else trigger.closest("nav")?.querySelector<HTMLAnchorElement>('[aria-current="page"]')?.focus()
+    else {
+      rememberActiveTab(storageKey, current.href)
+      trigger.closest("nav")?.querySelector<HTMLAnchorElement>('[aria-current="page"]')?.focus()
+    }
   }
 
   return { tabs, open, close, blockedAction: unsaved ? blockedAction : undefined }

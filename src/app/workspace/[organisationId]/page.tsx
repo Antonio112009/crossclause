@@ -7,6 +7,8 @@ import { ArrowLeft, ArrowRight, Folder } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { NameForm } from "@/components/name-form"
+import { ResumeContractTab } from "@/components/contract-tabs"
+import { contractTabStorageKey } from "@/lib/contract-tabs"
 import { buttonVariants } from "@/components/ui/button"
 import { workspaceIdentity } from "@/app/_identity"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -77,6 +79,7 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
       <div><dt>{t("role")}</dt><dd className="role-label">{home(`roles.${organisation.role}`)}</dd></div>
       <div><dt>{t("isolation")}</dt><dd>{t((isolation?.isolated ?? organisation.isolated) ? "on" : "off")}</dd></div>
     </dl>
+    <ResumeContractTab organisationId={organisationId.toLowerCase()} storageKey={contractTabStorageKey(scope.actorId, organisationId)} />
     {isolation && <IsolationForm key={isolation.version} isolated={isolation.isolated} label={t("keepIsolated")}
       save={t("saveIsolation")} saving={t("saving")}
       action={saveOrganisationIsolation.bind(null, organisationId, isolation.version)} />}
