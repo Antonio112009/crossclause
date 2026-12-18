@@ -7,6 +7,7 @@ import { integrityDecisionOutcomes, isIntegrityDecisionOutcome, type IntegrityDe
 import { contractLink } from "../lib/contract-links.ts"
 import { checkDraftIntegrity, checkStarterSections, integrityCoverageGaps, findingSeverities, integrityReviewFindings, integrityRulesVersion } from "../lib/draft-integrity.ts"
 import { contractDraftingQuestions, draftingQuestions } from "../lib/drafting-questions.ts"
+import { draftingBriefFields, draftingBriefFieldState, draftingBriefStateLabels } from "../lib/drafting-brief.ts"
 import { governingLawName } from "../lib/governing-law.ts"
 import { localReviewScope } from "../lib/review-scope.ts"
 import { findStarterVersion } from "../lib/starter-templates.ts"
@@ -14,6 +15,7 @@ import { readContractSnapshot } from "./contract-snapshots.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
 import { readOrganisation, validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import { readProject } from "./projects.ts"
+import { readRequiredFieldsForContract } from "./project-templates.ts"
 import { listLinkedScheduleSnapshots } from "./snapshot-schedules.ts"
 
 async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: string) {
@@ -114,7 +116,17 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
     return Map.groupBy(rows, decision => decision.finding)
   })
   const linked = listLinkedScheduleSnapshots(pool, scope, [report.snapshot.id], { requireEdit: false }).catch(() => null)
-  const [history, register] = await Promise.all([decisions, linked])
+  const requiredFields = report.canRun
+    ? readRequiredFieldsForContract(pool, scope).catch(() => undefined)
+    : null
+  const [history, register, template] = await Promise.all([decisions, linked, requiredFields])
+  const templateInputs = template && {
+    name: template.name,
+    version: template.version,
+    fields: draftingBriefFields.filter(({ name }) => template.requiredFields.includes(name)).map(({ name, label }) => ({
+      name, label, status: draftingBriefStateLabels[draftingBriefFieldState(report.contract.draftingBrief, name)],
+    })),
+  }
   const schedules = (register?.get(report.snapshot.id) ?? []).map(schedule => ({
     ...schedule,
     href: contractLink(`/workspace/${scope.organisationId}/projects/${scope.projectId}/contracts/${schedule.contractId}`, {
@@ -129,7 +141,7 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
   }
   const previous = register && !schedules.length ? await previousDecisions(pool, scope, report, history).catch(() => []) : []
   const { contract: _contract, ...scopeReport } = report
-  return { ...scopeReport, decisions: history, scheduleCoverage, previous }
+  return { ...scopeReport, decisions: history, scheduleCoverage, previous, templateInputs }
 }
 
 type DecisionInput = {
@@ -182,7 +194,7 @@ function markdownText(value: string) {
 }
 
 export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof readSnapshotIntegrity>>>, origin: string) {
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, scheduleCoverage, previous } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, scheduleCoverage, previous, templateInputs } = report
   const jurisdiction = governingLaw ? markdownText(governingLaw) : "To be selected"
   const evidenceLink = (clause?: typeof findings[number]["clause"]) =>
     new URL(contractLink(contractHref, { revision: snapshot.revision, clause }), origin).href
@@ -215,6 +227,15 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
       ? "- Starter structure: " + markdownText(starter.title) + " · Version " + starter.version
       : "- Starter structure: Unavailable for this snapshot",
     "",
+    ...(templateInputs ? [
+      "## Required drafting inputs",
+      "",
+      "- " + markdownText(templateInputs.name) + " · Version " + templateInputs.version,
+      "",
+      ...(templateInputs.fields.length ? templateInputs.fields.map(field => "- " + field.label + " · " + field.status)
+        : ["This template version has no required drafting inputs."]),
+      "",
+    ] : templateInputs === undefined ? ["Required drafting inputs are unavailable. Reopen this report to check.", ""] : []),
     "## Findings and evidence",
     "",
     ...(findings.length ? findings.flatMap(finding => [
