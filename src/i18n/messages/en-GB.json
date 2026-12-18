@@ -167,6 +167,7 @@
     "search": "Search insertion commands",
     "empty": "No matching insertion commands.",
     "clause": "Add a clause after this one",
+    "heading": "Rename this clause",
     "reference": "Link to a clause",
     "definition": "Create a definition and link to it",
     "footnote": "Add a footnote",

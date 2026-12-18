@@ -151,9 +151,9 @@ Offer a compact selection toolbar and a full context menu on right-click, keyboa
 **Acceptance.** Right-click a selected sentence without replacing the selection. Ask AI opens a session anchored to that sentence. A clause-wide check labels the wider scope before execution. Opening or dismissing the menu makes no model call or edit. Escape restores focus. Readers cannot rewrite text. Keep standard copy and paste available where permitted.
 
 <a id="ux-012"></a>
-### UX-012 · M0 · draft · Insert structured content with slash commands
+### UX-012 · M0 · verified · Insert structured content with slash commands
 
-At an insertion point, type / to open a searchable command menu. Support /heading, /clause, /definition, /reference, /table, /variable, /formula, /footnote, /page-break, /signature and /ai as their underlying features become available. Show English aliases with localised descriptions, keyboard navigation and a touch equivalent. Localise the menu title, search, empty state and toolbar and close controls. Match searches against both the stable English alias and the current interface description. Put an exact alias before description matches. Keep generated contract wording independent of the interface language. Open the corresponding editor or picker at the cursor. /ai opens the assistant for the current context without automatically submitting text.
+At an insertion point, type / to open a searchable command menu. Support /heading, /clause, /definition, /reference, /table, /variable, /formula, /footnote, /page-break, /signature and /ai as their underlying features become available. Show English aliases with localised descriptions, keyboard navigation and a touch equivalent. Localise the menu title, search, empty state and toolbar and close controls. Match searches against both the stable English alias and the current interface description. Put an exact alias before description matches. Keep generated contract wording independent of the interface language. Open the corresponding editor or picker at the cursor. Keep the menu within the viewport and scroll the results separately from its search and close controls. /ai opens the assistant for the current context without automatically submitting text.
 
 The first commands open the existing clause reference and footnote forms at a caret in an editable paragraph. Open the menu on a slash at the start of a paragraph or after whitespace, or through the editing toolbar. Keep the document unchanged while searching and on cancelling a form. Escape from the slash search inserts the typed slash and query as text. Escape from the toolbar-opened menu cancels it. Ignore slashes inside words, dates, fractions and web addresses.
 
@@ -163,9 +163,13 @@ The /table command opens the table insertion form from a clause paragraph. Choos
 
 From a clause paragraph, /clause opens the outline’s clause title form, including when the outline is collapsed. Save to add a blank clause immediately after the source clause and move the caret into the new body. Cancel to leave the contract unchanged and return to the original caret if the draft has not changed. Undo removes the new clause as one action. If the desktop outline was collapsed when the title form opened, collapse it again after confirmation or cancellation.
 
+From a caret inside a clause, /heading opens its title form with the saved or currently edited heading. Use the same change history and undo as the outline rename control. Keep the body text and clause identity, restore a collapsed outline when the form closes and return to the original caret.
+
 From a clause paragraph, /definition opens a term and meaning form. Saving adds a clause immediately after the current clause and inserts the term at the original caret as a link to the new definition. Undo reverses both changes together.
 
 **Acceptance.** Insert a definition and link to it with /reference. Undo the insertion as a single action. Escape permits a literal slash, and typing dates, fractions or URLs does not unexpectedly invoke a command. Hide unavailable actions and enforce permissions on execution.
+
+**Evidence.** [Keyboard and touch insertion, permissions, literal slashes and undo](../../tests/requirements/UX-012/slash.test.mjs), [localised aliases](../../tests/requirements/UX-001/interface-language.test.mjs), [table insertion](../../tests/requirements/DOC-002/tables.test.mjs), [manual page breaks](../../tests/requirements/DOC-009/page-break.test.mjs) and [text variables](../../tests/requirements/TPL-004/text-variables.test.mjs).
 
 <a id="ux-013"></a>
 ### UX-013 · M1 · draft · Use natural language in the Command Centre
