@@ -5,7 +5,7 @@
 See [OPS-006](operations.md#ops-006) for devices and accessibility and [DOC-012](drafting.md#doc-012) for document views.
 
 <a id="ux-001"></a>
-### UX-001 · M0 · draft · Choose interface language and appearance
+### UX-001 · M0 · verified · Choose interface language and appearance
 
 Default to British English and support Russian. Store user language separately from contract language and governing law. Offer light and dark themes. Print preview uses actual document colours, including background, logo and styling.
 
