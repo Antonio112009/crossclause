@@ -79,7 +79,11 @@ Show the number of open starter and general drafting questions in the viewer’s
 
 Show an internal queue of pending snapshot reviews that the signed-in owner or reviewer can act on. Count each contract once and list every pending snapshot under it with its revision and an exact link to the request. Include reviews the viewer submitted and disclose the overlap. Returned snapshots and archived projects leave the queue. On Home show the count only to the owner of a non-isolated organisation. Inside its workspace reviewers see the queue within their current project grants. Distinguish an unavailable queue from an empty one.
 
+When browser Back or Forward returns to Home, request it again before showing cards from an earlier visit. The cards use the current session, project grants, isolation settings and counts. Keep previous cards hidden when the browser restores the page from cache.
+
 **Acceptance.** Two pending findings on one assigned document count once. Selecting an activity opens the relevant revision. Show a clear empty state for a new organisation. For [isolated organisations](workspace.md#org-006), show only the workspace entry outside it and reveal activity and counts inside. Recheck access on opening and restoring Home. A failed load never looks like zero work.
+
+**Evidence.** [Current activity, project scope and restoration of Home from browser history](../../tests/requirements/UX-005/activity.test.mjs).
 
 <a id="ux-006"></a>
 ### UX-006 · M0 · draft · Navigate the editor from the left

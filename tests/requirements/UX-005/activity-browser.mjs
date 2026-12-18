@@ -6,6 +6,7 @@ import { chromium } from "playwright"
 import { readDraft } from "../../../src/lib/contract.ts"
 import { createContract as createStoredContract, saveContract } from "../../../src/server/contracts.ts"
 import { recentOrganisationActivity } from "../../../src/server/organisation-activity.ts"
+import { changeOrganisationIsolation, readOrganisationIsolation } from "../../../src/server/organisation-isolation.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { setProjectArchived } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
@@ -100,10 +101,44 @@ try {
   await feed(page).getByRole("link", { name: /Newest agreement/ }).waitFor()
   assert.equal(await feed(page).getByRole("link").count(), 3)
   assert.equal(await activity(page, restrictedTitle).count(), 0)
-  await setIsolation(true)
-  assert.equal(await recentOrganisationActivity(pool, scope, "home"), null)
-  await page.goto(home)
+  const organisationCard = page.getByRole("link", { name: /Browser Fixture Studio/ })
+  await organisationCard.click()
+  await page.waitForURL(organisation)
+  const visibleVersion = await readOrganisationIsolation(pool, scope)
+  assert.equal(await changeOrganisationIsolation(pool, scope, visibleVersion.version, true), "saved")
+  const nextHome = () => page.waitForResponse(response => response.url() === home && response.request().isNavigationRequest())
+  const navigations = []
+  const observe = request => navigations.push(`${request.isNavigationRequest() ? "document" : "fetch"} ${new URL(request.url()).pathname}`)
+  page.on("request", observe)
+  const backRequest = nextHome()
+  const back = await page.goBack({ waitUntil: "commit" })
+  try {
+    assert.equal((await backRequest).status(), 200)
+  } catch (error) {
+    throw new Error(`Visited ${new URL(page.url()).pathname}; result ${back?.status() ?? "same document"}; requests ${navigations.join(", ")}`, { cause: error })
+  } finally {
+    page.off("request", observe)
+  }
+  await organisationCard.waitFor()
   assert.equal(await feed(page).count(), 0)
+  assert.equal(await page.getByText(allowedTitle, { exact: true }).count(), 0)
+
+  const hiddenVersion = await readOrganisationIsolation(pool, scope)
+  assert.equal(await changeOrganisationIsolation(pool, scope, hiddenVersion.version, false), "saved")
+  await page.reload()
+  await activity(page, allowedTitle).waitFor()
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })))
+  await activity(page, allowedTitle).waitFor({ state: "hidden" })
+  assert.equal(await organisationCard.isVisible(), false)
+  const cachedVersion = await readOrganisationIsolation(pool, scope)
+  assert.equal(await changeOrganisationIsolation(pool, scope, cachedVersion.version, true), "saved")
+  const restoredRequest = nextHome()
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })))
+  assert.equal((await restoredRequest).status(), 200)
+  await organisationCard.waitFor()
+  assert.equal(await recentOrganisationActivity(pool, scope, "home"), null)
+  assert.equal(await feed(page).count(), 0)
+  assert.equal(await page.getByText(allowedTitle, { exact: true }).count(), 0)
   await reader.goto(organisation)
   const readerLink = activity(reader, allowedTitle)
   await readerLink.waitFor()
