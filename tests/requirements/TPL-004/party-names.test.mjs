@@ -2,5 +2,5 @@
 import test from "node:test"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
-test("TPL-004 a saved party name is available only to editors and stays fixed in client copies", () =>
+test("TPL-004 saved brief values are available only to editors and stay fixed in client copies", () =>
   runBrowserFixture("tests/requirements/TPL-004/party-names-browser.mjs"))
