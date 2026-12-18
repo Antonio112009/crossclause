@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import { workspaceIdentity } from "@/app/_identity"
 import { writeDraftDocx } from "@/lib/docx"
 import { readClientSnapshot } from "@/server/client-snapshot"
+import { resolveClientLogo } from "@/server/letterhead-logo"
 import { validUuid } from "@/server/organisations"
 import { recordWordExport } from "@/server/word-export-events"
 
@@ -27,7 +28,9 @@ export async function GET(request: Request, { params }: {
       "content-disposition": 'attachment; filename="crossclause-draft-revision-' + source.snapshot.revision + '.docx"',
     }
     if (request.method === "HEAD") return new Response(null, { headers: downloadHeaders })
-    const archive = await writeDraftDocx(source.draft, source.letterhead)
+    const logo = await resolveClientLogo(pool, scope, source.letterhead?.logoSha256)
+    const archive = await writeDraftDocx(source.draft, source.letterhead,
+      logo && { data: logo.png, width: logo.width, height: logo.height })
     const requestId = randomUUID()
     if (!await recordWordExport(pool, scope, source.snapshot, requestId)) return new Response(null, { status: 404, headers })
     return new Response(archive, { headers: { ...downloadHeaders, "x-request-id": requestId } })

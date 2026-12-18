@@ -2,10 +2,11 @@
 import type { Pool } from "pg"
 import { parseLetterhead, type LetterheadDetails, type RevisionLetterhead } from "../lib/letterheads.ts"
 import type { ProjectScope } from "./projects.ts"
+import { normaliseLetterheadLogo } from "./letterhead-logo.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
 
 type Letterhead = RevisionLetterhead & { createdBy: string; createdAt: Date }
-const columns = 'letterhead_id AS id, version, created_by AS "createdBy", created_at AS "createdAt", name, paper, margin, typeface, colour, heading, cover_page AS cover, footer, watermark'
+const columns = 'letterhead_id AS id, version, created_by AS "createdBy", created_at AS "createdAt", name, paper, margin, typeface, colour, heading, cover_page AS cover, footer, watermark, logo_sha256 AS "logoSha256"'
 
 export function listLetterheads(pool: Pool, scope: OrganisationScope) {
   return withOrganisationRead(pool, scope, async client => {
@@ -32,7 +33,7 @@ export function listProjectLetterheads(pool: Pool, scope: ProjectScope, selected
   return withOrganisationRead(pool, scope, async client => {
     await client.query("SELECT set_config('crossclause.presentation_project_id', $1, true)", [scope.projectId])
     const { rows } = await client.query<RevisionLetterhead>(`
-      SELECT letterhead_id AS id, version, name, paper, margin, typeface, colour, heading, cover_page AS cover, footer, watermark
+      SELECT letterhead_id AS id, version, name, paper, margin, typeface, colour, heading, cover_page AS cover, footer, watermark, logo_sha256 AS "logoSha256"
       FROM crossclause.letterhead_version
       WHERE organisation_id = $1 AND crossclause.can_edit_project($1, $2)
         AND ($3::uuid IS NULL OR (letterhead_id = $3 AND version = $4))
@@ -43,22 +44,31 @@ export function listProjectLetterheads(pool: Pool, scope: ProjectScope, selected
 }
 
 export async function saveLetterhead(pool: Pool, scope: OrganisationScope, input: {
-  id: string; base: number; requestId: string; details: LetterheadDetails
-}): Promise<"saved" | "unchanged" | "conflict" | "unavailable"> {
+  id: string; base: number; requestId: string; details: LetterheadDetails; logo?: File | null
+}): Promise<"saved" | "unchanged" | "conflict" | "unavailable" | "invalidLogo"> {
   const { id, base, requestId } = input
   const details = parseLetterhead(input.details)
   if (!details || ![id, requestId].every(validUuid) || !Number.isInteger(base) || base < 0 || base >= 2_147_483_647) return "unavailable"
 
   const { organisationId, actorId } = scope
-  const matches = (entry?: Letterhead) => entry && Boolean(entry.cover) === Boolean(details.cover) && (entry.footer ?? "") === (details.footer ?? "") &&
-    (entry.watermark ?? "none") === (details.watermark ?? "none") &&
-    Object.entries(details).every(([key, value]) => entry[key as keyof LetterheadDetails] === value)
   return withOrganisationWrite(pool, scope, async client => {
     const owner = await client.query(`
       SELECT FROM crossclause.membership
       WHERE organisation_id = $1 AND account_id = $2 AND permission_role = 'owner' AND revoked_at IS NULL
     `, [organisationId, actorId])
     if (!owner.rowCount) return "unavailable"
+
+    const uploaded = input.logo ? await normaliseLetterheadLogo(input.logo) : null
+    if (input.logo && !uploaded) return "invalidLogo"
+    const originalLogo = input.logo === undefined && base > 0 ? await client.query<{ sha256: string | null }>(`
+      SELECT logo_sha256 AS sha256 FROM crossclause.letterhead_version
+      WHERE organisation_id = $1 AND letterhead_id = $2 AND version = $3
+    `, [organisationId, id, base]) : null
+    const sha256 = uploaded?.sha256 ?? originalLogo?.rows[0]?.sha256 ?? null
+    const matches = (entry?: Letterhead) => entry && Boolean(entry.cover) === Boolean(details.cover) &&
+      (entry.footer ?? "") === (details.footer ?? "") && (entry.watermark ?? "none") === (details.watermark ?? "none") &&
+      (entry.logoSha256 ?? null) === sha256 &&
+      Object.entries(details).every(([key, value]) => key === "logoSha256" || entry[key as keyof LetterheadDetails] === value)
 
     const priorRequest = await client.query<Letterhead>(`
       SELECT ${columns} FROM crossclause.letterhead_version
@@ -78,12 +88,21 @@ export async function saveLetterhead(pool: Pool, scope: OrganisationScope, input
 
     const result = await client.query(`
       INSERT INTO crossclause.letterhead_version
-        (organisation_id, letterhead_id, version, request_id, created_by, name, paper, margin, typeface, colour, heading, cover_page, footer, watermark)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        (organisation_id, letterhead_id, version, request_id, created_by, name, paper, margin, typeface, colour, heading, cover_page, footer, watermark, logo_sha256)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
       ON CONFLICT DO NOTHING
     `, [organisationId, id, base + 1, requestId, actorId, details.name, details.paper,
-      details.margin, details.typeface, details.colour, details.heading, Boolean(details.cover), details.footer ?? "", details.watermark ?? "none"])
-    if (result.rowCount) return "saved"
+      details.margin, details.typeface, details.colour, details.heading, Boolean(details.cover), details.footer ?? "", details.watermark ?? "none", sha256])
+    if (result.rowCount) {
+      if (uploaded) {
+        await client.query(`
+          INSERT INTO crossclause.letterhead_logo (organisation_id, sha256, png, width, height, created_by)
+          VALUES ($1, $2, $3, $4, $5, $6)
+          ON CONFLICT (organisation_id, sha256) DO NOTHING
+        `, [organisationId, uploaded.sha256, uploaded.png, uploaded.width, uploaded.height, actorId])
+      }
+      return "saved"
+    }
 
     const retry = await client.query<Letterhead>(`
       SELECT ${columns} FROM crossclause.letterhead_version

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
-  AlignmentType, Bookmark, Document, Footer, FootnoteReferenceRun, Header, HeadingLevel, InternalHyperlink, LevelFormat, LevelSuffix, PageBreak, PageNumber, Packer, Paragraph, Tab, Table, TableCell, TableRow, TabStopType, Textbox, TextRun, WidthType,
+  AlignmentType, Bookmark, Document, Footer, FootnoteReferenceRun, Header, HeadingLevel, ImageRun, InternalHyperlink, LevelFormat, LevelSuffix, PageBreak, PageNumber, Packer, Paragraph, Tab, Table, TableCell, TableRow, TabStopType, Textbox, TextRun, WidthType,
   type NumberingDefinition, type ParagraphChild,
 } from "docx"
 import type { ClauseId, ClientBlock, ClientDraft, ClientInline } from "./contract"
+import { letterheadLogoSize, type LetterheadLogoImage } from "./letterhead-logo.ts"
 
 import { letterheadPaper, letterheadTypefaces, letterheadWatermarkColour, letterheadWatermarks, plainLetterhead, type LetterheadStyle } from "./letterheads.ts"
 
@@ -50,7 +51,7 @@ const listFormats = {
   i: LevelFormat.LOWER_ROMAN, I: LevelFormat.UPPER_ROMAN,
 } as const
 
-export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadStyle> = plainLetterhead): Promise<Blob> {
+export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadStyle> = plainLetterhead, logo?: LetterheadLogoImage): Promise<Blob> {
   const size = letterheadPaper[style.paper]
   const margin = twips(style.margin)
   const colour = style.colour.slice(1).toUpperCase()
@@ -154,11 +155,16 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
         })],
       })] }) },
       children: [
-        ...(style.heading ? [new Paragraph({ keepNext: true, alignment: coverAlignment,
+        ...(logo ? [new Paragraph({ keepNext: true, alignment: coverAlignment,
           spacing: { before: coverSpacing, after: 160 },
+          children: [new ImageRun({ data: logo.data, type: "png", transformation: letterheadLogoSize(logo.width, logo.height),
+            altText: { title: "Company logo", description: "Company logo", name: "Company logo" } })],
+        })] : []),
+        ...(style.heading ? [new Paragraph({ keepNext: true, alignment: coverAlignment,
+          spacing: { before: logo ? undefined : coverSpacing, after: 160 },
           children: [new TextRun({ text: style.heading, bold: true, color: colour })] })] : []),
         new Paragraph({ keepNext: true, alignment: coverAlignment,
-          spacing: !style.heading && coverSpacing ? { before: coverSpacing } : undefined,
+          spacing: !logo && !style.heading && coverSpacing ? { before: coverSpacing } : undefined,
           children: [new TextRun({ text: "Draft", bold: true, size: 20 })] }),
         title,
         ...(parties ? [new Paragraph({ text: parties, alignment: coverAlignment })] : []),

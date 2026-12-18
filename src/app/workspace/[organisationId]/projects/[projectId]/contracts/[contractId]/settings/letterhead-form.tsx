@@ -3,16 +3,15 @@
 
 import { useActionState, useState } from "react"
 import { Button } from "@/components/ui/button"
-import type { ClientDraft } from "@/lib/contract"
 import type { RevisionLetterhead } from "@/lib/letterheads"
-import { renderPrintDocument } from "@/lib/print-document"
 
 function optionKey(letterhead: RevisionLetterhead | null) {
   return letterhead ? letterhead.id + ":" + letterhead.version : "plain"
 }
 
-export function LetterheadForm({ selected, letterheads, draft, action }: {
-  selected: RevisionLetterhead | null; letterheads: RevisionLetterhead[]; draft: ClientDraft
+export function LetterheadForm({ selected, letterheads, action, previewHref, revision }: {
+  selected: RevisionLetterhead | null; letterheads: RevisionLetterhead[]
+  previewHref: string; revision: number
   action: (_previous: string | null, form: FormData) => Promise<string | null>
 }) {
   const [message, submit, pending] = useActionState(action, null)
@@ -22,6 +21,7 @@ export function LetterheadForm({ selected, letterheads, draft, action }: {
   const choices = selected && !letterheads.some(item => optionKey(item) === original)
     ? [selected, ...letterheads] : letterheads
   const chosen = choices.find(item => optionKey(item) === choice)
+  const layoutHref = previewHref + "?" + new URLSearchParams({ revision: String(revision), layout: choice })
 
   return <div className="letterhead-designer">
     <form className="identity-form" action={submit}>
@@ -44,7 +44,7 @@ export function LetterheadForm({ selected, letterheads, draft, action }: {
     </form>
     <section id="contract-letterhead-preview" aria-labelledby="contract-preview-title" className="letterhead-sample" hidden={!previewOpen}>
       <header><h3 id="contract-preview-title">{chosen ? chosen.name + " · Version " + chosen.version : "Plain layout"}</h3></header>
-      {previewOpen && <iframe title="Contract layout preview" sandbox="" srcDoc={renderPrintDocument(draft, chosen)} />}
+      {previewOpen && <iframe title="Contract layout preview" sandbox="allow-same-origin" src={layoutHref} />}
     </section>
   </div>
 }

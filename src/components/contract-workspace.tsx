@@ -436,8 +436,17 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     setExportState("preparing")
     try {
       const draft = clientDraftFromEditor(snapshot ?? draftFromEditor(editor.state.doc), agreement)
+      const { revision, letterhead } = remote.confirmed
       const { writeDraftDocx } = await import("@/lib/docx")
-      const file = await writeDraftDocx(draft, remote.confirmed.letterhead ?? undefined)
+      let logo
+      if (stored && letterhead?.logoSha256) {
+        const response = await fetch(stored.contractHref + "/preview?revision=" + revision + "&asset=logo")
+        const width = Number(response.headers.get("X-Crossclause-Logo-Width"))
+        const height = Number(response.headers.get("X-Crossclause-Logo-Height"))
+        if (!response.ok || !width || !height) throw Error("Letterhead logo is unavailable")
+        logo = { data: new Uint8Array(await response.arrayBuffer()), width, height }
+      }
+      const file = await writeDraftDocx(draft, letterhead ?? undefined, logo)
       const url = URL.createObjectURL(file)
       const download = document.createElement("a")
       try {

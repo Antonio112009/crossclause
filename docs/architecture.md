@@ -36,6 +36,8 @@ The direct packages in the first editor manifest were compared with the npm late
 
 The editor does not use Next.js Image Optimisation. The optional Sharp dependency is removed from this version of Next.js through a pinned pnpm override. Revisit this decision if a feature uses server-side image processing or the deployment changes to Next.js standalone output. See the [framework's Sharp requirements](https://nextjs.org/docs/messages/sharp-missing-in-production).
 
+Letterhead logos use the MIT-licensed [pngjs 7.0.0](https://registry.npmjs.org/pngjs/latest) for bounded server-side decoding and normalisation of static PNG files. The package has no runtime dependencies. The Node 26 application uses [the 6.0.5 declarations](https://www.npmjs.com/package/@types/pngjs/v/6.0.5) and leaves image resizing to the client presentation. The Next.js image optimisation override still applies.
+
 ## Process boundaries
 
 Use one TypeScript repository initially. Next.js serves the browser, HTTP API and [MCP](https://modelcontextprotocol.io/specification/latest/basic/transports). All three invoke the same domain commands with user context. Consider a separate Hono API if independent scaling needs are measured or transport compatibility requires it. At present it would duplicate routing and access control.
