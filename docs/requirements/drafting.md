@@ -15,6 +15,8 @@ A blank draft starts with a title and an empty editable clause. Persist the draf
 
 From a working draft, owners and editors can record an optional drafting brief with both party names, our party’s role, transaction type, document language and dispute forum. Keep governing law and review dates as separate settings. Show the recorded role in the editor header. Save a changed brief as an attributed revision with the same wording. Identical values leave the revision unchanged. Retry an accepted change without creating another revision and flag a stale underlying revision. Restoring a saved revision restores its brief. A new copy starts with its brief fields open. Client exports use only the selected contract wording and presentation.
 
+Editors can copy a client name from the selected project’s [client directory](workspace.md#org-009) into the other party field. List only names linked to that active project. Leave the field editable and save its value only through the usual brief confirmation. Store the copy with the revision so later directory changes leave the saved brief unchanged. A missing or unavailable list leaves manual entry available.
+
 Editors can record payment timing in the private, revisioned brief to drive [acceptance questions](review.md#rev-010).
 
 **Acceptance.** Save without a forum or price. Template substitutions leave the original intact. Never infer governing law from location without confirmation.
