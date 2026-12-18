@@ -18,7 +18,7 @@ import { projectFoldersHref } from "@/lib/project-folders"
 import { workspaceIdentity } from "@/app/_identity"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
-import { contractReviewStatuses, contractTitleLimit, listContracts } from "@/server/contracts"
+import { contractReviewStatuses, contractTitleLimit, listContractsWithReviewStatus } from "@/server/contracts"
 import { listFavouriteContractIds } from "@/server/contract-favourites"
 import { listPinnedContractIds } from "@/server/contract-pins"
 import { listContractTags } from "@/server/contract-tags"
@@ -43,7 +43,7 @@ export default async function ProjectPage({ params, searchParams }: {
   if (!project || !organisation) notFound()
   const projectScope = { ...scope, projectId }
   const results = await Promise.all([
-    listContracts(pool, projectScope), listFavouriteContractIds(pool, projectScope), listPinnedContractIds(pool, projectScope),
+    listContractsWithReviewStatus(pool, projectScope), listFavouriteContractIds(pool, projectScope), listPinnedContractIds(pool, projectScope),
     listContractTags(pool, projectScope),
   ]).catch(() => null)
   if (!results) return <IdentityUnavailable />

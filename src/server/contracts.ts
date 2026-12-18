@@ -52,7 +52,17 @@ function initialDraft(headings: readonly string[]) {
   }
 }
 
-export function listContracts(pool: Pool, scope: ProjectScope) {
+export function listContracts(pool: Pool, scope: ProjectScope): Promise<ContractSummary[]> {
+  return withOrganisationRead(pool, scope, async client => {
+    const result = await client.query<ContractSummary>(`
+      SELECT contract_id AS id, title FROM crossclause.contract
+      WHERE organisation_id = $1 AND project_id = $2 ORDER BY title, contract_id
+    `, [scope.organisationId, scope.projectId])
+    return result.rows
+  })
+}
+
+export function listContractsWithReviewStatus(pool: Pool, scope: ProjectScope) {
   return withOrganisationRead(pool, scope, async client => {
     const result = await client.query<ContractSummary & { reviewStatus: ContractReviewStatus | null }>(`
       SELECT contract.contract_id AS id, contract.title,
