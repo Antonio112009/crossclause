@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
-import { noteReasons } from "@/lib/clause-notes"
+import { discussionReplyAnchor, noteReasons } from "@/lib/clause-notes"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { isClauseId, readClauseNoteSelection, targetTitle, type OrderedDraft } from "@/lib/contract"
 import { listClauseReactions, type ClauseReaction } from "@/server/clause-reactions"
@@ -57,7 +57,9 @@ function Notes({ notes, reactions, draft, href, scope, writable, colleagues, vie
           <Link href={contractLink(href, { revision: note.revision, clause: note.clause, note: note.selection ? note.id : undefined })}>Original revision {note.revision}</Link>
         </footer>
         {note.activity.length > 0 && <ol className="discussion-history" aria-label="Discussion history">
-          {note.activity.map(event => <li key={event.id}>
+          {note.activity.map(event => <li key={event.id}
+            id={event.kind === "reply" ? discussionReplyAnchor(note.id, event.id) : undefined}
+            tabIndex={event.kind === "reply" ? -1 : undefined}>
             <p className="discussion-author">{event.author} · <DiscussionTime date={new Date(event.createdAt)} /></p>
             {event.mention && <p className="discussion-author">Mentioned @{event.mention}</p>}
             <p className="clause-note-body">{event.body ?? {

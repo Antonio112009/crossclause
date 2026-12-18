@@ -9,6 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { draftingRoleLimit } from "@/lib/drafting-brief"
 import { governingLawNameLimit, governingLaws } from "@/lib/governing-law"
 import { contractTagLimit } from "@/lib/contract-tags"
+import { discussionReplyAnchor } from "@/lib/clause-notes"
 import { contractLink } from "@/lib/contract-links"
 import { projectFoldersHref } from "@/lib/project-folders"
 import { searchApprovals, searchKinds, searchQueryLimit, searchResultLimit, type WorkspaceSearchHit, type WorkspaceSearchState } from "@/lib/workspace-search"
@@ -23,7 +24,10 @@ function hitHref(organisationId: string, hit: WorkspaceSearchHit) {
   })
   if (!hit.contractId) return project
   const contract = `${project}/contracts/${hit.contractId}`
-  if (hit.noteId) return `${contract}/notes#note-${hit.noteId}`
+  if (hit.noteId) {
+    const anchor = hit.replyId ? discussionReplyAnchor(hit.noteId, hit.replyId) : "note-" + hit.noteId
+    return `${contract}/notes#${anchor}`
+  }
   return hit.clause || hit.approval || hit.partyRole || hit.archived || hit.matchedDate
     ? contractLink(contract, { revision: hit.revision ?? undefined, clause: hit.clause ?? undefined })
     : contract
@@ -72,9 +76,9 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
             const value = comparisonValue(hit)
             const included = clauses.some(clause => clause.value === value)
             return <li className={value ? "clause-search-result" : undefined} key={href}>
-              <Link href={href} className="organisation-link workspace-search-result">
+              <Link href={href} prefetch={hit.noteId ? false : undefined} className="organisation-link workspace-search-result">
                 <span className="organisation-title">
-                  <strong>{hit.kind === "note" ? t("note") : hit.title}</strong>
+                  <strong>{hit.kind === "note" || hit.kind === "reply" ? t(hit.kind) : hit.title}</strong>
                   {source && <span>{source}</span>}
                   {hit.snippet && <span className="workspace-search-snippet">{hit.snippet}</span>}
                 </span>

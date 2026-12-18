@@ -103,6 +103,8 @@ Search project and contract names, current saved clause text and internal notes 
 
 Search ordered and unordered lists inside saved clauses, including nested items and their footnotes. Preserve reading order for quoted phrases, with the same project access and revision links as other clause text.
 
+Search the body of replies in accessible clause discussions separately from the original notes. Link a result to the exact reply in its original thread, using the reply’s posting date for date filters. Apply current project and discussion access to the result, snippet and count.
+
 Include accessible project folder names with a link to the matching folder. Include accessible client names. A project filter includes clients linked to that project. Return each matching client record once and link to its visible directory or project entry.
 
 Search the names and descriptions of [project templates](templates.md#tpl-001) in available projects. Group matches separately and identify the project and template version. Open the exact version in its library. Use the same current editor access as the library. Existing project templates have no stored creation date, so omit them when any date filter is selected. Contract-specific filters apply to contracts and clauses.
@@ -117,4 +119,4 @@ From version history, explicitly open a search scoped to one saved revision of o
 
 **Acceptance.** Editors find a term in a clause and note. Readers see no trace of restricted notes in suggestions or counts. Include archives and past revisions only on request. On a given day, find matching visible records created or saved that day and exclude them when the date range falls entirely before or after it.
 
-**Evidence.** [Current clauses, archived and exact revisions, template versions, dates and project access](../../tests/requirements/LNK-009/search.test.mjs).
+**Evidence.** [Current clauses, discussion replies, archived and exact revisions, template versions, dates and project access](../../tests/requirements/LNK-009/search.test.mjs).

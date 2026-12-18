@@ -35,3 +35,7 @@ export type NoteReaction = keyof typeof noteReactions
 export function validNoteReaction(value: unknown): value is NoteReaction {
   return typeof value === "string" && Object.hasOwn(noteReactions, value)
 }
+
+export function discussionReplyAnchor(noteId: string, replyId: string) {
+  return `reply-${noteId}-${replyId}`
+}
