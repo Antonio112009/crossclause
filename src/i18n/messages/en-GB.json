@@ -552,6 +552,15 @@
     "emptyProjects": "No linked projects.",
     "empty": "No client records yet."
   },
+  "findingStatus": {
+    "label": "Decision status",
+    "all": "All statuses",
+    "open": "Open",
+    "confirmed": "Confirmed",
+    "dismissed": "Dismissed",
+    "risk-accepted": "Risk accepted",
+    "referred": "Referred for review"
+  },
   "notificationInbox": {
     "switchOrganisation": "Switch organisation",
     "organisationsUnavailable": "Other organisations are unavailable.",
