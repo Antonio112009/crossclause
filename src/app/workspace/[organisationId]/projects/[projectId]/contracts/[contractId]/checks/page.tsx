@@ -40,6 +40,46 @@ function savedCheckOutcome(run: IntegrityRun, check: SavedCheck) {
   return run.result?.starterGap ? starterCoverageGaps[run.result.starterGap] : "Starter result unavailable"
 }
 
+function SavedScheduleChecks({ run, contractHref }: { run: IntegrityRun; contractHref: string }) {
+  if (!run.scheduleInputs.length) return null
+  const results = new Map(run.result?.schedules?.map(item => [item.linkId, item]))
+  const project = contractHref.slice(0, contractHref.lastIndexOf("/contracts/"))
+  return <section className="space-y-2" aria-label="Schedule check results">
+    <strong>Selected schedules</strong>
+    <ul className="discussion-history">
+      {run.scheduleInputs.map(schedule => {
+        const input = schedule.contractId && schedule.revision !== null
+          ? { href: project + "/contracts/" + schedule.contractId, revision: schedule.revision } : null
+        const result = results.get(schedule.linkId)
+        const outcome = run.status !== "completed" ? savedCheckProgress[run.status]
+          : result?.status === "completed" ? "Completed"
+            : result?.status === "failed" ? "Check failed" : "Schedule result unavailable"
+        return <li key={schedule.linkId} className="space-y-1">
+          {input ? <Link href={contractLink(input.href, { revision: input.revision })}>
+            {schedule.title} · {schedule.name} · Revision {input.revision}
+          </Link> : <strong>Linked schedule unavailable</strong>}
+          <p>{outcome}</p>
+          {input && result?.status === "completed" && <>
+            <p>Clauses checked · {result.checkedClauses}</p>
+            <p>{result.findingCount} {result.findingCount === 1 ? "finding" : "findings"}</p>
+            {result.findingCount > result.findings.length && <p>
+              Showing the first {result.findings.length} findings. {schedule.snapshotId &&
+                <Link href={input.href + "/checks?" + new URLSearchParams({ snapshot: schedule.snapshotId })}>Open full schedule report</Link>}
+            </p>}
+            {result.findings.length > 0 && <ul className="discussion-history">
+              {result.findings.map(finding => <li key={finding.id}>
+                <Link href={contractLink(input.href, { revision: input.revision, clause: finding.clause })}>
+                  {finding.label} · {finding.heading}
+                </Link>
+              </li>)}
+            </ul>}
+          </>}
+        </li>
+      })}
+    </ul>
+  </section>
+}
+
 function ReviewDecision({ entry }: { entry: IntegrityDecision }) {
   return <>
     <p><strong>{integrityDecisionOutcomes[entry.outcome]}</strong> · {entry.author} ·{" "}
@@ -176,9 +216,9 @@ export default async function IntegrityPage({ params, searchParams }: {
     </section>}
     <section className="workspace-projects" aria-labelledby="integrity-runs-title">
       <h2 id="integrity-runs-title">Saved check runs</h2>
-      <p>Run selected structural checks on this fixed revision. These checks use no AI or external services.</p>
+      <p>Run structural checks on this fixed revision or its linked schedules. The checks run locally.</p>
       {canRun && <IntegrityRunForm key={runs[0]?.id ?? snapshot.id} operation="queue"
-        action={changeIntegrityRun.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID(), "queue")} />}
+        schedules={scheduleCoverage.schedules} action={changeIntegrityRun.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID(), "queue")} />}
       {runs.length > 0 && <>
         <form method="get" className="my-3">
           <input type="hidden" name="snapshot" value={snapshot.id} />
@@ -201,6 +241,7 @@ export default async function IntegrityPage({ params, searchParams }: {
               {run.retryOf && <p>{runIds.has(run.retryOf)
                 ? <Link href={`#check-run-${run.retryOf}`}>Retry of failed run</Link>
                 : "Retry of a previous failed run"}</p>}
+              <SavedScheduleChecks run={run} contractHref={contractHref} />
               {run.result && <details>
                 <summary>{run.result.findings.length} {run.result.findings.length === 1 ? "finding" : "findings"}</summary>
                 {run.result.checkedClauses !== null && <p>Clauses checked · {run.result.checkedClauses}</p>}
