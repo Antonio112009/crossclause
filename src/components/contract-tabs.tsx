@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { Columns2, X } from "lucide-react"
 import { useTranslations } from "next-intl"
@@ -108,6 +108,12 @@ export function useContractTabs(scope: ContractTabScope | undefined, projectHref
   const organisationId = scope?.organisationId
   const [tabs, setTabs] = useState<ContractTab[]>(current ? [current] : [])
   const [blockedAction, setBlockedAction] = useState<"close" | "switch">()
+  const closing = useRef<AbortController>(null)
+  const latestUnsaved = useRef(unsaved)
+
+  useLayoutEffect(() => { latestUnsaved.current = unsaved }, [unsaved])
+  useEffect(() => () => closing.current?.abort(), [scope])
+
 
   useEffect(() => {
     if (!scope) return
@@ -166,15 +172,43 @@ export function useContractTabs(scope: ContractTabScope | undefined, projectHref
       setBlockedAction("close")
       return
     }
-    persistPaths(storageKey, storedPaths(storageKey, organisationId).filter(path => path !== href))
-    forgetActiveTab(storageKey, href)
+    const active = href === current.href
+    const paths = storedPaths(storageKey, organisationId).filter(path => path !== href)
     const remaining = tabs.filter(tab => tab.href !== href)
-    setTabs(remaining)
-    if (href === current.href) window.location.assign(remaining.at(-1)?.href ?? projectHref)
-    else {
-      rememberActiveTab(storageKey, current.href)
-      trigger.closest("nav")?.querySelector<HTMLAnchorElement>('[aria-current="page"]')?.focus()
+
+    function finish(destination?: string) {
+      if (!current || !storageKey || !organisationId || !projectHref) return
+      persistPaths(storageKey, storedPaths(storageKey, organisationId).filter(path => path !== href))
+      forgetActiveTab(storageKey, href)
+      setTabs(tabs => tabs.filter(tab => tab.href !== href))
+      if (active) window.location.assign(destination ?? projectHref)
+      else {
+        rememberActiveTab(storageKey, current.href)
+        trigger.closest("nav")?.querySelector<HTMLAnchorElement>('[aria-current="page"]')?.focus()
+      }
     }
+
+    if (!active || remaining.length || !paths.length) {
+      finish(remaining.at(-1)?.href)
+      return
+    }
+
+    if (closing.current) return
+    const controller = new AbortController()
+    closing.current = controller
+    // A close can arrive before the first scoped tab lookup finishes.
+    void requestTabs(organisationId, paths, controller.signal).catch(() => undefined).then(verified => {
+      if (controller.signal.aborted) return
+      if (latestUnsaved.current) {
+        setBlockedAction("close")
+        return
+      }
+      const tracked = storedPaths(storageKey, organisationId)
+      const next = paths.findLast(path => tracked.includes(path) && verified?.some(tab => tab.href === path))
+      finish(next)
+    }).finally(() => {
+      if (closing.current === controller) closing.current = null
+    })
   }
 
   return { tabs, open, close, blockedAction: unsaved ? blockedAction : undefined }
