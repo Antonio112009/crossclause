@@ -12,6 +12,7 @@ import { readContractSnapshot } from "./contract-snapshots.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
 import { readOrganisation, validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import { readProject } from "./projects.ts"
+import { listLinkedScheduleSnapshots } from "./snapshot-schedules.ts"
 
 async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: string) {
   const [snapshot, organisation, project] = await Promise.all([
@@ -42,7 +43,7 @@ async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: st
 export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, snapshotId: string, { requireExport = false } = {}) {
   const report = await snapshotFindings(pool, scope, snapshotId)
   if (!report || (requireExport && !report.canExport)) return null
-  const decisions = await withOrganisationRead(pool, scope, async client => {
+  const decisions = withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<IntegrityDecision>(`
       SELECT decision_id AS id, finding, outcome, reason, author_name AS author, recorded_at AS "recordedAt"
       FROM crossclause.integrity_finding_decision
@@ -51,7 +52,21 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
     `, [scope.organisationId, scope.projectId, scope.contractId, report.snapshot.revision, integrityRulesVersion])
     return Map.groupBy(rows, decision => decision.finding)
   })
-  return { ...report, decisions }
+  const linked = listLinkedScheduleSnapshots(pool, scope, [report.snapshot.id], { requireEdit: false }).catch(() => null)
+  const [history, register] = await Promise.all([decisions, linked])
+  const schedules = (register?.get(report.snapshot.id) ?? []).map(schedule => ({
+    ...schedule,
+    href: contractLink(`/workspace/${scope.organisationId}/projects/${scope.projectId}/contracts/${schedule.contractId}`, {
+      revision: schedule.revision,
+    }),
+  }))
+  const scheduleCoverage = {
+    schedules,
+    summary: register === null ? "The schedule register is unavailable. Reopen this report to check its coverage."
+      : schedules.length ? "These schedules are linked to this snapshot. Their contents are outside this check."
+      : "No schedules are linked to this snapshot.",
+  }
+  return { ...report, decisions: history, scheduleCoverage }
 }
 
 type DecisionInput = {
@@ -104,7 +119,7 @@ function markdownText(value: string) {
 }
 
 export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof readSnapshotIntegrity>>>, origin: string) {
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, scheduleCoverage } = report
   const jurisdiction = governingLaw ? markdownText(governingLaw) : "To be selected"
   const evidenceLink = (clause?: typeof findings[number]["clause"]) =>
     new URL(contractLink(contractHref, { revision: snapshot.revision, clause }), origin).href
@@ -157,6 +172,10 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
     "## Coverage gaps",
     "",
     integrityCoverageGaps,
+    "",
+    scheduleCoverage.summary,
+    ...scheduleCoverage.schedules.map(schedule => "- [" + markdownText(schedule.title) + " · " +
+      markdownText(schedule.name) + " · Revision " + schedule.revision + "](" + new URL(schedule.href, origin).href + ")"),
     "",
   ].join("\n")
 }

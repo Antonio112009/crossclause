@@ -51,7 +51,7 @@ export default async function IntegrityPage({ params, searchParams }: {
   if (!checklist) return <IdentityUnavailable />
   const [report, runs] = checklist
   if (!report) notFound()
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, scheduleCoverage } = report
   const questionPrompts = report.questionPrompts
   const [questionDecisions, removedNotes, questionText] = await Promise.all([
     questionPrompts?.length ? listDraftingDecisions(pool, scope, snapshot.revision).catch(() => null) : [],
@@ -91,6 +91,13 @@ export default async function IntegrityPage({ params, searchParams }: {
       {starter ? <p>Starter structure · {starter.title} · Version {starter.version}</p> :
         <p>Starter structure is unavailable for this snapshot.</p>}
       <p className="projects-empty">{integrityCoverageGaps}</p>
+      <h3>Linked schedules</h3>
+      <p>{scheduleCoverage.summary}</p>
+      {scheduleCoverage.schedules.length > 0 && <ul className="list-disc ps-5">
+        {scheduleCoverage.schedules.map(schedule => <li key={`${schedule.contractId}:${schedule.snapshotId}`}>
+          <Link href={schedule.href}>{schedule.title} · {schedule.name} · Revision {schedule.revision}</Link>
+        </li>)}
+      </ul>}
     </section>
     {questionPrompts && <section className="workspace-projects" aria-labelledby="review-questions-title">
       <h2 id="review-questions-title">Open and deferred drafting questions</h2>

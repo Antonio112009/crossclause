@@ -28,6 +28,8 @@ An editor can open an integrity report for a named snapshot. Show its saved revi
 
 When a snapshot records a bundled starter version, compare its sections with the headings provided by that version. A renamed section retains its original starter heading and still counts as present. List omitted starter sections separately, with the starter and its version as the basis. Mark this coverage unavailable for standalone drafts or unavailable starter versions. Keep the same findings and coverage in the report and Markdown export.
 
+In a named snapshot’s structural report, identify any directly linked schedules outside the scope of the checks. Read the current [schedule register](connections.md#lnk-002) for that exact named snapshot and show each linked schedule’s name and fixed revision. Provide the same scope and links in the internal Markdown report. State separately when there are no linked schedules or the register is unavailable. Changes to schedule links affect the coverage list on reopening. They leave the source revision, its structural findings and recorded decisions unchanged.
+
 **Acceptance.** Show a missing price and reference to absent clause 9 separately. Flag an omitted schedule as a coverage gap.
 
 <a id="rev-003"></a>

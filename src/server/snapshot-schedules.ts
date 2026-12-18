@@ -4,8 +4,8 @@ import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 
 type ScheduleScope = ContractScope & { snapshotId: string }
-export type CopySchedule = { contractId: string; snapshotId: string; title: string; name: string; revision: number }
-type Schedule = CopySchedule & { headRevision: number }
+export type LinkedScheduleSnapshot = { contractId: string; snapshotId: string; title: string; name: string; revision: number }
+type Schedule = LinkedScheduleSnapshot & { headRevision: number }
 type ScheduleEdge = { linkId: string; agreement: Schedule; schedule: Schedule }
 export type ScheduleDependency = { item: Schedule; via: Schedule[] }
 
@@ -30,10 +30,14 @@ function indirectDependencies(start: string, links: Map<string, ScheduleEdge[]>,
   return found
 }
 
-export function listSchedulesOmittedFromCopy(pool: Pool, scope: ContractScope, snapshotIds: string[]):
-  Promise<ReadonlyMap<string, CopySchedule[]>> {
+export function listSchedulesOmittedFromCopy(pool: Pool, scope: ContractScope, snapshotIds: string[]) {
+  return listLinkedScheduleSnapshots(pool, scope, snapshotIds, { requireEdit: true })
+}
+
+export function listLinkedScheduleSnapshots(pool: Pool, scope: ContractScope, snapshotIds: string[], { requireEdit }: { requireEdit: boolean }):
+  Promise<ReadonlyMap<string, LinkedScheduleSnapshot[]>> {
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<CopySchedule & { sourceId: string }>(`
+    const { rows } = await client.query<LinkedScheduleSnapshot & { sourceId: string }>(`
       SELECT link.agreement_snapshot_id AS "sourceId", target.contract_id AS "contractId",
         target.snapshot_id AS "snapshotId", contract.title, target.name, target.revision
       FROM crossclause.snapshot_schedule_link AS link
@@ -45,9 +49,9 @@ export function listSchedulesOmittedFromCopy(pool: Pool, scope: ContractScope, s
         (target.organisation_id, target.project_id, target.contract_id)
       WHERE (link.organisation_id, link.project_id, link.agreement_contract_id) = ($1, $2, $3)
         AND link.agreement_snapshot_id = ANY ($4::uuid[]) AND link.removed_at IS NULL
-        AND crossclause.can_edit_project(link.organisation_id, link.project_id)
+        AND (NOT $5::boolean OR crossclause.can_edit_project(link.organisation_id, link.project_id))
       ORDER BY contract.title, target.revision DESC, target.name, target.snapshot_id
-    `, [scope.organisationId, scope.projectId, scope.contractId, snapshotIds])
+    `, [scope.organisationId, scope.projectId, scope.contractId, snapshotIds, requireEdit])
     return Map.groupBy(rows, item => item.sourceId)
   })
 }
