@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { ClauseLinkDialog } from "@/components/clause-link-dialog"
 import { FootnoteDialog } from "@/components/footnote-dialog"
 import { TextVariableDialog } from "@/components/text-variable-dialog"
+import type { TextVariableSources } from "@/lib/text-variables"
 import { DefinitionDialog, type DefinitionLocation } from "@/components/definition-dialog"
 import { TableInsert, TableOptions } from "@/components/table-controls"
 import { insertContractTable, newContractTable } from "@/lib/contract-tables"
@@ -21,12 +22,11 @@ const topLevelCommands = new Set<InsertCommand>(["clause", "definition", "table"
 
 type Anchor = { doc: ProseMirrorNode; position: number; typed: boolean }
 
-export function InsertCommands({ editor, draft, openClauseForm, snapshotLabelsHref, companyNamesHref }: {
+export function InsertCommands({ editor, draft, openClauseForm, variableSources }: {
   editor: Editor
   draft: OrderedDraft
   openClauseForm: (position: number, kind: "add" | "rename") => void
-  snapshotLabelsHref?: string
-  companyNamesHref?: string
+  variableSources?: TextVariableSources
 }) {
   const t = useTranslations("insertion")
   const panel = useRef<HTMLDialogElement>(null)
@@ -152,8 +152,7 @@ export function InsertCommands({ editor, draft, openClauseForm, snapshotLabelsHr
     {definition && <DefinitionDialog editor={editor} location={definition} onClose={() => setDefinition(undefined)} />}
     <ClauseLinkDialog editor={editor} draft={draft} triggerRef={reference} />
     <FootnoteDialog editor={editor} triggerRef={footnote} />
-    <TextVariableDialog editor={editor} draft={draft} triggerRef={variable} snapshotLabelsHref={snapshotLabelsHref}
-      companyNamesHref={companyNamesHref} />
+    <TextVariableDialog editor={editor} draft={draft} triggerRef={variable} variableSources={variableSources} />
     <TableInsert editor={editor} triggerRef={table} />
     <TableOptions editor={editor} />
     <Button size="icon-sm" variant="ghost" type="button" aria-label={t("open")} aria-haspopup="dialog"

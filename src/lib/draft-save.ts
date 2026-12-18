@@ -6,6 +6,7 @@ import type { IntegrityStarter } from "./draft-integrity"
 import type { DraftingGuidance } from "./drafting-questions"
 import type { RevisionLetterhead } from "./letterheads"
 import type { ReviewDates } from "./review-dates"
+import type { TextVariableSources } from "./text-variables"
 
 export type DraftSave = { requestId: string; base: number; draft: OrderedDraft }
 export type ConfirmedDraft = { revision: number; draft: OrderedDraft; savedAt?: string; governingLaw?: string | null; letterhead?: RevisionLetterhead | null; reviewDates?: ReviewDates; briefRole?: string | null }
@@ -40,7 +41,7 @@ export type StoredDraft = {
   projectHref: string
   projectSearchHref?: string
   versionsHref: string
-  companyNamesHref?: string
+  variableSources?: TextVariableSources
   notesHref?: string
   draftingGuidance?: DraftingGuidance
   integrityStarter?: IntegrityStarter

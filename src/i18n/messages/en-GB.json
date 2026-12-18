@@ -383,6 +383,26 @@
     }
   },
   "textVariables": {
+    "partyNames": {
+      "load": "Load party names from the drafting brief",
+      "loading": "Loading party names…",
+      "failed": "Could not load party names. Try again or enter a value manually.",
+      "empty": "No party name is available in the saved drafting brief.",
+      "source": "Drafting brief party name",
+      "choose": "Choose a party name",
+      "ourParty": "Our party",
+      "otherParty": "Other party",
+      "option": "{field} · {value} · Revision {revision}"
+    },
+    "snapshotLabels": {
+      "load": "Load saved version labels",
+      "loading": "Loading saved version labels…",
+      "failed": "Could not load saved version labels. Try again or enter a value manually.",
+      "empty": "There are no saved version labels to insert.",
+      "source": "Saved version label",
+      "choose": "Choose a label to copy",
+      "option": "Revision {revision} · {label}"
+    },
     "companyNames": {
       "load": "Load company names",
       "loading": "Loading company names…",
@@ -412,13 +432,6 @@
     "duplicate": "A text variable already uses this name. Select it from the list.",
     "insertFailed": "Could not insert a text variable at this selection.",
     "reopen": "Reopen the variable form to use the current document.",
-    "loadLabels": "Load saved version labels",
-    "loadingLabels": "Loading saved version labels…",
-    "labelsFailed": "Could not load saved version labels. Try again or enter a value manually.",
-    "labelsEmpty": "There are no saved version labels to insert.",
-    "labelSource": "Saved version label",
-    "chooseLabel": "Choose a label to copy",
-    "labelOption": "Revision {revision} · {label}",
     "labelHelp": "The text value appears in the client copy."
   },
   "letterheadDesigner": {
