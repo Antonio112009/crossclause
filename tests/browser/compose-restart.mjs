@@ -7,7 +7,7 @@ import { enrolFirstSession } from "./first-session.mjs"
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const [docker, ...compose] = process.argv.slice(2)
-const browser = await chromium.launch()
+const browser = await chromium.launch(process.env.CROSSCLAUSE_SMOKE_PDF ? { channel: "chromium" } : {})
 
 try {
   const context = await browser.newContext({ ignoreHTTPSErrors: true })
@@ -103,6 +103,21 @@ try {
     assert(text.includes(body))
     assert(!text.includes("Queued before restart"))
     console.log("DOC-006 the isolated Compose renderer returned a searchable PDF of the fixed revision.")
+
+    await reopened.goto(contract)
+    await reopened.getByRole("button", { name: "Preview saved contract", exact: true }).click()
+    const preview = reopened.getByRole("dialog", { name: "Client preview", exact: true })
+    await preview.getByText("Saved revision 2", { exact: true }).waitFor()
+    const prepared = reopened.waitForResponse(response => response.url() === contract + "/preview/pdf?revision=2" &&
+      response.request().method() === "POST")
+    await preview.getByRole("button", { name: "Show PDF pages", exact: true }).click()
+    const response = await prepared
+    assert.equal(response.status(), 200)
+    assert.equal(response.headers()["content-type"], "application/pdf")
+    await preview.locator('iframe[title="Paginated contract"]').waitFor()
+    const pageText = execFileSync("pdftotext", ["-layout", "-", "-"], { input: await response.body(), encoding: "utf8" })
+    assert.equal(pageText, text)
+    console.log("DOC-009 the editor preview showed the same searchable revision through the isolated Compose renderer.")
   }
 } finally {
   await browser.close()
