@@ -410,6 +410,8 @@
     "empty": "Клиентов пока нет."
   },
   "notificationInbox": {
+    "colleagueEdits": "Правки коллег",
+    "openRevision": "Открыть сохранённую редакцию",
     "title": "Уведомления",
     "unreadCount": "Непрочитанные · {count}",
     "activity": "События рабочей области",
@@ -456,6 +458,7 @@
       "reply": "Ответ на вашу заметку · {author}",
       "mention": "Упоминание в ответе · {author}",
       "assignment": "Вам назначили обсуждение · {author}",
+      "colleague-edit": "{author} · {count, plural, one {# правка} few {# правки} many {# правок} other {# правки}}",
       "review-request": "Запрос на проверку снимка · {author}",
       "check-completed": "Сохранённая проверка завершена",
       "check-failed": "Сохранённая проверка завершилась с ошибкой"

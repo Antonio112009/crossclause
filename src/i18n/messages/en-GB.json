@@ -410,6 +410,8 @@
     "empty": "No client records yet."
   },
   "notificationInbox": {
+    "colleagueEdits": "Colleague edits",
+    "openRevision": "Open saved revision",
     "title": "Notifications",
     "unreadCount": "{count} unread",
     "activity": "Workspace activity",
@@ -456,6 +458,7 @@
       "reply": "{author} replied to your note",
       "mention": "{author} mentioned you in a reply",
       "assignment": "{author} assigned a discussion to you",
+      "colleague-edit": "{author} saved {count, plural, one {one change} other {# changes}}.",
       "review-request": "{author} requested a snapshot review",
       "check-completed": "Saved check completed",
       "check-failed": "Saved check failed"

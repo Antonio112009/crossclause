@@ -93,6 +93,7 @@ export default async function NotificationPage({ params, searchParams }: {
               <option value="assignment">{t("assignments")}</option>
               <option value="review-request">{t("reviewRequests")}</option>
               <option value="check-completed">{t("completedChecks")}</option>
+              <option value="colleague-edit">{t("colleagueEdits")}</option>
               <option value="check-failed">{t("failedChecks")}</option>
             </select>
           </div>
@@ -102,15 +103,16 @@ export default async function NotificationPage({ params, searchParams }: {
           action={markAllNotificationsRead.bind(null, organisationId, projectId, type, priority)} />}
       </div>
       {inbox.notifications.length > 0 ? <ol className="organisation-list">
-        {inbox.notifications.map(({ projectId, contractId, subjectId, eventId, source, contractTitle, projectTitle, author, at, read, type }) => {
+        {inbox.notifications.map(({ projectId, contractId, subjectId, eventId, source, contractTitle, projectTitle, author, at, read, type, editGroup }) => {
           const key = { projectId, contractId, subjectId, eventId, source }
           const contract = `${workspace}/projects/${projectId}/contracts/${contractId}`
           const check = type === "check-completed" || type === "check-failed"
           const review = type === "review-request"
-          const destination = review ? `${contract}/versions#snapshot-${subjectId}`
+          const destination = editGroup ? `${contract}?revision=${editGroup.revision}`
+            : review ? `${contract}/versions#snapshot-${subjectId}`
             : check ? `${contract}/checks?snapshot=${subjectId}#check-run-${eventId}` : `${contract}/notes#note-${subjectId}`
-          const message = t(`event.${type}`, { author: author ?? "" })
-          const openLabel = t(review ? "openReview" : check ? "openCheck" : "openDiscussion")
+          const message = t(`event.${type}`, { author: author ?? "", count: editGroup?.count ?? 1 })
+          const openLabel = t(editGroup ? "openRevision" : review ? "openReview" : check ? "openCheck" : "openDiscussion")
           const needsAttention = workspaceNotificationPriority(type) === "attention"
           return <li key={`${source}/${projectId}/${contractId}/${subjectId}/${eventId}`} className="version-row">
             <div className="organisation-title">
@@ -121,7 +123,7 @@ export default async function NotificationPage({ params, searchParams }: {
               <Link href={destination}>{openLabel}</Link>
             </div>
             <NotificationForm key={String(read)} label={t(read ? "markUnread" : "markRead")} pendingLabel={t("saving")}
-              action={saveNotification.bind(null, organisationId, key, !read)} />
+              action={saveNotification.bind(null, organisationId, key, !read, editGroup?.revision)} />
           </li>
         })}
       </ol> : <p className="projects-empty">{t(before ? "pageEmpty" : view === "unread" ? "emptyUnread" : "empty")}</p>}

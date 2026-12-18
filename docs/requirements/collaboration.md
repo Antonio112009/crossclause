@@ -75,4 +75,8 @@ Classify failed checks, pending review requests and assignments as requiring att
 
 Browse older notifications in the same project, status, event and urgency scope. Keep the unread total and mark-all action scoped to the complete filtered inbox. Newly arrived notifications stay on the newest page and do not repeat or displace items on an open older page. Recheck permissions for each page, including when browser history returns to the inbox.
 
+Show routine updates for saved text or structure changes by a colleague on a contract the viewer created. Group saves by contract, colleague and a 15-minute UTC interval. Show the number of saved changes and link to the latest fixed revision in that group. A retry or a save of identical wording does not add a change. Reading the group acknowledges its displayed revisions. A later change may make that group unread again. Keep the group’s place in the inbox stable as its count grows. Apply project, type, priority and unread filters, and recheck access on listing, counting, marking and opening the revision.
+
 **Acceptance.** A burst of edits creates a grouped update, while a new material risk remains separately visible with a reason and suggested action. Marking all attention items read leaves routine items unread. Reading an alert does not resolve its finding. Respect [isolation](workspace.md#org-006) even in counts and recheck permissions before display and navigation. No email, Telegram, Slack or other external notification is sent.
+
+**Evidence.** [Grouped colleague edits, fixed revision links and access rechecks](../../tests/requirements/COL-005/colleague-edits.test.mjs).
