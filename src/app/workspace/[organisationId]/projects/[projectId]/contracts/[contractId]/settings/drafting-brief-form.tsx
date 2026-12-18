@@ -3,7 +3,7 @@
 
 import { useActionState } from "react"
 import { Button } from "@/components/ui/button"
-import { contractPreparationFields, draftingContextFields, type DraftingBrief } from "@/lib/drafting-brief"
+import { contractPreparationFields, draftingContextFields, paymentTimings, type DraftingBrief } from "@/lib/drafting-brief"
 
 export function DraftingBriefForm({ brief, action }: {
   brief: DraftingBrief
@@ -26,8 +26,12 @@ export function DraftingBriefForm({ brief, action }: {
             </p>
           </div>
           <p id={`brief-hint-${name}`} className="text-muted-foreground font-normal">{hint}</p>
-          <input id={`brief-${name}`} name={name} defaultValue={brief[name] ?? ""} maxLength={limit}
-            aria-describedby={`brief-status-${name} brief-hint-${name}`} />
+          {name === "paymentTiming" ? <select id={`brief-${name}`} name={name} defaultValue={brief[name] ?? ""}
+            aria-describedby={`brief-status-${name} brief-hint-${name}`}>
+            <option value="">Open</option>
+            {Object.entries(paymentTimings).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+          </select> : <input id={`brief-${name}`} name={name} defaultValue={brief[name] ?? ""} maxLength={limit}
+            aria-describedby={`brief-status-${name} brief-hint-${name}`} />}
         </div>)}
       </section>
       {message && <p className="identity-error" role="alert">{message}</p>}

@@ -33,8 +33,8 @@ async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: st
     governingLaw,
     reviewScope: localReviewScope(governingLaw, contract.reviewDates),
     starter, coveredClauses, findings: integrityReviewFindings(findings, starter?.missing ?? []),
-    questionPrompts: contract.canEdit ? draftingQuestions(contractDraftingQuestions(contract.starterId, contract.starterVersion),
-      contract.draft, contract.draft.order[0]) : null,
+    questionPrompts: contract.canEdit ? draftingQuestions(
+      contractDraftingQuestions(contract.starterId, contract.starterVersion, contract.draftingBrief.paymentTiming), contract.draft, contract.draft.order[0]) : null,
   }
 }
 

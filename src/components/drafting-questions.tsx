@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { noteLength } from "@/lib/clause-notes"
 import { references, targetClause, targetLabel, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
 import { contractLink } from "@/lib/contract-links"
-import { draftingDecisionLabels, draftingQuestions, type DraftingDecision, type DraftingGuidance } from "@/lib/drafting-questions"
+import { acceptancePaymentQuestions, draftingDecisionLabels, draftingQuestions, type DraftingDecision, type DraftingGuidance } from "@/lib/drafting-questions"
 
 type Question = ReturnType<typeof draftingQuestions>[number]
 type DecisionAction = NonNullable<DraftingGuidance["actions"]>[string]
@@ -50,11 +50,12 @@ function DecisionForm({ action, decision, revision }: {
   </details>
 }
 
-function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden }: {
+function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past }: {
   question: Question
   draft: OrderedDraft
   inspect: (target: Target, origin: HTMLElement) => void
   hidden?: boolean
+  past?: boolean
   decision?: DraftingDecision
   action?: DecisionAction
   revision: number
@@ -68,11 +69,11 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
   }) : []
   return <div className="drafting-question" hidden={hidden}>
     <p>{question.text}</p>
-    <p className="drafting-question-reason">{question.reason}</p>
-    {target && <Button variant="ghost" size="sm" onClick={() => goToClause(target)}>
+    <p className="drafting-question-reason">{past ? "Recorded under an earlier payment timing." : question.reason}</p>
+    {target && !past && <Button variant="ghost" size="sm" onClick={() => goToClause(target)}>
       <ArrowDown aria-hidden="true" /> Go to {question.heading}
     </Button>}
-    {linked.length > 0 && <ul aria-label="Linked passages to review">
+    {!past && linked.length > 0 && <ul aria-label="Linked passages to review">
       {linked.map(reference => <li key={reference}>
         <Button type="button" variant="ghost" size="sm" className="h-auto whitespace-normal text-left"
           onClick={event => inspect(reference, event.currentTarget)}>
@@ -133,11 +134,15 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   const unanswered = ranked.filter(question => !decisions.has(question.id) || decisions.get(question.id)?.state === "reopened")
   const open = level === "Essential" ? unanswered.filter(question => question.material) : unanswered
   const stored = ranked.filter(question => decisions.has(question.id) && decisions.get(question.id)?.state !== "reopened")
+  const past = draftingQuestions(acceptancePaymentQuestions.filter(question =>
+    decisions.has(question.id) && !guidance.questions.some(current => current.id === question.id)), draft, active)
   const [first, ...others] = open
-  const card = (question: Question, hidden?: boolean) => <QuestionCard key={question.id} question={question} draft={draft} hidden={hidden} inspect={inspect}
-    decision={decisions.get(question.id)}
-    action={guidance.actions?.[question.id]} revision={revision} contractHref={contractHref} goToClause={goToClause} />
-  if (!ranked.length) return null
+  const card = (question: Question, { hidden, past }: { hidden?: boolean; past?: boolean } = {}) => (
+    <QuestionCard key={question.id} question={question} draft={draft} hidden={hidden} inspect={inspect} past={past}
+      decision={decisions.get(question.id)} action={guidance.actions?.[question.id]}
+      revision={revision} contractHref={contractHref} goToClause={goToClause} />
+  )
+  if (!ranked.length && !past.length) return null
   return <details className="drafting-questions" hidden={hidden} open={expanded}
     onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary>Drafting questions</summary>
@@ -150,7 +155,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
     {first && level === "Silent" && <Button variant="outline" size="sm" onClick={() => setRequested(!requested)}>
       {requested ? "Hide open questions" : "Show open questions"}
     </Button>}
-    {first ? card(first, !showOpen) : <p className="projects-empty">
+    {first ? card(first, { hidden: !showOpen }) : <p className="projects-empty">
       {unanswered.length ? "No essential questions remain. Choose Balanced or Thorough to see other open questions." : "Every question has a recorded decision."}
     </p>}
     {!guidance.actions && <p className="projects-empty">Decision storage is unavailable. Reopen this draft to retry.</p>}
@@ -159,9 +164,12 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
       <summary hidden={level === "Thorough"}>Other questions ({others.length})</summary>
       <ul>{others.map(question => <li key={question.id}>{card(question)}</li>)}</ul>
     </details>}
-    {stored.length > 0 && <details className="drafting-questions-more">
-      <summary>Saved decisions ({stored.length})</summary>
-      <ul>{stored.map(question => <li key={question.id}>{card(question)}</li>)}</ul>
+    {stored.length + past.length > 0 && <details className="drafting-questions-more">
+      <summary>Saved decisions ({stored.length + past.length})</summary>
+      <ul>
+        {stored.map(question => <li key={question.id}>{card(question)}</li>)}
+        {past.map(question => <li key={question.id}>{card(question, { past: true })}</li>)}
+      </ul>
     </details>}
   </details>
 }

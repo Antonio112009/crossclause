@@ -96,6 +96,8 @@ Offer Silent, Essential, Balanced and Thorough settings for local drafting quest
 
 When a question matches one clause, offer the explicit resolved references from that clause for inspection. Open the linked passage in the same inspector and return to the question, its unfinished answer and the document selection when closing it. Omit links to removed clauses and links back to the same clause. A link identifies a passage to consider. An editor decides whether it answers the question.
 
+Let the editor record payment timing in the private drafting brief. When the saved brief explicitly makes payment dependent on acceptance, ask how long the client has to inspect and explain that the window affects when payment becomes due. Offer a follow-up about the event and evidence that start the window. Link to a unique matching acceptance clause and its linked passages where available. With full prepayment or another timing, omit the payment-dependency questions from the open list and from new snapshot reviews. Keep their earlier recorded decisions accessible in the editor. An unset timing leaves the dependency unclassified.
+
 **Acceptance.** Where payment follows acceptance ask how long the client has to inspect, explaining the effect on payment. If a linked schedule field answers it, show that source. In detailed mode ask what starts the period and how to prove it when unknown. Preserve answers across modes. Remove the dependency question after changing to full prepayment.
 
 <a id="rev-011"></a>
