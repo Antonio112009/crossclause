@@ -31,7 +31,9 @@ button:not([disabled]) { cursor: pointer; }
 .workspace { height: 100dvh; min-height: 350px; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 57px 82px minmax(0, 1fr); overflow: hidden; }
 
 
-.workspace[data-tabs="true"] { grid-template-rows: 57px auto 82px minmax(0, 1fr); }
+.workspace[data-tabs="true"] { grid-template-rows: 57px auto var(--document-bar-row, 82px) minmax(0, 1fr); }
+.workspace[data-annotated="true"] { --document-bar-row: minmax(82px, auto); }
+.workspace[data-annotated="true"] .document-bar { padding-block: 7px; }
 .contract-tabs { min-width: 0; background: var(--surface); border-bottom: 1px solid var(--border); }
 .contract-tabs > ul { display: flex; gap: 5px; list-style: none; padding: 5px 12px 3px; margin: 0; overflow-x: auto; }
 .contract-tabs li {
@@ -245,7 +247,8 @@ button:not([disabled]) { cursor: pointer; }
 }
 @media (max-width: 680px) {
   .workspace { grid-template-rows: 51px 70px minmax(0,1fr); }
-  .workspace[data-tabs="true"] { grid-template-rows: 51px auto 70px minmax(0, 1fr); }
+  .workspace[data-tabs="true"] { grid-template-rows: 51px auto var(--document-bar-row, 70px) minmax(0, 1fr); }
+  .workspace[data-annotated="true"] { --document-bar-row: minmax(70px, auto); }
   .topbar, .document-bar { padding-inline: 12px; }
   .breadcrumbs, .sample-label, .file-icon { display: none; }
   .document-name h1 { font-size: 16px; }

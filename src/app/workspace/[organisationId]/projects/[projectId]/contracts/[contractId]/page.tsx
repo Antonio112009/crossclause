@@ -54,7 +54,9 @@ export default async function ContractPage({ params, searchParams }: {
   }
   const note = target.note ? await readClauseNote(pool, scope, target.note).catch(() => undefined) : null
   if (note === undefined) return <IdentityUnavailable />
-  const noteSelection = note && note.revision === target.revision && note.clause === target.clause ? note.selection : null
+  const annotation = note?.selection && note.revision === target.revision && note.clause === target.clause ? {
+    from: note.selection.from, to: note.selection.to, reason: note.reason, href: `${contractHref}/notes#note-${note.id}`,
+  } : undefined
   const canEdit = !fixed && contract.canEdit
   const starter = canEdit ? findStarterVersion(contract.starterId, contract.starterVersion) : undefined
   const questions = canEdit ? contractDraftingQuestions(contract.starterId, contract.starterVersion, contract.draftingBrief.paymentTiming) : []
@@ -99,7 +101,7 @@ export default async function ContractPage({ params, searchParams }: {
     savedAt: contract.savedAt.toISOString(),
     fixed,
     linkedClause: target.clause,
-    noteRange: noteSelection ? { from: noteSelection.from, to: noteSelection.to } : undefined,
+    noteAnnotation: annotation,
     canEdit,
     canExport: contract.canExport,
     save: canEdit ? writeContract.bind(null, organisationId, projectId, contractId) : undefined,

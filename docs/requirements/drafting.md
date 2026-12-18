@@ -173,17 +173,19 @@ Structure presents the document’s ordered clause headings and outgoing referen
 **Acceptance.** Heading styles update without refresh. Move a clause in structure view and open both text views. Links retain their target. Switching views creates no edit.
 
 <a id="doc-013"></a>
-### DOC-013 · M0 · draft · Flag text for colleagues
+### DOC-013 · M0 · verified · Flag text for colleagues
 
 Editors and reviewers select a range or clause and add an internal note or flag it as unresolved, investigate, check with client, discuss with partner or seek legal review. Show yellow highlighting with a text label, discussion, assignee and status in the project question list. Authorised colleagues can jump to the text, close and reopen items.
 
-A collaborator can open a note form from a saved selection of text in one paragraph. Preview the selected words and record their positions and quote with the exact revision and clause. Verify the quote against the stored revision. Leave the thread attached to the original passage if a later revision changes its wording. From the thread, open the exact saved revision with its quoted words highlighted. If the viewer can read the revision but cannot read the note, open the revision without the annotation. Keep selectors and quoted text out of client exports.
+A collaborator can open a note form from a saved selection of text in one paragraph. Preview the selected words and record their positions and quote with the exact revision and clause. Verify the quote against the stored revision. Leave the thread attached to the original passage if a later revision changes its wording. From the thread, open the exact saved revision with its quoted words highlighted. Show the flag’s reason in the editor bar, associate it with the highlighted words and link back to its discussion. If the viewer can read the revision but cannot read the note, open the revision without the annotation. Keep the annotation, its label and its discussion link out of client copies.
 
 Open the internal notes for a working draft from the current clause. An owner, editor or reviewer can flag a saved clause with a reason and a note. Record the author and original revision with the stable clause ID. Keep the note attached when a clause moves. When its clause is missing, show the note under Removed clauses and retain the original revision link. Limit the notes and their metadata to authorised owners, editors and reviewers.
 
 List open clause flags in the organisation’s question directory under the relevant contract. Show their reason, author, current assignee, short excerpt and discussion link. Keep a flag available when its clause is removed. Resolving a flag or archiving its project removes it from the open list. Reopening an eligible flag makes it visible again. Ordinary notes do not count as flags.
 
 **Acceptance.** Test shared notes, moved clauses and orphaned flags after deletion. Exclude highlighting, names and notes from client exports.
+
+**Evidence.** [Labelled saved selections and clean client copies](../../tests/requirements/DOC-013/selected-wording.test.mjs), [open and assigned flags through moves and removal](../../tests/requirements/DOC-013/open-flags.test.mjs) and [shared discussion continuity](../../tests/requirements/COL-004/discussion-continuity.test.mjs).
 
 <a id="doc-014"></a>
 ### DOC-014 · M0 · draft · Trace authorship and label versions
