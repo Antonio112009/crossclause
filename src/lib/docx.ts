@@ -6,7 +6,7 @@ import {
 import type { ClauseId, ClientBlock, ClientDraft, ClientInline } from "./contract"
 import { letterheadLogoSize, type LetterheadLogoImage } from "./letterhead-logo.ts"
 
-import { letterheadPaper, letterheadTypefaces, letterheadWatermarkColour, letterheadWatermarks, plainLetterhead, type LetterheadStyle } from "./letterheads.ts"
+import { letterheadBodySize, letterheadPaper, letterheadTypefaces, letterheadWatermarkColour, letterheadWatermarks, plainLetterhead, type LetterheadStyle } from "./letterheads.ts"
 
 function bookmarkName(id: ClauseId) {
   // Word bookmark names have a 40-character limit. Added clause IDs carry a UUID.
@@ -56,7 +56,7 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
   const margin = twips(style.margin)
   const colour = style.colour.slice(1).toUpperCase()
   const watermark = style.watermark ? letterheadWatermarks[style.watermark] : ""
-  const bodyFont = { font: letterheadTypefaces[style.typeface].word, size: 23, color: "141414", language: { value: "en-GB" } }
+  const bodyFont = { font: letterheadTypefaces[style.typeface].word, size: (style.bodyFontSize ?? letterheadBodySize.default) * 2, color: "141414", language: { value: "en-GB" } }
   const coverAlignment = style.cover ? AlignmentType.CENTER : undefined
   const coverSpacing = style.cover ? twips(40) : undefined
   const title = new Paragraph({

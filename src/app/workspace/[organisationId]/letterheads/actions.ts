@@ -13,7 +13,7 @@ export async function saveOrganisationLetterhead(organisationId: string, id: str
   const t = await getTranslations("letterheadDesigner.errors")
   const details = parseLetterhead({
     name: form.get("name"), paper: form.get("paper"), margin: form.get("margin"),
-    typeface: form.get("typeface"), colour: form.get("colour"), heading: form.get("heading"),
+    typeface: form.get("typeface"), bodyFontSize: form.get("bodyFontSize") ?? undefined, colour: form.get("colour"), heading: form.get("heading"),
     cover: form.get("cover") === "on", contents: form.get("contents") === "on", footer: form.get("footer") ?? undefined,
     watermark: form.get("watermark") ?? undefined,
   })

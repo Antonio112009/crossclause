@@ -45,7 +45,7 @@ try {
 
   const id = randomUUID()
   const details = { ...plainLetterhead, name: "Synthetic company layout", paper: "letter", margin: 27,
-    typeface: "sans", colour: "#1e4f71", heading: "Example Studio & Partners", footer: "Fictitious footer & partners" }
+    typeface: "sans", bodyFontSize: 12.5, colour: "#1e4f71", heading: "Example Studio & Partners", footer: "Fictitious footer & partners" }
   assert.equal(await saveLetterhead(pool, scope, { id, base: 0, requestId: randomUUID(), details }), "saved")
   const foreign = { ...scope, organisationId: randomUUID() }
   const foreignId = randomUUID()
@@ -78,6 +78,8 @@ try {
   await preview.getByText(details.heading, { exact: true }).waitFor()
   await preview.getByText(details.footer, { exact: true }).waitFor()
   await preview.getByText(body, { exact: true }).waitFor()
+  const previewSize = await preview.getByText(body, { exact: true }).evaluate(element => parseFloat(getComputedStyle(element).fontSize))
+  assert(Math.abs(previewSize - 50 / 3) < 0.001)
   const reference = preview.getByRole("link", { name: /clause 1/i })
   assert.equal(await reference.getAttribute("href"), "#clause-" + first)
   assert.equal((await readContract(pool, scope)).revision, 2)
@@ -102,7 +104,7 @@ try {
   assert.match(draftFooter, /NUMPAGES/)
   assert.match(word(draftWord, "document"), /w:w="12240" w:h="15840"/)
 
-  const next = { ...details, paper: "a4", typeface: "serif", heading: "Later Studio Letterhead", footer: "Updated company footer", cover: true }
+  const next = { ...details, paper: "a4", typeface: "serif", bodyFontSize: 13.5, heading: "Later Studio Letterhead", footer: "Updated company footer", cover: true }
   assert.equal(await saveLetterhead(pool, scope, { id, base: 1, requestId: randomUUID(), details: next }), "saved")
   assert.deepEqual((await readContract(pool, scope)).letterhead, branded.letterhead)
   const printable = await editor.request.get(printHref + "/content")
@@ -110,6 +112,7 @@ try {
   const html = await printable.text()
   assert.match(html, /Example Studio &amp; Partners/)
   assert.match(html, /size: 215\.9mm 279\.4mm; margin: 27mm/)
+  assert.match(html, /font: 12\.5pt\/1\.55/)
   assert(!html.includes(next.heading))
   assert.match(html, /Fictitious footer &amp; partners/)
   assert(!html.includes(next.footer))
@@ -122,6 +125,7 @@ try {
   assert.match(xml, /w:w="12240" w:h="15840"/)
   assert.match(xml, /w:color w:val="1E4F71"/)
   assert.match(word(path, "styles"), /w:rFonts [^>]*w:ascii="Arial"/)
+  assert.match(word(path, "styles"), /<w:rPrDefault>[\s\S]*?<w:sz w:val="25"\/>/)
   assert.match(word(path, "footer1"), /Fictitious footer &amp; partners/)
   assert(!word(path, "footer1").includes(next.footer))
 
@@ -166,6 +170,8 @@ try {
   await editor.goto(withCover + "/content")
   await editor.locator(".client-cover").getByRole("heading", { name: "Synthetic branded agreement" }).waitFor()
   await editor.locator(".client-cover").getByText("Draft", { exact: true }).waitFor()
+  await editor.emulateMedia({ media: "print" })
+  assert.equal(await editor.getByText(body, { exact: true }).evaluate(element => getComputedStyle(element).fontSize), "18px")
   assert.equal(pageCount(await editor.pdf({ preferCSSPageSize: true })), beforeCover + 1)
 
   const coverDownload = editor.waitForEvent("download")
@@ -174,6 +180,7 @@ try {
   const coverFile = await (await coverDownload).path()
   const coverXml = word(coverFile, "document")
   assert(word(coverFile, "footer1").includes(next.footer))
+  assert.match(word(coverFile, "styles"), /<w:rPrDefault>[\s\S]*?<w:sz w:val="27"\/>/)
   const breakAt = coverXml.indexOf('<w:br w:type="page"/>')
   assert(breakAt > 0)
   assert(coverXml.slice(0, breakAt).includes("Synthetic branded agreement"))

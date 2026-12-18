@@ -450,9 +450,11 @@
     "liveSample": "Live sample",
     "fontAvailability": "Fonts depend on availability on your device.",
     "sampleTitle": "Sample contract layout",
+    "bodyFontSize": "Body text size (pt)",
+    "invalidBodySize": "Choose a body text size from 10 to 14 points in half-point steps.",
     "invalidStyle": "Choose margins between 15 and 35 mm, and use a dark heading colour.",
     "errors": {
-      "invalidSettings": "Enter a name, choose margins between 15 and 35 mm, and use a dark heading colour.",
+      "invalidSettings": "Enter a name and check the margins, body text size and heading colour.",
       "invalidTarget": "Could not save this letterhead.",
       "sessionEnded": "Your session has ended. Sign in again to save.",
       "invalidLogo": "Choose a static PNG no larger than 256 KiB or 1,024 pixels on each side.",

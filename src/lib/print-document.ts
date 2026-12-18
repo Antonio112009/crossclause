@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ClauseId, ClientBlock, ClientDraft, ClientInline } from "./contract.ts"
 
-import { letterheadPaper, letterheadTypefaces, letterheadWatermarkColour, letterheadWatermarks, plainLetterhead, type LetterheadStyle } from "./letterheads.ts"
+import { letterheadBodySize, letterheadPaper, letterheadTypefaces, letterheadWatermarkColour, letterheadWatermarks, plainLetterhead, type LetterheadStyle } from "./letterheads.ts"
 
 const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as const
 const marks = { bold: "strong", italic: "em", strike: "s", underline: "u", code: "code" } as const
@@ -67,7 +67,7 @@ function printStyle(style: LetterheadStyle) {
   @page { size: ${width}mm ${height}mm; margin: ${margin}; @bottom-right { content: counter(page) " / " counter(pages); font: 9pt system-ui; } ${footer} }
   * { box-sizing: border-box; }
   html { background: #e9eef4; color: #141414; }
-  body { margin: 0; font: 11.5pt/1.55 ${font}; overflow-wrap: anywhere; }
+  body { margin: 0; font: ${style.bodyFontSize ?? letterheadBodySize.default}pt/1.55 ${font}; overflow-wrap: anywhere; }
   main { inline-size: min(100%, ${width}mm); min-block-size: ${height - 7}mm; margin-inline: auto; padding: ${margin}; background: white; }
   main:has(.client-watermark) { isolation: isolate; }
   .client-watermark { position: fixed; inset: 0; z-index: -1; display: grid; place-items: center; margin: 0; pointer-events: none; }

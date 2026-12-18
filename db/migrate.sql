@@ -597,4 +597,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (64);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 65
+) AS apply_letterhead_body_font_size \gset
+
+\if :apply_letterhead_body_font_size
+  \ir migrations/0065_letterhead_body_font_size.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (65);
+\endif
+
 COMMIT;

@@ -105,6 +105,8 @@ An organisation owner can upload a static PNG logo of up to 256 KiB and 1,024 pi
 
 Offer an optional Contents list in the visual designer and show it in the live sample. In client preview, browser PDF and Word, place it after the title block or the separate cover. Generate the list from the exported revision’s clause headings in their saved order. Each entry links to the same stable clause target used by internal references. Keep the list out of the editable contract text and omit it for layouts saved without the option. Later heading, order and layout changes leave existing snapshots unchanged.
 
+Set body text size from 10 to 14 points in half-point steps. Show the selected size in the letterhead sample and use it in the saved preview, printed PDF and editable Word copy. Pin the size with the layout version and include it in Undo and Reset. Earlier and plain layouts use 11.5 points when they have no saved value.
+
 **Acceptance.** Create a branded multi-page layout. Insert a section and check numbering, cross-references, contents and total pages after repagination. Verify the cover, logos, watermark choices and signature blocks in preview, DOCX and PDF. Flag clipping and font substitutions before export. A draft remains visibly identified under [DOC-006](drafting.md#doc-006).
 
 **Evidence.** [Owner-only letterhead design and versioning](../../tests/requirements/TPL-008/letterhead.test.mjs), [watermarks in saved previews and client copies](../../tests/requirements/TPL-008/watermark.test.mjs), [versioned logos with project and revision access](../../tests/requirements/TPL-008/logo.test.mjs) and [linked contents in saved client copies](../../tests/requirements/TPL-008/contents.test.mjs).
