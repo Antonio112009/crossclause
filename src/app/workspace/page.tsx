@@ -6,6 +6,7 @@ import { ArrowRight, Building2 } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { NameForm } from "@/components/name-form"
+import { RecheckOnRestore } from "@/components/recheck-on-restore"
 import { accountIdentity } from "@/app/_identity"
 import { listOrganisations, organisationNameLimit } from "@/server/organisations"
 import { countOpenClauseFlags } from "@/server/open-clause-flags"
@@ -37,7 +38,7 @@ export default async function WorkspacePage() {
     const questionCount = questions == null ? questions : questions.reduce((total, draft) => total + draft.questions.length, 0)
     return { ...organisation, activity, questions: questionCount, flags, reviews: reviews == null ? reviews : reviews.length }
   }))
-  return <IdentityShell wide language={locale} actions={<>
+  return <RecheckOnRestore><IdentityShell wide language={locale} actions={<>
     <span className="identity-account">{identity.actor.name}</span>
     <SignOutButton label={t("signOut")} failureLabel={t("signOutFailed")} />
   </>}>
@@ -82,5 +83,5 @@ export default async function WorkspacePage() {
     </ul> : <section className="identity-card organisation-empty">
       <h2>{t("empty")}</h2>
     </section>}
-  </IdentityShell>
+  </IdentityShell></RecheckOnRestore>
 }

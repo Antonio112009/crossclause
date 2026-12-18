@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react"
 
-export function ComparisonSources({ children }: { children: ReactNode }) {
+export function RecheckOnRestore({ children }: { children: ReactNode }) {
   const content = useRef<HTMLDivElement>(null)
 
   useEffect(() => {

@@ -9,7 +9,7 @@ import { targetTitle } from "@/lib/contract"
 import { contractComparisonHref, readContractTab } from "@/lib/contract-tabs"
 import { readContractComparison } from "@/server/contract-tabs"
 import { validUuid } from "@/server/organisations"
-import { ComparisonSources } from "./comparison-sources"
+import { RecheckOnRestore } from "@/components/recheck-on-restore"
 
 export default async function ContractComparisonPage({ params, searchParams }: {
   params: Promise<{ organisationId: string }>
@@ -34,7 +34,7 @@ export default async function ContractComparisonPage({ params, searchParams }: {
   return <IdentityShell wide actions={<SignOutButton />}>
     <a href={`/workspace/${organisationId}`} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Workspace</a>
     <header className="workspace-intro"><h1>Compare contracts</h1></header>
-    <ComparisonSources><div className="clause-comparison">
+    <RecheckOnRestore><div className="clause-comparison">
       {comparison.map((source, position) => <section key={source.href} className="clause-comparison-card"
         aria-labelledby={`compared-contract-${position}`}>
         <h2 id={`compared-contract-${position}`}>{source.title}</h2>
@@ -46,6 +46,6 @@ export default async function ContractComparisonPage({ params, searchParams }: {
           <InspectorPassage body={source.draft.clauses[id]} order={source.draft.order} />
         </section>)}
       </section>)}
-    </div></ComparisonSources>
+    </div></RecheckOnRestore>
   </IdentityShell>
 }
