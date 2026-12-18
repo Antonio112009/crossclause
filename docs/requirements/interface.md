@@ -112,7 +112,7 @@ When a reference temporarily replaces the drafting tools, remember the tools’ 
 **Evidence.** [Nested reference inspection, restored tool position and workspace switch in Chromium](../../tests/requirements/UX-007/inspector-continuity.test.mjs) and [linked-passage position and focus](../../tests/requirements/LNK-007/inspector.test.mjs).
 
 <a id="ux-008"></a>
-### UX-008 · M0 · draft · Choose how to start a contract
+### UX-008 · M0 · verified · Choose how to start a contract
 
 New contract opens a chooser with the [five creation methods](drafting.md#doc-001), one short example each and recently used authorised templates. Show the destination organisation and project before creating anything. Make unavailable methods clear during staged rollout. Do not select a different method silently. List up to three distinct available starter or project template versions previously used by the current account in this project, most recent first. Open the exact version for preview. Keep the shortcuts empty for a new user and exclude unavailable versions.
 
@@ -122,7 +122,7 @@ Use the selected interface language for the chooser, method descriptions, availa
 
 **Acceptance.** In M0 the blank, template and copy routes open from the same chooser. Import and interview remain visible as unavailable until [DOC-007](drafting.md#doc-007) and [AST-002](assistant.md#ast-002) are available. In a full installation all five routes work from the same chooser. A new user sees helpful examples without recent templates. A withdrawn template disappears and an old exact shortcut cannot silently open another version. Cancelling leaves no empty contract.
 
-**Evidence.** [The five methods, cancellation, permissions and exact template links in Chromium](../../tests/requirements/UX-008/chooser.test.mjs).
+**Evidence.** [The five methods, cancellation, permissions and exact recent versions in Chromium](../../tests/requirements/UX-008/chooser.test.mjs) and [withdrawn versions, stale links and preserved source revisions](../../tests/requirements/TPL-001/template-availability.test.mjs).
 
 <a id="ux-009"></a>
 ### UX-009 · M1 · draft · Explain suggestions in context
