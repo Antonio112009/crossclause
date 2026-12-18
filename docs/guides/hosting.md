@@ -8,7 +8,25 @@ The Compose stack in `compose.yaml` runs the private workspace and saves project
 
 1. Prepare Linux with Docker Engine and Compose, persistent encrypted storage and an independent backup destination. Use the [pilot workload](../requirements/operations.md#ops-007) for sizing. Estimate local inference resources separately.
 2. Configure DNS and TLS at the reverse proxy. Expose HTTPS to users and restrict administration. Keep the database, worker and storage internal. For private installations use internal DNS and a VPN.
-3. Use a reviewed checkout for the identity trial. For a published release, obtain the matching checkout and verify checksums and image digests. The SQL migrations shipped with the checkout must match the web image.
+3. Use a reviewed checkout for the identity trial. The Compose files and SQL migrations must come from the same source revision as the web image.
+
+<a id="published-release"></a>
+## Use a published release
+
+For [v0.1.0-alpha.1](https://github.com/Antonio112009/crossclause/releases/tag/v0.1.0-alpha.1), check out the matching tag. The published image supports `linux/amd64`.
+
+```sh
+git clone --branch v0.1.0-alpha.1 --depth 1 https://github.com/Antonio112009/crossclause.git
+cd crossclause
+```
+
+Create `.env` as described below, then set the image by digest. Docker can pull this image without a GitHub login.
+
+```dotenv
+CROSSCLAUSE_IMAGE=ghcr.io/antonio112009/crossclause@sha256:e412205b204706e7191ca983a9b29a454ddce525d5bcbd8a4dcfc3de484f2d79
+```
+
+Use the release page for the source archive and requirement evidence. To check a Docker image's digest and software bill of materials, follow the [release guide](../../RELEASING.md).
 
 ## Configure the stack
 
@@ -20,7 +38,7 @@ install -m 600 .env.example .env
 
 Set `CROSSCLAUSE_ORIGIN` to the exact public HTTPS origin and generate a different value for each of the five blank secrets with `openssl rand -hex 32`. Loopback HTTP is supported for a local trial. Keep the environment file outside version control and back it up separately. Check the resulting configuration with `docker compose config --quiet`.
 
-For a source trial, build the image selected by the example. For a published release set `CROSSCLAUSE_IMAGE` to the verified digest reference and pull that image.
+For a source trial, keep the example value `crossclause:local` and build that image.
 
 ```sh
 docker build --tag crossclause:local .

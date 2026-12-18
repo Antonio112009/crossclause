@@ -8,9 +8,9 @@
 
 A self-hosted workspace for people who draft, negotiate and review commercial contracts across multiple companies.
 
-[Product roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Versioning](VERSIONING.md) · [Workspace walkthrough](docs/workspace.md) · [Requirements](docs/requirements/README.md) · [Sustainability](SUSTAINABILITY.md) · [Contributing](CONTRIBUTING.md)
+[Product roadmap](ROADMAP.md) · [Releases](https://github.com/Antonio112009/crossclause/releases) · [Changelog](CHANGELOG.md) · [Versioning](VERSIONING.md) · [Workspace walkthrough](docs/workspace.md) · [Requirements](docs/requirements/README.md) · [Sustainability](SUSTAINABILITY.md) · [Contributing](CONTRIBUTING.md)
 
-Crossclause is building its first release milestone. Try it with fictional contracts while the [milestone checks](ROADMAP.md#progress) are in progress.
+The first public alpha runs on a self-hosted Linux server using the published Docker image. Try fictional contracts while the [milestone checks](ROADMAP.md#progress) are in progress. [Install the alpha with Docker Compose](docs/guides/hosting.md#published-release).
 
 ## Try Crossclause
 
