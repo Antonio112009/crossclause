@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react"
 import { Columns2, X } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { contractComparisonHref, contractTabLimit, readContractTab, type ContractTab, type ContractTabScope } from "@/lib/contract-tabs"
 
@@ -28,16 +29,16 @@ function persistPaths(key: string, paths: string[]) {
   }
 }
 
-export function ContractTabs({ scope, projectHref, unsaved }: {
-  scope: ContractTabScope
-  projectHref: string
-  unsaved: boolean
-}) {
-  const { current, storageKey, organisationId } = scope
-  const [tabs, setTabs] = useState<ContractTab[]>([current])
+export function useContractTabs(scope: ContractTabScope | undefined, projectHref: string | undefined, unsaved: boolean) {
+  const current = scope?.current
+  const storageKey = scope?.storageKey
+  const organisationId = scope?.organisationId
+  const [tabs, setTabs] = useState<ContractTab[]>(current ? [current] : [])
   const [blockedAction, setBlockedAction] = useState<"close" | "switch">()
 
   useEffect(() => {
+    if (!scope) return
+    const { current, storageKey, organisationId } = scope
     let pending: AbortController | undefined
     async function refresh() {
       pending?.abort()
@@ -78,23 +79,41 @@ export function ContractTabs({ scope, projectHref, unsaved }: {
       window.removeEventListener("pageshow", restored)
       pending?.abort()
     }
-  }, [current, storageKey, organisationId])
+  }, [scope])
 
   useEffect(() => {
     if (!unsaved) setBlockedAction(undefined)
   }, [unsaved])
 
+  function open(href: string) {
+    if (href === current?.href || !tabs.some(tab => tab.href === href)) return
+    if (unsaved) setBlockedAction("switch")
+    else window.location.assign(href)
+  }
+
   function close(href: string, trigger: HTMLButtonElement) {
+    if (!current || !storageKey || !organisationId || !projectHref) return
     if (href === current.href && unsaved) {
       setBlockedAction("close")
       return
     }
     persistPaths(storageKey, storedPaths(storageKey, organisationId).filter(path => path !== href))
-    const open = tabs.filter(tab => tab.href !== href)
-    setTabs(open)
-    if (href === current.href) window.location.assign(open.at(-1)?.href ?? projectHref)
+    const remaining = tabs.filter(tab => tab.href !== href)
+    setTabs(remaining)
+    if (href === current.href) window.location.assign(remaining.at(-1)?.href ?? projectHref)
     else trigger.closest("nav")?.querySelector<HTMLAnchorElement>('[aria-current="page"]')?.focus()
   }
+
+  return { tabs, open, close, blockedAction: unsaved ? blockedAction : undefined }
+}
+
+export function ContractTabs({ scope, navigation }: {
+  scope: ContractTabScope
+  navigation: ReturnType<typeof useContractTabs>
+}) {
+  const t = useTranslations("palette")
+  const { current, organisationId } = scope
+  const { tabs, open, close, blockedAction } = navigation
 
   return <nav className="contract-tabs" aria-label="Open contracts">
     <ul>
@@ -104,11 +123,8 @@ export function ContractTabs({ scope, projectHref, unsaved }: {
           <a href={tab.href} aria-current={tab.href === current.href ? "page" : undefined} aria-label={label} title={label}
             onClick={event => {
               if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-              if (tab.href === current.href) event.preventDefault()
-              else if (unsaved) {
-                event.preventDefault()
-                setBlockedAction("switch")
-              }
+              event.preventDefault()
+              open(tab.href)
             }}>
             <span>{tab.title}</span>
             {tab.revision && <small>Revision {tab.revision}</small>}
@@ -125,7 +141,6 @@ export function ContractTabs({ scope, projectHref, unsaved }: {
         </li>
       })}
     </ul>
-    {unsaved && blockedAction && <p role="status">{blockedAction === "close"
-      ? "Save your changes before closing this tab." : "Save your changes before switching tabs."}</p>}
+    {blockedAction && <p role="status">{t(blockedAction === "close" ? "tabCloseBlocked" : "tabSwitchBlocked")}</p>}
   </nav>
 }

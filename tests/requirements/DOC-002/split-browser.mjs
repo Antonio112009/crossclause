@@ -60,7 +60,7 @@ try {
   await dialog.waitFor({ state: "hidden" })
   assert.equal((await readContract(pool, scope)).revision, 2)
   await page.keyboard.press("Control+k")
-  const search = page.getByRole("searchbox", { name: "Search commands and clauses", exact: true })
+  const search = page.getByRole("searchbox", { name: "Search commands, clauses and tabs", exact: true })
   await search.fill("split clause")
   await search.press("Enter")
   await dialog.getByLabel("New clause title").fill("Additional calculation rules")
