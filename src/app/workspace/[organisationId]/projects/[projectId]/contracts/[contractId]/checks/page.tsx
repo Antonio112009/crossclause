@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -52,14 +53,15 @@ export default async function IntegrityPage({ params, searchParams }: {
   if (!report) notFound()
   const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun } = report
   const questionPrompts = report.questionPrompts
-  const [questionDecisions, removedNotes] = await Promise.all([
+  const [questionDecisions, removedNotes, questionText] = await Promise.all([
     questionPrompts?.length ? listDraftingDecisions(pool, scope, snapshot.revision).catch(() => null) : [],
     listNotesOnRemovedClauses(pool, scope, snapshot.revision).catch(() => null),
+    getTranslations("draftingDecisions"),
   ])
-  const questionStates = new Map(questionDecisions?.map(item => [item.question, item.state]))
+  const questionStates = new Map(questionDecisions?.map(item => [item.question, item]))
   const outstanding = questionPrompts?.filter(item => {
-    const state = questionStates.get(item.id)
-    return state !== "answered" && state !== "inapplicable"
+    const decision = questionStates.get(item.id)
+    return decision?.needsReview || (decision?.state !== "answered" && decision?.state !== "inapplicable")
   })
   const runIds = new Set(runs.map(run => run.id))
   const retried = new Set(runs.map(run => run.retryOf))
@@ -95,11 +97,15 @@ export default async function IntegrityPage({ params, searchParams }: {
       {questionDecisions === null ? <p role="status">Could not load question status. Refresh this page to try again.</p>
         : outstanding?.length ? <ul className="organisation-list">
           {outstanding.map(question => {
-            const state = questionStates.get(question.id)
+            const decision = questionStates.get(question.id)
+            const state = decision?.state
+            const status = decision?.needsReview ? questionText("needsReview")
+              : state === "deferred" ? "Deferred" : state === "reopened" ? "Reopened" : "Open"
             return <li key={question.id} className="version-row">
               <div className="organisation-title">
                 <strong>{question.text}</strong>
-                <span>{state === "deferred" ? "Deferred" : state === "reopened" ? "Reopened" : "Open"} · {question.heading}</span>
+                <span>{status} · {question.heading}</span>
+                {decision?.needsReview && <p>{questionText("inspectionPeriodChanged")}</p>}
               </div>
               {question.target && <Link href={contractLink(contractHref, { revision: snapshot.revision, clause: question.target })}>
                 Open clause in revision {snapshot.revision}

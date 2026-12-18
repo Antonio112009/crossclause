@@ -50,6 +50,7 @@ export type DraftingDecision = {
   body: string | null
   author: string
   recordedAt: string
+  needsReview: boolean
 }
 
 export type DraftingGuidance = {
