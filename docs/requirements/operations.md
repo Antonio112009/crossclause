@@ -37,6 +37,8 @@ For access, permission changes, imports, exports, decisions, agent calls and tra
 
 Record successful project invitation creation, acceptance and revocation, and removal of project access. Write each event in the same transaction as the change and show it to organisation owners on the project's access page. Record account, project and request references without email addresses, invitation secrets or document text. Retries retain a single event for each state change.
 
+Record an organisation membership removal in the same transaction as the change. Keep the affected account, the membership it belonged to, the owner who removed it, the time and the request identifier. The organisation's owners can read this history in the members directory. Keep email addresses and invitation secrets out of the membership history. An exact retry adds no further event.
+
 When a Word or PDF copy is ready to return, record its format, authenticated account, UTC time, scope, contract, snapshot, saved revision and a server-generated request ID. Recheck project edit access when committing the event. Organisation owners can read the project's document export history. An event records that the server prepared the copy. Contract content and authentication material stay outside this history.
 
 Record a completed PDF preparation for the editor's saved-revision page view in the same project history. Identify the exact revision and request, distinguish it from a named snapshot copy and omit the snapshot ID. Require the current session and project export permission before returning the completed file. A failed, incomplete or denied preparation records no successful event.

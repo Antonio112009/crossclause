@@ -97,15 +97,57 @@ export async function createOrganisation(pool: DatabasePool, scope: Organisation
   })
 }
 
-type OrganisationMember = { id: string; name: string; role: Organisation["role"]; joinedAt: Date }
+type OrganisationMember = { id: string; name: string; role: Organisation["role"]; joinedAt: Date; version: string }
 
 export function listOrganisationMembers(pool: DatabasePool, scope: OrganisationScope): Promise<OrganisationMember[]> {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<OrganisationMember>(`
-      SELECT account_id AS id, display_name AS name, permission_role AS role, joined_at AS "joinedAt"
+      SELECT account_id AS id, display_name AS name, permission_role AS role, joined_at AS "joinedAt",
+        extract(epoch FROM joined_at)::text AS version
       FROM crossclause.list_organisation_members($1)
     `, [scope.organisationId])
     return rows
+  })
+}
+
+export function revokeOrganisationMember(pool: DatabasePool, scope: OrganisationScope, input: {
+  accountId: string; version: string; requestId: string
+}) {
+  const { accountId, version, requestId } = input
+  if (![accountId, requestId].every(validUuid) || !/^\d{1,15}(?:\.\d{1,6})?$/.test(version)) return Promise.resolve(false)
+  return withOrganisationWrite(pool, scope, async client => {
+    const { rows } = await client.query<{ removed: boolean }>(
+      "SELECT crossclause.revoke_organisation_member($1, $2, $3, $4) AS removed",
+      [scope.organisationId, accountId, version, requestId],
+    )
+    return rows[0]?.removed === true
+  })
+}
+
+type MembershipRevocation = {
+  id: string
+  requestId: string
+  actorId: string
+  actor: string
+  affectedId: string
+  affected: string
+  role: Exclude<Organisation["role"], "owner">
+  joinedAt: Date
+  at: Date
+}
+
+export function listMembershipRevocations(pool: DatabasePool, scope: OrganisationScope, before: string | null) {
+  return withOrganisationRead(pool, scope, async client => {
+    const pageSize = 25
+    const { rows } = await client.query<MembershipRevocation>(`
+      SELECT event_id::text AS id, request_id AS "requestId", actor_id AS "actorId", actor_name AS actor,
+        affected_id AS "affectedId", affected_name AS affected, affected_role AS role,
+        membership_joined_at AS "joinedAt", created_at AS at
+      FROM crossclause.organisation_member_revocation
+      WHERE organisation_id = $1 AND ($2::bigint IS NULL OR event_id < $2::bigint)
+      ORDER BY event_id DESC LIMIT $3
+    `, [scope.organisationId, before, pageSize + 1])
+    return { events: rows.slice(0, pageSize), earlier: rows.length > pageSize ? rows[pageSize - 1].id : null }
   })
 }
 

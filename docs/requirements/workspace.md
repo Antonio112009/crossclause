@@ -28,6 +28,8 @@ An owner can create, copy and revoke a 24-hour invitation for an email address, 
 
 Owners can review active explicit project grants and revoke a colleague's access to one project. Cancel that recipient's outstanding invitations to the same project in the same operation. Keep other project grants active and enforce the revocation on the next request, including requests made with an existing session or document link. A retry applies to the grant the owner originally selected. A replacement grant issued later remains valid.
 
+An owner can remove an active editor, reviewer or reader from the organisation through the members directory. Name the affected account in the confirmation. The removal ends access to every project in that organisation from the next request, including requests using an existing session, old link or pending invitation. Preserve access granted by other organisations and retain authorship and previous decisions. The action never removes an owner. Check the displayed membership before applying the removal and treat an exact retry as the original decision.
+
 **Acceptance.** Prevent removal of the last owner. Reject revoked invitations and direct write requests from readers. Membership alone never opens existing projects.
 
 **Evidence.** [Owner membership directory and independent project grants](../../tests/requirements/ORG-002/members.test.mjs).
