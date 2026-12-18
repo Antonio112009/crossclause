@@ -106,7 +106,7 @@ export default async function ProjectPeoplePage({ params, searchParams }: {
       {exports.events.length > 0 ? <ol className="organisation-list">
         {exports.events.map(event => <li key={event.id} className="version-row access-event">
           <div className="organisation-title">
-            <strong>{event.format === "pdf" ? "PDF" : "Word"} copy prepared</strong>
+            <strong>{event.snapshotId ? (event.format === "pdf" ? "PDF copy prepared" : "Word copy prepared") : "PDF preview prepared"}</strong>
             <span>{event.actor} · <time dateTime={event.at.toISOString()}>{utcDate.format(event.at)} UTC</time></span>
             <Link href={`${projectHref}/contracts/${event.contractId}?revision=${event.revision}`}>Revision {event.revision}</Link>
           </div>
@@ -115,7 +115,7 @@ export default async function ProjectPeoplePage({ params, searchParams }: {
             <dl className="organisation-title">
               <div><dt>Account ID</dt><dd>{event.actorId}</dd></div>
               <div><dt>Contract ID</dt><dd>{event.contractId}</dd></div>
-              <div><dt>Snapshot ID</dt><dd>{event.snapshotId}</dd></div>
+              {event.snapshotId && <div><dt>Snapshot ID</dt><dd>{event.snapshotId}</dd></div>}
               <div><dt>Request ID</dt><dd>{event.requestId}</dd></div>
             </dl>
           </details>

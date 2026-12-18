@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
 import test from "node:test"
+import { mkdtemp, rm } from "node:fs/promises"
+import { join } from "node:path"
 import { renderPrintDocument } from "../../../src/lib/print-document.ts"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
@@ -26,5 +28,13 @@ test("DOC-009 client print markup escapes content and preserves a reference and 
 test("DOC-009 the print view uses the selected saved snapshot and excludes internal material in Chromium", () =>
   runBrowserFixture("tests/requirements/DOC-009/print-browser.mjs"))
 
-test("DOC-009 saved client preview preserves editor position and reports stale or failed loads in Chromium", () =>
-  runBrowserFixture("tests/requirements/DOC-009/preview-browser.mjs"))
+test("DOC-009 saved client preview preserves editor position, page content and recovery in Chromium", async () => {
+  const directory = await mkdtemp("/tmp/cc-pdf-preview-")
+  try {
+    await runBrowserFixture("tests/requirements/DOC-009/preview-browser.mjs", {
+      ...process.env, CROSSCLAUSE_PDF_SOCKET: join(directory, "renderer.sock"),
+    })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})

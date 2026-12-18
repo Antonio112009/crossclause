@@ -22,12 +22,25 @@ export function recordDocumentExport(pool: Pool, scope: ContractScope, snapshot:
   })
 }
 
+export function recordDraftPdfPreparation(pool: Pool, scope: ContractScope, revision: number, requestId: string) {
+  return withOrganisationWrite(pool, scope, async client => {
+    const result = await client.query(`
+      INSERT INTO crossclause.document_export_event (organisation_id, project_id, contract_id, revision, request_id, format)
+      SELECT saved.organisation_id, saved.project_id, saved.contract_id, saved.revision, $5::uuid, 'pdf'
+      FROM crossclause.contract_revision AS saved
+      WHERE (saved.organisation_id, saved.project_id, saved.contract_id, saved.revision) = ($1, $2, $3, $4)
+        AND crossclause.has_project_editor_grant(saved.organisation_id, saved.project_id)
+    `, [scope.organisationId, scope.projectId, scope.contractId, revision, requestId])
+    return result.rowCount === 1
+  })
+}
+
 type DocumentExportEvent = {
   id: string
   actorId: string
   actor: string
   contractId: string
-  snapshotId: string
+  snapshotId: string | null
   revision: number
   requestId: string
   at: Date

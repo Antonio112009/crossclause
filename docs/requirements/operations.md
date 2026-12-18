@@ -39,6 +39,8 @@ Record successful project invitation creation, acceptance and revocation, and re
 
 When a Word or PDF copy is ready to return, record its format, authenticated account, UTC time, scope, contract, snapshot, saved revision and a server-generated request ID. Recheck project edit access when committing the event. Organisation owners can read the project's document export history. An event records that the server prepared the copy. Contract content and authentication material stay outside this history.
 
+Record a completed PDF preparation for the editor's saved-revision page view in the same project history. Identify the exact revision and request, distinguish it from a named snapshot copy and omit the snapshot ID. Require the current session and project export permission before returning the completed file. A failed, incomplete or denied preparation records no successful event.
+
 **Acceptance.** Trace an export to its initiator and revision without content, keys or full prompts. The ordinary application role cannot rewrite history.
 
 <a id="ops-004"></a>
@@ -51,6 +53,8 @@ Provide an operator command for the single-host Compose database. Capture one co
 **Acceptance.** Restore revisions, permissions, attachments and audit trail in isolation. Verify hashes, elapsed time and denial to an unrelated user. Notify operators on backup failure.
 
 In the self-hosted database walkthrough, restore draft hashes, a completed check and a fixed-revision Word export event to an isolated database. Compare the event’s revision, snapshot, actor, request and timestamp between the backup source and restore. Check that the restored owner can read the event and an unrelated account cannot. Report elapsed fixture recovery time.
+
+When the isolated renderer is enabled in the walkthrough, read the saved-revision PDF from the editor and verify its text before backing up. Restore the editor preparation and named snapshot exports with the rest of the history. Check that the editor preparation names the saved revision without a snapshot ID.
 
 **Evidence.** [Backup publication and rollback on failure](../../tests/requirements/OPS-004/archive.test.mjs). The [Compose walkthrough](../../tests/requirements/OPS-001/compose.test.mjs) exercises the PostgreSQL restore in an isolated container.
 

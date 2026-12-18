@@ -27,6 +27,7 @@ const finishRendering = Promise.withResolvers()
 let renderedPdf
 let allowRender = false
 let waitForRevocation = false
+let pendingRevocations = 0
 const renderer = createServer(async (request, response) => {
   const chunks = []
   for await (const chunk of request) chunks.push(chunk)
@@ -49,7 +50,7 @@ const renderer = createServer(async (request, response) => {
     }
   }
   if (waitForRevocation) {
-    waitingForRevocation.resolve()
+    if (++pendingRevocations === 2) waitingForRevocation.resolve()
     await finishRendering.promise
   }
   response.writeHead(200, { "content-type": "application/pdf", "content-length": pdf.length }).end(pdf)
@@ -201,17 +202,33 @@ try {
   await editor.getByRole("link", { name: "Скачать черновик Word", exact: true }).waitFor()
   assert.equal(await (await editor.request.get(print + "/content")).text(), source)
 
+  const draftPdfEndpoint = `${projectUrl}/contracts/${scope.contractId}/preview/pdf?revision=3`
+  const draftPreview = await editor.request.post(draftPdfEndpoint, { headers: { origin } })
+  assert.equal(draftPreview.status(), 200)
+  assert.equal(draftPreview.headers()["content-disposition"], 'inline; filename="crossclause-draft-revision-3.pdf"')
+  assert(renderInputs.at(-1).includes("Working revision only."))
+  const [draftEvent] = (await listDocumentExportEvents(pool, scope, null)).events
+  assert.deepEqual([draftEvent.format, draftEvent.snapshotId, draftEvent.revision, draftEvent.actorId, draftEvent.requestId],
+    ["pdf", null, 3, editorId, draftPreview.headers()["x-request-id"]])
+  await owner.reload()
+  const draftEntry = history.getByRole("listitem").filter({ hasText: "PDF preview prepared" })
+  await draftEntry.getByRole("link", { name: "Revision 3" }).waitFor()
+  await draftEntry.getByText("Event details", { exact: true }).click()
+  assert.equal(await draftEntry.getByText("Snapshot ID", { exact: true }).count(), 0)
+
   waitForRevocation = true
+  const revokedDraft = editor.request.post(draftPdfEndpoint, { headers: { origin } })
   const revokedExport = editor.request.get(pdfEndpoint)
   await waitingForRevocation.promise
   const revoke = owner.getByRole("button", { name: "Remove access for Audit Editor", exact: true })
   await revoke.click()
   await revoke.waitFor({ state: "hidden" })
   finishRendering.resolve()
+  assert.equal((await revokedDraft).status(), 404)
   assert.equal((await revokedExport).status(), 404)
   assert.equal((await editor.request.get(endpoint)).status(), 404)
   assert.equal((await editor.request.get(pdfEndpoint)).status(), 404)
-  assert.equal((await listDocumentExportEvents(pool, scope, null)).events.length, 3)
+  assert.equal((await listDocumentExportEvents(pool, scope, null)).events.length, 4)
   await entry.getByText(/^Audit Editor ·.*UTC$/).waitFor()
 
   const oldHistory = oldScope => withOrganisationRead(pool, oldScope, async client => {

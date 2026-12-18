@@ -52,5 +52,6 @@ export type StoredDraft = {
   noteAnnotation?: ClauseNoteRange & { reason: NoteReason; href: string }
   canEdit: boolean
   canExport: boolean
+  paginatedPreview?: boolean
   save?: (input: DraftSave) => Promise<DraftSaveResult>
 }

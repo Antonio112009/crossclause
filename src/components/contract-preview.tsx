@@ -5,6 +5,7 @@ import { useId, useRef, useState, type Ref } from "react"
 import { ExternalLink, Eye, Printer, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { usePdfPages } from "@/components/use-pdf-pages"
 import type { ClauseId } from "@/lib/contract"
 import { letterheadPaper, letterheadTypefaces, plainLetterhead, type RevisionLetterhead } from "@/lib/letterheads"
 import { printClauseAnchor } from "@/lib/print-document"
@@ -12,8 +13,8 @@ import { printClauseAnchor } from "@/lib/print-document"
 type PreviewLayout = Pick<RevisionLetterhead, "name" | "version" | "paper" | "typeface"> | null
 type Preview = { revision: number; clause?: ClauseId; letterhead: PreviewLayout; attempt: number }
 
-export function ContractPreview({ href, revision, clause, letterhead, unsaved, triggerRef }: {
-  href: string; revision: number; clause?: ClauseId; letterhead: PreviewLayout; unsaved: boolean
+export function ContractPreview({ href, revision, clause, letterhead, unsaved, paginated, triggerRef }: {
+  href: string; revision: number; clause?: ClauseId; letterhead: PreviewLayout; unsaved: boolean; paginated?: boolean
   triggerRef?: Ref<HTMLButtonElement>
 }) {
   const t = useTranslations("clientPreview")
@@ -23,7 +24,11 @@ export function ContractPreview({ href, revision, clause, letterhead, unsaved, t
   const [preview, setPreview] = useState<Preview>()
   const [status, setStatus] = useState<"loading" | "ready" | "unavailable">("loading")
 
+  const { pages, toggle, clear } = usePdfPages()
+  const pdfUrl = pages.status === "ready" ? pages.url : undefined
+
   function load() {
+    clear()
     setStatus("loading")
     setPreview(current => ({ revision, clause, letterhead, attempt: (current?.attempt ?? 0) + 1 }))
   }
@@ -41,6 +46,7 @@ export function ContractPreview({ href, revision, clause, letterhead, unsaved, t
   }
 
   const previewHref = preview && href + "/preview?revision=" + preview.revision
+  const pdfHref = paginated && preview ? href + "/preview/pdf?revision=" + preview.revision : undefined
   const newTabHref = previewHref && preview?.clause ? previewHref + "#" + printClauseAnchor(preview.clause) : previewHref
   const stale = preview && revision !== preview.revision
   const layout = preview?.letterhead
@@ -52,7 +58,7 @@ export function ContractPreview({ href, revision, clause, letterhead, unsaved, t
       <Eye aria-hidden="true" /><span>{t("button")}</span>
     </Button>
     <dialog aria-labelledby={heading} className="snapshot-dialog contract-preview" ref={dialog}
-      onClose={() => setPreview(undefined)} onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
+      onClose={() => { clear(); setPreview(undefined) }} onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
       <header className="snapshot-header">
         <div className="min-w-0 wrap-anywhere">
           <h2 id={heading}>{t("title")}</h2>
@@ -62,12 +68,17 @@ export function ContractPreview({ href, revision, clause, letterhead, unsaved, t
           </p>}
         </div>
         <div className="version-actions">
-          {status === "ready" && newTabHref && <a className={buttonVariants({ variant: "outline", size: "sm" })}
+          {status === "ready" && !pdfUrl && newTabHref && <a className={buttonVariants({ variant: "outline", size: "sm" })}
             href={newTabHref} target="_blank" rel="noopener noreferrer" onClick={() => dialog.current?.close()}>
             <ExternalLink aria-hidden="true" /> {t("newTab")}
           </a>}
-          <Button size="sm" variant="outline" disabled={status !== "ready"}
-            onClick={() => frame.current?.contentWindow?.print()}><Printer aria-hidden="true" /> {t("print")}</Button>
+          {!pdfUrl && <Button size="sm" variant="outline" disabled={status !== "ready"}
+            onClick={() => frame.current?.contentWindow?.print()}><Printer aria-hidden="true" /> {t("print")}</Button>}
+          {pdfHref && <Button size="sm" variant="outline"
+            disabled={status !== "ready" || pages.status === "loading" || pages.status === "unsupported"}
+            onClick={() => toggle(pdfHref, "POST")}>
+            {t(pdfUrl ? "pagesBack" : pages.status === "loading" ? "pagesPending" : pages.status === "failed" ? "pagesRetry" : "pagesOpen")}
+          </Button>}
           <Button size="icon-sm" variant="ghost" aria-label={t("close")} onClick={() => dialog.current?.close()}><X /></Button>
         </div>
       </header>
@@ -76,13 +87,16 @@ export function ContractPreview({ href, revision, clause, letterhead, unsaved, t
           {status === "ready" && <p>{t("wordPagination", { font: wordFont })}</p>}
           {status === "loading" && <p>{t("loading")}</p>}
           {status === "unavailable" && <p role="alert">{t("unavailable")}</p>}
+          {pages.status === "failed" && <p role="alert">{t("pagesFailed")}</p>}
+          {pages.status === "unsupported" && <p>{t("draftPagesUnsupported")}</p>}
           {stale && <p>{t("stale")}</p>}
           {unsaved && <p>{t("unsaved")}</p>}
           {(stale || status === "unavailable") && <Button size="sm" variant="outline" onClick={load}>{t("refresh")}</Button>}
         </div>
         <iframe key={preview.attempt} src={previewHref} ref={frame}
           title={t("frame")} sandbox="allow-same-origin allow-modals" onLoad={loaded}
-          onError={() => setStatus("unavailable")} hidden={status === "unavailable"} />
+          onError={() => setStatus("unavailable")} hidden={status === "unavailable" || Boolean(pdfUrl)} />
+        {pdfUrl && <iframe title={t("pagesFrame")} src={`${pdfUrl}#toolbar=0`} referrerPolicy="no-referrer" />}
       </>}
     </dialog>
   </>

@@ -634,4 +634,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (68);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 69
+) AS apply_working_pdf_preparations \gset
+
+\if :apply_working_pdf_preparations
+  \ir migrations/0069_working_pdf_preparations.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (69);
+\endif
+
 COMMIT;

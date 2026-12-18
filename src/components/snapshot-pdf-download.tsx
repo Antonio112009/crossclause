@@ -4,7 +4,7 @@
 import { useState } from "react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
-import { fetchSnapshotPdf } from "@/lib/snapshot-pdf"
+import { fetchClientPdf } from "@/lib/client-pdf-request"
 
 export function SnapshotPdfDownload({ href, revision }: { href: string; revision: number }) {
   const t = useTranslations("clientPreview")
@@ -13,7 +13,7 @@ export function SnapshotPdfDownload({ href, revision }: { href: string; revision
   async function download() {
     setState("pending")
     try {
-      const url = URL.createObjectURL(await fetchSnapshotPdf(href))
+      const url = URL.createObjectURL(await fetchClientPdf(href))
       const link = document.createElement("a")
       link.href = url
       link.download = `crossclause-draft-revision-${revision}.pdf`

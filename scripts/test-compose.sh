@@ -210,5 +210,5 @@ test "$("${compose[@]}" "${db_fixture[@]}" -Atc 'SELECT count(*) FROM crossclaus
 echo "OPS-001 the hosted stack retained its first owner and the saved contract after a restart."
 
 export_count=1
-if [[ -n "$pdf_image" ]]; then export_count=2; fi
+if [[ -n "$pdf_image" ]]; then export_count=3; fi
 bash scripts/test-compose-backup.sh "$fixture" "$project" "$export_count"
