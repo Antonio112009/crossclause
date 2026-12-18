@@ -2,6 +2,7 @@
 "use client"
 
 import { useEffect, useId, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import { ArrowUp, ArrowUpRight, MessageSquarePlus } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
@@ -48,7 +49,9 @@ export function DocumentChat({ source, hidden, revision, clause, browse }: {
   const [problem, setProblem] = useState<"loadFailed" | "startFailed" | "sendFailed">()
   const [starting, setStarting] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [restoring, setRestoring] = useState(false)
   const pending = useRef<AbortController>(null)
+  const pendingList = useRef<AbortController>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
   const transcript = useRef<HTMLOListElement>(null)
   const submissions = useRef(new Map<string, { id: string; text: string; revision: number; clause?: ClauseId }>())
@@ -57,17 +60,47 @@ export function DocumentChat({ source, hidden, revision, clause, browse }: {
 
   useEffect(() => {
     const request = new AbortController()
+    pendingList.current = request
     void source.list(request.signal).then(result => {
       if (request.signal.aborted) return
       setConversations(result)
-      setSelection(result[0]?.id)
+      setSelection(previous => result.some(conversation => conversation.id === previous) ? previous : result[0]?.id)
+      setRestoring(false)
     }).catch(() => {
-      if (!request.signal.aborted) setProblem("loadFailed")
+      if (request.signal.aborted) return
+      setConversations(undefined)
+      setProblem("loadFailed")
+      setRestoring(false)
     })
-    return () => request.abort()
+    return () => {
+      request.abort()
+      if (pendingList.current === request) pendingList.current = null
+    }
   }, [source, attempt])
 
-  useEffect(() => () => pending.current?.abort(), [])
+  useEffect(() => {
+    function hide(event: PageTransitionEvent) {
+      if (!event.persisted) return
+      pending.current?.abort()
+      pending.current = null
+      pendingList.current?.abort()
+      flushSync(() => {
+        setRestoring(true)
+        setBusy(false)
+        setProblem(undefined)
+      })
+    }
+    function resume(event: PageTransitionEvent) {
+      if (event.persisted) setAttempt(previous => previous + 1)
+    }
+    window.addEventListener("pagehide", hide)
+    window.addEventListener("pageshow", resume)
+    return () => {
+      pending.current?.abort()
+      window.removeEventListener("pagehide", hide)
+      window.removeEventListener("pageshow", resume)
+    }
+  }, [])
   useEffect(() => {
     const messages = transcript.current
     if (messages?.getClientRects().length) messages.scrollTop = messages.scrollHeight
@@ -130,11 +163,11 @@ export function DocumentChat({ source, hidden, revision, clause, browse }: {
   }
 
   return <section hidden={hidden} className="document-chat" aria-label={t("tab")}>
-    {!conversations && (problem === "loadFailed" ? <div>
+    {(!conversations || restoring) && (problem === "loadFailed" ? <div>
       <p role="alert">{t("loadFailed")}</p>
       <Button size="sm" variant="outline" onClick={() => { setProblem(undefined); setAttempt(value => value + 1) }}>{t("retry")}</Button>
     </div> : <p role="status">{t("loading")}</p>)}
-    {conversations && <>
+    {conversations && !restoring && <>
       <div className="flex items-end gap-2">
         {conversations.length > 0 && <label className="grid flex-1 min-w-0 gap-1">
           <span>{t("session")}</span>

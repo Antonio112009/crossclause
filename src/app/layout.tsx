@@ -6,8 +6,8 @@ import { RecheckWorkspaceHistory } from "@/components/workspace-history"
 import "./globals.css"
 
 export const metadata: Metadata = {
-  title: "Services Agreement · Crossclause",
-  description: "Crossclause contract editor prototype",
+  title: { default: "Crossclause", template: "%s · Crossclause" },
+  description: "Draft, review and manage contracts in a self-hosted workspace.",
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

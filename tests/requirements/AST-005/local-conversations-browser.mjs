@@ -40,6 +40,9 @@ try {
   const prompt = "Show the saved clause about the delivery date"
   const firstText = "The parties confirm a five-day delivery period."
   const newerText = "The parties confirm a seven-day delivery period."
+  draft.clauses[acceptance].content[0].content = [
+    { type: "text", text: "The client confirms acceptance by written notice. ".repeat(120) },
+  ]
   draft.clauses[delivery].content[0].content = [
     { type: "text", text: firstText }, { type: "reference", attrs: { target: acceptance } },
   ]
@@ -68,6 +71,11 @@ try {
   await picker.locator("option:checked").filter({ hasText: "Agreement notes" }).waitFor({ state: "attached" })
   assert.equal(await composer.inputValue(), "")
   await picker.selectOption({ label: "Agreement conversation" })
+  assert.equal(await composer.inputValue(), "Keep this question unsent while checking the source.")
+  await editor.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })))
+  assert.equal(await chat.getByText("The saved clause links to these passages.", { exact: true }).count(), 0)
+  await editor.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })))
+  await chat.getByText("The saved clause links to these passages.", { exact: true }).waitFor()
   assert.equal(await composer.inputValue(), "Keep this question unsent while checking the source.")
   await editor.reload()
   await toolbar.getByRole("button", { name: "Chat", exact: true }).click()
@@ -120,12 +128,22 @@ try {
   assert.equal(extra.name, "Agreement notes")
   assert.equal(extra.messages.length, 0)
   assert.equal(second.messages.length, 2)
+  const numbered = await request(editor, { ...input, id: randomUUID(), text: "Show clause 2" })
+  const quoted = (await numbered.json()).messages.at(-1)
+  assert(quoted.text.includes("The client confirms acceptance by written notice."))
+  assert(quoted.text.endsWith("Open the link to read the complete saved clause."))
+  assert.deepEqual(quoted.passages.map(passage => [passage.revision, passage.clause]), [[2, acceptance]])
+  const missing = await request(editor, { ...input, id: randomUUID(), text: "Show clause 99" })
+  const missingReply = (await missing.json()).messages.at(-1)
+  assert.equal(missingReply.text, "That clause number is absent from the saved revision.")
+  assert.deepEqual(missingReply.passages, [])
   assert.deepEqual((await (await request(owner, { action: "open" })).json())[0].messages, [])
   const grant = (await listProjectAccess(pool, scope)).find(item => item.email === colleague.email)
   assert(grant)
   assert(await revokeProjectAccess(pool, scope, grant.id, grant.grantVersion))
   assert.equal((await request(editor, { action: "open" })).status(), 404)
   assert.equal((await request(editor, input)).status(), 404)
+  await chat.waitFor({ state: "hidden" })
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

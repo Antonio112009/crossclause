@@ -83,6 +83,8 @@ function localAnswer(draft: OrderedDraft, revision: number, question: string, cl
     checked: "Проверка сохранённой редакции",
     clean: "В проверенных пунктах есть текст, внутренние ссылки открываются.",
     missing: "Сначала выберите пункт договора и повторите вопрос.",
+    notFound: "В этой сохранённой редакции нет пункта с таким номером.",
+    shortened: "Откройте ссылку, чтобы прочитать пункт целиком.",
     guidance: "Я могу показать сохранённый пункт, его внутренние ссылки или результаты структурной проверки.",
   } : {
     replies: "The saved clause links to these passages.",
@@ -90,6 +92,8 @@ function localAnswer(draft: OrderedDraft, revision: number, question: string, cl
     checked: "Saved revision integrity check",
     clean: "The checked clauses contain wording and their internal references resolve.",
     missing: "Select a clause in the agreement and ask again.",
+    notFound: "That clause number is absent from the saved revision.",
+    shortened: "Open the link to read the complete saved clause.",
     guidance: "I can show the saved clause, its internal references or the results of a structural check.",
   }
   const passage = (id: ClauseId): ChatPassage => ({ clause: id, revision, label: targetTitle(id, draft.clauses) })
@@ -100,15 +104,22 @@ function localAnswer(draft: OrderedDraft, revision: number, question: string, cl
     const detail = findings.length ? findings.map(item => item.heading + " · " + integrityFindingLabel(item)).join("\n") : text.clean
     return { answer: [text.checked + " · " + report.findings.length, detail].join("\n\n"), passages }
   }
-  if (/\b(?:links?|references?)\b|ссылк/iu.test(question)) {
-    if (!clause) return { answer: text.missing, passages: [] }
-    const ids = [...new Set([...referenceRelationships(draft.clauses[clause]).keys()].map(targetClause))]
-      .filter(id => draft.order.includes(id)).slice(0, 8)
-    return { answer: ids.length ? text.replies : text.noLinks, passages: ids.map(passage) }
-  }
-  if (/\b(?:show|quote|read)\b|покаж|прочит|цитир/iu.test(question)) {
-    if (!clause) return { answer: text.missing, passages: [] }
-    return { answer: targetTitle(clause, draft.clauses) + "\n\n" + excerpt(draft.clauses[clause], draft.order), passages: [passage(clause)] }
+  const links = /\b(?:links?|references?)\b|ссылк/iu.test(question)
+  const wording = /\b(?:show|quote|read)\b|покаж|прочит|цитир/iu.test(question)
+  if (links || wording) {
+    const number = question.match(/(?<!\p{L})(?:clause|пункт(?:а|е)?)\s+(\d+(?:\.\d+)*)/iu)?.[1]
+    const requested = number ? draft.order[Number(number) - 1] : clause
+    if (!requested) return { answer: number ? text.notFound : text.missing, passages: [] }
+    if (links) {
+      const ids = [...new Set([...referenceRelationships(draft.clauses[requested]).keys()].map(targetClause))]
+        .filter(id => draft.order.includes(id)).slice(0, 8)
+      return { answer: ids.length ? text.replies : text.noLinks, passages: ids.map(passage) }
+    }
+    const title = targetTitle(requested, draft.clauses)
+    const letters = Array.from(excerpt(draft.clauses[requested], draft.order))
+    const sample = letters.slice(0, 3500).join("")
+    const detail = letters.length > 3500 ? sample + "…\n\n" + text.shortened : sample
+    return { answer: title + "\n\n" + detail, passages: [passage(requested)] }
   }
   return { answer: text.guidance, passages: [] }
 }

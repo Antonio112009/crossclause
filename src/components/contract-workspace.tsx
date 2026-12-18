@@ -165,7 +165,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const live = useDraftEvents(stored && !stored.fixed ? `${stored.contractHref}/events?after=${stored.revision}` : undefined,
     initialCanWrite && (!reading || structure) ? "editing" : "viewing")
   const canWrite = initialCanWrite && live.canEdit !== false
-  const chat = useMemo(() => stored?.chatHref && canWrite ? documentChatSource(stored.chatHref) : undefined, [canWrite, stored?.chatHref])
+  const chatAvailable = canWrite && live.status !== "unavailable"
+  const chat = useMemo(() => stored?.chatHref && chatAvailable ? documentChatSource(stored.chatHref) : undefined,
+    [chatAvailable, stored?.chatHref])
   const editable = canWrite && !reading && !structure
   const remote = useDraftSave(initial, draft, stored, canWrite)
   const exportable = stored?.canExport ?? true
