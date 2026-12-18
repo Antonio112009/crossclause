@@ -158,8 +158,9 @@ export default async function VersionsPage({ params, searchParams }: {
   const comparisonRevisions = Array.from(new Set([
     head.revision, comparison.revision, ...revisions.map(item => item.revision), ...snapshots.map(item => item.revision),
   ])).sort((left, right) => right - left)
-  const [revisionSearch, labelText, comparisonText] = await Promise.all([
+  const [revisionSearch, labelText, comparisonText, decisionText] = await Promise.all([
     getTranslations("revisionSearch"), getTranslations("snapshotLabels"), getTranslations("revisionComparison"),
+    getTranslations("draftingDecisions.history"),
   ])
   const revisionToName = selected?.revision ?? head.revision
   const starterName = findStarterVersion(head.starterId, head.starterVersion)?.title ?? head.starterId
@@ -202,6 +203,7 @@ export default async function VersionsPage({ params, searchParams }: {
     <header className="workspace-intro">
       <h1>{head.title}</h1>
       {starterName && <p>Starter template {starterName} · Version {head.starterVersion}</p>}
+      {head.canExport && <a className="stored-project-link" href={contractHref + "/decisions"}>{decisionText("title")}</a>}
     </header>
     <section className="workspace-projects" aria-labelledby="named-snapshots-title">
       <h2 id="named-snapshots-title">Named snapshots</h2>
