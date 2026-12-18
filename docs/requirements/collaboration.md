@@ -42,7 +42,7 @@ The working draft receives newly saved content over a same-origin connection. Sh
 **Evidence.** [Reconciliation and Chromium co-editing acceptance tests](../../tests/requirements/COL-003/co-edit.test.mjs).
 
 <a id="col-004"></a>
-### COL-004 · M0 · draft · Discuss clauses in threads
+### COL-004 · M0 · verified · Discuss clauses in threads
 
 Extend [internal notes and assignments](drafting.md#doc-013) with replies, reactions, @mentions of eligible colleagues, reassignment, resolution and reopening. Show author and time per contribution. Anchor threads to a clause or text range and retain the original revision for context. Reactions never constitute approval. A mention triggers an [internal notification](#col-005) without changing permissions.
 
@@ -55,6 +55,8 @@ An authorised collaborator can add or remove a Useful or Acknowledged reaction o
 When replying, a collaborator can choose a colleague with current owner, editor or reviewer access to the project. Display the selected @mention separately from the reply text and retain the recorded name in the thread history. Reject an ineligible recipient when saving, including one whose access ended while the reply was open.
 
 **Acceptance.** Reply to a clause comment, mention a reviewer, assign the question and react. Move the clause, resolve and reopen the discussion. If its anchor disappears, retain it in the orphan list. Exclude unauthorised recipients from suggestions and block direct mentions. Keep threads out of client exports.
+
+**Evidence.** [Attribution, editing continuity, resolution and export isolation](../../tests/requirements/COL-004/discussion-continuity.test.mjs), [current and revoked mention eligibility](../../tests/requirements/COL-004/mentions.test.mjs), [assignment](../../tests/requirements/COL-004/assignment.test.mjs) and [reactions on removed clauses](../../tests/requirements/COL-004/reactions.test.mjs).
 
 <a id="col-005"></a>
 ### COL-005 · M0 · draft · Use the in-app Notification Centre
