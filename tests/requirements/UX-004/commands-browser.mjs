@@ -61,6 +61,17 @@ try {
   await palette(owner).waitFor({ state: "hidden" })
   assert(await trigger(owner).evaluate(element => document.activeElement === element))
 
+  await owner.evaluate(() => { window.print = () => { throw Error("The editor must open the saved preview first.") } })
+  await owner.keyboard.press("Control+k")
+  await search(owner).fill("Print preview")
+  await owner.keyboard.press("Enter")
+  const preview = owner.getByRole("dialog", { name: "Client preview", exact: true })
+  await preview.getByText(/^Saved revision /).waitFor()
+  const document = preview.frameLocator('iframe[title="Saved client document"]')
+  await document.getByRole("heading", { name: "Synthetic palette draft", exact: true }).waitFor()
+  await preview.getByRole("button", { name: "Close client preview", exact: true }).click()
+  await preview.waitFor({ state: "hidden" })
+
   const payment = editor.locator("section[data-clause]").filter({ hasText: "Fees and payment" })
   await payment.locator("p").first().click()
   await owner.keyboard.insertText("л")

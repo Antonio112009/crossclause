@@ -52,7 +52,9 @@ The contract toolbar opens the same palette as the keyboard shortcut. In a docum
 
 From a saved contract in an active project, Search this project opens workspace search with that project selected. Readers can use the command. The results retain [workspace search permissions](connections.md#lnk-009), including when a project-specific route is reopened after an archive or access change.
 
-**Acceptance.** In both keyboard layouts, open the palette and reach a clause without a mouse. Restore focus on dismissal. Readers cannot edit. Shortcuts do not interfere with typing.
+From a saved contract, the Print preview command opens the same [client preview](drafting.md#doc-009) as its toolbar control. Preview the most recently confirmed revision with the active clause and its saved letterhead. Enforce the same export permission.
+
+**Acceptance.** In both keyboard layouts, open the palette and reach a clause without a mouse. Restore focus on dismissal. Use the palette to open the saved client preview. Readers cannot edit. Shortcuts do not interfere with typing.
 
 <a id="ux-005"></a>
 ### UX-005 · M0 · draft · Start on a personal Home page
