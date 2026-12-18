@@ -4,6 +4,7 @@
 import { useState } from "react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
+import { fetchSnapshotPdf } from "@/lib/snapshot-pdf"
 
 export function SnapshotPdfDownload({ href, revision }: { href: string; revision: number }) {
   const t = useTranslations("clientPreview")
@@ -12,9 +13,7 @@ export function SnapshotPdfDownload({ href, revision }: { href: string; revision
   async function download() {
     setState("pending")
     try {
-      const response = await fetch(href, { cache: "no-store", redirect: "error" })
-      if (!response.ok || response.headers.get("content-type") !== "application/pdf") throw Error("PDF unavailable")
-      const url = URL.createObjectURL(await response.blob())
+      const url = URL.createObjectURL(await fetchSnapshotPdf(href))
       const link = document.createElement("a")
       link.href = url
       link.download = `crossclause-draft-revision-${revision}.pdf`

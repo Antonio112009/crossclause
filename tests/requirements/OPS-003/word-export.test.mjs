@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
-test("OPS-003 Word and PDF exports preserve audit history and recheck access before completing", async () => {
+test("OPS-003 Word and PDF preparation from downloads and page previews preserves audit history and rechecks access", async () => {
   const directory = await mkdtemp("/tmp/cc-pdf-")
   try {
     await runBrowserFixture("tests/requirements/OPS-003/word-export-browser.mjs", {

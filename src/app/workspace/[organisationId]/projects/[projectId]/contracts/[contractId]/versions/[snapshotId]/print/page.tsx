@@ -27,6 +27,7 @@ export default async function SnapshotPrintPage({ params }: {
 
   const [locale, text, home] = await Promise.all([getLocale(), getTranslations("clientPreview"), getTranslations("home")])
   const versions = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/versions`
+  const pdfHref = pdfRendererSocket() ? `${versions}/${snapshotId}/print/pdf` : undefined
   return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
     <Link href={`${versions}#snapshot-${snapshotId}`} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {text("versionHistory")}
@@ -37,9 +38,9 @@ export default async function SnapshotPrintPage({ params }: {
       <div className="flex flex-wrap gap-2">
         <a href={`${versions}/${snapshotId}/print/word`}
           className={buttonVariants({ variant: "outline", className: "mt-3" })}>{text("wordDownload")}</a>
-        {pdfRendererSocket() && <SnapshotPdfDownload href={`${versions}/${snapshotId}/print/pdf`} revision={source.snapshot.revision} />}
+        {pdfHref && <SnapshotPdfDownload href={pdfHref} revision={source.snapshot.revision} />}
       </div>
     </header>
-    <SnapshotPrintFrame href={`${versions}/${snapshotId}/print/content`} />
+    <SnapshotPrintFrame href={`${versions}/${snapshotId}/print/content`} pdfHref={pdfHref} />
   </IdentityShell>
 }

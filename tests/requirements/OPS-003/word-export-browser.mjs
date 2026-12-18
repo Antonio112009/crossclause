@@ -18,7 +18,7 @@ import { registerColleague } from "../../browser/invite-colleague.mjs"
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
-const browser = await chromium.launch()
+const browser = await chromium.launch({ channel: "chromium" })
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
 const partial = Buffer.from("%PDF-1.7 partial document")
 const renderInputs = []
@@ -84,6 +84,8 @@ try {
   const content = "Confidential synthetic wording in the client copy."
   draft.clauses[draft.order[0]].content = [
     { type: "paragraph", content: [{ type: "text", text: content }] },
+    { type: "pageBreak" },
+    { type: "paragraph", content: [{ type: "text", text: "This sentence starts on the second page." }] },
   ]
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).status, "saved")
   const snapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Internal snapshot label" })
@@ -150,6 +152,42 @@ try {
   await owner.reload()
   await history.getByRole("listitem").filter({ hasText: "PDF copy prepared" }).getByText(/^Audit Editor ·.*UTC$/).waitFor()
 
+  const pageButton = name => editor.getByRole("button", { name, exact: true })
+  const flowing = editor.locator('iframe[title="Printable contract"]')
+  const pages = editor.locator('iframe[title="Paginated contract"]')
+  await editor.evaluate(() => Object.defineProperty(navigator, "pdfViewerEnabled", { value: false, configurable: true }))
+  await pageButton("Show PDF pages").click()
+  await editor.getByRole("status").getByText(/Your browser cannot display PDF pages here/).waitFor()
+  assert(await flowing.isVisible())
+  assert.equal(renderInputs.length, 2)
+  await editor.reload()
+  assert.equal(await editor.evaluate(() => navigator.pdfViewerEnabled), true)
+  allowRender = false
+  let pageDownloads = 0
+  editor.on("download", () => { pageDownloads++ })
+  await pageButton("Show PDF pages").click()
+  await editor.getByRole("alert").getByText(/Could not prepare the pages/).waitFor()
+  assert(await flowing.isVisible())
+  assert.equal(await pages.count(), 0)
+  assert.equal((await listDocumentExportEvents(pool, scope, null)).events.length, 2)
+  allowRender = true
+  await pageButton("Retry page view").click()
+  await pages.waitFor()
+  assert.equal(await flowing.isVisible(), false)
+  const pageUrl = await editor.getByRole("link", { name: "Open PDF in a new tab", exact: true }).getAttribute("href")
+  assert.match(pageUrl, /^blob:/)
+  assert.equal(await pages.getAttribute("src"), `${pageUrl}#toolbar=0`)
+  assert.deepEqual(Buffer.from(await editor.evaluate(async url => [...new Uint8Array(await (await fetch(url)).arrayBuffer())], pageUrl)), renderedPdf)
+  assert.equal([...renderedPdf.toString("latin1").matchAll(/\/Type\s*\/Page\b/g)].length, 2)
+  assert.equal(pageDownloads, 0)
+  assert(renderInputs.every(html => html === source))
+  assert.deepEqual((await listDocumentExportEvents(pool, scope, null)).events.map(event => [event.format, event.revision]),
+    [["pdf", 2], ["pdf", 2], ["word", 2]])
+  await pageButton("Back to document preview").click()
+  await flowing.waitFor()
+  assert.equal(await pages.count(), 0)
+  await editor.waitForFunction(url => fetch(url).then(() => false, () => true), pageUrl)
+
   await editor.goto(origin + "/workspace")
   await editor.getByLabel("Interface language", { exact: true }).selectOption("ru")
   await editor.getByRole("button", { name: "Apply language", exact: true }).click()
@@ -159,6 +197,7 @@ try {
   await printHeading.waitFor()
   assert.equal(await printHeading.evaluate(heading => heading.closest("[lang]").lang), "ru")
   await editor.getByRole("button", { name: "Скачать черновик в PDF", exact: true }).waitFor()
+  await pageButton("Показать страницы PDF").waitFor()
   await editor.getByRole("link", { name: "Скачать черновик Word", exact: true }).waitFor()
   assert.equal(await (await editor.request.get(print + "/content")).text(), source)
 
@@ -172,7 +211,7 @@ try {
   assert.equal((await revokedExport).status(), 404)
   assert.equal((await editor.request.get(endpoint)).status(), 404)
   assert.equal((await editor.request.get(pdfEndpoint)).status(), 404)
-  assert.equal((await listDocumentExportEvents(pool, scope, null)).events.length, 2)
+  assert.equal((await listDocumentExportEvents(pool, scope, null)).events.length, 3)
   await entry.getByText(/^Audit Editor ·.*UTC$/).waitFor()
 
   const oldHistory = oldScope => withOrganisationRead(pool, oldScope, async client => {
