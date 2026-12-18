@@ -7,6 +7,8 @@ import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { governingLawName } from "@/lib/governing-law"
+import { parseDraftingBrief } from "@/lib/drafting-brief"
+import { listProjectClients } from "@/server/clients"
 import { readContract } from "@/server/contracts"
 import { listProjectLetterheads } from "@/server/letterheads"
 import { validUuid } from "@/server/organisations"
@@ -29,14 +31,21 @@ export default async function ContractSettingsPage({ params }: {
   const contract = await readContract(pool, scope).catch(() => undefined)
   if (contract === undefined) return <IdentityUnavailable />
   if (!contract?.canEdit) notFound()
-  const letterheads = await listProjectLetterheads(pool, scope).catch(() => undefined)
+  const [letterheads, clients] = await Promise.all([
+    listProjectLetterheads(pool, scope).catch(() => undefined),
+    listProjectClients(pool, scope).catch(() => null),
+  ])
+  const clientNames = clients && [...new Set(clients.flatMap(({ name }) => {
+    const validName = parseDraftingBrief({ otherParty: name })?.otherParty
+    return validName ? [validName] : []
+  }))]
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
     <header className="workspace-intro"><h1>Contract settings</h1><p>{contract.title} · Revision {contract.revision}</p></header>
     <section className="workspace-projects" aria-labelledby="drafting-brief-title">
       <h2 id="drafting-brief-title">Drafting brief</h2>
-      <DraftingBriefForm key={contract.revision} brief={contract.draftingBrief}
+      <DraftingBriefForm key={contract.revision} brief={contract.draftingBrief} clientNames={clientNames}
         action={saveContractDraftingBrief.bind(null, organisationId, projectId, contractId, randomUUID(), contract.revision)} />
     </section>
     <section className="workspace-projects" aria-labelledby="governing-law-title">

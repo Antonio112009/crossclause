@@ -6,6 +6,7 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { changeContractDraftingBrief, duplicateContractSnapshot, readContract, readContractUpdate, saveContract } from "../../../src/server/contracts.ts"
 import { nameContractSnapshot, restoreContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { createOrganisationClient, linkProjectClient } from "../../../src/server/clients.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -34,6 +35,11 @@ try {
   const original = await readContract(pool, scope)
   assert.deepEqual(original.draftingBrief, {})
   assert.equal(original.governingLaw, null)
+  const partyName = "Synthetic South party"
+  const linkedClient = await createOrganisationClient(pool, scope, randomUUID(), partyName)
+  const unrelatedClient = await createOrganisationClient(pool, scope, randomUUID(), "Client outside this project")
+  assert(linkedClient && unrelatedClient)
+  assert(await linkProjectClient(pool, scope, linkedClient.id))
   await owner.goto(contract + "/settings")
   const fields = owner.getByRole("region", { name: "Drafting brief", exact: true })
   const checklist = owner.getByRole("region", { name: "Preparation checklist", exact: true })
@@ -52,11 +58,20 @@ try {
     else await control.fill(value)
   }
   const brief = {
-    ourParty: "Synthetic North party", otherParty: "Synthetic South party", ourRole: "Synthetic supplier role",
+    ourParty: "Synthetic North party", otherParty: partyName, ourRole: "Synthetic supplier role",
     transactionType: "Synthetic maintenance services", documentLanguage: "English (UK)", ...commercial,
   }
   await fields.getByLabel("Our party", { exact: true }).fill(brief.ourParty)
-  await fields.getByLabel("Other party", { exact: true }).fill(brief.otherParty)
+  const chooser = fields.getByLabel("Copy a linked client name", { exact: true })
+  assert.deepEqual(await chooser.getByRole("option").allTextContents(), ["Choose a client name", partyName])
+  await chooser.selectOption({ label: partyName })
+  const otherParty = fields.getByLabel("Other party", { exact: true })
+  assert.equal(await otherParty.inputValue(), partyName)
+  assert.equal((await readContract(pool, scope)).revision, 1)
+  await otherParty.fill("A manually edited client name")
+  assert.equal(await otherParty.inputValue(), "A manually edited client name")
+  await chooser.selectOption({ label: partyName })
+  assert.equal(await otherParty.inputValue(), partyName)
   await fields.getByLabel("Our party’s role", { exact: true }).fill(brief.ourRole)
   await fields.getByLabel("Transaction type", { exact: true }).fill(brief.transactionType)
   await fields.getByLabel("Document language", { exact: true }).fill(brief.documentLanguage)
@@ -106,7 +121,7 @@ try {
   const download = owner.waitForEvent("download")
   await button(owner, "Download DOCX draft").click()
   const word = execFileSync("unzip", ["-p", await (await download).path(), "word/document.xml"], { encoding: "utf8" })
-  assert(!word.includes(brief.ourParty) && !word.includes(brief.ourRole) && !word.includes(brief.agreedTerms))
+  assert(!word.includes(brief.ourParty) && !word.includes(brief.otherParty) && !word.includes(brief.ourRole) && !word.includes(brief.agreedTerms))
   assert(!word.includes(brief.paymentTiming))
 
   await owner.goto(project + "/people")
