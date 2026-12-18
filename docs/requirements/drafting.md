@@ -74,6 +74,8 @@ In a clause with edited wording, mark removed words on the earlier side and adde
 
 If a clause heading changes, show both saved headings beside their revision numbers, even when the clause body is unchanged. Mark the earlier heading as removed and the later heading as added. A move alone leaves the heading unmarked.
 
+In the comparison, list each added, removed or changed contract variable once, even if it occurs in several clauses. Show its saved name and value on both revision sides and identify an absent value. Compare by stable variable identity and keep the earlier and later sides consistent with the wording comparison. Do not include unchanged variables or values from a newer working draft.
+
 **Acceptance.** Identify moves without edits separately. Restoring the first of three versions preserves the others and their attribution.
 
 **Evidence.** [Fixed-revision comparison and attributed restoration](../../tests/requirements/DOC-004/compare.test.mjs) and [pinned client layout](../../tests/requirements/TPL-002/pinned-letterhead.test.mjs).

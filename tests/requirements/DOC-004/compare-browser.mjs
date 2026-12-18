@@ -181,6 +181,56 @@ try {
   assert.equal(await renamed.getByText(subsequentHeading, { exact: false }).count(), 0)
   assert.equal((await readContract(pool, scope)).revision, 15)
 
+  const feeId = randomUUID()
+  const removedId = randomUUID()
+  const addedId = randomUUID()
+  const stableId = randomUUID()
+  const variable = (id, name, value) => ({ type: "textVariable", attrs: { id, name, value } })
+  const withVariables = (fee, optionalVariable) => {
+    const draft = structuredClone(subsequent)
+    draft.clauses.payment.content[0].content.push(fee, optionalVariable, variable(stableId, "Stable unit", "GBP"))
+    draft.clauses.termination.content[0].content.push(structuredClone(fee))
+    return draft
+  }
+  for (const [base, fee, extra] of [
+    [15, variable(feeId, "Trial fee", "GBP 120"), variable(removedId, "Pilot cap", "GBP 125")],
+    [16, variable(feeId, "Launch fee", "GBP 160"), variable(addedId, "Delivery date", "30 January")],
+    [17, variable(feeId, "Current draft fee", "GBP 999"), variable(addedId, "Delivery date", "15 February")],
+  ]) {
+    assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base, draft: withVariables(fee, extra) })).revision, base + 1)
+  }
+
+  const variableComparison = versions + "?compare=17&against=16"
+  await page.goto(variableComparison)
+  const variables = comparison.getByRole("region", { name: "Contract variables changed", exact: true })
+  const rows = variables.getByRole("listitem")
+  const fee = rows.filter({ hasText: "Launch fee" })
+  const feeEarlier = fee.locator(".snapshot-text > div").first()
+  const feeLater = fee.locator(".snapshot-text > div").last()
+  await feeEarlier.getByRole("heading", { name: "Revision 16", exact: true }).waitFor()
+  await feeLater.getByRole("heading", { name: "Revision 17", exact: true }).waitFor()
+  await feeEarlier.getByText("Trial fee", { exact: true }).waitFor()
+  await feeEarlier.getByText("GBP 120", { exact: true }).waitFor()
+  await feeLater.getByText("GBP 160", { exact: true }).waitFor()
+  assert.equal(await fee.count(), 1)
+  assert.equal(await rows.count(), 3)
+  const removed = rows.filter({ hasText: "Pilot cap" })
+  const added = rows.filter({ hasText: "Delivery date" })
+  await removed.locator(".snapshot-text > div").last().getByText("Not present in this revision", { exact: true }).waitFor()
+  await added.locator(".snapshot-text > div").first().getByText("Not present in this revision", { exact: true }).waitFor()
+  await added.getByText("30 January", { exact: true }).waitFor()
+  assert.doesNotMatch(await variables.innerText(), /Current draft fee|GBP 999|15 February|Stable unit/)
+
+  await reader.setViewportSize({ width: 360, height: 800 })
+  await reader.goto(variableComparison)
+  const readerVariables = reader.getByRole("region", { name: "Contract variables changed", exact: true })
+  await readerVariables.getByText("GBP 160", { exact: true }).waitFor()
+  assert.equal(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await page.goto(versions + "?compare=16&against=16")
+  await comparison.getByRole("heading", { name: "Revision 16 compared with 16", exact: true }).waitFor()
+  assert.equal(await variables.count(), 0)
+  assert.equal((await readContract(pool, scope)).revision, 18)
+
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

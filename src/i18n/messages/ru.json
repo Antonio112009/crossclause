@@ -319,6 +319,9 @@
     "reopen": "Откройте настройки безопасности заново, чтобы увидеть текущее требование."
   },
   "revisionComparison": {
+    "variablesChanged": "Переменные договора изменились",
+    "revision": "Версия {revision}",
+    "variableAbsent": "В этой версии отсутствует",
     "headingChanged": "Заголовок изменён"
   },
   "revisionSearch": {
