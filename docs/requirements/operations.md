@@ -87,9 +87,11 @@ Provide an opt-in benchmark using a disposable database seeded with 100,000 fict
 
 Offer a separate opt-in HTTP workload on a disposable self-hosted installation. Sign in ten synthetic editors through the normal second-factor flow. Measure production search, clause autosave and check-submission requests over HTTPS. Confirm search results by scope, reopen each last acknowledged revision and check that queued work finished on its pinned revision. Report HTTP resource timing separately from adapter measurements and label shorter smoke runs.
 
+The verification cycle runs shortened adapter and HTTPS workloads against disposable fixtures to exercise concurrent saves, search and structural reviews. The full-duration command applies the performance budgets. The short verification runs check scope, samples, errors, persistence and queue completion.
+
 **Acceptance.** Publish workload and 15-minute results. Check latency, errors and lost writes during background review.
 
-**Evidence.** The [concurrent workload smoke test](../../tests/requirements/OPS-007/concurrent-workspace.test.mjs) checks the workload report, preserved drafts and drained review jobs on a smaller fixture. The [15-minute performance report](../performance/2026-12-17-workspace.md) records the larger adapter and HTTPS workloads and their measurement scopes.
+**Evidence.** The [concurrent workload smoke tests](../../tests/requirements/OPS-007/concurrent-workspace.test.mjs) check both measurement paths, preserved drafts and drained review jobs on smaller fixtures. The [15-minute performance report](../performance/2026-12-17-workspace.md) records the larger adapter and HTTPS workloads and their measurement scopes.
 
 <a id="ops-008"></a>
 ### OPS-008 · M1 · draft · Control external processing
