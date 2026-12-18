@@ -273,8 +273,9 @@ export async function saveContractDraftingBrief(organisationId: string, projectI
   if (![organisationId, projectId, contractId, requestId].every(validUuid)) return "This draft is unavailable."
   const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
-  const brief = parseDraftingBrief(Object.fromEntries(draftingBriefFields.map(({ name }) => [name, form.get(name) ?? ""])))
-  if (!brief) return "Shorten the drafting brief fields or leave them open."
+  const fields = Object.fromEntries(draftingBriefFields.map(({ name }) => [name, form.get(name) ?? ""]))
+  const brief = parseDraftingBrief({ ...fields, notApplicable: form.getAll("notApplicable") })
+  if (!brief) return "Shorten the drafting brief fields or leave them open. Fields marked not applicable must be empty."
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
   const result = await changeContractDraftingBrief(identity.runtime.applicationPool, scope, { requestId, base, brief })
     .catch(() => undefined)

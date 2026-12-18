@@ -3,7 +3,13 @@
 
 import { useActionState, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { contractPreparationFields, draftingContextFields, paymentTimings, type DraftingBrief } from "@/lib/drafting-brief"
+import { contractPreparationFields, draftingBriefFieldState, draftingContextFields, paymentTimings, type DraftingBrief, type InapplicableBriefField } from "@/lib/drafting-brief"
+
+const preparationStatus = {
+  inapplicable: "Not applicable in this revision",
+  recorded: "Recorded in this revision",
+  open: "Open in this revision",
+} as const
 
 export function DraftingBriefForm({ brief, clientNames, action }: {
   brief: DraftingBrief
@@ -12,6 +18,16 @@ export function DraftingBriefForm({ brief, clientNames, action }: {
 }) {
   const [message, submit, pending] = useActionState(action, null)
   const [otherParty, setOtherParty] = useState(brief.otherParty ?? "")
+  const [inapplicable, setInapplicable] = useState(() => new Set(brief.notApplicable))
+
+  function setFieldInapplicable(name: InapplicableBriefField, checked: boolean) {
+    setInapplicable(previous => {
+      const next = new Set(previous)
+      if (checked) next.add(name)
+      else next.delete(name)
+      return next
+    })
+  }
   return <form className="identity-form" action={submit}>
     <fieldset disabled={pending}>
       {draftingContextFields.map(({ name, label, limit }) => <div className="identity-input" key={name}>
@@ -37,7 +53,7 @@ export function DraftingBriefForm({ brief, clientNames, action }: {
           <div className="flex flex-wrap justify-between gap-2">
             <label htmlFor={`brief-${name}`}>{label}</label>
             <p id={`brief-status-${name}`} className="text-muted-foreground font-normal">
-              {brief[name] ? "Recorded in this revision" : "Open in this revision"}
+              {preparationStatus[draftingBriefFieldState(brief, name)]}
             </p>
           </div>
           <p id={`brief-hint-${name}`} className="text-muted-foreground font-normal">{hint}</p>
@@ -45,8 +61,17 @@ export function DraftingBriefForm({ brief, clientNames, action }: {
             aria-describedby={`brief-status-${name} brief-hint-${name}`}>
             <option value="">Open</option>
             {Object.entries(paymentTimings).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-          </select> : <input id={`brief-${name}`} name={name} defaultValue={brief[name] ?? ""} maxLength={limit}
-            aria-describedby={`brief-status-${name} brief-hint-${name}`} />}
+          </select> : <>
+            <input id={`brief-${name}`} name={name} defaultValue={brief[name] ?? ""} maxLength={limit}
+              disabled={inapplicable.has(name)} aria-describedby={`brief-status-${name} brief-hint-${name}`} />
+            <label className="flex items-center gap-2 font-normal">
+              <input type="checkbox" name="notApplicable" value={name} checked={inapplicable.has(name)}
+                className="size-4" style={{ minHeight: 0, padding: 0 }}
+                aria-label={`Mark ${label} as not applicable`}
+                onChange={event => setFieldInapplicable(name, event.target.checked)} />
+              Not applicable
+            </label>
+          </>}
         </div>)}
       </section>
       {message && <p className="identity-error" role="alert">{message}</p>}
