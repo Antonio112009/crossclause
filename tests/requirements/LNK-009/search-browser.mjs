@@ -295,7 +295,9 @@ try {
   await button(owner, "Apply language").click()
   await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await owner.goto(organisation + "/search")
-  await owner.getByRole("heading", { name: "Поиск в организации «Browser Fixture Studio»", exact: true }).waitFor()
+  const russianSearch = owner.getByRole("heading", { name: "Поиск в организации «Browser Fixture Studio»", exact: true })
+  assert.equal(await russianSearch.evaluate(heading => heading.closest("[lang]").lang), "ru")
+  await button(owner, "Выйти").waitFor()
   assert.equal(await owner.locator("html").getAttribute("lang"), "ru")
   const russianLabels = { query: "Слова или фраза в кавычках", submit: "Найти" }
   await owner.getByRole("checkbox", { name: "Включить архивные проекты", exact: true }).check()
