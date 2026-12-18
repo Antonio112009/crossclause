@@ -18,6 +18,9 @@ function hitHref(organisationId: string, hit: WorkspaceSearchHit) {
   const project = hit.projectId ? organisation + "/projects/" + hit.projectId : organisation
   if (hit.folderId) return projectFoldersHref(project, hit.folderId)
   if (hit.clientId) return project + "/clients#client-" + hit.clientId
+  if (hit.template) return project + "/templates/project?" + new URLSearchParams({
+    template: hit.template.id, version: String(hit.template.version),
+  })
   if (!hit.contractId) return project
   const contract = `${project}/contracts/${hit.contractId}`
   if (hit.noteId) return `${contract}/notes#note-${hit.noteId}`
@@ -60,6 +63,7 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
             const projectName = hit.kind === "client" && !hit.projectId ? t("directory") : hit.projectName
             const source = [hit.kind !== "project" ? projectName : undefined, hit.archived ? t("archived") : undefined,
               hit.clause ? hit.contractTitle : undefined,
+              hit.template ? t("templateVersion", { number: hit.template.version }) : undefined,
               hit.revision !== null && (hit.clause || hit.approval || hit.partyRole) ? t("revision", { number: hit.revision }) : undefined,
               hit.approval ? t(`reviewStatus.${hit.approval}`) : undefined,
               hit.partyRole ? t("displayRole", { role: hit.partyRole }) : undefined,

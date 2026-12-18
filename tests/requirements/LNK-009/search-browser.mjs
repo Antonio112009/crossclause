@@ -6,6 +6,7 @@ import { chromium } from "playwright"
 import { createClauseNote } from "../../../src/server/contract-notes.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createOrganisation } from "../../../src/server/organisations.ts"
+import { createProjectTemplate } from "../../../src/server/project-templates.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -51,6 +52,11 @@ try {
   const contractId = randomUUID()
   const scope = { actorId, organisationId, projectId, contractId }
   assert(await createContract(pool, scope, "Staged delivery agreement"))
+  const template = await createProjectTemplate(pool, scope, randomUUID(), {
+    name: "Supplier delivery outline", purpose: "Use an aperture protocol to record oversight.", headings: ["Definitions", "Inspection"],
+  })
+  assert(template)
+  const templateUrl = `${project}/templates/project?${new URLSearchParams({ template: template.id, version: String(template.version) })}`
   const original = await readContract(pool, scope)
   const [clause] = original.draft.order
   const previous = structuredClone(original.draft)
@@ -102,6 +108,21 @@ try {
   await owner.getByRole("link", { name: "Search project", exact: true }).click()
   await owner.getByRole("heading", { name: "Search Browser Fixture Studio", exact: true }).waitFor()
   assert.equal(await owner.getByLabel("Project", { exact: true }).inputValue(), projectId)
+  await search(owner, '"aperture protocol"')
+  const templateMatch = results(owner, "Project templates").getByRole("link", { name: /Supplier delivery outline/ })
+  await templateMatch.getByText(/Version 1/).waitFor()
+  await templateMatch.getByText(/aperture protocol/).waitFor()
+  assert.equal(new URL(await templateMatch.getAttribute("href"), origin).href, templateUrl)
+  await owner.getByLabel("From date (UTC)", { exact: true }).fill(day(0))
+  await search(owner, '"aperture protocol"')
+  await noMatches(owner)
+  await owner.getByLabel("From date (UTC)", { exact: true }).fill("")
+  await search(owner, '"aperture protocol"')
+  await templateMatch.click()
+  await owner.waitForURL(templateUrl)
+  await owner.getByRole("heading", { name: template.name, exact: true }).waitFor()
+  assert.equal((await reader.request.get(templateUrl)).status(), 404)
+  await owner.goto(organisation + "/search?project=" + projectId)
   await search(owner, '"staged delivery"')
   await results(owner, "Contracts").getByRole("link", { name: /Staged delivery agreement/ }).waitFor()
   const clauseHit = results(owner, "Clauses").getByRole("link", { name: /Delivery and payment/ })
@@ -156,6 +177,9 @@ try {
   await reader.getByRole("status").getByText("2 matches found.", { exact: true }).waitFor()
   assert.equal(await results(reader, "Internal notes").count(), 0)
   assert.equal(await reader.getByText(/private corkboard/).count(), 0)
+  await search(reader, '"aperture protocol"')
+  await noMatches(reader)
+  assert.equal(await results(reader, "Project templates").count(), 0)
   await search(reader, '"inspection docket"')
   const nestedMatch = results(reader, "Clauses").getByRole("link", { name: /Delivery and payment/ })
   await nestedMatch.getByText(/inspection docket/).waitFor()
@@ -217,6 +241,8 @@ try {
   await noMatches(owner)
   await include(owner).check()
   await projectFilter.selectOption(projectId)
+  await search(owner, '"aperture protocol"')
+  await noMatches(owner)
   await search(owner, '"staged delivery"')
   await archivedClause(owner).getByText(/Archived project/).waitFor()
   await noteHit.waitFor()

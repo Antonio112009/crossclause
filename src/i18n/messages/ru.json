@@ -452,6 +452,7 @@
       "project": "Проекты",
       "client": "Клиенты",
       "folder": "Папки",
+      "template": "Шаблоны проектов",
       "contract": "Договоры",
       "clause": "Пункты договора",
       "note": "Внутренние заметки"
@@ -461,6 +462,7 @@
     "directory": "Справочник клиентов",
     "note": "Внутренняя заметка",
     "revision": "Редакция {number}",
+    "templateVersion": "Версия {number}",
     "displayRole": "Наша роль · {role}",
     "compare": "Сравнить",
     "compareHit": "Сравнить «{title}» из договора «{contract}», редакция {revision}",

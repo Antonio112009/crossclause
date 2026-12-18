@@ -452,6 +452,7 @@
       "project": "Projects",
       "client": "Clients",
       "folder": "Folders",
+      "template": "Project templates",
       "contract": "Contracts",
       "clause": "Clauses",
       "note": "Internal notes"
@@ -461,6 +462,7 @@
     "directory": "Client directory",
     "note": "Internal note",
     "revision": "Revision {number}",
+    "templateVersion": "Version {number}",
     "displayRole": "Our role · {role}",
     "compare": "Compare",
     "compareHit": "Compare {title} from {contract}, revision {revision}",
