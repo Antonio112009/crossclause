@@ -95,6 +95,12 @@ Two runs produced the same 13 page images and named destinations. The A4 PDF had
 
 The local PDF Compose walkthrough on the same day built the separate Debian renderer with Chromium 161.0.8219.4 and Liberation 1:2.1.5-3. It reopened a saved snapshot after restart and downloaded a searchable PDF through the HTTPS workspace. Isolated restoration retained both the Word and PDF export events. The optional renderer remains subject to installation checks on other host architectures.
 
+### Application export comparison · 18 December 2026
+
+The production build of `f12d2b5` exported a synthetic named snapshot to Word and PDF while a different working revision existed. The PDF download and the saved snapshot’s paginated view had identical extracted text and page images. Both carried the numbered reference and its destination, the footnote, and the original snapshot wording. The internal note, snapshot label and working text were absent. LibreOffice opened the editable Word copy, used substitute local fonts and placed the native footnote at the foot of the page. The PDF placed its numbered explanation after the clauses. In a separate three-page table, both formats repeated the header and retained all 60 entries in order.
+
+The verification suite validates the dated evidence against the requirement fingerprint and the source files used to produce the sample. See [DOC-006](requirements/drafting.md#doc-006). With the local renderer running, set `CROSSCLAUSE_EXPORT_COMPARISON_DIR` to collect the three snapshot copies from the report browser fixture. Set `CROSSCLAUSE_TABLE_EXPORT_FIXTURES` to collect the long-table fixture. Reopen the Word files in LibreOffice and inspect the resulting pages and PDF text against the original fixture before recording a new comparison.
+
 ## Decision record to complete after prototyping
 
 | Fixture | Required observation | Reject if |

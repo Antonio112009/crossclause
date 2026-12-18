@@ -2,7 +2,8 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
-import { readFile } from "node:fs/promises"
+import { readFile, writeFile } from "node:fs/promises"
+import { join } from "node:path"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { createClauseNote } from "../../../src/server/contract-notes.ts"
@@ -17,7 +18,8 @@ const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
 const button = (page, name) => page.getByRole("button", { name, exact: true })
-const browser = await chromium.launch()
+const exportComparison = process.env.CROSSCLAUSE_EXPORT_COMPARISON_DIR
+const browser = exportComparison ? await chromium.launch({ channel: "chromium" }) : await chromium.launch()
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
 
 try {
@@ -145,6 +147,24 @@ try {
   assert.equal(wordAllowed.status(), 200)
   assert.equal(wordAllowed.headers()["cache-control"], "private, no-store")
   assert.equal((await reader.request.get(wordEndpoint)).status(), 404)
+
+  if (exportComparison) {
+    await word.saveAs(join(exportComparison, "client.docx"))
+    const [download] = await Promise.all([
+      owner.waitForEvent("download"), button(owner, "Download PDF draft").click(),
+    ])
+    assert.equal(download.suggestedFilename(), "crossclause-draft-revision-2.pdf")
+    await download.saveAs(join(exportComparison, "client-download.pdf"))
+    await button(owner, "Show PDF pages").click()
+    const pages = owner.locator('iframe[title="Paginated contract"]')
+    await pages.waitFor()
+    const previewUrl = await owner.getByRole("link", { name: "Open PDF in a new tab", exact: true }).getAttribute("href")
+    assert.match(previewUrl, /^blob:/)
+    const previewPdf = Buffer.from(await owner.evaluate(async url => (
+      [...new Uint8Array(await (await fetch(url)).arrayBuffer())]
+    ), previewUrl))
+    await writeFile(join(exportComparison, "client-preview.pdf"), previewPdf)
+  }
 
   assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
   await editor.goto(url + "/checks?snapshot=" + snapshot.id)

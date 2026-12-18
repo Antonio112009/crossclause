@@ -80,11 +80,11 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**32 of 135 requirements verified.**
+**33 of 135 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 32 / 60 | 28 |
+| M0 | 33 / 60 | 27 |
 | M1 | 0 / 71 | 71 |
 | M2 | 0 / 4 | 4 |
 
@@ -153,9 +153,9 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · E · Templates and rendering — 1/7</summary>
+<summary>M0 · E · Templates and rendering — 2/7</summary>
 
-- [ ] [DOC-006](docs/requirements/drafting.md#doc-006) Export a contract and report · `draft` · `partial`
+- [x] [DOC-006](docs/requirements/drafting.md#doc-006) Export a contract and report · `verified` · `passed`
 - [ ] [DOC-009](docs/requirements/drafting.md#doc-009) Preview layout while drafting · `draft` · `partial`
 - [ ] [TPL-001](docs/requirements/templates.md#tpl-001) Create and choose a contract template · `draft` · `partial`
 - [ ] [TPL-002](docs/requirements/templates.md#tpl-002) Separate presentation from content · `draft` · `partial`
