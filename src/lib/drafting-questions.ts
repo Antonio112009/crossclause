@@ -11,9 +11,23 @@ const generalDraftingQuestions = [
     text: "What should happen if a deadline is missed?", reason: "Agree how each party gives notice and what happens to dependent dates or payments." },
 ] as const satisfies readonly StarterQuestion[]
 
-export function contractDraftingQuestions(starterId: string | null, starterVersion: number | null): readonly StarterQuestion[] {
-  if (starterId === null && starterVersion === null) return generalDraftingQuestions
-  return findStarterVersion(starterId, starterVersion)?.questions ?? []
+const acceptanceClause = { clause: "Acceptance", otherClauseTitles: ["Delivery and acceptance", "Testing and acceptance"] }
+export const acceptancePaymentQuestions: readonly StarterQuestion[] = [
+  { ...acceptanceClause, id: "payment-inspection-period", material: true,
+    text: "How long does the client have to inspect the work?",
+    reason: "When payment follows acceptance, the inspection window affects when payment becomes due." },
+  { ...acceptanceClause, id: "payment-inspection-start",
+    text: "What starts the inspection period and how will the parties prove it?",
+    reason: "Identify the triggering event and its evidence so both parties can establish when the window starts." },
+]
+
+export function contractDraftingQuestions(
+  starterId: string | null, starterVersion: number | null, paymentTiming?: string | null,
+): readonly StarterQuestion[] {
+  const base = starterId === null && starterVersion === null
+    ? generalDraftingQuestions
+    : findStarterVersion(starterId, starterVersion)?.questions ?? []
+  return paymentTiming === "after-acceptance" ? [...acceptancePaymentQuestions, ...base] : base
 }
 
 export const draftingDecisionLabels = {
@@ -50,7 +64,7 @@ export function draftingQuestions(questions: readonly StarterQuestion[], draft: 
   const ranked = questions.map(question => {
     const matches = draft.order.filter(clause => {
       const initialTitle = draft.clauses[clause].attrs?.originalTitle ?? targetTitle(clause, draft.clauses)
-      return initialTitle === question.clause
+      return initialTitle === question.clause || question.otherClauseTitles?.includes(initialTitle)
     })
     const target = matches.length === 1 ? matches[0] : undefined
     return { ...question, target, heading: target ? targetTitle(target, draft.clauses) : question.clause }

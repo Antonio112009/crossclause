@@ -2,6 +2,7 @@
 export type StarterQuestion = {
   id: string
   clause: string
+  otherClauseTitles?: readonly string[]
   text: string
   reason: string
   material?: true

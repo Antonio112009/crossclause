@@ -10,7 +10,7 @@ import { NameForm } from "@/components/name-form"
 import { buttonVariants } from "@/components/ui/button"
 import type { RevisionLetterhead } from "@/lib/letterheads"
 import { governingLawName, type GoverningLaw } from "@/lib/governing-law"
-import { draftingBriefFields } from "@/lib/drafting-brief"
+import { draftingBriefFields, draftingBriefValue } from "@/lib/drafting-brief"
 import { compareSnapshots, snapshotNameLimit } from "@/lib/snapshots"
 import { findStarterVersion } from "@/lib/starter-templates"
 import { listSchedulesOmittedFromCopy, type CopySchedule } from "@/server/snapshot-schedules"
@@ -340,7 +340,7 @@ export default async function VersionsPage({ params, searchParams }: {
             <h4>Revision {revision}</h4>
             <dl>
               {changedBriefFields.map(({ name, label }) => <div key={name}>
-                <dt>{label}</dt><dd>{draftingBrief[name] ?? "Open"}</dd>
+                <dt>{label}</dt><dd>{draftingBriefValue(draftingBrief, name) ?? "Open"}</dd>
               </div>)}
             </dl>
           </div>)}

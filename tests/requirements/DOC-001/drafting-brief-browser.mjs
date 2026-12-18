@@ -39,13 +39,18 @@ try {
   const checklist = owner.getByRole("region", { name: "Preparation checklist", exact: true })
   const preparation = [
     ["Payment amounts or basis", "paymentBasis", "Synthetic fee of GBP 2,000 for delivery"],
+    ["When payment is due", "paymentTiming", "after-acceptance"],
     ["Currency", "paymentCurrency", "GBP"],
     ["Key commercial dates or triggers", "commercialDates", "Within 15 days of synthetic acceptance"],
     ["Agreed terms", "agreedTerms", "Private synthetic six-month renewal arrangement"],
   ]
   assert.equal(await checklist.getByText("Open in this revision", { exact: true }).count(), preparation.length)
   const commercial = Object.fromEntries(preparation.map(([, field, value]) => [field, value]))
-  for (const [label, , value] of preparation) await checklist.getByLabel(label, { exact: true }).fill(value)
+  for (const [label, field, value] of preparation) {
+    const control = checklist.getByLabel(label, { exact: true })
+    if (field === "paymentTiming") await control.selectOption(value)
+    else await control.fill(value)
+  }
   const brief = {
     ourParty: "Synthetic North party", otherParty: "Synthetic South party", ourRole: "Synthetic supplier role",
     transactionType: "Synthetic maintenance services", documentLanguage: "English (UK)", ...commercial,
@@ -102,6 +107,7 @@ try {
   await button(owner, "Download DOCX draft").click()
   const word = execFileSync("unzip", ["-p", await (await download).path(), "word/document.xml"], { encoding: "utf8" })
   assert(!word.includes(brief.ourParty) && !word.includes(brief.ourRole) && !word.includes(brief.agreedTerms))
+  assert(!word.includes(brief.paymentTiming))
 
   await owner.goto(project + "/people")
   const colleague = { email: "reader@example.test", name: "Synthetic brief reader", role: "reader", password }
