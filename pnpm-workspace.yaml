@@ -18,3 +18,4 @@ minimumReleaseAgeExclude:
   - playwright@1.66.1
 overrides:
   'next@16.5.3>sharp:optional': '-'
+  'pdfjs-dist@6.5.438>@napi-rs/canvas:optional': '-'

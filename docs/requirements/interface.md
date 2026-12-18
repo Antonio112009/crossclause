@@ -96,9 +96,13 @@ Tab enters the outline at the active clause. Arrow keys move keyboard focus betw
 
 In the wide writing workspace, the outline starts open and the toolbar can collapse or expand it independently of the inspector. Preserve the active clause, text selection and visible position through the width change. In Read and on a narrow screen, opening the outline overlays the document.
 
+Where the saved-revision PDF renderer is available and the author has export permission, offer a Pages tab beside Outline in the editor's left panel. Prepare the last confirmed revision on opening Pages. Label its revision and mark it pending refresh when the draft has unsaved changes or a newer revision. Keep the rendered pages until the author refreshes or leaves the editor. Switch between tabs without losing the current position. Keep Outline available while page preparation is pending or unavailable.
+
+Render the thumbnail images from that exact PDF. Selecting a page opens its first clause heading, or the preceding clause if it continues onto the page. A page before the first heading opens the first clause. Moving to a different clause selects its first page in the displayed PDF when a matching heading is available. If the heading cannot be located reliably, keep the page image and identify the unavailable jump. On refresh after a clause moves, follow its stable anchor into the new pagination. Let keyboard users traverse page buttons with the arrow keys, Home and End and activate the focused button.
+
 **Acceptance.** Select a page, switch to the outline, move a heading and return to thumbnails. Both views follow the same clause even after repagination. Collapsing the panel preserves selection and reading position. Activate the final outline row by keyboard and type in the selected clause immediately.
 
-**Evidence.** [Keyboard traversal, desktop outline and narrow-screen touch](../../tests/requirements/UX-006/outline.test.mjs).
+**Evidence.** [Keyboard traversal, desktop outline and narrow-screen touch](../../tests/requirements/UX-006/outline.test.mjs) and [saved PDF thumbnails, stable clause targets and repagination](../../tests/requirements/UX-006/page-thumbnails.test.mjs).
 
 <a id="ux-007"></a>
 ### UX-007 · M0 · verified · Inspect references alongside work in progress

@@ -98,6 +98,17 @@ button:not([disabled]) { cursor: pointer; }
 .pane-label { height: 49px; display: flex; align-items: center; gap: 9px; padding: 0 16px; border-bottom: 1px solid var(--border); color: var(--soft); }
 .pane-label h2 { font-size: 13px; font-weight: 690; color: var(--foreground); }
 .pane-label button { margin-left: auto; }
+.outline-view-controls { display: flex; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.outline-view-controls [aria-pressed="true"] { color: var(--primary); background: var(--muted); }
+.draft-pages-status { padding: 10px; display: grid; gap: 5px; font-size: 12px; color: var(--soft); }
+.draft-pages-status button { justify-self: start; }
+.draft-page-buttons { display: grid; justify-items: center; gap: 6px; padding: 0 8px 12px; }
+.draft-page-button { display: grid; justify-items: center; gap: 5px; min-width: 150px; padding: 7px; border-radius: 7px; font-size: 12px; }
+.draft-page-button:is(:hover, [aria-current]) { background: var(--muted); color: var(--primary); }
+.draft-page-button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.draft-page-thumbnail { width: auto; height: auto; max-width: 140px; max-height: 190px; background: white; border: 1px solid var(--border); }
+.draft-page-thumbnail[data-rendered="false"] { width: 126px; height: 177px; }
+
 .outline-items { display: grid; gap: 4px; padding: 13px 10px; }
 .outline-item { text-align: left; display: grid; grid-template-columns: 21px 1fr; align-items: center; gap: 6px; min-height: 41px; border-radius: 7px; padding: 7px 8px; color: #33475f; font-size: 12px; }
 .outline-item span:first-child { color: #576d8a; font-size: 11px; font-variant-numeric: tabular-nums; }

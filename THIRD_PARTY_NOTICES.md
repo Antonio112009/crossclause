@@ -75,3 +75,7 @@ The container includes `caniuse-lite` 1.0.30001834 from the Browserslist project
 ## Optional PDF renderer
 
 The separate renderer image includes [Playwright 1.66.1](https://github.com/microsoft/playwright/tree/v1.66.1) and Playwright Core under [Apache-2.0](https://github.com/microsoft/playwright/blob/v1.66.1/LICENSE). The image keeps the licence files with the packaged modules. The unmodified [Playwright seccomp profile](https://github.com/microsoft/playwright/blob/v1.66.1/utils/docker/seccomp_profile.json) is redistributed at `deploy/pdf-browser-seccomp.json` under the same licence. Chromium and its components have their own [licence and attribution information](https://chromium.googlesource.com/chromium/src/+/main/LICENSE). The renderer image contains browser and operating-system components, including the [Liberation font package](https://packages.debian.org/trixie/fonts-liberation). Inspect the file inventory and accompanying notices of the image being distributed.
+
+## Page thumbnails
+
+The editor distributes the browser build and worker from [PDF.js 6.5.438](https://github.com/mozilla/pdf.js/releases/tag/v6.5.438), Copyright 2024 Mozilla Foundation, under [Apache-2.0](https://github.com/mozilla/pdf.js/blob/v6.5.438/LICENSE). The production image retains the exact npm package and its licence at `node_modules/pdfjs-dist/LICENSE`.
