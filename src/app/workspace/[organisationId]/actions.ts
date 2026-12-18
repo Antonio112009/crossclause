@@ -11,34 +11,37 @@ import { changeOrganisationIsolation } from "@/server/organisation-isolation"
 import { createOrganisationClient, linkProjectClient } from "@/server/clients"
 import { organisationName, organisationNameLimit, validUuid } from "@/server/organisations"
 import { createProject, projectName, projectNameLimit } from "@/server/projects"
-import { markWorkspaceNotificationsRead, setWorkspaceNotificationRead, validWorkspaceNotificationType,
-  type WorkspaceNotificationKey, type WorkspaceNotificationType } from "@/server/workspace-notifications"
+import { markWorkspaceNotificationsRead, setWorkspaceNotificationRead, validWorkspaceNotificationPriority, validWorkspaceNotificationType,
+  type WorkspaceNotificationKey, type WorkspaceNotificationPriority, type WorkspaceNotificationType } from "@/server/workspace-notifications"
 
 
 
 export async function saveNotification(organisationId: string, key: WorkspaceNotificationKey, read: boolean, _previous: string | null) {
-  if (!validUuid(organisationId)) return "This organisation is unavailable."
+  const t = await getTranslations("notificationInbox")
+  if (!validUuid(organisationId)) return t("organisationUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverifiedRequest")
   const saved = await setWorkspaceNotificationRead(identity.runtime.applicationPool, {
     organisationId, actorId: identity.actor.id,
   }, key, read).catch(() => undefined)
-  if (saved === false) return "This notification is unavailable."
-  if (!saved) return "Could not update the notification. Try again."
+  if (saved === false) return t("notificationUnavailable")
+  if (!saved) return t("changeFailed")
   revalidatePath(`/workspace/${organisationId}/notifications`)
   return null
 }
 
 export async function markAllNotificationsRead(organisationId: string, projectId: string | undefined,
-  type: WorkspaceNotificationType | undefined, _previous: string | null) {
+  type: WorkspaceNotificationType | undefined, priority: WorkspaceNotificationPriority | undefined, _previous: string | null) {
+  const t = await getTranslations("notificationInbox")
   if (!validUuid(organisationId) || (projectId !== undefined && !validUuid(projectId)) ||
-    (type !== undefined && !validWorkspaceNotificationType(type))) return "This notification scope is unavailable."
+    (type !== undefined && !validWorkspaceNotificationType(type)) ||
+    (priority !== undefined && !validWorkspaceNotificationPriority(priority))) return t("scopeUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverifiedRequest")
   const changed = await markWorkspaceNotificationsRead(identity.runtime.applicationPool, {
     organisationId, actorId: identity.actor.id,
-  }, projectId, type).catch(() => undefined)
-  if (changed === undefined) return "Could not update the notifications. Try again."
+  }, projectId, type, priority).catch(() => undefined)
+  if (changed === undefined) return t("batchFailed")
   revalidatePath(`/workspace/${organisationId}/notifications`)
   return null
 }

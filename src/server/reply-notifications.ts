@@ -38,7 +38,7 @@ export const insertDiscussionReceipts = `
   SELECT organisation_id, project_id, contract_id, note_id, activity_id, recipient_id
   FROM crossclause.clause_reply_notification
   WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
-    AND ($3::text IS NULL OR event_type = $3)
+    AND ($3::text[] IS NULL OR event_type = ANY($3))
   ON CONFLICT DO NOTHING
 `
 
@@ -91,7 +91,7 @@ export function setReplyNotificationRead(pool: Pool, scope: OrganisationScope, k
 export function markReplyNotificationsRead(pool: Pool, scope: OrganisationScope, projectId?: string, type?: DiscussionNotificationType) {
   if (projectId !== undefined && !validUuid(projectId)) throw Error("Invalid notification project")
   return withOrganisationWrite(pool, scope, async client => {
-    const { rowCount } = await client.query(insertDiscussionReceipts, [scope.organisationId, projectId ?? null, type ?? null])
+    const { rowCount } = await client.query(insertDiscussionReceipts, [scope.organisationId, projectId ?? null, type ? [type] : null])
     return rowCount ?? 0
   })
 }

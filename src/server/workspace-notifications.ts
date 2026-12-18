@@ -3,14 +3,40 @@ import type { Pool } from "pg"
 import { validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
 import {
   discussionInboxRows, insertDiscussionReceipts, recentNotificationLimit, setReplyNotificationRead,
-  validDiscussionNotificationType, type DiscussionNotificationType,
+  type DiscussionNotificationType,
 } from "./reply-notifications.ts"
 
 type CheckNotificationType = "check-completed" | "check-failed"
 export type WorkspaceNotificationType = DiscussionNotificationType | CheckNotificationType | "review-request"
 
+export type WorkspaceNotificationPriority = "attention" | "routine"
+
+const priorities = {
+  reply: "routine",
+  mention: "routine",
+  assignment: "attention",
+  "check-completed": "routine",
+  "check-failed": "attention",
+  "review-request": "attention",
+} satisfies Record<WorkspaceNotificationType, WorkspaceNotificationPriority>
+
 export function validWorkspaceNotificationType(type: unknown): type is WorkspaceNotificationType {
-  return validDiscussionNotificationType(type) || type === "check-completed" || type === "check-failed" || type === "review-request"
+  return typeof type === "string" && Object.hasOwn(priorities, type)
+}
+
+export function validWorkspaceNotificationPriority(value: unknown): value is WorkspaceNotificationPriority {
+  return value === "attention" || value === "routine"
+}
+
+export function workspaceNotificationPriority(type: WorkspaceNotificationType) {
+  return priorities[type]
+}
+
+function typesInScope(type?: WorkspaceNotificationType, priority?: WorkspaceNotificationPriority) {
+  if (!priority) return type ? [type] : null
+  return Object.entries(priorities)
+    .filter(([candidate, category]) => category === priority && (!type || type === candidate))
+    .map(([candidate]) => candidate)
 }
 
 export type WorkspaceNotificationKey = {
@@ -31,7 +57,7 @@ type WorkspaceNotification = WorkspaceNotificationKey & {
 }
 
 export function listWorkspaceNotifications(pool: Pool, scope: OrganisationScope,
-  filter: { projectId?: string; unreadOnly?: boolean; type?: WorkspaceNotificationType } = {}) {
+  filter: { projectId?: string; unreadOnly?: boolean; type?: WorkspaceNotificationType; priority?: WorkspaceNotificationPriority } = {}) {
   if (filter.projectId !== undefined && !validUuid(filter.projectId)) throw Error("Invalid notification project")
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<WorkspaceNotification & { unread: number }>(`
@@ -57,10 +83,11 @@ export function listWorkspaceNotifications(pool: Pool, scope: OrganisationScope,
       JOIN crossclause.contract AS contract USING (organisation_id, project_id, contract_id)
       JOIN crossclause.project AS project USING (organisation_id, project_id)
       WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
-        AND (NOT $3::boolean OR read_at IS NULL) AND ($5::text IS NULL OR event_type = $5)
+        AND (NOT $3::boolean OR read_at IS NULL) AND ($5::text[] IS NULL OR event_type = ANY($5))
       ORDER BY occurred_at DESC, project_id DESC, contract_id DESC, subject_id DESC, event_id DESC, source
       LIMIT $4
-    `, [scope.organisationId, filter.projectId ?? null, filter.unreadOnly ?? false, recentNotificationLimit + 1, filter.type ?? null])
+    `, [scope.organisationId, filter.projectId ?? null, filter.unreadOnly ?? false, recentNotificationLimit + 1,
+      typesInScope(filter.type, filter.priority)])
     return { notifications: rows.slice(0, recentNotificationLimit), unread: rows[0]?.unread ?? 0,
       more: rows.length > recentNotificationLimit }
   })
@@ -98,17 +125,17 @@ export function setWorkspaceNotificationRead(pool: Pool, scope: OrganisationScop
 }
 
 export function markWorkspaceNotificationsRead(pool: Pool, scope: OrganisationScope, projectId?: string,
-  type?: WorkspaceNotificationType) {
+  type?: WorkspaceNotificationType, priority?: WorkspaceNotificationPriority) {
   if (projectId !== undefined && !validUuid(projectId)) throw Error("Invalid notification project")
   return withOrganisationWrite(pool, scope, async client => {
-    const values = [scope.organisationId, projectId ?? null, type ?? null]
+    const values = [scope.organisationId, projectId ?? null, typesInScope(type, priority)]
     await client.query(insertDiscussionReceipts, values)
     await client.query(`
       INSERT INTO crossclause.integrity_run_receipt (organisation_id, project_id, contract_id, run_id, recipient_id)
       SELECT organisation_id, project_id, contract_id, run_id, recipient_id
       FROM crossclause.integrity_run_notification
       WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
-        AND ($3::text IS NULL OR event_type = $3)
+        AND ($3::text[] IS NULL OR event_type = ANY($3))
       ON CONFLICT DO NOTHING
     `, values)
     await client.query(`
@@ -116,7 +143,7 @@ export function markWorkspaceNotificationsRead(pool: Pool, scope: OrganisationSc
       SELECT organisation_id, project_id, contract_id, revision, recipient_id
       FROM crossclause.snapshot_review_notification
       WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
-        AND ($3::text IS NULL OR event_type = $3)
+        AND ($3::text[] IS NULL OR event_type = ANY($3))
       ON CONFLICT DO NOTHING
     `, values)
     return true

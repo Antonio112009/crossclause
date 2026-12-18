@@ -107,7 +107,7 @@ try {
   await owner.getByLabel("Project", { exact: true }).selectOption(projectId)
   await owner.getByLabel("Status", { exact: true }).selectOption("unread")
   await button(owner, "Filter notifications").click()
-  const scopeUrl = inbox + "?project=" + projectId + "&view=unread&type="
+  const scopeUrl = inbox + "?project=" + projectId + "&view=unread&priority=&type="
   await owner.waitForURL(scopeUrl)
   await unread(owner, 26).waitFor()
   assert.equal(await entries.count(), 25)
