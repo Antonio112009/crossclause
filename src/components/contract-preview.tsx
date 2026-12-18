@@ -6,12 +6,14 @@ import { ExternalLink, Eye, Printer, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button, buttonVariants } from "@/components/ui/button"
 import type { ClauseId } from "@/lib/contract"
+import { letterheadPaper, plainLetterhead, type RevisionLetterhead } from "@/lib/letterheads"
 import { printClauseAnchor } from "@/lib/print-document"
 
-type Preview = { revision: number; clause?: ClauseId; attempt: number }
+type PreviewLayout = Pick<RevisionLetterhead, "name" | "version" | "paper"> | null
+type Preview = { revision: number; clause?: ClauseId; letterhead: PreviewLayout; attempt: number }
 
-export function ContractPreview({ href, revision, clause, unsaved }: {
-  href: string; revision: number; clause?: ClauseId; unsaved: boolean
+export function ContractPreview({ href, revision, clause, letterhead, unsaved }: {
+  href: string; revision: number; clause?: ClauseId; letterhead: PreviewLayout; unsaved: boolean
 }) {
   const t = useTranslations("clientPreview")
   const heading = useId()
@@ -22,7 +24,7 @@ export function ContractPreview({ href, revision, clause, unsaved }: {
 
   function load() {
     setStatus("loading")
-    setPreview(current => ({ revision, clause, attempt: (current?.attempt ?? 0) + 1 }))
+    setPreview(current => ({ revision, clause, letterhead, attempt: (current?.attempt ?? 0) + 1 }))
   }
 
   function loaded() {
@@ -40,6 +42,8 @@ export function ContractPreview({ href, revision, clause, unsaved }: {
   const previewHref = preview && href + "/preview?revision=" + preview.revision
   const newTabHref = previewHref && preview?.clause ? previewHref + "#" + printClauseAnchor(preview.clause) : previewHref
   const stale = preview && revision !== preview.revision
+  const layout = preview?.letterhead
+  const paper = letterheadPaper[layout?.paper ?? plainLetterhead.paper].label
   return <>
     <Button className="print-control" variant="outline" aria-haspopup="dialog" aria-label={t("open")}
       title={t("open")} onClick={() => { load(); dialog.current?.showModal() }}>
@@ -48,7 +52,13 @@ export function ContractPreview({ href, revision, clause, unsaved }: {
     <dialog aria-labelledby={heading} className="snapshot-dialog contract-preview" ref={dialog}
       onClose={() => setPreview(undefined)} onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
       <header className="snapshot-header">
-        <div><h2 id={heading}>{t("title")}</h2>{preview && <p>{t("revision", { revision: preview.revision })}</p>}</div>
+        <div className="min-w-0 wrap-anywhere">
+          <h2 id={heading}>{t("title")}</h2>
+          {preview && <p>{t("revision", { revision: preview.revision })}</p>}
+          {preview && status === "ready" && <p>
+            {layout ? t("letterhead", { name: layout.name, version: layout.version, paper }) : t("plainLayout", { paper })}
+          </p>}
+        </div>
         <div className="version-actions">
           {status === "ready" && newTabHref && <a className={buttonVariants({ variant: "outline", size: "sm" })}
             href={newTabHref} target="_blank" rel="noopener noreferrer" onClick={() => dialog.current?.close()}>

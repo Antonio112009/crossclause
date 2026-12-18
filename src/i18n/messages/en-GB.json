@@ -127,6 +127,8 @@
     "button": "Preview",
     "title": "Client preview",
     "revision": "Saved revision {revision}",
+    "letterhead": "{name}, version {version} · {paper}",
+    "plainLayout": "Plain layout · {paper}",
     "newTab": "Open in a new tab",
     "print": "Open print dialog",
     "close": "Close client preview",

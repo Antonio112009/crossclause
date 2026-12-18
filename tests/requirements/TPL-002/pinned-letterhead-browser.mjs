@@ -102,7 +102,7 @@ try {
   assert.match(draftFooter, /NUMPAGES/)
   assert.match(word(draftWord, "document"), /w:w="12240" w:h="15840"/)
 
-  const next = { ...details, heading: "Later Studio Letterhead", footer: "Updated company footer", cover: true }
+  const next = { ...details, paper: "a4", heading: "Later Studio Letterhead", footer: "Updated company footer", cover: true }
   assert.equal(await saveLetterhead(pool, scope, { id, base: 1, requestId: randomUUID(), details: next }), "saved")
   assert.deepEqual((await readContract(pool, scope)).letterhead, branded.letterhead)
   const printable = await editor.request.get(printHref + "/content")
@@ -145,9 +145,20 @@ try {
   await editor.goto(printHref + "/content")
   const beforeCover = pageCount(await editor.pdf({ preferCSSPageSize: true }))
   assert.equal(await editor.locator(".client-cover").count(), 0)
+  await editor.goto(contract)
+  await button(editor, "Preview saved contract").click()
+  const clientPreview = editor.getByRole("dialog", { name: "Client preview", exact: true })
+  const priorLayout = clientPreview.getByText(details.name + ", version 1 · US Letter", { exact: true })
+  await priorLayout.waitFor()
   assert.equal((await changeContractLetterhead(pool, editorScope, {
     base: 5, requestId: randomUUID(), selection: { id, version: 2 },
   })).status, "saved")
+  await clientPreview.getByText("A newer saved revision is available.", { exact: true }).waitFor()
+  await priorLayout.waitFor()
+  await button(clientPreview, "Refresh preview").click()
+  await clientPreview.getByText(details.name + ", version 2 · A4", { exact: true }).waitFor()
+  await clientPreview.frameLocator('iframe[title="Saved client document"]').getByText(next.heading, { exact: true }).waitFor()
+  await button(clientPreview, "Close client preview").click()
   const newLayout = await nameContractSnapshot(pool, editorScope, { id: randomUUID(), revision: 6, name: "With a cover" })
   const withCover = contract + "/versions/" + newLayout.id + "/print"
   await editor.goto(withCover + "/content")

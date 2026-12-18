@@ -66,6 +66,8 @@ try {
   await modal.getByText("Saved revision 2", { exact: true }).waitFor()
   await document.getByRole("heading", { name: /Acceptance$/ }).waitFor()
   await document.getByText(footnote, { exact: true }).waitFor()
+  await modal.getByText("Plain layout · A4", { exact: true }).waitFor()
+  assert.equal(await document.getByText("Plain layout · A4", { exact: true }).count(), 0)
   assert.equal(await document.getByText(note, { exact: true }).count(), 0)
   assert.equal(await document.getByRole("link", { name: "Clause " + (draft.order.indexOf(last) + 1), exact: true }).getAttribute("href"), "#clause-" + last)
   await owner.waitForFunction(() => document.querySelector('iframe[title="Saved client document"]')?.contentDocument?.scrollingElement?.scrollTop > 0)
