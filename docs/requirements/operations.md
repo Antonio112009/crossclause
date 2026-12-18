@@ -52,6 +52,8 @@ Automate daily consistent backups of database, files and configuration. Store ke
 
 Provide an operator command for the single-host Compose database. Capture one consistent PostgreSQL archive with the roles' object ownership and grants intact. Publish it in the chosen backup directory with a UTC timestamp, the application version and checksums after the dump succeeds. Keep configuration and key material outside the database archive. Return a failure without publishing a partial backup.
 
+On a systemd host, offer an opt-in daily timer for the existing database backup command. Run it as the Compose operator on the host. Require an explicit installation directory and a marker on the configured backup volume so a missing mount fails visibly. Catch up one missed run when the timer resumes. Record the command result in the service journal and keep the standard manual pre-upgrade backup available.
+
 **Acceptance.** Restore revisions, permissions, attachments and audit trail in isolation. Verify hashes, elapsed time and denial to an unrelated user. Notify operators on backup failure.
 
 In the self-hosted database walkthrough, restore draft hashes, a completed check and a fixed-revision Word export event to an isolated database. Compare the event’s revision, snapshot, actor, request and timestamp between the backup source and restore. Check that the restored owner can read the event and an unrelated account cannot. Report elapsed fixture recovery time.
