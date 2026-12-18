@@ -3,10 +3,12 @@
 
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { writableOrganisationIdentity } from "@/app/_identity"
 import { validUuid } from "@/server/organisations"
 import { applyHistoricalUndo } from "@/server/historical-undo"
 import { nameContractSnapshot, restoreContractSnapshot } from "@/server/contract-snapshots"
+import { saveSnapshotDisplayLabel } from "@/server/snapshot-display-labels"
 import { contractTitle, duplicateContractSnapshot } from "@/server/contracts"
 import { approveSnapshot, returnSnapshotForRevision, submitSnapshotForReview } from "@/server/snapshot-review-requests"
 import { linkSnapshotSchedule, unlinkSnapshotSchedule } from "@/server/snapshot-schedules"
@@ -35,6 +37,21 @@ export async function nameSnapshot(organisationId: string, projectId: string, co
   const saved = await nameContractSnapshot(identity.pool, identity.scope, { id, revision, name }).catch(() => null)
   if (!saved) return "Could not name this revision. Try again."
   redirect(`${identity.href}/versions?compare=${saved.revision}`)
+}
+
+export async function changeSnapshotLabel(organisationId: string, projectId: string, contractId: string,
+  snapshotId: string, requestId: string, base: number, _previous: string | null, form: FormData) {
+  const identity = await writeScope(organisationId, projectId, contractId)
+  const t = await getTranslations("snapshotLabels")
+  if (!identity || !validUuid(snapshotId)) return t("unavailable")
+  const value = form.get("name")
+  const label = typeof value === "string" ? value.trim() : ""
+  const result = await saveSnapshotDisplayLabel(identity.pool, identity.scope, { base, snapshotId, requestId, label })
+    .catch(() => undefined)
+  if (result !== "saved") return t(result ?? "failed")
+  const versions = identity.href + "/versions"
+  revalidatePath(versions)
+  redirect(versions + "#snapshot-" + snapshotId)
 }
 
 export async function restoreSnapshot(organisationId: string, projectId: string, contractId: string,

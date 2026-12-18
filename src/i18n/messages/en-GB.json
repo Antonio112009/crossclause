@@ -253,6 +253,19 @@
       "failed": "Could not search this revision. Try again."
     }
   },
+  "snapshotLabels": {
+    "original": "Original snapshot name · {name}",
+    "change": "Change display label",
+    "field": "Display label",
+    "save": "Save label",
+    "saving": "Saving…",
+    "history": "Label history",
+    "previous": "Previous label · {label}",
+    "unavailable": "This snapshot label is unavailable.",
+    "invalid": "Enter a valid label for the snapshot.",
+    "conflict": "The label changed. Reopen version history to review the latest label.",
+    "failed": "Could not save this label. Try again."
+  },
   "workspaceSearch": {
     "heading": "Search {name}",
     "landmark": "Organisation search",
