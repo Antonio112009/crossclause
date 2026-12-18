@@ -56,11 +56,32 @@ type WorkspaceNotification = WorkspaceNotificationKey & {
   read: boolean
 }
 
-export function listWorkspaceNotifications(pool: Pool, scope: OrganisationScope,
-  filter: { projectId?: string; unreadOnly?: boolean; type?: WorkspaceNotificationType; priority?: WorkspaceNotificationPriority } = {}) {
+type NotificationCursor = WorkspaceNotificationKey & { cursorAt: string }
+
+type InboxRow = (WorkspaceNotification & { cursorAt: string; unread: number }) | { eventId: null; unread: number }
+
+export function workspaceNotificationCursor(value: unknown): NotificationCursor | null {
+  if (typeof value !== "string" || value.length > 200) return null
+  const parts = value.split(",")
+  if (parts.length !== 6) return null
+  const [cursorAt, projectId, contractId, subjectId, eventId, source] = parts
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(cursorAt) ||
+    ![projectId, contractId, subjectId, eventId].every(validUuid) ||
+    (source !== "discussion" && source !== "check" && source !== "review")) return null
+  const milliseconds = cursorAt.slice(0, 23) + "Z"
+  const date = new Date(milliseconds)
+  if (!Number.isFinite(date.getTime()) || date.toISOString() !== milliseconds || cursorAt.startsWith("0000")) return null
+  return { cursorAt, projectId, contractId, subjectId, eventId, source }
+}
+
+export function listWorkspaceNotifications(pool: Pool, scope: OrganisationScope, filter: {
+  projectId?: string; unreadOnly?: boolean; type?: WorkspaceNotificationType; priority?: WorkspaceNotificationPriority;
+  before?: NotificationCursor;
+} = {}) {
   if (filter.projectId !== undefined && !validUuid(filter.projectId)) throw Error("Invalid notification project")
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<WorkspaceNotification & { unread: number }>(`
+    const { before } = filter
+    const { rows } = await client.query<InboxRow>(`
       WITH candidates AS (
         SELECT discussion.*, 'discussion' AS source FROM (${discussionInboxRows}) AS discussion
         UNION ALL
@@ -75,21 +96,36 @@ export function listWorkspaceNotifications(pool: Pool, scope: OrganisationScope,
         FROM crossclause.snapshot_review_notification
         LEFT JOIN crossclause.snapshot_review_receipt AS receipt
           USING (organisation_id, project_id, contract_id, revision, recipient_id)
+      ), filtered AS (
+        SELECT project_id, contract_id, subject_id, event_id, contract.title AS contract_title,
+          project.name AS project_title, author, source, occurred_at, event_type, read_at
+        FROM candidates
+        JOIN crossclause.contract AS contract USING (organisation_id, project_id, contract_id)
+        JOIN crossclause.project AS project USING (organisation_id, project_id)
+        WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
+          AND (NOT $3::boolean OR read_at IS NULL) AND ($5::text[] IS NULL OR event_type = ANY($5))
+      ), page AS (
+        SELECT * FROM filtered
+        WHERE $6::timestamptz IS NULL OR (occurred_at, project_id, contract_id, subject_id, event_id, source)
+          < ($6::timestamptz, $7::uuid, $8::uuid, $9::uuid, $10::uuid, $11::text)
+        ORDER BY occurred_at DESC, project_id DESC, contract_id DESC, subject_id DESC, event_id DESC, source DESC
+        LIMIT $4
       )
       SELECT project_id AS "projectId", contract_id AS "contractId", subject_id AS "subjectId", event_id AS "eventId",
-        contract.title AS "contractTitle", project.name AS "projectTitle", author, source, occurred_at AS at,
-        event_type AS type, read_at IS NOT NULL AS read, (count(*) FILTER (WHERE read_at IS NULL) OVER ())::integer AS unread
-      FROM candidates
-      JOIN crossclause.contract AS contract USING (organisation_id, project_id, contract_id)
-      JOIN crossclause.project AS project USING (organisation_id, project_id)
-      WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
-        AND (NOT $3::boolean OR read_at IS NULL) AND ($5::text[] IS NULL OR event_type = ANY($5))
-      ORDER BY occurred_at DESC, project_id DESC, contract_id DESC, subject_id DESC, event_id DESC, source
-      LIMIT $4
+        contract_title AS "contractTitle", project_title AS "projectTitle", author, source, occurred_at AS at,
+        event_type AS type, read_at IS NOT NULL AS read, unread,
+        to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorAt"
+      FROM (SELECT count(*) FILTER (WHERE read_at IS NULL)::integer AS unread FROM filtered) AS totals
+      LEFT JOIN page ON TRUE
+      ORDER BY occurred_at DESC, project_id DESC, contract_id DESC, subject_id DESC, event_id DESC, source DESC
     `, [scope.organisationId, filter.projectId ?? null, filter.unreadOnly ?? false, recentNotificationLimit + 1,
-      typesInScope(filter.type, filter.priority)])
-    return { notifications: rows.slice(0, recentNotificationLimit), unread: rows[0]?.unread ?? 0,
-      more: rows.length > recentNotificationLimit }
+      typesInScope(filter.type, filter.priority), before?.cursorAt ?? null, before?.projectId ?? null,
+      before?.contractId ?? null, before?.subjectId ?? null, before?.eventId ?? null, before?.source ?? null])
+    const page = rows.filter(row => row.eventId !== null)
+    const last = page.length > recentNotificationLimit ? page[recentNotificationLimit - 1] : undefined
+    const next = last && [last.cursorAt, last.projectId, last.contractId, last.subjectId, last.eventId, last.source].join(",")
+    const notifications = page.slice(0, recentNotificationLimit).map(({ cursorAt: _cursorAt, ...row }) => row)
+    return { notifications, unread: rows[0]?.unread ?? 0, more: next !== undefined, ...(next ? { next } : {}) }
   })
 }
 

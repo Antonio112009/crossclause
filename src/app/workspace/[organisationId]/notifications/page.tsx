@@ -7,24 +7,26 @@ import { workspaceIdentity } from "@/app/_identity"
 import { buttonVariants } from "@/components/ui/button"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { RecheckOnRestore } from "@/components/recheck-on-restore"
 import { readOrganisation, validUuid } from "@/server/organisations"
-import { recentNotificationLimit } from "@/server/reply-notifications"
 import { listWorkspaceNotifications, validWorkspaceNotificationPriority, validWorkspaceNotificationType,
-  workspaceNotificationPriority } from "@/server/workspace-notifications"
+  workspaceNotificationCursor, workspaceNotificationPriority } from "@/server/workspace-notifications"
 import { listProjects } from "@/server/projects"
 import { markAllNotificationsRead, saveNotification } from "../actions"
 import { NotificationForm } from "./notification-form"
 
 export default async function NotificationPage({ params, searchParams }: {
   params: Promise<{ organisationId: string }>
-  searchParams: Promise<{ project?: string | string[]; view?: string | string[]; type?: string | string[]; priority?: string | string[] }>
+  searchParams: Promise<{ project?: string | string[]; view?: string | string[]; type?: string | string[]; priority?: string | string[]; before?: string | string[] }>
 }) {
   const { organisationId } = await params
-  const { project: requested, view, type: requestedType, priority: requestedPriority } = await searchParams
+  const { project: requested, view, type: requestedType, priority: requestedPriority, before: requestedBefore } = await searchParams
+  const before = workspaceNotificationCursor(requestedBefore)
   if (!validUuid(organisationId) || (requested && (typeof requested !== "string" || !validUuid(requested))) ||
     (view !== undefined && view !== "all" && view !== "unread") ||
     (requestedType && !validWorkspaceNotificationType(requestedType)) ||
-    (requestedPriority && !validWorkspaceNotificationPriority(requestedPriority))) notFound()
+    (requestedPriority && !validWorkspaceNotificationPriority(requestedPriority)) ||
+    (requestedBefore !== undefined && !before)) notFound()
   const projectId = requested || undefined
   const type = validWorkspaceNotificationType(requestedType) ? requestedType : undefined
   const priority = validWorkspaceNotificationPriority(requestedPriority) ? requestedPriority : undefined
@@ -34,7 +36,7 @@ export default async function NotificationPage({ params, searchParams }: {
   const pool = identity.runtime.applicationPool
   const result = await Promise.all([
     readOrganisation(pool, scope), listProjects(pool, scope), listProjects(pool, scope, true),
-    listWorkspaceNotifications(pool, scope, { projectId, unreadOnly: view === "unread", type, priority }),
+    listWorkspaceNotifications(pool, scope, { projectId, unreadOnly: view === "unread", type, priority, before: before ?? undefined }),
   ]).catch(() => null)
   if (!result) return <IdentityUnavailable />
   const [organisation, active, archived, inbox] = result
@@ -42,8 +44,18 @@ export default async function NotificationPage({ params, searchParams }: {
   if (!organisation || (projectId && !projects.some(project => project.id === projectId))) notFound()
   const workspace = `/workspace/${organisationId}`
   const [t, format] = await Promise.all([getTranslations("notificationInbox"), getFormatter()])
+  function inboxHref(cursor?: string) {
+    const filters = new URLSearchParams()
+    if (projectId) filters.set("project", projectId)
+    if (view === "all" || view === "unread") filters.set("view", view)
+    if (type) filters.set("type", type)
+    if (priority) filters.set("priority", priority)
+    if (cursor) filters.set("before", cursor)
+    const query = filters.toString()
+    return `${workspace}/notifications${query ? "?" + query : ""}`
+  }
 
-  return <IdentityShell wide actions={<SignOutButton />}>
+  return <RecheckOnRestore><IdentityShell wide actions={<SignOutButton />}>
     <Link href={workspace} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
     <header className="workspace-intro"><h1>{t("title")}</h1><p role="status">{t("unreadCount", { count: inbox.unread })}</p></header>
     <section className="workspace-projects" aria-labelledby="notification-activity-title">
@@ -89,7 +101,6 @@ export default async function NotificationPage({ params, searchParams }: {
         {inbox.unread > 0 && <NotificationForm label={t("markAllRead")} pendingLabel={t("saving")}
           action={markAllNotificationsRead.bind(null, organisationId, projectId, type, priority)} />}
       </div>
-      {inbox.more && <p className="projects-empty">{t("limit", { count: recentNotificationLimit })}</p>}
       {inbox.notifications.length > 0 ? <ol className="organisation-list">
         {inbox.notifications.map(({ projectId, contractId, subjectId, eventId, source, contractTitle, projectTitle, author, at, read, type }) => {
           const key = { projectId, contractId, subjectId, eventId, source }
@@ -113,7 +124,11 @@ export default async function NotificationPage({ params, searchParams }: {
               action={saveNotification.bind(null, organisationId, key, !read)} />
           </li>
         })}
-      </ol> : <p className="projects-empty">{t(view === "unread" ? "emptyUnread" : "empty")}</p>}
+      </ol> : <p className="projects-empty">{t(before ? "pageEmpty" : view === "unread" ? "emptyUnread" : "empty")}</p>}
+      {(before || inbox.next) && <nav className="revision-navigation" aria-label={t("pages")}>
+        {before && <Link href={inboxHref()} prefetch={false}>{t("newest")}</Link>}
+        {inbox.next && <Link href={inboxHref(inbox.next)} prefetch={false}>{t("older")}</Link>}
+      </nav>}
     </section>
-  </IdentityShell>
+  </IdentityShell></RecheckOnRestore>
 }
