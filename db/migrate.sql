@@ -760,4 +760,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (82);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 83
+) AS apply_project_retention_periods \gset
+
+\if :apply_project_retention_periods
+  \ir migrations/0083_project_retention_periods.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (83);
+\endif
+
 COMMIT;

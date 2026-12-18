@@ -73,9 +73,13 @@ In project settings, owners can review counts of contracts, saved revisions, nam
 
 An organisation owner can place or release a preservation hold on a project, including an archived project. Require a reason and show the current state and its attributed history in project settings. Keep each decision as an immutable event. A retry preserves the event for that request and a competing change requires the owner to reopen the settings. A hold stays attached to the project across archive and restoration.
 
+In project settings, an organisation owner can set independent retention periods for the archived project, internal discussions and completed integrity runs. Accept one to 36,500 days per category, with an empty field meaning no scheduled review. Append each changed policy with its author, UTC time and request identifier. An exact retry retains the original event, and a competing edit requires the owner to reopen settings. Keep the settings available in archived projects.
+
+Show when the archived project reaches its review date and how many discussions and completed checks have reached their configured periods. Measure from archiving, the latest recorded discussion activity, or completion of a check, respectively. Use elapsed days of 24 hours. An active preservation hold suspends the due dates and counts. These settings flag data for review, and deletion still requires explicit confirmation after dependency review.
+
 **Acceptance.** Archiving is reversible. Purged content disappears from search. Replay deletion records before reopening a restored installation. Show when the last affected backup expires.
 
-**Evidence.** [Project inventory before archive and after restoration](../../tests/requirements/OPS-005/project-inventory.test.mjs) and [owner-only hold history, conflicts and archive handling](../../tests/requirements/OPS-005/holds.test.mjs).
+**Evidence.** [Project inventory before archive and after restoration](../../tests/requirements/OPS-005/project-inventory.test.mjs) and [owner-only hold history, conflicts and archive handling](../../tests/requirements/OPS-005/holds.test.mjs), and [retention periods, due records and preservation holds](../../tests/requirements/OPS-005/retention-periods.test.mjs).
 
 <a id="ops-006"></a>
 ### OPS-006 · M0 · verified · Support comfortable reading

@@ -2,6 +2,8 @@
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { NextIntlClientProvider } from "next-intl"
+import { getFormatter, getMessages, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -10,9 +12,12 @@ import { NameForm } from "@/components/name-form"
 import { validUuid } from "@/server/organisations"
 import { projectNameLimit, readProjectInventory, readProjectSettings } from "@/server/projects"
 import { holdReasonLimit, listProjectHolds } from "@/server/project-holds"
+import { readProjectRetention } from "@/server/project-retention"
 import { savePreservationHold, saveProjectArchive, saveProjectName } from "../actions"
 import { ProjectArchiveForm } from "./archive-form"
 import { ProjectHoldForm } from "./hold-form"
+import { ProjectRetentionForm } from "./retention-form"
+import { saveRetentionPeriods } from "./retention-actions"
 
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 
@@ -26,11 +31,15 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
   const settings = await readProjectSettings(pool, scope).catch(() => undefined)
   if (settings === undefined) return <IdentityUnavailable />
   if (!settings) notFound()
-  const [inventory, holds] = await Promise.all([
+  const [inventory, holds, retention, t, format, { projectRetention }] = await Promise.all([
     readProjectInventory(pool, scope).catch(() => undefined),
     listProjectHolds(pool, scope).catch(() => undefined),
+    readProjectRetention(pool, scope).catch(() => undefined),
+    getTranslations("projectRetention"), getFormatter(), getMessages(),
   ])
   const currentHold = holds?.[0]
+  const displayDate = (date: Date) => format.dateTime(date, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
+  const reviewCount = (value: string | null) => value === null ? t("unscheduled") : t("reviewCount", { count: Number(value) })
   if (inventory === null) notFound()
   const categories = [
     ["Contracts", inventory?.contracts], ["Saved revisions", inventory?.revisions],
@@ -77,6 +86,36 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
           </li>)}
         </ol>}
       </> : <p role="status">The hold history is unavailable. Reopen settings to try again.</p>}
+    </section>
+    <section className="workspace-projects" aria-labelledby="project-retention-title">
+      <h2 id="project-retention-title">{t("title")}</h2>
+      {retention ? <>
+        <p id="project-retention-help">{t("help")}</p>
+        <NextIntlClientProvider messages={{ projectRetention }}>
+          <ProjectRetentionForm key={retention.version} periods={retention}
+            action={saveRetentionPeriods.bind(null, organisationId, projectId, retention.version, randomUUID())} />
+        </NextIntlClientProvider>
+        {retention.recordedAt && retention.author && <p className="text-sm text-muted-foreground">
+          {t("savedBy", { author: retention.author })} · <time dateTime={retention.recordedAt.toISOString()}>{displayDate(retention.recordedAt)} UTC</time>
+        </p>}
+        {retention.held ? <p role="status">{t("onHold")}</p> : <dl className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <dt className="text-sm text-muted-foreground">{t("archiveReview")}</dt>
+            <dd>{retention.archiveReviewAt ? <>
+              {retention.archiveDue && <strong>{t("reviewDue")} · </strong>}
+              <time dateTime={retention.archiveReviewAt.toISOString()}>{displayDate(retention.archiveReviewAt)} UTC</time>
+            </> : retention.archiveDays === null ? t("unscheduled") : t("startsOnArchive")}</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted-foreground">{t("discussionReview")}</dt>
+            <dd>{reviewCount(retention.discussionsDue)}</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted-foreground">{t("checkReview")}</dt>
+            <dd>{reviewCount(retention.checksDue)}</dd>
+          </div>
+        </dl>}
+      </> : <p role="status">{t("loadFailed")}</p>}
     </section>
   </IdentityShell>
 }
