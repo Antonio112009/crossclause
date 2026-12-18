@@ -162,6 +162,7 @@
     "unavailable": "This project is unavailable.",
     "invalidTitle": "Enter a contract title of up to {count} characters.",
     "invalidLaw": "Choose a governing law, enter another legal system or leave it open.",
+    "projectTemplateUnavailable": "Could not start a draft from this version. Reopen the project templates to check availability.",
     "starterUnavailable": "This starter version is unavailable. Reopen the catalogue and select a version.",
     "draftCreateFailed": "Could not create the draft. Try again.",
     "draftDenied": "This draft could not be created for this project.",

@@ -27,6 +27,10 @@ export function recentProjectTemplates(pool: Pool, scope: ProjectScope) {
         FROM used JOIN crossclause.project_template AS template
           ON (template.organisation_id, template.project_id, template.template_id, template.version) =
             ($1, $2, used.project_template_id, used.project_template_version)
+        LEFT JOIN crossclause.project_template_availability AS availability
+          ON (availability.organisation_id, availability.project_id, availability.template_id, availability.template_version) =
+            (template.organisation_id, template.project_id, template.template_id, template.version)
+        WHERE availability.withdrawn IS NOT TRUE
       )
       SELECT kind, id, version, title FROM available
       GROUP BY kind, id, version, title
