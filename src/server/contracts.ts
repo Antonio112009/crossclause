@@ -11,7 +11,7 @@ import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organi
 import type { ProjectScope } from "./projects.ts"
 import { readRevisionLetterhead, type RevisionLetterhead } from "../lib/letterheads.ts"
 import { listProjectLetterheads } from "./letterheads.ts"
-import { readProjectTemplate, type ProjectTemplate } from "./project-templates.ts"
+import { lockAndReadProjectTemplate, type ProjectTemplate } from "./project-templates.ts"
 
 export type ContractScope = ProjectScope & { contractId: string }
 type ContractSummary = { id: string; title: string }
@@ -249,7 +249,7 @@ export function createContractFromProjectTemplate(pool: Pool, scope: ContractSco
   if (!title || law === undefined || ![scope.projectId, scope.contractId, source.id].every(validUuid) ||
     !Number.isInteger(source.version) || source.version < 1 || source.version > 2_147_483_647) return Promise.resolve(null)
   return withOrganisationWrite(pool, scope, async client => {
-    const projectTemplate = await readProjectTemplate(client, scope, source.id, source.version)
+    const projectTemplate = await lockAndReadProjectTemplate(client, scope, source)
     return projectTemplate ? persistNewContract(client, scope, title, law, { projectTemplate }) : null
   })
 }
@@ -269,10 +269,10 @@ async function persistNewContract(client: PoolClient, scope: ContractScope, titl
     INSERT INTO crossclause.contract (organisation_id, project_id, contract_id, created_by, title,
       starter_template_id, starter_template_version, project_template_id, project_template_version)
     SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8, $9
-    WHERE crossclause.can_edit_project($1, $2)
+    WHERE crossclause.can_edit_project($1, $2) AND NOT $10::boolean
     ON CONFLICT (organisation_id, project_id, contract_id) DO NOTHING
     RETURNING contract_id AS id, title
-  `, keys)
+  `, [...keys, projectTemplate?.withdrawn ?? false])
   if (result.rows[0]) {
     const draft = copy?.draft ?? initialDraft(starter?.clauses ?? projectTemplate?.headings ?? ["Introduction"])
     await client.query(`

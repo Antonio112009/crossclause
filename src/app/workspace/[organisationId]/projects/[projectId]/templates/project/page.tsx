@@ -14,18 +14,19 @@ import { contractTitleLimit, readContract } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
 import { listProjectTemplates } from "@/server/project-templates"
-import { addProjectTemplateContract, saveProjectTemplate } from "../../actions"
-import { TemplateOutlineForm } from "./form"
+import { addProjectTemplateContract, changeProjectTemplateAvailability, saveProjectTemplate } from "../../actions"
+import { TemplateAvailabilityForm, TemplateOutlineForm } from "./form"
 
 export default async function ProjectOutlineLibrary({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
-  searchParams: Promise<{ template?: string | string[]; version?: string | string[]; contract?: string | string[]; snapshot?: string | string[] }>
+  searchParams: Promise<{ template?: string | string[]; version?: string | string[]; contract?: string | string[]; snapshot?: string | string[]; manage?: string | string[] }>
 }) {
   const { organisationId, projectId } = await params
-  const { template: requested, version: requestedVersion, contract: sourceContract, snapshot: sourceSnapshot } = await searchParams
+  const { template: requested, version: requestedVersion, contract: sourceContract, snapshot: sourceSnapshot, manage } = await searchParams
   const version = requestedVersion === undefined ? undefined : contractRevisionNumber(requestedVersion)
   const fromSnapshot = sourceContract !== undefined || sourceSnapshot !== undefined
   if (![organisationId, projectId].every(validUuid) ||
+    (manage !== undefined && (manage !== "withdrawn" || requested === undefined || version === undefined)) ||
     version === null || (version !== undefined && requested === undefined) ||
     (requested !== undefined && (typeof requested !== "string" || !validUuid(requested))) ||
     (fromSnapshot && (requested !== undefined || typeof sourceContract !== "string" || typeof sourceSnapshot !== "string" ||
@@ -39,6 +40,8 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
   if (!access) return <IdentityUnavailable />
   const [project, organisation] = access
   if (!project || project.archivedAt || (organisation?.role !== "owner" && organisation?.role !== "editor")) notFound()
+  const canManage = organisation.role === "owner"
+  if (manage && !canManage) notFound()
   let source: { id: string; name: string; revision: number; headings: string[] } | null = null
   if (typeof sourceContract === "string" && typeof sourceSnapshot === "string") {
     const sourceScope = { ...scope, contractId: sourceContract }
@@ -51,9 +54,12 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
     source = { id: snapshot.id, name: snapshot.name, revision: snapshot.revision,
       headings: saved.draft.order.map(clause => targetTitle(clause, saved.draft.clauses)) }
   }
-  const templates = source ? [] : await listProjectTemplates(pool, scope).catch(() => undefined)
+  const templates = source ? [] : await listProjectTemplates(pool, scope, canManage).catch(() => undefined)
   if (!templates) return <IdentityUnavailable />
-  const selected = requested === undefined ? templates[0] : templates.find(item =>
+  const available = templates.filter(item => !item.withdrawn)
+  const withdrawn = templates.filter(item => item.withdrawn)
+  const candidates = manage ? withdrawn : available
+  const selected = requested === undefined ? candidates[0] : candidates.find(item =>
     item.id === requested.toLowerCase() && (version === undefined || item.version === version))
   if (requested !== undefined && !selected) notFound()
 
@@ -77,7 +83,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
     <header className="workspace-intro"><h1>Project templates</h1><p>{project.name}</p></header>
     {selected ? <div className="template-library">
       <nav aria-label="Project template list">
-        <ul className="template-list">{templates.map(template => <li key={`${template.id}:${template.version}`}>
+        <ul className="template-list">{available.map(template => <li key={`${template.id}:${template.version}`}>
           <Link href={`${library}?${new URLSearchParams({ template: template.id, version: String(template.version) })}`}
             aria-current={template.id === selected.id && template.version === selected.version ? "page" : undefined}>
             {template.name}
@@ -90,10 +96,24 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
         <section aria-labelledby="project-template-outline"><h3 id="project-template-outline">Clause outline</h3>
           <ol>{selected.headings.map((heading, index) => <li key={index}>{heading}</li>)}</ol>
         </section>
-        <DraftCreationForm key={`${selected.id}:${selected.version}`} createLabel="Create from this outline" nameLimit={contractTitleLimit}
-          action={addProjectTemplateContract.bind(null, organisationId, projectId, randomUUID(), selected.id, selected.version)} />
+        {selected.withdrawn
+          ? <p role="status">This template version is withdrawn. Existing contracts keep their saved source.</p>
+          : <DraftCreationForm key={`${selected.id}:${selected.version}`} createLabel="Create from this outline" nameLimit={contractTitleLimit}
+            action={addProjectTemplateContract.bind(null, organisationId, projectId, randomUUID(), selected.id, selected.version)} />}
+        {canManage && <TemplateAvailabilityForm key={`${selected.id}:${selected.version}:${selected.availabilityVersion}`}
+          withdrawn={selected.withdrawn} action={changeProjectTemplateAvailability.bind(null, organisationId, projectId,
+            selected.id, selected.version, selected.availabilityVersion, randomUUID(), !selected.withdrawn)} />}
       </section>
-    </div> : <p className="projects-empty">No project templates yet.</p>}
+    </div> : <p className="projects-empty">{withdrawn.length ? "No active project template versions." : "No project templates yet."}</p>}
+    {canManage && withdrawn.length > 0 && <section className="workspace-projects" aria-labelledby="withdrawn-template-title">
+      <h2 id="withdrawn-template-title">Withdrawn versions</h2>
+      <ul className="template-list">{withdrawn.map(template => <li key={`${template.id}:${template.version}`}>
+        <Link href={`${library}?${new URLSearchParams({ template: template.id, version: String(template.version), manage: "withdrawn" })}`}
+          aria-current={selected?.id === template.id && selected.version === template.version ? "page" : undefined}>
+          {template.name} · Version {template.version}
+        </Link>
+      </li>)}</ul>
+    </section>}
     <details className="workspace-projects">
       <summary>Create a template outline</summary>
       <TemplateOutlineForm key={formId} action={save} />

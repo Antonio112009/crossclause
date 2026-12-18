@@ -53,3 +53,16 @@ export function TemplateOutlineForm({ action, sourceHeadings }: {
     </fieldset>
   </form>
 }
+
+export function TemplateAvailabilityForm({ action, withdrawn }: {
+  action: (_previous: string | null) => Promise<string | null>
+  withdrawn: boolean
+}) {
+  const [message, submit, pending] = useActionState(action, null)
+  return <form className="identity-form" action={submit}>
+    {message && <p className="identity-error" role="alert">{message}</p>}
+    <Button type="submit" variant="outline" disabled={pending}>
+      {pending ? "Saving…" : withdrawn ? "Restore this version" : "Withdraw this version"}
+    </Button>
+  </form>
+}

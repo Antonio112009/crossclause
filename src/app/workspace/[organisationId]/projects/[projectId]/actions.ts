@@ -25,7 +25,7 @@ import { contractRevisionNumber } from "@/lib/contract-links"
 import { isDraftingDecisionState } from "@/lib/drafting-questions"
 import { findStarterTemplate } from "@/lib/starter-templates"
 import { parseProjectTemplateOutline } from "@/lib/project-template-outlines"
-import { createProjectTemplate } from "@/server/project-templates"
+import { createProjectTemplate, setProjectTemplateAvailability } from "@/server/project-templates"
 import { parseGoverningLaw } from "@/lib/governing-law"
 import { projectFoldersHref } from "@/lib/project-folders"
 import { createProjectFolder, moveContractToFolder, renameProjectFolder } from "@/server/project-folders"
@@ -105,7 +105,7 @@ async function createProjectDraft(organisationId: string, projectId: string, req
     ? createContractFromProjectTemplate(pool, scope, title, template, law)
     : createContract(pool, scope, title, template, law)).catch(() => undefined)
   if (contract === undefined) return t("draftCreateFailed")
-  if (!contract) return t("draftDenied")
+  if (!contract) return t(template?.kind === "project" ? "projectTemplateUnavailable" : "draftDenied")
   redirect(`/workspace/${organisationId}/projects/${projectId}/contracts/${contract.id}`)
 }
 
@@ -186,6 +186,25 @@ export async function saveProjectTemplate(organisationId: string, projectId: str
   const library = `/workspace/${organisationId}/projects/${projectId}/templates/project`
   revalidatePath(library)
   redirect(library + "?template=" + saved.id)
+}
+
+export async function changeProjectTemplateAvailability(organisationId: string, projectId: string, templateId: string,
+  version: number, base: number, requestId: string, withdrawn: boolean, _previous: string | null) {
+  if (![organisationId, projectId, templateId, requestId].every(validUuid)) return "This template is unavailable."
+  const identity = await writableOrganisationIdentity(organisationId)
+  if (!identity) return "Could not verify this request."
+  const result = await setProjectTemplateAvailability(identity.runtime.applicationPool, {
+    organisationId, projectId, actorId: identity.actor.id,
+  }, { id: templateId, version }, { base, requestId, withdrawn }).catch(() => undefined)
+  if (result === "conflict") return "Availability changed. Reopen the template before trying again."
+  if (result !== "saved") return "Could not change availability. Check your project access and try again."
+  const project = `/workspace/${organisationId}/projects/${projectId}`
+  const library = project + "/templates/project"
+  revalidatePath(library)
+  revalidatePath(project + "/contracts/new")
+  const query = new URLSearchParams({ template: templateId, version: String(version) })
+  if (withdrawn) query.set("manage", "withdrawn")
+  redirect(library + "?" + query)
 }
 
 export async function saveDraftingDecision(organisationId: string, projectId: string, contractId: string,

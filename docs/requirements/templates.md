@@ -11,7 +11,11 @@ Inside an active project, owners and authorised editors can save a reusable outl
 
 From a named snapshot, start an outline using its saved clause headings. Show the source revision and allow the editor to change the headings before saving. For a snapshot with more than 40 clauses, let the editor select up to 40 while keeping their original order. Carry only the chosen headings into the form.
 
+An organisation owner can withdraw or restore a specific project template version in an active project. Record the actor and time for each change. Remove a withdrawn version from creation, recent shortcuts and [workspace search](connections.md#lnk-009). Its old creation link and an unsubmitted form cannot start a new draft. Preserve existing contracts, their source version and an exact retry of a draft already created from that version. Owners can see and restore withdrawn versions in the project template library. A competing decision requires reopening the template.
+
 **Acceptance.** Replace client details and prices with fields and preview before publication. Exclude profiles, attachments, discussions and history. Verify a new contract contains no previous client data. Template updates leave existing documents unchanged.
+
+**Evidence.** [Project outlines and saved snapshot headings](../../tests/requirements/TPL-001/project-outlines.test.mjs) and [withdrawn versions, stale forms and preserved source revisions](../../tests/requirements/TPL-001/template-availability.test.mjs).
 
 <a id="tpl-002"></a>
 ### TPL-002 · M0 · draft · Separate presentation from content

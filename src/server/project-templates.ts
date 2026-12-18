@@ -4,27 +4,82 @@ import { parseProjectTemplateOutline, type ProjectTemplateOutline } from "../lib
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import type { ProjectScope } from "./projects.ts"
 
-export type ProjectTemplate = ProjectTemplateOutline & { id: string; version: number }
+type TemplateVersion = { id: string; version: number }
+export type ProjectTemplate = ProjectTemplateOutline & TemplateVersion & { availabilityVersion: number; withdrawn: boolean }
 
-export function listProjectTemplates(pool: Pool, scope: ProjectScope) {
+const selectedVersions = `
+  SELECT template.organisation_id, template.project_id, template.template_id AS id,
+    template.version, template.name, template.purpose, template.headings,
+    coalesce(availability.availability_version, 0) AS "availabilityVersion",
+    coalesce(availability.withdrawn, false) AS withdrawn
+  FROM crossclause.project_template AS template
+  LEFT JOIN crossclause.project_template_availability AS availability
+    ON (availability.organisation_id, availability.project_id, availability.template_id, availability.template_version) =
+      (template.organisation_id, template.project_id, template.template_id, template.version)
+`
+
+export function listProjectTemplates(pool: Pool, scope: ProjectScope, includeWithdrawn = false) {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<ProjectTemplate>(`
-      SELECT template_id AS id, version, name, purpose, headings
-      FROM crossclause.project_template
-      WHERE organisation_id = $1 AND project_id = $2
-      ORDER BY name, template_id, version DESC
-    `, [scope.organisationId, scope.projectId])
+      SELECT id, version, name, purpose, headings, "availabilityVersion", withdrawn
+      FROM (${selectedVersions}) AS template
+      WHERE organisation_id = $1 AND project_id = $2 AND ($3::boolean OR NOT withdrawn)
+      ORDER BY name, id, version DESC
+    `, [scope.organisationId, scope.projectId, includeWithdrawn])
     return rows
   })
 }
 
-export async function readProjectTemplate(client: PoolClient, scope: ProjectScope, id: string, version: number) {
+async function readProjectTemplate(client: PoolClient, scope: ProjectScope, source: TemplateVersion) {
   const { rows } = await client.query<ProjectTemplate>(`
-    SELECT template_id AS id, version, name, purpose, headings
-    FROM crossclause.project_template
-    WHERE organisation_id = $1 AND project_id = $2 AND template_id = $3 AND version = $4
-  `, [scope.organisationId, scope.projectId, id, version])
+    SELECT id, version, name, purpose, headings, "availabilityVersion", withdrawn
+    FROM (${selectedVersions}) AS template
+    WHERE organisation_id = $1 AND project_id = $2 AND id = $3 AND version = $4
+  `, [scope.organisationId, scope.projectId, source.id, source.version])
   return rows[0] ?? null
+}
+
+export async function lockAndReadProjectTemplate(client: PoolClient, scope: ProjectScope, source: TemplateVersion) {
+  const key = ["project-template", scope.organisationId, scope.projectId, source.id, source.version].join(":").toLowerCase()
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [key])
+  return readProjectTemplate(client, scope, source)
+}
+
+export function setProjectTemplateAvailability(pool: Pool, scope: ProjectScope, source: TemplateVersion,
+  input: { base: number; requestId: string; withdrawn: boolean }) {
+  const { base, requestId, withdrawn } = input
+  if (![scope.projectId, source.id, requestId].every(validUuid) || !Number.isInteger(source.version) ||
+    source.version < 1 || source.version > 2_147_483_647 || !Number.isInteger(base) || base < 0 || base >= 2_147_483_647 ||
+    typeof withdrawn !== "boolean") return Promise.resolve("unavailable" as const)
+
+  return withOrganisationWrite(pool, scope, async client => {
+    const { rows: [owner] } = await client.query(`
+      SELECT FROM crossclause.membership
+      WHERE organisation_id = $1 AND account_id = $2 AND permission_role = 'owner' AND revoked_at IS NULL
+        AND crossclause.can_edit_project($1, $3)
+    `, [scope.organisationId, scope.actorId, scope.projectId])
+    if (!owner) return "unavailable" as const
+    const template = await lockAndReadProjectTemplate(client, scope, source)
+    if (!template) return "unavailable" as const
+
+    const key = [scope.organisationId, scope.projectId, source.id, source.version]
+    const { rows: [retry] } = await client.query<{ version: number; actor: string }>(`
+      SELECT availability_version AS version, recorded_by AS actor
+      FROM crossclause.project_template_availability_event
+      WHERE organisation_id = $1 AND project_id = $2 AND template_id = $3 AND template_version = $4 AND request_id = $5
+    `, [...key, requestId])
+    if (retry) return retry.version === base + 1 && (retry.version % 2 === 1) === withdrawn &&
+      retry.actor === scope.actorId.toLowerCase() ? "saved" as const : "conflict" as const
+    if (template.availabilityVersion !== base) return "conflict" as const
+    if (template.withdrawn === withdrawn) return "saved" as const
+
+    await client.query(`
+      INSERT INTO crossclause.project_template_availability_event
+        (organisation_id, project_id, template_id, template_version, availability_version, request_id, recorded_by)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+    `, [...key, base + 1, requestId, scope.actorId])
+    return "saved" as const
+  })
 }
 
 export function createProjectTemplate(pool: Pool, scope: ProjectScope, id: string, input: ProjectTemplateOutline) {
@@ -37,11 +92,11 @@ export function createProjectTemplate(pool: Pool, scope: ProjectScope, id: strin
       SELECT $1::uuid, $2::uuid, $3::uuid, 1, $4, $5, $6, $7
       WHERE crossclause.can_edit_project($1, $2)
       ON CONFLICT (organisation_id, project_id, template_id, version) DO NOTHING
-      RETURNING template_id AS id, version, name, purpose, headings
+      RETURNING template_id AS id, version, name, purpose, headings, 0 AS "availabilityVersion", false AS withdrawn
     `, [scope.organisationId, scope.projectId, id, name, purpose, headings, scope.actorId])
     if (rows[0]) return rows[0]
 
-    const previous = await readProjectTemplate(client, scope, id, 1)
+    const previous = await readProjectTemplate(client, scope, { id, version: 1 })
     return previous?.name === name && previous.purpose === purpose &&
       previous.headings.length === headings.length && previous.headings.every((heading, index) => heading === headings[index])
       ? previous : null
