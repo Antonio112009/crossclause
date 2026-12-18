@@ -126,8 +126,10 @@ try {
   const tabletWidth = (await readingPosition()).width
   await toggle.press("Enter")
   await outline.waitFor({ state: "hidden" })
-  assert.equal((await readingPosition()).width, 820, "the hidden inspector reserves no space on a tablet")
-  assert((await readingPosition()).width > tabletWidth, "the canvas also widens on a tablet")
+  const availableWidth = await page.evaluate(() => document.documentElement.clientWidth)
+  const collapsedTabletWidth = (await readingPosition()).width
+  assert.equal(collapsedTabletWidth, availableWidth, "the hidden inspector reserves no space in the tablet viewport")
+  assert(collapsedTabletWidth > tabletWidth, "the canvas also widens on a tablet")
   await toggle.press("Enter")
   await outline.waitFor()
 
