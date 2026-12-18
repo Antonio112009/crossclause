@@ -86,6 +86,19 @@ docker compose -f compose.yaml -f compose.companies-house.yaml up -d --wait
 
 Outside Compose, set `CROSSCLAUSE_COMPANIES_HOUSE_API_KEY` in the protected web configuration. Owners can then look up a public registration number from Company profile and choose which preview to apply before saving. Keep the optional key unset for a local-only installation.
 
+## PDF downloads
+
+The optional renderer creates a PDF from the saved client print document. It has no network or application credentials. The web service and renderer share a private Unix socket. Use a Linux host that supports Chromium’s user namespace sandbox. The Compose overlay allows the renderer to create that sandbox with the checked-in Playwright seccomp profile and `SYS_CHROOT` capability. Keep the profile tied to the pinned Playwright version.
+
+Build the renderer from the same checkout as the web image and include the overlay whenever you recreate the stack.
+
+```sh
+docker build -f Dockerfile.pdf --tag crossclause-pdf:local .
+docker compose -f compose.yaml -f compose.pdf.yaml up -d
+```
+
+Set `CROSSCLAUSE_PDF_IMAGE` in your private Compose environment to use a separately built renderer image. Keep the web and renderer volumes scoped to this Compose project. The socket volume contains no export files. The renderer holds one job at a time and the web process waits up to 30 seconds. When the renderer is unavailable or busy, retry from the same preview or use browser printing. The default stack offers browser printing without the overlay. A rollback to a Word-only web image keeps its earlier export operations and history available. PDF audit records remain in the database for the newer image.
+
 ## Run outside Compose
 
 Provision three database logins in a dedicated PostgreSQL database before running `psql -X -f db/migrate.sql` as `crossclause_migrator`. The web process uses `crossclause_auth_app` for authentication and `crossclause_app` for application data. Run operator actions with the migration credential in a separate process.

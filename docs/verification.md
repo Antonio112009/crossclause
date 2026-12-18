@@ -46,6 +46,8 @@ Set `CROSSCLAUSE_REQUIREMENT_DIAGNOSTICS=1` to print failed assertions in the te
 
 The self-hosting walkthrough runs with `bash scripts/test-compose.sh` after installing the browser. The fixture serves its Compose web port through a host-side HTTPS proxy on loopback. It uses an ephemeral certificate, verifies HTTP/2 from Chromium and checks secure session cookies on the configured origin. The OPS-001 suite runs it during the normal verification cycle and the **Verify** workflow. It builds the Compose image, starts a new installation with generated test secrets, provisions the first owner, saves a draft and shuts down the stack. A second start uses the same database volume. The browser opens the saved revision and inspects a new DOCX download before the fixture removes its own volume and image.
 
+Run `bash scripts/test-compose.sh --pdf` on a Linux Docker host with Chromium sandbox support and Poppler’s `pdftotext` on the host. This mode also runs the network-isolated PDF renderer, downloads a searchable PDF and compares its saved text. The backup check confirms that both export events survived restoration.
+
 The walkthrough also takes a database backup using the operator command and restores it to a disposable PostgreSQL container with no network. It compares revision hashes and checks that the original owner retains access and an unrelated account sees no revisions. It checks that a failed backup leaves no published archive.
 
 ## Evidence contract

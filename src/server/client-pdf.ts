@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { request } from "node:http"
+import { isAbsolute } from "node:path"
+
+export const pdfInputLimit = 8 * 1024 * 1024
+export const pdfOutputLimit = 32 * 1024 * 1024
+export const pdfRenderTimeout = 30_000
+
+export function pdfRendererSocket() {
+  const path = process.env.CROSSCLAUSE_PDF_SOCKET
+  return path && isAbsolute(path) ? path : undefined
+}
+
+export function renderClientPdf(html: string, socketPath: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  const content = Buffer.from(html)
+  if (content.byteLength > pdfInputLimit) return Promise.resolve(null)
+
+  return new Promise(resolve => {
+    const output = request({
+      socketPath,
+      method: "POST",
+      path: "/render",
+      signal: AbortSignal.timeout(pdfRenderTimeout),
+      headers: { "content-type": "text/html; charset=utf-8", "content-length": content.length },
+    }, response => {
+      response.on("error", () => resolve(null))
+      const length = Number(response.headers["content-length"])
+      if (response.statusCode !== 200 || response.headers["content-type"] !== "application/pdf" ||
+          !Number.isSafeInteger(length) || length < 10 || length > pdfOutputLimit) {
+        response.destroy()
+        resolve(null)
+        return
+      }
+      const chunks: Buffer[] = []
+      let received = 0
+      response.on("data", (chunk: Buffer) => {
+        received += chunk.length
+        if (received > length) {
+          response.destroy()
+          resolve(null)
+        } else chunks.push(chunk)
+      })
+      response.once("end", () => {
+        if (received !== length) {
+          resolve(null)
+          return
+        }
+        const document = Buffer.concat(chunks, received)
+        const complete = document.subarray(0, 5).toString() === "%PDF-" &&
+          document.subarray(-32).toString().trimEnd().endsWith("%%EOF")
+        resolve(complete ? new Uint8Array(document) : null)
+      })
+    })
+    output.once("error", () => resolve(null))
+    output.end(content)
+  })
+}
