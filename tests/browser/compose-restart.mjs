@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
+import { PNG } from "pngjs"
 import { chromium } from "playwright"
 import { enrolFirstSession } from "./first-session.mjs"
 
@@ -18,6 +19,20 @@ try {
   const sessionCookie = (await context.cookies(origin)).find(cookie => cookie.name.endsWith("session_token"))
   assert(sessionCookie?.secure && sessionCookie.httpOnly)
   console.log("OPS-001 Chromium negotiated HTTP/2 and received a secure HttpOnly session cookie.")
+  await page.getByRole("link", { name: /Synthetic Organisation/ }).click()
+  await page.waitForURL(/\/workspace\/[a-f0-9-]+$/)
+  await page.goto(page.url() + "/letterheads")
+  await page.getByLabel("Letterhead name", { exact: true }).fill("Restart fixture letterhead")
+  const logo = new PNG({ width: 16, height: 8 })
+  for (let offset = 0; offset < logo.data.length; offset += 4) logo.data.set([35, 75, 120, 255], offset)
+  await page.getByLabel("Company logo", { exact: true }).setInputFiles({
+    name: "restore-fixture.png", mimeType: "image/png", buffer: PNG.sync.write(logo),
+  })
+  const sample = page.frameLocator('iframe[title="Sample contract layout"]')
+  await sample.getByRole("img", { name: "Company logo", exact: true }).waitFor()
+  await page.getByRole("button", { name: "Create letterhead", exact: true }).click()
+  await page.waitForURL(url => url.searchParams.has("letterhead"))
+  await page.goto(origin + "/workspace")
   await page.getByLabel("Interface language", { exact: true }).selectOption("ru")
   await page.getByRole("button", { name: "Apply language", exact: true }).click()
   await page.getByRole("heading", { name: "Организации", exact: true }).waitFor()

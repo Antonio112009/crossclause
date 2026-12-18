@@ -65,6 +65,13 @@ SELECT 'owner-completed-checks=' || count(*) FROM crossclause.integrity_run
 SELECT 'owner-visible-exports=' || count(*) FROM crossclause.document_export_event;
 SELECT 'owner-preview-exports=' || count(*) FROM crossclause.document_export_event
   WHERE snapshot_id IS NULL AND format = 'pdf' AND revision = 2;
+SELECT 'owner-logo-fingerprint=' || logo.sha256
+  FROM crossclause.letterhead_logo AS logo
+  JOIN crossclause.letterhead_version AS letterhead
+    ON (letterhead.organisation_id, letterhead.logo_sha256) = (logo.organisation_id, logo.sha256)
+  WHERE letterhead.name = 'Restart fixture letterhead' AND letterhead.version = 1
+    AND logo.created_by = :'original_actor'::uuid AND logo.width = 16 AND logo.height = 8
+    AND logo.sha256 = encode(sha256(logo.png), 'hex');
 SELECT 'owner-export-fingerprint=' || encode(sha256(convert_to(
     jsonb_build_array(actor_id, snapshot_id, revision, request_id, created_at, format)::text, 'UTF8')), 'hex')
   FROM crossclause.document_export_event
@@ -77,13 +84,14 @@ SELECT set_config('crossclause.actor_id', '10000000-0000-4000-8000-000000000099'
 SELECT 'outsider-visible=' || count(*) FROM crossclause.contract_revision;
 SELECT 'outsider-visible-checks=' || count(*) FROM crossclause.integrity_run;
 SELECT 'outsider-visible-exports=' || count(*) FROM crossclause.document_export_event;
+SELECT 'outsider-visible-logos=' || count(*) FROM crossclause.letterhead_logo;
 ROLLBACK;
 SQL
 inspect=(psql -X -Atq -v ON_ERROR_STOP=1 -d crossclause -U postgres)
 source_state=$("${compose[@]}" exec -T db "${inspect[@]}" < "$work/inspect.sql")
 restored_state=$(docker exec -i "$restored" "${inspect[@]}" < "$work/inspect.sql")
 test "$source_state" = "$restored_state"
-test "$(printf '%s\n' "$restored_state" | wc -l | tr -d '[:space:]')" = "$((9 + export_count))"
+test "$(printf '%s\n' "$restored_state" | wc -l | tr -d '[:space:]')" = "$((11 + export_count))"
 printf '%s\n' "$restored_state" | grep -Fxq 'owner-visible=2'
 printf '%s\n' "$restored_state" | grep -Fxq 'outsider-visible=0'
 printf '%s\n' "$restored_state" | grep -Fxq 'owner-completed-checks=1'
@@ -92,4 +100,6 @@ printf '%s\n' "$restored_state" | grep -Fxq "owner-visible-exports=$export_count
 printf '%s\n' "$restored_state" | grep -Fxq "owner-preview-exports=$((export_count == 3))"
 test "$(printf '%s\n' "$restored_state" | grep -Ec '^owner-export-fingerprint=[0-9a-f]{64}$')" = "$export_count"
 printf '%s\n' "$restored_state" | grep -Fxq 'outsider-visible-exports=0'
-echo "OPS-004 the isolated restore retained revisions, check results and export attribution in $((SECONDS - restore_started))s. Access boundaries held."
+test "$(printf '%s\n' "$restored_state" | grep -Ec '^owner-logo-fingerprint=[0-9a-f]{64}$')" = 1
+printf '%s\n' "$restored_state" | grep -Fxq 'outsider-visible-logos=0'
+echo "OPS-004 the isolated restore retained revisions, check results, the letterhead logo and export attribution in $((SECONDS - restore_started))s. Access boundaries held."
