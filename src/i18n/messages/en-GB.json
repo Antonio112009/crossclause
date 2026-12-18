@@ -829,6 +829,18 @@
     "conflict": "The label changed. Reopen version history to review the latest label.",
     "failed": "Could not save this label. Try again."
   },
+  "clauseComparison": {
+    "title": "Compare clauses",
+    "back": "Back to search",
+    "source": "Revision {revision} · {law}",
+    "lawPending": "Governing law to be selected",
+    "openSource": "Open source revision",
+    "wording": {
+      "highlighted": "Highlighted wording differs between these saved clauses.",
+      "same": "These saved clauses use the same wording.",
+      "manual": "Read both saved passages to compare their wording."
+    }
+  },
   "workspaceSearch": {
     "acrossOrganisations": "Search my organisations",
     "ownedBack": "Back to organisation search",
