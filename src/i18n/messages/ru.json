@@ -552,6 +552,15 @@
     "emptyProjects": "Связанных проектов нет.",
     "empty": "Клиентов пока нет."
   },
+  "findingStatus": {
+    "label": "Статус решения",
+    "all": "Все статусы",
+    "open": "Открытые",
+    "confirmed": "Подтверждённые",
+    "dismissed": "Отклонённые",
+    "risk-accepted": "Риск принят",
+    "referred": "Переданы на проверку"
+  },
   "notificationInbox": {
     "switchOrganisation": "Сменить организацию",
     "organisationsUnavailable": "Другие организации недоступны.",

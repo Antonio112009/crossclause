@@ -16,7 +16,7 @@ import { listDraftingDecisions } from "@/server/drafting-decisions"
 import { integrityCheck, listIntegrityRuns, type IntegrityRun } from "@/server/integrity-runs"
 import { readSnapshotIntegrity } from "@/server/snapshot-integrity"
 import { validUuid } from "@/server/organisations"
-import { integrityDecisionOutcomes, type IntegrityDecision } from "@/lib/integrity-decisions"
+import { integrityDecisionOutcomes, isIntegrityDecisionOutcome, type IntegrityDecision } from "@/lib/integrity-decisions"
 import { changeIntegrityRun, saveFindingDecision } from "./actions"
 import { IntegrityRunForm } from "./integrity-run-form"
 import { FindingDecisionForm } from "./finding-decision-form"
@@ -50,14 +50,16 @@ function ReviewDecision({ entry }: { entry: IntegrityDecision }) {
 
 export default async function IntegrityPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
-  searchParams: Promise<{ snapshot?: string | string[]; type?: string | string[]; severity?: string | string[] }>
+  searchParams: Promise<{ snapshot?: string | string[]; type?: string | string[]; severity?: string | string[]; decision?: string | string[] }>
 }) {
   const { organisationId, projectId, contractId } = await params
-  const { snapshot: snapshotId, type, severity } = await searchParams
+  const { snapshot: snapshotId, type, severity, decision } = await searchParams
   if (typeof snapshotId !== "string" || ![organisationId, projectId, contractId, snapshotId].every(validUuid)) notFound()
 
   if ((type !== undefined && (typeof type !== "string" || (type && !Object.hasOwn(findingCategories, type)))) ||
-    (severity !== undefined && (typeof severity !== "string" || (severity && !Object.hasOwn(findingSeverities, severity))))) notFound()
+    (severity !== undefined && (typeof severity !== "string" || (severity && !Object.hasOwn(findingSeverities, severity)))) ||
+    (decision !== undefined && decision !== "" && decision !== "open" &&
+      (!isIntegrityDecisionOutcome(decision) || decision === "reopened"))) notFound()
   const identity = await workspaceIdentity(organisationId)
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
@@ -70,10 +72,11 @@ export default async function IntegrityPage({ params, searchParams }: {
   if (!report) notFound()
   const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, scheduleCoverage, previous, templateInputs } = report
   const questionPrompts = report.questionPrompts
-  const [questionDecisions, removedNotes, questionText] = await Promise.all([
+  const [questionDecisions, removedNotes, questionText, findingText] = await Promise.all([
     questionPrompts?.length ? listDraftingDecisions(pool, scope, snapshot.revision).catch(() => null) : [],
     listNotesOnRemovedClauses(pool, scope, snapshot.revision).catch(() => null),
     getTranslations("draftingDecisions"),
+    getTranslations("findingStatus"),
   ])
   const questionStates = new Map(questionDecisions?.map(item => [item.question, item]))
   const outstanding = questionPrompts?.filter(item => {
@@ -83,7 +86,11 @@ export default async function IntegrityPage({ params, searchParams }: {
   const runIds = new Set(runs.map(run => run.id))
   const retried = new Set(runs.map(run => run.retryOf))
   const previousByFinding = new Map(previous.map(item => [item.finding, item]))
-  const visible = findings.filter(finding => (!type || finding.kind === type) && (!severity || finding.severity === severity))
+  const visible = findings.filter(finding => {
+    const latest = decisions.get(finding.id)?.[0]?.outcome
+    const status = !latest || latest === "reopened" ? "open" : latest
+    return (!type || finding.kind === type) && (!severity || finding.severity === severity) && (!decision || status === decision)
+  })
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={`${contractHref}/versions#snapshot-${snapshot.id}`} className="workspace-back">
@@ -177,6 +184,7 @@ export default async function IntegrityPage({ params, searchParams }: {
           <input type="hidden" name="snapshot" value={snapshot.id} />
           {type && <input type="hidden" name="type" value={type} />}
           {severity && <input type="hidden" name="severity" value={severity} />}
+          {decision && <input type="hidden" name="decision" value={decision} />}
           <button type="submit" className={buttonVariants({ variant: "outline" })}>Refresh run status</button>
         </form>
         <ol className="organisation-list">
@@ -231,6 +239,15 @@ export default async function IntegrityPage({ params, searchParams }: {
           <select id="integrity-severity" name="severity" defaultValue={severity ?? ""}>
             <option value="">All severities</option>
             {Object.entries(findingSeverities).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </div>
+        <div className="identity-input">
+          <label htmlFor="integrity-decision">{findingText("label")}</label>
+          <select id="integrity-decision" name="decision" defaultValue={decision ?? ""}>
+            <option value="">{findingText("all")}</option>
+            <option value="open">{findingText("open")}</option>
+            {Object.keys(integrityDecisionOutcomes).filter(id => id !== "reopened").map(id =>
+              <option key={id} value={id}>{findingText(id)}</option>)}
           </select>
         </div>
         <button type="submit" className={buttonVariants({ variant: "outline" })}>Filter findings</button>
