@@ -12,6 +12,7 @@ export async function GET() {
       applicationPool.query("SELECT FROM crossclause.visible_organisations(false) LIMIT 0"),
       applicationPool.query("SELECT two_factor_required, two_factor_version FROM crossclause.organisation LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.list_organisation_members(NULL) LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.organisation_member_revocation LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.project LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.project_preservation_hold_event LIMIT 0"),
       applicationPool.query(`

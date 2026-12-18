@@ -3,11 +3,11 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { createOrganisation, listOrganisationMembers, withOrganisationRead } from "../../../src/server/organisations.ts"
+import { createOrganisation, listMembershipRevocations, listOrganisationMembers, revokeOrganisationMember, withOrganisationRead } from "../../../src/server/organisations.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
-import { registerColleague } from "../../browser/invite-colleague.mjs"
+import { createInvitationLink, registerColleague } from "../../browser/invite-colleague.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
@@ -65,6 +65,73 @@ try {
   assert.equal((await reader.request.get(project)).status(), 404)
   await owner.goto(org + "/members")
   await participant.getByRole("rowheader", { name: member.name, exact: true }).waitFor()
+
+  const memberDetails = (await listOrganisationMembers(pool, scope)).find(item => item.id === readerId)
+  const ownerDetails = (await listOrganisationMembers(pool, scope)).find(item => item.id === scope.actorId)
+  assert(memberDetails && ownerDetails)
+  const removal = { accountId: readerId, version: memberDetails.version, requestId: randomUUID() }
+  assert.equal(await revokeOrganisationMember(pool, { ...scope, actorId: readerId }, removal), false)
+  assert.equal(await revokeOrganisationMember(pool, other, removal), false)
+  assert.equal(await revokeOrganisationMember(pool, scope, { ...removal, version: "1" }), false)
+  assert.equal(await revokeOrganisationMember(pool, scope, {
+    accountId: ownerDetails.id, version: ownerDetails.version, requestId: randomUUID(),
+  }), false)
+
+  async function inviteFor(projectScope, title, accept) {
+    assert(await createProject(pool, projectScope, projectScope.projectId, title))
+    const path = origin + "/workspace/" + projectScope.organisationId + "/projects/" + projectScope.projectId
+    await owner.goto(path + "/people")
+    const link = await createInvitationLink(owner, member)
+    if (accept) {
+      await reader.goto(link)
+      await reader.getByRole("button", { name: "Accept invitation", exact: true }).click()
+      await reader.waitForURL(path)
+    }
+    return { path, link }
+  }
+
+  const restored = await inviteFor({ ...scope, projectId: randomUUID() }, "Another project in the organisation", true)
+  const second = await inviteFor({ ...scope, projectId: randomUUID() }, "A second active grant", true)
+  const unrelated = await inviteFor({ ...other, projectId: randomUUID() }, "Separate organisation access", true)
+  const pending = await inviteFor({ ...scope, projectId: randomUUID() }, "Pending membership invite project", false)
+  assert.equal((await reader.request.get(restored.path)).status(), 200)
+  assert.equal((await reader.request.get(unrelated.path)).status(), 200)
+  await owner.goto(org + "/members")
+  const ownerRow = table.getByRole("row").filter({ hasText: "Browser Owner" })
+  assert.equal(await ownerRow.getByText(/^Remove access/).count(), 0)
+  await participant.getByText("Remove access for " + member.name, { exact: true }).click()
+  await participant.getByText(member.name + " will lose access to every project in this organisation.", { exact: true }).waitFor()
+  assert.equal((await reader.request.get(restored.path)).status(), 200)
+  await participant.getByRole("button", { name: "Remove organisation access", exact: true }).click()
+  await participant.waitFor({ state: "hidden" })
+
+  assert.equal((await reader.request.get(restored.path)).status(), 404)
+  assert.equal((await reader.request.get(second.path)).status(), 404)
+  assert.equal((await reader.request.get(project)).status(), 404)
+  assert.equal((await reader.request.get(org)).status(), 404)
+  assert.equal((await reader.request.get(unrelated.path)).status(), 200)
+  await reader.goto(pending.link)
+  await reader.getByRole("button", { name: "Accept invitation", exact: true }).click()
+  await reader.getByRole("alert").getByText(/This invitation could not be accepted/).waitFor()
+  assert.equal((await reader.request.get(pending.path)).status(), 404)
+
+  const [event] = (await listMembershipRevocations(pool, scope, null)).events
+  assert(event)
+  assert.equal(event.affectedId, readerId)
+  assert.equal(event.actorId, scope.actorId)
+  assert.equal(event.role, "reader")
+  assert.equal(event.joinedAt.toISOString(), memberDetails.joinedAt.toISOString())
+  assert.equal(await revokeOrganisationMember(pool, scope, { ...removal, requestId: event.requestId }), true)
+  assert.equal(await revokeOrganisationMember(pool, scope, removal), false)
+  assert.equal((await listMembershipRevocations(pool, scope, null)).events.length, 1)
+  assert.deepEqual((await listMembershipRevocations(pool, other, null)).events, [])
+  assert.deepEqual((await listMembershipRevocations(pool, { ...scope, actorId: readerId }, null)).events, [])
+  await assert.rejects(pool.query("DELETE FROM crossclause.organisation_member_revocation"), { code: "42501" })
+  const history = owner.getByRole("region", { name: "Membership history", exact: true })
+  await history.getByText("Removed access for " + member.name, { exact: true }).waitFor()
+  assert(!(await history.textContent()).includes(member.email))
+  await history.getByText("Event details", { exact: true }).click()
+  await history.getByText(event.requestId, { exact: true }).waitFor()
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

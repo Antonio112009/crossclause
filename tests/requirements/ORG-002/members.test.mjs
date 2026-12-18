@@ -2,5 +2,5 @@
 import test from "node:test"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
-test("ORG-002 the owner directory distinguishes active membership from access to individual projects", () =>
+test("ORG-002 organisation removal closes active grants and invitations while preserving other access and its audit", () =>
   runBrowserFixture("tests/requirements/ORG-002/members-browser.mjs"))
