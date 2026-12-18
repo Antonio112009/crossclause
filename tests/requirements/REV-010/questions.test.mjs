@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import test from "node:test"
-import { draftingQuestions } from "../../../src/lib/drafting-questions.ts"
+import { contractDraftingQuestions, draftingQuestions } from "../../../src/lib/drafting-questions.ts"
 import { findStarterVersion, starterTemplates } from "../../../src/lib/starter-templates.ts"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
@@ -31,6 +31,19 @@ test("REV-010 the active clause takes priority and ambiguous titles do not creat
   assert.equal(draftingQuestions(starter.questions, ambiguous, acceptance).find(({ id }) => id === "acceptance-evidence").target, undefined)
   const removed = { ...draft, order: order.filter(id => id !== acceptance) }
   assert.equal(draftingQuestions(starter.questions, removed, scope).find(({ id }) => id === "acceptance-evidence").target, undefined)
+})
+
+test("REV-010 an unanswered material question from the active clause leads after earlier answers", () => {
+  const starter = findStarterVersion("sow", 1)
+  const order = starter.clauses.map(() => `clause-${randomUUID()}`)
+  const clauses = Object.fromEntries(order.map((id, index) => [id, { attrs: { title: starter.clauses[index] } }]))
+  const draft = { order, clauses }
+  const ranked = draftingQuestions(contractDraftingQuestions("sow", 1, "after-acceptance"), draft, order[4])
+  const answered = new Set(["payment-inspection-period", "payment-inspection-no-response"])
+  const remaining = ranked.filter(question => !answered.has(question.id))
+  assert.deepEqual(remaining.slice(0, 3).map(question => question.id),
+    ["payment-inspection-start", "acceptance-evidence", "scope-exclusions"])
+  assert.equal(remaining.find(question => question.material)?.id, "acceptance-evidence")
 })
 
 test("REV-010 the working editor surfaces the current starter question without taking focus in Chromium", () =>
