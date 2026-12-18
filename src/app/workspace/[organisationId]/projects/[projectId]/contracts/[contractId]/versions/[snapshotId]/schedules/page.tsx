@@ -41,6 +41,7 @@ export default async function ScheduleRegisterPage({ params }: {
           <div className="organisation-title">
             <strong>{item.title}</strong>
             <span>{item.name} · Revision {item.revision}</span>
+            {item.headRevision > item.revision && <span>Newer working revision {item.headRevision}</span>}
           </div>
           <div className="version-actions">
             <Link href={contractLink(`${projectHref}/contracts/${item.contractId}`, { revision: item.revision })}
@@ -70,6 +71,7 @@ export default async function ScheduleRegisterPage({ params }: {
           <div className="organisation-title">
             <strong>{item.title}</strong>
             <span>{item.name} · Revision {item.revision}</span>
+            {item.headRevision > item.revision && <span>Newer working revision {item.headRevision}</span>}
           </div>
           <Link href={contractLink(`${projectHref}/contracts/${item.contractId}`, { revision: item.revision })}
             aria-label={`Open ${item.title}, revision ${item.revision}`}>Open agreement</Link>

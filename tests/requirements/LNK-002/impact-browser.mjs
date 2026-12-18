@@ -4,7 +4,9 @@ import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { readDraft } from "../../../src/lib/contract.ts"
+import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, saveContract } from "../../../src/server/contracts.ts"
+import { readSnapshotIntegrity, recordIntegrityDecision } from "../../../src/server/snapshot-integrity.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -89,15 +91,30 @@ try {
   assert(await createContract(pool, review, "Synthetic affected findings agreement"))
   const withFindings = structuredClone(readDraft(null))
   const absentClause = "clause-" + randomUUID()
-  for (const id of ["services", "acceptance", "payment"]) {
+  const penalty = "clause-" + randomUUID()
+  withFindings.order.push(penalty)
+  withFindings.clauses[penalty] = { type: "doc", attrs: { title: "Late delivery penalties" }, content: [{
+    type: "paragraph", content: [{ type: "text", text: "Calculate late charges under " }, { type: "reference", attrs: { target: "payment" } }],
+  }] }
+  for (const id of ["services", "acceptance", "payment", penalty]) {
     withFindings.clauses[id].content[0].content.push({ type: "reference", attrs: { target: absentClause } })
   }
   assert.equal((await saveContract(pool, review, { requestId: randomUUID(), base: 1, draft: withFindings })).status, "saved")
-  await page.goto(url.replace(contractId, review.contractId))
+  const contractUrl = url.replace(contractId, review.contractId)
+  const originalSnapshot = await nameContractSnapshot(pool, review, { id: randomUUID(), revision: 2, name: "Before the definition changed" })
+  assert(originalSnapshot)
+  const initialReport = await readSnapshotIntegrity(pool, review, originalSnapshot.id)
+  const closed = initialReport.findings.find(finding => finding.clause === "payment")
+  assert(closed)
+  const reason = "Synthetic review closed against the original payment text."
+  assert.equal(await recordIntegrityDecision(pool, review, { id: randomUUID(), snapshotId: originalSnapshot.id,
+    finding: closed.id, replaces: null, outcome: "dismissed", reason }), "saved")
+  await page.goto(contractUrl)
   await button("Check saved revision").click()
   const check = inspector.getByRole("region", { name: "Integrity check", exact: true })
   const directFinding = check.getByRole("listitem").filter({ hasText: "Delivery and acceptance" })
   const indirectFinding = check.getByRole("listitem").filter({ hasText: "Fees and payment" })
+  const penaltyFinding = check.getByRole("listitem").filter({ hasText: "Late delivery penalties" })
   const unrelatedFinding = check.getByRole("listitem").filter({ hasText: "Services" })
   const marker = "Recheck after related edit"
   await unrelatedFinding.waitFor()
@@ -109,8 +126,9 @@ try {
   await check.getByRole("status").getByText("Revision 3 is available to check.", { exact: true }).waitFor()
   await directFinding.getByText(marker, { exact: true }).waitFor()
   await indirectFinding.getByText(marker, { exact: true }).waitFor()
+  await penaltyFinding.getByText(marker, { exact: true }).waitFor()
   assert.equal(await unrelatedFinding.getByText(marker, { exact: true }).count(), 0)
-  assert.equal(await check.getByText(marker, { exact: true }).count(), 2)
+  assert.equal(await check.getByText(marker, { exact: true }).count(), 3)
 
   const original = indirectFinding.getByRole("link", { name: /Fees and payment in revision 2$/ })
   const destination = new URL(await original.getAttribute("href"), origin)
@@ -126,6 +144,14 @@ try {
   await check.getByRole("status").getByText(/^Revision 3 · Rules version/).waitFor()
   await indirectFinding.getByRole("link", { name: /Fees and payment in revision 3$/ }).waitFor()
   assert.equal(await check.getByText(marker, { exact: true }).count(), 0)
+  const successorSnapshot = await nameContractSnapshot(pool, review, { id: randomUUID(), revision: 3, name: "After the definition changed" })
+  assert(successorSnapshot)
+  assert.equal((await readSnapshotIntegrity(pool, review, successorSnapshot.id)).decisions.size, 0)
+  const originalReport = await readSnapshotIntegrity(pool, review, originalSnapshot.id)
+  assert.deepEqual(originalReport.findings.find(finding => finding.id === closed.id), closed)
+  assert.equal(originalReport.decisions.get(closed.id)[0].reason, reason)
+  await page.goto(`${contractUrl}/checks?snapshot=${originalSnapshot.id}`)
+  await page.getByRole("region", { name: "Findings", exact: true }).getByText(reason, { exact: true }).waitFor()
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

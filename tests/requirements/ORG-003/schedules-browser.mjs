@@ -76,7 +76,13 @@ try {
 
   const newer = structuredClone(schedule.draft)
   newer.clauses[newer.order[0]].content[0].content[0].text = "Working revision now changes the delivery dates."
+  assert.equal(await owner.getByText("Newer working revision 3", { exact: true }).count(), 0)
   assert.equal((await saveContract(pool, schedule, { base: 2, requestId: randomUUID(), draft: newer })).revision, 3)
+  await owner.reload()
+  await owner.getByRole("region", { name: "Schedules for this snapshot", exact: true })
+    .getByText("Newer working revision 3", { exact: true }).waitFor()
+  assert.equal(new URL(await savedLink.getAttribute("href"), origin).href,
+    `${home}/contracts/${schedule.contractId}?revision=2`)
   await savedLink.click()
   await owner.waitForURL(home + `/contracts/${schedule.contractId}?revision=2`)
   await owner.getByTestId("canvas").getByText("Keep the original delivery dates.", { exact: true }).waitFor()
@@ -88,6 +94,14 @@ try {
   assert.equal(new URL(await agreementLink(owner).getAttribute("href"), origin).href,
     `${home}/contracts/${agreement.contractId}?revision=2`)
   await usage(owner).getByText("Agreed wording · Revision 2", { exact: true }).waitFor()
+  assert.equal(await usage(owner).getByText("Newer working revision 3", { exact: true }).count(), 0)
+  const successor = structuredClone(agreement.draft)
+  successor.clauses[successor.order[0]].content[0].content[0].text = "Working revision considers different delivery terms."
+  assert.equal((await saveContract(pool, agreement, { base: 2, requestId: randomUUID(), draft: successor })).revision, 3)
+  await owner.reload()
+  await usage(owner).getByText("Newer working revision 3", { exact: true }).waitFor()
+  assert.equal(new URL(await agreementLink(owner).getAttribute("href"), origin).href,
+    `${home}/contracts/${agreement.contractId}?revision=2`)
   const newerSnapshot = await nameContractSnapshot(pool, schedule, { id: randomUUID(), name: "Changed dates", revision: 3 })
   assert(newerSnapshot)
   await owner.goto(scheduleRegister.replace(schedule.snapshotId, newerSnapshot.id))
@@ -103,6 +117,7 @@ try {
   assert.equal(await reader.getByLabel("Schedule snapshot", { exact: true }).count(), 0)
   await reader.goto(scheduleRegister)
   await agreementLink(reader).waitFor()
+  await usage(reader).getByText("Newer working revision 3", { exact: true }).waitFor()
   const blocked = await readSnapshotScheduleRegister(pool, { ...agreement, actorId: randomUUID() })
   assert.equal(blocked, null)
   assert.equal((await reader.request.get(register.replace(organisationId, otherOrg.organisationId))).status(), 404)

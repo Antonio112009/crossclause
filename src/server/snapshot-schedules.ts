@@ -4,7 +4,10 @@ import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 
 type ScheduleScope = ContractScope & { snapshotId: string }
-type Schedule = { contractId: string; snapshotId: string; title: string; name: string; revision: number; linkId: string | null }
+type Schedule = {
+  contractId: string; snapshotId: string; title: string; name: string; revision: number
+  headRevision: number; linkId: string | null
+}
 
 export type CopySchedule = { contractId: string; snapshotId: string; title: string; name: string; revision: number }
 
@@ -44,7 +47,7 @@ export function readSnapshotScheduleRegister(pool: Pool, scope: ScheduleScope) {
     if (!agreement) return null
     const schedules = await client.query<Schedule>(`
       SELECT target.contract_id AS "contractId", target.snapshot_id AS "snapshotId", contract.title,
-        target.name, target.revision, link.link_id AS "linkId"
+        target.name, target.revision, contract.head_revision AS "headRevision", link.link_id AS "linkId"
       FROM crossclause.contract_snapshot AS target JOIN crossclause.contract USING (organisation_id, project_id, contract_id)
       LEFT JOIN crossclause.snapshot_schedule_link AS link ON
         (link.organisation_id, link.project_id, link.schedule_contract_id, link.schedule_snapshot_id) =
@@ -55,7 +58,8 @@ export function readSnapshotScheduleRegister(pool: Pool, scope: ScheduleScope) {
       ORDER BY contract.title, target.revision DESC, target.name, target.snapshot_id
     `, keys)
     const usedBy = await client.query<Omit<Schedule, "linkId">>(`
-      SELECT source.contract_id AS "contractId", source.snapshot_id AS "snapshotId", contract.title, source.name, source.revision
+      SELECT source.contract_id AS "contractId", source.snapshot_id AS "snapshotId", contract.title, source.name,
+        source.revision, contract.head_revision AS "headRevision"
       FROM crossclause.snapshot_schedule_link AS link
       JOIN crossclause.contract_snapshot AS source ON
         (source.organisation_id, source.project_id, source.contract_id, source.snapshot_id) =
