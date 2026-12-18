@@ -2,6 +2,7 @@
 "use client"
 
 import { useActionState, useEffect, useId, useState } from "react"
+import { useTranslations } from "next-intl"
 import { ArrowDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { noteLength } from "@/lib/clause-notes"
@@ -62,6 +63,7 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
   contractHref: string
   goToClause: (clause: ClauseId) => void
 }) {
+  const t = useTranslations("draftingDecisions")
   const { target } = question
   const linked = target ? references(draft.clauses[target]).filter(reference => {
     const destination = targetClause(reference)
@@ -81,6 +83,7 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
         </Button>
       </li>)}
     </ul>}
+    {decision?.needsReview && !past && <p className="drafting-question-reason">{t("inspectionPeriodChanged")}</p>}
     {decision && <div className="drafting-decision">
       <p><strong>{draftingDecisionLabels[decision.state]}</strong> · {decision.author}</p>
       <time dateTime={decision.recordedAt}>{decisionTime.format(new Date(decision.recordedAt))} UTC</time>
@@ -131,9 +134,15 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
 
   const ranked = draftingQuestions(guidance.questions, draft, active)
   const decisions = new Map(guidance.decisions.map(decision => [decision.question, decision]))
-  const unanswered = ranked.filter(question => !decisions.has(question.id) || decisions.get(question.id)?.state === "reopened")
+  const unanswered = ranked.filter(question => {
+    const decision = decisions.get(question.id)
+    return !decision || decision.state === "reopened" || decision.needsReview
+  })
   const open = level === "Essential" ? unanswered.filter(question => question.material) : unanswered
-  const stored = ranked.filter(question => decisions.has(question.id) && decisions.get(question.id)?.state !== "reopened")
+  const stored = ranked.filter(question => {
+    const decision = decisions.get(question.id)
+    return decision && decision.state !== "reopened" && (!decision.needsReview || !showOpen)
+  })
   const past = draftingQuestions(acceptancePaymentQuestions.filter(question =>
     decisions.has(question.id) && !guidance.questions.some(current => current.id === question.id)), draft, active)
   const [first, ...others] = open

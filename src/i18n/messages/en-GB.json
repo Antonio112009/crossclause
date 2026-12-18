@@ -24,6 +24,10 @@
     "createTrial": "Create trial organisation",
     "setUpSecondFactor": "Set up two-factor authentication"
   },
+  "draftingDecisions": {
+    "inspectionPeriodChanged": "The inspection period changed after this decision. Review what happens if the client does not respond.",
+    "needsReview": "Review after period change"
+  },
   "language": {
     "label": "Interface language",
     "apply": "Apply language",

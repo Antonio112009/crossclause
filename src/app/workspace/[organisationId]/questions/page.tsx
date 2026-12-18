@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
@@ -21,9 +22,10 @@ export default async function OrganisationQuestionsPage({ params }: { params: Pr
   const organisation = await readOrganisation(pool, scope).catch(() => undefined)
   if (organisation === undefined) return <IdentityUnavailable />
   if (!organisation || organisation.role === "reader") notFound()
-  const [drafts, flags] = await Promise.all([
+  const [drafts, flags, questionText] = await Promise.all([
     organisation.role === "reviewer" ? null : openOrganisationDraftingQuestions(pool, scope).catch(() => undefined),
     listOpenClauseFlags(pool, scope).catch(() => undefined),
+    getTranslations("draftingDecisions"),
   ])
   const byContract = Map.groupBy(flags ?? [], flag => `${flag.projectId}/${flag.contractId}`)
 
@@ -39,7 +41,9 @@ export default async function OrganisationQuestionsPage({ params }: { params: Pr
                 {draft.title}
               </Link></h2>
               <p>{draft.project}</p>
-              <ul>{draft.questions.map(question => <li key={question.id}>{question.text}</li>)}</ul>
+              <ul>{draft.questions.map(question => <li key={question.id}>
+                {question.text}{question.needsReview && <span> · {questionText("needsReview")}</span>}
+              </li>)}</ul>
             </div>
           </li>)}
         </ul> : <p className="projects-empty">No open drafting questions in your editable drafts.</p>}

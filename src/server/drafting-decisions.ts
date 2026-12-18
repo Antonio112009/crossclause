@@ -14,16 +14,41 @@ type DecisionInput = {
   body: string | null
 }
 
+export function draftingDecisionRowsSql(scope: "contract" | "directory") {
+  const keys = scope === "contract" ? "($1, $2, $3)" : "(c.organisation_id, c.project_id, c.contract_id)"
+  const revision = scope === "contract" ? "$4::integer" : "c.head_revision"
+  return `
+    WITH scoped AS NOT MATERIALIZED (
+      SELECT * FROM crossclause.drafting_question_decision
+      WHERE (organisation_id, project_id, contract_id) = ${keys}
+        AND (${revision} IS NULL OR revision <= ${revision})
+    ), current_decisions AS (
+      SELECT DISTINCT ON (question_key) * FROM scoped
+      ORDER BY question_key, position DESC
+    )
+    SELECT latest.decision_id AS id, latest.question_key AS question, latest.state, latest.revision,
+      latest.clause_id AS clause, latest.body, latest.author_name AS author, latest.recorded_at AS "recordedAt",
+      (latest.question_key = 'payment-inspection-no-response' AND latest.state <> 'reopened'
+        AND (CASE WHEN period.state = 'answered' THEN lower(period.body) END)
+          IS DISTINCT FROM (CASE WHEN previous_period.state = 'answered' THEN lower(previous_period.body) END)
+      ) AS "needsReview"
+    FROM current_decisions AS latest
+    LEFT JOIN current_decisions AS period ON period.question_key = 'payment-inspection-period'
+    LEFT JOIN LATERAL (
+      SELECT state, body FROM scoped
+      WHERE latest.question_key = 'payment-inspection-no-response'
+        AND question_key = 'payment-inspection-period' AND position < latest.position
+      ORDER BY position DESC LIMIT 1
+    ) AS previous_period ON TRUE
+    ORDER BY latest.question_key
+  `
+}
+
 export function listDraftingDecisions(pool: Pool, scope: ContractScope, throughRevision?: number): Promise<DraftingDecision[]> {
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<Omit<DraftingDecision, "recordedAt"> & { recordedAt: Date }>(`
-      SELECT DISTINCT ON (question_key) decision_id AS id, question_key AS question, state, revision,
-        clause_id AS clause, body, author_name AS author, recorded_at AS "recordedAt"
-      FROM crossclause.drafting_question_decision
-      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3
-        AND ($4::integer IS NULL OR revision <= $4::integer)
-      ORDER BY question_key, position DESC
-    `, [scope.organisationId, scope.projectId, scope.contractId, throughRevision ?? null])
+    const { rows } = await client.query<Omit<DraftingDecision, "recordedAt"> & { recordedAt: Date }>(
+      draftingDecisionRowsSql("contract"), [scope.organisationId, scope.projectId, scope.contractId, throughRevision ?? null],
+    )
     return rows.map(({ recordedAt, ...decision }) => ({ ...decision, recordedAt: recordedAt.toISOString() }))
   })
 }
