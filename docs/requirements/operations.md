@@ -79,7 +79,7 @@ Switching a working draft from Write to Read folds both panels and centres the d
 **Evidence.** [Keyboard reading, findings, comparison and reference overlays at desktop, tablet and phone widths](../../tests/requirements/OPS-006/read-view.test.mjs) and [legibility at 200% zoom](../../tests/requirements/UX-010/layout.test.mjs).
 
 <a id="ops-007"></a>
-### OPS-007 · M0 · draft · Measure performance
+### OPS-007 · M0 · verified · Measure performance
 
 After warm-up on 4 vCPUs, 8 GB RAM, SSD, 100,000 clauses and ten concurrent users, target server p95 of one second for search, 500 ms for clause saves and two seconds for queueing a check.
 
@@ -91,7 +91,7 @@ The verification cycle runs shortened adapter and HTTPS workloads against dispos
 
 **Acceptance.** Publish workload and 15-minute results. Check latency, errors and lost writes during background review.
 
-**Evidence.** The [concurrent workload smoke tests](../../tests/requirements/OPS-007/concurrent-workspace.test.mjs) check both measurement paths, preserved drafts and drained review jobs on smaller fixtures. The [15-minute performance report](../performance/2026-12-17-workspace.md) records the larger adapter and HTTPS workloads and their measurement scopes.
+**Evidence.** [Current adapter and HTTPS workload smoke tests](../../tests/requirements/OPS-007/concurrent-workspace.test.mjs), [executable validation of the full HTTPS measurement](../../tests/requirements/OPS-007/published-workload.test.mjs) and the [15-minute adapter and HTTPS performance report](../performance/2026-12-17-workspace.md).
 
 <a id="ops-008"></a>
 ### OPS-008 · M1 · draft · Control external processing
