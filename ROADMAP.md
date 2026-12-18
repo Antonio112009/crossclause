@@ -80,11 +80,11 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**14 of 135 requirements verified.**
+**15 of 135 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 14 / 60 | 46 |
+| M0 | 15 / 60 | 45 |
 | M1 | 0 / 71 | 71 |
 | M2 | 0 / 4 | 4 |
 
@@ -121,7 +121,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · C · Document core — 2/14</summary>
+<summary>M0 · C · Document core — 3/14</summary>
 
 - [ ] [DOC-001](docs/requirements/drafting.md#doc-001) Start a draft · `draft` · `partial`
 - [ ] [DOC-002](docs/requirements/drafting.md#doc-002) Edit structure · `draft` · `partial`
@@ -134,7 +134,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [DOC-017](docs/requirements/drafting.md#doc-017) Undo an individual change safely · `draft` · `partial`
 - [ ] [LAW-001](docs/requirements/evidence.md#law-001) Set the scope of analysis · `draft` · `partial`
 - [ ] [UX-006](docs/requirements/interface.md#ux-006) Navigate the editor from the left · `draft` · `partial`
-- [ ] [UX-007](docs/requirements/interface.md#ux-007) Inspect references alongside work in progress · `draft` · `partial`
+- [x] [UX-007](docs/requirements/interface.md#ux-007) Inspect references alongside work in progress · `verified` · `passed`
 - [ ] [UX-008](docs/requirements/interface.md#ux-008) Choose how to start a contract · `draft` · `partial`
 - [ ] [UX-012](docs/requirements/interface.md#ux-012) Insert structured content with slash commands · `draft` · `partial`
 
