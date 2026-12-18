@@ -7,7 +7,7 @@ import type { ClientDraft } from "@/lib/contract"
 import {
   letterheadFooterLimit, letterheadHeadingLimit, letterheadNameLimit, letterheadPaper, letterheadTypefaces, parseLetterhead, type LetterheadDetails, type LetterheadWatermark,
 } from "@/lib/letterheads"
-import { letterheadLogoBytes } from "@/lib/letterhead-logo"
+import { inspectStaticLetterheadPng, letterheadLogoBytes } from "@/lib/letterhead-logo"
 import { renderPrintDocument } from "@/lib/print-document"
 
 const sample: ClientDraft = {
@@ -82,12 +82,24 @@ export function LetterheadDesigner({ initial, action, editing, undoLabel, waterm
     const attempt = logoAttempt.current
     setLogoLoading(true)
     const reader = new FileReader()
-    reader.onloadend = () => {
+    reader.onloadend = async () => {
+      if (attempt !== logoAttempt.current) return
+      const encoded = typeof reader.result === "string" ? reader.result.split(",", 2)[1] : undefined
+      const format = encoded && inspectStaticLetterheadPng(Uint8Array.from(atob(encoded), character => character.charCodeAt(0)))
+      if (!format) {
+        setLogoLoading(false)
+        setLogoError(true)
+        return
+      }
+      const image = new Image()
+      const source = "data:image/png;base64," + encoded
+      image.src = source
+      const decoded = await image.decode().then(() => true, () => false)
       if (attempt !== logoAttempt.current) return
       setLogoLoading(false)
-      const source = typeof reader.result === "string" ? reader.result.split(",")[1] : ""
-      if (source) field("logo", { file, source: "data:image/png;base64," + source })
-      else setLogoError(true)
+      if (decoded && image.naturalWidth === format.width && image.naturalHeight === format.height) {
+        field("logo", { file, source })
+      } else setLogoError(true)
     }
     reader.readAsDataURL(file)
   }

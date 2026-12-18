@@ -3,35 +3,19 @@ import { createHash } from "node:crypto"
 import { inflateSync } from "node:zlib"
 import type { Pool } from "pg"
 import { PNG } from "pngjs"
-import { letterheadLogoBytes, letterheadLogoDimension, validLogoSha256 } from "../lib/letterhead-logo.ts"
+import { inspectStaticLetterheadPng, letterheadLogoBytes, validLogoSha256 } from "../lib/letterhead-logo.ts"
 import { withOrganisationRead, type OrganisationScope } from "./organisations.ts"
-
-const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
-const animatedPngChunks = new Set(["acTL", "fcTL", "fdAT"])
 
 export type StoredLetterheadLogo = { sha256: string; png: Buffer; width: number; height: number }
 
 export async function normaliseLetterheadLogo(file: File): Promise<StoredLetterheadLogo | null> {
   if (file.size < 33 || file.size > letterheadLogoBytes) return null
   const source = Buffer.from(await file.arrayBuffer())
-  if (!source.subarray(0, 8).equals(pngSignature) || source.readUInt32BE(8) !== 13 ||
-    source.toString("ascii", 12, 16) !== "IHDR") return null
-  const width = source.readUInt32BE(16)
-  const height = source.readUInt32BE(20)
-  if (width < 1 || height < 1 || width > letterheadLogoDimension || height > letterheadLogoDimension) return null
+  const pngFormat = inspectStaticLetterheadPng(source)
+  if (!pngFormat) return null
+  const { width, height, interlaced, compressed } = pngFormat
 
   // pngjs bounds ordinary PNG decompression. Check the compressed rows separately for Adam7 images.
-  const interlaced = source[28] === 1
-  const compressed: Buffer[] = []
-  for (let offset = 8; offset + 12 <= source.length;) {
-    const length = source.readUInt32BE(offset)
-    const type = source.toString("ascii", offset + 4, offset + 8)
-    const end = offset + length + 12
-    if (end > source.length || animatedPngChunks.has(type)) return null
-    if (interlaced && type === "IDAT") compressed.push(source.subarray(offset + 8, end - 4))
-    offset = end
-    if (type === "IEND" && offset !== source.length) return null
-  }
   try {
     if (interlaced) inflateSync(Buffer.concat(compressed), { maxOutputLength: 8 * width * height + 7 * height })
     const pixels = PNG.sync.read(source, { checkCRC: true })
