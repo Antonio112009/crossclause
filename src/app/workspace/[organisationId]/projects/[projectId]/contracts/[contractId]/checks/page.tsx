@@ -51,7 +51,7 @@ export default async function IntegrityPage({ params, searchParams }: {
   if (!checklist) return <IdentityUnavailable />
   const [report, runs] = checklist
   if (!report) notFound()
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport } = report
   const questionPrompts = report.questionPrompts
   const [questionDecisions, removedNotes, questionText] = await Promise.all([
     questionPrompts?.length ? listDraftingDecisions(pool, scope, snapshot.revision).catch(() => null) : [],
@@ -74,8 +74,8 @@ export default async function IntegrityPage({ params, searchParams }: {
     <header className="workspace-intro">
       <h1>Integrity check</h1>
       <p>{title} · {snapshot.name} · Revision {snapshot.revision} · Rules version {integrityRulesVersion}</p>
-      <a href={contractHref + "/checks/report?snapshot=" + snapshot.id} download
-        className={buttonVariants({ variant: "outline", className: "mt-3" })}>Download Markdown report</a>
+      {canExport && <a href={contractHref + "/checks/report?snapshot=" + snapshot.id} download
+        className={buttonVariants({ variant: "outline", className: "mt-3" })}>Download Markdown report</a>}
     </header>
     <section className="workspace-projects" aria-labelledby="integrity-scope-title">
       <h2 id="integrity-scope-title">Review scope</h2>

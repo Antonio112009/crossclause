@@ -28,7 +28,7 @@ export async function GET(request: Request, { params }: {
     }
     const report = await readSnapshotIntegrity(auth.applicationPool, {
       organisationId, projectId, contractId, actorId: session.user.id,
-    }, snapshots[0])
+    }, snapshots[0], { requireExport: true })
     if (!report) return Response.json({ error: "not_found" }, { status: 404, headers: noStore })
     return new Response(integrityMarkdown(report, auth.origin), {
       headers: {
