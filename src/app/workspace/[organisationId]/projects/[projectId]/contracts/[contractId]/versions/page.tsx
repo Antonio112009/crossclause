@@ -16,7 +16,7 @@ import { governingLawName, type GoverningLaw } from "@/lib/governing-law"
 import { draftingBriefFields, draftingBriefValue } from "@/lib/drafting-brief"
 import { compareSnapshots, snapshotNameLimit } from "@/lib/snapshots"
 import { findStarterVersion } from "@/lib/starter-templates"
-import { listSchedulesOmittedFromCopy, type CopySchedule } from "@/server/snapshot-schedules"
+import { listSchedulesOmittedFromCopy, type LinkedScheduleSnapshot } from "@/server/snapshot-schedules"
 import { listContractSnapshots } from "@/server/contract-snapshots"
 import { listSnapshotDisplayLabels } from "@/server/snapshot-display-labels"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
@@ -67,7 +67,7 @@ function SigningDetails({ item }: { item: SigningDeclaration }) {
   </>
 }
 
-function OmittedSchedules({ entries }: { entries: readonly CopySchedule[] }) {
+function OmittedSchedules({ entries }: { entries: readonly LinkedScheduleSnapshot[] }) {
   if (!entries.length) return null
   return <section aria-label="Schedules left out of the copy">
     <p>These schedules will stay linked to the source snapshot. Link the schedules you need after naming a snapshot in the new draft.</p>

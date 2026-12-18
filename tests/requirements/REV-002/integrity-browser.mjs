@@ -4,7 +4,9 @@ import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { readDraft, removeClause } from "../../../src/lib/contract.ts"
-import { saveContract } from "../../../src/server/contracts.ts"
+import { createContract, saveContract } from "../../../src/server/contracts.ts"
+import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { linkSnapshotSchedule, readSnapshotScheduleRegister, unlinkSnapshotSchedule } from "../../../src/server/snapshot-schedules.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -57,20 +59,52 @@ try {
   await coverage(owner).getByText("5 clauses checked for empty bodies and unresolved internal references.", { exact: true }).waitFor()
   await coverage(owner).getByText(/Coverage gaps include schedule contents/).waitFor()
   await coverage(owner).getByText("Starter structure is unavailable for this snapshot.", { exact: true }).waitFor()
+  const noSchedules = "No schedules are linked to this snapshot."
+  await coverage(owner).getByText(noSchedules, { exact: true }).waitFor()
   const broken = findings(owner).getByRole("listitem").filter({ hasText: "1 unresolved internal reference" })
   const empty = findings(owner).getByRole("listitem").filter({ hasText: "Empty clause" })
   await broken.getByText("2. Delivery and acceptance", { exact: true }).waitFor()
   await empty.getByText("3. Fees and payment", { exact: true }).waitFor()
   assert.equal(await findings(owner).getByRole("listitem").count(), 2)
   assert.equal((await reader.request.get(report)).status(), 404)
+  const source = { ...scope, snapshotId: new URL(report).searchParams.get("snapshot") }
+  const scheduleScope = { ...scope, contractId: randomUUID() }
+  const scheduleTitle = "Synthetic fees schedule"
+  const scheduleName = "Agreed fee table"
+  assert(await createContract(pool, scheduleScope, scheduleTitle))
+  const schedule = await nameContractSnapshot(pool, scheduleScope, { id: randomUUID(), revision: 1, name: scheduleName })
+  assert(schedule)
+  assert(await linkSnapshotSchedule(pool, source, randomUUID(), `${scheduleScope.contractId}:${schedule.id}`))
+  assert.equal((await saveContract(pool, scheduleScope, { requestId: randomUUID(), base: 1, draft: valid })).status, "saved")
+  const register = await readSnapshotScheduleRegister(pool, source)
+  assert.equal(register.links[0].headRevision, 2)
+
+  await owner.reload()
+  await coverage(owner).getByText("These schedules are linked to this snapshot. Their contents are outside this check.", { exact: true }).waitFor()
+  const scheduleLabel = `${scheduleTitle} · ${scheduleName} · Revision 1`
+  const schedulePath = new URL(project).pathname + "/contracts/" + scheduleScope.contractId + "?revision=1"
+  const linkedSchedule = coverage(owner).getByRole("link", { name: scheduleLabel, exact: true })
+  await linkedSchedule.waitFor()
+  assert.equal(await linkedSchedule.getAttribute("href"), schedulePath)
+  const markdownHref = contract + "/checks/report?snapshot=" + source.snapshotId
+  const markdown = await owner.request.get(markdownHref)
+  assert.equal(markdown.status(), 200)
+  assert((await markdown.text()).includes(`[${scheduleLabel}](${origin}${schedulePath})`))
+  assert.equal((await reader.request.get(markdownHref)).status(), 404)
   await reader.goto(contract + "/versions")
   assert.equal(await check(reader, "Needs clarification").count(), 0)
 
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft: valid })).status, "saved")
   await openReport(owner, contract, 3, "Resolved terms")
   await coverage(owner).getByText(/^6 clauses checked/).waitFor()
+  await coverage(owner).getByText(noSchedules, { exact: true }).waitFor()
   await findings(owner).getByText("All checked clauses contain content and all internal references resolve.", { exact: true }).waitFor()
   await owner.goto(report)
+  await linkedSchedule.waitFor()
+  assert(await unlinkSnapshotSchedule(pool, source, register.links[0].linkId))
+  await owner.reload()
+  await coverage(owner).getByText(noSchedules, { exact: true }).waitFor()
+  assert(!(await (await owner.request.get(markdownHref)).text()).includes(scheduleLabel))
   assert.equal(await findings(owner).getByRole("listitem").count(), 2)
   await broken.getByRole("link", { name: "Open 2. Delivery and acceptance in revision 2", exact: true }).click()
   await owner.waitForURL(contract + "?revision=2&clause=acceptance")
