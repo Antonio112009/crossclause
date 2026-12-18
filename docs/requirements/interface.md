@@ -69,7 +69,7 @@ The palette also finds other tabs already open in the current organisation’s [
 **Evidence.** [Keyboard and touch navigation, action permissions, unsaved edits and exact revision links](../../tests/requirements/UX-004/commands.test.mjs). [Russian interface controls](../../tests/requirements/UX-001/interface-language.test.mjs), [split command](../../tests/requirements/DOC-002/split.test.mjs) and [merge command](../../tests/requirements/DOC-002/merge.test.mjs).
 
 <a id="ux-005"></a>
-### UX-005 · M0 · draft · Start on a personal Home page
+### UX-005 · M0 · verified · Start on a personal Home page
 
 After sign-in show a card for each accessible organisation with a direct route to its workspace. Lead with documents awaiting my review and open questions. Show recent activity with document title, actor, change summary and time. A review count represents distinct documents awaiting the signed-in user, even across several findings. Label the scope of open questions. Selecting a count opens the corresponding filtered list.
 
@@ -85,7 +85,7 @@ When browser Back or Forward returns to Home, request it again before showing ca
 
 **Acceptance.** Two pending findings on one assigned document count once. Selecting an activity opens the relevant revision. Show a clear empty state for a new organisation. For [isolated organisations](workspace.md#org-006), show only the workspace entry outside it and reveal activity and counts inside. Recheck access on opening and restoring Home. A failed load never looks like zero work.
 
-**Evidence.** [Current activity, project scope and restoration of Home from browser history](../../tests/requirements/UX-005/activity.test.mjs).
+**Evidence.** [Current activity, project scope and browser history](../../tests/requirements/UX-005/activity.test.mjs), [open drafting questions](../../tests/requirements/UX-005/open-questions.test.mjs), [clause flags](../../tests/requirements/DOC-013/open-flags.test.mjs), [reviewer access](../../tests/requirements/DOC-005/review-request.test.mjs) and [distinct agreements and unavailable review counts](../../tests/requirements/UX-005/review-queue.test.mjs).
 
 <a id="ux-006"></a>
 ### UX-006 · M0 · draft · Navigate the editor from the left
