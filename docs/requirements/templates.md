@@ -40,7 +40,11 @@ For an existing text variable, show its current value and the clauses containing
 
 When creating a text variable, an editor can ask to load the current display labels of named snapshots from the same editable contract. List the revision alongside each label. Choosing a label fills the text value for review before insertion. State that the value will appear in the client copy. After insertion the value is stored with the draft like a manually entered value. Later changes to the display label leave the inserted value and previous copies unchanged. Require an active project, current edit access and the organisation’s session policy when loading labels. If no eligible label is available or the list cannot load, keep manual entry available.
 
+While creating a text variable, an organisation owner with current access to edit the draft can load the legal and trading names from the organisation’s latest saved [company profile](workspace.md#org-007). Show the field and source version before filling the value for review. Insert the chosen wording only when the owner confirms the variable. Preserve the value if the company profile changes. Require an active project and the organisation’s session policy. Keep manual entry available when there is no suitable name.
+
 **Acceptance.** A price change updates linked occurrences, preserves manually entered figures and leaves snapshots untouched. Flag missing values. Insert a selected snapshot label and check that Word and print show its value. Rename the snapshot and verify that the inserted value stays fixed. Reject label lookups by readers and outside the contract’s scope.
+
+**Evidence.** [Company names, access and fixed client copies](../../tests/requirements/TPL-004/company-names.test.mjs).
 
 <a id="tpl-005"></a>
 ### TPL-005 · M1 · draft · Calculate amounts and validate instalments

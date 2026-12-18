@@ -361,6 +361,17 @@
     }
   },
   "textVariables": {
+    "companyNames": {
+      "load": "Load company names",
+      "loading": "Loading company names…",
+      "failed": "Could not load company names. Try again or enter a value manually.",
+      "empty": "No company name is available to insert.",
+      "source": "Company profile name",
+      "choose": "Choose a company name",
+      "legalName": "Legal name",
+      "tradingName": "Trading name",
+      "option": "{field} · {value} · Profile version {version}"
+    },
     "title": "Insert text variable",
     "close": "Close variable form",
     "variable": "Variable",

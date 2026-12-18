@@ -10,6 +10,7 @@ import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { clauseAt, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 import { readTextVariable, textVariables, variableNameLimit, variableValueLimit, type TextVariable } from "@/lib/text-variables"
+import type { CompanyNameOption } from "@/server/company-profile"
 import type { SnapshotLabelOption } from "@/server/snapshot-display-labels"
 
 type Cursor = { doc: ProseMirrorNode; position: number; variables: Map<string, TextVariable> }
@@ -24,13 +25,16 @@ function variableUses(doc: ProseMirrorNode, field: string) {
   return uses
 }
 
-type SnapshotLabels = { status: "idle" | "loading" | "failed" } | { status: "loaded"; options: SnapshotLabelOption[] }
+type TextValueOption = { id: string; description: string; value: string }
+type TextValueOptions = { status: "idle" | "loading" | "failed" } | { status: "loaded"; options: TextValueOption[] }
 
-function SnapshotLabelPicker({ href, onChoose }: { href: string; onChoose: (label: string) => void }) {
+function TextValuePicker({ href, source, onChoose }: {
+  href: string; source: "snapshots" | "company"; onChoose: (value: string) => void
+}) {
   const t = useTranslations("textVariables")
   const id = useId()
   const request = useRef<AbortController | null>(null)
-  const [state, setState] = useState<SnapshotLabels>({ status: "idle" })
+  const [state, setState] = useState<TextValueOptions>({ status: "idle" })
   const [selected, setSelected] = useState("")
   useEffect(() => () => request.current?.abort(), [])
 
@@ -41,8 +45,14 @@ function SnapshotLabelPicker({ href, onChoose }: { href: string; onChoose: (labe
     setState({ status: "loading" })
     try {
       const response = await fetch(href, { signal: controller.signal, redirect: "error" })
-      if (!response.ok) throw Error("Snapshot labels unavailable")
-      const options: SnapshotLabelOption[] = await response.json()
+      if (!response.ok) throw Error("Text values unavailable")
+      const data = await response.json()
+      const options = source === "company" ? (data as CompanyNameOption[]).map(option => ({
+        id: option.field, value: option.value,
+        description: t("companyNames.option", { field: t(`companyNames.${option.field}`), value: option.value, version: option.version }),
+      })) : (data as SnapshotLabelOption[]).map(option => ({
+        id: option.id, value: option.label, description: t("labelOption", { label: option.label, revision: option.revision }),
+      }))
       if (!controller.signal.aborted) setState({ status: "loaded", options })
     } catch {
       if (!controller.signal.aborted) setState({ status: "failed" })
@@ -50,31 +60,31 @@ function SnapshotLabelPicker({ href, onChoose }: { href: string; onChoose: (labe
   }
 
   if (state.status !== "loaded") return <>
-    <Button type="button" variant="outline" disabled={state.status === "loading"} onClick={load}>{t("loadLabels")}</Button>
-    {state.status === "loading" && <p role="status">{t("loadingLabels")}</p>}
-    {state.status === "failed" && <p role="alert" className="identity-error">{t("labelsFailed")}</p>}
+    <Button type="button" variant="outline" disabled={state.status === "loading"} onClick={load}>{t(source === "company" ? "companyNames.load" : "loadLabels")}</Button>
+    {state.status === "loading" && <p role="status">{t(source === "company" ? "companyNames.loading" : "loadingLabels")}</p>}
+    {state.status === "failed" && <p role="alert" className="identity-error">{t(source === "company" ? "companyNames.failed" : "labelsFailed")}</p>}
   </>
-  if (!state.options.length) return <p role="status">{t("labelsEmpty")}</p>
+  if (!state.options.length) return <p role="status">{t(source === "company" ? "companyNames.empty" : "labelsEmpty")}</p>
 
   return <div className="identity-input">
-    <label htmlFor={id}>{t("labelSource")}</label>
+    <label htmlFor={id}>{t(source === "company" ? "companyNames.source" : "labelSource")}</label>
     <select id={id} value={selected} aria-describedby={id + "-help"} onChange={event => {
       const choice = event.target.value
       setSelected(choice)
       const option = state.options.find(item => item.id === choice)
-      if (option) onChoose(option.label)
+      if (option) onChoose(option.value)
     }}>
-      <option value="">{t("chooseLabel")}</option>
+      <option value="">{t(source === "company" ? "companyNames.choose" : "chooseLabel")}</option>
       {state.options.map(option => <option key={option.id} value={option.id}>
-        {t("labelOption", { label: option.label, revision: option.revision })}
+        {option.description}
       </option>)}
     </select>
     <p id={id + "-help"}>{t("labelHelp")}</p>
   </div>
 }
 
-export function TextVariableDialog({ editor, draft, triggerRef, snapshotLabelsHref }: {
-  editor: Editor; draft: OrderedDraft; triggerRef?: Ref<HTMLButtonElement>; snapshotLabelsHref?: string
+export function TextVariableDialog({ editor, draft, triggerRef, snapshotLabelsHref, companyNamesHref }: {
+  editor: Editor; draft: OrderedDraft; triggerRef?: Ref<HTMLButtonElement>; snapshotLabelsHref?: string; companyNamesHref?: string
 }) {
   const t = useTranslations("textVariables")
   const dialog = useRef<HTMLDialogElement>(null)
@@ -206,7 +216,8 @@ export function TextVariableDialog({ editor, draft, triggerRef, snapshotLabelsHr
               <input id={id + "-value"} name="value" value={newValue} maxLength={variableValueLimit} required
                 onChange={event => setNewValue(event.target.value)} />
             </div>
-            {snapshotLabelsHref && <SnapshotLabelPicker href={snapshotLabelsHref} onChoose={setNewValue} />}
+            {snapshotLabelsHref && <TextValuePicker href={snapshotLabelsHref} source="snapshots" onChoose={setNewValue} />}
+            {companyNamesHref && <TextValuePicker href={companyNamesHref} source="company" onChoose={setNewValue} />}
           </>}
           <Button type="submit" disabled={changed}>{t("insert")}</Button>
         </>}

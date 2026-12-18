@@ -94,6 +94,7 @@ export default async function ContractPage({ params, searchParams }: {
     projectHref,
     projectSearchHref: project.archivedAt ? undefined : `/workspace/${organisationId}/search?project=${projectId}`,
     versionsHref: contractHref + "/versions",
+    companyNamesHref: canEdit && organisation.role === "owner" ? contractHref + "/settings/company-names" : undefined,
     draftingGuidance,
     integrityStarter: starter && { title: starter.title, version: starter.version, clauses: starter.clauses },
     notesHref: !fixed && organisation.role !== "reader" ? contractHref + "/notes" : undefined,

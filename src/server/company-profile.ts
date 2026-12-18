@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
 import { companyProfileFields, type CompanyProfileDetails } from "../lib/company-profile.ts"
+import { readTextVariableValue } from "../lib/text-variables.ts"
+import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
 
 type CompanyProfile = CompanyProfileDetails & {
@@ -24,6 +26,35 @@ export function readCompanyProfile(pool: Pool, scope: OrganisationScope, version
       ORDER BY version DESC LIMIT 1
     `, [scope.organisationId, version])
     return rows[0] ?? null
+  })
+}
+
+const companyNameFields = ["legalName", "tradingName"] as const
+export type CompanyNameOption = { field: typeof companyNameFields[number]; value: string; version: number }
+
+export function listInsertableCompanyNames(pool: Pool, scope: ContractScope) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<{ legalName: string | null; tradingName: string | null; version: number | null }>(`
+      SELECT profile.version, profile.legal_name AS "legalName", profile.trading_name AS "tradingName"
+      FROM crossclause.contract AS contract
+      JOIN crossclause.membership AS owner ON owner.organisation_id = contract.organisation_id
+      LEFT JOIN LATERAL (
+        SELECT version, legal_name, trading_name FROM crossclause.company_profile_version
+        WHERE organisation_id = contract.organisation_id
+        ORDER BY version DESC LIMIT 1
+      ) AS profile ON true
+      WHERE (contract.organisation_id, contract.project_id, contract.contract_id) = ($1, $2, $3)
+        AND owner.account_id = $4 AND owner.permission_role = 'owner' AND owner.revoked_at IS NULL
+        AND crossclause.can_edit_project($1, $2)
+    `, [scope.organisationId, scope.projectId, scope.contractId, scope.actorId])
+    const profile = rows[0]
+    if (!profile) return null
+    const { version } = profile
+    if (version === null) return []
+    return companyNameFields.flatMap<CompanyNameOption>(field => {
+      const value = readTextVariableValue(profile[field])
+      return value ? [{ field, value, version }] : []
+    })
   })
 }
 

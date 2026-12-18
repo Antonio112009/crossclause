@@ -40,6 +40,7 @@ export type StoredDraft = {
   projectHref: string
   projectSearchHref?: string
   versionsHref: string
+  companyNamesHref?: string
   notesHref?: string
   draftingGuidance?: DraftingGuidance
   integrityStarter?: IntegrityStarter
