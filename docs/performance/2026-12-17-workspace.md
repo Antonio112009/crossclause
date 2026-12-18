@@ -81,3 +81,17 @@ Run the full HTTPS workload with the disposable Compose fixture.
 ```sh
 bash scripts/test-compose.sh --benchmark
 ```
+
+## Production HTTPS repeat on 18 December 2026
+
+The repeat used main commit `f1ba3d995674c9ab8f44e58f9e253de033019b5d` (tree `23c651462c135c581a132799aae24858d09d6d58`). This build includes revised search, date filters and the saved-revision search route. The workload still alternated default project and organisation searches. It did not time individual filters or saved-revision search.
+
+The follow-up used the same PostgreSQL and Node.js versions, Compose limits, 100,000 fictional clauses and ten signed-in editors. It warmed up for 30 seconds and measured 900.8 seconds. The timings cover Chromium request start to response end. Rendering and the autosave delay remain outside the measured interval.
+
+| Operation | Measured samples | Errors | p50 | p95 | Target p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Search | 10,451 | 0 | 106.9 ms | 257.7 ms | 1,000 ms |
+| Save | 10,451 | 0 | 13 ms | 25.4 ms | 500 ms |
+| Submit check | 1,051 | 0 | 22.5 ms | 44.6 ms | 2,000 ms |
+
+All ten drafts reopened at the expected revisions with the last acknowledged wording. All 1,091 structural checks requested across both phases completed on their pinned 100-clause revisions. No runs remained pending and the warm-up reported zero errors.
