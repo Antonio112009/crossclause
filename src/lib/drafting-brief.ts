@@ -32,9 +32,17 @@ export const contractPreparationFields = [
 export const draftingBriefFields = [...draftingContextFields, ...contractPreparationFields] as const
 
 type BriefField = typeof draftingBriefFields[number]["name"]
-export type DraftingBrief = Partial<Record<BriefField, string>>
+const inapplicableFields = contractPreparationFields.map(field => field.name).filter(name => name !== "paymentTiming")
+export type InapplicableBriefField = typeof inapplicableFields[number]
+export type DraftingBrief = Partial<Record<BriefField, string>> & { notApplicable?: InapplicableBriefField[] }
+
+export function draftingBriefFieldState(brief: DraftingBrief, name: BriefField) {
+  if (brief.notApplicable?.some(field => field === name)) return "inapplicable"
+  return brief[name] ? "recorded" : "open"
+}
 
 export function draftingBriefValue(brief: DraftingBrief, name: BriefField) {
+  if (draftingBriefFieldState(brief, name) === "inapplicable") return "Not applicable"
   const value = brief[name]
   return name === "paymentTiming" && value && isPaymentTiming(value) ? paymentTimings[value] : value
 }
@@ -50,6 +58,13 @@ export function parseDraftingBrief(value: unknown): DraftingBrief | undefined {
     const text = raw.trim()
     if (text.length > limit || (name === "paymentTiming" && text && !isPaymentTiming(text))) return undefined
     if (text) brief[name] = text
+  }
+  if (input.notApplicable !== undefined) {
+    if (!Array.isArray(input.notApplicable)) return undefined
+    const markers = new Set(input.notApplicable)
+    const fields = inapplicableFields.filter(name => markers.has(name))
+    if (fields.length !== markers.size || fields.some(name => brief[name])) return undefined
+    if (fields.length) brief.notApplicable = fields
   }
   return brief
 }

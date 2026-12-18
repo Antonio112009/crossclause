@@ -13,7 +13,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { targetTitle, type OrderedDraft } from "@/lib/contract"
 import type { RevisionLetterhead } from "@/lib/letterheads"
 import { governingLawName, type GoverningLaw } from "@/lib/governing-law"
-import { draftingBriefFields, draftingBriefValue } from "@/lib/drafting-brief"
+import { draftingBriefFields, draftingBriefFieldState, draftingBriefValue } from "@/lib/drafting-brief"
 import { compareSnapshots, snapshotNameLimit } from "@/lib/snapshots"
 import { findStarterVersion } from "@/lib/starter-templates"
 import { listSchedulesOmittedFromCopy, type LinkedScheduleSnapshot } from "@/server/snapshot-schedules"
@@ -146,7 +146,8 @@ export default async function VersionsPage({ params, searchParams }: {
   const layoutName = (letterhead: RevisionLetterhead | null) => letterhead
     ? letterhead.name + " · Version " + letterhead.version : "Plain"
   const changedBriefFields = selected?.canEdit && comparison.canEdit
-    ? draftingBriefFields.filter(({ name }) => selected.draftingBrief[name] !== comparison.draftingBrief[name])
+    ? draftingBriefFields.filter(({ name }) => selected.draftingBrief[name] !== comparison.draftingBrief[name] ||
+      draftingBriefFieldState(selected.draftingBrief, name) !== draftingBriefFieldState(comparison.draftingBrief, name))
     : []
   const [earlier, later] = selected && selected.revision > comparison.revision
     ? [comparison, selected]
