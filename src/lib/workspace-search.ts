@@ -7,7 +7,7 @@ import { parseGoverningLaw, type GoverningLaw } from "./governing-law.ts"
 
 export const searchQueryLimit = 160
 export const searchResultLimit = 20
-export const searchKinds = ["project", "client", "folder", "template", "contract", "clause", "note"] as const
+export const searchKinds = ["project", "client", "folder", "template", "contract", "clause", "note", "reply"] as const
 
 export type WorkspaceSearchLaw = GoverningLaw | "unset"
 
@@ -64,6 +64,7 @@ export type WorkspaceSearchHit = {
   revision: number | null
   clause: ClauseId | null
   noteId: string | null
+  replyId?: string
   clientId: string | null
   folderId: string | null
   template?: { id: string; version: number }

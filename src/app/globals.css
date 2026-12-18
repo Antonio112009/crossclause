@@ -629,6 +629,7 @@ button:not([disabled]) { cursor: pointer; }
 .clause-note-list { display: grid; gap: 8px; }
 .clause-note { padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); }
 .clause-note:target { border-color: var(--primary); }
+.discussion-history > li:target { outline: 2px solid var(--primary); outline-offset: 3px; }
 .clause-note-heading, .clause-note footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
 .clause-note-heading h3 { font-weight: 670; }
 .clause-note-heading span { padding: 2px 6px; border-radius: 4px; background: #fff3cc; color: #674910; font-size: 11px; }

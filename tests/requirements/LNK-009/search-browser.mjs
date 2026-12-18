@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { createClauseNote } from "../../../src/server/contract-notes.ts"
+import { createClauseNote, listContractNotes, recordClauseActivity } from "../../../src/server/contract-notes.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createOrganisation } from "../../../src/server/organisations.ts"
 import { createProjectTemplate } from "../../../src/server/project-templates.ts"
@@ -88,6 +88,14 @@ try {
   const noteText = "Internal staged delivery approval depends on a private corkboard."
   const note = await createClauseNote(pool, scope, { id: randomUUID(), revision: 3, clause, reason: "client", body: noteText })
   assert(note)
+  const replyId = randomUUID()
+  const replyText = "Attach the quartz escrow receipt to the discussion record."
+  assert.equal(await recordClauseActivity(pool, scope, { id: replyId, noteId: note.id, kind: "reply", body: replyText }), "recorded")
+  const [thread] = await listContractNotes(pool, scope)
+  const reply = thread.activity.find(entry => entry.id === replyId)
+  assert(reply)
+  const replyDate = new Date(reply.createdAt).toISOString().slice(0, 10)
+  const replyAnchor = `reply-${note.id}-${replyId}`
   const hiddenProject = randomUUID()
   assert(await createProject(pool, { actorId, organisationId }, hiddenProject, "Staged delivery private project"))
   const hidden = { ...scope, projectId: hiddenProject, contractId: randomUUID() }
@@ -166,6 +174,16 @@ try {
   await owner.waitForURL(project + `/contracts/${contractId}/notes#note-${note.id}`)
   await owner.getByText(noteText, { exact: true }).waitFor()
   await owner.goto(organisation + "/search")
+  const replyResult = page => results(page, "Discussion replies").getByRole("link", { name: /quartz escrow/ })
+  await owner.getByLabel("From date (UTC)", { exact: true }).fill(replyDate)
+  await owner.getByLabel("To date (UTC)", { exact: true }).fill(replyDate)
+  await search(owner, '"quartz escrow"')
+  await owner.getByRole("status").getByText("1 match found.", { exact: true }).waitFor()
+  assert.equal(await replyResult(owner).getAttribute("href"), new URL(project).pathname + `/contracts/${contractId}/notes#${replyAnchor}`)
+  await replyResult(owner).click()
+  await owner.waitForURL(project + `/contracts/${contractId}/notes#${replyAnchor}`)
+  await owner.locator(`#${replyAnchor}`).getByText(replyText, { exact: true }).waitFor()
+  await owner.goto(organisation + "/search")
   await search(owner, '"forest copper"')
   await results(owner, "Clauses").getByRole("link", { name: /Private search agreement/ }).waitFor()
   await search(owner, '"foreign amber"')
@@ -177,6 +195,10 @@ try {
   await reader.getByRole("status").getByText("2 matches found.", { exact: true }).waitFor()
   assert.equal(await results(reader, "Internal notes").count(), 0)
   assert.equal(await reader.getByText(/private corkboard/).count(), 0)
+  await search(reader, '"quartz escrow"')
+  await noMatches(reader)
+  assert.equal(await results(reader, "Discussion replies").count(), 0)
+  assert.equal((await reader.request.get(project + `/contracts/${contractId}/notes#${replyAnchor}`)).status(), 404)
   await search(reader, '"aperture protocol"')
   await noMatches(reader)
   assert.equal(await results(reader, "Project templates").count(), 0)
@@ -246,6 +268,10 @@ try {
   await search(owner, '"staged delivery"')
   await archivedClause(owner).getByText(/Archived project/).waitFor()
   await noteHit.waitFor()
+  await search(owner, '"quartz escrow"')
+  await replyResult(owner).getByText(/Archived project/).waitFor()
+  await search(owner, '"staged delivery"')
+  await archivedClause(owner).waitFor()
   assert.equal(await results(owner, "Clauses").getByRole("checkbox").count(), 0)
   assert.equal(await archivedClause(owner).getAttribute("href"), new URL(project).pathname + `/contracts/${contractId}?revision=3&clause=${clause}`)
   await search(owner, "lantern")
@@ -283,6 +309,8 @@ try {
   assert.equal(await russianClause.getAttribute("href"), new URL(project).pathname + `/contracts/${contractId}?revision=3&clause=${clause}`)
   await results(owner, "Внутренние заметки").getByText("Внутренняя заметка", { exact: true }).waitFor()
   assert.equal(await owner.getByLabel(russianLabels.query, { exact: true }).inputValue(), '"staged delivery"')
+  await search(owner, '"quartz escrow"', russianLabels)
+  await results(owner, "Ответы в обсуждениях").getByText("Ответ в обсуждении", { exact: true }).waitFor()
   await search(owner, "--", russianLabels)
   await owner.getByRole("alert").filter({ hasText: "Введите слово или фразу в кавычках." }).waitFor()
 } finally {

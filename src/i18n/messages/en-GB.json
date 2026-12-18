@@ -486,13 +486,15 @@
       "template": "Project templates",
       "contract": "Contracts",
       "clause": "Clauses",
-      "note": "Internal notes"
+      "note": "Internal notes",
+      "reply": "Discussion replies"
     },
     "limited": "Showing the first {count} matches.",
     "archived": "Archived project",
     "directory": "Client directory",
     "note": "Internal note",
     "revision": "Revision {number}",
+    "reply": "Discussion reply",
     "templateVersion": "Version {number}",
     "displayRole": "Our role · {role}",
     "compare": "Compare",
