@@ -4,7 +4,7 @@
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { pageIdentity } from "@/app/_identity"
-import { hasConfirmedFactor } from "@/server/auth"
+import { permitsAccountSession } from "@/server/organisation-two-factor"
 import { accountEmail, accountName, accountPassword } from "@/server/credentials"
 import { acceptProjectInvitation, registerProjectInvitee } from "@/server/project-invitations"
 
@@ -17,7 +17,7 @@ export async function redeemInvitation(_previous: string | null, form: FormData)
   const { applicationPool } = identity.runtime
   const token = form.get("token")
   if (identity.session) {
-    if (!hasConfirmedFactor(identity.session)) return "Finish signing in before accepting the invitation."
+    if (!permitsAccountSession(identity.session)) return "Finish signing in before accepting the invitation."
     const project = await acceptProjectInvitation(applicationPool, token, identity.session.user.id).catch(() => null)
     if (!project) return unavailable
     redirect(`/workspace/${project.organisationId}/projects/${project.projectId}`)
@@ -26,7 +26,8 @@ export async function redeemInvitation(_previous: string | null, form: FormData)
   const email = accountEmail(form.get("email"))
   const name = accountName(form.get("name"))
   const password = form.get("password")
-  if (!email || !name || !accountPassword(password)) return "Enter your invited email, name and a 12–128 character password."
+  if (!email || !name) return "Enter your invited email and name."
+  if (!accountPassword(password)) return "Use 10–128 characters with an uppercase letter, a lowercase letter, a digit and a symbol."
   const project = await registerProjectInvitee(applicationPool, token, { email, name, password }).catch(() => null)
   if (!project) return unavailable
   redirect("/sign-in")

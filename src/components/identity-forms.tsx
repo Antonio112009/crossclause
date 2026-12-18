@@ -2,6 +2,8 @@
 "use client"
 
 import { useEffect, useState, type FormEvent } from "react"
+import { signInLocation } from "@/lib/contract-links"
+import { PasswordInput } from "@/components/password-input"
 import { Button } from "@/components/ui/button"
 
 async function postAuth(path: string, values: Record<string, string>) {
@@ -59,7 +61,7 @@ export function SignInForm({ destination = "/workspace" }: { destination?: strin
         })
         if (!result) setError("Sign-in failed. Check your email and password.")
         else if (result.twoFactorRedirect === true) setStep("totp")
-        else window.location.replace(destination)
+        else window.location.replace(signInLocation("sign-in/second-factor", destination === "/workspace" ? undefined : destination))
       } else {
         const path = step === "totp" ? "verify-totp" : "verify-backup-code"
         const result = await postAuth("two-factor/" + path, { code: String(fields.get("code") ?? "").trim() })
@@ -80,21 +82,25 @@ export function SignInForm({ destination = "/workspace" }: { destination?: strin
       <fieldset disabled={busy || !ready}>
         {step === "password" ? <>
           <AuthInput name="email" label="Email" type="email" autoComplete="username" maxLength={254} />
-          <AuthInput name="password" label="Password" type="password" autoComplete="current-password" maxLength={128} />
+          <PasswordInput label="Password" />
         </> : <AuthInput name="code" label={step === "totp" ? "Authenticator code" : "Recovery code"}
           autoComplete="one-time-code" code={step === "totp"} maxLength={64} />}
         {error && <p className="identity-error" role="alert">{error}</p>}
         <Button type="submit">{busy ? "Verifying…" : step === "password" ? "Sign in" : "Verify"}</Button>
       </fieldset>
     </form>
-    {step !== "password" && <button className="identity-text-button" type="button" disabled={busy}
-      onClick={() => { setError(""); setStep(step === "totp" ? "recovery" : "totp") }}>
-      {step === "totp" ? "Use a recovery code" : "Use an authenticator code"}
-    </button>}
+    {step !== "password" && <div className="flex flex-wrap gap-x-4">
+      <button className="identity-text-button" type="button" disabled={busy}
+        onClick={() => { setError(""); setStep(step === "totp" ? "recovery" : "totp") }}>
+        {step === "totp" ? "Use a recovery code" : "Use an authenticator code"}
+      </button>
+      <button className="identity-text-button" type="button" disabled={busy}
+        onClick={() => { setError(""); setStep("password") }}>Back to sign in</button>
+    </div>}
   </section>
 }
 
-export function SetupSecondFactor({ destination = "/workspace" }: { destination?: string }) {
+export function SetupSecondFactor({ destination }: { destination?: string }) {
   const [ready, setReady] = useState(false)
   useEffect(() => setReady(true), [])
   const [setup, setSetup] = useState<{ key: string; recovery: string[] }>()
@@ -122,7 +128,7 @@ export function SetupSecondFactor({ destination = "/workspace" }: { destination?
         setSetup({ key, recovery: result.backupCodes })
       } else {
         const result = await postAuth("two-factor/verify-totp", { code: String(fields.get("code") ?? "").trim() })
-        if (result) window.location.replace(destination)
+        if (result) window.location.replace(destination ?? "/workspace")
         else setError("That code could not be verified. Check your authenticator and try again.")
       }
     } catch (failure) {
@@ -149,11 +155,12 @@ export function SetupSecondFactor({ destination = "/workspace" }: { destination?
     <form className="identity-form" method="post" onSubmit={submit} key={setup ? "setup" : "password"}>
       <fieldset disabled={busy || !ready}>
         {setup ? <AuthInput name="code" label="Authenticator code" code autoComplete="one-time-code" /> :
-          <AuthInput name="password" label="Password" type="password" autoComplete="current-password" maxLength={128} />}
+          <PasswordInput label="Password" />}
         {error && <p className="identity-error" role="alert">{error}</p>}
         <Button type="submit">{busy ? "Verifying…" : setup ? "Confirm and continue" : "Continue"}</Button>
       </fieldset>
     </form>
+    <div className="mt-4"><SignOutButton destination={signInLocation("sign-in", destination)} label="Cancel setup" /></div>
   </section>
 }
 

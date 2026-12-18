@@ -2,10 +2,9 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
-import { workspaceIdentity } from "@/app/_identity"
+import { writableOrganisationIdentity } from "@/app/_identity"
 import { readCompanyProfileForm } from "@/lib/company-profile"
 import { saveCompanyProfile } from "@/server/company-profile"
 import { changeOrganisationIsolation } from "@/server/organisation-isolation"
@@ -15,14 +14,11 @@ import { createProject, projectName, projectNameLimit } from "@/server/projects"
 import { markWorkspaceNotificationsRead, setWorkspaceNotificationRead, validWorkspaceNotificationType,
   type WorkspaceNotificationKey, type WorkspaceNotificationType } from "@/server/workspace-notifications"
 
-async function writeIdentity() {
-  const identity = await workspaceIdentity()
-  return identity && (await headers()).get("origin") === identity.runtime.origin ? identity : null
-}
+
 
 export async function saveNotification(organisationId: string, key: WorkspaceNotificationKey, read: boolean, _previous: string | null) {
   if (!validUuid(organisationId)) return "This organisation is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const saved = await setWorkspaceNotificationRead(identity.runtime.applicationPool, {
     organisationId, actorId: identity.actor.id,
@@ -37,7 +33,7 @@ export async function markAllNotificationsRead(organisationId: string, projectId
   type: WorkspaceNotificationType | undefined, _previous: string | null) {
   if (!validUuid(organisationId) || (projectId !== undefined && !validUuid(projectId)) ||
     (type !== undefined && !validWorkspaceNotificationType(type))) return "This notification scope is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const changed = await markWorkspaceNotificationsRead(identity.runtime.applicationPool, {
     organisationId, actorId: identity.actor.id,
@@ -50,7 +46,7 @@ export async function markAllNotificationsRead(organisationId: string, projectId
 export async function saveOrganisationProfile(organisationId: string, base: number, requestId: string,
   _previous: string | null, form: FormData) {
   if (![organisationId, requestId].every(validUuid)) return "This organisation is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const details = readCompanyProfileForm(form)
   if (!details) return "Enter at least one detail and check the field lengths."
@@ -67,7 +63,7 @@ export async function saveOrganisationProfile(organisationId: string, base: numb
 export async function saveOrganisationIsolation(organisationId: string, version: number, _previous: string | null, form: FormData) {
   const [t, language] = await Promise.all([getTranslations("organisation"), getTranslations("language")])
   if (!validUuid(organisationId)) return t("unavailable")
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return language("unverified")
   const setting = form.get("isolated")
   if (setting !== null && setting !== "on") return t("invalidIsolation")
@@ -85,7 +81,7 @@ export async function saveOrganisationIsolation(organisationId: string, version:
 export async function addProject(organisationId: string, requestId: string, _previous: string | null, form: FormData) {
   const [t, language] = await Promise.all([getTranslations("organisation"), getTranslations("language")])
   if (!validUuid(organisationId) || !validUuid(requestId)) return t("unavailable")
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return language("unverified")
   const title = projectName(form.get("name"))
   if (!title) return t("invalidProjectName", { count: projectNameLimit })
@@ -100,7 +96,7 @@ export async function addProject(organisationId: string, requestId: string, _pre
 
 export async function addOrganisationClient(organisationId: string, requestId: string, _previous: string | null, form: FormData) {
   if (![organisationId, requestId].every(validUuid)) return "This organisation is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const name = organisationName(form.get("name"))
   if (!name) return "Enter a client name of up to " + organisationNameLimit + " characters."
@@ -118,7 +114,7 @@ export async function addOrganisationClient(organisationId: string, requestId: s
 export async function addClientLink(organisationId: string, projectId: string, _previous: string | null, form: FormData) {
   const clientId = form.get("client")
   if (typeof clientId !== "string" || ![organisationId, projectId, clientId].every(validUuid)) return "Choose a client."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const saved = await linkProjectClient(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,

@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use server"
 
-import { headers } from "next/headers"
 import { revalidatePath } from "next/cache"
 import { getTranslations } from "next-intl/server"
 import { redirect } from "next/navigation"
-import { pageIdentity } from "@/app/_identity"
-import { hasConfirmedFactor } from "@/server/auth"
+import { writableOrganisationIdentity } from "@/app/_identity"
 import { setContractPin } from "@/server/contract-pins"
 import { setContractFavourite } from "@/server/contract-favourites"
 import { setContractTag } from "@/server/contract-tags"
@@ -32,16 +30,12 @@ import { parseGoverningLaw } from "@/lib/governing-law"
 import { projectFoldersHref } from "@/lib/project-folders"
 import { createProjectFolder, moveContractToFolder, renameProjectFolder } from "@/server/project-folders"
 
-async function writeIdentity() {
-  const identity = await pageIdentity()
-  if (!identity?.session || !hasConfirmedFactor(identity.session) || (await headers()).get("origin") !== identity.runtime.origin) return null
-  return { runtime: identity.runtime, actor: identity.session.user }
-}
+
 
 export async function saveProjectName(organisationId: string, projectId: string, version: number,
   _previous: string | null, form: FormData) {
   if (![organisationId, projectId].every(validUuid)) return "This project is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const name = projectName(form.get("name"))
   if (!name) return `Enter a project name of up to ${projectNameLimit} characters.`
@@ -58,7 +52,7 @@ export async function saveProjectName(organisationId: string, projectId: string,
 export async function saveProjectArchive(organisationId: string, projectId: string, version: number,
   archived: boolean, _previous: string | null) {
   if (![organisationId, projectId].every(validUuid)) return "This project is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const result = await setProjectArchived(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,
@@ -77,7 +71,7 @@ export async function saveProjectArchive(organisationId: string, projectId: stri
 export async function savePreservationHold(organisationId: string, projectId: string, base: number,
   requestId: string, active: boolean, _previous: string | null, form: FormData) {
   if (![organisationId, projectId].every(validUuid)) return "This project is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const result = await saveProjectHold(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,
@@ -95,7 +89,7 @@ async function createProjectDraft(organisationId: string, projectId: string, req
   template?: { kind: "starter" | "project"; id: string; version: number }) {
   const [t, preference] = await Promise.all([getTranslations("project"), getTranslations("language")])
   if (![organisationId, projectId, requestId].every(validUuid)) return t("unavailable")
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return preference("unverified")
   const title = contractTitle(form.get("name"))
   if (!title) return t("invalidTitle", { count: contractTitleLimit })
@@ -119,7 +113,7 @@ export async function updateContractFavourite(organisationId: string, projectId:
   favourite: boolean, _previous: string | null) {
   const [t, preference] = await Promise.all([getTranslations("project"), getTranslations("language")])
   if (![organisationId, projectId, contractId].every(validUuid) || typeof favourite !== "boolean") return t("draftUnavailable")
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return preference("unverified")
   const result = await setContractFavourite(identity.runtime.applicationPool, {
     organisationId, projectId, contractId, actorId: identity.actor.id,
@@ -134,7 +128,7 @@ export async function updateContractPin(organisationId: string, projectId: strin
   pinned: boolean, _previous: string | null) {
   const [t, preference] = await Promise.all([getTranslations("project"), getTranslations("language")])
   if (![organisationId, projectId, contractId].every(validUuid) || typeof pinned !== "boolean") return t("draftUnavailable")
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return preference("unverified")
   const result = await setContractPin(identity.runtime.applicationPool, {
     organisationId, projectId, contractId, actorId: identity.actor.id,
@@ -148,7 +142,7 @@ export async function updateContractPin(organisationId: string, projectId: strin
 export async function updateContractTag(organisationId: string, projectId: string, contractId: string,
   removeLabel: string | null, _previous: string | null, form: FormData) {
   if (![organisationId, projectId, contractId].every(validUuid)) return "This draft is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const label = contractTagLabel(removeLabel ?? form.get("name"))
   if (!label) return `Enter a tag of up to ${contractTagLimit} characters.`
@@ -181,7 +175,7 @@ export async function addProjectTemplateContract(organisationId: string, project
 export async function saveProjectTemplate(organisationId: string, projectId: string, templateId: string,
   _previous: string | null, form: FormData) {
   if (![organisationId, projectId, templateId].every(validUuid)) return "This project is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const template = parseProjectTemplateOutline(form.get("name"), form.get("purpose"), form.get("headings"))
   if (!template) return "Enter a template name and one to forty clause headings, one per line."
@@ -197,7 +191,7 @@ export async function saveProjectTemplate(organisationId: string, projectId: str
 export async function saveDraftingDecision(organisationId: string, projectId: string, contractId: string,
   question: string, id: string, _previous: string | null, form: FormData) {
   if (![organisationId, projectId, contractId, id].every(validUuid)) return "This draft is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const revision = contractRevisionNumber(form.get("revision"))
   const replaces = form.get("replaces") || null
@@ -222,7 +216,7 @@ export async function saveDraftingDecision(organisationId: string, projectId: st
 export async function saveContractGoverningLaw(organisationId: string, projectId: string, contractId: string,
   requestId: string, base: number, _previous: string | null, form: FormData) {
   if (![organisationId, projectId, contractId, requestId].every(validUuid)) return "This draft is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const law = parseGoverningLaw(form.get("governingLaw"), form.get("customLaw"))
   if (law === undefined) return "Choose a governing law, enter another legal system or leave it open."
@@ -240,7 +234,7 @@ export async function saveContractGoverningLaw(organisationId: string, projectId
 export async function saveContractReviewDates(organisationId: string, projectId: string, contractId: string,
   requestId: string, base: number, _previous: string | null, form: FormData) {
   if (![organisationId, projectId, contractId, requestId].every(validUuid)) return "This draft is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const dates = parseReviewDates(form.get("execution"), form.get("assessment"))
   if (!dates) return "Enter valid calendar dates or leave the fields open."
@@ -258,7 +252,7 @@ export async function saveContractReviewDates(organisationId: string, projectId:
 export async function saveContractDraftingBrief(organisationId: string, projectId: string, contractId: string,
   requestId: string, base: number, _previous: string | null, form: FormData) {
   if (![organisationId, projectId, contractId, requestId].every(validUuid)) return "This draft is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const brief = parseDraftingBrief(Object.fromEntries(draftingBriefFields.map(({ name }) => [name, form.get(name) ?? ""])))
   if (!brief) return "Shorten the drafting brief fields or leave them open."
@@ -276,7 +270,7 @@ export async function saveContractDraftingBrief(organisationId: string, projectI
 export async function saveContractPresentation(organisationId: string, projectId: string, contractId: string,
   requestId: string, base: number, _previous: string | null, form: FormData) {
   if (![organisationId, projectId, contractId, requestId].every(validUuid)) return "This draft is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const value = form.get("letterhead")
   const [id, version, ...extra] = typeof value === "string" ? value.split(":") : []
@@ -296,7 +290,7 @@ export async function saveContractPresentation(organisationId: string, projectId
 
 export async function writeContract(organisationId: string, projectId: string, contractId: string, input: DraftSave) {
   if (![organisationId, projectId, contractId].every(validUuid)) return { status: "unavailable" } as const
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return { status: "unavailable" } as const
   try {
     const result = await saveContract(identity.runtime.applicationPool, {
@@ -316,7 +310,7 @@ export async function writeContract(organisationId: string, projectId: string, c
 export async function addClauseNote(organisationId: string, projectId: string, contractId: string, id: string, revision: number,
   anchor: { clause: ClauseId; range: ClauseNoteRange } | null, _previous: string | null, form: FormData) {
   if (![organisationId, projectId, contractId, id].every(validUuid)) return "This draft is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const clause = form.get("clause")
   const reason = form.get("reason")
@@ -337,7 +331,7 @@ export async function addClauseNote(organisationId: string, projectId: string, c
 export async function writeClauseDiscussion(organisationId: string, projectId: string, contractId: string,
   noteId: string, id: string, kind: ClauseActivityInput["kind"], _previous: string | null, form: FormData) {
   if (![organisationId, projectId, contractId, noteId, id].every(validUuid)) return "This discussion is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   let input: ClauseActivityInput
   if (kind === "reply") {
@@ -369,7 +363,7 @@ export async function addProjectFolder(organisationId: string, projectId: string
   if (![organisationId, projectId, requestId].every(validUuid) || (parentId !== null && !validUuid(parentId))) {
     return "This project or parent folder is unavailable."
   }
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const title = projectName(form.get("name"))
   if (!title) return "Enter a folder name of up to " + projectNameLimit + " characters."
@@ -387,7 +381,7 @@ export async function addProjectFolder(organisationId: string, projectId: string
 export async function updateProjectFolderName(organisationId: string, projectId: string, folderId: string, version: number,
   _previous: string | null, form: FormData) {
   if (![organisationId, projectId, folderId].every(validUuid)) return "This folder is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const name = projectName(form.get("name"))
   if (!name) return "Enter a folder name of up to " + projectNameLimit + " characters."
@@ -411,7 +405,7 @@ export async function moveProjectContract(organisationId: string, projectId: str
     (folderId !== null && (typeof folderId !== "string" || !validUuid(folderId))) || selected === null) {
     return "Choose a destination folder."
   }
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const moved = await moveContractToFolder(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,
@@ -427,7 +421,7 @@ export async function moveProjectContract(organisationId: string, projectId: str
 export async function writeNoteReaction(organisationId: string, projectId: string, contractId: string,
   noteId: string, _previous: string | null, form: FormData) {
   if (![organisationId, projectId, contractId, noteId].every(validUuid)) return "This discussion is unavailable."
-  const identity = await writeIdentity()
+  const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const value = form.get("reaction")
   const [kind, state, ...extra] = typeof value === "string" ? value.split(":") : []

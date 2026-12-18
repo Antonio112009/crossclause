@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { passwordMinLength, passwordMaxLength } from "../lib/account-password.ts"
 import { betterAuth } from "better-auth"
 import { twoFactor } from "better-auth/plugins"
 import { Pool } from "pg"
@@ -18,7 +19,7 @@ export function createAuthRuntime(settings: ReturnType<typeof authSettings>) {
     secret: settings.secret,
     database: authPool,
     logger: { disabled: true },
-    emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 12, maxPasswordLength: 128 },
+    emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: passwordMinLength, maxPasswordLength: passwordMaxLength },
     session: {
       expiresIn: 8 * 60 * 60,
       cookieCache: { enabled: false },

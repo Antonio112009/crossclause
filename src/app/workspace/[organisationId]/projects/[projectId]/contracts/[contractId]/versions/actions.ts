@@ -2,10 +2,8 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { headers } from "next/headers"
 import { redirect } from "next/navigation"
-import { pageIdentity } from "@/app/_identity"
-import { hasConfirmedFactor } from "@/server/auth"
+import { writableOrganisationIdentity } from "@/app/_identity"
 import { validUuid } from "@/server/organisations"
 import { applyHistoricalUndo } from "@/server/historical-undo"
 import { nameContractSnapshot, restoreContractSnapshot } from "@/server/contract-snapshots"
@@ -17,12 +15,12 @@ import { noteText } from "@/lib/clause-notes"
 import { validSnapshotName } from "@/lib/snapshots"
 
 async function writeScope(organisationId: string, projectId: string, contractId: string) {
-  const identity = await pageIdentity()
-  if (!identity?.session || !hasConfirmedFactor(identity.session) || (await headers()).get("origin") !== identity.runtime.origin ||
+  const identity = await writableOrganisationIdentity(organisationId)
+  if (!identity ||
     ![organisationId, projectId, contractId].every(validUuid)) return null
   return {
     pool: identity.runtime.applicationPool,
-    scope: { organisationId, projectId, contractId, actorId: identity.session.user.id },
+    scope: { organisationId, projectId, contractId, actorId: identity.actor.id },
     href: `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`,
   }
 }

@@ -30,7 +30,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
     (requested !== undefined && (typeof requested !== "string" || !validUuid(requested))) ||
     (fromSnapshot && (requested !== undefined || typeof sourceContract !== "string" || typeof sourceSnapshot !== "string" ||
       !validUuid(sourceContract) || !validUuid(sourceSnapshot)))) notFound()
-  const identity = await workspaceIdentity()
+  const identity = await workspaceIdentity(organisationId)
   if (!identity) return <IdentityUnavailable />
 
   const pool = identity.runtime.applicationPool

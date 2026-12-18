@@ -76,23 +76,23 @@ export function withOrganisationWrite<T>(
   return withContext(pool, scope.actorId, scope.organisationId, "write", write)
 }
 
-export function listOrganisations(pool: DatabasePool, actorId: string): Promise<Organisation[]> {
+export function listOrganisations(pool: DatabasePool, actorId: string, factorConfirmed = true): Promise<Organisation[]> {
   return withContext(pool, actorId, null, "read", async client => {
     const result = await client.query<Organisation>(`
-      SELECT id, name, isolated, role FROM crossclause.visible_organisations()
+      SELECT id, name, isolated, role FROM crossclause.visible_organisations($1)
       ORDER BY name, id
-    `)
+    `, [factorConfirmed])
     return result.rows
   })
 }
 
-export async function createOrganisation(pool: DatabasePool, scope: OrganisationScope, value: string): Promise<Organisation | null> {
+export async function createOrganisation(pool: DatabasePool, scope: OrganisationScope, value: string, factorRequired = true): Promise<Organisation | null> {
   const name = organisationName(value)
   if (!name) throw Error("Invalid organisation name")
   return withOrganisationWrite(pool, scope, async client => {
     const result = await client.query<Organisation>(`
-      SELECT id, name, isolated, role FROM crossclause.create_isolated_organisation($1, $2)
-    `, [scope.organisationId, name])
+      SELECT id, name, isolated, role FROM crossclause.create_isolated_organisation($1, $2, $3)
+    `, [scope.organisationId, name, factorRequired])
     return result.rows[0] ?? null
   })
 }

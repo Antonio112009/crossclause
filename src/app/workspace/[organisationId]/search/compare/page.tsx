@@ -19,7 +19,7 @@ export default async function ClauseComparisonPage({ params, searchParams }: {
   const left = parseClauseSource(query.left)
   const right = parseClauseSource(query.right)
   if (!validUuid(organisationId) || !left || !right) notFound()
-  const identity = await workspaceIdentity()
+  const identity = await workspaceIdentity(organisationId)
   if (!identity) return <IdentityUnavailable />
 
   const root = `/workspace/${organisationId}`

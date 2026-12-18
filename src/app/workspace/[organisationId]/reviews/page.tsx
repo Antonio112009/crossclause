@@ -12,7 +12,7 @@ export default async function OrganisationReviewsPage({ params }: { params: Prom
   const { organisationId } = await params
   if (!validUuid(organisationId)) notFound()
   const href = `/workspace/${organisationId}`
-  const identity = await workspaceIdentity(href + "/reviews")
+  const identity = await workspaceIdentity(organisationId, href + "/reviews")
   if (!identity) return <IdentityUnavailable />
 
   const pool = identity.runtime.applicationPool

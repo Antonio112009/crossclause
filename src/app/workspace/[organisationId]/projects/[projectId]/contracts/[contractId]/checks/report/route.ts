@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { identityUnavailable } from "@/server/access-http"
-import { getAuthRuntime, hasConfirmedFactor, readSession } from "@/server/auth"
+import { organisationSessionAccess } from "@/server/organisation-two-factor"
+import { getAuthRuntime, readSession } from "@/server/auth"
 import { validUuid } from "@/server/organisations"
 import { integrityMarkdown, readSnapshotIntegrity } from "@/server/snapshot-integrity"
 
@@ -20,7 +21,9 @@ export async function GET(request: Request, { params }: {
     const auth = getAuthRuntime()
     const session = await readSession(auth, request.headers)
     if (!session) return Response.json({ error: "sign_in_required" }, { status: 401, headers: noStore })
-    if (!hasConfirmedFactor(session)) {
+    const access = await organisationSessionAccess(auth, session, organisationId)
+    if (access === "unavailable") return Response.json({ error: "not_found" }, { status: 404, headers: noStore })
+    if (access === "second-factor") {
       return Response.json({ error: "second_factor_required" }, { status: 403, headers: noStore })
     }
     const report = await readSnapshotIntegrity(auth.applicationPool, {

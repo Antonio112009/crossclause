@@ -9,7 +9,8 @@ export async function GET() {
     const { authPool, applicationPool } = getAuthRuntime()
     await Promise.all([
       authPool.query('SELECT "factorVerified" FROM crossclause_auth.session LIMIT 0'),
-      applicationPool.query("SELECT FROM crossclause.visible_organisations() LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.visible_organisations(false) LIMIT 0"),
+      applicationPool.query("SELECT two_factor_required, two_factor_version FROM crossclause.organisation LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.list_organisation_members(NULL) LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.project LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.project_preservation_hold_event LIMIT 0"),

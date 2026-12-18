@@ -43,9 +43,9 @@ export default async function NewContractPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
   searchParams: Promise<{ method?: string | string[] }>
 }) {
-  const identity = await workspaceIdentity()
-  if (!identity) return <IdentityUnavailable />
   const { organisationId, projectId } = await params
+  const identity = await workspaceIdentity(organisationId)
+  if (!identity) return <IdentityUnavailable />
   const { method } = await searchParams
   if (![organisationId, projectId].every(validUuid) ||
     (method !== undefined && method !== "blank" && method !== "copy")) notFound()

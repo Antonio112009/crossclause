@@ -27,7 +27,7 @@ export default async function ContractPage({ params, searchParams }: {
   if (!target) notFound()
   const projectHref = `/workspace/${organisationId}/projects/${projectId}`
   const contractHref = `${projectHref}/contracts/${contractId}`
-  const identity = await workspaceIdentity(contractLink(contractHref, target))
+  const identity = await workspaceIdentity(organisationId, contractLink(contractHref, target))
   if (!identity) return <IdentityUnavailable />
 
   const pool = identity.runtime.applicationPool

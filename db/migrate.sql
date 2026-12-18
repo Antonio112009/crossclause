@@ -524,4 +524,14 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (56);
 \endif
 
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 57
+) AS apply_organisation_two_factor_policy \gset
+
+\if :apply_organisation_two_factor_policy
+  \ir migrations/0057_organisation_two_factor_policy.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (57);
+\endif
+
 COMMIT;

@@ -174,6 +174,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const inspector = useRef<HTMLElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const inspectorScroll = useRef<number[]>([])
+  const toolsScroll = useRef<number | null>(null)
   const pendingScroll = useRef(0)
   const viewed = trail.at(-1)
   const editor = useEditor({
@@ -425,6 +426,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   }
 
   function openTarget(target: Target, origin?: HTMLElement, fromDocument = false) {
+    if (!trail.length && !footnote) toolsScroll.current = inspector.current?.scrollTop ?? 0
     setHint(null)
     setFootnote(null)
     setInspectorVisible(true)
@@ -460,13 +462,17 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     const desktop = !reading && window.matchMedia("(min-width: 1050px)").matches
     if (desktop && !trail.length && !footnote) setInspectorVisible(false)
     const origin = source.current
+    const priorScroll = trail.length || footnote ? toolsScroll.current : null
     source.current = null
-    if (!origin) return
-    delete origin.dataset.inspecting
+    toolsScroll.current = null
+    if (origin) delete origin.dataset.inspecting
+    if (!origin && priorScroll === null) return
 
-    const attribute = origin.dataset.impactTarget ? "data-impact-target" : "data-target"
-    const card = origin.dataset.impactTarget ?? origin.dataset.target
     requestAnimationFrame(() => {
+      if (desktop && priorScroll !== null && inspector.current) inspector.current.scrollTop = priorScroll
+      if (!origin) return
+      const attribute = origin.dataset.impactTarget ? "data-impact-target" : "data-target"
+      const card = origin.dataset.impactTarget ?? origin.dataset.target
       if (origin.isConnected && origin.getClientRects().length) {
         origin.focus({ preventScroll: true })
       } else if (desktop && isTarget(card)) {
@@ -483,6 +489,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     const number = Number(marker?.dataset.footnote)
     const text = marker?.dataset.footnoteText
     if (!Number.isInteger(number) || number < 1 || !text) return
+    if (!trail.length && !footnote) toolsScroll.current = inspector.current?.scrollTop ?? 0
     if (source.current) delete source.current.dataset.inspecting
     source.current = origin
     origin.dataset.inspecting = "true"

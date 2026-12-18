@@ -79,13 +79,15 @@ Tab enters the outline at the active clause. Arrow keys move keyboard focus betw
 **Acceptance.** Select a page, switch to the outline, move a heading and return to thumbnails. Both views follow the same clause even after repagination. Collapsing the panel preserves selection and reading position. Activate the final outline row by keyboard and type in the selected clause immediately.
 
 <a id="ux-007"></a>
-### UX-007 · M0 · draft · Inspect references alongside work in progress
+### UX-007 · M0 · verified · Inspect references alongside work in progress
 
 The right panel hosts contextual tools such as findings, [linked clauses](connections.md#lnk-007), preview, chat and legal source search as they become available. Proposed layout: keep a pinned tool visible beside a second inspector only where the document remains comfortably readable. Otherwise temporarily replace the active tool. Back restores its draft message, scroll, selection and context. Use an overlay on narrow screens. Keep the inspector and its controls inside the viewport when organisation or project names are long.
 
+When a reference temporarily replaces the drafting tools, remember the tools’ scroll position until the inspection closes. Following another reference within the inspection keeps the original position. Restore the tools at that position on a wide screen and retain their unfinished field values through a resize.
+
 **Acceptance.** With an unsent message, inspect two nested references and return to the same draft. Resize from a wide display to tablet without losing work. Switching organisations never carries over private panel content.
 
-**Evidence.** [Nested reference inspection across desktop and tablet with an unsaved drafting answer](../../tests/requirements/UX-007/inspector-continuity.test.mjs).
+**Evidence.** [Nested reference inspection, restored tool position and workspace switch in Chromium](../../tests/requirements/UX-007/inspector-continuity.test.mjs) and [linked-passage position and focus](../../tests/requirements/LNK-007/inspector.test.mjs).
 
 <a id="ux-008"></a>
 ### UX-008 · M0 · draft · Choose how to start a contract

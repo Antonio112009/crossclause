@@ -40,7 +40,7 @@ export default async function IntegrityPage({ params, searchParams }: {
 
   if ((type !== undefined && (typeof type !== "string" || (type && !Object.hasOwn(findingCategories, type)))) ||
     (severity !== undefined && (typeof severity !== "string" || (severity && !Object.hasOwn(findingSeverities, severity))))) notFound()
-  const identity = await workspaceIdentity()
+  const identity = await workspaceIdentity(organisationId)
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool

@@ -30,12 +30,12 @@ function ProjectLinks({ organisationId, projects }: { organisationId: string; pr
 }
 
 export default async function OrganisationPage({ params }: { params: Promise<{ organisationId: string }> }) {
-  const identity = await workspaceIdentity()
-  if (!identity) return <IdentityUnavailable />
   const { organisationId } = await params
+  const identity = await workspaceIdentity(organisationId)
+  if (!identity) return <IdentityUnavailable />
   if (!validUuid(organisationId)) notFound()
 
-  const [locale, t, home] = await Promise.all([getLocale(), getTranslations("organisation"), getTranslations("home")])
+  const [locale, t, home, security] = await Promise.all([getLocale(), getTranslations("organisation"), getTranslations("home"), getTranslations("organisationSecurity")])
   const pool = identity.runtime.applicationPool
   const scope = { actorId: identity.actor.id, organisationId }
   const organisation = await readOrganisation(pool, scope).catch(() => undefined)
@@ -65,6 +65,8 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
           href={`/workspace/${organisationId}/profile`}>{t("profile")}</Link>}
         {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
           href={`/workspace/${organisationId}/members`}>{t("members")}</Link>}
+        {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
+          href={`/workspace/${organisationId}/security`}>{security("title")}</Link>}
         {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
           href={"/workspace/" + organisationId + "/clients"}>{t("clients")}</Link>}
         {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}

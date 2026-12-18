@@ -17,9 +17,9 @@ export default async function ProjectTemplatesPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
   searchParams: Promise<{ template?: string | string[] }>
 }) {
-  const identity = await workspaceIdentity()
-  if (!identity) return <IdentityUnavailable />
   const { organisationId, projectId } = await params
+  const identity = await workspaceIdentity(organisationId)
+  if (!identity) return <IdentityUnavailable />
   if (!validUuid(organisationId) || !validUuid(projectId)) notFound()
   const pool = identity.runtime.applicationPool
   const scope = { organisationId, actorId: identity.actor.id }

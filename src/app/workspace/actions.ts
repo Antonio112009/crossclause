@@ -4,15 +4,16 @@
 import { cookies, headers } from "next/headers"
 import { getTranslations } from "next-intl/server"
 import { redirect } from "next/navigation"
-import { pageIdentity, workspaceIdentity } from "@/app/_identity"
+import { pageIdentity, accountIdentity } from "@/app/_identity"
 import { interfaceLanguageCookie, isInterfaceLocale } from "@/i18n/locales"
 import { hasConfirmedFactor } from "@/server/auth"
+import { permitsAccountSession } from "@/server/organisation-two-factor"
 import { createOrganisation, listOrganisations, organisationName, organisationNameLimit, validUuid } from "@/server/organisations"
 
 export async function addOrganisation(requestId: string, _previous: string | null, form: FormData) {
   const [t, preference] = await Promise.all([getTranslations("home"), getTranslations("language")])
   if (!validUuid(requestId)) return preference("unverified")
-  const identity = await workspaceIdentity()
+  const identity = await accountIdentity()
   if (!identity || (await headers()).get("origin") !== identity.runtime.origin) {
     return preference("unverified")
   }
@@ -21,13 +22,13 @@ export async function addOrganisation(requestId: string, _previous: string | nul
 
   const organisation = await createOrganisation(identity.runtime.applicationPool, {
     organisationId: requestId, actorId: identity.actor.id,
-  }, name).catch(() => null)
+  }, name, identity.factorConfirmed).catch(() => null)
   if (!organisation) return t("createFailed")
   redirect(`/workspace/${organisation.id}`)
 }
 
 export async function saveInterfaceLanguage(_previous: string | null, form: FormData) {
-  const identity = await workspaceIdentity()
+  const identity = await accountIdentity()
   if (!identity || (await headers()).get("origin") !== identity.runtime.origin) {
     return (await getTranslations("language"))("unverified")
   }
@@ -44,7 +45,7 @@ export async function saveInterfaceLanguage(_previous: string | null, form: Form
 export async function listSwitchableOrganisations() {
   const identity = await pageIdentity()
   const session = identity?.session
-  if (!identity || !session || !hasConfirmedFactor(session) || (await headers()).get("origin") !== identity.runtime.origin) return null
-  return listOrganisations(identity.runtime.applicationPool, session.user.id)
+  if (!identity || !session || !permitsAccountSession(session) || (await headers()).get("origin") !== identity.runtime.origin) return null
+  return listOrganisations(identity.runtime.applicationPool, session.user.id, hasConfirmedFactor(session))
     .then(items => items.map(({ id, name }) => ({ id, name }))).catch(() => null)
 }

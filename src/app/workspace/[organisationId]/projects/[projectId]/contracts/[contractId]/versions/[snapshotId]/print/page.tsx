@@ -15,7 +15,7 @@ export default async function SnapshotPrintPage({ params }: {
 }) {
   const { organisationId, projectId, contractId, snapshotId } = await params
   if (![organisationId, projectId, contractId, snapshotId].every(validUuid)) notFound()
-  const identity = await workspaceIdentity()
+  const identity = await workspaceIdentity(organisationId)
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
   const source = await readClientSnapshot(identity.runtime.applicationPool, scope, snapshotId).catch(() => undefined)
