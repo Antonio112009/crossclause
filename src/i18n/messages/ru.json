@@ -368,6 +368,17 @@
     "labelOption": "Редакция {revision} · {label}",
     "labelHelp": "Текстовое значение появится в экземпляре для клиента."
   },
+  "clientDirectory": {
+    "title": "Справочник клиентов",
+    "organisationClients": "Клиенты организации «{organisation}»",
+    "name": "Название клиента",
+    "create": "Создать клиента",
+    "reference": "Код {reference}",
+    "linkedProjects": "Связанные проекты",
+    "archived": "В архиве",
+    "emptyProjects": "Связанных проектов нет.",
+    "empty": "Клиентов пока нет."
+  },
   "notificationInbox": {
     "title": "Уведомления",
     "unreadCount": "Непрочитанные · {count}",
