@@ -5,7 +5,7 @@ import { useActionState, useState } from "react"
 import { Button } from "@/components/ui/button"
 import type { ClientDraft } from "@/lib/contract"
 import {
-  letterheadFooterLimit, letterheadHeadingLimit, letterheadNameLimit, letterheadPaper, letterheadTypefaces, parseLetterhead, type LetterheadDetails,
+  letterheadFooterLimit, letterheadHeadingLimit, letterheadNameLimit, letterheadPaper, letterheadTypefaces, parseLetterhead, type LetterheadDetails, type LetterheadWatermark,
 } from "@/lib/letterheads"
 import { renderPrintDocument } from "@/lib/print-document"
 
@@ -32,13 +32,17 @@ const sample: ClientDraft = {
 }
 
 type SaveLetterhead = (_previous: string | null, form: FormData) => Promise<string | null>
-type LetterheadForm = Omit<LetterheadDetails, "margin" | "cover" | "footer"> & { margin: string; cover: boolean; footer: string }
+type LetterheadForm = Omit<LetterheadDetails, "margin" | "cover" | "footer" | "watermark"> & {
+  margin: string; cover: boolean; footer: string; watermark: LetterheadWatermark
+}
 type LetterheadEdits = { values: LetterheadForm; previous: LetterheadForm[]; field?: keyof LetterheadForm }
 
-export function LetterheadDesigner({ initial, action, editing, undoLabel }: {
-  initial: LetterheadDetails; action?: SaveLetterhead; editing: boolean; undoLabel: string;
+export function LetterheadDesigner({ initial, action, editing, undoLabel, watermarkLabel, watermarks }: {
+  initial: LetterheadDetails; action?: SaveLetterhead; editing: boolean; undoLabel: string
+  watermarkLabel: string; watermarks: Record<LetterheadWatermark, string>
 }) {
-  const saved: LetterheadForm = { ...initial, margin: String(initial.margin), cover: Boolean(initial.cover), footer: initial.footer ?? "" }
+  const saved: LetterheadForm = { ...initial, margin: String(initial.margin), cover: Boolean(initial.cover),
+    footer: initial.footer ?? "", watermark: initial.watermark ?? "none" }
   const [edits, setEdits] = useState<LetterheadEdits>({ values: saved, previous: [] })
   const [message, submit, pending] = useActionState(action ?? (async () => null), null)
   const { values } = edits
@@ -110,6 +114,13 @@ export function LetterheadDesigner({ initial, action, editing, undoLabel }: {
           <label htmlFor="letterhead-footer">Footer line</label>
           <input id="letterhead-footer" name="footer" maxLength={letterheadFooterLimit}
             value={values.footer} onChange={event => field("footer", event.target.value)} />
+        </div>
+        <div className="identity-input">
+          <label htmlFor="letterhead-watermark">{watermarkLabel}</label>
+          <select id="letterhead-watermark" name="watermark" value={values.watermark}
+            onChange={event => field("watermark", event.target.value as LetterheadWatermark)}>
+            {Object.entries(watermarks).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
         </div>
         <label className="flex items-center gap-2">
           <input type="checkbox" name="cover" checked={values.cover} onChange={event => field("cover", event.target.checked)} />

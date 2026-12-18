@@ -382,6 +382,8 @@
     "labelHelp": "The text value appears in the client copy."
   },
   "letterheadDesigner": {
+    "watermark": "Watermark",
+    "watermarks": { "none": "None", "draft": "Draft", "confidential": "Confidential" },
     "undo": "Undo last change"
   },
   "clientDirectory": {

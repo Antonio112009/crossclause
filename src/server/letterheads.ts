@@ -5,7 +5,7 @@ import type { ProjectScope } from "./projects.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
 
 type Letterhead = RevisionLetterhead & { createdBy: string; createdAt: Date }
-const columns = 'letterhead_id AS id, version, created_by AS "createdBy", created_at AS "createdAt", name, paper, margin, typeface, colour, heading, cover_page AS cover, footer'
+const columns = 'letterhead_id AS id, version, created_by AS "createdBy", created_at AS "createdAt", name, paper, margin, typeface, colour, heading, cover_page AS cover, footer, watermark'
 
 export function listLetterheads(pool: Pool, scope: OrganisationScope) {
   return withOrganisationRead(pool, scope, async client => {
@@ -32,7 +32,7 @@ export function listProjectLetterheads(pool: Pool, scope: ProjectScope, selected
   return withOrganisationRead(pool, scope, async client => {
     await client.query("SELECT set_config('crossclause.presentation_project_id', $1, true)", [scope.projectId])
     const { rows } = await client.query<RevisionLetterhead>(`
-      SELECT letterhead_id AS id, version, name, paper, margin, typeface, colour, heading, cover_page AS cover, footer
+      SELECT letterhead_id AS id, version, name, paper, margin, typeface, colour, heading, cover_page AS cover, footer, watermark
       FROM crossclause.letterhead_version
       WHERE organisation_id = $1 AND crossclause.can_edit_project($1, $2)
         AND ($3::uuid IS NULL OR (letterhead_id = $3 AND version = $4))
@@ -51,6 +51,7 @@ export async function saveLetterhead(pool: Pool, scope: OrganisationScope, input
 
   const { organisationId, actorId } = scope
   const matches = (entry?: Letterhead) => entry && Boolean(entry.cover) === Boolean(details.cover) && (entry.footer ?? "") === (details.footer ?? "") &&
+    (entry.watermark ?? "none") === (details.watermark ?? "none") &&
     Object.entries(details).every(([key, value]) => entry[key as keyof LetterheadDetails] === value)
   return withOrganisationWrite(pool, scope, async client => {
     const owner = await client.query(`
@@ -77,11 +78,11 @@ export async function saveLetterhead(pool: Pool, scope: OrganisationScope, input
 
     const result = await client.query(`
       INSERT INTO crossclause.letterhead_version
-        (organisation_id, letterhead_id, version, request_id, created_by, name, paper, margin, typeface, colour, heading, cover_page, footer)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+        (organisation_id, letterhead_id, version, request_id, created_by, name, paper, margin, typeface, colour, heading, cover_page, footer, watermark)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
       ON CONFLICT DO NOTHING
     `, [organisationId, id, base + 1, requestId, actorId, details.name, details.paper,
-      details.margin, details.typeface, details.colour, details.heading, Boolean(details.cover), details.footer ?? ""])
+      details.margin, details.typeface, details.colour, details.heading, Boolean(details.cover), details.footer ?? "", details.watermark ?? "none"])
     if (result.rowCount) return "saved"
 
     const retry = await client.query<Letterhead>(`

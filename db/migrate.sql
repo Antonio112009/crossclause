@@ -543,4 +543,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (58);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 59
+) AS apply_letterhead_watermark \gset
+
+\if :apply_letterhead_watermark
+  \ir migrations/0059_letterhead_watermark.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (59);
+\endif
+
 COMMIT;

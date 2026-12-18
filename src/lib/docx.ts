@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
-  AlignmentType, Bookmark, Document, Footer, FootnoteReferenceRun, HeadingLevel, InternalHyperlink, LevelFormat, LevelSuffix, PageBreak, PageNumber, Packer, Paragraph, Tab, Table, TableCell, TableRow, TabStopType, TextRun, WidthType,
+  AlignmentType, Bookmark, Document, Footer, FootnoteReferenceRun, Header, HeadingLevel, InternalHyperlink, LevelFormat, LevelSuffix, PageBreak, PageNumber, Packer, Paragraph, Tab, Table, TableCell, TableRow, TabStopType, Textbox, TextRun, WidthType,
   type NumberingDefinition, type ParagraphChild,
 } from "docx"
 import type { ClauseId, ClientBlock, ClientDraft, ClientInline } from "./contract"
 
-import { letterheadPaper, letterheadTypefaces, plainLetterhead, type LetterheadStyle } from "./letterheads.ts"
+import { letterheadPaper, letterheadTypefaces, letterheadWatermarkColour, letterheadWatermarks, plainLetterhead, type LetterheadStyle } from "./letterheads.ts"
 
 function bookmarkName(id: ClauseId) {
   // Word bookmark names have a 40-character limit. Added clause IDs carry a UUID.
@@ -54,6 +54,7 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
   const size = letterheadPaper[style.paper]
   const margin = twips(style.margin)
   const colour = style.colour.slice(1).toUpperCase()
+  const watermark = style.watermark ? letterheadWatermarks[style.watermark] : ""
   const bodyFont = { font: letterheadTypefaces[style.typeface].word, size: 23, color: "141414", language: { value: "en-GB" } }
   const coverAlignment = style.cover ? AlignmentType.CENTER : undefined
   const coverSpacing = style.cover ? twips(40) : undefined
@@ -131,6 +132,19 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
     sections: [{
       properties: { page: { size: { width: twips(size.width), height: twips(size.height) },
         margin: { top: margin, bottom: margin, left: margin, right: margin } } },
+      ...(watermark && { headers: { default: new Header({ children: [new Paragraph({
+        children: [new Textbox({
+          style: {
+            position: "absolute", positionHorizontal: "center", positionHorizontalRelative: "page",
+            positionVertical: "center", positionVerticalRelative: "page", width: "420pt", height: "65pt",
+            wrapStyle: "none", zIndex: -251658752,
+          },
+          children: [new Paragraph({ alignment: AlignmentType.CENTER,
+            children: [new TextRun({ text: watermark.toUpperCase(), bold: true, font: "Arial", size: 92,
+              color: letterheadWatermarkColour.slice(1).toUpperCase() })],
+          })],
+        })],
+      })] }) } }),
       footers: { default: new Footer({ children: [new Paragraph({
         alignment: style.footer ? AlignmentType.LEFT : AlignmentType.RIGHT,
         tabStops: style.footer ? [{ type: TabStopType.RIGHT, position: twips(size.width) - 2 * margin }] : undefined,

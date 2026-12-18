@@ -382,6 +382,8 @@
     "labelHelp": "Текстовое значение появится в экземпляре для клиента."
   },
   "letterheadDesigner": {
+    "watermark": "Водяной знак",
+    "watermarks": { "none": "Без знака", "draft": "Черновик", "confidential": "Конфиденциально" },
     "undo": "Отменить последнее изменение"
   },
   "clientDirectory": {

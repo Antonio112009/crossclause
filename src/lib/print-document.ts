@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ClauseId, ClientBlock, ClientDraft, ClientInline } from "./contract.ts"
 
-import { letterheadPaper, letterheadTypefaces, plainLetterhead, type LetterheadStyle } from "./letterheads.ts"
+import { letterheadPaper, letterheadTypefaces, letterheadWatermarkColour, letterheadWatermarks, plainLetterhead, type LetterheadStyle } from "./letterheads.ts"
 
 const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as const
 const marks = { bold: "strong", italic: "em", strike: "s", underline: "u", code: "code" } as const
@@ -69,6 +69,9 @@ function printStyle(style: LetterheadStyle) {
   html { background: #e9eef4; color: #141414; }
   body { margin: 0; font: 11.5pt/1.55 ${font}; overflow-wrap: anywhere; }
   main { inline-size: min(100%, ${width}mm); min-block-size: ${height - 7}mm; margin-inline: auto; padding: ${margin}; background: white; }
+  main:has(.client-watermark) { isolation: isolate; }
+  .client-watermark { position: fixed; inset: 0; z-index: -1; display: grid; place-items: center; margin: 0; pointer-events: none; }
+  .client-watermark span { color: ${letterheadWatermarkColour}; font: bold clamp(18pt, 7vw, 46pt)/1 system-ui; text-transform: uppercase; }
   header { border-block-end: 1px solid #aeb8c5; padding-block-end: 14pt; margin-block-end: 15pt; break-inside: avoid; }
   header p { margin: 0; }
   .client-cover { text-align: center; padding-block-start: 40mm; }
@@ -96,6 +99,7 @@ function printStyle(style: LetterheadStyle) {
   @media print {
     html { background: white; }
     main { inline-size: auto; min-block-size: auto; margin: 0; padding: 0; }
+    .client-watermark span { font-size: 46pt; }
     .client-cover { break-after: page; border: 0; margin: 0; padding-block-end: 0; }
     .client-page-break { border: 0; margin: 0; break-after: page; }
     .client-page-break span, .client-footer-line { display: none; }
@@ -112,11 +116,13 @@ export function renderPrintDocument(draft: ClientDraft, style: Readonly<Letterhe
   const notes = footnotes.map((text, index) => `<li id="footnote-${index + 1}">${escapeHtml(text)}</li>`).join("\n")
   const parties = [draft.supplier, draft.client].filter(Boolean).map(escapeHtml).join(" and ")
   const title = escapeHtml(draft.title)
+  const watermark = style.watermark ? letterheadWatermarks[style.watermark] : ""
   return `<!doctype html>
 <html lang="en-GB">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
 <style>${printStyle(style)}</style></head>
 <body><main data-print-document>
+${watermark ? `<p class="client-watermark"><span>${escapeHtml(watermark)}</span></p>` : ""}
 <header${style.cover ? ' class="client-cover"' : ""}>${style.heading ? `<p class="letterhead-line">${escapeHtml(style.heading)}</p>` : ""}<p>Draft</p><h1>${title}</h1>${parties ? `<p>${parties}</p>` : ""}</header>
 ${clauses}
 ${notes ? `<section class="footnotes" aria-labelledby="footnotes-title"><h2 id="footnotes-title">Footnotes</h2><ol>${notes}</ol></section>` : ""}
