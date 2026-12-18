@@ -105,4 +105,6 @@ The workspace search form can explicitly include archived projects. Direct proje
 
 Offer optional start and end dates in workspace search. Both dates are inclusive in UTC. Use the current revision’s save date for contracts and clauses, the original posting date for internal notes, and the creation date for projects, folders and clients. Show the matched date when a date filter is used. Reject an invalid or reversed range without running the search. Keep project scope, visibility, archive opt-in and exact result links.
 
+From version history, explicitly open a search scoped to one saved revision of one contract. Search that revision's clause headings and wording, including nested paragraphs, footnotes and resolved reference labels. Display its title and revision and link to each matched clause in that same revision. Keep search terms out of the address. Recheck the project and revision permissions for each search. The ordinary workspace search continues to use the current saved clause index.
+
 **Acceptance.** Editors find a term in a clause and note. Readers see no trace of restricted notes in suggestions or counts. Include archives and past revisions only on request. On a given day, find matching visible records created or saved that day and exclude them when the date range falls entirely before or after it.

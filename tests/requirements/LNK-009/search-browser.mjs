@@ -173,6 +173,32 @@ try {
   await reader.getByLabel("To date (UTC)", { exact: true }).fill("")
   await search(reader, "lantern")
   await noMatches(reader)
+
+  const historicalContract = project + "/contracts/" + contractId
+  const historicalSearch = historicalContract + "/versions/search?revision=2"
+  await owner.goto(historicalContract + "/versions")
+  await owner.getByRole("link", { name: "Search revision 2", exact: true }).click()
+  await owner.waitForURL(historicalSearch)
+  await owner.getByRole("heading", { name: "Search revision 2", exact: true }).waitFor()
+  await search(owner, '"archive-only lantern"')
+  const historyMatch = results(owner, "Matching clauses").getByRole("link", { name: /archive-only lantern/ })
+  await historyMatch.waitFor()
+  assert.equal(await historyMatch.getAttribute("href"),
+    new URL(historicalContract).pathname + `?revision=2&clause=${clause}`)
+  assert.equal(owner.url(), historicalSearch)
+  await search(owner, '"staged delivery approval"')
+  await owner.getByRole("status").getByText("No matching clauses in this revision.", { exact: true }).waitFor()
+  assert.equal((await owner.request.get(historicalContract + "/versions/search?revision=999")).status(), 404)
+
+  await reader.goto(historicalSearch)
+  await search(reader, "lantern")
+  await results(reader, "Matching clauses").getByRole("link", { name: /archive-only lantern/ }).waitFor()
+  await search(reader, "corkboard")
+  await reader.getByRole("status").getByText("No matching clauses in this revision.", { exact: true }).waitFor()
+  assert.equal((await reader.request.get(
+    `${organisation}/projects/${hiddenProject}/contracts/${hidden.contractId}/versions/search?revision=2`
+  )).status(), 404)
+  await reader.goto(organisation + "/search")
   await search(reader, '"forest copper"')
   await noMatches(reader)
   await search(reader, '"approval delivery"')

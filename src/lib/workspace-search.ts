@@ -70,3 +70,6 @@ export type WorkspaceSearchHit = {
 type SearchError = "unavailable" | "unverified" | "query" | "project" | "law" | "approval" |
   "role" | "dates" | "reviewAccess" | "roleAccess" | "failed"
 export type WorkspaceSearchState = { hits: WorkspaceSearchHit[] | null; error?: SearchError }
+
+export type RevisionSearchHit = { clause: ClauseId; title: string; snippet: string | null }
+export type RevisionSearchState = { hits: RevisionSearchHit[] | null; error?: "query" | "unavailable" | "failed" }

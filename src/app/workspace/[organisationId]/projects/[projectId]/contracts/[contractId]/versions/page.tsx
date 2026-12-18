@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import { diffWordsWithSpace, type ChangeObject } from "diff"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -142,6 +143,7 @@ export default async function VersionsPage({ params, searchParams }: {
   const comparisonRevisions = Array.from(new Set([
     head.revision, comparison.revision, ...revisions.map(item => item.revision), ...snapshots.map(item => item.revision),
   ])).sort((left, right) => right - left)
+  const revisionSearch = await getTranslations("revisionSearch")
   const revisionToName = selected?.revision ?? head.revision
   const starterName = findStarterVersion(head.starterId, head.starterVersion)?.title ?? head.starterId
   const defaultCopyTitle = head.title.length + copySuffix.length <= contractTitleLimit ? head.title + copySuffix : head.title
@@ -282,6 +284,8 @@ export default async function VersionsPage({ params, searchParams }: {
           <div className="version-actions">
             <Link href={contractLink(contractHref, { revision: revision.revision })}
               aria-label={`Open revision ${revision.revision}`}>Open</Link>
+            <Link href={`${versionsHref}/search?revision=${revision.revision}`} prefetch={false}
+              aria-label={revisionSearch("open", { revision: revision.revision })}>{revisionSearch("link")}</Link>
             {revision.revision !== head.revision &&
               <Link href={`${versionsHref}?compare=${revision.revision}${before ? "&before=" + before : ""}`}
                 aria-current={compare === revision.revision && against === undefined ? "location" : undefined}

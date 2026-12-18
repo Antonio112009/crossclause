@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
+import { excerpt, targetTitle } from "../lib/contract.ts"
+import { readContract, type ContractScope } from "./contracts.ts"
 import {
   searchResultLimit,
   type WorkspaceSearchApproval, type WorkspaceSearchDates, type WorkspaceSearchHit,
-  type WorkspaceSearchLaw, type WorkspaceSearchQuery,
+  type RevisionSearchHit, type WorkspaceSearchLaw, type WorkspaceSearchQuery,
 } from "../lib/workspace-search.ts"
 import { validUuid, withOrganisationRead, type OrganisationScope } from "./organisations.ts"
 
@@ -110,5 +112,42 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
       law === "unset" ? law : law?.code ?? null, law === "unset" ? null : law?.customName ?? null,
       approval, partyRole, includeArchived, dates?.start ?? null, dates?.end ?? null])
     return rows
+  })
+}
+
+export async function searchSavedRevision(pool: Pool, scope: ContractScope, revision: number, query: WorkspaceSearchQuery) {
+  const saved = await readContract(pool, scope, revision)
+  if (!saved) return null
+  const { order, clauses } = saved.draft
+  const passages = order.map((clause, position) => ({
+    clause, position, title: targetTitle(clause, clauses), body: excerpt(clauses[clause], order),
+  }))
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<{ hits: RevisionSearchHit[] }>(`
+      SELECT coalesce((
+        SELECT jsonb_agg(jsonb_build_object('clause', hit.clause, 'title', hit.title, 'snippet',
+          ts_headline('pg_catalog.simple', hit.body, hit.words, 'StartSel="", StopSel="", MaxFragments=1, MinWords=6, MaxWords=18'))
+          ORDER BY hit.rank DESC, hit.position)
+        FROM (
+          SELECT passage.*, search.words,
+            greatest(ts_rank(document.title, search.words), ts_rank(document.body, search.words)) AS rank
+          FROM jsonb_to_recordset($5::jsonb) AS passage(clause text, position integer, title text, body text)
+          CROSS JOIN LATERAL (
+            SELECT CASE WHEN $7::boolean THEN phraseto_tsquery('pg_catalog.simple', $6)
+              ELSE plainto_tsquery('pg_catalog.simple', $6) END AS words
+          ) AS search
+          CROSS JOIN LATERAL (
+            SELECT to_tsvector('pg_catalog.simple', passage.title) AS title,
+              to_tsvector('pg_catalog.simple', passage.body) AS body
+          ) AS document
+          WHERE document.title @@ search.words OR document.body @@ search.words
+          ORDER BY rank DESC, passage.position LIMIT $8
+        ) AS hit
+      ), '[]'::jsonb) AS hits
+      FROM crossclause.contract_revision AS visible
+      WHERE (visible.organisation_id, visible.project_id, visible.contract_id, visible.revision) = ($1, $2, $3, $4)
+    `, [scope.organisationId, scope.projectId, scope.contractId, revision, JSON.stringify(passages),
+      query.text, query.phrase, searchResultLimit])
+    return rows[0]?.hits ?? null
   })
 }
