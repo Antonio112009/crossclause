@@ -8,35 +8,35 @@ import { searchWorkspace } from "@/server/workspace-search"
 
 export async function searchOrganisation(organisationId: string, _previous: WorkspaceSearchState,
   form: FormData): Promise<WorkspaceSearchState> {
-  if (!validUuid(organisationId)) return { hits: null, error: "This organisation is unavailable." }
+  if (!validUuid(organisationId)) return { hits: null, error: "unavailable" }
   const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) {
-    return { hits: null, error: "Could not verify this search." }
+    return { hits: null, error: "unverified" }
   }
   const query = parseWorkspaceSearch(form.get("query"))
-  if (!query) return { hits: null, error: "Enter a word or a phrase in quotation marks." }
+  if (!query) return { hits: null, error: "query" }
   const project = form.get("project") || null
   if (project !== null && (typeof project !== "string" || !validUuid(project))) {
-    return { hits: null, error: "Choose a project from the list." }
+    return { hits: null, error: "project" }
   }
   const law = parseWorkspaceSearchLaw(form.get("law"), form.get("lawName"))
-  if (law === undefined) return { hits: null, error: "Choose a governing law or enter its full name." }
+  if (law === undefined) return { hits: null, error: "law" }
   const approval = form.get("approval") || null
-  if (approval !== null && !isWorkspaceSearchApproval(approval)) return { hits: null, error: "Choose a review status from the list." }
+  if (approval !== null && !isWorkspaceSearchApproval(approval)) return { hits: null, error: "approval" }
   const partyRole = parseWorkspaceSearchRole(form.get("partyRole"))
   const includeArchived = form.get("includeArchived") === "on"
-  if (partyRole === undefined) return { hits: null, error: "Enter a valid role from the drafting brief." }
+  if (partyRole === undefined) return { hits: null, error: "role" }
   const scope = { organisationId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool
   try {
     const organisation = await readOrganisation(pool, scope)
-    if (!organisation) return { hits: null, error: "This organisation is unavailable." }
-    if (approval && organisation.role === "reader") return { hits: null, error: "Review status requires access to internal reviews." }
+    if (!organisation) return { hits: null, error: "unavailable" }
+    if (approval && organisation.role === "reader") return { hits: null, error: "reviewAccess" }
     if (partyRole && organisation.role !== "owner" && organisation.role !== "editor") {
-      return { hits: null, error: "The role filter requires access to edit drafting briefs." }
+      return { hits: null, error: "roleAccess" }
     }
     return { hits: await searchWorkspace(pool, scope, project, query, law, approval, partyRole, includeArchived) }
   } catch {
-    return { hits: null, error: "Could not search this organisation. Try again." }
+    return { hits: null, error: "failed" }
   }
 }

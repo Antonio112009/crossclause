@@ -4,6 +4,22 @@ set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
+mode=${1:-}
+if [[ "$#" -gt 1 || ( "$#" -eq 1 && "$mode" != "--benchmark" ) ]]; then
+  echo "Usage: bash scripts/test-compose.sh [--benchmark]" >&2
+  exit 2
+fi
+if [[ "$mode" == "--benchmark" ]]; then
+  benchmark_seconds=${CROSSCLAUSE_BENCHMARK_SECONDS:-900}
+  benchmark_warmup=${CROSSCLAUSE_BENCHMARK_WARMUP:-30}
+  benchmark_contracts=${CROSSCLAUSE_BENCHMARK_CONTRACTS:-1000}
+  if ! [[ "$benchmark_seconds" =~ ^[1-9][0-9]{0,2}$ && "$benchmark_seconds" -le 900 &&
+    "$benchmark_warmup" =~ ^[1-9][0-9]?$ && "$benchmark_warmup" -le 60 &&
+    "$benchmark_contracts" =~ ^[1-9][0-9]{1,3}$ && "$benchmark_contracts" -le 1000 ]]; then
+    echo "Choose 1–900 measurement seconds, 1–60 warm-up seconds and 10–1,000 contracts." >&2
+    exit 2
+  fi
+fi
 project="crossclause-smoke-$$"
 port=${CROSSCLAUSE_SMOKE_PORT:-$(node --input-type=module -e '
   import { createServer } from "node:net"
@@ -17,6 +33,7 @@ fixture="$temporary/compose.env"
 key="$temporary/proxy.key"
 certificate="$temporary/proxy.crt"
 proxy_port="$temporary/proxy.port"
+resource_limits="$temporary/limits.yaml"
 compose=(docker compose --env-file "$fixture" --project-name "$project" --file compose.yaml)
 
 clean_up() {
@@ -29,7 +46,7 @@ clean_up() {
     wait "$proxy_pid" 2>/dev/null || true
   fi
   if [[ -s "$fixture" ]]; then "${compose[@]}" down --volumes --remove-orphans; fi
-  rm -f "$fixture" "$key" "$certificate" "$proxy_port"
+  rm -f "$fixture" "$key" "$certificate" "$proxy_port" "$resource_limits"
   rmdir "$temporary"
 }
 proxy_pid=""
@@ -68,10 +85,36 @@ case "$startup_output" in
   *"Missing required secret CROSSCLAUSE_AUTH_SECRET"*) ;;
   *) printf '%s\n' "$startup_output" >&2; exit 1 ;;
 esac
+if [[ "$mode" == "--benchmark" ]]; then
+  cat > "$resource_limits" <<'YAML'
+services:
+  db:
+    cpuset: "0-3"
+    mem_limit: 6000000000
+    memswap_limit: 6000000000
+  web:
+    cpuset: "0-3"
+    mem_limit: 1500000000
+    memswap_limit: 1500000000
+  integrity-worker:
+    cpuset: "0-3"
+    mem_limit: 500000000
+    memswap_limit: 500000000
+YAML
+  compose+=(--file "$resource_limits")
+fi
 "${compose[@]}" config --quiet
 "${compose[@]}" up -d --wait --wait-timeout 90
 test "$("${https[@]}" -fsS -o /dev/null -w '%{http_code}' "$origin/api/ready")" = 204
 db_fixture=(exec -T db psql -X -q -v ON_ERROR_STOP=1 -d crossclause -U postgres)
+if [[ "$mode" == "--benchmark" ]]; then
+  export CROSSCLAUSE_FIXTURE_PASSWORD="Aa1!$(openssl rand -hex 24)"
+  fixture_hash=$(node --input-type=module -e 'import { hashPassword } from "better-auth/crypto"; console.log(await hashPassword(process.env.CROSSCLAUSE_FIXTURE_PASSWORD))')
+  "${compose[@]}" "${db_fixture[@]}" -v contracts="$benchmark_contracts" -v fixture_password_hash="$fixture_hash" < db/test/benchmark-workspace.sql
+  CROSSCLAUSE_URL="$origin" CROSSCLAUSE_BENCHMARK_SECONDS="$benchmark_seconds" CROSSCLAUSE_BENCHMARK_WARMUP="$benchmark_warmup" \
+    CROSSCLAUSE_BENCHMARK_CONTRACTS="$benchmark_contracts" node tests/performance/workspace-browser.mjs "${compose[@]}"
+  exit
+fi
 "${compose[@]}" "${db_fixture[@]}" -c 'REVOKE SELECT ON crossclause.project_template FROM crossclause_app'
 test "$("${https[@]}" -sS -o /dev/null -w '%{http_code}:%{size_download}' "$origin/api/ready")" = '503:0'
 "${compose[@]}" "${db_fixture[@]}" -c 'GRANT SELECT ON crossclause.project_template TO crossclause_app'

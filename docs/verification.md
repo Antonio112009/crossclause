@@ -12,6 +12,8 @@ After installing the locked dependencies, run `bash scripts/test-postgres.sh --b
 
 The generator runs ten independent authenticated editor scopes against the same organisation. Each editor alternates project and organisation searches for fixed synthetic terms, saving a clause in its own draft after each search. The report counts errors, prints p50 and p95 in milliseconds and reopens every draft to check its final revision and text. This baseline measures the server database adapters. HTTP processing, client rendering and the review queue require separate measurements before applying the full performance gate.
 
+Run `bash scripts/test-compose.sh --benchmark` to measure production HTTPS requests separately. The disposable Compose stack keeps the database, web process and integrity worker on CPUs 0–3 with 8 GB of combined container memory limits. Chromium runs outside those containers. Ten synthetic editors sign in and enrol a second factor, then alternate project and organisation searches, autosave in independent drafts and enqueue checks on fixed snapshots. Timing starts at each action's HTTP request and ends with its response, excluding browser rendering and autosave debounce. The driver also validates visible search results and saved revisions and checks the stored review outcomes. Use the same duration, warm-up and contract-count settings for a shorter smoke run. Read the measured p95 values against the provisional budgets before recording gate evidence.
+
 ## Commands
 
 Run from the repository root with Node.js 26. No package installation, model or external service is required for the tracker itself. Only run suites from a trusted checkout. Test files execute local code.

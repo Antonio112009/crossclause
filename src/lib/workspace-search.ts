@@ -5,14 +5,7 @@ import { parseGoverningLaw, type GoverningLaw } from "./governing-law.ts"
 
 export const searchQueryLimit = 160
 export const searchResultLimit = 20
-export const searchKinds = {
-  project: "Projects",
-  client: "Clients",
-  folder: "Folders",
-  contract: "Contracts",
-  clause: "Clauses",
-  note: "Internal notes",
-} as const
+export const searchKinds = ["project", "client", "folder", "contract", "clause", "note"] as const
 
 export type WorkspaceSearchLaw = GoverningLaw | "unset"
 
@@ -20,17 +13,12 @@ export function parseWorkspaceSearchLaw(code: unknown, name: unknown): Workspace
   return code === "unset" ? "unset" : parseGoverningLaw(code, name)
 }
 
-export const searchApprovalLabels = {
-  approved: "Approved internally",
-  pending: "Awaiting review",
-  returned: "Returned for revision",
-  unsubmitted: "Unsubmitted",
-} as const
+export const searchApprovals = ["approved", "pending", "returned", "unsubmitted"] as const
 
-export type WorkspaceSearchApproval = keyof typeof searchApprovalLabels
+export type WorkspaceSearchApproval = (typeof searchApprovals)[number]
 
 export function isWorkspaceSearchApproval(value: unknown): value is WorkspaceSearchApproval {
-  return typeof value === "string" && Object.hasOwn(searchApprovalLabels, value)
+  return searchApprovals.some(approval => value === approval)
 }
 
 export function parseWorkspaceSearchRole(value: unknown): string | null | undefined {
@@ -51,7 +39,7 @@ export function parseWorkspaceSearch(value: unknown): WorkspaceSearchQuery | nul
 }
 
 export type WorkspaceSearchHit = {
-  kind: keyof typeof searchKinds
+  kind: (typeof searchKinds)[number]
   projectId: string | null
   projectName: string
   archived: boolean
@@ -68,4 +56,6 @@ export type WorkspaceSearchHit = {
   partyRole: string | null
 }
 
-export type WorkspaceSearchState = { hits: WorkspaceSearchHit[] | null; error?: string }
+type SearchError = "unavailable" | "unverified" | "query" | "project" | "law" | "approval" |
+  "role" | "reviewAccess" | "roleAccess" | "failed"
+export type WorkspaceSearchState = { hits: WorkspaceSearchHit[] | null; error?: SearchError }

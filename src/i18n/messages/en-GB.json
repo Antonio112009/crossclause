@@ -233,5 +233,70 @@
     "invalid": "Choose a valid authentication requirement.",
     "unavailable": "These security settings are unavailable.",
     "reopen": "Reopen security settings to review the latest requirement."
+  },
+  "workspaceSearch": {
+    "heading": "Search {name}",
+    "landmark": "Organisation search",
+    "query": "Words or quoted phrase",
+    "project": "Project",
+    "allProjects": "All visible projects",
+    "archivedOption": "{name} · Archived",
+    "law": "Governing law",
+    "allLaws": "All governing laws",
+    "otherLaw": "Other named law",
+    "unsetLaw": "No law selected",
+    "lawName": "Name of governing law",
+    "laws": {
+      "EW": "England and Wales",
+      "SC": "Scotland",
+      "NI": "Northern Ireland"
+    },
+    "review": "Internal review status",
+    "allReview": "All review statuses",
+    "reviewStatus": {
+      "approved": "Approved internally",
+      "pending": "Awaiting review",
+      "returned": "Returned for revision",
+      "unsubmitted": "Unsubmitted"
+    },
+    "partyRole": "Our party’s role",
+    "includeArchived": "Include archived projects",
+    "search": "Search",
+    "searching": "Searching…",
+    "count": "{count, plural, one {# match found.} other {# matches found.}}",
+    "empty": "No matches. Try different words or another project.",
+    "broaden": "You can also remove a filter to broaden the search.",
+    "kinds": {
+      "project": "Projects",
+      "client": "Clients",
+      "folder": "Folders",
+      "contract": "Contracts",
+      "clause": "Clauses",
+      "note": "Internal notes"
+    },
+    "limited": "Showing the first {count} matches.",
+    "archived": "Archived project",
+    "directory": "Client directory",
+    "note": "Internal note",
+    "revision": "Revision {number}",
+    "displayRole": "Our role · {role}",
+    "compare": "Compare",
+    "compareHit": "Compare {title} from {contract}, revision {revision}",
+    "selected": "Selected clauses",
+    "removeHit": "Remove {title} from {contract} from the comparison",
+    "compareSelected": "Compare selected clauses",
+    "selectAnother": "Select one more clause to compare.",
+    "errors": {
+      "unavailable": "This organisation is unavailable.",
+      "unverified": "Could not verify this search.",
+      "query": "Enter a word or a phrase in quotation marks.",
+      "project": "Choose a project from the list.",
+      "law": "Choose a governing law or enter its full name.",
+      "approval": "Choose a review status from the list.",
+      "role": "Enter a valid role from the drafting brief.",
+      "reviewAccess": "Review status requires access to internal reviews.",
+      "roleAccess": "The role filter requires access to edit drafting briefs.",
+      "failed": "Could not search this organisation. Try again."
+    }
   }
 }

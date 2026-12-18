@@ -57,9 +57,9 @@ export default async function ContractPage({ params, searchParams }: {
   const noteSelection = note && note.revision === target.revision && note.clause === target.clause ? note.selection : null
   const canEdit = !fixed && contract.canEdit
   const starter = canEdit ? findStarterVersion(contract.starterId, contract.starterVersion) : undefined
-  const questions = canEdit ? contractDraftingQuestions(contract.starterId, contract.starterVersion) : []
-  const decisions = questions.length ? await listDraftingDecisions(pool, scope).catch(() => undefined) : undefined
-  const draftingGuidance = questions.length ? {
+  const questions = canEdit ? contractDraftingQuestions(contract.starterId, contract.starterVersion, contract.draftingBrief.paymentTiming) : []
+  const decisions = canEdit ? await listDraftingDecisions(pool, scope).catch(() => undefined) : undefined
+  const draftingGuidance = questions.length || decisions?.length ? {
     preferenceKey: "crossclause:question-level:" + identity.actor.id + ":" + contractHref,
     questions,
     decisions: decisions ?? [],

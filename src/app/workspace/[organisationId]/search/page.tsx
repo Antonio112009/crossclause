@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { NextIntlClientProvider } from "next-intl"
+import { getMessages, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -32,12 +34,15 @@ export default async function SearchPage({ params, searchParams }: {
   const project = active.find(item => item.id === requested)
   if (requested !== undefined && !project) notFound()
 
+  const [t, { workspaceSearch }] = await Promise.all([getTranslations("workspaceSearch"), getMessages()])
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={`/workspace/${organisationId}`} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {organisation.name}
     </Link>
-    <header className="workspace-intro"><h1>Search {organisation.name}</h1></header>
-    <WorkspaceSearch organisationId={organisationId} projects={projects} project={project?.id} canFilterReview={organisation.role !== "reader"}
-      canFilterRole={organisation.role === "owner" || organisation.role === "editor"} action={searchOrganisation.bind(null, organisationId)} />
+    <header className="workspace-intro"><h1>{t("heading", { name: organisation.name })}</h1></header>
+    <NextIntlClientProvider messages={{ workspaceSearch }}>
+      <WorkspaceSearch organisationId={organisationId} projects={projects} project={project?.id} canFilterReview={organisation.role !== "reader"}
+        canFilterRole={organisation.role === "owner" || organisation.role === "editor"} action={searchOrganisation.bind(null, organisationId)} />
+    </NextIntlClientProvider>
   </IdentityShell>
 }

@@ -38,4 +38,46 @@ Run the same workload with the disposable database fixture.
 CROSSCLAUSE_BENCHMARK_REVIEW=1 bash scripts/test-postgres.sh --benchmark
 ```
 
-All three runs measure the server adapters and PostgreSQL. HTTP and browser rendering remain open under OPS-007.
+## Repeat after current-revision search filters
+
+This adapter run merged archive search candidate `37f925a18988ec4cb6bdc1c1ad359e3ce979737f` onto main `cf8b63f0f21e0cbb67095f300ffbf5180877140a` (tree `e4d53055c0f566a11cfe3b5f346c2af2000a6436`). It used the same PostgreSQL and Node.js versions and resource limits. The workload used default project and organisation search scopes. Archive opt-in and individual filters were outside the timed queries.
+
+The 30-second warm-up preceded 900.2 seconds of measurement. PostgreSQL and the worker completed all 2,683 checks across both phases. Every check retained its fixed revision and coverage of 100 clauses. The ten drafts reopened with the last acknowledged wording and expected revision.
+
+| Operation | Measured samples | Errors | p50 | p95 | Target p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Search | 25,879 | 0 | 222.7 ms | 725 ms | 1,000 ms |
+| Save | 25,879 | 0 | 20.1 ms | 30.1 ms | 500 ms |
+| Submit check | 2,592 | 0 | 19 ms | 28 ms | 2,000 ms |
+
+These four runs cover the server adapters and PostgreSQL.
+
+## Production HTTPS smoke run
+
+The browser workload used the Compose stack with a loopback HTTPS proxy. Ten synthetic editors signed in and completed second-factor enrolment before the timed work. The sample held 1,000 clauses and ran for 12.7 seconds after a three-second warm-up. All 30 checks completed on their fixed snapshots and all ten drafts reopened at the expected revisions. The timing starts with the browser's HTTP request and ends with its response, excluding client rendering and autosave debounce. This is a short check of the HTTPS measurement path.
+
+| Operation | Measured samples | Errors | p50 | p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Search | 155 | 0 | 28.5 ms | 57.5 ms |
+| Save | 155 | 0 | 28.3 ms | 53.7 ms |
+| Submit check | 20 | 0 | 67.9 ms | 114.2 ms |
+
+## Production HTTPS at full scale
+
+On 17 December 2026 UTC, commit `158bb83a5a1065a4e90acf69e998c3242272cd00` (tree `67d931f3039703bd8de7467b563b11509ffda9eb`) ran the production Docker Compose installation with PostgreSQL 19.0 and Node.js 26.15.0. The database, application and worker shared four CPUs and 8 GB of memory. A loopback TLS proxy and Chromium ran outside those limits.
+
+Ten signed-in editors ran the default workspace and project searches against 100,000 fictional clauses, saved in distinct drafts and submitted structural checks on pinned revisions. A 30-second warm-up preceded 900.9 measured seconds. Chromium reported the time between the request start and response end. Rendering and the autosave delay were outside the timed interval.
+
+| Operation | Measured samples | Errors | p50 | p95 | Target p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Search | 10,490 | 0 | 103.1 ms | 251 ms | 1,000 ms |
+| Save | 10,490 | 0 | 12.4 ms | 25.6 ms | 500 ms |
+| Submit check | 1,054 | 0 | 21.7 ms | 45.1 ms | 2,000 ms |
+
+All ten drafts reopened at the expected revisions with the last acknowledged wording. All 1,094 checks requested across both phases completed on their pinned 100-clause revisions. No runs remained pending and the warm-up reported zero errors.
+
+Run the full HTTPS workload with the disposable Compose fixture.
+
+```sh
+bash scripts/test-compose.sh --benchmark
+```

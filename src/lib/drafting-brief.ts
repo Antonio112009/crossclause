@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export const draftingRoleLimit = 120
 
+export const paymentTimings = {
+  "after-acceptance": "After acceptance",
+  "full-prepayment": "Full prepayment",
+  other: "Other agreed timing",
+} as const
+
+function isPaymentTiming(value: string): value is keyof typeof paymentTimings {
+  return Object.hasOwn(paymentTimings, value)
+}
+
 export const draftingContextFields = [
   { name: "ourParty", label: "Our party", limit: 200 },
   { name: "otherParty", label: "Other party", limit: 200 },
@@ -12,6 +22,8 @@ export const draftingContextFields = [
 
 export const contractPreparationFields = [
   { name: "paymentBasis", label: "Payment amounts or basis", limit: 240, hint: "Record the amounts, rate, cap or that no fee applies." },
+  { name: "paymentTiming", label: "When payment is due", limit: 24,
+    hint: "Record the agreed timing to guide questions about acceptance and payment." },
   { name: "paymentCurrency", label: "Currency", limit: 120, hint: "Record the currency, currencies or that none applies." },
   { name: "commercialDates", label: "Key commercial dates or triggers", limit: 300, hint: "Record dates or triggers for delivery, payment or renewal." },
   { name: "agreedTerms", label: "Agreed terms", limit: 500, hint: "Summarise the commercial terms both parties have agreed." },
@@ -22,6 +34,11 @@ export const draftingBriefFields = [...draftingContextFields, ...contractPrepara
 type BriefField = typeof draftingBriefFields[number]["name"]
 export type DraftingBrief = Partial<Record<BriefField, string>>
 
+export function draftingBriefValue(brief: DraftingBrief, name: BriefField) {
+  const value = brief[name]
+  return name === "paymentTiming" && value && isPaymentTiming(value) ? paymentTimings[value] : value
+}
+
 export function parseDraftingBrief(value: unknown): DraftingBrief | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined
   const brief: DraftingBrief = {}
@@ -31,7 +48,7 @@ export function parseDraftingBrief(value: unknown): DraftingBrief | undefined {
     if (raw === undefined) continue
     if (typeof raw !== "string" || /[\0\r\n]/.test(raw)) return undefined
     const text = raw.trim()
-    if (text.length > limit) return undefined
+    if (text.length > limit || (name === "paymentTiming" && text && !isPaymentTiming(text))) return undefined
     if (text) brief[name] = text
   }
   return brief
