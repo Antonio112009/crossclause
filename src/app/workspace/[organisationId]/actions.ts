@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { writableOrganisationIdentity } from "@/app/_identity"
-import { readCompanyProfileForm } from "@/lib/company-profile"
+import { isUkCompanyCountry, readCompanyProfileForm } from "@/lib/company-profile"
 import { saveCompanyProfile } from "@/server/company-profile"
 import { changeOrganisationIsolation } from "@/server/organisation-isolation"
 import { createOrganisationClient, linkProjectClient, renameOrganisationClient } from "@/server/clients"
@@ -58,6 +58,10 @@ export async function saveOrganisationProfile(organisationId: string, base: numb
   }, { base, requestId, details }).catch(() => undefined)
   if (saved === "conflict") return "A newer profile was saved. Reload the company profile before saving your changes."
   if (saved === "unavailable") return "This profile is only available to organisation owners."
+  if (saved === "invalidVat") {
+    const t = await getTranslations("companyVat")
+    return t(isUkCompanyCountry(details.registrationCountry) ? "invalidUk" : "invalid")
+  }
   if (saved !== "saved") return "Could not save the company profile. Try again."
   revalidatePath(`/workspace/${organisationId}/profile`)
   return null

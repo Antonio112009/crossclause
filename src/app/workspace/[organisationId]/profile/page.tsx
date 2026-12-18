@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -37,6 +38,8 @@ export default async function CompanyProfilePage({ params, searchParams }: {
   if (!context) return <IdentityUnavailable />
   const [organisation, profile] = context
   if (organisation?.role !== "owner" || (requested !== undefined && !profile)) notFound()
+  const t = await getTranslations("companyVat")
+  const taxLabels = { taxIdentifier: t("otherTaxIdentifier"), vatNumber: t("label") }
   const workspace = `/workspace/${organisationId}`
   const href = workspace + "/profile"
 
@@ -50,12 +53,13 @@ export default async function CompanyProfilePage({ params, searchParams }: {
       {requested !== undefined && profile ? <>
         <dl className="organisation-title">
           {companyProfileFields.map(({ name, label }) => <div key={name}>
-            <dt>{label}</dt>
+            <dt>{name === "taxIdentifier" || name === "vatNumber" ? taxLabels[name] : label}</dt>
             <dd className="whitespace-pre-line">{profile[name] || "—"}</dd>
           </div>)}
         </dl>
         <Link className="workspace-back" href={href}>Current profile</Link>
-      </> : <ProfileForm key={profile?.version ?? 0}
+      </> : <ProfileForm key={profile?.version ?? 0} taxLabels={taxLabels}
+        vatHints={{ uk: t("ukHint"), other: t("genericHint") }}
         action={saveOrganisationProfile.bind(null, organisationId, profile?.version ?? 0, randomUUID())} initial={profile}
         lookup={companiesHouseKey() ? lookupOrganisationCompany.bind(null, organisationId) : undefined} />}
       {profile && profile.version > 1 && <Link className="workspace-back" href={href + "?version=" + (profile.version - 1)}>

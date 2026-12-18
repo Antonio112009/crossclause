@@ -34,12 +34,19 @@ try {
   await owner.getByLabel("Trading name", { exact: true }).fill("Synthetic Studio")
   await owner.getByLabel("Country of registration", { exact: true }).fill("United Kingdom")
   await owner.getByLabel("Company registration number", { exact: true }).fill("EXAMPLE-001")
+  const otherTax = owner.getByLabel("Other tax identifier", { exact: true })
+  const vat = owner.getByLabel("VAT registration number", { exact: true })
+  const otherTaxIdentifier = "Synthetic legacy tax record"
+  await otherTax.fill(otherTaxIdentifier)
+  await owner.getByText("Optional. Use nine digits", { exact: false }).waitFor()
   await save(owner).click()
   await owner.getByRole("status").filter({ hasText: /Version 1 · Draft/ }).waitFor()
   const original = await readCompanyProfile(pool, scope, 1)
   assert.equal(original.legalName, "Synthetic Engineering Ltd")
   assert.equal(original.registeredAddress, "")
   assert.equal(original.paymentTerms, "")
+  assert.equal(original.taxIdentifier, otherTaxIdentifier)
+  assert.equal(original.vatNumber, "")
   assert.equal(original.createdBy, actorId)
 
   const stale = await ownerContext.newPage()
@@ -51,18 +58,29 @@ try {
   const terms = "Payment is due after receipt of the invoice.\nNotify the accounts team of invoice queries."
   const termsField = owner.getByLabel("Standard payment terms", { exact: true })
   await termsField.fill(terms)
+  await vat.fill("GB123")
+  await save(owner).click()
+  await owner.getByRole("alert").filter({ hasText: /Check the VAT registration number/ }).waitFor()
+  assert.equal((await readCompanyProfile(pool, scope)).version, 1)
+  assert.equal(await vat.inputValue(), "GB123")
+  assert.equal(await otherTax.inputValue(), otherTaxIdentifier)
+  assert.equal(await termsField.inputValue(), terms)
+  await vat.fill("gb 123 4567 89")
   await save(owner).click()
   await owner.getByRole("status").filter({ hasText: /Version 2 · Complete/ }).waitFor()
   await save(stale).click()
   await stale.getByRole("alert").filter({ hasText: /A newer profile was saved/ }).waitFor()
   assert.equal((await readCompanyProfile(pool, scope)).registeredAddress, address)
-  assert.equal((await readCompanyProfile(pool, scope)).taxIdentifier, "")
+  assert.equal((await readCompanyProfile(pool, scope)).taxIdentifier, otherTaxIdentifier)
+  assert.equal((await readCompanyProfile(pool, scope)).vatNumber, "GB123456789")
   assert.equal((await readCompanyProfile(pool, scope)).paymentTerms, terms)
   await owner.getByRole("link", { name: "Previous version" }).click()
   await owner.waitForURL(profile + "?version=1")
   await owner.getByText("Synthetic Engineering Ltd", { exact: true }).waitFor()
   await owner.getByRole("status").filter({ hasText: /Version 1 · Draft/ }).waitFor()
   assert.equal(await save(owner).count(), 0)
+  await owner.getByText(otherTaxIdentifier, { exact: true }).waitFor()
+  assert.equal(await owner.getByText("GB123456789", { exact: true }).count(), 0)
   assert.equal(await owner.getByText("Stale name", { exact: true }).count(), 0)
   assert.equal(await owner.getByText("Notify the accounts team", { exact: false }).count(), 0)
 
@@ -70,7 +88,7 @@ try {
   assert(other)
   assert.equal(await readCompanyProfile(pool, { ...scope, organisationId: other.id }), null)
   assert.equal((await withOrganisationRead(pool, { ...scope, organisationId: other.id }, client =>
-    client.query("SELECT FROM crossclause.company_profile_version WHERE organisation_id = $1", [scope.organisationId]))).rowCount, 0)
+    client.query("SELECT vat_number FROM crossclause.company_profile_version WHERE organisation_id = $1", [scope.organisationId]))).rowCount, 0)
   assert.equal((await pool.query("SELECT FROM crossclause.company_profile_version")).rowCount, 0)
   await assert.rejects(pool.query("DELETE FROM crossclause.company_profile_version"), { code: "42501" })
 
@@ -84,6 +102,9 @@ try {
   const readerScope = { ...scope, actorId: colleague.id }
   assert.equal(await readCompanyProfile(pool, readerScope), null)
   assert.equal(await saveCompanyProfile(pool, readerScope, { base: 2, requestId: randomUUID(), details: original }), "unavailable")
+  assert.equal(await saveCompanyProfile(pool, readerScope, {
+    base: 2, requestId: randomUUID(), details: { ...original, vatNumber: "Invalid" },
+  }), "unavailable")
   assert.equal((await reader.request.get(profile + "?version=1")).status(), 404)
 
   const latest = await readCompanyProfile(pool, scope)
@@ -92,20 +113,47 @@ try {
   const results = await Promise.all([saveCompanyProfile(pool, scope, attempt), saveCompanyProfile(pool, scope, concurrent)])
   assert.deepEqual([...results].sort(), ["conflict", "saved"])
   const accepted = results[0] === "saved" ? attempt : concurrent
-  assert.equal(await saveCompanyProfile(pool, scope, accepted), "saved")
+  assert.equal(await saveCompanyProfile(pool, scope, { ...accepted,
+    details: { ...accepted.details, vatNumber: "gb 123 4567 89" },
+  }), "saved")
+  assert.equal(await saveCompanyProfile(pool, scope, { ...accepted,
+    details: { ...accepted.details, vatNumber: "GB987654321" },
+  }), "conflict")
   assert.equal(await saveCompanyProfile(pool, scope, { ...accepted,
     details: { ...accepted.details, paymentTerms: "Different synthetic terms" },
   }), "conflict")
   assert.equal((await readCompanyProfile(pool, scope)).version, 3)
   await owner.goto(profile)
   assert.equal(await termsField.inputValue(), terms)
+  assert.equal(await vat.inputValue(), "GB123456789")
   await termsField.fill("")
+  await vat.fill("")
   await save(owner).click()
   await owner.getByRole("status").filter({ hasText: /Version 4 · Complete/ }).waitFor()
   assert.equal((await readCompanyProfile(pool, scope)).paymentTerms, "")
+  assert.equal((await readCompanyProfile(pool, scope)).vatNumber, "")
   await owner.getByRole("link", { name: "Previous version" }).click()
   await owner.getByText("Notify the accounts team", { exact: false }).waitFor()
+  await owner.getByText("GB123456789", { exact: true }).waitFor()
   assert.equal((await readCompanyProfile(pool, scope, 3)).paymentTerms, terms)
+  assert.equal((await readCompanyProfile(pool, scope, 3)).vatNumber, "GB123456789")
+
+  await owner.goto(origin + "/workspace")
+  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
+  await owner.getByRole("button", { name: "Apply language", exact: true }).click()
+  await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
+  await owner.goto(profile)
+  const russianVat = owner.getByLabel("Регистрационный номер НДС", { exact: true })
+  await russianVat.fill("GB123")
+  await save(owner).click()
+  await owner.getByRole("alert").filter({ hasText: /Проверьте номер НДС/ }).waitFor()
+  assert.equal((await readCompanyProfile(pool, scope)).version, 4)
+  await owner.getByLabel("Country of registration", { exact: true }).fill("Germany")
+  await owner.getByText("Укажите номер НДС, выданный в стране регистрации.", { exact: false }).waitFor()
+  await russianVat.fill("  DE 123 456 789  ")
+  await save(owner).click()
+  await owner.getByRole("status").filter({ hasText: /Version 5 · Complete/ }).waitFor()
+  assert.equal((await readCompanyProfile(pool, scope)).vatNumber, "DE 123 456 789")
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
