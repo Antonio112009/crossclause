@@ -47,11 +47,13 @@ Owners, editors and reviewers can filter contracts and clauses by the internal a
 
 An owner or editor can filter contract and clause matches by Our party’s role in the current saved drafting brief. Match the complete role without case sensitivity. Return only contracts whose brief the viewer can edit. Show the recorded role and link to that exact saved revision. Keep the role independent of governing law and review status. When filters yield no matches, suggest broadening the active filters.
 
+In workspace search, filter contract and clause matches by an exact [contract tag](workspace.md#org-011). Match the complete label without case sensitivity or leading and trailing spaces. Treat the tag as a filter on the accessible contract and retain the original keyword or phrase query. Apply the project, archive, law and other selected filters together. A removed tag stops qualifying that contract on the next search.
+
 Select two saved clause matches from workspace search and open them side by side. Keep the saved revisions fixed when the live drafts change. Show the project, contract, governing law and exact source link for each clause. Preserve the wording, paragraphs, lists, cross-references and footnotes. Check both sources in the current organisation and active projects on every comparison load. If either source is unavailable, withhold the comparison.
 
 **Acceptance.** Find tagged Fees and Invoicing clauses by payment deadline. Compare days and triggering events side by side. Suggest adjusting filters on empty results.
 
-**Evidence.** [Saved clause comparisons, law and internal approval filters](../../tests/requirements/LNK-003/compare.test.mjs).
+**Evidence.** [Saved clause comparisons, contract tags, law and internal approval filters](../../tests/requirements/LNK-003/compare.test.mjs).
 
 <a id="lnk-004"></a>
 ### LNK-004 · M1 · draft · Curate reusable wording
@@ -103,6 +105,8 @@ Search ordered and unordered lists inside saved clauses, including nested items 
 
 Include accessible project folder names with a link to the matching folder. Include accessible client names. A project filter includes clients linked to that project. Return each matching client record once and link to its visible directory or project entry.
 
+Search the names and descriptions of [project templates](templates.md#tpl-001) in available projects. Group matches separately and identify the project and template version. Open the exact version in its library. Use the same current editor access as the library. Existing project templates have no stored creation date, so omit them when any date filter is selected. Contract-specific filters apply to contracts and clauses.
+
 Maintain a PostgreSQL full-text index of the current saved clause content. Add and advance index entries in the same transaction as the corresponding revision and remove old head entries. Backfill existing contracts during installation updates. Keep the existing phrase, ranking, project scope and access rules. Search results link to the exact indexed revision.
 
 The workspace search form can explicitly include archived projects. Direct project search links continue to open only active projects. Show those projects in the project filter while inclusion is selected, and identify archived project results. After clearing inclusion, remove a selected archived project from the filter and search the remaining scope. Apply the same current project, document and note permissions to archived matches and link clauses to their exact saved revisions. Archived clause results open for reading and are unavailable for the active-project comparison.
@@ -112,3 +116,5 @@ Offer optional start and end dates in workspace search. Both dates are inclusive
 From version history, explicitly open a search scoped to one saved revision of one contract. Search that revision's clause headings and wording, including nested paragraphs, footnotes and resolved reference labels. Display its title and revision and link to each matched clause in that same revision. Keep search terms out of the address. Recheck the project and revision permissions for each search. The ordinary workspace search continues to use the current saved clause index.
 
 **Acceptance.** Editors find a term in a clause and note. Readers see no trace of restricted notes in suggestions or counts. Include archives and past revisions only on request. On a given day, find matching visible records created or saved that day and exclude them when the date range falls entirely before or after it.
+
+**Evidence.** [Current clauses, archived and exact revisions, template versions, dates and project access](../../tests/requirements/LNK-009/search.test.mjs).
