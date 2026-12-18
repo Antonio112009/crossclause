@@ -180,6 +180,14 @@
     "changeLaw": "Change governing law"
   },
   "clientPreview": {
+    "namedTitle": "Print view",
+    "namedRevision": "Revision {revision}",
+    "versionHistory": "Back to version history",
+    "wordDownload": "Download Word draft",
+    "pdfDownload": "Download PDF draft",
+    "pdfPending": "Preparing PDF…",
+    "pdfRetry": "Retry PDF download",
+    "pdfFailed": "Could not prepare the PDF. Try again or use browser printing.",
     "open": "Preview saved contract",
     "button": "Preview",
     "title": "Client preview",

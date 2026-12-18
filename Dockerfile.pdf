@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+FROM docker.io/library/node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS packages
+WORKDIR /app
+RUN npm install --global --ignore-scripts --no-audit --no-fund pnpm@12.29.0
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
+RUN mkdir -p /pdf-node-modules \
+ && cp -R "$(node -p 'require("path").dirname(require.resolve("playwright/package.json"))')" /pdf-node-modules/playwright \
+ && cp -R "$(node -p 'const resolve = require("module").createRequire(require.resolve("playwright/package.json")); require("path").dirname(resolve.resolve("playwright-core/package.json"))')" /pdf-node-modules/playwright-core
+
+FROM docker.io/library/node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
+WORKDIR /app
+ENV NODE_ENV=production PLAYWRIGHT_BROWSERS_PATH=/usr/local/share/playwright
+COPY --from=packages /pdf-node-modules ./node_modules
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends fonts-liberation=1:2.1.5-3 \
+ && node node_modules/playwright/cli.js install --with-deps chromium --only-shell \
+ && rm -rf /var/lib/apt/lists/* \
+ && install -d -o node -g node -m 0770 /run/crossclause-pdf \
+ && install -o node -g node -m 0640 /dev/null /run/crossclause-pdf/.socket-directory
+COPY package.json LICENSE THIRD_PARTY_NOTICES.md ./
+COPY scripts/run-pdf-renderer.mjs ./scripts/
+COPY src/server/client-pdf.ts ./src/server/
+USER node
+ENTRYPOINT ["node", "scripts/run-pdf-renderer.mjs"]

@@ -71,3 +71,7 @@ The container includes `caniuse-lite` 1.0.30001834 from the Browserslist project
 ## Interface localisation
 
 [next-intl 4.17.4](https://www.npmjs.com/package/next-intl/v/4.17.4) is distributed with its MIT notice. Its native SWC packages declare Apache-2.0 and MIT together. The container retains the unmodified package files, including the Apache licence in the native archive and the MIT notice for the Node.js components in its README. [SWC native package](https://www.npmjs.com/package/@swc/core-linux-x64-gnu/v/1.16.31) · [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) · [MIT](https://spdx.org/licenses/MIT.html).
+
+## Optional PDF renderer
+
+The separate renderer image includes [Playwright 1.66.1](https://github.com/microsoft/playwright/tree/v1.66.1) and Playwright Core under [Apache-2.0](https://github.com/microsoft/playwright/blob/v1.66.1/LICENSE). The image keeps the licence files with the packaged modules. The unmodified [Playwright seccomp profile](https://github.com/microsoft/playwright/blob/v1.66.1/utils/docker/seccomp_profile.json) is redistributed at `deploy/pdf-browser-seccomp.json` under the same licence. Chromium and its components have their own [licence and attribution information](https://chromium.googlesource.com/chromium/src/+/main/LICENSE). The renderer image contains browser and operating-system components, including the [Liberation font package](https://packages.debian.org/trixie/fonts-liberation). Inspect the file inventory and accompanying notices of the image being distributed.

@@ -104,9 +104,13 @@ Editors select a snapshot, open [preview](#doc-009) and choose editable DOCX or 
 
 Offer a Word download in the print view of a named snapshot. Build it on the server from the same saved client content as that preview. Keep the revision number in the filename and check export permission again at download.
 
+Offer a direct PDF download from the named snapshot’s print view when the operator has configured the local renderer. Use that snapshot’s client print content and pinned layout, including local logo assets. Recheck export permission before rendering and before returning the finished file. Keep the revision number in the filename. A failed or busy renderer leaves the preview and browser printing usable and offers a retry for the same snapshot. Serve only completed files and keep them out of shared caches. The renderer receives only the client print document and has no access to the application database, user credentials or external network.
+
 From a named snapshot’s integrity results, editors can download a UTF-8 Markdown report for that revision. Include the snapshot identifier, the rules version, governing law as recorded, checked clauses, linked evidence and coverage gaps. Indicate the availability of recorded decisions. Use the same project export permission as the client downloads, including for archived snapshots. A reviewer can read the integrity results in the workspace but needs export permission to download the report. Check that permission on every download and omit the control when it is unavailable.
 
 **Acceptance.** Match text, numbering, links and footnotes across formats. Exclude internal notes, answers, What If conversations, saved situations, dispute scenarios, profiles and history even from metadata. Test DOCX in Word or LibreOffice and PDF against paginated preview. Preserve long table rows and searchable PDF text. Never deliver partial files after failure.
+
+**Evidence.** [The saved snapshot, Word and Markdown downloads](../../tests/requirements/DOC-006/report.test.mjs) and [a client table spanning multiple pages](../../tests/requirements/DOC-006/long-table.test.mjs).
 
 <a id="doc-007"></a>
 ### DOC-007 · M1 · draft · Import an existing agreement
@@ -140,6 +144,8 @@ Label the print control in both client previews so an editor can find the browse
 Identify the letterhead name, its pinned version and the paper size in a loaded client preview. Label the plain layout and its paper size when no letterhead is pinned. Keep those details tied to the previewed revision until the editor refreshes it. Keep the labels outside the client copy.
 
 Name the Word typeface of the previewed layout and explain that font substitution can change automatic page breaks in the exported document. Show this guidance alongside the loaded preview. Keep it outside the client copy. See [Microsoft’s guidance on missing fonts](https://support.microsoft.com/en-us/office/fonts/use-the-modern-font-picker-in-office).
+
+Use the account’s interface language for the named snapshot view, download controls and messages about PDF availability. Keep the saved agreement’s wording and the selected client presentation.
 
 **Acceptance.** Insert a paragraph before a table and check flow and footnote placement. Return to the editing position. Exclude internal findings and tooltips. A failed refresh never presents old layout as current.
 

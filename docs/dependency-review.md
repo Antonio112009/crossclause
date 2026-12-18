@@ -31,7 +31,9 @@ The browser uses `diff` 9.0.0 to compare sequences from two revisions against th
 
 ## Browser verification
 
-The browser fixture pins `playwright` 1.66.0, the latest stable npm release checked on 17 December 2026, and the matching `playwright-core` 1.66.0. Both declare Apache-2.0 and support Node.js 20 or newer. Playwright has no peer dependencies and manages a compatible Chromium build. The packages and browser are installed only in development and verification environments. See the [Playwright 1.66 release notes](https://playwright.dev/docs/release-notes#version-166), [browser installation guide](https://playwright.dev/docs/browsers) and [upstream licence](https://github.com/microsoft/playwright/blob/v1.66.0/LICENSE).
+The browser fixture pins `playwright` 1.66.1, the latest stable npm release checked on 18 December 2026, and the matching `playwright-core` 1.66.1. Both declare Apache-2.0 and support Node.js 20 or newer. Playwright has no peer dependencies and manages a compatible Chromium build. The web runtime image excludes both packages. The optional PDF renderer image installs the locked browser packages separately. See the [Playwright 1.66.1 release notes](https://github.com/microsoft/playwright/releases/tag/v1.66.1), [browser installation guide](https://playwright.dev/docs/browsers) and [upstream licence](https://github.com/microsoft/playwright/blob/v1.66.1/LICENSE).
+
+Pnpm recorded release-age exceptions for the exact 1.66.1 versions of Playwright and Playwright Core on their first day. With both packages pinned, the renderer and browser acceptance use matching Chromium binaries. [Debian Liberation fonts](https://packages.debian.org/trixie/fonts-liberation) are pinned to 1:2.1.5-3 in the renderer image. Re-audit the image before distribution.
 
 ## First preview container
 

@@ -606,4 +606,14 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (65);
 \endif
 
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 66
+) AS apply_document_export_formats \gset
+
+\if :apply_document_export_formats
+  \ir migrations/0066_document_export_formats.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (66);
+\endif
+
 COMMIT;

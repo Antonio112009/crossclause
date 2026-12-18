@@ -94,6 +94,16 @@ try {
   await reopened.getByRole("link", { name: "Download Word draft", exact: true }).click()
   const namedContents = execFileSync("unzip", ["-p", await (await namedExport).path(), "word/document.xml"], { encoding: "utf8" })
   assert(namedContents.includes(body))
+  if (process.env.CROSSCLAUSE_SMOKE_PDF) {
+    const pdfDownload = reopened.waitForEvent("download")
+    await reopened.getByRole("button", { name: "Download PDF draft", exact: true }).click()
+    const pdf = await pdfDownload
+    assert.equal(pdf.suggestedFilename(), "crossclause-draft-revision-2.pdf")
+    const text = execFileSync("pdftotext", ["-layout", await pdf.path(), "-"], { encoding: "utf8" })
+    assert(text.includes(body))
+    assert(!text.includes("Queued before restart"))
+    console.log("DOC-006 the isolated Compose renderer returned a searchable PDF of the fixed revision.")
+  }
 } finally {
   await browser.close()
 }

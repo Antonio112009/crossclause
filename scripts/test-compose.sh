@@ -5,8 +5,8 @@ set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 mode=${1:-}
-if [[ "$#" -gt 1 || ( "$#" -eq 1 && "$mode" != "--benchmark" ) ]]; then
-  echo "Usage: bash scripts/test-compose.sh [--benchmark]" >&2
+if [[ "$#" -gt 1 || ( "$#" -eq 1 && "$mode" != "--benchmark" && "$mode" != "--pdf" ) ]]; then
+  echo "Usage: bash scripts/test-compose.sh [--benchmark | --pdf]" >&2
   exit 2
 fi
 if [[ "$mode" == "--benchmark" ]]; then
@@ -35,17 +35,25 @@ certificate="$temporary/proxy.crt"
 proxy_port="$temporary/proxy.port"
 resource_limits="$temporary/limits.yaml"
 compose=(docker compose --env-file "$fixture" --project-name "$project" --file compose.yaml)
+services=(db migrate web integrity-worker)
+pdf_image=""
+if [[ "$mode" == "--pdf" ]]; then
+  compose+=(--file compose.pdf.yaml)
+  services+=(pdf-renderer)
+  pdf_image="$project:pdf"
+fi
 
 clean_up() {
   local status=$?
   if (( status != 0 )); then
-    if [[ -s "$fixture" ]]; then "${compose[@]}" logs --no-color db migrate web integrity-worker >&2 || true; fi
+    if [[ -s "$fixture" ]]; then "${compose[@]}" logs --no-color "${services[@]}" >&2 || true; fi
   fi
   if [[ -n "$proxy_pid" ]]; then
     kill "$proxy_pid" 2>/dev/null || true
     wait "$proxy_pid" 2>/dev/null || true
   fi
   if [[ -s "$fixture" ]]; then "${compose[@]}" down --volumes --remove-orphans; fi
+  if [[ -n "$pdf_image" ]]; then docker image rm "$pdf_image" >/dev/null 2>&1 || true; fi
   rm -f "$fixture" "$key" "$certificate" "$proxy_port" "$resource_limits"
   rmdir "$temporary"
 }
@@ -73,8 +81,10 @@ image="$project:local"
   for setting in CROSSCLAUSE_DB_ADMIN_PASSWORD CROSSCLAUSE_MIGRATOR_PASSWORD CROSSCLAUSE_AUTH_PASSWORD CROSSCLAUSE_APP_PASSWORD CROSSCLAUSE_AUTH_SECRET; do
     printf '%s=%s\n' "$setting" "$(openssl rand -hex 32)"
   done
+  if [[ -n "$pdf_image" ]]; then printf 'CROSSCLAUSE_PDF_IMAGE=%s\n' "$pdf_image"; fi
 } > "$fixture"
 
+if [[ -n "$pdf_image" ]]; then docker build -f Dockerfile.pdf --tag "$pdf_image" .; fi
 docker build --tag "$image" .
 trap 'clean_up; docker image rm "$image" >/dev/null' EXIT
 if startup_output=$(docker run --rm --network none "$image" 2>&1); then
@@ -106,6 +116,14 @@ fi
 "${compose[@]}" config --quiet
 "${compose[@]}" up -d --wait --wait-timeout 90
 test "$("${https[@]}" -fsS -o /dev/null -w '%{http_code}' "$origin/api/ready")" = 204
+if [[ -n "$pdf_image" ]]; then
+  test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$("${compose[@]}" ps -q pdf-renderer)")" = none
+  "${compose[@]}" exec -T pdf-renderer sh -ec '
+    test "$(id -u)" -ne 0
+    test ! -e /run/secrets/CROSSCLAUSE_APP_PASSWORD
+    test ! -e /run/secrets/CROSSCLAUSE_AUTH_SECRET
+  '
+fi
 db_fixture=(exec -T db psql -X -q -v ON_ERROR_STOP=1 -d crossclause -U postgres)
 if [[ "$mode" == "--benchmark" ]]; then
   export CROSSCLAUSE_FIXTURE_PASSWORD="Aa1!$(openssl rand -hex 24)"
@@ -156,7 +174,7 @@ assert.deepEqual(await response.json(), { ok: true })
 assert(response.headers.getSetCookie().some(cookie => /;\s*httponly(?:;|$)/i.test(cookie) && /;\s*secure(?:;|$)/i.test(cookie)))
 JS
 "${compose[@]}" run --rm -T --no-deps migrate
-CROSSCLAUSE_URL="$origin" node tests/browser/compose-restart.mjs "${compose[@]}"
+CROSSCLAUSE_URL="$origin" CROSSCLAUSE_SMOKE_PDF="$pdf_image" node tests/browser/compose-restart.mjs "${compose[@]}"
 if printf '%s\n' "$CROSSCLAUSE_FIXTURE_PASSWORD" | "${compose[@]}" "${owner[@]}"; then
   echo "Repeated owner provisioning unexpectedly succeeded" >&2
   exit 1
@@ -164,4 +182,6 @@ fi
 
 echo "OPS-001 the hosted stack retained its first owner and the saved contract after a restart."
 
-bash scripts/test-compose-backup.sh "$fixture" "$project"
+export_count=1
+if [[ -n "$pdf_image" ]]; then export_count=2; fi
+bash scripts/test-compose-backup.sh "$fixture" "$project" "$export_count"

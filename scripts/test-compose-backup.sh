@@ -4,7 +4,8 @@ set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
-if [[ "$#" -ne 2 || ! "$2" =~ ^crossclause-smoke-[0-9]+$ ]]; then
+export_count=${3:-1}
+if [[ "$#" -lt 2 || "$#" -gt 3 || ! "$2" =~ ^crossclause-smoke-[0-9]+$ || ! "$export_count" =~ ^[12]$ ]]; then
   echo "This check requires the disposable Compose test project." >&2
   exit 2
 fi
@@ -61,29 +62,29 @@ SELECT set_config('crossclause.actor_id', :'original_actor', true) AS actor_cont
 SELECT 'owner-visible=' || count(*) FROM crossclause.contract_revision;
 SELECT 'owner-completed-checks=' || count(*) FROM crossclause.integrity_run
   WHERE status = 'completed' AND revision = 2 AND result->>'checkedClauses' = '1';
-SELECT 'owner-visible-exports=' || count(*) FROM crossclause.word_export_event;
+SELECT 'owner-visible-exports=' || count(*) FROM crossclause.document_export_event;
 SELECT 'owner-export-fingerprint=' || encode(sha256(convert_to(
-    jsonb_build_array(actor_id, snapshot_id, revision, request_id, created_at)::text, 'UTF8')), 'hex')
-  FROM crossclause.word_export_event
+    jsonb_build_array(actor_id, snapshot_id, revision, request_id, created_at, format)::text, 'UTF8')), 'hex')
+  FROM crossclause.document_export_event
   WHERE actor_id = :'original_actor'::uuid AND revision = 2 AND snapshot_id IN (
     SELECT snapshot_id FROM crossclause.contract_snapshot WHERE name = 'Queued before restart'
-  );
+  ) ORDER BY event_id;
 SELECT set_config('crossclause.actor_id', '10000000-0000-4000-8000-000000000099', true) AS actor_context \gset
 SELECT 'outsider-visible=' || count(*) FROM crossclause.contract_revision;
 SELECT 'outsider-visible-checks=' || count(*) FROM crossclause.integrity_run;
-SELECT 'outsider-visible-exports=' || count(*) FROM crossclause.word_export_event;
+SELECT 'outsider-visible-exports=' || count(*) FROM crossclause.document_export_event;
 ROLLBACK;
 SQL
 inspect=(psql -X -Atq -v ON_ERROR_STOP=1 -d crossclause -U postgres)
 source_state=$("${compose[@]}" exec -T db "${inspect[@]}" < "$work/inspect.sql")
 restored_state=$(docker exec -i "$restored" "${inspect[@]}" < "$work/inspect.sql")
 test "$source_state" = "$restored_state"
-test "$(printf '%s\n' "$restored_state" | wc -l | tr -d '[:space:]')" = 9
+test "$(printf '%s\n' "$restored_state" | wc -l | tr -d '[:space:]')" = "$((8 + export_count))"
 printf '%s\n' "$restored_state" | grep -Fxq 'owner-visible=2'
 printf '%s\n' "$restored_state" | grep -Fxq 'outsider-visible=0'
 printf '%s\n' "$restored_state" | grep -Fxq 'owner-completed-checks=1'
 printf '%s\n' "$restored_state" | grep -Fxq 'outsider-visible-checks=0'
-printf '%s\n' "$restored_state" | grep -Fxq 'owner-visible-exports=1'
-printf '%s\n' "$restored_state" | grep -Eq '^owner-export-fingerprint=[0-9a-f]{64}$'
+printf '%s\n' "$restored_state" | grep -Fxq "owner-visible-exports=$export_count"
+test "$(printf '%s\n' "$restored_state" | grep -Ec '^owner-export-fingerprint=[0-9a-f]{64}$')" = "$export_count"
 printf '%s\n' "$restored_state" | grep -Fxq 'outsider-visible-exports=0'
 echo "OPS-004 the isolated restore retained revisions, check results and export attribution in $((SECONDS - restore_started))s. Access boundaries held."

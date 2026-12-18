@@ -87,6 +87,14 @@ An example fixture uses clause C4 with field paymentDays and a reference to C3. 
 2. Build paginated preview and PDF from the same print tree, page geometry and pinned local fonts. Evaluate [Playwright PDF output](https://playwright.dev/docs/api/class-page#page-pdf) in an isolated worker with no network. Wait for fonts and assets. Use the actual PDF as the final preview if browser layout diverges.
 3. Compare semantic content across both files and visual pagination between PDF and preview. Word pagination may differ. Display substitutions and unsupported features before export. Verify the DOCX package, comments, tracked revisions, relationships and PDF metadata contain no private content.
 
+### Isolated PDF layout trial · 18 December 2026
+
+The synthetic A4 agreement used a cover, contents, watermark, running footer and a table with 50 entries in a single long row. Playwright 1.66.0 and Chromium 160.0.8195.19 on Linux arm64 printed the current client HTML. The browser ran as an unprivileged user in a read-only container without a network or mounted application data. Chromium started with its browser sandbox when the container used the [Playwright 1.66 seccomp profile](https://github.com/microsoft/playwright/blob/v1.66.0/utils/docker/seccomp_profile.json) and the `SYS_CHROOT` capability. Neither the empty capability set nor Docker’s default profile supported that sandbox on this host.
+
+Two runs produced the same 13 page images and named destinations. The A4 PDF had selectable text, document tags, a contents outline and embedded fonts. The table header repeated across all three pages of the long row. LibreOfficeDev 26.8.0.0.alpha0 rendered the editable Word copy as 12 pages. Both formats kept all 50 table entries, ten references and the footnote. The Linux browser selected Liberation Serif for the body. The trial does not establish a pinned production font set, browser sandbox support on other host platforms, a distributable image or a download from the application.
+
+The local PDF Compose walkthrough on the same day built the separate Debian renderer with Chromium 161.0.8219.4 and Liberation 1:2.1.5-3. It reopened a saved snapshot after restart and downloaded a searchable PDF through the HTTPS workspace. Isolated restoration retained both the Word and PDF export events. The optional renderer remains subject to installation checks on other host architectures.
+
 ## Decision record to complete after prototyping
 
 | Fixture | Required observation | Reject if |

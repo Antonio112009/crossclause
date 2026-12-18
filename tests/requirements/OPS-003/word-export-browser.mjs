@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
+import { readFile } from "node:fs/promises"
+import { createServer } from "node:http"
+import { once } from "node:events"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
+import { withOrganisationRead, withOrganisationWrite } from "../../../src/server/organisations.ts"
 import { createProject } from "../../../src/server/projects.ts"
-import { listWordExportEvents, recordWordExport } from "../../../src/server/word-export-events.ts"
+import { listDocumentExportEvents, recordDocumentExport } from "../../../src/server/document-export-events.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -16,6 +20,42 @@ const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
 const browser = await chromium.launch()
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const partial = Buffer.from("%PDF-1.7 partial document")
+const renderInputs = []
+const waitingForRevocation = Promise.withResolvers()
+const finishRendering = Promise.withResolvers()
+let renderedPdf
+let allowRender = false
+let waitForRevocation = false
+const renderer = createServer(async (request, response) => {
+  const chunks = []
+  for await (const chunk of request) chunks.push(chunk)
+  const html = Buffer.concat(chunks).toString("utf8")
+  renderInputs.push(html)
+  let pdf = partial
+  if (allowRender) {
+    try {
+      const page = await browser.newPage({ javaScriptEnabled: false })
+      try {
+        await page.setContent(html)
+        pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true })
+        renderedPdf = pdf
+      } finally {
+        await page.close()
+      }
+    } catch (error) {
+      response.writeHead(500).end()
+      return
+    }
+  }
+  if (waitForRevocation) {
+    waitingForRevocation.resolve()
+    await finishRendering.promise
+  }
+  response.writeHead(200, { "content-type": "application/pdf", "content-length": pdf.length }).end(pdf)
+})
+renderer.listen(process.env.CROSSCLAUSE_PDF_SOCKET)
+await once(renderer, "listening")
 
 try {
   const owner = await browser.newPage()
@@ -48,12 +88,22 @@ try {
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).status, "saved")
   const snapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Internal snapshot label" })
   assert(snapshot)
-  const endpoint = `${projectUrl}/contracts/${scope.contractId}/versions/${snapshot.id}/print/word`
+  const print = `${projectUrl}/contracts/${scope.contractId}/versions/${snapshot.id}/print`
+  const endpoint = print + "/word"
+  const pdfEndpoint = print + "/pdf"
+  const current = structuredClone(draft)
+  current.clauses[current.order[0]].content[0].content[0].text = "Working revision only."
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft: current })).status, "saved")
+  const pdfHead = await editor.request.head(pdfEndpoint)
+  assert.equal(pdfHead.status(), 200)
+  assert.equal(pdfHead.headers()["content-type"], "application/pdf")
+  assert.equal((await reader.request.get(pdfEndpoint)).status(), 404)
+  assert.equal(renderInputs.length, 0)
   assert.equal((await editor.request.head(endpoint)).status(), 200)
   assert.equal((await reader.request.get(endpoint)).status(), 404)
   assert.equal((await owner.request.get(endpoint.replace(snapshot.id, randomUUID()))).status(), 404)
-  assert.deepEqual((await listWordExportEvents(pool, scope, null)).events, [])
-  assert.equal(await recordWordExport(pool, scope, { id: snapshot.id, revision: 1 }, randomUUID()), false)
+  assert.deepEqual((await listDocumentExportEvents(pool, scope, null)).events, [])
+  assert.equal(await recordDocumentExport(pool, scope, { id: snapshot.id, revision: 1 }, randomUUID(), "word"), false)
 
   const word = await editor.request.get(endpoint)
   assert.equal(word.status(), 200)
@@ -61,13 +111,13 @@ try {
   assert.match(requestId, /^[0-9a-f-]{36}$/)
   const people = await listProjectAccess(pool, scope)
   const editorId = people.find(person => person.email === colleague.email).id
-  assert.deepEqual((await listWordExportEvents(pool, { ...scope, actorId: editorId }, null)).events, [])
-  assert.deepEqual((await listWordExportEvents(pool, other, null)).events, [])
-  await assert.rejects(pool.query("UPDATE crossclause.word_export_event SET revision = 1"), { code: "42501" })
-  await assert.rejects(pool.query("DELETE FROM crossclause.word_export_event"), { code: "42501" })
+  assert.deepEqual((await listDocumentExportEvents(pool, { ...scope, actorId: editorId }, null)).events, [])
+  assert.deepEqual((await listDocumentExportEvents(pool, other, null)).events, [])
+  await assert.rejects(pool.query("UPDATE crossclause.document_export_event SET revision = 1"), { code: "42501" })
+  await assert.rejects(pool.query("DELETE FROM crossclause.document_export_event"), { code: "42501" })
 
   await owner.goto(projectUrl + "/people")
-  const history = owner.getByRole("region", { name: "Word export history" })
+  const history = owner.getByRole("region", { name: "Document export history" })
   const entry = history.getByRole("listitem").filter({ hasText: "Word copy prepared" })
   await entry.getByText(/^Audit Editor ·.*UTC$/).waitFor()
   assert.equal(await entry.getByRole("link", { name: "Revision 2" }).getAttribute("href"),
@@ -79,12 +129,70 @@ try {
   const entryText = await entry.textContent()
   assert(![content, colleague.email, snapshot.name].some(value => entryText.includes(value)))
 
+  await editor.goto(print)
+  await editor.getByRole("button", { name: "Download PDF draft", exact: true }).click()
+  await editor.getByRole("alert").getByText(/Could not prepare the PDF/).waitFor()
+  assert.equal((await listDocumentExportEvents(pool, scope, null)).events.length, 1)
+  await editor.getByRole("button", { name: "Print or save as PDF", exact: true }).waitFor()
+  allowRender = true
+  const capture = editor.waitForEvent("download")
+  await editor.getByRole("button", { name: "Retry PDF download", exact: true }).click()
+  const download = await capture
+  assert.equal(download.suggestedFilename(), "crossclause-draft-revision-2.pdf")
+  assert.deepEqual(await readFile(await download.path()), renderedPdf)
+  const source = await (await editor.request.get(print + "/content")).text()
+  assert.equal(renderInputs.length, 2)
+  assert(renderInputs.every(html => html === source && html.includes(content)))
+  assert(!source.includes("Working revision only.") && !source.includes(snapshot.name))
+  const [pdfEvent, wordEvent] = (await listDocumentExportEvents(pool, scope, null)).events
+  assert.deepEqual([pdfEvent.format, wordEvent.format], ["pdf", "word"])
+  assert.deepEqual([pdfEvent.actorId, pdfEvent.snapshotId, pdfEvent.revision], [editorId, snapshot.id, 2])
+  await owner.reload()
+  await history.getByRole("listitem").filter({ hasText: "PDF copy prepared" }).getByText(/^Audit Editor ·.*UTC$/).waitFor()
+
+  await editor.goto(origin + "/workspace")
+  await editor.getByLabel("Interface language", { exact: true }).selectOption("ru")
+  await editor.getByRole("button", { name: "Apply language", exact: true }).click()
+  await editor.getByRole("heading", { name: "Организации", exact: true }).waitFor()
+  await editor.goto(print)
+  const printHeading = editor.getByRole("heading", { name: "Просмотр для печати", exact: true })
+  await printHeading.waitFor()
+  assert.equal(await printHeading.evaluate(heading => heading.closest("[lang]").lang), "ru")
+  await editor.getByRole("button", { name: "Скачать черновик в PDF", exact: true }).waitFor()
+  await editor.getByRole("link", { name: "Скачать черновик Word", exact: true }).waitFor()
+  assert.equal(await (await editor.request.get(print + "/content")).text(), source)
+
+  waitForRevocation = true
+  const revokedExport = editor.request.get(pdfEndpoint)
+  await waitingForRevocation.promise
   const revoke = owner.getByRole("button", { name: "Remove access for Audit Editor", exact: true })
   await revoke.click()
   await revoke.waitFor({ state: "hidden" })
+  finishRendering.resolve()
+  assert.equal((await revokedExport).status(), 404)
   assert.equal((await editor.request.get(endpoint)).status(), 404)
-  assert.equal((await listWordExportEvents(pool, scope, null)).events.length, 1)
+  assert.equal((await editor.request.get(pdfEndpoint)).status(), 404)
+  assert.equal((await listDocumentExportEvents(pool, scope, null)).events.length, 2)
   await entry.getByText(/^Audit Editor ·.*UTC$/).waitFor()
+
+  const oldHistory = oldScope => withOrganisationRead(pool, oldScope, async client => {
+    const { rows } = await client.query(`
+      SELECT request_id FROM crossclause.word_export_event
+      WHERE organisation_id = $1 AND project_id = $2 ORDER BY event_id
+    `, [scope.organisationId, scope.projectId])
+    return rows.map(row => row.request_id)
+  })
+  assert.deepEqual(await oldHistory(scope), [requestId])
+  assert.deepEqual(await oldHistory({ ...scope, actorId: editorId }), [])
+  const legacyRequest = randomUUID()
+  await withOrganisationWrite(pool, scope, client => client.query(`
+    INSERT INTO crossclause.word_export_event (organisation_id, project_id, contract_id, snapshot_id, revision, request_id)
+    VALUES ($1, $2, $3, $4, $5, $6)
+  `, [scope.organisationId, scope.projectId, scope.contractId, snapshot.id, snapshot.revision, legacyRequest]))
+  assert.deepEqual(await oldHistory(scope), [requestId, legacyRequest])
+  const [legacy] = (await listDocumentExportEvents(pool, scope, null)).events
+  assert.deepEqual([legacy.format, legacy.requestId], ["word", legacyRequest])
 } finally {
-  await Promise.all([browser.close(), pool.end()])
+  finishRendering.resolve()
+  await Promise.all([browser.close(), pool.end(), new Promise(resolve => renderer.close(resolve))])
 }

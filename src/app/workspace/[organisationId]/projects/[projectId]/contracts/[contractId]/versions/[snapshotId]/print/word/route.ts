@@ -5,7 +5,7 @@ import { writeDraftDocx } from "@/lib/docx"
 import { readClientSnapshot } from "@/server/client-snapshot"
 import { resolveClientLogo } from "@/server/letterhead-logo"
 import { validUuid } from "@/server/organisations"
-import { recordWordExport } from "@/server/word-export-events"
+import { recordDocumentExport } from "@/server/document-export-events"
 
 const headers = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" }
 
@@ -32,7 +32,7 @@ export async function GET(request: Request, { params }: {
     const archive = await writeDraftDocx(source.draft, source.letterhead,
       logo && { data: logo.png, width: logo.width, height: logo.height })
     const requestId = randomUUID()
-    if (!await recordWordExport(pool, scope, source.snapshot, requestId)) return new Response(null, { status: 404, headers })
+    if (!await recordDocumentExport(pool, scope, source.snapshot, requestId, "word")) return new Response(null, { status: 404, headers })
     return new Response(archive, { headers: { ...downloadHeaders, "x-request-id": requestId } })
   } catch {
     return new Response(null, { status: 503, headers })

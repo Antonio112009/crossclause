@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+services:
+  web:
+    environment:
+      CROSSCLAUSE_PDF_SOCKET: /run/crossclause-pdf/renderer.sock
+    depends_on:
+      pdf-renderer:
+        condition: service_started
+    volumes:
+      - pdf-socket:/run/crossclause-pdf:ro
+
+  pdf-renderer:
+    image: ${CROSSCLAUSE_PDF_IMAGE:-crossclause-pdf:local}
+    network_mode: none
+    environment:
+      CROSSCLAUSE_PDF_SOCKET: /run/crossclause-pdf/renderer.sock
+    volumes:
+      - pdf-socket:/run/crossclause-pdf
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=192m
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./deploy/pdf-browser-seccomp.json
+    cap_drop: [ALL]
+    cap_add: [SYS_CHROOT]
+    init: true
+    read_only: true
+    mem_limit: 1g
+    cpus: 2
+    shm_size: 256m
+    restart: unless-stopped
+
+volumes:
+  pdf-socket:

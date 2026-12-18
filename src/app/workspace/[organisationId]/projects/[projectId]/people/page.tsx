@@ -11,7 +11,7 @@ import { readProject } from "@/server/projects"
 import { listProjectInvitations } from "@/server/project-invitations"
 import { listProjectAccess } from "@/server/project-access"
 import { accessEventLabels, listProjectAccessEvents, projectEventCursor } from "@/server/project-access-events"
-import { listWordExportEvents } from "@/server/word-export-events"
+import { listDocumentExportEvents } from "@/server/document-export-events"
 import { ProjectInvitationForm, RemoveProjectAccessButton, RevokeInvitationButton } from "./invitation-form"
 
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
@@ -36,7 +36,7 @@ export default async function ProjectPeoplePage({ params, searchParams }: {
   const exportsBefore = projectEventCursor(search.exportsBefore)
   const access = await Promise.all([
     listProjectAccess(pool, scope), listProjectInvitations(pool, scope),
-    listProjectAccessEvents(pool, scope, before), listWordExportEvents(pool, scope, exportsBefore),
+    listProjectAccessEvents(pool, scope, before), listDocumentExportEvents(pool, scope, exportsBefore),
   ]).catch(() => null)
   if (!access) return <IdentityUnavailable />
   const [people, pending, history, exports] = access
@@ -102,11 +102,11 @@ export default async function ProjectPeoplePage({ params, searchParams }: {
       {history.earlier && <Link className="workspace-back" href={`${activityHref}?before=${history.earlier}#access-activity`}>Older activity</Link>}
     </section>
     <section className="workspace-projects" id="word-exports" aria-labelledby="word-exports-title">
-      <h2 id="word-exports-title">Word export history</h2>
+      <h2 id="word-exports-title">Document export history</h2>
       {exports.events.length > 0 ? <ol className="organisation-list">
         {exports.events.map(event => <li key={event.id} className="version-row access-event">
           <div className="organisation-title">
-            <strong>Word copy prepared</strong>
+            <strong>{event.format === "pdf" ? "PDF" : "Word"} copy prepared</strong>
             <span>{event.actor} · <time dateTime={event.at.toISOString()}>{utcDate.format(event.at)} UTC</time></span>
             <Link href={`${projectHref}/contracts/${event.contractId}?revision=${event.revision}`}>Revision {event.revision}</Link>
           </div>
@@ -120,9 +120,9 @@ export default async function ProjectPeoplePage({ params, searchParams }: {
             </dl>
           </details>
         </li>)}
-      </ol> : <p className="projects-empty">No Word exports on this page.</p>}
-      {exportsBefore && <Link className="workspace-back" href={activityHref + "#word-exports"}>Latest Word exports</Link>}
-      {exports.earlier && <Link className="workspace-back" href={`${activityHref}?exportsBefore=${exports.earlier}#word-exports`}>Older Word exports</Link>}
+      </ol> : <p className="projects-empty">No document exports on this page.</p>}
+      {exportsBefore && <Link className="workspace-back" href={activityHref + "#word-exports"}>Latest exports</Link>}
+      {exports.earlier && <Link className="workspace-back" href={`${activityHref}?exportsBefore=${exports.earlier}#word-exports`}>Older exports</Link>}
     </section>
   </IdentityShell>
 }
