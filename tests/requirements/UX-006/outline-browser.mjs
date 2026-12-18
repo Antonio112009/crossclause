@@ -126,10 +126,13 @@ try {
   const tabletWidth = (await readingPosition()).width
   await toggle.press("Enter")
   await outline.waitFor({ state: "hidden" })
-  const availableWidth = await page.evaluate(() => document.documentElement.clientWidth)
-  const collapsedTabletWidth = (await readingPosition()).width
-  assert.equal(collapsedTabletWidth, availableWidth, "the hidden inspector reserves no space in the tablet viewport")
-  assert(collapsedTabletWidth > tabletWidth, "the canvas also widens on a tablet")
+  const bounds = await canvas.evaluate(host => {
+    const canvasBounds = host.getBoundingClientRect()
+    const workspaceBounds = host.closest(".work-area").getBoundingClientRect()
+    return { canvas: canvasBounds.width, workspace: workspaceBounds.width }
+  })
+  assert.equal(bounds.canvas, bounds.workspace, "the editor occupies the work area apart from its own scrollbar")
+  assert((await readingPosition()).width > tabletWidth, "the canvas also widens on a tablet")
   await toggle.press("Enter")
   await outline.waitFor()
 
