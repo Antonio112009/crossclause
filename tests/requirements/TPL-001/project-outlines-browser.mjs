@@ -52,7 +52,7 @@ try {
   const id = new URL(templateUrl).searchParams.get("template")
   const source = { id, version: 1 }
   await owner.getByRole("heading", { name: outline, exact: true }).waitFor()
-  await owner.getByText(purpose, { exact: true }).waitFor()
+  await owner.getByRole("region", { name: outline, exact: true }).getByRole("paragraph").filter({ hasText: purpose }).waitFor()
   assert.deepEqual(await owner.locator(".template-preview ol > li").allTextContents(), headers)
   const previewInputs = page => page.getByRole("region", { name: "Inputs to collect", exact: true }).getByRole("listitem")
   assert.deepEqual(await previewInputs(owner).allTextContents(), ["Other party", "Currency"])

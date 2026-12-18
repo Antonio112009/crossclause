@@ -1,36 +1,40 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useActionState, useState } from "react"
+import { useActionState, useId, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { draftingBriefFields } from "@/lib/drafting-brief"
-import { projectTemplateHeadingLimit, projectTemplateNameLimit, projectTemplateOutlineLimit, projectTemplatePurposeLimit } from "@/lib/project-template-outlines"
+import { projectTemplateHeadingLimit, projectTemplateNameLimit, projectTemplateOutlineLimit, projectTemplatePurposeLimit, type ProjectTemplateOutline } from "@/lib/project-template-outlines"
 
-export function TemplateOutlineForm({ action, sourceHeadings }: {
+export function TemplateOutlineForm({ action, sourceHeadings, initial, submitLabel = "Save template outline" }: {
   sourceHeadings?: string[]
+  initial?: ProjectTemplateOutline
+  submitLabel?: string
   action: (_previous: string | null, form: FormData) => Promise<string | null>
 }) {
   const [message, submit, pending] = useActionState(action, null)
-  const [name, setName] = useState("")
-  const [purpose, setPurpose] = useState("")
+  const formId = useId()
+  const [name, setName] = useState(initial?.name ?? "")
+  const [purpose, setPurpose] = useState(initial?.purpose ?? "")
   const largeOutline = sourceHeadings && sourceHeadings.length > projectTemplateHeadingLimit
-  const [headings, setHeadings] = useState(sourceHeadings && !largeOutline ? sourceHeadings.join("\n") : "")
+  const [headings, setHeadings] = useState(initial?.headings.join("\n") ?? (sourceHeadings && !largeOutline ? sourceHeadings.join("\n") : ""))
+  const [requiredFields, setRequiredFields] = useState(initial?.requiredFields ?? [])
   const [selected, setSelected] = useState<number[]>([])
 
   return <form className="identity-form" action={submit}>
     <fieldset disabled={pending}>
       <div className="identity-input">
-        <label htmlFor="outline-name">Template name</label>
-        <input id="outline-name" name="name" value={name} onChange={event => setName(event.target.value)}
+        <label htmlFor={formId + "-name"}>Template name</label>
+        <input id={formId + "-name"} name="name" value={name} onChange={event => setName(event.target.value)}
           required maxLength={projectTemplateNameLimit} />
       </div>
       <div className="identity-input">
-        <label htmlFor="outline-purpose">Purpose</label>
-        <textarea id="outline-purpose" name="purpose" value={purpose} onChange={event => setPurpose(event.target.value)}
+        <label htmlFor={formId + "-purpose"}>Purpose</label>
+        <textarea id={formId + "-purpose"} name="purpose" value={purpose} onChange={event => setPurpose(event.target.value)}
           rows={2} maxLength={projectTemplatePurposeLimit} />
       </div>
-      {largeOutline && <div className="outline-source-choices" role="group" aria-labelledby="outline-source-title">
-        <p id="outline-source-title">Choose up to {projectTemplateHeadingLimit} saved headings</p>
+      {largeOutline && <div className="outline-source-choices" role="group" aria-labelledby={formId + "-source-title"}>
+        <p id={formId + "-source-title"}>Choose up to {projectTemplateHeadingLimit} saved headings</p>
         <ul>{sourceHeadings.map((heading, index) => {
           const included = selected.includes(index)
           return <li key={index}><label>
@@ -45,21 +49,26 @@ export function TemplateOutlineForm({ action, sourceHeadings }: {
         </Button>
       </div>}
       <div className="identity-input">
-        <label htmlFor="outline-headings">Clause headings, one per line</label>
-        <textarea id="outline-headings" name="headings" value={headings} onChange={event => setHeadings(event.target.value)}
+        <label htmlFor={formId + "-headings"}>Clause headings, one per line</label>
+        <textarea id={formId + "-headings"} name="headings" value={headings} onChange={event => setHeadings(event.target.value)}
           rows={5} required maxLength={projectTemplateOutlineLimit} />
       </div>
       <details className="space-y-2">
         <summary>Inputs to collect</summary>
         <div className="space-y-2" role="group" aria-label="Drafting brief inputs">
           {draftingBriefFields.map(({ name, label }) => <label key={name} className="flex items-center gap-2">
-            <input type="checkbox" name="requiredField" value={name} className="size-4" style={{ minHeight: 0, padding: 0 }} />
+            <input type="checkbox" name="requiredField" value={name} className="size-4" style={{ minHeight: 0, padding: 0 }}
+              checked={requiredFields.includes(name)}
+              onChange={event => {
+                const checked = event.target.checked
+                setRequiredFields(previous => checked ? [...previous, name] : previous.filter(field => field !== name))
+              }} />
             {label}
           </label>)}
         </div>
       </details>
       {message && <p className="identity-error" role="alert">{message}</p>}
-      <Button type="submit">{pending ? "Saving…" : "Save template outline"}</Button>
+      <Button type="submit">{pending ? "Saving…" : submitLabel}</Button>
     </fieldset>
   </form>
 }

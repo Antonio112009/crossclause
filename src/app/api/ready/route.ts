@@ -31,7 +31,7 @@ export async function GET() {
       applicationPool.query("SELECT status, result, retry_of FROM crossclause.integrity_run LIMIT 0"),
       applicationPool.query("SELECT event_type, action_count FROM crossclause.integrity_run_notification LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.word_export_event LIMIT 0"),
-      applicationPool.query("SELECT required_fields FROM crossclause.project_template LIMIT 0"),
+      applicationPool.query("SELECT required_fields, publication_request_id FROM crossclause.project_template LIMIT 0"),
       applicationPool.query("SELECT withdrawn FROM crossclause.project_template_availability LIMIT 0"),
       applicationPool.query("SELECT payment_terms, vat_number FROM crossclause.company_profile_version LIMIT 0"),
       applicationPool.query("SELECT cover_page, footer, watermark, logo_sha256, show_contents, body_font_half_points, running_header FROM crossclause.letterhead_version LIMIT 0"),

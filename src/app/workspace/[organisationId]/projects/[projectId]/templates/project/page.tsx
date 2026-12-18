@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { DraftCreationForm } from "@/components/draft-creation-form"
 import { SignOutButton } from "@/components/identity-forms"
@@ -16,6 +17,7 @@ import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
 import { listProjectTemplates } from "@/server/project-templates"
 import { addProjectTemplateContract, changeProjectTemplateAvailability, saveProjectTemplate } from "../../actions"
+import { publishProjectOutline } from "./actions"
 import { TemplateAvailabilityForm, TemplateOutlineForm } from "./form"
 
 export default async function ProjectOutlineLibrary({ params, searchParams }: {
@@ -60,8 +62,9 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
   const available = templates.filter(item => !item.withdrawn)
   const withdrawn = templates.filter(item => item.withdrawn)
   const candidates = manage ? withdrawn : available
-  const selected = requested === undefined ? candidates[0] : candidates.find(item =>
-    item.id === requested.toLowerCase() && (version === undefined || item.version === version))
+  const selectedId = requested?.toLowerCase() ?? candidates[0]?.id
+  const selected = candidates.filter(item => item.id === selectedId && (version === undefined || item.version === version))
+    .sort((left, right) => right.version - left.version)[0]
   if (requested !== undefined && !selected) notFound()
 
   const projectHref = `/workspace/${organisationId}/projects/${projectId}`
@@ -77,6 +80,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
     </header>
     <TemplateOutlineForm key={source.id} action={save} sourceHeadings={source.headings} />
   </IdentityShell>
+  const t = await getTranslations("projectTemplateVersion")
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={projectHref + "/templates"} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> Starter templates
@@ -87,12 +91,12 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
         <ul className="template-list">{available.map(template => <li key={`${template.id}:${template.version}`}>
           <Link href={`${library}?${new URLSearchParams({ template: template.id, version: String(template.version) })}`}
             aria-current={template.id === selected.id && template.version === selected.version ? "page" : undefined}>
-            {template.name}
+            {template.name} · {t("version", { number: template.version })}
           </Link>
         </li>)}</ul>
       </nav>
       <section className="template-preview" aria-labelledby="selected-project-template">
-        <header><h2 id="selected-project-template">{selected.name}</h2><p>Version {selected.version}</p></header>
+        <header><h2 id="selected-project-template">{selected.name}</h2><p>{t("version", { number: selected.version })}</p></header>
         {selected.purpose && <p>{selected.purpose}</p>}
         <section aria-labelledby="project-template-outline"><h3 id="project-template-outline">Clause outline</h3>
           <ol>{selected.headings.map((heading, index) => <li key={index}>{heading}</li>)}</ol>
@@ -106,6 +110,12 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
           ? <p role="status">This template version is withdrawn. Existing contracts keep their saved source.</p>
           : <DraftCreationForm key={`${selected.id}:${selected.version}`} createLabel="Create from this outline" nameLimit={contractTitleLimit}
             action={addProjectTemplateContract.bind(null, organisationId, projectId, randomUUID(), selected.id, selected.version)} />}
+        {!selected.withdrawn && selected.latestVersion === selected.version && <details className="workspace-projects">
+          <summary>{t("edit")}</summary>
+          <TemplateOutlineForm key={selected.id + ":" + selected.version + ":" + selected.availabilityVersion}
+            initial={selected} submitLabel={t("publish")} action={publishProjectOutline.bind(null, organisationId, projectId,
+              selected.id, selected.version, selected.availabilityVersion, randomUUID())} />
+        </details>}
         {canManage && <TemplateAvailabilityForm key={`${selected.id}:${selected.version}:${selected.availabilityVersion}`}
           withdrawn={selected.withdrawn} action={changeProjectTemplateAvailability.bind(null, organisationId, projectId,
             selected.id, selected.version, selected.availabilityVersion, randomUUID(), !selected.withdrawn)} />}
