@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { saveContract, readContract } from "../../../src/server/contracts.ts"
+import { createContract, saveContract, readContract } from "../../../src/server/contracts.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -16,12 +16,13 @@ const paragraph = (...content) => ({ type: "paragraph", content })
 const clauses = Array.from({ length: 22 }, () => "clause-" + randomUUID())
 const source = clauses[10]
 const target = clauses[0]
+const emptyClause = clauses[20]
 const definition = "Notice date means the date the written notice arrives."
 const ordinaryText = "The parties keep the records used for the agreed delivery process and give written notice when they change it."
 const draft = { order: clauses, clauses: Object.fromEntries(clauses.map((id, index) => [id, {
   type: "doc",
   attrs: { title: id === target ? "Defined dates" : "Provision " + (index + 1) },
-  content: id === target ? [paragraph(text(definition))] : [
+  content: id === target ? [paragraph(text(definition))] : id === emptyClause ? [paragraph()] : [
     paragraph(text(ordinaryText)),
     paragraph(text("Send a written notice under "), ...(id === source ? [{ type: "reference", attrs: { target } }] : [])),
     paragraph(text(ordinaryText + " " + ordinaryText)),
@@ -29,7 +30,8 @@ const draft = { order: clauses, clauses: Object.fromEntries(clauses.map((id, ind
 }])) }
 
 try {
-  const page = await browser.newPage()
+  const context = await browser.newContext()
+  const page = await context.newPage()
   page.setDefaultTimeout(7500)
   await enrolFirstSession(page, { origin, email: "owner@example.test", password })
   await page.getByRole("link", { name: /Browser Fixture Studio/ }).click()
@@ -43,6 +45,17 @@ try {
   const [, , organisationId, , projectId, , contractId] = new URL(contract).pathname.split("/")
   const scope = { organisationId, projectId, contractId, actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID }
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).status, "saved")
+  const schedule = { ...scope, contractId: randomUUID() }
+  const scheduleTitle = "Synthetic reading schedule"
+  const scheduleText = "The different delivery deadline starts on Monday."
+  assert(await createContract(pool, schedule, scheduleTitle))
+  const { draft: scheduleDraft } = await readContract(pool, schedule)
+  scheduleDraft.clauses[scheduleDraft.order[0]].content = [paragraph(text(scheduleText))]
+  assert.equal((await saveContract(pool, schedule, { requestId: randomUUID(), base: 1, draft: scheduleDraft })).status, "saved")
+  await page.goto(contract.replace(contractId, schedule.contractId))
+  await page.getByRole("navigation", { name: "Open contracts", exact: true })
+    .getByRole("link", { name: scheduleTitle, exact: true }).waitFor()
+  const compare = page.getByRole("link", { name: `Compare with ${scheduleTitle} in a new tab`, exact: true })
   const canvas = page.getByTestId("canvas")
   const outline = page.getByRole("navigation", { name: "Document outline", exact: true })
   const inspector = page.getByRole("complementary", { name: "Reference inspector", exact: true })
@@ -63,7 +76,7 @@ try {
       return !!current && current.includes(id)
     }, "Provision 11")
     if (width === 1440) {
-      await button(page, "Toggle inspector").click()
+      await button(page, "Toggle inspector").press("Enter")
       await inspector.waitFor({ state: "hidden" })
     }
     await sourceSection.locator(".clause-body p").first().evaluate(element => {
@@ -84,6 +97,36 @@ try {
     assert.equal(during.from, before.from)
     assert.equal(during.to, before.to)
     assert(Math.abs(during.offset - before.offset) <= 2, "Read should retain the selected line at " + width + " px")
+
+    const openInspector = button(page, "Toggle inspector")
+    await openInspector.press("Enter")
+    const closeInspector = button(inspector, "Close inspector")
+    await closeInspector.waitFor()
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Close inspector")
+    await page.keyboard.press("Tab")
+    const runCheck = button(inspector, "Check saved revision")
+    assert(await runCheck.evaluate(element => element === document.activeElement))
+    await page.keyboard.press("Enter")
+    const finding = inspector.getByRole("link", { name: "Open 21. Provision 21 in revision 2", exact: true })
+    await finding.waitFor()
+    await inspector.getByText("Empty clause", { exact: true }).waitFor()
+    assert.equal(new URL(await finding.getAttribute("href"), origin).searchParams.get("clause"), emptyClause)
+    await page.keyboard.press("Escape")
+    await inspector.waitFor({ state: "hidden" })
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Toggle inspector")
+    assert.deepEqual(await selection(), during)
+
+    const popup = page.waitForEvent("popup")
+    await compare.press("Enter")
+    const comparison = await popup
+    comparison.setDefaultTimeout(7500)
+    await comparison.setViewportSize({ width, height: 900 })
+    await comparison.getByRole("region", { name: "Synthetic long contract", exact: true }).getByText(definition, { exact: true }).waitFor()
+    await comparison.getByRole("region", { name: scheduleTitle, exact: true }).getByText(scheduleText, { exact: true }).waitFor()
+    assert.equal(await comparison.locator("body").evaluate(body => body.scrollWidth), width)
+    assert.equal(new URL(comparison.url()).searchParams.get("right")?.split("?").at(-1), "revision=2")
+    await comparison.close()
+    assert.deepEqual(await selection(), during)
 
     const toggle = button(page, "Toggle outline")
     await toggle.press("Enter")

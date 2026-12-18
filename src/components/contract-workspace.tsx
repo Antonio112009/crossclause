@@ -179,6 +179,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const source = useRef<HTMLElement | null>(null)
   const canvas = useRef<HTMLDivElement>(null)
   const inspector = useRef<HTMLElement>(null)
+  const inspectorClose = useRef<HTMLButtonElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const inspectorScroll = useRef<number[]>([])
   const toolsScroll = useRef<number | null>(null)
@@ -832,7 +833,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             setOutlineVisible(!outlineVisible)
             setMobileInspector(false)
           }}><ListTree /></Button>
-        <Button variant="outline" size="icon" aria-label="Toggle inspector" title="Toggle inspector"
+        <Button variant="outline" size="icon" aria-label="Toggle inspector" title="Toggle inspector" aria-controls={inspectorId}
           onClick={event => {
             if (!reading && window.matchMedia("(min-width: 1050px)").matches) {
               const next = !inspectorVisible
@@ -844,7 +845,12 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                 // The inspector remains usable without local storage.
               }
             } else if (mobileInspector) closeInspector()
-            else { source.current = event.currentTarget; setMobileInspector(true); setOutlineVisible(false) }
+            else {
+              source.current = event.currentTarget
+              setMobileInspector(true)
+              setOutlineVisible(false)
+              requestAnimationFrame(() => inspectorClose.current?.focus({ preventScroll: true }))
+            }
           }}><PanelRight /></Button>
       </div>
     </header>
@@ -985,7 +991,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         <div className="pane-label">
           <Link2 size={16} /><h2>References</h2>
           {notesHref && <a className="stored-project-link" href={notesHref}>Internal notes</a>}
-          <Button size="icon-xs" variant="ghost" aria-label="Close inspector" onClick={closeInspector}><X /></Button>
+          <Button ref={inspectorClose} size="icon-xs" variant="ghost" aria-label="Close inspector" onClick={closeInspector}><X /></Button>
         </div>
         <div className="inspector-body">
           {canWrite && stored && <SavedDraftCheck saved={remote.confirmed} starter={stored.integrityStarter}
