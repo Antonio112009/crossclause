@@ -8,20 +8,26 @@ import { useTranslations } from "next-intl"
 import { Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { hitHref } from "@/components/workspace-search"
-import type { OwnedSearchState } from "@/lib/owned-workspace-search"
+import type { OwnedSearchAccess, OwnedSearchState } from "@/lib/owned-workspace-search"
 import { searchQueryLimit } from "@/lib/workspace-search"
 
-export function OwnedWorkspaceSearch({ current, organisations, action }: {
+const accessCheckMs = 5_000
+
+export function OwnedWorkspaceSearch({ current, organisations, action, recheck }: {
   current: string
   organisations: { id: string; name: string }[]
   action: (form: FormData) => Promise<OwnedSearchState>
+  recheck: (access: OwnedSearchAccess) => Promise<string[] | null>
 }) {
   const t = useTranslations("workspaceSearch")
   const [restoring, setRestoring] = useState(false)
+  const [validation, setValidation] = useState<{ access: OwnedSearchAccess; permitted: string[] | null }>()
+  const refreshing = useRef(false)
   const [state, dispatch, pending] = useActionState(async (_previous: OwnedSearchState, values: FormData) => {
     try {
       return await action(values)
     } finally {
+      refreshing.current = false
       setRestoring(false)
     }
   }, {})
@@ -29,26 +35,80 @@ export function OwnedWorkspaceSearch({ current, organisations, action }: {
 
   useEffect(() => {
     function refresh() {
-      if (!lastQuery.current || pending) return
+      if (!lastQuery.current || pending || refreshing.current) return
       const previous = lastQuery.current
+      refreshing.current = true
       flushSync(() => setRestoring(true))
       startTransition(() => dispatch(previous))
     }
+    function hideResults() {
+      if (lastQuery.current) flushSync(() => setRestoring(true))
+    }
     function hide(event: PageTransitionEvent) {
-      if (event.persisted && lastQuery.current) flushSync(() => setRestoring(true))
+      if (event.persisted) hideResults()
     }
     function resume(event: PageTransitionEvent) {
       if (event.persisted) refresh()
     }
+    function visibility() {
+      if (document.visibilityState === "visible") refresh()
+      else hideResults()
+    }
+    document.addEventListener("visibilitychange", visibility)
     window.addEventListener("focus", refresh)
     window.addEventListener("pagehide", hide)
     window.addEventListener("pageshow", resume)
     return () => {
+      document.removeEventListener("visibilitychange", visibility)
       window.removeEventListener("focus", refresh)
       window.removeEventListener("pagehide", hide)
       window.removeEventListener("pageshow", resume)
     }
   }, [dispatch, pending])
+
+  const access = state.access
+  useEffect(() => {
+    if (!access || pending) return
+    const checkedAccess = access
+    let disposed = false
+    let running = false
+    let deadline: number | undefined
+
+    function settled(permitted: string[] | null) {
+      if (disposed || !running) return
+      running = false
+      window.clearTimeout(deadline)
+      if (!permitted?.length) window.clearInterval(timer)
+      setValidation(previous => ({
+        access: checkedAccess,
+        permitted: permitted && previous?.access === checkedAccess
+          ? previous.permitted?.filter(id => permitted.includes(id)) ?? null
+          : permitted,
+      }))
+    }
+
+    function check() {
+      if (running || document.visibilityState !== "visible") return
+      running = true
+      deadline = window.setTimeout(() => settled(null), accessCheckMs)
+      startTransition(async () => {
+        const permitted = await recheck(checkedAccess).catch(() => null)
+        settled(permitted)
+      })
+    }
+
+    const timer = window.setInterval(check, accessCheckMs)
+    return () => {
+      disposed = true
+      window.clearInterval(timer)
+      window.clearTimeout(deadline)
+    }
+  }, [access, pending, recheck])
+
+  const permitted = validation && validation.access === access ? validation.permitted : undefined
+  const groups = state.groups?.filter(group => permitted === undefined || permitted?.includes(group.organisationId)) ?? []
+  const issue = state.groups && !groups.length ? "unavailable" : state.issue
+  const omitted = groups.length > 0 && (state.omitted || groups.length < (state.groups?.length ?? 0))
 
   if (organisations.length < 2) return <p className="projects-empty">{t("ownedEmpty")}</p>
   return <>
@@ -72,10 +132,10 @@ export function OwnedWorkspaceSearch({ current, organisations, action }: {
       <Button type="submit" disabled={pending}><Search aria-hidden="true" size={16} />{t("search")}</Button>
     </form>
     {(pending || restoring) ? <p role="status">{t("ownedChecking")}</p> : <>
-      {state.issue && <p role="alert">{t(state.issue === "invalidQuery" ? "ownedQueryError"
-        : state.issue === "invalidSelection" ? "ownedSelectionError" : "ownedUnavailable")}</p>}
-      {state.omitted && <p role="status">{t("ownedOmitted")}</p>}
-      {state.groups?.map(group => <section key={group.organisationId} className="workspace-projects"
+      {issue && <p role="alert">{t(issue === "invalidQuery" ? "ownedQueryError"
+        : issue === "invalidSelection" ? "ownedSelectionError" : "ownedUnavailable")}</p>}
+      {omitted && <p role="status">{t("ownedOmitted")}</p>}
+      {groups.map(group => <section key={group.organisationId} className="workspace-projects"
         aria-labelledby={`owned-search-${group.organisationId}`}>
         <h2 id={`owned-search-${group.organisationId}`}>{group.name}</h2>
         {group.hits.length ? <ul className="organisation-list">

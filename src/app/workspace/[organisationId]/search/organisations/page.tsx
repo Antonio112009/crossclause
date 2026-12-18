@@ -9,7 +9,7 @@ import { SignOutButton } from "@/components/identity-forms"
 import { OwnedWorkspaceSearch } from "@/components/owned-workspace-search"
 import { validUuid } from "@/server/organisations"
 import { listOwnedSearchOrganisations } from "@/server/owned-workspace-search"
-import { searchAcrossOwnOrganisations } from "./actions"
+import { recheckSearchAcrossOwnOrganisations, searchAcrossOwnOrganisations } from "./actions"
 
 export default async function OwnedOrganisationsSearchPage({ params }: { params: Promise<{ organisationId: string }> }) {
   const { organisationId } = await params
@@ -35,7 +35,8 @@ export default async function OwnedOrganisationsSearchPage({ params }: { params:
     </header>
     <NextIntlClientProvider messages={{ workspaceSearch }}>
       <OwnedWorkspaceSearch current={originId} organisations={organisations}
-        action={searchAcrossOwnOrganisations.bind(null, originId)} />
+        action={searchAcrossOwnOrganisations.bind(null, originId)}
+        recheck={recheckSearchAcrossOwnOrganisations.bind(null, originId)} />
     </NextIntlClientProvider>
   </IdentityShell>
 }

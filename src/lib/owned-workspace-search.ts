@@ -7,8 +7,14 @@ export type OwnedSearchGroup = {
   hits: WorkspaceSearchHit[]
 }
 
+export type OwnedSearchAccess = {
+  originVersion: number
+  sources: { id: string; version: number }[]
+}
+
 export type OwnedSearchState = {
   groups?: OwnedSearchGroup[]
+  access?: OwnedSearchAccess
   issue?: "invalidQuery" | "invalidSelection" | "unavailable"
   omitted?: boolean
 }
