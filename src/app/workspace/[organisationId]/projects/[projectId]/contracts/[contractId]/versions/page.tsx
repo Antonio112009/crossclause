@@ -13,6 +13,7 @@ import { governingLawName, type GoverningLaw } from "@/lib/governing-law"
 import { draftingBriefFields } from "@/lib/drafting-brief"
 import { compareSnapshots, snapshotNameLimit } from "@/lib/snapshots"
 import { findStarterVersion } from "@/lib/starter-templates"
+import { listSchedulesOmittedFromCopy, type CopySchedule } from "@/server/snapshot-schedules"
 import { listContractSnapshots } from "@/server/contract-snapshots"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { contractTitleLimit, listContractRevisions, readContract } from "@/server/contracts"
@@ -40,6 +41,16 @@ function SigningDetails({ item }: { item: SigningDeclaration }) {
       {utcDate.format(item.declaredAt)} UTC
     </time></span>
   </>
+}
+
+function OmittedSchedules({ entries }: { entries: readonly CopySchedule[] }) {
+  if (!entries.length) return null
+  return <section aria-label="Schedules left out of the copy">
+    <p>These schedules will stay linked to the source snapshot. Link the schedules you need after naming a snapshot in the new draft.</p>
+    <ul className="list-disc ps-5">{entries.map(schedule => <li key={`${schedule.contractId}:${schedule.snapshotId}`}>
+      {schedule.title} · {schedule.name} · Revision {schedule.revision}
+    </li>)}</ul>
+  </section>
 }
 
 function lawForComparison(law: GoverningLaw | null) {
@@ -121,6 +132,10 @@ export default async function VersionsPage({ params, searchParams }: {
   const starterName = findStarterVersion(head.starterId, head.starterVersion)?.title ?? head.starterId
   const defaultCopyTitle = head.title.length + copySuffix.length <= contractTitleLimit ? head.title + copySuffix : head.title
 
+  const copySchedules = head.canEdit && snapshots.length > 0
+    ? await listSchedulesOmittedFromCopy(pool, scope, copyId ? [copyId] : snapshots.map(snapshot => snapshot.id)).catch(() => undefined)
+    : undefined
+
   if (copyId !== undefined) {
     const source = snapshots.find(snapshot => snapshot.id === copyId.toLowerCase())
     if (!source || !head.canEdit) notFound()
@@ -132,9 +147,12 @@ export default async function VersionsPage({ params, searchParams }: {
         <ArrowLeft size={16} aria-hidden="true" /> Back to version history
       </Link>
       <header className="workspace-intro"><h1>Create a copy</h1><p>{source.name} · Revision {source.revision}</p></header>
-      <SnapshotCopyForm initialName={defaultCopyTitle} nameLimit={contractTitleLimit}
-        variables={Array.from(draftTextVariables(saved.draft).values())}
-        action={duplicateSnapshot.bind(null, organisationId, projectId, contractId, source.id, randomUUID())} />
+      {copySchedules ? <>
+        <OmittedSchedules entries={copySchedules.get(source.id) ?? []} />
+        <SnapshotCopyForm initialName={defaultCopyTitle} nameLimit={contractTitleLimit}
+          variables={Array.from(draftTextVariables(saved.draft).values())}
+          action={duplicateSnapshot.bind(null, organisationId, projectId, contractId, source.id, randomUUID())} />
+      </> : <p role="status">Schedule information is unavailable. Reopen version history before copying.</p>}
     </IdentityShell>
   }
 
@@ -201,9 +219,12 @@ export default async function VersionsPage({ params, searchParams }: {
               {head.canEdit && <details className="snapshot-copy-form">
                 <summary aria-label={`Create a draft from this snapshot (${snapshot.name})`}>Create a draft from this snapshot</summary>
                 <p>The new draft starts at revision 1. Review the parties, dates and amounts carried over from this snapshot.</p>
-                <NameForm action={duplicateSnapshot.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID())}
-                  label="New draft title" createLabel="Create copy" nameLimit={contractTitleLimit}
-                  initialName={defaultCopyTitle} />
+                {copySchedules ? <>
+                  <OmittedSchedules entries={copySchedules.get(snapshot.id) ?? []} />
+                  <NameForm action={duplicateSnapshot.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID())}
+                    label="New draft title" createLabel="Create copy" nameLimit={contractTitleLimit}
+                    initialName={defaultCopyTitle} />
+                </> : <p role="status">Schedule information is unavailable. Reopen version history before copying.</p>}
                 <Link className="workspace-back" href={versionsHref + "?copy=" + snapshot.id}>Review text variables before copying</Link>
               </details>}
             </div>

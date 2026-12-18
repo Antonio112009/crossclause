@@ -5,6 +5,7 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, duplicateContractSnapshot, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { linkSnapshotSchedule, listSchedulesOmittedFromCopy, readSnapshotScheduleRegister } from "../../../src/server/snapshot-schedules.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { draftTextVariables } from "../../../src/lib/text-variables.ts"
 import { references } from "../../../src/lib/contract.ts"
@@ -41,6 +42,14 @@ try {
   const snapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Reusable version" })
   assert(snapshot)
 
+  const schedule = { ...scope, contractId: randomUUID() }
+  assert(await createContract(pool, schedule, "Synthetic delivery schedule"))
+  const pinnedSchedule = await nameContractSnapshot(pool, schedule, { id: randomUUID(), revision: 1, name: "Delivery dates" })
+  assert(pinnedSchedule)
+  const unlinked = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Unlinked snapshot" })
+  assert(unlinked)
+  assert(await linkSnapshotSchedule(pool, { ...scope, snapshotId: snapshot.id }, randomUUID(), `${schedule.contractId}:${pinnedSchedule.id}`))
+
   const current = structuredClone(draft)
   for (const id of [first, second]) current.clauses[id].content[0].content[0].attrs.value = "Later Contact"
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft: current })).status, "saved")
@@ -52,9 +61,17 @@ try {
 
   const contract = workspace + "/projects/" + scope.projectId + "/contracts/" + scope.contractId
   await page.goto(contract + "/versions")
-  await page.getByText("Create a draft from this snapshot", { exact: true }).click()
-  await page.getByRole("link", { name: "Review text variables before copying", exact: true }).click()
+  const quickCopy = page.locator("#snapshot-" + snapshot.id)
+  const omittedLabel = "Schedules left out of the copy"
+  const omittedLine = "Synthetic delivery schedule · Delivery dates · Revision 1"
+  await quickCopy.getByText("Create a draft from this snapshot", { exact: true }).click()
+  await quickCopy.getByRole("region", { name: omittedLabel }).getByText(omittedLine, { exact: true }).waitFor()
+  const otherSnapshot = page.locator("#snapshot-" + unlinked.id)
+  await otherSnapshot.getByText("Create a draft from this snapshot", { exact: true }).click()
+  assert.equal(await otherSnapshot.getByRole("region", { name: omittedLabel }).count(), 0)
+  await quickCopy.getByRole("link", { name: "Review text variables before copying", exact: true }).click()
   await page.getByRole("heading", { name: "Create a copy", exact: true }).waitFor()
+  await page.getByRole("region", { name: omittedLabel }).getByText(omittedLine, { exact: true }).waitFor()
   const input = page.getByLabel(field.name, { exact: true })
   assert.equal(await input.inputValue(), field.value)
   await page.getByLabel("New draft title", { exact: true }).fill("Independent field copy")
@@ -67,6 +84,13 @@ try {
   const copy = await readContract(pool, { ...scope, contractId: copyId })
   assert.equal(copy.title, "Independent field copy")
   assert.equal(copy.revision, 1)
+  const copyScope = { ...scope, contractId: copyId }
+  const copiedSnapshot = await nameContractSnapshot(pool, copyScope, { id: randomUUID(), revision: 1, name: "Copy baseline" })
+  assert(copiedSnapshot)
+  assert.equal((await readSnapshotScheduleRegister(pool, { ...copyScope, snapshotId: copiedSnapshot.id })).links.length, 0)
+  const originalSchedules = await listSchedulesOmittedFromCopy(pool, scope, [snapshot.id, unlinked.id])
+  assert.deepEqual(originalSchedules.get(snapshot.id).map(item => item.snapshotId), [pinnedSchedule.id])
+  assert.equal(originalSchedules.has(unlinked.id), false)
   assert.deepEqual(copy.governingLaw, initial.governingLaw)
   assert(copy.draft.order.every(id => !draft.order.includes(id)))
   assert.deepEqual(draftTextVariables(copy.draft).get(field.id), { ...field, value: replacement })

@@ -6,6 +6,30 @@ import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organi
 type ScheduleScope = ContractScope & { snapshotId: string }
 type Schedule = { contractId: string; snapshotId: string; title: string; name: string; revision: number; linkId: string | null }
 
+export type CopySchedule = { contractId: string; snapshotId: string; title: string; name: string; revision: number }
+
+export function listSchedulesOmittedFromCopy(pool: Pool, scope: ContractScope, snapshotIds: string[]):
+  Promise<ReadonlyMap<string, CopySchedule[]>> {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<CopySchedule & { sourceId: string }>(`
+      SELECT link.agreement_snapshot_id AS "sourceId", target.contract_id AS "contractId",
+        target.snapshot_id AS "snapshotId", contract.title, target.name, target.revision
+      FROM crossclause.snapshot_schedule_link AS link
+      JOIN crossclause.contract_snapshot AS target ON
+        (target.organisation_id, target.project_id, target.contract_id, target.snapshot_id) =
+        (link.organisation_id, link.project_id, link.schedule_contract_id, link.schedule_snapshot_id)
+      JOIN crossclause.contract ON
+        (contract.organisation_id, contract.project_id, contract.contract_id) =
+        (target.organisation_id, target.project_id, target.contract_id)
+      WHERE (link.organisation_id, link.project_id, link.agreement_contract_id) = ($1, $2, $3)
+        AND link.agreement_snapshot_id = ANY ($4::uuid[]) AND link.removed_at IS NULL
+        AND crossclause.can_edit_project(link.organisation_id, link.project_id)
+      ORDER BY contract.title, target.revision DESC, target.name, target.snapshot_id
+    `, [scope.organisationId, scope.projectId, scope.contractId, snapshotIds])
+    return Map.groupBy(rows, item => item.sourceId)
+  })
+}
+
 export function readSnapshotScheduleRegister(pool: Pool, scope: ScheduleScope) {
   const keys = [scope.organisationId, scope.projectId, scope.contractId, scope.snapshotId]
   return withOrganisationRead(pool, scope, async client => {
