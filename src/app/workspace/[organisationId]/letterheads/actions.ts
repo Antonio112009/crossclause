@@ -12,7 +12,7 @@ export async function saveOrganisationLetterhead(organisationId: string, id: str
   const details = parseLetterhead({
     name: form.get("name"), paper: form.get("paper"), margin: form.get("margin"),
     typeface: form.get("typeface"), colour: form.get("colour"), heading: form.get("heading"),
-    cover: form.get("cover") === "on", footer: form.get("footer") ?? undefined,
+    cover: form.get("cover") === "on", contents: form.get("contents") === "on", footer: form.get("footer") ?? undefined,
     watermark: form.get("watermark") ?? undefined,
   })
   if (!details) return "Enter a name, choose margins between 15 and 35 mm, and use a dark heading colour."

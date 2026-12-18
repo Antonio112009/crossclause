@@ -26,6 +26,7 @@ export type LetterheadStyle = {
   colour: string
   heading: string
   cover?: boolean
+  contents?: boolean
   footer?: string
   watermark?: LetterheadWatermark
   logoSha256?: string
@@ -62,14 +63,14 @@ function darkInk(colour: string) {
   return 1.05 / (0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05) >= 4.5
 }
 
-export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover" | "footer" | "watermark" | "logoSha256">, unknown> & {
-  cover?: unknown; footer?: unknown; watermark?: unknown; logoSha256?: unknown
+export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover" | "contents" | "footer" | "watermark" | "logoSha256">, unknown> & {
+  cover?: unknown; contents?: unknown; footer?: unknown; watermark?: unknown; logoSha256?: unknown
 }): LetterheadDetails | null {
   const name = singleLine(input.name, letterheadNameLimit)
   const heading = singleLine(input.heading, letterheadHeadingLimit)
   const footer = singleLine(input.footer === undefined ? "" : input.footer, letterheadFooterLimit)
   const invalidFooter = footer === null || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(footer)
-  const { paper, typeface, colour, cover } = input
+  const { paper, typeface, colour, cover, contents } = input
   const watermark = input.watermark === undefined ? "none" : input.watermark
   if (watermark !== "none" && watermark !== "draft" && watermark !== "confidential") return null
   const logoSha256 = input.logoSha256 ?? undefined
@@ -77,7 +78,8 @@ export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cov
   const margin = typeof input.margin === "string" && /^\d{2}$/.test(input.margin) ? Number(input.margin) : input.margin
   if (!name || heading === null || invalidFooter || (paper !== "a4" && paper !== "letter") || (typeface !== "serif" && typeface !== "sans") ||
     typeof margin !== "number" || !Number.isInteger(margin) || margin < 15 || margin > 35 ||
-    typeof colour !== "string" || !darkInk(colour) || (cover !== undefined && typeof cover !== "boolean")) return null
+    typeof colour !== "string" || !darkInk(colour) || (cover !== undefined && typeof cover !== "boolean") ||
+    (contents !== undefined && typeof contents !== "boolean")) return null
   return { name, paper, margin, typeface, colour: colour.toLowerCase(), heading,
-    ...(cover && { cover }), ...(footer && { footer }), ...(watermark !== "none" && { watermark }), ...(logoSha256 && { logoSha256 }) }
+    ...(cover && { cover }), ...(contents && { contents }), ...(footer && { footer }), ...(watermark !== "none" && { watermark }), ...(logoSha256 && { logoSha256 }) }
 }

@@ -83,6 +83,6 @@ export default async function OrganisationLetterheads({ params, searchParams }: 
         none: t("watermarks.none"), draft: t("watermarks.draft"), confidential: t("watermarks.confidential"),
       }} initialLogo={logo && letterheadLogoDataUrl(logo)} logoLabels={{
         field: t("logo"), help: t("logoHelp"), remove: t("removeLogo"), invalid: t("invalidLogo"),
-      }} />
+      }} contentsLabel={t("contents")} />
   </IdentityShell>
 }

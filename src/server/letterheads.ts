@@ -6,7 +6,7 @@ import { normaliseLetterheadLogo } from "./letterhead-logo.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
 
 type Letterhead = RevisionLetterhead & { createdBy: string; createdAt: Date }
-const columns = 'letterhead_id AS id, version, created_by AS "createdBy", created_at AS "createdAt", name, paper, margin, typeface, colour, heading, cover_page AS cover, footer, watermark, logo_sha256 AS "logoSha256"'
+const columns = 'letterhead_id AS id, version, created_by AS "createdBy", created_at AS "createdAt", name, paper, margin, typeface, colour, heading, cover_page AS cover, footer, watermark, logo_sha256 AS "logoSha256", show_contents AS contents'
 
 export function listLetterheads(pool: Pool, scope: OrganisationScope) {
   return withOrganisationRead(pool, scope, async client => {
@@ -33,7 +33,7 @@ export function listProjectLetterheads(pool: Pool, scope: ProjectScope, selected
   return withOrganisationRead(pool, scope, async client => {
     await client.query("SELECT set_config('crossclause.presentation_project_id', $1, true)", [scope.projectId])
     const { rows } = await client.query<RevisionLetterhead>(`
-      SELECT letterhead_id AS id, version, name, paper, margin, typeface, colour, heading, cover_page AS cover, footer, watermark, logo_sha256 AS "logoSha256"
+      SELECT letterhead_id AS id, version, name, paper, margin, typeface, colour, heading, cover_page AS cover, footer, watermark, logo_sha256 AS "logoSha256", show_contents AS contents
       FROM crossclause.letterhead_version
       WHERE organisation_id = $1 AND crossclause.can_edit_project($1, $2)
         AND ($3::uuid IS NULL OR (letterhead_id = $3 AND version = $4))
@@ -66,7 +66,7 @@ export async function saveLetterhead(pool: Pool, scope: OrganisationScope, input
     `, [organisationId, id, base]) : null
     const sha256 = uploaded?.sha256 ?? originalLogo?.rows[0]?.sha256 ?? null
     const matches = (entry?: Letterhead) => entry && Boolean(entry.cover) === Boolean(details.cover) &&
-      (entry.footer ?? "") === (details.footer ?? "") && (entry.watermark ?? "none") === (details.watermark ?? "none") &&
+      Boolean(entry.contents) === Boolean(details.contents) && (entry.footer ?? "") === (details.footer ?? "") && (entry.watermark ?? "none") === (details.watermark ?? "none") &&
       (entry.logoSha256 ?? null) === sha256 &&
       Object.entries(details).every(([key, value]) => key === "logoSha256" || entry[key as keyof LetterheadDetails] === value)
 
@@ -88,11 +88,12 @@ export async function saveLetterhead(pool: Pool, scope: OrganisationScope, input
 
     const result = await client.query(`
       INSERT INTO crossclause.letterhead_version
-        (organisation_id, letterhead_id, version, request_id, created_by, name, paper, margin, typeface, colour, heading, cover_page, footer, watermark, logo_sha256)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+        (organisation_id, letterhead_id, version, request_id, created_by, name, paper, margin, typeface, colour, heading, cover_page, footer, watermark, logo_sha256, show_contents)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
       ON CONFLICT DO NOTHING
     `, [organisationId, id, base + 1, requestId, actorId, details.name, details.paper,
-      details.margin, details.typeface, details.colour, details.heading, Boolean(details.cover), details.footer ?? "", details.watermark ?? "none", sha256])
+      details.margin, details.typeface, details.colour, details.heading, Boolean(details.cover), details.footer ?? "", details.watermark ?? "none",
+      sha256, Boolean(details.contents)])
     if (result.rowCount) {
       if (uploaded) {
         await client.query(`
