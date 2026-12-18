@@ -13,6 +13,10 @@ export const letterheadTypefaces = {
   sans: { label: "Sans-serif", word: "Arial", css: 'Arial, "Liberation Sans", sans-serif' },
 } as const
 
+export const letterheadWatermarks = { none: "", draft: "Draft", confidential: "Confidential" } as const
+export const letterheadWatermarkColour = "#87919f"
+export type LetterheadWatermark = keyof typeof letterheadWatermarks
+
 export type LetterheadStyle = {
   paper: keyof typeof letterheadPaper
   margin: number
@@ -21,6 +25,7 @@ export type LetterheadStyle = {
   heading: string
   cover?: boolean
   footer?: string
+  watermark?: LetterheadWatermark
 }
 
 export const plainLetterhead: Readonly<LetterheadStyle> = {
@@ -54,15 +59,18 @@ function darkInk(colour: string) {
   return 1.05 / (0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05) >= 4.5
 }
 
-export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover" | "footer">, unknown> & { cover?: unknown; footer?: unknown }): LetterheadDetails | null {
+export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover" | "footer" | "watermark">, unknown> & { cover?: unknown; footer?: unknown; watermark?: unknown }): LetterheadDetails | null {
   const name = singleLine(input.name, letterheadNameLimit)
   const heading = singleLine(input.heading, letterheadHeadingLimit)
   const footer = singleLine(input.footer === undefined ? "" : input.footer, letterheadFooterLimit)
   const invalidFooter = footer === null || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(footer)
   const { paper, typeface, colour, cover } = input
+  const watermark = input.watermark === undefined ? "none" : input.watermark
+  if (watermark !== "none" && watermark !== "draft" && watermark !== "confidential") return null
   const margin = typeof input.margin === "string" && /^\d{2}$/.test(input.margin) ? Number(input.margin) : input.margin
   if (!name || heading === null || invalidFooter || (paper !== "a4" && paper !== "letter") || (typeface !== "serif" && typeface !== "sans") ||
     typeof margin !== "number" || !Number.isInteger(margin) || margin < 15 || margin > 35 ||
     typeof colour !== "string" || !darkInk(colour) || (cover !== undefined && typeof cover !== "boolean")) return null
-  return { name, paper, margin, typeface, colour: colour.toLowerCase(), heading, ...(cover && { cover }), ...(footer && { footer }) }
+  return { name, paper, margin, typeface, colour: colour.toLowerCase(), heading,
+    ...(cover && { cover }), ...(footer && { footer }), ...(watermark !== "none" && { watermark }) }
 }

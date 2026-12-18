@@ -73,6 +73,9 @@ export default async function OrganisationLetterheads({ params, searchParams }: 
       </nav>}
     </section>}
     <LetterheadDesigner key={(saved?.id ?? "new") + ":" + (saved?.version ?? 0)}
-      initial={saved ?? { ...plainLetterhead, name: "" }} editing={Boolean(saved)} action={save} undoLabel={t("undo")} />
+      initial={saved ?? { ...plainLetterhead, name: "" }} editing={Boolean(saved)} action={save} undoLabel={t("undo")}
+      watermarkLabel={t("watermark")} watermarks={{
+        none: t("watermarks.none"), draft: t("watermarks.draft"), confidential: t("watermarks.confidential"),
+      }} />
   </IdentityShell>
 }

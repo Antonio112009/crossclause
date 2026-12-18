@@ -91,4 +91,8 @@ Undo the last unsaved field edit in the letterhead designer and update the live 
 
 The letterhead designer accepts an optional one-line footer. Show it below the live sample. In Chromium print output put it in the bottom margin of each page, with the page count separate. In editable Word include it in the repeating footer and retain the page counter. Keep earlier pinned letterhead versions when the line changes or is cleared. Plain and older letterheads have an empty footer.
 
+Offer None, Draft and Confidential as watermark choices. Preview the selected label centred over the sample page and use the same centred position on every page of the saved layout in browser print and Word. Keep it legible without obscuring clause wording. Store the choice with each letterhead version and retain that choice in every revision that pins the version. Older letterheads default to None. Keep the existing Draft label on the first page.
+
 **Acceptance.** Create a branded multi-page layout. Insert a section and check numbering, cross-references, contents and total pages after repagination. Verify the cover, logos, watermark choices and signature blocks in preview, DOCX and PDF. Flag clipping and font substitutions before export. A draft remains visibly identified under [DOC-006](drafting.md#doc-006).
+
+**Evidence.** [Owner-only letterhead design and versioning](../../tests/requirements/TPL-008/letterhead.test.mjs) and [watermarks in saved previews and client copies](../../tests/requirements/TPL-008/watermark.test.mjs).
