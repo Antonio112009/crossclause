@@ -687,6 +687,10 @@ button:not([disabled]) { cursor: pointer; }
 .contract-preview-status:not(:empty) { padding-block: 8px; }
 .contract-preview-status p { color: var(--soft); font-size: 13px; }
 .contract-preview iframe { width: 100%; height: min(72dvh, 760px); border: 0; background: #e9eef4; }
+@media (max-width: 640px) {
+  .contract-preview .snapshot-header { flex-wrap: wrap; gap: 8px; }
+  .contract-preview .version-actions { gap: 8px; }
+}
 @media print { .contract-preview { display: none; } }
 .snapshot-print-view { display: grid; gap: 12px; }
 .snapshot-print-launch { justify-self: start; }

@@ -2,9 +2,9 @@
 "use client"
 
 import { useId, useRef, useState } from "react"
-import { Eye, Printer, X } from "lucide-react"
+import { ExternalLink, Eye, Printer, X } from "lucide-react"
 import { useTranslations } from "next-intl"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import type { ClauseId } from "@/lib/contract"
 import { printClauseAnchor } from "@/lib/print-document"
 
@@ -37,6 +37,8 @@ export function ContractPreview({ href, revision, clause, unsaved }: {
     setStatus("ready")
   }
 
+  const previewHref = preview && href + "/preview?revision=" + preview.revision
+  const newTabHref = previewHref && preview?.clause ? previewHref + "#" + printClauseAnchor(preview.clause) : previewHref
   const stale = preview && revision !== preview.revision
   return <>
     <Button className="print-control" variant="outline" aria-haspopup="dialog" aria-label={t("open")}
@@ -48,6 +50,10 @@ export function ContractPreview({ href, revision, clause, unsaved }: {
       <header className="snapshot-header">
         <div><h2 id={heading}>{t("title")}</h2>{preview && <p>{t("revision", { revision: preview.revision })}</p>}</div>
         <div className="version-actions">
+          {status === "ready" && newTabHref && <a className={buttonVariants({ variant: "outline", size: "sm" })}
+            href={newTabHref} target="_blank" rel="noopener noreferrer" onClick={() => dialog.current?.close()}>
+            <ExternalLink aria-hidden="true" /> {t("newTab")}
+          </a>}
           <Button size="sm" variant="outline" disabled={status !== "ready"}
             onClick={() => frame.current?.contentWindow?.print()}><Printer aria-hidden="true" /> {t("print")}</Button>
           <Button size="icon-sm" variant="ghost" aria-label={t("close")} onClick={() => dialog.current?.close()}><X /></Button>
@@ -61,7 +67,7 @@ export function ContractPreview({ href, revision, clause, unsaved }: {
           {unsaved && <p>{t("unsaved")}</p>}
           {(stale || status === "unavailable") && <Button size="sm" variant="outline" onClick={load}>{t("refresh")}</Button>}
         </div>
-        <iframe key={preview.attempt} src={href + "/preview?revision=" + preview.revision} ref={frame}
+        <iframe key={preview.attempt} src={previewHref} ref={frame}
           title={t("frame")} sandbox="allow-same-origin allow-modals" onLoad={loaded}
           onError={() => setStatus("unavailable")} hidden={status === "unavailable"} />
       </>}
