@@ -100,7 +100,11 @@ When a question matches one clause, offer the explicit resolved references from 
 
 Let the editor record payment timing in the private drafting brief. When the saved brief explicitly makes payment dependent on acceptance, ask how long the client has to inspect and explain that the window affects when payment becomes due. Offer a follow-up about the event and evidence that start the window. Link to a unique matching acceptance clause and its linked passages where available. With full prepayment or another timing, omit the payment-dependency questions from the open list and from new snapshot reviews. Keep their earlier recorded decisions accessible in the editor. An unset timing leaves the dependency unclassified.
 
-**Acceptance.** Where payment follows acceptance ask how long the client has to inspect, explaining the effect on payment. If a linked schedule field answers it, show that source. In detailed mode ask what starts the period and how to prove it when unknown. Preserve answers across modes. Remove the dependency question after changing to full prepayment.
+When the saved drafting brief records full prepayment, ask how the parties would account for that payment if the agreement ended before delivery. Ask what completed work would be charged for and how the remaining balance would be handled. Treat this as a material question. Where a single matching exit or termination clause exists, link to it. Keep recorded answers available when the timing changes and show the question in current drafting queues and saved review scope only while full prepayment applies.
+
+**Acceptance.** Where payment follows acceptance ask how long the client has to inspect, explaining the effect on payment. If a linked schedule field answers it, show that source. In detailed mode ask what starts the period and how to prove it when unknown. Preserve answers across modes. Remove the dependency question after changing to full prepayment. Ask how to account for prepaid amounts if the agreement ends early and retain the recorded decision after switching payment timing.
+
+**Evidence.** [Starter guidance and payment timing in the editor and saved review scope](../../tests/requirements/REV-010/questions.test.mjs), and [general guidance in blank drafts](../../tests/requirements/REV-010/blank-questions.test.mjs).
 
 <a id="rev-011"></a>
 ### REV-011 · M0 · draft · Turn answers into decisions

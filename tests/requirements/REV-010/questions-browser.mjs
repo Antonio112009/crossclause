@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { readContract } from "../../../src/server/contracts.ts"
+import { readContract, saveContract } from "../../../src/server/contracts.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { openOrganisationDraftingQuestions } from "../../../src/server/open-drafting-questions.ts"
 import { readSnapshotIntegrity } from "../../../src/server/snapshot-integrity.ts"
@@ -195,8 +195,17 @@ try {
   assert.equal(await canvas(owner).getByText(silenceAnswer, { exact: true }).count(), 0)
   assert.equal((await readContract(pool, scope)).revision, conditional.revision)
 
+  const exitQuestion = "If the agreement ends before delivery, how should the parties account for the advance payment?"
+  const exitDecision = "Private decision to account for completed fictional work before discussing the balance."
+  const current = await readContract(pool, scope)
+  const ending = "clause-" + randomUUID()
+  current.draft.order.push(ending)
+  current.draft.clauses[ending] = { type: "doc", attrs: { title: "Early termination" }, content: [{ type: "paragraph" }] }
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: current.revision, draft: current.draft })).status, "saved")
   await setPaymentTiming("full-prepayment")
-  await prompts.getByText("Every question has a recorded decision.", { exact: true }).waitFor()
+  await currentQuestion.getByText(exitQuestion, { exact: true }).waitFor()
+  await currentQuestion.getByText(/charge for completed work and what happens to any remaining prepaid balance/).waitFor()
+  await button(currentQuestion, "Go to Early termination").waitFor()
   assert.equal(await prompts.getByText(paymentFollowUp, { exact: true }).count(), 0)
   assert.equal(await prompts.getByText(paymentQuestion, { exact: true }).isVisible(), false)
   assert.equal(await prompts.getByText(silenceQuestion, { exact: true }).isVisible(), false)
@@ -204,14 +213,29 @@ try {
   await prompts.getByText(paymentAnswer, { exact: true }).waitFor()
   await prompts.getByText(silenceAnswer, { exact: true }).waitFor()
   assert.equal(await prompts.getByText("Recorded under an earlier payment timing.", { exact: true }).count(), 2)
-  assert.equal((await openOrganisationDraftingQuestions(pool, scope)).some(draft => draft.contractId === contractId), false)
+  const prepaidQuestions = (await openOrganisationDraftingQuestions(pool, scope)).find(draft => draft.contractId === contractId)
+  assert.deepEqual(prepaidQuestions.questions.map(question => question.text), [exitQuestion])
 
   const prepaid = await readContract(pool, scope)
   const after = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: prepaid.revision, name: "Prepaid" })
   assert((await readSnapshotIntegrity(pool, scope, before.id)).questionPrompts.some(question => question.text === paymentQuestion))
   assert((await readSnapshotIntegrity(pool, scope, before.id)).questionPrompts.some(question => question.text === silenceQuestion))
-  assert(!(await readSnapshotIntegrity(pool, scope, after.id)).questionPrompts.some(question =>
-    question.text === paymentQuestion || question.text === silenceQuestion))
+  const prepaidReport = await readSnapshotIntegrity(pool, scope, after.id)
+  assert(prepaidReport.questionPrompts.some(question => question.text === exitQuestion && question.target === ending))
+  assert(!prepaidReport.questionPrompts.some(question => question.text === paymentQuestion || question.text === silenceQuestion))
+  await currentQuestion.getByText("Record a decision", { exact: true }).click()
+  await currentQuestion.getByLabel("Answer or reason", { exact: true }).fill(exitDecision)
+  await button(currentQuestion, "Save answer").click()
+  await prompts.getByText("Saved decisions (6)", { exact: true }).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, prepaid.revision)
+  assert.equal(await canvas(owner).getByText(exitDecision, { exact: true }).count(), 0)
+
+  await setPaymentTiming("other")
+  await prompts.getByText("Every question has a recorded decision.", { exact: true }).waitFor()
+  assert.equal(await prompts.getByText(exitQuestion, { exact: true }).isVisible(), false)
+  await prompts.getByText("Saved decisions (6)", { exact: true }).click()
+  await prompts.getByText(exitDecision, { exact: true }).waitFor()
+  assert.equal((await openOrganisationDraftingQuestions(pool, scope)).some(draft => draft.contractId === contractId), false)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

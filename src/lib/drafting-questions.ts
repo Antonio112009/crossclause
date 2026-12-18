@@ -24,13 +24,24 @@ export const acceptancePaymentQuestions: readonly StarterQuestion[] = [
     reason: "Identify the triggering event and its evidence so both parties can establish when the window starts." },
 ]
 
+const prepaidExitQuestion: StarterQuestion = {
+  id: "payment-prepaid-early-exit", material: true, clause: "Termination",
+  otherClauseTitles: ["Early termination", "Term and termination", "Exit", "Agreement and termination date"],
+  text: "If the agreement ends before delivery, how should the parties account for the advance payment?",
+  reason: "Agree how to charge for completed work and what happens to any remaining prepaid balance.",
+}
+
+export const conditionalPaymentQuestions = [...acceptancePaymentQuestions, prepaidExitQuestion]
+
 export function contractDraftingQuestions(
   starterId: string | null, starterVersion: number | null, paymentTiming?: string | null,
 ): readonly StarterQuestion[] {
   const base = starterId === null && starterVersion === null
     ? generalDraftingQuestions
     : findStarterVersion(starterId, starterVersion)?.questions ?? []
-  return paymentTiming === "after-acceptance" ? [...acceptancePaymentQuestions, ...base] : base
+  if (paymentTiming === "after-acceptance") return [...acceptancePaymentQuestions, ...base]
+  if (paymentTiming === "full-prepayment") return [prepaidExitQuestion, ...base]
+  return base
 }
 
 export const draftingDecisionLabels = {
