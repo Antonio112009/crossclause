@@ -59,7 +59,7 @@ When replying, a collaborator can choose a colleague with current owner, editor 
 **Evidence.** [Attribution, editing continuity, resolution and export isolation](../../tests/requirements/COL-004/discussion-continuity.test.mjs), [current and revoked mention eligibility](../../tests/requirements/COL-004/mentions.test.mjs), [assignment](../../tests/requirements/COL-004/assignment.test.mjs) and [reactions on removed clauses](../../tests/requirements/COL-004/reactions.test.mjs).
 
 <a id="col-005"></a>
-### COL-005 · M0 · draft · Use the in-app Notification Centre
+### COL-005 · M0 · verified · Use the in-app Notification Centre
 
 Show unread counts and a chronological inbox with filters for organisation, project, urgency and event type. Support read, unread and mark-all-read within the selected scope. Include colleague edits, mentions, replies, assignments and approval requests. As modules become available, include completed or failed analyses, new contradictions, material risks, [legal source changes](evidence.md#law-009) and [budget warnings](models.md#mdl-003). Explain impact and link to the relevant clause, change, task or run. Group routine edits, deduplicate retries and keep urgent warnings distinct. Delivery is internal only.
 
