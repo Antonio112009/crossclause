@@ -59,9 +59,11 @@ When replying, a collaborator can choose a colleague with current owner, editor 
 **Evidence.** [Attribution, editing continuity, resolution and export isolation](../../tests/requirements/COL-004/discussion-continuity.test.mjs), [current and revoked mention eligibility](../../tests/requirements/COL-004/mentions.test.mjs), [assignment](../../tests/requirements/COL-004/assignment.test.mjs) and [reactions on removed clauses](../../tests/requirements/COL-004/reactions.test.mjs).
 
 <a id="col-005"></a>
-### COL-005 · M0 · draft · Use the in-app Notification Centre
+### COL-005 · M0 · verified · Use the in-app Notification Centre
 
 Show unread counts and a chronological inbox with filters for organisation, project, urgency and event type. Support read, unread and mark-all-read within the selected scope. Include colleague edits, mentions, replies, assignments and approval requests. As modules become available, include completed or failed analyses, new contradictions, material risks, [legal source changes](evidence.md#law-009) and [budget warnings](models.md#mdl-003). Explain impact and link to the relevant clause, change, task or run. Group routine edits, deduplicate retries and keep urgent warnings distinct. Delivery is internal only.
+
+The organisation selector lists the workspaces the current session can open. It shows names without cross-organisation counts or activity. Changing organisation opens its own inbox and starts with its default filters. Recheck access to that inbox, including when restoring browser history.
 
 An organisation's inbox shows a colleague's reply to a clause note authored by the signed-in user. Each reply appears once and links to the original discussion. Count unread replies in that organisation. Mark an individual reply read or unread independently of the discussion state. Recheck access to the project and note when listing, counting or changing a reply notification.
 
@@ -81,4 +83,4 @@ For a completed saved structural check with action-required findings, show one a
 
 **Acceptance.** A burst of edits creates a grouped update, while a new material risk remains separately visible with a reason and suggested action. Marking all attention items read leaves routine items unread. Reading an alert does not resolve its finding. Respect [isolation](workspace.md#org-006) even in counts and recheck permissions before display and navigation. No email, Telegram, Slack or other external notification is sent.
 
-**Evidence.** [Grouped colleague edits, fixed revision links and access rechecks](../../tests/requirements/COL-005/colleague-edits.test.mjs) and [attention alerts from saved check findings](../../tests/requirements/COL-005/check-attention.test.mjs).
+**Evidence.** [Organisation switch, scoped pagination and read receipts](../../tests/requirements/COL-005/replies.test.mjs), [mentions](../../tests/requirements/COL-004/mentions.test.mjs), [assignments](../../tests/requirements/COL-004/assignment.test.mjs), [review requests](../../tests/requirements/COL-005/review-requests.test.mjs), [check progress and language](../../tests/requirements/COL-005/check-runs.test.mjs), [grouped colleague edits and fixed revision links](../../tests/requirements/COL-005/colleague-edits.test.mjs) and [attention alerts from saved check findings](../../tests/requirements/COL-005/check-attention.test.mjs).

@@ -80,11 +80,11 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**26 of 135 requirements verified.**
+**27 of 135 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 26 / 60 | 34 |
+| M0 | 27 / 60 | 33 |
 | M1 | 0 / 71 | 71 |
 | M2 | 0 / 4 | 4 |
 
@@ -141,13 +141,13 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · D · Collaboration — 5/6</summary>
+<summary>M0 · D · Collaboration — 6/6 ✓</summary>
 
 - [x] [COL-001](docs/requirements/collaboration.md#col-001) Share an internal document link · `verified` · `passed`
 - [x] [COL-002](docs/requirements/collaboration.md#col-002) See who is working in the document · `verified` · `passed`
 - [x] [COL-003](docs/requirements/collaboration.md#col-003) Co-edit a shared draft · `verified` · `passed`
 - [x] [COL-004](docs/requirements/collaboration.md#col-004) Discuss clauses in threads · `verified` · `passed`
-- [ ] [COL-005](docs/requirements/collaboration.md#col-005) Use the in-app Notification Centre · `draft` · `partial`
+- [x] [COL-005](docs/requirements/collaboration.md#col-005) Use the in-app Notification Centre · `verified` · `passed`
 - [x] [DOC-013](docs/requirements/drafting.md#doc-013) Flag text for colleagues · `verified` · `passed`
 
 </details>

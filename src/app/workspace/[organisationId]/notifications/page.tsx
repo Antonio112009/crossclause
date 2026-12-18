@@ -2,13 +2,13 @@
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getFormatter, getTranslations } from "next-intl/server"
+import { getFormatter, getLocale, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { buttonVariants } from "@/components/ui/button"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { RecheckOnRestore } from "@/components/recheck-on-restore"
-import { readOrganisation, validUuid } from "@/server/organisations"
+import { listOrganisations, readOrganisation, validUuid } from "@/server/organisations"
 import { listWorkspaceNotifications, validWorkspaceNotificationPriority, validWorkspaceNotificationType,
   workspaceNotificationCursor, workspaceNotificationPriority } from "@/server/workspace-notifications"
 import { listProjects } from "@/server/projects"
@@ -37,13 +37,17 @@ export default async function NotificationPage({ params, searchParams }: {
   const result = await Promise.all([
     readOrganisation(pool, scope), listProjects(pool, scope), listProjects(pool, scope, true),
     listWorkspaceNotifications(pool, scope, { projectId, unreadOnly: view === "unread", type, priority, before: before ?? undefined }),
+    listOrganisations(pool, scope.actorId, identity.factorConfirmed).catch(() => undefined),
   ]).catch(() => null)
   if (!result) return <IdentityUnavailable />
-  const [organisation, active, archived, inbox] = result
+  const [organisation, active, archived, inbox, organisations] = result
   const projects = [...active, ...archived]
   if (!organisation || (projectId && !projects.some(project => project.id === projectId))) notFound()
   const workspace = `/workspace/${organisationId}`
-  const [t, format] = await Promise.all([getTranslations("notificationInbox"), getFormatter()])
+  const [t, format, locale, home] = await Promise.all([
+    getTranslations("notificationInbox"), getFormatter(), getLocale(), getTranslations("home"),
+  ])
+  const otherOrganisations = organisations?.filter(item => item.id !== organisation.id)
   function inboxHref(cursor?: string) {
     const filters = new URLSearchParams()
     if (projectId) filters.set("project", projectId)
@@ -55,9 +59,23 @@ export default async function NotificationPage({ params, searchParams }: {
     return `${workspace}/notifications${query ? "?" + query : ""}`
   }
 
-  return <RecheckOnRestore><IdentityShell wide actions={<SignOutButton />}>
+  return <RecheckOnRestore><IdentityShell wide language={locale}
+    actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
     <Link href={workspace} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
-    <header className="workspace-intro"><h1>{t("title")}</h1><p role="status">{t("unreadCount", { count: inbox.unread })}</p></header>
+    <header className="workspace-intro project-heading">
+      <div><h1>{t("title")}</h1><p role="status">{t("unreadCount", { count: inbox.unread })}</p></div>
+      {!!otherOrganisations?.length && <details>
+        <summary>{t("switchOrganisation")}</summary>
+        <nav aria-label={t("switchOrganisation")}>
+          <ul className="template-list">
+            {otherOrganisations.map(item => <li key={item.id}>
+              <Link href={`/workspace/${item.id}/notifications`} prefetch={false}>{item.name}</Link>
+            </li>)}
+          </ul>
+        </nav>
+      </details>}
+      {organisations === undefined && <p role="status">{t("organisationsUnavailable")}</p>}
+    </header>
     <section className="workspace-projects" aria-labelledby="notification-activity-title">
       <h2 id="notification-activity-title">{t("activity")}</h2>
       <div className="flex flex-wrap items-end gap-3">

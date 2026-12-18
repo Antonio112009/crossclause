@@ -481,6 +481,8 @@
     "empty": "No client records yet."
   },
   "notificationInbox": {
+    "switchOrganisation": "Switch organisation",
+    "organisationsUnavailable": "Other organisations are unavailable.",
     "checksRequiringAction": "Checks requiring action",
     "reviewCheckIssues": "Review the affected clauses before seeking approval.",
     "colleagueEdits": "Colleague edits",

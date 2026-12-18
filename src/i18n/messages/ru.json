@@ -481,6 +481,8 @@
     "empty": "Клиентов пока нет."
   },
   "notificationInbox": {
+    "switchOrganisation": "Сменить организацию",
+    "organisationsUnavailable": "Другие организации недоступны.",
     "checksRequiringAction": "Проверки, требующие действий",
     "reviewCheckIssues": "Проверьте указанные пункты перед согласованием договора.",
     "colleagueEdits": "Правки коллег",
