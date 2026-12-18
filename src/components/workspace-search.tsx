@@ -3,13 +3,14 @@
 
 import { startTransition, useActionState, useState, type FormEvent } from "react"
 import Link from "next/link"
+import { useTranslations } from "next-intl"
 import { ArrowRight, Search } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { draftingRoleLimit } from "@/lib/drafting-brief"
 import { governingLawNameLimit, governingLaws } from "@/lib/governing-law"
 import { contractLink } from "@/lib/contract-links"
 import { projectFoldersHref } from "@/lib/project-folders"
-import { searchApprovalLabels, searchKinds, searchQueryLimit, searchResultLimit, type WorkspaceSearchHit, type WorkspaceSearchState } from "@/lib/workspace-search"
+import { searchApprovals, searchKinds, searchQueryLimit, searchResultLimit, type WorkspaceSearchHit, type WorkspaceSearchState } from "@/lib/workspace-search"
 
 function hitHref(organisationId: string, hit: WorkspaceSearchHit) {
   const organisation = "/workspace/" + organisationId
@@ -37,30 +38,33 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
   selectClause: (clause: SelectedClause) => void
   filtered: boolean
 }) {
+  const t = useTranslations("workspaceSearch")
   if (!hits.length) return <>
-    <p className="projects-empty">No matches. Try different words or another project.</p>
-    {filtered && <p className="projects-empty">You can also remove a filter to broaden the search.</p>}
+    <p className="projects-empty">{t("empty")}</p>
+    {filtered && <p className="projects-empty">{t("broaden")}</p>}
   </>
   return <div className="workspace-search-results">
-    {Object.entries(searchKinds).map(([kind, label]) => {
+    {searchKinds.map(kind => {
       const group = hits.filter(hit => hit.kind === kind)
       if (!group.length) return null
       return <section className="workspace-projects" key={kind} aria-labelledby={`search-${kind}`}>
-        <h2 id={`search-${kind}`}>{label}</h2>
-        {group.length === searchResultLimit && <p className="projects-empty">Showing the first {searchResultLimit} matches.</p>}
+        <h2 id={`search-${kind}`}>{t(`kinds.${kind}`)}</h2>
+        {group.length === searchResultLimit && <p className="projects-empty">{t("limited", { count: searchResultLimit })}</p>}
         <ul className="organisation-list">
           {group.map(hit => {
             const href = hitHref(organisationId, hit)
-            const source = [hit.kind !== "project" ? hit.projectName : undefined, hit.archived ? "Archived project" : undefined,
-              hit.clause ? hit.contractTitle : undefined, hit.clause || hit.approval || hit.partyRole ? `Revision ${hit.revision}` : undefined,
-              hit.approval ? searchApprovalLabels[hit.approval] : undefined,
-              hit.partyRole ? `Our role · ${hit.partyRole}` : undefined].filter(Boolean).join(" · ")
+            const projectName = hit.kind === "client" && !hit.projectId ? t("directory") : hit.projectName
+            const source = [hit.kind !== "project" ? projectName : undefined, hit.archived ? t("archived") : undefined,
+              hit.clause ? hit.contractTitle : undefined,
+              hit.revision !== null && (hit.clause || hit.approval || hit.partyRole) ? t("revision", { number: hit.revision }) : undefined,
+              hit.approval ? t(`reviewStatus.${hit.approval}`) : undefined,
+              hit.partyRole ? t("displayRole", { role: hit.partyRole }) : undefined].filter(Boolean).join(" · ")
             const value = comparisonValue(hit)
             const included = clauses.some(clause => clause.value === value)
             return <li className={value ? "clause-search-result" : undefined} key={href}>
               <Link href={href} className="organisation-link workspace-search-result">
                 <span className="organisation-title">
-                  <strong>{hit.title}</strong>
+                  <strong>{hit.kind === "note" ? t("note") : hit.title}</strong>
                   {source && <span>{source}</span>}
                   {hit.snippet && <span className="workspace-search-snippet">{hit.snippet}</span>}
                 </span>
@@ -68,9 +72,9 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
               </Link>
               {value && <label className="clause-search-select">
                 <input type="checkbox" checked={included} disabled={clauses.length >= 2 && !included}
-                  aria-label={`Compare ${hit.title} from ${hit.contractTitle}, revision ${hit.revision}`}
+                  aria-label={t("compareHit", { title: hit.title, contract: hit.contractTitle ?? "", revision: hit.revision ?? "" })}
                   onChange={() => selectClause({ value, title: hit.title, contract: hit.contractTitle })} />
-                Compare
+                {t("compare")}
               </label>}
             </li>
           })}
@@ -88,6 +92,7 @@ export function WorkspaceSearch({ organisationId, projects, project, canFilterRe
   canFilterRole: boolean
   action: (_previous: WorkspaceSearchState, form: FormData) => Promise<WorkspaceSearchState>
 }) {
+  const t = useTranslations("workspaceSearch")
   const [state, submit, pending] = useActionState(action, { hits: null })
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState(project ?? "")
@@ -115,44 +120,44 @@ export function WorkspaceSearch({ organisationId, projects, project, canFilterRe
   const compareHref = clauses.length === 2 ?
     `/workspace/${organisationId}/search/compare?${new URLSearchParams({ left: clauses[0].value, right: clauses[1].value })}` : null
   return <>
-    <form className="identity-form workspace-search-form" action={submit} onSubmit={search} role="search" aria-label="Organisation search">
+    <form className="identity-form workspace-search-form" action={submit} onSubmit={search} role="search" aria-label={t("landmark")}>
       <div className="identity-input">
-        <label htmlFor="workspace-search-query">Words or quoted phrase</label>
+        <label htmlFor="workspace-search-query">{t("query")}</label>
         <input id="workspace-search-query" name="query" type="search" value={query} onChange={event => setQuery(event.target.value)}
           maxLength={searchQueryLimit} autoComplete="off" required />
       </div>
       <div className="identity-input">
-        <label htmlFor="workspace-search-project">Project</label>
+        <label htmlFor="workspace-search-project">{t("project")}</label>
         <select id="workspace-search-project" name="project" value={selected} onChange={event => setSelected(event.target.value)}>
-          <option value="">All visible projects</option>
+          <option value="">{t("allProjects")}</option>
           {projects.filter(item => includeArchived || !item.archived).map(item => <option key={item.id} value={item.id}>
-            {item.name}{item.archived ? " · Archived" : ""}
+            {item.archived ? t("archivedOption", { name: item.name }) : item.name}
           </option>)}
         </select>
       </div>
       <div className="identity-input">
-        <label htmlFor="workspace-search-law">Governing law</label>
+        <label htmlFor="workspace-search-law">{t("law")}</label>
         <select id="workspace-search-law" name="law" value={law} onChange={event => setLaw(event.target.value)}>
-          <option value="">All governing laws</option>
-          {Object.entries(governingLaws).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-          <option value="other">Other named law</option>
-          <option value="unset">No law selected</option>
+          <option value="">{t("allLaws")}</option>
+          {Object.keys(governingLaws).map(code => <option key={code} value={code}>{t(`laws.${code}`)}</option>)}
+          <option value="other">{t("otherLaw")}</option>
+          <option value="unset">{t("unsetLaw")}</option>
         </select>
       </div>
       {law === "other" && <div className="identity-input">
-        <label htmlFor="workspace-search-law-name">Name of governing law</label>
+        <label htmlFor="workspace-search-law-name">{t("lawName")}</label>
         <input id="workspace-search-law-name" name="lawName" value={lawName} onChange={event => setLawName(event.target.value)}
           maxLength={governingLawNameLimit} required />
       </div>}
       {canFilterReview && <div className="identity-input">
-        <label htmlFor="workspace-search-approval">Internal review status</label>
+        <label htmlFor="workspace-search-approval">{t("review")}</label>
         <select id="workspace-search-approval" name="approval" value={approval} onChange={event => setApproval(event.target.value)}>
-          <option value="">All review statuses</option>
-          {Object.entries(searchApprovalLabels).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+          <option value="">{t("allReview")}</option>
+          {searchApprovals.map(code => <option key={code} value={code}>{t(`reviewStatus.${code}`)}</option>)}
         </select>
       </div>}
       {canFilterRole && <div className="identity-input">
-        <label htmlFor="workspace-search-role">Our party’s role</label>
+        <label htmlFor="workspace-search-role">{t("partyRole")}</label>
         <input id="workspace-search-role" name="partyRole" value={partyRole} onChange={event => setPartyRole(event.target.value)}
           maxLength={draftingRoleLimit} autoComplete="off" />
       </div>}
@@ -162,23 +167,23 @@ export function WorkspaceSearch({ organisationId, projects, project, canFilterRe
           if (!checked && projects.some(item => item.id === selected && item.archived)) setSelected("")
           setIncludeArchived(checked)
         }} />
-        Include archived projects
+        {t("includeArchived")}
       </label>
-      <Button type="submit" disabled={pending}><Search aria-hidden="true" /> {pending ? "Searching…" : "Search"}</Button>
+      <Button type="submit" disabled={pending}><Search aria-hidden="true" /> {pending ? t("searching") : t("search")}</Button>
     </form>
     <div role="status" className="workspace-search-status">
-      {pending ? "Searching…" : state.hits?.length ? `${state.hits.length} ${state.hits.length === 1 ? "match found" : "matches found"}.` : ""}
+      {pending ? t("searching") : state.hits?.length ? t("count", { count: state.hits.length }) : ""}
     </div>
-    {state.error && <p className="identity-error" role="alert">{state.error}</p>}
-    {clauses.length > 0 && <div className="clause-search-selection" role="group" aria-label="Selected clauses">
+    {state.error && <p className="identity-error" role="alert">{t(`errors.${state.error}`)}</p>}
+    {clauses.length > 0 && <div className="clause-search-selection" role="group" aria-label={t("selected")}>
       <ul>{clauses.map(clause => <li key={clause.value}>
         <Button type="button" variant="outline" size="sm" onClick={() => selectClause(clause)}
-          aria-label={`Remove ${clause.title} from ${clause.contract} from the comparison`}>
+          aria-label={t("removeHit", { title: clause.title, contract: clause.contract ?? "" })}>
           {clause.title} · {clause.contract} <span aria-hidden="true">×</span>
         </Button>
       </li>)}</ul>
-      {compareHref ? <Link className={buttonVariants()} href={compareHref} prefetch={false}>Compare selected clauses</Link>
-        : <p role="status">Select one more clause to compare.</p>}
+      {compareHref ? <Link className={buttonVariants()} href={compareHref} prefetch={false}>{t("compareSelected")}</Link>
+        : <p role="status">{t("selectAnother")}</p>}
     </div>}
     {state.hits && <SearchHits organisationId={organisationId} hits={state.hits} clauses={clauses} selectClause={selectClause} filtered={filtered} />}
   </>

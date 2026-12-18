@@ -17,6 +17,8 @@ Use the selected language for the editor’s organisation switcher, including it
 
 Localise the editor’s client preview controls, revision label, accessible frame title and recovery messages. The document inside the preview uses the same saved wording, metadata and print rendering in either interface language.
 
+Use the selected interface language in organisation search for filters, result labels, actions, counts and feedback. Search the submitted words as entered. Show stored project and contract names, excerpts and user-entered roles, with links to the same revisions in both languages. Apply the same permissions.
+
 **Acceptance.** Switching to Russian and dark mode preserves the English original, jurisdiction, print colours, DOCX, PDF and reading position.
 
 <a id="ux-002"></a>
