@@ -21,10 +21,11 @@ const topLevelCommands = new Set<InsertCommand>(["clause", "definition", "table"
 
 type Anchor = { doc: ProseMirrorNode; position: number; typed: boolean }
 
-export function InsertCommands({ editor, draft, addClause }: {
+export function InsertCommands({ editor, draft, addClause, snapshotLabelsHref }: {
   editor: Editor
   draft: OrderedDraft
   addClause: (position: number) => void
+  snapshotLabelsHref?: string
 }) {
   const t = useTranslations("insertion")
   const panel = useRef<HTMLDialogElement>(null)
@@ -147,7 +148,7 @@ export function InsertCommands({ editor, draft, addClause }: {
     {definition && <DefinitionDialog editor={editor} location={definition} onClose={() => setDefinition(undefined)} />}
     <ClauseLinkDialog editor={editor} draft={draft} triggerRef={reference} />
     <FootnoteDialog editor={editor} triggerRef={footnote} />
-    <TextVariableDialog editor={editor} draft={draft} triggerRef={variable} />
+    <TextVariableDialog editor={editor} draft={draft} triggerRef={variable} snapshotLabelsHref={snapshotLabelsHref} />
     <TableInsert editor={editor} triggerRef={table} />
     <TableOptions editor={editor} />
     <Button size="icon-sm" variant="ghost" type="button" aria-label={t("open")} aria-haspopup="dialog"

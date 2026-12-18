@@ -76,5 +76,5 @@ test("TPL-004 shared value conflicts use one choice while unrelated edits remain
   assert.equal(inverse.variables[0].id, field.id)
 })
 
-test("TPL-004 the editor reuses, updates and exports a text variable in two clauses", () =>
+test("TPL-004 the editor reuses text fields and copies an authorised snapshot label into client exports", () =>
   runBrowserFixture("tests/requirements/TPL-004/text-variables-browser.mjs"))

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
 import { validSnapshotName } from "../lib/snapshots.ts"
+import { readTextVariableValue } from "../lib/text-variables.ts"
 import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 
@@ -28,6 +29,31 @@ export function listSnapshotDisplayLabels(pool: Pool, scope: ContractScope) {
       ORDER BY snapshot_id, version DESC
     `, [scope.organisationId, scope.projectId, scope.contractId])
     return Map.groupBy(rows, item => item.snapshotId)
+  })
+}
+
+export type SnapshotLabelOption = { id: string; label: string; revision: number }
+
+export function listInsertableSnapshotLabels(pool: Pool, scope: ContractScope) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<SnapshotLabelOption | { id: null; label: null; revision: null }>(`
+      SELECT snapshot.snapshot_id AS id, coalesce(latest.label, snapshot.name) AS label, snapshot.revision
+      FROM crossclause.contract AS contract
+      LEFT JOIN crossclause.contract_snapshot AS snapshot
+        ON (snapshot.organisation_id, snapshot.project_id, snapshot.contract_id) =
+          (contract.organisation_id, contract.project_id, contract.contract_id)
+      LEFT JOIN LATERAL (
+        SELECT label FROM crossclause.snapshot_display_label
+        WHERE (organisation_id, project_id, contract_id, snapshot_id) = ($1, $2, $3, snapshot.snapshot_id)
+        ORDER BY version DESC LIMIT 1
+      ) AS latest ON true
+      WHERE (contract.organisation_id, contract.project_id, contract.contract_id) = ($1, $2, $3)
+        AND crossclause.can_edit_project($1, $2)
+      ORDER BY snapshot.named_at DESC, snapshot.snapshot_id
+    `, [scope.organisationId, scope.projectId, scope.contractId])
+    if (!rows.length) return null
+    return rows.filter((option): option is SnapshotLabelOption =>
+      option.id !== null && readTextVariableValue(option.label) === option.label)
   })
 }
 

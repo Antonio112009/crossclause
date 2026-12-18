@@ -38,7 +38,9 @@ Editors can insert a named, manually entered text variable at the caret and choo
 
 For an existing text variable, show its current value and the clauses containing it. Apply a confirmed new value to all occurrences in one undoable edit. Preserve separately typed wording and old revisions. If a colleague adds an occurrence while the value changes, reconcile it to the updated value. If two people change the same value differently, require a single explicit choice for all uses.
 
-**Acceptance.** A price change updates linked occurrences, preserves manually entered figures and leaves snapshots untouched. Flag missing values.
+When creating a text variable, an editor can ask to load the current display labels of named snapshots from the same editable contract. List the revision alongside each label. Choosing a label fills the text value for review before insertion. State that the value will appear in the client copy. After insertion the value is stored with the draft like a manually entered value. Later changes to the display label leave the inserted value and previous copies unchanged. Require an active project, current edit access and the organisation’s session policy when loading labels. If no eligible label is available or the list cannot load, keep manual entry available.
+
+**Acceptance.** A price change updates linked occurrences, preserves manually entered figures and leaves snapshots untouched. Flag missing values. Insert a selected snapshot label and check that Word and print show its value. Rename the snapshot and verify that the inserted value stays fixed. Reject label lookups by readers and outside the contract’s scope.
 
 <a id="tpl-005"></a>
 ### TPL-005 · M1 · draft · Calculate amounts and validate instalments
