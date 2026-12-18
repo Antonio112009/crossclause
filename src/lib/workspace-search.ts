@@ -4,6 +4,7 @@ import { parseDraftingBrief } from "./drafting-brief.ts"
 import { contractTagLabel } from "./contract-tags.ts"
 import type { ClauseId } from "./contract.ts"
 import { parseGoverningLaw, type GoverningLaw } from "./governing-law.ts"
+import { findStarterTemplate } from "./starter-templates.ts"
 
 export const searchQueryLimit = 160
 export const searchResultLimit = 20
@@ -32,6 +33,10 @@ export function parseWorkspaceSearchRole(value: unknown): string | null | undefi
 export function parseWorkspaceSearchTag(value: unknown): string | null | undefined {
   if (value === null || (typeof value === "string" && !value.trim())) return null
   return contractTagLabel(value) ?? undefined
+}
+
+export function parseWorkspaceSearchStarter(value: unknown): string | null | undefined {
+  return value === null || value === "" ? null : findStarterTemplate(value)?.id
 }
 
 export type WorkspaceSearchDates = { start: string | null; end: string | null }
@@ -68,6 +73,7 @@ export type WorkspaceSearchHit = {
   clientId: string | null
   folderId: string | null
   template?: { id: string; version: number }
+  starterVersion?: number
   title: string
   snippet: string | null
   approval: WorkspaceSearchApproval | null
@@ -76,7 +82,7 @@ export type WorkspaceSearchHit = {
 }
 
 type SearchError = "unavailable" | "unverified" | "query" | "project" | "law" | "approval" |
-  "role" | "tag" | "dates" | "reviewAccess" | "roleAccess" | "failed"
+  "role" | "tag" | "starter" | "dates" | "reviewAccess" | "roleAccess" | "failed"
 export type WorkspaceSearchState = { hits: WorkspaceSearchHit[] | null; error?: SearchError }
 
 export type RevisionSearchHit = { clause: ClauseId; title: string; snippet: string | null }

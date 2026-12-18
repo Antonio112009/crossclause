@@ -12,24 +12,24 @@ import { validUuid, withOrganisationRead, type OrganisationScope } from "./organ
 export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId: string | null,
   query: WorkspaceSearchQuery, law: WorkspaceSearchLaw | null = null, approval: WorkspaceSearchApproval | null = null,
   partyRole: string | null = null, includeArchived = false, dates?: WorkspaceSearchDates,
-  contractTag: string | null = null) {
+  contractTag: string | null = null, starter: string | null = null) {
   if (projectId !== null && !validUuid(projectId)) throw Error("Invalid project filter")
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<Omit<WorkspaceSearchHit, "template" | "replyId"> & {
-      template: WorkspaceSearchHit["template"] | null; replyId: string | null;
+    const { rows } = await client.query<Omit<WorkspaceSearchHit, "template" | "replyId" | "starterVersion"> & {
+      template: WorkspaceSearchHit["template"] | null; replyId: string | null; starterVersion: number | null;
     }>(`
       WITH visible_projects AS MATERIALIZED (
         SELECT project_id, name, created_at, archived_at IS NOT NULL AS archived FROM crossclause.project
         WHERE organisation_id = $1 AND ($10::boolean OR archived_at IS NULL) AND ($2::uuid IS NULL OR project_id = $2)
       ), visible_contracts AS MATERIALIZED (
         SELECT c.project_id, project.name AS project_name, c.contract_id, c.title, c.head_revision,
-          head.drafting_brief->>'ourRole' AS party_role, head.created_at AS saved_at
+          head.drafting_brief->>'ourRole' AS party_role, head.created_at AS saved_at, c.starter_template_version AS starter_version
         FROM crossclause.contract AS c JOIN visible_projects AS project USING (project_id)
         LEFT JOIN crossclause.contract_revision AS head ON
           ($9::text IS NOT NULL OR $11::date IS NOT NULL OR $12::date IS NOT NULL) AND
           (head.organisation_id, head.project_id, head.contract_id, head.revision) =
           (c.organisation_id, c.project_id, c.contract_id, c.head_revision)
-        WHERE c.organisation_id = $1 AND ($9::text IS NULL OR (
+        WHERE c.organisation_id = $1 AND ($14::text IS NULL OR c.starter_template_id = $14) AND ($9::text IS NULL OR (
           crossclause.can_edit_project(c.organisation_id, c.project_id)
           AND lower(head.drafting_brief->>'ourRole') = lower($9::text)
         )) AND ($6::text IS NULL OR EXISTS (
@@ -68,13 +68,13 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
           ELSE plainto_tsquery('pg_catalog.simple', $3) END AS value
       ), entries (kind, project_id, project_name, contract_id, contract_title, revision, clause_id, note_id, title, body, client_id, folder_id, title_fts, body_fts, occurred_at, details) AS (
         SELECT 'project', project_id, name, NULL::uuid, NULL::text, NULL::integer, NULL::text, NULL::uuid, name, NULL::text, NULL::uuid, NULL::uuid,
-          NULL::tsvector, NULL::tsvector, created_at, NULL::jsonb FROM visible_projects WHERE $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL
+          NULL::tsvector, NULL::tsvector, created_at, NULL::jsonb FROM visible_projects WHERE $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL AND $14::text IS NULL
         UNION ALL
-        SELECT 'client', project_id, project_name, NULL, NULL, NULL, NULL, NULL, name, NULL, client_id, NULL, NULL, NULL, created_at, NULL FROM visible_clients WHERE $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL
+        SELECT 'client', project_id, project_name, NULL, NULL, NULL, NULL, NULL, name, NULL, client_id, NULL, NULL, NULL, created_at, NULL FROM visible_clients WHERE $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL AND $14::text IS NULL
         UNION ALL
         SELECT 'folder', f.project_id, project.name, NULL, NULL, NULL, NULL, NULL, f.name, NULL, NULL, f.folder_id, NULL, NULL, f.created_at, NULL
         FROM crossclause.project_folder AS f JOIN visible_projects AS project USING (project_id)
-        WHERE f.organisation_id = $1 AND $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL
+        WHERE f.organisation_id = $1 AND $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL AND $14::text IS NULL
         UNION ALL
         SELECT 'template', template.project_id, project.name, NULL, NULL, NULL, NULL, NULL,
           template.name, template.purpose, NULL, NULL, NULL, NULL, NULL,
@@ -84,13 +84,14 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
           ON (availability.organisation_id, availability.project_id, availability.template_id, availability.template_version) =
             (template.organisation_id, template.project_id, template.template_id, template.version)
         WHERE template.organisation_id = $1 AND NOT project.archived AND availability.withdrawn IS NOT TRUE
-          AND $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL
+          AND $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL AND $14::text IS NULL
         UNION ALL
         SELECT 'contract', project_id, project_name, contract_id, title, head_revision, NULL, NULL, title, NULL, NULL, NULL, NULL, NULL,
-          saved_at, NULL FROM visible_contracts
+          saved_at, CASE WHEN $14::text IS NOT NULL THEN jsonb_build_object('starterVersion', starter_version) END FROM visible_contracts
         UNION ALL
         SELECT 'clause', c.project_id, c.project_name, c.contract_id, c.title, passage.revision, passage.clause_id, NULL,
-          passage.title, passage.body, NULL, NULL, passage.title_fts, passage.body_fts, c.saved_at, NULL
+          passage.title, passage.body, NULL, NULL, passage.title_fts, passage.body_fts, c.saved_at,
+          CASE WHEN $14::text IS NOT NULL THEN jsonb_build_object('starterVersion', c.starter_version) END
         FROM crossclause.contract_clause_search AS passage JOIN visible_contracts AS c
           ON (passage.project_id, passage.contract_id, passage.revision) =
             (c.project_id, c.contract_id, c.head_revision)
@@ -101,7 +102,7 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
           NULL, note.body, NULL, NULL, NULL, NULL, note.created_at, NULL
         FROM visible_contracts AS c JOIN crossclause.clause_note AS note
           ON (note.organisation_id, note.project_id, note.contract_id) = ($1, c.project_id, c.contract_id)
-        WHERE $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL
+        WHERE $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL AND $14::text IS NULL
         UNION ALL
         SELECT 'reply', c.project_id, c.project_name, c.contract_id, c.title, note.anchor_revision, note.clause_id, note.note_id,
           NULL, reply.body, NULL, NULL, NULL, NULL, reply.created_at, jsonb_build_object('id', reply.activity_id)
@@ -110,7 +111,7 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
         JOIN crossclause.clause_note_activity AS reply
           ON (reply.organisation_id, reply.project_id, reply.contract_id, reply.note_id) =
             (note.organisation_id, note.project_id, note.contract_id, note.note_id)
-        WHERE reply.kind = 'reply' AND $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL
+        WHERE reply.kind = 'reply' AND $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL AND $14::text IS NULL
       ), ranked AS (
         SELECT entries.*, search_query.value, row_number() OVER (PARTITION BY kind
           ORDER BY greatest(ts_rank(document.title, search_query.value), ts_rank(document.body, search_query.value)) DESC,
@@ -137,12 +138,15 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
         CASE WHEN $11::date IS NOT NULL OR $12::date IS NOT NULL
           THEN to_char(ranked.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') END AS "matchedDate",
         CASE WHEN kind = 'template' THEN details END AS template,
-        CASE WHEN kind = 'reply' THEN details->>'id' END AS "replyId"
+        CASE WHEN kind = 'reply' THEN details->>'id' END AS "replyId",
+        CASE WHEN kind IN ('contract', 'clause') THEN (details->>'starterVersion')::integer END AS "starterVersion"
       FROM ranked WHERE position <= $5 ORDER BY kind, position
     `, [scope.organisationId, projectId, query.text, query.phrase, searchResultLimit,
       law === "unset" ? law : law?.code ?? null, law === "unset" ? null : law?.customName ?? null,
-      approval, partyRole, includeArchived, dates?.start ?? null, dates?.end ?? null, contractTag])
-    return rows.map(({ template, replyId, ...hit }) => ({ ...hit, ...(template ? { template } : {}), ...(replyId ? { replyId } : {}) }))
+      approval, partyRole, includeArchived, dates?.start ?? null, dates?.end ?? null, contractTag, starter])
+    return rows.map(({ template, replyId, starterVersion, ...hit }) => ({
+      ...hit, ...(template && { template }), ...(replyId && { replyId }), ...(starterVersion && { starterVersion }),
+    }))
   })
 }
 
