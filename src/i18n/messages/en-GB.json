@@ -489,6 +489,24 @@
     "refresh": "Refresh projects",
     "failed": "Could not create the copy. Check access to both projects and try again."
   },
+  "contractCompanyProfile": {
+    "title": "Contracting company profile",
+    "field": "Company profile version",
+    "purpose": "Use a saved company profile as the source for legal and trading names when you insert them into this contract.",
+    "noProfiles": "Save a complete company profile before selecting a version.",
+    "manage": "Open company profile",
+    "open": "No profile selected",
+    "option": "{legalName} · Version {version}",
+    "save": "Save company profile selection",
+    "loadFailed": "Could not load company profiles. Reopen these settings to try again.",
+    "invalid": "Choose a saved profile version or leave the selection open.",
+    "unavailable": "A company profile must be complete and selected by an owner with edit access to this project.",
+    "conflict": "The draft changed. Reopen these settings to review the current revision.",
+    "failed": "Could not save this company profile selection. Try again.",
+    "changed": "Company profile selection changed",
+    "revision": "Revision {revision}",
+    "version": "Profile version {version}"
+  },
   "revisionComparison": {
     "variablesChanged": "Contract variables changed",
     "revision": "Revision {revision}",

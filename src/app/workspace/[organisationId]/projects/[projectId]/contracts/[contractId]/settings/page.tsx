@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
@@ -9,10 +10,12 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { governingLawName } from "@/lib/governing-law"
 import { parseDraftingBrief } from "@/lib/drafting-brief"
 import { listProjectClients } from "@/server/clients"
+import { listCompleteCompanyProfiles } from "@/server/company-profile"
 import { readContract } from "@/server/contracts"
 import { listProjectLetterheads } from "@/server/letterheads"
-import { validUuid } from "@/server/organisations"
-import { saveContractDraftingBrief, saveContractGoverningLaw, saveContractPresentation, saveContractReviewDates } from "../../../actions"
+import { readOrganisation, validUuid } from "@/server/organisations"
+import { saveCompanyProfileSelection, saveContractDraftingBrief, saveContractGoverningLaw, saveContractPresentation, saveContractReviewDates } from "../../../actions"
+import { CompanyProfileSelectionForm } from "./company-profile-selection-form"
 import { DraftingBriefForm } from "./drafting-brief-form"
 import { GoverningLawForm } from "./governing-law-form"
 import { LetterheadForm } from "./letterhead-form"
@@ -31,9 +34,13 @@ export default async function ContractSettingsPage({ params }: {
   const contract = await readContract(pool, scope).catch(() => undefined)
   if (contract === undefined) return <IdentityUnavailable />
   if (!contract?.canEdit) notFound()
-  const [letterheads, clients] = await Promise.all([
+  const [letterheads, clients, companyProfiles, companyText] = await Promise.all([
     listProjectLetterheads(pool, scope).catch(() => undefined),
     listProjectClients(pool, scope).catch(() => null),
+    readOrganisation(pool, scope)
+      .then(organisation => organisation?.role === "owner" ? listCompleteCompanyProfiles(pool, scope) : null)
+      .catch(() => undefined),
+    getTranslations("contractCompanyProfile"),
   ])
   const clientNames = clients && [...new Set(clients.flatMap(({ name }) => {
     const validName = parseDraftingBrief({ otherParty: name })?.otherParty
@@ -48,6 +55,16 @@ export default async function ContractSettingsPage({ params }: {
       <DraftingBriefForm key={contract.revision} brief={contract.draftingBrief} clientNames={clientNames}
         action={saveContractDraftingBrief.bind(null, organisationId, projectId, contractId, randomUUID(), contract.revision)} />
     </section>
+    {companyProfiles !== null && <section className="workspace-projects" aria-labelledby="contract-company-title">
+      <h2 id="contract-company-title">{companyText("title")}</h2>
+      <p>{companyText("purpose")}</p>
+      {companyProfiles === undefined ? <p role="status">{companyText("loadFailed")}</p> :
+        companyProfiles.length ? <CompanyProfileSelectionForm key={contract.revision} selected={contract.companyProfileVersion}
+          label={companyText("field")} open={companyText("open")} save={companyText("save")}
+          options={companyProfiles.map(({ legalName, version }) => ({ version, label: companyText("option", { legalName, version }) }))}
+          action={saveCompanyProfileSelection.bind(null, organisationId, projectId, contractId, randomUUID(), contract.revision)} />
+          : <p>{companyText("noProfiles")} <Link href={"/workspace/" + organisationId + "/profile"}>{companyText("manage")}</Link></p>}
+    </section>}
     <section className="workspace-projects" aria-labelledby="governing-law-title">
       <h2 id="governing-law-title">Governing law</h2>
       <p>Current selection · {governingLawName(contract.governingLaw) ?? "To be selected"}</p>

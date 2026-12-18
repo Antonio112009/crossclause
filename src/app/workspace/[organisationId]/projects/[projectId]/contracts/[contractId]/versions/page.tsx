@@ -167,6 +167,7 @@ export default async function VersionsPage({ params, searchParams }: {
     getTranslations("draftingDecisions.history"),
     getTranslations("editHistory"),
   ])
+  const companyText = await getTranslations("contractCompanyProfile")
   const revisionToName = selected?.revision ?? head.revision
   const starterName = findStarterVersion(head.starterId, head.starterVersion)?.title ?? head.starterId
   const defaultCopyTitle = head.title.length + copySuffix.length <= contractTitleLimit ? head.title + copySuffix : head.title
@@ -393,6 +394,17 @@ export default async function VersionsPage({ params, searchParams }: {
           <div><dt>Revision {comparison.revision}</dt><dd>{layoutName(comparison.letterhead)}</dd></div>
         </dl>
       </section>}
+      {selected && organisation?.role === "owner" && selected.companyProfileVersion !== comparison.companyProfileVersion &&
+        <section aria-labelledby="comparison-company-profile">
+          <h3 id="comparison-company-profile">{companyText("changed")}</h3>
+          <dl className="snapshot-text">
+            {[selected, comparison].map(({ revision, companyProfileVersion }) => <div key={revision}>
+              <dt>{companyText("revision", { revision })}</dt>
+              <dd>{companyProfileVersion === null ? companyText("open") :
+                companyText("version", { version: companyProfileVersion })}</dd>
+            </div>)}
+          </dl>
+        </section>}
       {reviewDatesChanged && <section aria-labelledby="comparison-review-dates">
         <h3 id="comparison-review-dates">Review dates changed</h3>
         <div className="snapshot-text">
