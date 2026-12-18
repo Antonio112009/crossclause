@@ -72,6 +72,8 @@ export function draftingQuestions(questions: readonly StarterQuestion[], draft: 
     const target = matches.length === 1 ? matches[0] : undefined
     return { ...question, target, heading: target ? targetTitle(target, draft.clauses) : question.clause }
   })
-  const first = ranked.find(question => question.target === active)
-  return first ? [first, ...ranked.filter(question => question !== first)] : ranked
+  return [
+    ...ranked.filter(question => question.target === active),
+    ...ranked.filter(question => question.target !== active),
+  ]
 }
