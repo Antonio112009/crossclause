@@ -134,9 +134,38 @@ Run the backup command against a running Compose database. Pass an existing dire
 bash scripts/backup-database.sh /mnt/crossclause-backups
 ```
 
-The command prints the completed archive directory. It contains `database.dump`, `backup-info.txt` and `SHA256SUMS`. Verify the files with `sha256sum --check SHA256SUMS` from that directory. To select a different local Compose project, append its global options, for example `--env-file .env.staging --project-name crossclause-staging`. Run the command with a scheduler that reports non-zero exits to the operator.
+The command prints the completed archive directory. It contains `database.dump`, `backup-info.txt` and `SHA256SUMS`. Verify the files with `sha256sum --check SHA256SUMS` from that directory. To select a different local Compose project, append its global options, for example `--env-file .env.staging --project-name crossclause-staging`.
 
 PostgreSQL captures a consistent database snapshot while the service runs. The archive retains object ownership and grants. Recreate the database roles with operator-supplied secrets before restoring to an empty, isolated PostgreSQL installation. See the [PostgreSQL database dump guide](https://www.postgresql.org/docs/19/backup-dump.html).
+
+### Schedule a daily backup on Linux
+
+Use the systemd user timer as the same operator who runs Compose. Set the installation directory to the directory containing `compose.yaml` and `.env`. Use separate encrypted backup storage and create the marker while it is mounted. A missing marker fails the job before the backup starts.
+
+```sh
+mkdir -p ~/.config/systemd/user ~/.config/crossclause
+install -m 644 deploy/systemd/crossclause-backup.service deploy/systemd/crossclause-backup.timer ~/.config/systemd/user/
+touch /mnt/crossclause-backups/.crossclause-backup-target
+```
+
+Set only the paths in `~/.config/crossclause/backup.env`.
+
+```dotenv
+CROSSCLAUSE_INSTALL_DIRECTORY=/srv/crossclause
+CROSSCLAUSE_BACKUP_DIRECTORY=/mnt/crossclause-backups
+```
+
+Start a manual run first and check the archive and journal before enabling the timer.
+
+```sh
+systemctl --user daemon-reload
+systemctl --user start crossclause-backup.service
+journalctl --user -u crossclause-backup.service -n 20
+systemctl --user enable --now crossclause-backup.timer
+systemctl --user list-timers crossclause-backup.timer
+```
+
+The timer runs at 02:15 UTC and catches up one missed backup when it resumes. Keep the operator's login manager active after logout if this host runs unattended. Monitor failed runs through the host's journal. Take an additional manual backup before an upgrade and back up configuration and key material independently. [systemd timer reference](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html)
 
 ### Upgrade rehearsal
 
