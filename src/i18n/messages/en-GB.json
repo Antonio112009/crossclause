@@ -381,6 +381,9 @@
     "labelOption": "Revision {revision} · {label}",
     "labelHelp": "The text value appears in the client copy."
   },
+  "letterheadDesigner": {
+    "undo": "Undo last change"
+  },
   "clientDirectory": {
     "title": "Client directory",
     "organisationClients": "Clients in {organisation}",
