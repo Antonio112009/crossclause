@@ -129,6 +129,7 @@
     "revision": "Saved revision {revision}",
     "letterhead": "{name}, version {version} · {paper}",
     "plainLayout": "Plain layout · {paper}",
+    "wordPagination": "Word uses {font}. Page breaks may change if this font is unavailable.",
     "newTab": "Open in a new tab",
     "print": "Open print dialog",
     "close": "Close client preview",

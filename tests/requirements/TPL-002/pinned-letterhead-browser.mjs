@@ -102,7 +102,7 @@ try {
   assert.match(draftFooter, /NUMPAGES/)
   assert.match(word(draftWord, "document"), /w:w="12240" w:h="15840"/)
 
-  const next = { ...details, paper: "a4", heading: "Later Studio Letterhead", footer: "Updated company footer", cover: true }
+  const next = { ...details, paper: "a4", typeface: "serif", heading: "Later Studio Letterhead", footer: "Updated company footer", cover: true }
   assert.equal(await saveLetterhead(pool, scope, { id, base: 1, requestId: randomUUID(), details: next }), "saved")
   assert.deepEqual((await readContract(pool, scope)).letterhead, branded.letterhead)
   const printable = await editor.request.get(printHref + "/content")
@@ -155,8 +155,10 @@ try {
   })).status, "saved")
   await clientPreview.getByText("A newer saved revision is available.", { exact: true }).waitFor()
   await priorLayout.waitFor()
+  await clientPreview.getByText(/^Word uses Arial\./).waitFor()
   await button(clientPreview, "Refresh preview").click()
   await clientPreview.getByText(details.name + ", version 2 · A4", { exact: true }).waitFor()
+  await clientPreview.getByText(/^Word uses Georgia\./).waitFor()
   await clientPreview.frameLocator('iframe[title="Saved client document"]').getByText(next.heading, { exact: true }).waitFor()
   await button(clientPreview, "Close client preview").click()
   const newLayout = await nameContractSnapshot(pool, editorScope, { id: randomUUID(), revision: 6, name: "With a cover" })

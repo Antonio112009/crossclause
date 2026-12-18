@@ -6,10 +6,10 @@ import { ExternalLink, Eye, Printer, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button, buttonVariants } from "@/components/ui/button"
 import type { ClauseId } from "@/lib/contract"
-import { letterheadPaper, plainLetterhead, type RevisionLetterhead } from "@/lib/letterheads"
+import { letterheadPaper, letterheadTypefaces, plainLetterhead, type RevisionLetterhead } from "@/lib/letterheads"
 import { printClauseAnchor } from "@/lib/print-document"
 
-type PreviewLayout = Pick<RevisionLetterhead, "name" | "version" | "paper"> | null
+type PreviewLayout = Pick<RevisionLetterhead, "name" | "version" | "paper" | "typeface"> | null
 type Preview = { revision: number; clause?: ClauseId; letterhead: PreviewLayout; attempt: number }
 
 export function ContractPreview({ href, revision, clause, letterhead, unsaved }: {
@@ -44,6 +44,7 @@ export function ContractPreview({ href, revision, clause, letterhead, unsaved }:
   const stale = preview && revision !== preview.revision
   const layout = preview?.letterhead
   const paper = letterheadPaper[layout?.paper ?? plainLetterhead.paper].label
+  const wordFont = letterheadTypefaces[layout?.typeface ?? plainLetterhead.typeface].word
   return <>
     <Button className="print-control" variant="outline" aria-haspopup="dialog" aria-label={t("open")}
       title={t("open")} onClick={() => { load(); dialog.current?.showModal() }}>
@@ -71,6 +72,7 @@ export function ContractPreview({ href, revision, clause, letterhead, unsaved }:
       </header>
       {preview && <>
         <div className="contract-preview-status" aria-live="polite">
+          {status === "ready" && <p>{t("wordPagination", { font: wordFont })}</p>}
           {status === "loading" && <p>{t("loading")}</p>}
           {status === "unavailable" && <p role="alert">{t("unavailable")}</p>}
           {stale && <p>{t("stale")}</p>}
