@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
+import { catalogueClausesForPurpose, type CatalogueClausePurpose } from "../lib/catalogue-clause-purpose.ts"
 import { excerpt, targetTitle } from "../lib/contract.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
 import {
@@ -12,23 +13,29 @@ import { validUuid, withOrganisationRead, type OrganisationScope } from "./organ
 export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId: string | null,
   query: WorkspaceSearchQuery, law: WorkspaceSearchLaw | null = null, approval: WorkspaceSearchApproval | null = null,
   partyRole: string | null = null, includeArchived = false, dates?: WorkspaceSearchDates,
-  contractTag: string | null = null, starter: string | null = null) {
+  contractTag: string | null = null, starter: string | null = null, purpose: CatalogueClausePurpose | null = null) {
   if (projectId !== null && !validUuid(projectId)) throw Error("Invalid project filter")
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<Omit<WorkspaceSearchHit, "template" | "replyId" | "starterVersion"> & {
-      template: WorkspaceSearchHit["template"] | null; replyId: string | null; starterVersion: number | null;
+    const { rows } = await client.query<Omit<WorkspaceSearchHit, "template" | "replyId" | "starterVersion" | "catalogueHeading"> & {
+      template: WorkspaceSearchHit["template"] | null; replyId: string | null; starterVersion: number | null; catalogueHeading: string | null;
     }>(`
       WITH visible_projects AS MATERIALIZED (
         SELECT project_id, name, created_at, archived_at IS NOT NULL AS archived FROM crossclause.project
         WHERE organisation_id = $1 AND ($10::boolean OR archived_at IS NULL) AND ($2::uuid IS NULL OR project_id = $2)
       ), visible_contracts AS MATERIALIZED (
         SELECT c.project_id, project.name AS project_name, c.contract_id, c.title, c.head_revision,
-          head.drafting_brief->>'ourRole' AS party_role, head.created_at AS saved_at, c.starter_template_version AS starter_version
+          head.drafting_brief->>'ourRole' AS party_role, head.created_at AS saved_at,
+          c.starter_template_id AS starter_id, c.starter_template_version AS starter_version,
+          original.draft AS catalogue_draft
         FROM crossclause.contract AS c JOIN visible_projects AS project USING (project_id)
         LEFT JOIN crossclause.contract_revision AS head ON
           ($9::text IS NOT NULL OR $11::date IS NOT NULL OR $12::date IS NOT NULL) AND
           (head.organisation_id, head.project_id, head.contract_id, head.revision) =
           (c.organisation_id, c.project_id, c.contract_id, c.head_revision)
+        LEFT JOIN crossclause.contract_revision AS original ON
+          $15::jsonb IS NOT NULL AND c.starter_template_id IS NOT NULL AND
+          (original.organisation_id, original.project_id, original.contract_id, original.revision) =
+          (c.organisation_id, c.project_id, c.contract_id, 1)
         WHERE c.organisation_id = $1 AND ($14::text IS NULL OR c.starter_template_id = $14) AND ($9::text IS NULL OR (
           crossclause.can_edit_project(c.organisation_id, c.project_id)
           AND lower(head.drafting_brief->>'ourRole') = lower($9::text)
@@ -91,12 +98,17 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
         UNION ALL
         SELECT 'clause', c.project_id, c.project_name, c.contract_id, c.title, passage.revision, passage.clause_id, NULL,
           passage.title, passage.body, NULL, NULL, passage.title_fts, passage.body_fts, c.saved_at,
-          CASE WHEN $14::text IS NOT NULL THEN jsonb_build_object('starterVersion', c.starter_version) END
+          CASE WHEN $15::jsonb IS NOT NULL THEN jsonb_build_object('starterVersion', c.starter_version, 'catalogueHeading', catalogue.heading)
+            WHEN $14::text IS NOT NULL THEN jsonb_build_object('starterVersion', c.starter_version) END
         FROM crossclause.contract_clause_search AS passage JOIN visible_contracts AS c
           ON (passage.project_id, passage.contract_id, passage.revision) =
             (c.project_id, c.contract_id, c.head_revision)
         CROSS JOIN search_query
+        LEFT JOIN jsonb_to_recordset($15::jsonb) AS catalogue(starter text, version integer, heading text)
+          ON (catalogue.starter, catalogue.version, catalogue.heading) =
+            (c.starter_id, c.starter_version, c.catalogue_draft -> 'clauses' -> passage.clause_id -> 'attrs' ->> 'title')
         WHERE passage.organisation_id = $1 AND (passage.title_fts @@ search_query.value OR passage.body_fts @@ search_query.value)
+          AND ($15::jsonb IS NULL OR catalogue.heading IS NOT NULL)
         UNION ALL
         SELECT 'note', c.project_id, c.project_name, c.contract_id, c.title, note.anchor_revision, note.clause_id, note.note_id,
           NULL, note.body, NULL, NULL, NULL, NULL, note.created_at, NULL
@@ -123,6 +135,7 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
             coalesce(entries.body_fts, to_tsvector('pg_catalog.simple', entries.body)) AS body
         ) AS document
         WHERE (document.title @@ search_query.value OR document.body @@ search_query.value)
+          AND ($15::jsonb IS NULL OR kind = 'clause')
           AND ($11::date IS NULL OR entries.occurred_at >= ($11::date::timestamp AT TIME ZONE 'UTC'))
           AND ($12::date IS NULL OR entries.occurred_at < (($12::date + 1)::timestamp AT TIME ZONE 'UTC'))
       )
@@ -139,13 +152,16 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
           THEN to_char(ranked.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') END AS "matchedDate",
         CASE WHEN kind = 'template' THEN details END AS template,
         CASE WHEN kind = 'reply' THEN details->>'id' END AS "replyId",
-        CASE WHEN kind IN ('contract', 'clause') THEN (details->>'starterVersion')::integer END AS "starterVersion"
+        CASE WHEN kind IN ('contract', 'clause') THEN (details->>'starterVersion')::integer END AS "starterVersion",
+        CASE WHEN kind = 'clause' THEN details->>'catalogueHeading' END AS "catalogueHeading"
       FROM ranked WHERE position <= $5 ORDER BY kind, position
     `, [scope.organisationId, projectId, query.text, query.phrase, searchResultLimit,
       law === "unset" ? law : law?.code ?? null, law === "unset" ? null : law?.customName ?? null,
-      approval, partyRole, includeArchived, dates?.start ?? null, dates?.end ?? null, contractTag, starter])
-    return rows.map(({ template, replyId, starterVersion, ...hit }) => ({
+      approval, partyRole, includeArchived, dates?.start ?? null, dates?.end ?? null, contractTag, starter,
+      purpose ? JSON.stringify(catalogueClausesForPurpose(purpose)) : null])
+    return rows.map(({ template, replyId, starterVersion, catalogueHeading, ...hit }) => ({
       ...hit, ...(template && { template }), ...(replyId && { replyId }), ...(starterVersion && { starterVersion }),
+      ...(catalogueHeading && { catalogueHeading }),
     }))
   })
 }

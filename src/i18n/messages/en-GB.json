@@ -665,6 +665,14 @@
     "starter": "Source starter",
     "allStarters": "All starter origins",
     "starterVersion": "Bundled starter · Version {number}",
+    "purpose": "Clause purpose",
+    "allPurposes": "All clause purposes",
+    "purposes": {
+      "payment": "Payment and invoicing",
+      "acceptance": "Acceptance and testing",
+      "termination": "Termination and exit"
+    },
+    "catalogueHeading": "Catalogue section · {heading}",
     "dateStart": "From date (UTC)",
     "dateEnd": "To date (UTC)",
     "includeArchived": "Include archived projects",
@@ -708,6 +716,7 @@
       "reviewAccess": "Review status requires access to internal reviews.",
       "tag": "Enter a valid contract tag.",
       "starter": "Choose a bundled starter from the list.",
+      "purpose": "Choose a clause purpose from the list.",
       "dates": "Enter a valid date range with the start on or before the end.",
       "roleAccess": "The role filter requires access to edit drafting briefs.",
       "failed": "Could not search this organisation. Try again."
