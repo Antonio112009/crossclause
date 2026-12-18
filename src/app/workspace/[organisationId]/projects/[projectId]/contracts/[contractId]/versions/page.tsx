@@ -24,6 +24,7 @@ import { contractTitleLimit, listContractRevisions, readContract } from "@/serve
 import { listSnapshotReviewRequests } from "@/server/snapshot-review-requests"
 import { listSigningDeclarations, type SigningDeclaration } from "@/server/snapshot-signing"
 import { readOrganisation, validUuid } from "@/server/organisations"
+import { listEditableProjects } from "@/server/projects"
 import { draftTextVariables, sameTextVariable } from "@/lib/text-variables"
 import { approveSnapshotReview, changeSnapshotLabel, declareSnapshotSigned, duplicateSnapshot, nameSnapshot, requestSnapshotReview, restoreSnapshot, returnSnapshotReview, undoRevision } from "./actions"
 import { ReviewDecisionForm } from "./review-decision-form"
@@ -171,9 +172,15 @@ export default async function VersionsPage({ params, searchParams }: {
   if (copyId !== undefined) {
     const source = snapshots.find(snapshot => snapshot.id === copyId.toLowerCase())
     if (!source || !head.canEdit) notFound()
-    const saved = await readContract(pool, scope, source.revision).catch(() => undefined)
-    if (saved === undefined) return <IdentityUnavailable />
+    const copyDetails = await Promise.all([
+      readContract(pool, scope, source.revision), listEditableProjects(pool, scope), getTranslations("snapshotCopy"),
+    ]).catch(() => undefined)
+    if (!copyDetails) return <IdentityUnavailable />
+    const [saved, projects, copyText] = copyDetails
     if (!saved?.canEdit) notFound()
+    const sourceProject = projects.find(project => project.id === projectId.toLowerCase())
+    if (!sourceProject) notFound()
+    const copyRequestId = randomUUID()
     return <IdentityShell wide actions={<SignOutButton />}>
       <Link href={versionsHref + "#snapshot-" + source.id} className="workspace-back">
         <ArrowLeft size={16} aria-hidden="true" /> Back to version history
@@ -181,9 +188,11 @@ export default async function VersionsPage({ params, searchParams }: {
       <header className="workspace-intro"><h1>Create a copy</h1><p>{source.name} · Revision {source.revision}</p></header>
       {copySchedules ? <>
         <OmittedSchedules entries={copySchedules.get(source.id) ?? []} />
-        <SnapshotCopyForm initialName={defaultCopyTitle} nameLimit={contractTitleLimit}
+        <SnapshotCopyForm key={source.id} initialName={defaultCopyTitle} nameLimit={contractTitleLimit}
+          projects={projects} defaultProject={sourceProject.id} requestId={copyRequestId}
+          labels={{ destination: copyText("destination"), unavailable: copyText("unavailable"), refresh: copyText("refresh") }}
           variables={Array.from(draftTextVariables(saved.draft).values())}
-          action={duplicateSnapshot.bind(null, organisationId, projectId, contractId, source.id, randomUUID())} />
+          action={duplicateSnapshot.bind(null, organisationId, projectId, contractId, source.id, copyRequestId, true)} />
       </> : <p role="status">Schedule information is unavailable. Reopen version history before copying.</p>}
     </IdentityShell>
   }
@@ -274,7 +283,7 @@ export default async function VersionsPage({ params, searchParams }: {
                 <p>The new draft starts at revision 1. Review the parties, dates and amounts carried over from this snapshot.</p>
                 {copySchedules ? <>
                   <OmittedSchedules entries={copySchedules.get(snapshot.id) ?? []} />
-                  <NameForm action={duplicateSnapshot.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID())}
+                  <NameForm action={duplicateSnapshot.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID(), false)}
                     label="New draft title" createLabel="Create copy" nameLimit={contractTitleLimit}
                     initialName={defaultCopyTitle} />
                 </> : <p role="status">Schedule information is unavailable. Reopen version history before copying.</p>}

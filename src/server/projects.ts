@@ -24,6 +24,18 @@ export function listProjects(pool: Pool, scope: OrganisationScope, archived = fa
   })
 }
 
+export function listEditableProjects(pool: Pool, scope: OrganisationScope): Promise<Project[]> {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<Project>(`
+      SELECT project_id AS id, name FROM crossclause.project
+      WHERE organisation_id = $1 AND archived_at IS NULL
+        AND crossclause.can_edit_project(organisation_id, project_id)
+      ORDER BY name, project_id
+    `, [scope.organisationId])
+    return rows
+  })
+}
+
 export function readProject(pool: Pool, scope: OrganisationScope, projectId: string): Promise<ProjectDetails | null> {
   return withOrganisationRead(pool, scope, async client => {
     const result = await client.query<ProjectDetails>(`

@@ -202,11 +202,16 @@ function copyUuid(copyId: string, key: string) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
+export function snapshotCopyId(requestId: string, destinationProjectId: string) {
+  return copyUuid(requestId, `project:${destinationProjectId.toLowerCase()}`)
+}
+
 export async function duplicateContractSnapshot(pool: Pool, scope: ContractScope, input: {
-  snapshotId: string; copyId: string; title: string; variables?: ReadonlyMap<string, string>
+  snapshotId: string; copyId: string; title: string; variables?: ReadonlyMap<string, string>; destinationProjectId?: string
 }) {
   const title = contractTitle(input.title)
-  if (!title || ![scope.projectId, scope.contractId, input.snapshotId, input.copyId].every(validUuid) ||
+  const destinationProjectId = input.destinationProjectId ?? scope.projectId
+  if (!title || ![scope.projectId, destinationProjectId, scope.contractId, input.snapshotId, input.copyId].every(validUuid) ||
     scope.contractId.toLowerCase() === input.copyId.toLowerCase()) return null
 
   return withOrganisationWrite(pool, scope, async client => {
@@ -216,7 +221,8 @@ export async function duplicateContractSnapshot(pool: Pool, scope: ContractScope
         USING (organisation_id, project_id, contract_id, revision)
       WHERE s.organisation_id = $1 AND s.project_id = $2 AND s.contract_id = $3 AND s.snapshot_id = $4
         AND crossclause.can_edit_project(s.organisation_id, s.project_id)
-    `, [scope.organisationId, scope.projectId, scope.contractId, input.snapshotId])
+        AND crossclause.can_edit_project(s.organisation_id, $5)
+    `, [scope.organisationId, scope.projectId, scope.contractId, input.snapshotId, destinationProjectId])
     const source = rows[0]
     if (!source) return null
 
@@ -235,9 +241,11 @@ export async function duplicateContractSnapshot(pool: Pool, scope: ContractScope
     }
     const updated = applyVariableValues(original, replacements)
     const draft = { version: 3, ...remapDraftAnchors(updated, id => `clause-${copyUuid(input.copyId, id)}`) }
-    const requestId = copyUuid(input.copyId, `${scope.contractId.toLowerCase()}:${input.snapshotId.toLowerCase()}`)
-    return persistNewContract(client, { ...scope, contractId: input.copyId }, title, law, {
-      copy: { requestId, draft, letterhead: readRevisionLetterhead(source.letterhead) },
+    const sourceProjectId = destinationProjectId.toLowerCase() === scope.projectId.toLowerCase() ? null : scope.projectId
+    const sourceKey = `${scope.contractId.toLowerCase()}:${input.snapshotId.toLowerCase()}`
+    const requestId = copyUuid(input.copyId, sourceProjectId ? `${sourceProjectId.toLowerCase()}:${sourceKey}` : sourceKey)
+    return persistNewContract(client, { ...scope, projectId: destinationProjectId, contractId: input.copyId }, title, law, {
+      copy: { requestId, draft, letterhead: readRevisionLetterhead(source.letterhead), sourceProjectId },
     })
   })
 }
@@ -257,7 +265,7 @@ export function createContractFromProjectTemplate(pool: Pool, scope: ContractSco
 async function persistNewContract(client: PoolClient, scope: ContractScope, title: string, law: GoverningLaw | null, input: {
   starter?: StarterTemplate
   projectTemplate?: ProjectTemplate
-  copy?: { requestId: string; draft: { version: number } & OrderedDraft; letterhead: RevisionLetterhead | null }
+  copy?: { requestId: string; draft: { version: number } & OrderedDraft; letterhead: RevisionLetterhead | null; sourceProjectId: string | null }
 }): Promise<ContractSummary | null> {
   const { starter, projectTemplate, copy } = input
   const { organisationId, projectId, contractId, actorId } = scope
@@ -265,14 +273,16 @@ async function persistNewContract(client: PoolClient, scope: ContractScope, titl
     projectTemplate?.id ?? null, projectTemplate?.version ?? null]
   const lawValues = [law?.code ?? null, law?.customName ?? null]
   const requestId = copy?.requestId ?? contractId
+  const sourceProjectId = copy?.sourceProjectId ?? null
   const result = await client.query<ContractSummary>(`
     INSERT INTO crossclause.contract (organisation_id, project_id, contract_id, created_by, title,
       starter_template_id, starter_template_version, project_template_id, project_template_version)
     SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8, $9
     WHERE crossclause.can_edit_project($1, $2) AND NOT $10::boolean
+      AND ($11::uuid IS NULL OR crossclause.can_edit_project($1, $11))
     ON CONFLICT (organisation_id, project_id, contract_id) DO NOTHING
     RETURNING contract_id AS id, title
-  `, [...keys, projectTemplate?.withdrawn ?? false])
+  `, [...keys, projectTemplate?.withdrawn ?? false, sourceProjectId])
   if (result.rows[0]) {
     const draft = copy?.draft ?? initialDraft(starter?.clauses ?? projectTemplate?.headings ?? ["Introduction"])
     await client.query(`
@@ -291,6 +301,7 @@ async function persistNewContract(client: PoolClient, scope: ContractScope, titl
       AND starter_template_id IS NOT DISTINCT FROM $6::text AND starter_template_version IS NOT DISTINCT FROM $7::integer
       AND project_template_id IS NOT DISTINCT FROM $8::uuid
       AND project_template_version IS NOT DISTINCT FROM $9::integer
+      AND ($15::uuid IS NULL OR crossclause.can_edit_project(organisation_id, $15))
       AND EXISTS (
         SELECT FROM crossclause.contract_revision
         WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = 1 AND request_id = $10
@@ -299,7 +310,7 @@ async function persistNewContract(client: PoolClient, scope: ContractScope, titl
           AND ($13::jsonb IS NULL OR draft = $13::jsonb)
           AND letterhead IS NOT DISTINCT FROM $14::jsonb
       )
-  `, [...keys, requestId, ...lawValues, copy?.draft ?? null, copy?.letterhead ?? null])
+  `, [...keys, requestId, ...lawValues, copy?.draft ?? null, copy?.letterhead ?? null, sourceProjectId])
   return previous.rows[0] ?? null
 }
 
