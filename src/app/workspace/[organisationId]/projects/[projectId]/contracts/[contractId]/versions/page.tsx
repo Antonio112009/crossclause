@@ -135,7 +135,10 @@ export default async function VersionsPage({ params, searchParams }: {
   const changedBriefFields = selected?.canEdit && comparison.canEdit
     ? draftingBriefFields.filter(({ name }) => selected.draftingBrief[name] !== comparison.draftingBrief[name])
     : []
-  const changes = selected ? compareSnapshots(selected.draft, comparison.draft) : []
+  const [earlier, later] = selected && selected.revision > comparison.revision
+    ? [comparison, selected]
+    : [selected, comparison]
+  const changes = earlier ? compareSnapshots(earlier.draft, later.draft) : []
   const comparisonRevisions = Array.from(new Set([
     head.revision, comparison.revision, ...revisions.map(item => item.revision), ...snapshots.map(item => item.revision),
   ])).sort((left, right) => right - left)
@@ -367,9 +370,9 @@ export default async function VersionsPage({ params, searchParams }: {
         return <details key={change.id} open>
           <summary>{change.title} <span>{change.kinds.join(", ")}</span></summary>
           <div className="snapshot-text">
-            {before && <div><h3>Earlier clause {before.number}</h3>
+            {before && <div><h3>Clause {before.number} in revision {earlier?.revision}</h3>
               <p>{comparisonWording(before.text, parts, "earlier")}</p></div>}
-            {after && <div><h3>Clause {after.number} in revision {comparison.revision}</h3>
+            {after && <div><h3>Clause {after.number} in revision {later.revision}</h3>
               <p>{comparisonWording(after.text, parts, "later")}</p></div>}
           </div>
         </details>

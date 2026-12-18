@@ -64,6 +64,15 @@ try {
   assert.equal((await readContract(pool, scope)).revision, 4)
   assert.deepEqual((await readContract(pool, scope, 3)).draft, moved)
 
+  await page.goto(versions + "?compare=4&against=2")
+  await comparison.getByRole("heading", { name: "Revision 4 compared with 2", exact: true }).waitFor()
+  const earlyWording = paymentEdit.locator(".snapshot-text > div").first()
+  const lateWording = paymentEdit.locator(".snapshot-text > div").last()
+  await earlyWording.getByRole("heading", { name: /in revision 2$/ }).waitFor()
+  await lateWording.getByRole("heading", { name: /in revision 4$/ }).waitFor()
+  await earlyWording.locator("del").filter({ hasText: "Client" }).first().waitFor()
+  await lateWording.locator("ins").filter({ hasText: "four" }).first().waitFor()
+
   const before = (await listContractRevisions(pool, scope)).revisions
   await page.goto(versions)
   const named = page.locator(".snapshot-version").filter({ hasText: "Initial terms" })
