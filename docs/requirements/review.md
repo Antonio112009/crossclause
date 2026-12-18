@@ -34,6 +34,8 @@ When a snapshot records a bundled starter version, compare its sections with the
 
 In a named snapshot’s structural report, identify any directly linked schedules outside the scope of the checks. Read the current [schedule register](connections.md#lnk-002) for that exact named snapshot and show each linked schedule’s name and fixed revision. Provide the same scope and links in the internal Markdown report. State separately when there are no linked schedules or the register is unavailable. Changes to schedule links affect the coverage list on reopening. They leave the source revision, its structural findings and recorded decisions unchanged.
 
+For a snapshot created from a project template, show its template version's required drafting inputs in the integrity coverage. Use the brief at the snapshot's exact revision and label each configured field Open, Recorded or Not applicable. Make the statuses available only to people who can edit that contract's brief. Include the same statuses in their internal Markdown report. Exclude the answers themselves and keep the checklist separate from findings on contractual text. Withdrawing the template from new use leaves this historical coverage available. A template with no required fields reports that state explicitly.
+
 **Acceptance.** Show a missing price and reference to absent clause 9 separately. Flag an omitted schedule as a coverage gap.
 
 <a id="rev-003"></a>

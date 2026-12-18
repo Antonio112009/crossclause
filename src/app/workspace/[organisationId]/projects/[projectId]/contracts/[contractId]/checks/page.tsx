@@ -68,7 +68,7 @@ export default async function IntegrityPage({ params, searchParams }: {
   if (!checklist) return <IdentityUnavailable />
   const [report, runs] = checklist
   if (!report) notFound()
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, scheduleCoverage, previous } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, scheduleCoverage, previous, templateInputs } = report
   const questionPrompts = report.questionPrompts
   const [questionDecisions, removedNotes, questionText] = await Promise.all([
     questionPrompts?.length ? listDraftingDecisions(pool, scope, snapshot.revision).catch(() => null) : [],
@@ -109,6 +109,16 @@ export default async function IntegrityPage({ params, searchParams }: {
       {starter ? <p>Starter structure · {starter.title} · Version {starter.version}</p> :
         <p>Starter structure is unavailable for this snapshot.</p>}
       <p className="projects-empty">{integrityCoverageGaps}</p>
+      {templateInputs ? <>
+        <h3>Required drafting inputs</h3>
+        <p>{templateInputs.name} · Version {templateInputs.version}</p>
+        <p className="projects-empty">These statuses describe the drafting brief for revision {snapshot.revision}.</p>
+        {templateInputs.fields.length ? <dl>
+          {templateInputs.fields.map(field => <div key={field.name} className="flex flex-wrap gap-x-2">
+            <dt>{field.label}</dt><dd className="font-medium">{field.status}</dd>
+          </div>)}
+        </dl> : <p>This template version has no required drafting inputs.</p>}
+      </> : templateInputs === undefined && <p role="status">Required drafting inputs are unavailable. Reopen this report to check.</p>}
       <h3>Linked schedules</h3>
       <p>{scheduleCoverage.summary}</p>
       {scheduleCoverage.schedules.length > 0 && <ul className="list-disc ps-5">

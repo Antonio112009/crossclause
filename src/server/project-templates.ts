@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from "pg"
 import { parseProjectTemplateOutline, type ProjectTemplateOutline } from "../lib/project-template-outlines.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import type { ProjectScope } from "./projects.ts"
+import type { ContractScope } from "./contracts.ts"
 
 type TemplateVersion = { id: string; version: number }
 export type ProjectTemplate = ProjectTemplateOutline & TemplateVersion & { availabilityVersion: number; withdrawn: boolean }
@@ -17,6 +18,21 @@ const selectedVersions = `
     ON (availability.organisation_id, availability.project_id, availability.template_id, availability.template_version) =
       (template.organisation_id, template.project_id, template.template_id, template.version)
 `
+
+export function readRequiredFieldsForContract(pool: Pool, scope: ContractScope) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<Pick<ProjectTemplate, "name" | "version" | "requiredFields">>(`
+      SELECT template.name, template.version, template.required_fields AS "requiredFields"
+      FROM crossclause.contract AS contract
+      JOIN crossclause.project_template AS template
+        ON (template.organisation_id, template.project_id, template.template_id, template.version)
+          = (contract.organisation_id, contract.project_id, contract.project_template_id, contract.project_template_version)
+      WHERE (contract.organisation_id, contract.project_id, contract.contract_id) = ($1, $2, $3)
+        AND crossclause.can_edit_project(contract.organisation_id, contract.project_id)
+    `, [scope.organisationId, scope.projectId, scope.contractId])
+    return rows[0] ?? null
+  })
+}
 
 export function listProjectTemplates(pool: Pool, scope: ProjectScope, includeWithdrawn = false) {
   return withOrganisationRead(pool, scope, async client => {

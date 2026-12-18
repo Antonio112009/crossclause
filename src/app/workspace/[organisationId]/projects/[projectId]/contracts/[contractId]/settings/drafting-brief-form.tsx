@@ -3,13 +3,7 @@
 
 import { useActionState, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { contractPreparationFields, draftingBriefFieldState, draftingContextFields, paymentTimings, type DraftingBrief, type InapplicableBriefField } from "@/lib/drafting-brief"
-
-const preparationStatus = {
-  inapplicable: "Not applicable in this revision",
-  recorded: "Recorded in this revision",
-  open: "Open in this revision",
-} as const
+import { contractPreparationFields, draftingBriefFieldState, draftingBriefStateLabels, draftingContextFields, paymentTimings, type DraftingBrief, type InapplicableBriefField } from "@/lib/drafting-brief"
 
 export function DraftingBriefForm({ brief, clientNames, action }: {
   brief: DraftingBrief
@@ -53,7 +47,7 @@ export function DraftingBriefForm({ brief, clientNames, action }: {
           <div className="flex flex-wrap justify-between gap-2">
             <label htmlFor={`brief-${name}`}>{label}</label>
             <p id={`brief-status-${name}`} className="text-muted-foreground font-normal">
-              {preparationStatus[draftingBriefFieldState(brief, name)]}
+              {draftingBriefStateLabels[draftingBriefFieldState(brief, name)]} in this revision
             </p>
           </div>
           <p id={`brief-hint-${name}`} className="text-muted-foreground font-normal">{hint}</p>

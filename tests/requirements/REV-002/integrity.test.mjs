@@ -33,3 +33,6 @@ test("REV-002 renumbered and copied references keep resolving to existing target
 
 test("REV-002 a saved revision keeps its findings and reports uncovered linked schedules in Chromium and Markdown", () =>
   runBrowserFixture("tests/requirements/REV-002/integrity-browser.mjs"))
+
+test("REV-002 private template input coverage is pinned, available after withdrawal and omitted for reviewers", () =>
+  runBrowserFixture("tests/requirements/REV-002/required-inputs-browser.mjs"))

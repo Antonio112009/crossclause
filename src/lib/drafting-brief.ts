@@ -36,6 +36,8 @@ const inapplicableFields = contractPreparationFields.map(field => field.name).fi
 export type InapplicableBriefField = typeof inapplicableFields[number]
 export type DraftingBrief = Partial<Record<DraftingBriefField, string>> & { notApplicable?: InapplicableBriefField[] }
 
+export const draftingBriefStateLabels = { open: "Open", recorded: "Recorded", inapplicable: "Not applicable" } as const
+
 export function draftingBriefFieldState(brief: DraftingBrief, name: DraftingBriefField) {
   if (brief.notApplicable?.some(field => field === name)) return "inapplicable"
   return brief[name] ? "recorded" : "open"
