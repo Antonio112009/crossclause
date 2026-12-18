@@ -13,7 +13,7 @@ const browser = await chromium.launch()
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
 const button = (page, name) => page.getByRole("button", { name, exact: true })
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, hasTouch: true })
   page.setDefaultTimeout(7500)
   await enrolFirstSession(page, { origin, email: "owner@example.test", password })
   await page.getByRole("link", { name: /Browser Fixture Studio/ }).click()
@@ -27,6 +27,10 @@ try {
   const [, , organisationId, , projectId, , contractId] = new URL(contract).pathname.split("/")
   const scope = { organisationId, projectId, contractId, actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID }
   const draft = readDraft(null)
+  const longWording = "The Supplier and Customer shall record the service milestones and give written notice of changes in the agreed delivery process. "
+  draft.clauses.services.content.push(...Array.from({ length: 10 }, () => ({
+    type: "paragraph", content: [{ type: "text", text: longWording.repeat(4) }],
+  })))
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).status, "saved")
   await page.goto(contract + "?clause=services")
   const outline = page.getByRole("navigation", { name: "Document outline", exact: true })
@@ -74,6 +78,77 @@ try {
   assert.equal(after.revision, 3)
   assert.deepEqual(after.draft.order, draft.order)
   assert(after.draft.clauses.termination.content[0].content[0].text.startsWith(added))
+
+  const toggle = button(page, "Toggle outline")
+  const inspector = page.getByRole("complementary", { name: "Reference inspector", exact: true })
+  await scopeOfServices.click()
+  const paragraph = canvas.locator('[data-clause="services"] .clause-body p').nth(5)
+  await paragraph.evaluate(element => {
+    const host = element.closest(".canvas")
+    const editor = element.closest(".tiptap").editor
+    const start = editor.view.posAtDOM(element, 0)
+    editor.commands.setTextSelection({ from: start + 35, to: start + 120 })
+    const line = editor.view.coordsAtPos(start + 120).top
+    host.scrollTop += line - host.getBoundingClientRect().top - 180
+  })
+  const readingPosition = () => canvas.evaluate(host => {
+    const editor = host.querySelector(".tiptap").editor
+    const offset = editor.view.coordsAtPos(editor.state.selection.head).top - host.getBoundingClientRect().top
+    return { offset, width: host.clientWidth }
+  })
+  const selection = await position()
+  const before = await readingPosition()
+  assert(before.offset > 100 && before.offset < 250 && selection.to > selection.from)
+  assert.equal(await toggle.getAttribute("aria-controls"), await outline.getAttribute("id"))
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true")
+  await inspector.waitFor()
+  await toggle.press("Enter")
+  await outline.waitFor({ state: "hidden" })
+  await inspector.waitFor()
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false")
+  assert.equal(await active(toggle), true)
+  assert.deepEqual(await position(), selection)
+  const expandedCanvas = await readingPosition()
+  assert(expandedCanvas.width > before.width, "the canvas uses the space released by the outline")
+  assert(Math.abs(expandedCanvas.offset - before.offset) <= 2, "collapsing retains the selected line")
+
+  await toggle.press("Enter")
+  await outline.waitFor()
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true")
+  assert.equal(await scopeOfServices.getAttribute("aria-current"), "location")
+  assert.deepEqual(await position(), selection)
+  assert(Math.abs((await readingPosition()).offset - before.offset) <= 2, "reopening retains the selected line")
+  assert.equal((await readContract(pool, scope)).revision, 3)
+
+  await page.setViewportSize({ width: 820, height: 900 })
+  await outline.waitFor()
+  await inspector.waitFor({ state: "hidden" })
+  const tabletWidth = (await readingPosition()).width
+  await toggle.press("Enter")
+  await outline.waitFor({ state: "hidden" })
+  assert.equal((await readingPosition()).width, 820, "the hidden inspector reserves no space on a tablet")
+  assert((await readingPosition()).width > tabletWidth, "the canvas also widens on a tablet")
+  await toggle.press("Enter")
+  await outline.waitFor()
+
+  await page.setViewportSize({ width: 640, height: 900 })
+  await outline.waitFor({ state: "hidden" })
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false")
+  await toggle.tap()
+  await outline.waitFor()
+  assert.equal(await outline.evaluate(node => getComputedStyle(node).position), "absolute")
+  assert.equal(await scopeOfServices.getAttribute("aria-current"), "location")
+  await last.tap()
+  await outline.waitFor({ state: "hidden" })
+  assert.equal(await active(editor), true)
+  assert.deepEqual(await position(), await section.locator(".clause-body p").first().evaluate(element => {
+    const editor = element.closest(".tiptap").editor
+    const start = editor.view.posAtDOM(element, 0)
+    return { from: start, to: start }
+  }))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await outline.waitFor()
+  assert.equal(await last.getAttribute("aria-current"), "location")
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

@@ -145,6 +145,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const inspectorPreferenceKey = appearanceKey + ":inspector"
   const inspectorWidthKey = inspectorPreferenceKey + ":width"
   const inspectorId = useId()
+  const outlineId = useId()
   const noteDescriptionId = useId()
   const [showCursors, setShowCursors] = useState(true)
   const live = useDraftEvents(stored && !stored.fixed ? `${stored.contractHref}/events?after=${stored.revision}` : undefined,
@@ -169,6 +170,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [inspectorWidth, setInspectorWidth] = useState(defaultInspectorWidth)
   const [mobileInspector, setMobileInspector] = useState(false)
   const [outlineVisible, setOutlineVisible] = useState(false)
+  const [outlineCollapsed, setOutlineCollapsed] = useState(false)
   const [outlineFocus, setOutlineFocus] = useState<ClauseId | null>(null)
   const [clauseForm, setClauseForm] = useState<ClauseForm | null>(null)
   const [clauseTitleError, setClauseTitleError] = useState<string | null>(null)
@@ -176,7 +178,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const renameControl = useRef<HTMLButtonElement>(null)
   const outlineControl = useRef<HTMLButtonElement>(null)
   const writePanes = useRef({ outline: false, inspector: true, overlay: false })
-  const readingAnchor = useRef<{ position: number; offset: number } | null>(null)
+  const layoutAnchor = useRef<{ position: number; offset: number; restoreFocus: boolean } | null>(null)
   const latest = useRef(initial)
   const source = useRef<HTMLElement | null>(null)
   const canvas = useRef<HTMLDivElement>(null)
@@ -243,20 +245,23 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     if (id) setActive(id)
   }
 
+  function rememberLayoutAnchor(restoreFocus: boolean) {
+    const scroller = canvas.current
+    if (!editor || !scroller || scroller.inert) return
+    const bounds = scroller.getBoundingClientRect()
+    const text = editor.view.dom.getBoundingClientRect()
+    const head = editor.state.selection.head
+    const caret = editor.view.coordsAtPos(head)
+    const visible = caret.top >= bounds.top && caret.bottom <= bounds.bottom
+    const position = visible ? head : editor.view.posAtCoords({
+      left: text.left + 2, top: Math.max(bounds.top, text.top) + 2,
+    })?.pos ?? head
+    layoutAnchor.current = { position, offset: editor.view.coordsAtPos(position).top - bounds.top, restoreFocus }
+  }
+
   function changeReadingMode(next: boolean) {
     if (!editor || !canWrite || reading === next) return
-    const scroller = canvas.current
-    if (scroller) {
-      const bounds = scroller.getBoundingClientRect()
-      const text = editor.view.dom.getBoundingClientRect()
-      const head = editor.state.selection.head
-      const caret = editor.view.coordsAtPos(head)
-      const visible = caret.top >= bounds.top && caret.bottom <= bounds.bottom
-      const position = visible ? head : editor.view.posAtCoords({
-        left: text.left + 2, top: Math.max(bounds.top, text.top) + 2,
-      })?.pos ?? head
-      readingAnchor.current = { position, offset: editor.view.coordsAtPos(position).top - bounds.top }
-    }
+    rememberLayoutAnchor(!next)
     if (next) writePanes.current = { outline: outlineVisible, inspector: inspectorVisible, overlay: mobileInspector }
     setOutlineVisible(next ? false : writePanes.current.outline)
     setMobileInspector(next ? false : writePanes.current.overlay)
@@ -280,15 +285,15 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   }
 
   useLayoutEffect(() => {
-    const anchor = readingAnchor.current
+    const anchor = layoutAnchor.current
     const scroller = canvas.current
     if (!anchor || !scroller || !editor) return
-    readingAnchor.current = null
-    if (!reading) editor.view.focus()
+    layoutAnchor.current = null
+    if (anchor.restoreFocus) editor.view.focus()
     const position = Math.min(anchor.position, editor.state.doc.content.size)
     const top = editor.view.coordsAtPos(position).top - scroller.getBoundingClientRect().top
     scroller.scrollTop += top - anchor.offset
-  }, [editor, reading])
+  }, [editor, reading, outlineCollapsed])
 
   function applyConflictResolution(next: OrderedDraft, focus = true) {
     if (!editor) return
@@ -827,7 +832,13 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           download={downloadDocx} exportBusy={exportState === "preparing"} />}
         {!stored && exportable && <Button className="print-control" variant="outline" aria-label="Print draft" title="Print draft"
           disabled={!editor} onClick={() => window.print()}><Printer /><span>Print</span></Button>}
-        <Button ref={outlineControl} className="outline-toggle" variant="outline" size="icon" aria-label="Toggle outline" aria-expanded={outlineVisible}
+        <Button className="outline-toggle" data-desktop variant="outline" size="icon" aria-label={t("toggle")}
+          aria-controls={outlineId} aria-expanded={!outlineCollapsed} onClick={() => {
+            rememberLayoutAnchor(false)
+            setOutlineCollapsed(collapsed => !collapsed)
+          }}><ListTree /></Button>
+        <Button ref={outlineControl} className="outline-toggle" data-overlay variant="outline" size="icon" aria-label={t("toggle")}
+          aria-controls={outlineId} aria-expanded={outlineVisible}
           onClick={() => {
             if (!outlineVisible) {
               if (source.current) delete source.current.dataset.inspecting
@@ -861,11 +872,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       </div>
     </header>
 
-    <div className="work-area" data-inspector={inspectorVisible} data-reading={reading}
+    <div className="work-area" data-inspector={inspectorVisible} data-reading={reading} data-outline-collapsed={outlineCollapsed}
       style={{ "--inspector-width": `${inspectorWidth}px` } as CSSProperties}>
-      <nav className="outline-pane" aria-label="Document outline" data-open={outlineVisible}>
+      <nav className="outline-pane" id={outlineId} aria-label={t("navigation")} data-open={outlineVisible}>
         <div className="pane-label">
-          <ListTree size={16} /><h2>Outline</h2>
+          <ListTree size={16} /><h2>{t("heading")}</h2>
           {editable && <>
             <Button ref={addControl} size="icon-sm" variant="ghost" aria-label={t("add")} title={t("add")}
               aria-expanded={clauseForm?.kind === "add"} onClick={() => showClauseForm({ kind: "add", after: active })}><Plus /></Button>

@@ -92,7 +92,11 @@ Keep the document central. Switch the collapsible left panel between page thumbn
 
 Tab enters the outline at the active clause. Arrow keys move keyboard focus between clauses, and Home and End reach the first and last entries. Activate the focused clause to bring it into view and place the caret in its first paragraph. Moving focus through the outline leaves the document selection in place until activation.
 
+In the wide writing workspace, the outline starts open and the toolbar can collapse or expand it independently of the inspector. Preserve the active clause, text selection and visible position through the width change. In Read and on a narrow screen, opening the outline overlays the document.
+
 **Acceptance.** Select a page, switch to the outline, move a heading and return to thumbnails. Both views follow the same clause even after repagination. Collapsing the panel preserves selection and reading position. Activate the final outline row by keyboard and type in the selected clause immediately.
+
+**Evidence.** [Keyboard traversal, desktop outline and narrow-screen touch](../../tests/requirements/UX-006/outline.test.mjs).
 
 <a id="ux-007"></a>
 ### UX-007 · M0 · verified · Inspect references alongside work in progress
