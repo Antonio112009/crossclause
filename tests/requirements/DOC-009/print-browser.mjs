@@ -57,6 +57,7 @@ try {
   await owner.getByRole("heading", { name: "Print view", exact: true }).waitFor()
   await owner.getByText("Synthetic printable agreement · Agreed export · Revision 2", { exact: true }).waitFor()
   const print = button(owner, "Print or save as PDF")
+  assert.equal(await button(owner, "Show PDF pages").count(), 0)
   await owner.getByRole("alert").getByText("Could not load the saved preview.", { exact: true }).waitFor()
   assert(await print.isDisabled())
   assert.equal(await owner.locator('iframe[title="Printable contract"]').isVisible(), false)

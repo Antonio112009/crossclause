@@ -147,7 +147,11 @@ Name the Word typeface of the previewed layout and explain that font substitutio
 
 Use the account’s interface language for the named snapshot view, download controls and messages about PDF availability. Keep the saved agreement’s wording and the selected client presentation.
 
+When the local PDF renderer is configured, offer a page view on the named snapshot’s print screen. On request, prepare that snapshot’s PDF using the same permission checks, pinned presentation and preparation history as a direct download. Display the resulting pages inside the screen without starting a download. Let the editor return to the flowing preview or open the loaded PDF in a separate tab. On a render failure, keep the flowing preview usable and let the editor retry the same snapshot. Explain when the browser lacks a built-in PDF viewer and retain the standard print controls.
+
 **Acceptance.** Insert a paragraph before a table and check flow and footnote placement. Return to the editing position. Exclude internal findings and tooltips. A failed refresh never presents old layout as current.
+
+**Evidence.** [Saved preview and print behaviour](../../tests/requirements/DOC-009/print.test.mjs), [manual page breaks in client copies](../../tests/requirements/DOC-009/page-break.test.mjs) and [the saved snapshot PDF page view, retry and preparation history](../../tests/requirements/OPS-003/word-export.test.mjs).
 
 <a id="doc-010"></a>
 ### DOC-010 · M0 · verified · Explain terms and abbreviations
