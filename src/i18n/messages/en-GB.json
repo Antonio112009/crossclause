@@ -316,6 +316,9 @@
     "unavailable": "These security settings are unavailable.",
     "reopen": "Reopen security settings to review the latest requirement."
   },
+  "revisionComparison": {
+    "headingChanged": "Heading changed"
+  },
   "revisionSearch": {
     "open": "Search revision {revision}",
     "link": "Search",

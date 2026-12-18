@@ -159,6 +159,28 @@ try {
   assert(!(await readerResult.text()).includes(firstBrief.paymentBasis))
   assert.equal(await reader.getByRole("region", { name: "Drafting brief changed", exact: true }).count(), 0)
 
+  const renamedDraft = structuredClone(original)
+  const oldHeading = "Fees and payment"
+  const newHeading = "Payment milestones"
+  const subsequentHeading = "Invoice review dates"
+  renamedDraft.clauses.payment.attrs = { ...renamedDraft.clauses.payment.attrs, title: newHeading }
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 13, draft: renamedDraft })).revision, 14)
+  const subsequent = structuredClone(renamedDraft)
+  subsequent.clauses.payment.attrs.title = subsequentHeading
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 14, draft: subsequent })).revision, 15)
+
+  await page.goto(versions + "?compare=14&against=13")
+  await comparison.getByRole("heading", { name: "Revision 14 compared with 13", exact: true }).waitFor()
+  await comparison.locator("summary").filter({ hasText: newHeading }).getByText("Heading changed", { exact: false }).waitFor()
+  const renamed = comparison.locator("details").filter({ hasText: "Heading changed" })
+  const previous = renamed.locator(".snapshot-text > div").filter({ has: page.getByRole("heading", { name: /in revision 13$/ }) })
+  const latest = renamed.locator(".snapshot-text > div").filter({ has: page.getByRole("heading", { name: /in revision 14$/ }) })
+  assert.equal(await previous.locator("del").textContent(), oldHeading)
+  assert.equal(await latest.locator("ins").textContent(), newHeading)
+  assert.equal(await previous.locator("p").last().textContent(), await latest.locator("p").last().textContent())
+  assert.equal(await renamed.getByText(subsequentHeading, { exact: false }).count(), 0)
+  assert.equal((await readContract(pool, scope)).revision, 15)
+
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

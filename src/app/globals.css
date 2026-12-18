@@ -482,6 +482,7 @@ button:not([disabled]) { cursor: pointer; }
 .snapshot-text h5 { font-size: 11px; color: var(--soft); margin-bottom: 3px; }
 .snapshot-text p { font-size: 12px; }
 .snapshot-comparison .snapshot-text p { white-space: pre-wrap; }
+.snapshot-text .compared-clause-heading { font-weight: 650; margin-block: 4px; }
 .snapshot-comparison del { color: #861828; background: #fce8ea; }
 .snapshot-comparison ins { color: #15583b; background: #e4f5ea; }
 

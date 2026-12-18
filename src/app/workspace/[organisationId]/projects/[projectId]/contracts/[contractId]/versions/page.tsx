@@ -10,6 +10,7 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { NameForm } from "@/components/name-form"
 import { buttonVariants } from "@/components/ui/button"
+import { targetTitle } from "@/lib/contract"
 import type { RevisionLetterhead } from "@/lib/letterheads"
 import { governingLawName, type GoverningLaw } from "@/lib/governing-law"
 import { draftingBriefFields, draftingBriefValue } from "@/lib/drafting-brief"
@@ -144,7 +145,9 @@ export default async function VersionsPage({ params, searchParams }: {
   const comparisonRevisions = Array.from(new Set([
     head.revision, comparison.revision, ...revisions.map(item => item.revision), ...snapshots.map(item => item.revision),
   ])).sort((left, right) => right - left)
-  const [revisionSearch, labelText] = await Promise.all([getTranslations("revisionSearch"), getTranslations("snapshotLabels")])
+  const [revisionSearch, labelText, comparisonText] = await Promise.all([
+    getTranslations("revisionSearch"), getTranslations("snapshotLabels"), getTranslations("revisionComparison"),
+  ])
   const revisionToName = selected?.revision ?? head.revision
   const starterName = findStarterVersion(head.starterId, head.starterVersion)?.title ?? head.starterId
   const defaultCopyTitle = head.title.length + copySuffix.length <= contractTitleLimit ? head.title + copySuffix : head.title
@@ -391,14 +394,20 @@ export default async function VersionsPage({ params, searchParams }: {
         const before = change.previous
         const after = change.current
         const edited = change.kinds.includes("Edited")
+        const previousTitle = earlier && before && after ? targetTitle(change.id, earlier.draft.clauses) : undefined
+        const headingChanged = previousTitle !== undefined && previousTitle !== change.title
         const parts = edited && before && after && before.text !== after.text && before.text.length + after.text.length <= 24_000
           ? diffWordsWithSpace(before.text, after.text, { maxEditLength: 250, timeout: 15 }) : undefined
         return <details key={change.id} open>
-          <summary>{change.title} <span>{change.kinds.join(", ")}</span></summary>
+          <summary>{change.title} <span>{change.kinds.join(", ")}</span>
+            {headingChanged && <span> · {comparisonText("headingChanged")}</span>}
+          </summary>
           <div className="snapshot-text">
             {before && <div><h3>Clause {before.number} in revision {earlier?.revision}</h3>
+              {headingChanged && <p className="compared-clause-heading"><del>{previousTitle}</del></p>}
               <p>{comparisonWording(before.text, parts, "earlier")}</p></div>}
             {after && <div><h3>Clause {after.number} in revision {later.revision}</h3>
+              {headingChanged && <p className="compared-clause-heading"><ins>{change.title}</ins></p>}
               <p>{comparisonWording(after.text, parts, "later")}</p></div>}
           </div>
         </details>
