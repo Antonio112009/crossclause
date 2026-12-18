@@ -319,6 +319,9 @@
     "reopen": "Reopen security settings to review the latest requirement."
   },
   "revisionComparison": {
+    "variablesChanged": "Contract variables changed",
+    "revision": "Revision {revision}",
+    "variableAbsent": "Not present in this revision",
     "headingChanged": "Heading changed"
   },
   "revisionSearch": {

@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { readDraft } from "../../../src/lib/contract.ts"
+import { plainLetterhead } from "../../../src/lib/letterheads.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
-import { changeContractDraftingBrief, changeContractReviewDates, changeContractGoverningLaw, listContractRevisions, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { changeContractDraftingBrief, changeContractReviewDates, changeContractGoverningLaw, changeContractLetterhead, listContractRevisions, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { saveLetterhead } from "../../../src/server/letterheads.ts"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
@@ -180,6 +183,147 @@ try {
   assert.equal(await previous.locator("p").last().textContent(), await latest.locator("p").last().textContent())
   assert.equal(await renamed.getByText(subsequentHeading, { exact: false }).count(), 0)
   assert.equal((await readContract(pool, scope)).revision, 15)
+
+  const feeId = randomUUID()
+  const removedId = randomUUID()
+  const addedId = randomUUID()
+  const stableId = randomUUID()
+  const variable = (id, name, value) => ({ type: "textVariable", attrs: { id, name, value } })
+  const withVariables = (fee, optionalVariable) => {
+    const draft = structuredClone(subsequent)
+    draft.clauses.payment.content[0].content.push(fee, optionalVariable, variable(stableId, "Stable unit", "GBP"))
+    draft.clauses.termination.content[0].content.push(structuredClone(fee))
+    return draft
+  }
+  for (const [base, fee, extra] of [
+    [15, variable(feeId, "Trial fee", "GBP 120"), variable(removedId, "Pilot cap", "GBP 125")],
+    [16, variable(feeId, "Launch fee", "GBP 160"), variable(addedId, "Delivery date", "30 January")],
+    [17, variable(feeId, "Current draft fee", "GBP 999"), variable(addedId, "Delivery date", "15 February")],
+  ]) {
+    assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base, draft: withVariables(fee, extra) })).revision, base + 1)
+  }
+
+  const variableComparison = versions + "?compare=17&against=16"
+  await page.goto(variableComparison)
+  const variables = comparison.getByRole("region", { name: "Contract variables changed", exact: true })
+  const rows = variables.getByRole("listitem")
+  const fee = rows.filter({ hasText: "Launch fee" })
+  const feeEarlier = fee.locator(".snapshot-text > div").first()
+  const feeLater = fee.locator(".snapshot-text > div").last()
+  await feeEarlier.getByRole("heading", { name: "Revision 16", exact: true }).waitFor()
+  await feeLater.getByRole("heading", { name: "Revision 17", exact: true }).waitFor()
+  await feeEarlier.getByText("Trial fee", { exact: true }).waitFor()
+  await feeEarlier.getByText("GBP 120", { exact: true }).waitFor()
+  await feeLater.getByText("GBP 160", { exact: true }).waitFor()
+  assert.equal(await fee.count(), 1)
+  assert.equal(await rows.count(), 3)
+  const removed = rows.filter({ hasText: "Pilot cap" })
+  const added = rows.filter({ hasText: "Delivery date" })
+  await removed.locator(".snapshot-text > div").last().getByText("Not present in this revision", { exact: true }).waitFor()
+  await added.locator(".snapshot-text > div").first().getByText("Not present in this revision", { exact: true }).waitFor()
+  await added.getByText("30 January", { exact: true }).waitFor()
+  assert.doesNotMatch(await variables.innerText(), /Current draft fee|GBP 999|15 February|Stable unit/)
+
+  await reader.setViewportSize({ width: 360, height: 800 })
+  await reader.goto(variableComparison)
+  const readerVariables = reader.getByRole("region", { name: "Contract variables changed", exact: true })
+  await readerVariables.getByText("GBP 160", { exact: true }).waitFor()
+  assert.equal(await reader.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await page.goto(versions + "?compare=16&against=16")
+  await comparison.getByRole("heading", { name: "Revision 16 compared with 16", exact: true }).waitFor()
+  assert.equal(await variables.count(), 0)
+  assert.equal((await readContract(pool, scope)).revision, 18)
+
+  const captured = (await readContract(pool, scope)).draft
+  await page.goto(versions)
+  await page.getByLabel("Snapshot name for revision 18", { exact: true }).fill("Review milestone")
+  await button(page, "Save snapshot").click()
+  const milestone = page.locator(".snapshot-version").filter({ hasText: "Review milestone" })
+  const restore = button(milestone, "Restore Review milestone as a new revision")
+  await restore.waitFor()
+
+  const changedStructure = structuredClone(captured)
+  const removedClause = changedStructure.order.shift()
+  delete changedStructure.clauses[removedClause]
+  const addedClause = "clause-" + randomUUID()
+  changedStructure.order.push(addedClause)
+  changedStructure.clauses[addedClause] = {
+    type: "doc", attrs: { title: "Later delivery instructions" },
+    content: [{ type: "paragraph", content: [{ type: "text", text: "Only the later revision contains this instruction." }] }],
+  }
+  const longWording = "A later payment instruction. ".repeat(1_000).trimEnd()
+  changedStructure.clauses.payment.content[0].content = [{ type: "text", text: longWording }]
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 18, draft: changedStructure })).revision, 19)
+  await restore.click()
+  await milestone.getByRole("alert").getByText("The draft changed before the restore. Reopen version history and review the current revision.", { exact: true }).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, 19)
+
+  await page.goto(versions + "?compare=18&against=19")
+  const summaries = comparison.locator("summary")
+  await summaries.filter({ hasText: /Later delivery instructions.*Added/ }).waitFor()
+  assert.equal(await summaries.filter({ hasText: "Removed" }).count(), 1)
+  assert.equal(await summaries.filter({ hasText: /\bMoved\b/ }).count(), 0)
+  const longChange = comparison.locator("details").filter({ has: page.locator("summary", { hasText: "Invoice review dates" }) })
+  assert.equal(await longChange.locator("ins, del").count(), 0)
+  assert.equal(await longChange.locator(".snapshot-text > div").last().locator("p").textContent(), longWording)
+  await longChange.locator(".snapshot-text > div").first().getByText("GBP 999", { exact: false }).waitFor()
+
+  await button(milestone, "Submit for review").click()
+  await milestone.getByText("You submitted this revision.", { exact: true }).waitFor()
+  const printLink = link(milestone, "Print view for snapshot Review milestone")
+  await printLink.click()
+  const printable = page.frameLocator('iframe[title="Printable contract"]')
+  await printable.getByText("GBP 999", { exact: false }).first().waitFor()
+  assert.equal(await printable.getByText("Later delivery instructions", { exact: true }).count(), 0)
+  const [word] = await Promise.all([page.waitForEvent("download"), link(page, "Download Word draft").click()])
+  assert.equal(word.suggestedFilename(), "crossclause-draft-revision-18.docx")
+  const document = execFileSync("unzip", ["-p", await word.path(), "word/document.xml"], { encoding: "utf8" })
+  assert.match(document, /GBP 999/)
+  assert.doesNotMatch(document, /Later delivery instructions|Only the later revision/)
+
+  await page.goto(versions)
+  await restore.click()
+  await page.waitForURL(contract)
+  assert.equal((await readContract(pool, scope)).revision, 20)
+  assert.deepEqual((await readContract(pool, scope)).draft, captured)
+  assert.deepEqual((await readContract(pool, scope, 19)).draft, changedStructure)
+
+  for (let base = 20; base < 33; base++) {
+    const draft = structuredClone(captured)
+    draft.clauses.payment.content[0].content.push({ type: "text", text: "Checkpoint " + base })
+    assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base, draft })).revision, base + 1)
+  }
+  await page.goto(versions)
+  await link(page, "Older revisions").click()
+  await page.waitForURL(url => url.searchParams.get("before") === "4")
+  await link(page, "Newest revisions").waitFor()
+  const olderRows = page.getByRole("region", { name: "Version history", exact: true }).getByRole("listitem")
+  await olderRows.getByText("Revision 3", { exact: true }).waitFor()
+  assert.deepEqual(await olderRows.locator("strong").allTextContents(), ["Revision 3", "Revision 2", "Revision 1"])
+  await link(page, "Compare revision 2").click()
+  await comparison.getByRole("heading", { name: "Revision 2 compared with 33", exact: true }).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, 33)
+
+  const letterheadId = randomUUID()
+  const originalLayout = { ...plainLetterhead, name: "Original comparison layout" }
+  const revisedLayout = { ...originalLayout, name: "Revised comparison layout", margin: 28 }
+  for (const [base, details] of [[0, originalLayout], [1, revisedLayout]]) {
+    assert.equal(await saveLetterhead(pool, scope, { id: letterheadId, base, details, requestId: randomUUID() }), "saved")
+    assert.equal((await changeContractLetterhead(pool, scope, {
+      base: 33 + base, requestId: randomUUID(), selection: { id: letterheadId, version: base + 1 },
+    })).revision, 34 + base)
+  }
+  await page.goto(versions + "?compare=33&against=34")
+  const layouts = comparison.getByRole("region", { name: "Client layout changed", exact: true })
+  await layouts.getByText("Plain", { exact: true }).waitFor()
+  await layouts.getByText("Original comparison layout · Version 1", { exact: true }).waitFor()
+  assert.equal(await layouts.getByText(revisedLayout.name, { exact: false }).count(), 0)
+  await comparison.getByText("The saved text matches.", { exact: true }).waitFor()
+  await page.goto(versions + "?compare=34&against=35")
+  await layouts.getByText("Original comparison layout · Version 1", { exact: true }).waitFor()
+  await layouts.getByText("Revised comparison layout · Version 2", { exact: true }).waitFor()
+  await comparison.getByText("The saved text matches.", { exact: true }).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, 35)
 
 } finally {
   await Promise.all([browser.close(), pool.end()])

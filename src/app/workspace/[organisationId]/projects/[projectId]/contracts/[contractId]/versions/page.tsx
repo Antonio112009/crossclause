@@ -10,7 +10,7 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { NameForm } from "@/components/name-form"
 import { buttonVariants } from "@/components/ui/button"
-import { targetTitle } from "@/lib/contract"
+import { targetTitle, type OrderedDraft } from "@/lib/contract"
 import type { RevisionLetterhead } from "@/lib/letterheads"
 import { governingLawName, type GoverningLaw } from "@/lib/governing-law"
 import { draftingBriefFields, draftingBriefValue } from "@/lib/drafting-brief"
@@ -24,7 +24,7 @@ import { contractTitleLimit, listContractRevisions, readContract } from "@/serve
 import { listSnapshotReviewRequests } from "@/server/snapshot-review-requests"
 import { listSigningDeclarations, type SigningDeclaration } from "@/server/snapshot-signing"
 import { readOrganisation, validUuid } from "@/server/organisations"
-import { draftTextVariables } from "@/lib/text-variables"
+import { draftTextVariables, sameTextVariable } from "@/lib/text-variables"
 import { approveSnapshotReview, changeSnapshotLabel, declareSnapshotSigned, duplicateSnapshot, nameSnapshot, requestSnapshotReview, restoreSnapshot, returnSnapshotReview, undoRevision } from "./actions"
 import { ReviewDecisionForm } from "./review-decision-form"
 import { ReviewRequestForm } from "./review-request-form"
@@ -44,6 +44,16 @@ function comparisonWording(text: string, parts: readonly ChangeObject<string>[] 
     if (part.removed) return side === "earlier" ? <del key={index}>{part.value}</del> : null
     if (part.added) return side === "later" ? <ins key={index}>{part.value}</ins> : null
     return part.value
+  })
+}
+
+function changedDraftVariables(before: OrderedDraft, after: OrderedDraft) {
+  const previous = draftTextVariables(before)
+  const current = draftTextVariables(after)
+  return Array.from(new Set([...previous.keys(), ...current.keys()])).flatMap(id => {
+    const earlier = previous.get(id)
+    const later = current.get(id)
+    return earlier && sameTextVariable(earlier, later) ? [] : [{ id, earlier, later }]
   })
 }
 
@@ -142,6 +152,7 @@ export default async function VersionsPage({ params, searchParams }: {
     ? [comparison, selected]
     : [selected, comparison]
   const changes = earlier ? compareSnapshots(earlier.draft, later.draft) : []
+  const variableChanges = earlier ? changedDraftVariables(earlier.draft, later.draft) : []
   const comparisonRevisions = Array.from(new Set([
     head.revision, comparison.revision, ...revisions.map(item => item.revision), ...snapshots.map(item => item.revision),
   ])).sort((left, right) => right - left)
@@ -388,6 +399,27 @@ export default async function VersionsPage({ params, searchParams }: {
             </dl>
           </div>)}
         </div>
+      </section>}
+      {earlier && variableChanges.length > 0 && <section aria-labelledby="comparison-variables">
+        <h3 id="comparison-variables">{comparisonText("variablesChanged")}</h3>
+        <ul className="organisation-list">
+          {variableChanges.map(({ id, earlier: previous, later: current }) => <li key={id}>
+            <div className="snapshot-text">
+              <div>
+                <h4>{comparisonText("revision", { revision: earlier.revision })}</h4>
+                {previous
+                  ? <dl><dt>{previous.name}</dt><dd>{previous.value}</dd></dl>
+                  : <p>{comparisonText("variableAbsent")}</p>}
+              </div>
+              <div>
+                <h4>{comparisonText("revision", { revision: later.revision })}</h4>
+                {current
+                  ? <dl><dt>{current.name}</dt><dd>{current.value}</dd></dl>
+                  : <p>{comparisonText("variableAbsent")}</p>}
+              </div>
+            </div>
+          </li>)}
+        </ul>
       </section>}
       {changes.length === 0 && <p className="projects-empty">The saved text matches.</p>}
       {changes.map(change => {

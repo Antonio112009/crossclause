@@ -52,7 +52,7 @@ Store each accepted save as an attributed revision and advance the document head
 **Evidence.** [Lost acknowledgement and autosave retry in Chromium](../../tests/requirements/DOC-003/autosave.test.mjs) and [co-editing recovery](../../tests/requirements/COL-003/co-edit.test.mjs).
 
 <a id="doc-004"></a>
-### DOC-004 · M0 · draft · Compare and restore snapshots
+### DOC-004 · M0 · verified · Compare and restore snapshots
 
 Editors name immutable snapshots. A named snapshot keeps the captured content even if the working draft changes, and editors can choose it for comparison and export. Capture a revision before review, submission for approval and export. Distinguish additions, deletions, moves, text changes and parameter changes. Restoration creates a revision.
 
@@ -73,6 +73,8 @@ When two compared revisions differ in their drafting briefs, show the changed fi
 In a clause with edited wording, mark removed words on the earlier side and added words on the later side, even when the editor chooses the later revision first. Show the revision number on both sides. Keep unchanged wording readable and preserve each side’s text. If a change is too large for immediate highlighting, keep both passages available side by side. Keep a move without changed wording distinguishable.
 
 If a clause heading changes, show both saved headings beside their revision numbers, even when the clause body is unchanged. Mark the earlier heading as removed and the later heading as added. A move alone leaves the heading unmarked.
+
+In the comparison, list each added, removed or changed contract variable once, even if it occurs in several clauses. Show its saved name and value on both revision sides and identify an absent value. Compare by stable variable identity and keep the earlier and later sides consistent with the wording comparison. Do not include unchanged variables or values from a newer working draft.
 
 **Acceptance.** Identify moves without edits separately. Restoring the first of three versions preserves the others and their attribution.
 
