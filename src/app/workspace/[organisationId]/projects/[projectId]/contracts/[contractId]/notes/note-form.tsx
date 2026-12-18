@@ -5,16 +5,17 @@ import { useActionState, useState } from "react"
 import { noteLength, noteReasons, type NoteReason } from "@/lib/clause-notes"
 import { Button } from "@/components/ui/button"
 
-export function NoteForm({ action, clauses, selected, wording }: {
+export function NoteForm({ action, clauses, selected, wording, followUp }: {
   action: (_previous: string | null, form: FormData) => Promise<string | null>
   clauses: { id: string; label: string }[]
   selected?: string
   wording?: string
+  followUp?: string
 }) {
   const [message, submit, pending] = useActionState(action, null)
   const [clause, setClause] = useState(selected ?? clauses[0]?.id ?? "")
-  const [reason, setReason] = useState<NoteReason>("note")
-  const [body, setBody] = useState("")
+  const [reason, setReason] = useState<NoteReason>(followUp ? "investigate" : "note")
+  const [body, setBody] = useState(followUp ?? "")
 
   return <form className="identity-form clause-note-form" action={submit}>
     {wording && <blockquote className="clause-note-body" aria-label="Saved wording">{wording}</blockquote>}
