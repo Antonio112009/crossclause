@@ -43,10 +43,51 @@ try {
   const storageKey = "crossclause:tab-position:" + actorId + ":" + new URL(contract).pathname
 
   const inspectorKey = "crossclause:editor-appearance:" + actorId + ":inspector"
+  const inspectorWidthKey = inspectorKey + ":width"
   const inspector = owner.locator(".inspector")
   const toggleInspector = owner.getByRole("button", { name: "Toggle inspector", exact: true })
+  const resize = owner.getByRole("separator", { name: "Resize reference inspector", exact: true })
+  const editor = owner.getByTestId("canvas").locator(".tiptap")
+  const selection = () => editor.evaluate(node => {
+    const { from, to } = node.editor.state.selection
+    return { from, to }
+  })
   await owner.goto(contract)
   await inspector.waitFor()
+  await editor.locator(".clause-body p").first().click()
+  const beforeResize = await selection()
+  await resize.press("Home")
+  assert.equal(await resize.getAttribute("aria-valuenow"), "256")
+  await resize.press("End")
+  assert.equal(await resize.getAttribute("aria-valuenow"), "384")
+  await resize.press("Enter")
+  assert.equal(await resize.getAttribute("aria-valuenow"), "302")
+  await resize.press("ArrowLeft")
+  assert.equal(await resize.getAttribute("aria-valuenow"), "318")
+  const handle = await resize.boundingBox()
+  const x = handle.x + handle.width / 2
+  const y = handle.y + handle.height / 2
+  await owner.mouse.move(x, y)
+  await owner.mouse.down()
+  await owner.mouse.move(x - 24, y, { steps: 4 })
+  await owner.mouse.up()
+  await owner.waitForFunction(key => localStorage.getItem(key) === "342", inspectorWidthKey)
+  assert.equal((await inspector.boundingBox()).width, 342)
+  assert.deepEqual(await selection(), beforeResize)
+  assert.equal((await readContract(pool, scope)).revision, 2)
+
+  await owner.setViewportSize({ width: 768, height: 900 })
+  await resize.waitFor({ state: "hidden" })
+  await toggleInspector.click()
+  await inspector.waitFor()
+  assert.equal((await inspector.boundingBox()).width, 335)
+  await toggleInspector.click()
+  await owner.setViewportSize({ width: 1440, height: 900 })
+  await resize.waitFor()
+  assert.equal((await inspector.boundingBox()).width, 342)
+  await owner.reload()
+  await owner.waitForFunction(() => document.querySelector('[aria-label="Resize reference inspector"]')?.getAttribute("aria-valuenow") === "342")
+  assert.equal((await inspector.boundingBox()).width, 342)
   await toggleInspector.click()
   await inspector.waitFor({ state: "hidden" })
   await owner.getByRole("button", { name: "Read", exact: true }).click()
@@ -72,7 +113,8 @@ try {
   await owner.goto(contract + "?clause=services")
   await active(owner).getByText("Scope of services", { exact: true }).waitFor()
   await owner.waitForFunction(key => localStorage.getItem(key) === "services", storageKey)
-  const records = await owner.evaluate(keys => keys.map(key => [key, localStorage.getItem(key)]), [storageKey, exactKey, inspectorKey])
+  const records = await owner.evaluate(keys => keys.map(key => [key, localStorage.getItem(key)]),
+    [storageKey, exactKey, inspectorKey, inspectorWidthKey])
 
   await owner.goto(project + "/people")
   const invitee = { email: "position-reader@example.test", name: "Synthetic Position Reader", role: "reader", password }
@@ -83,7 +125,9 @@ try {
   await reader.waitForFunction(href => Object.keys(localStorage).some(key => key.startsWith("crossclause:tab-position:") &&
     key.endsWith(href) && localStorage.getItem(key) === "definitions"), new URL(contract).pathname)
   await active(reader).getByText("Definitions", { exact: true }).waitFor()
-  await reader.locator(".inspector").waitFor()
+  const readerInspector = reader.locator(".inspector")
+  await readerInspector.waitFor()
+  assert.equal((await readerInspector.boundingBox()).width, 302)
   assert.equal(await reader.evaluate(key => localStorage.getItem(key), storageKey), "services")
 
   const { services, ...clauses } = draft.clauses

@@ -6,6 +6,10 @@ export const contractTabLimit = 12
 export type ContractTab = { href: string; title: string; revision: number | null }
 export type ContractTabScope = { organisationId: string; storageKey: string; current: ContractTab }
 
+export function contractTabStorageKey(actorId: string, organisationId: string) {
+  return `crossclause:tabs:${actorId}:${organisationId.toLowerCase()}`
+}
+
 export function readContractTab(value: unknown, organisationId: string) {
   const validated = contractContinuation(value)
   if (!validated) return null

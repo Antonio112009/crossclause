@@ -11,10 +11,10 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [messages, locale] = await Promise.all([getMessages(), getLocale()])
-  const { clientPreview, draftCheck, insertion, organisationSwitch, outlineClause, palette, password, textVariables } = messages
+  const { clientPreview, draftCheck, editorInspector, insertion, organisationSwitch, outlineClause, palette, password, textVariables } = messages
   return <html lang={locale}><body>
     <NextIntlClientProvider locale={locale}
-      messages={{ clientPreview, draftCheck, insertion, organisationSwitch, outlineClause, palette, password, textVariables }}>
+      messages={{ clientPreview, draftCheck, editorInspector, insertion, organisationSwitch, outlineClause, palette, password, textVariables }}>
       {children}
     </NextIntlClientProvider>
   </body></html>

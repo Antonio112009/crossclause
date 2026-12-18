@@ -2,8 +2,8 @@
 import test from "node:test"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
-test("UX-003 restores authorised tabs, keeps revisions separate and protects an unsaved draft", () =>
+test("UX-003 restores authorised tabs and their limits, resumes the last revision and protects unsaved work", () =>
   runBrowserFixture("tests/requirements/UX-003/tabs-browser.mjs"))
 
-test("UX-003 restores a selected clause separately for each authorised account and revision", () =>
+test("UX-003 restores reading position and inspector preferences separately for each authorised account", () =>
   runBrowserFixture("tests/requirements/UX-003/tab-position-browser.mjs"))

@@ -2,7 +2,7 @@
 "use client"
 
 import {
-  useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type SyntheticEvent,
+  useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent, type SyntheticEvent,
 } from "react"
 import { useTranslations } from "next-intl"
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
@@ -31,6 +31,7 @@ import { MergeClauseDialog } from "@/components/merge-clause-dialog"
 import { DraftCursorOverlays, showDraftCursors } from "@/components/draft-cursors"
 import { SavedNoteHighlight, showSavedNoteHighlight } from "@/components/saved-note-highlight"
 import { IdentityShell } from "@/components/identity-shell"
+import { defaultInspectorWidth, InspectorWidth, storedInspectorWidth } from "@/components/inspector-width"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { useDraftSave } from "@/components/use-draft-save"
 import { useDraftEvents } from "@/components/use-draft-events"
@@ -140,6 +141,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [darkAppearance, setDarkAppearance] = useState(false)
   const appearanceKey = stored?.appearanceKey ?? "crossclause:editor-appearance:sample"
   const inspectorPreferenceKey = appearanceKey + ":inspector"
+  const inspectorWidthKey = inspectorPreferenceKey + ":width"
+  const inspectorId = useId()
   const [showCursors, setShowCursors] = useState(true)
   const live = useDraftEvents(stored && !stored.fixed ? `${stored.contractHref}/events?after=${stored.revision}` : undefined,
     initialCanWrite && (!reading || structure) ? "editing" : "viewing")
@@ -160,6 +163,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [exportState, setExportState] = useState<ExportState>("idle")
   const [hint, setHint] = useState<Hint | null>(null)
   const [inspectorVisible, setInspectorVisible] = useState(true)
+  const [inspectorWidth, setInspectorWidth] = useState(defaultInspectorWidth)
   const [mobileInspector, setMobileInspector] = useState(false)
   const [outlineVisible, setOutlineVisible] = useState(false)
   const [outlineFocus, setOutlineFocus] = useState<ClauseId | null>(null)
@@ -203,11 +207,22 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     try {
       setDarkAppearance(localStorage.getItem(appearanceKey) === "dark")
       setInspectorVisible(localStorage.getItem(inspectorPreferenceKey) !== "hidden")
+      setInspectorWidth(storedInspectorWidth(localStorage.getItem(inspectorWidthKey)))
     } catch {
       setDarkAppearance(false)
       setInspectorVisible(true)
+      setInspectorWidth(defaultInspectorWidth)
     }
-  }, [appearanceKey, inspectorPreferenceKey])
+  }, [appearanceKey, inspectorPreferenceKey, inspectorWidthKey])
+
+  function saveInspectorWidth(width: number) {
+    setInspectorWidth(width)
+    try {
+      localStorage.setItem(inspectorWidthKey, String(width))
+    } catch {
+      // The inspector remains adjustable without browser storage.
+    }
+  }
 
   function toggleAppearance() {
     const next = !darkAppearance
@@ -833,7 +848,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       </div>
     </header>
 
-    <div className="work-area" data-inspector={inspectorVisible} data-reading={reading}>
+    <div className="work-area" data-inspector={inspectorVisible} data-reading={reading}
+      style={{ "--inspector-width": `${inspectorWidth}px` } as CSSProperties}>
       <nav className="outline-pane" aria-label="Document outline" data-open={outlineVisible}>
         <div className="pane-label">
           <ListTree size={16} /><h2>Outline</h2>
@@ -962,7 +978,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </div>
       </main>
 
-      <aside className="inspector" ref={inspector} aria-label="Reference inspector" data-open={mobileInspector}>
+      {editable && inspectorVisible && <InspectorWidth width={inspectorWidth} panelId={inspectorId}
+        preview={setInspectorWidth} save={saveInspectorWidth} />}
+      <aside className="inspector" id={inspectorId} ref={inspector} aria-label="Reference inspector" data-open={mobileInspector}>
         <div className="pane-label">
           <Link2 size={16} /><h2>References</h2>
           {notesHref && <a className="stored-project-link" href={notesHref}>Internal notes</a>}

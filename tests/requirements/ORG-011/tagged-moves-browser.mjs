@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
+import { contractTabStorageKey } from "../../../src/lib/contract-tabs.ts"
 import { listContractSnapshots, nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { listContractTags, setContractTag } from "../../../src/server/contract-tags.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
@@ -61,8 +62,9 @@ try {
   const appendix = project + "/contracts/" + appendixId
   await page.goto(appendix)
   await tabs(page).getByRole("link", { name: appendixTitle, exact: true }).waitFor()
-  await page.waitForFunction(path => Object.keys(localStorage).some(key =>
-    key.startsWith("crossclause:tabs:") && JSON.parse(localStorage.getItem(key)).includes(path)), new URL(appendix).pathname)
+  await page.waitForFunction(({ key, path }) => JSON.parse(localStorage.getItem(key) ?? "[]").includes(path), {
+    key: contractTabStorageKey(actorId, organisationId), path: new URL(appendix).pathname,
+  })
   await page.goto(fixed)
   await tabs(page).getByRole("link", { name: appendixTitle, exact: true }).waitFor()
   const parentUrl = project + "/folders?folder=" + parent.id

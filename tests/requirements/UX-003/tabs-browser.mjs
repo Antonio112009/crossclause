@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
 import { chromium } from "playwright"
+import { createContract as createStoredContract } from "../../../src/server/contracts.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const browser = await chromium.launch()
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
 
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, hasTouch: true })
@@ -31,7 +35,7 @@ try {
     await page.waitForURL(/\/contracts\/[a-f0-9-]+$/)
     const path = new URL(page.url()).pathname
     await page.waitForFunction(current => {
-      const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:"))
+      const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:") && !value.endsWith(":active"))
       return key && JSON.parse(localStorage.getItem(key)).includes(current)
     }, path)
     return { project: projectUrl, href: page.url(), path }
@@ -46,10 +50,18 @@ try {
   assert.equal(await link(tabs(page), mainTitle + ", revision 1").getAttribute("aria-current"), "page")
   await link(tabs(page), mainTitle).waitFor()
   await link(tabs(page), appendixTitle).waitFor()
+  await page.goto(organisation)
+  const resumeRevision = link(page, `Resume contract · ${mainTitle}, revision 1`)
+  await resumeRevision.waitFor()
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })))
+  await resumeRevision.waitFor({ state: "hidden" })
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })))
+  await resumeRevision.click()
+  await page.waitForURL(main.href + "?revision=1")
   await page.reload()
   await link(tabs(page), appendixTitle).waitFor()
   const stored = await page.evaluate(() => {
-    const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:"))
+    const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:") && !value.endsWith(":active"))
     return JSON.parse(localStorage.getItem(key))
   })
   assert(stored.every(path => typeof path === "string" && path.startsWith("/workspace/")))
@@ -98,7 +110,7 @@ try {
   await reader.goto(main.href)
   await link(tabs(reader), mainTitle).waitFor()
   await reader.evaluate(paths => {
-    const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:"))
+    const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:") && !value.endsWith(":active"))
     localStorage.setItem(key, JSON.stringify(paths))
   }, [main.path, appendix.path, main.path + "?revision=987654"])
   await reader.reload()
@@ -109,12 +121,31 @@ try {
   assert.equal(response.headers()["cache-control"], "private, no-store")
   assert.deepEqual(await response.json(), { tabs: [{ href: main.path, title: mainTitle, revision: null }] })
   await reader.waitForFunction(({ path }) => {
-    const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:"))
+    const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:") && !value.endsWith(":active"))
     return localStorage.getItem(key) === JSON.stringify([path])
   }, main)
   assert.equal(await link(tabs(reader), appendixTitle).count(), 0)
+  await reader.evaluate(path => {
+    const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:") && !value.endsWith(":active"))
+    localStorage.setItem(key + ":active", path)
+  }, appendix.path)
+  const checkedResume = reader.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname.endsWith("/contract-tabs") && url.searchParams.get("tab") === appendix.path
+  })
+  await reader.goto(organisation)
+  assert.deepEqual(await (await checkedResume).json(), { tabs: [] })
+  assert.equal(await link(reader, `Resume contract · ${appendixTitle}`).count(), 0)
   const access = await browser.newPage()
   assert.equal((await access.request.get(endpoint.href)).status(), 401)
+
+  await reader.goto(main.href)
+  await link(tabs(reader), mainTitle).waitFor()
+  await reader.goto(organisation)
+  const readerResume = link(reader, `Resume contract · ${mainTitle}`)
+  await readerResume.waitFor()
+  await reader.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })))
+  await readerResume.waitFor({ state: "hidden" })
 
   await page.reload()
   await button(page, "Remove access for " + invitee.name).click()
@@ -122,6 +153,35 @@ try {
   const denied = await reader.request.get(endpoint.href)
   assert([200, 404].includes(denied.status()))
   assert(!(await denied.text()).includes(mainTitle))
+  const revokedResume = reader.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname.endsWith("/contract-tabs") && url.searchParams.get("tab") === main.path
+  })
+  await reader.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })))
+  assert(!(await (await revokedResume).text()).includes(mainTitle))
+  assert.equal(await readerResume.count(), 0)
+
+  const projectId = new URL(main.project).pathname.split("/").at(-1)
+  const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
+  const otherContracts = await Promise.all(Array.from({ length: 12 }, async (_, index) => {
+    const contractId = randomUUID()
+    const title = `Synthetic capacity ${index + 1}`
+    assert(await createStoredContract(pool, { actorId, organisationId, projectId, contractId }, title))
+    return { title, path: new URL(main.project).pathname + "/contracts/" + contractId }
+  }))
+  await page.goto(main.href)
+  await link(tabs(page), mainTitle).waitFor()
+  const storageKey = `crossclause:tabs:${actorId}:${organisationId}`
+  await page.evaluate(({ storageKey, paths }) => localStorage.setItem(storageKey, JSON.stringify(paths)), {
+    storageKey, paths: otherContracts.map(entry => entry.path),
+  })
+  await page.reload()
+  await link(tabs(page), otherContracts.at(-1).title).waitFor()
+  await link(tabs(page), mainTitle).waitFor()
+  assert.equal(await tabs(page).getByRole("listitem").count(), 12)
+  assert.equal(await link(tabs(page), otherContracts[0].title).count(), 0)
+  assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey),
+    [...otherContracts.slice(1).map(entry => entry.path), main.path])
 } finally {
-  await browser.close()
+  await Promise.all([browser.close(), pool.end()])
 }
