@@ -18,7 +18,7 @@ import { projectFoldersHref } from "@/lib/project-folders"
 import { workspaceIdentity } from "@/app/_identity"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
-import { contractTitleLimit, listContracts } from "@/server/contracts"
+import { contractReviewStatuses, contractTitleLimit, listContractsWithReviewStatus } from "@/server/contracts"
 import { listFavouriteContractIds } from "@/server/contract-favourites"
 import { listPinnedContractIds } from "@/server/contract-pins"
 import { listContractTags } from "@/server/contract-tags"
@@ -27,7 +27,7 @@ import { ContractShortcutForm } from "./contract-shortcut-form"
 
 export default async function ProjectPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
-  searchParams: Promise<{ view?: string | string[]; tag?: string | string[] }>
+  searchParams: Promise<{ view?: string | string[]; tag?: string | string[]; review?: string | string[] }>
 }) {
   const { organisationId, projectId } = await params
   const identity = await workspaceIdentity(organisationId)
@@ -43,7 +43,7 @@ export default async function ProjectPage({ params, searchParams }: {
   if (!project || !organisation) notFound()
   const projectScope = { ...scope, projectId }
   const results = await Promise.all([
-    listContracts(pool, projectScope), listFavouriteContractIds(pool, projectScope), listPinnedContractIds(pool, projectScope),
+    listContractsWithReviewStatus(pool, projectScope), listFavouriteContractIds(pool, projectScope), listPinnedContractIds(pool, projectScope),
     listContractTags(pool, projectScope),
   ]).catch(() => null)
   if (!results) return <IdentityUnavailable />
@@ -53,7 +53,10 @@ export default async function ProjectPage({ params, searchParams }: {
   const search = await searchParams
   const favouritesOnly = search.view === "favourites"
   const tagFilter = contractTagFilter(tags, search.tag)
-  const visible = contracts.filter(contract => (!favouritesOnly || favourites.has(contract.id)) && tagFilter.matches(contract.id))
+  const canSeeReview = organisation.role !== "reader"
+  const reviewFilter = canSeeReview ? contractReviewStatuses.find(status => status === search.review) : undefined
+  const visible = contracts.filter(contract => (!favouritesOnly || favourites.has(contract.id)) &&
+    tagFilter.matches(contract.id) && (!reviewFilter || contract.reviewStatus === reviewFilter))
   const previews = visible.length ? await listContractCardPreviews(pool, projectScope, visible.map(contract => contract.id)).catch(() => null) : null
   const groups = [
     { title: t("sharedPins"), items: visible.filter(contract => pinned.has(contract.id)) },
@@ -66,6 +69,7 @@ export default async function ProjectPage({ params, searchParams }: {
     const query = new URLSearchParams()
     if (favourites) query.set("view", "favourites")
     if (tagFilter.selected) query.set("tag", tagFilter.selected)
+    if (reviewFilter) query.set("review", reviewFilter)
     return query.size ? projectHref + "?" + query : projectHref
   }
 
@@ -102,9 +106,18 @@ export default async function ProjectPage({ params, searchParams }: {
         <Link href={viewHref(false)} aria-current={favouritesOnly ? undefined : "page"}>{t("allContracts")}</Link>
         <Link href={viewHref(true)} aria-current={favouritesOnly ? "page" : undefined}>{t("favourites")}</Link>
       </nav>
-      <ContractTagFilter action={projectHref} choices={tagFilter.choices} selected={tagFilter.selected}
-        labels={{ tag: t("tag"), all: t("allTags"), apply: t("applyTag") }}
-        context={favouritesOnly ? { name: "view", value: "favourites" } : undefined} />
+      <ContractTagFilter key={`${reviewFilter ?? ""}:${tagFilter.selected ?? ""}`} action={projectHref}
+        choices={tagFilter.choices} selected={tagFilter.selected}
+        labels={{ tag: t("tag"), all: t("allTags"), apply: t(canSeeReview ? "applyFilters" : "applyTag") }}
+        context={favouritesOnly ? { name: "view", value: "favourites" } : undefined}>
+        {canSeeReview && <div className="identity-input">
+          <label htmlFor="contract-review-filter">{t("reviewStatus")}</label>
+          <select id="contract-review-filter" name="review" defaultValue={reviewFilter ?? ""}>
+            <option value="">{t("allReviewStatuses")}</option>
+            {contractReviewStatuses.map(status => <option value={status} key={status}>{t(`reviewStatuses.${status}`)}</option>)}
+          </select>
+        </div>}
+      </ContractTagFilter>
       <ContractListLayout key={projectId} labels={{ group: t("layout"), list: t("list"), cards: t("cards") }} storageKey={`crossclause:contract-layout:${identity.actor.id}:${projectId}`}>
         {visible.length ? groups.filter(group => group.items.length > 0).map(group => <section key={group.title} className="contract-layout-group"
           aria-label={group.title || (favouritesOnly ? t("otherFavourites") : t("otherContracts"))}>
@@ -113,10 +126,16 @@ export default async function ProjectPage({ params, searchParams }: {
             {group.items.map(contract => <li key={contract.id} className="project-contract-entry">
               <Link href={`${projectHref}/contracts/${contract.id}`} className="organisation-link"
                 aria-labelledby={`contract-title-${contract.id}`}
-                aria-describedby={tags.has(contract.id) ? `contract-tags-${contract.id}` : undefined}>
+                aria-describedby={[
+                  contract.reviewStatus && `contract-review-status-${contract.id}`,
+                  tags.has(contract.id) && `contract-tags-${contract.id}`,
+                ].filter(Boolean).join(" ") || undefined}>
                 <span className="file-icon" aria-hidden="true"><FileText size={20} /></span>
                 <span className="organisation-title">
                   <strong id={`contract-title-${contract.id}`}>{contract.title}</strong>
+                  {contract.reviewStatus && <span id={`contract-review-status-${contract.id}`} className="contract-review-status">
+                    {t(`reviewStatuses.${contract.reviewStatus}`)}
+                  </span>}
                   <ContractTagLabels id={`contract-tags-${contract.id}`} labels={tags.get(contract.id)} />
                 </span>
                 <ArrowRight className="project-contract-arrow" size={18} aria-hidden="true" />
@@ -132,7 +151,7 @@ export default async function ProjectPage({ params, searchParams }: {
               </div>
             </li>)}
           </ul>
-        </section>) : <p className="projects-empty">{tagFilter.selected ? t("emptyTag") :
+        </section>) : <p className="projects-empty">{reviewFilter ? t("emptyFilters") : tagFilter.selected ? t("emptyTag") :
           favouritesOnly ? t("emptyFavourites") : t("empty")}</p>}
       </ContractListLayout>
     </section>

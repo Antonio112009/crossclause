@@ -15,6 +15,8 @@ import { readProjectTemplate, type ProjectTemplate } from "./project-templates.t
 
 export type ContractScope = ProjectScope & { contractId: string }
 type ContractSummary = { id: string; title: string }
+export const contractReviewStatuses = ["draft", "inReview", "approved", "returned"] as const
+export type ContractReviewStatus = typeof contractReviewStatuses[number]
 type Revision = { revision: number; savedAt: Date }
 type HistoryEntry = Revision & { authorId: string; authorName: string; restoredFrom: number | null; undoesRevision: number | null }
 type ContractRow = ContractSummary & Revision & {
@@ -56,6 +58,30 @@ export function listContracts(pool: Pool, scope: ProjectScope): Promise<Contract
       SELECT contract_id AS id, title FROM crossclause.contract
       WHERE organisation_id = $1 AND project_id = $2 ORDER BY title, contract_id
     `, [scope.organisationId, scope.projectId])
+    return result.rows
+  })
+}
+
+export function listContractsWithReviewStatus(pool: Pool, scope: ProjectScope) {
+  return withOrganisationRead(pool, scope, async client => {
+    const result = await client.query<ContractSummary & { reviewStatus: ContractReviewStatus | null }>(`
+      SELECT contract.contract_id AS id, contract.title,
+        CASE WHEN colleague.account_id IS NOT NULL THEN
+          coalesce(decision.outcome, CASE WHEN request.revision IS NULL THEN 'draft' ELSE 'inReview' END)
+        END AS "reviewStatus"
+      FROM crossclause.contract AS contract
+      LEFT JOIN crossclause.membership AS colleague ON colleague.organisation_id = contract.organisation_id
+        AND colleague.account_id = $3 AND colleague.revoked_at IS NULL
+        AND colleague.permission_role IN ('owner', 'editor', 'reviewer')
+      LEFT JOIN crossclause.snapshot_review_request AS request
+        ON (request.organisation_id, request.project_id, request.contract_id, request.revision)
+          = (contract.organisation_id, contract.project_id, contract.contract_id, contract.head_revision)
+      LEFT JOIN crossclause.snapshot_review_return AS decision
+        ON (decision.organisation_id, decision.project_id, decision.contract_id, decision.revision)
+          = (request.organisation_id, request.project_id, request.contract_id, request.revision)
+      WHERE contract.organisation_id = $1 AND contract.project_id = $2
+      ORDER BY contract.title, contract.contract_id
+    `, [scope.organisationId, scope.projectId, scope.actorId])
     return result.rows
   })
 }

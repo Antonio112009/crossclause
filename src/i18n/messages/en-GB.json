@@ -96,6 +96,16 @@
     "tag": "Tag",
     "allTags": "All tags",
     "applyTag": "Apply tag filter",
+    "applyFilters": "Apply filters",
+    "reviewStatus": "Review status",
+    "allReviewStatuses": "All review statuses",
+    "emptyFilters": "No contracts match the selected filters.",
+    "reviewStatuses": {
+      "draft": "Draft",
+      "inReview": "In review",
+      "approved": "Approved",
+      "returned": "Returned"
+    },
     "layout": "Contract layout",
     "list": "List",
     "cards": "Cards",
