@@ -25,6 +25,7 @@ export function hitHref(organisationId: string, hit: WorkspaceSearchHit, pinRevi
   })
   if (!hit.contractId) return project
   const contract = `${project}/contracts/${hit.contractId}`
+  if (hit.snapshotId) return `${contract}/versions#snapshot-${hit.snapshotId}`
   if (hit.noteId) {
     const anchor = hit.replyId ? discussionReplyAnchor(hit.noteId, hit.replyId) : "note-" + hit.noteId
     return `${contract}/notes#${anchor}`
@@ -67,11 +68,11 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
             const href = hitHref(organisationId, hit)
             const projectName = hit.kind === "client" && !hit.projectId ? t("directory") : hit.projectName
             const source = [hit.kind !== "project" ? projectName : undefined, hit.archived ? t("archived") : undefined,
-              hit.clause ? hit.contractTitle : undefined,
+              hit.clause || hit.snapshotId ? hit.contractTitle : undefined,
               hit.catalogueHeading ? t("catalogueHeading", { heading: hit.catalogueHeading }) : undefined,
               hit.template ? t("templateVersion", { number: hit.template.version }) : undefined,
               hit.starterVersion ? t("starterVersion", { number: hit.starterVersion }) : undefined,
-              hit.revision !== null && (hit.clause || hit.approval || hit.partyRole || hit.starterVersion) ? t("revision", { number: hit.revision }) : undefined,
+              hit.revision !== null && (hit.clause || hit.snapshotId || hit.approval || hit.partyRole || hit.starterVersion) ? t("revision", { number: hit.revision }) : undefined,
               hit.approval ? t(`reviewStatus.${hit.approval}`) : undefined,
               hit.partyRole ? t("displayRole", { role: hit.partyRole }) : undefined,
               hit.matchedDate ? format.dateTime(new Date(hit.matchedDate + "T00:00:00Z"),
@@ -115,6 +116,7 @@ export function WorkspaceSearch({ organisationId, projects, project, starters, c
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState(project ?? "")
   const [includeArchived, setIncludeArchived] = useState(false)
+  const [includeNamedVersions, setIncludeNamedVersions] = useState(false)
   const [law, setLaw] = useState("")
   const [lawName, setLawName] = useState("")
   const [approval, setApproval] = useState("")
@@ -216,6 +218,11 @@ export function WorkspaceSearch({ organisationId, projects, project, starters, c
           setIncludeArchived(checked)
         }} />
         {t("includeArchived")}
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="includeNamedVersions" checked={includeNamedVersions}
+          onChange={event => setIncludeNamedVersions(event.currentTarget.checked)} />
+        {t("includeNamedVersions")}
       </label>
       <Button type="submit" disabled={pending}><Search aria-hidden="true" /> {pending ? t("searching") : t("search")}</Button>
     </form>

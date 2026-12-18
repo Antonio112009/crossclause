@@ -707,6 +707,7 @@
     "dateStart": "From date (UTC)",
     "dateEnd": "To date (UTC)",
     "includeArchived": "Include archived projects",
+    "includeNamedVersions": "Include named versions",
     "search": "Search",
     "searching": "Searching…",
     "count": "{count, plural, one {# match found.} other {# matches found.}}",
@@ -718,6 +719,7 @@
       "folder": "Folders",
       "template": "Project templates",
       "contract": "Contracts",
+      "snapshot": "Named versions",
       "clause": "Clauses",
       "note": "Internal notes",
       "reply": "Discussion replies"

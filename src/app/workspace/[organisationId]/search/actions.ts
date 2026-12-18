@@ -7,6 +7,7 @@ import {
   isWorkspaceSearchApproval, parseWorkspaceSearch, parseWorkspaceSearchDates,
   parseWorkspaceSearchLaw, parseWorkspaceSearchRole, parseWorkspaceSearchStarter, parseWorkspaceSearchTag, type WorkspaceSearchState,
 } from "@/lib/workspace-search"
+import { searchNamedVersions } from "@/server/named-version-search"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { searchWorkspace } from "@/server/workspace-search"
 
@@ -37,6 +38,7 @@ export async function searchOrganisation(organisationId: string, _previous: Work
   const purpose = parseCatalogueClausePurpose(form.get("purpose"))
   if (purpose === undefined) return { hits: null, error: "purpose" }
   const includeArchived = form.get("includeArchived") === "on"
+  const includeNamedVersions = form.get("includeNamedVersions") === "on"
   if (partyRole === undefined) return { hits: null, error: "role" }
   const scope = { organisationId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool
@@ -47,7 +49,13 @@ export async function searchOrganisation(organisationId: string, _previous: Work
     if (partyRole && organisation.role !== "owner" && organisation.role !== "editor") {
       return { hits: null, error: "roleAccess" }
     }
-    return { hits: await searchWorkspace(pool, scope, project, query, law, approval, partyRole, includeArchived, dates, contractTag, starter, purpose) }
+    const [hits, namedVersions] = await Promise.all([
+      searchWorkspace(pool, scope, project, query, law, approval, partyRole, includeArchived, dates, contractTag, starter, purpose),
+      includeNamedVersions && !purpose ? searchNamedVersions(pool, scope, {
+        projectId: project, query, law, approval, partyRole, includeArchived, dates, contractTag, starter,
+      }) : [],
+    ])
+    return { hits: [...hits, ...namedVersions] }
   } catch {
     return { hits: null, error: "failed" }
   }
