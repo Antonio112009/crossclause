@@ -662,6 +662,22 @@
     "watermarks": { "none": "None", "draft": "Draft", "confidential": "Confidential" },
     "undo": "Undo last change"
   },
+  "clientLinks": {
+    "remove": "Remove {client} from project",
+    "confirmation": "Remove {client} from {project}? The client record stays in the organisation directory.",
+    "submit": "Remove client link",
+    "history": "Client link history",
+    "linked": "Linked {client}",
+    "unlinked": "Removed {client}",
+    "details": "Event details",
+    "linkId": "Link ID",
+    "requestId": "Request ID",
+    "empty": "No client link changes on this page.",
+    "latest": "Latest changes",
+    "earlier": "Earlier changes",
+    "unavailable": "This link has changed or the project is unavailable. Reopen Project clients to try again.",
+    "failed": "Could not remove the client link. Try again."
+  },
   "clientDirectory": {
     "title": "Client directory",
     "organisationClients": "Clients in {organisation}",

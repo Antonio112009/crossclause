@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from "node:crypto"
 import type { Pool } from "pg"
 import { organisationName, validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
 import type { ProjectScope } from "./projects.ts"
@@ -47,10 +48,15 @@ export function listClientDirectory(pool: Pool, scope: OrganisationScope) {
   })
 }
 
-export function listProjectClients(pool: Pool, scope: ProjectScope) {
+export async function listProjectClients(pool: Pool, scope: ProjectScope): Promise<Client[]> {
+  const links = await listProjectClientLinks(pool, scope)
+  return links.map(({ id, name }) => ({ id, name }))
+}
+
+export function listProjectClientLinks(pool: Pool, scope: ProjectScope) {
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<Client>(`
-      SELECT oc.client_id AS id, oc.name FROM crossclause.project_client AS pc
+    const { rows } = await client.query<Client & { associationId: string }>(`
+      SELECT oc.client_id AS id, oc.name, pc.association_id AS "associationId" FROM crossclause.project_client AS pc
       JOIN crossclause.organisation_client AS oc USING (organisation_id, client_id)
       WHERE pc.organisation_id = $1 AND pc.project_id = $2 ORDER BY oc.name, oc.client_id
     `, [scope.organisationId, scope.projectId])
@@ -129,24 +135,46 @@ export async function renameOrganisationClient(pool: Pool, scope: OrganisationSc
   })
 }
 
-export async function linkProjectClient(pool: Pool, scope: ProjectScope, clientId: string) {
-  if (!validUuid(scope.projectId) || !validUuid(clientId)) return false
+async function changeProjectClientLink(pool: Pool, scope: ProjectScope, clientId: string, requestId: string, expectedLink: string | null) {
+  if (![scope.projectId, clientId, requestId].every(validUuid) || (expectedLink !== null && !validUuid(expectedLink))) return false
   return withOrganisationWrite(pool, scope, async client => {
-    const keys = [scope.organisationId, scope.projectId, clientId]
-    const linked = await client.query(`
-      INSERT INTO crossclause.project_client (organisation_id, project_id, client_id, linked_by)
-      SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid
-      WHERE EXISTS (SELECT FROM crossclause.membership WHERE organisation_id = $1 AND permission_role = 'owner')
-        AND crossclause.project_is_active($1, $2)
-        AND EXISTS (SELECT FROM crossclause.organisation_client WHERE organisation_id = $1 AND client_id = $3)
-      ON CONFLICT (organisation_id, project_id, client_id) DO NOTHING
-    `, [...keys, scope.actorId])
-    if (linked.rowCount === 1) return true
-    const retry = await client.query(`
-      SELECT FROM crossclause.project_client AS pc JOIN crossclause.membership AS m USING (organisation_id)
-      WHERE pc.organisation_id = $1 AND pc.project_id = $2 AND pc.client_id = $3 AND m.permission_role = 'owner'
-        AND crossclause.project_is_active($1, $2)
-    `, keys)
-    return retry.rowCount === 1
+    const { rows } = await client.query<{ changed: boolean }>(
+      "SELECT crossclause.change_project_client_link($1, $2, $3, $4, $5) AS changed",
+      [scope.organisationId, scope.projectId, clientId, requestId, expectedLink],
+    )
+    return rows[0]?.changed === true
+  })
+}
+
+export function linkProjectClient(pool: Pool, scope: ProjectScope, clientId: string, requestId: string = randomUUID()) {
+  return changeProjectClientLink(pool, scope, clientId, requestId, null)
+}
+
+export function unlinkProjectClient(pool: Pool, scope: ProjectScope, clientId: string, requestId: string, associationId: string) {
+  return changeProjectClientLink(pool, scope, clientId, requestId, associationId)
+}
+
+type ClientLinkEvent = {
+  id: string
+  client: string
+  associationId: string
+  requestId: string
+  actor: string
+  actorId: string
+  operation: "linked" | "unlinked"
+  at: Date
+}
+
+export function listProjectClientHistory(pool: Pool, scope: ProjectScope, before: string | null) {
+  const pageSize = 25
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<ClientLinkEvent>(`
+      SELECT event_id::text AS id, client_name AS client, association_id AS "associationId", request_id AS "requestId",
+        actor_name AS actor, actor_id AS "actorId", operation, created_at AS at
+      FROM crossclause.project_client_link_event
+      WHERE organisation_id = $1 AND project_id = $2 AND changed AND ($3::bigint IS NULL OR event_id < $3)
+      ORDER BY event_id DESC LIMIT $4
+    `, [scope.organisationId, scope.projectId, before, pageSize + 1])
+    return { events: rows.slice(0, pageSize), earlier: rows.length > pageSize ? rows[pageSize - 1].id : null }
   })
 }

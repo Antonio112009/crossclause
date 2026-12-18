@@ -113,11 +113,15 @@ Clients exist independently of projects. Link each client to multiple projects a
 
 An owner can create a named client in the organisation directory and link that record to several projects. List only the clients linked to the current project for colleagues with access. A repeated link keeps one association. Treat two records with the same name as independent. Reject links that cross organisation boundaries or refer to an unavailable project or client.
 
+An owner can remove a client link from an active project after confirming the client and project names. Keep the client record, its links to other projects and any names already entered into a contract. The removed link no longer qualifies for project-scoped search or the drafting brief’s client picker. An owner can link the record again. A removal applies to the specific link shown on the form, and an exact retry preserves its original result even after the client is linked again.
+
 In the owner’s client directory, list each client’s accessible linked projects and link to that client’s entry in each project. Identify archived projects and show when a client has no project links. Keep independently created records separate even when their names match.
 
 An owner can rename a client from the organisation directory. Keep the client identifier and project links, and show the current name in the directory, project lists and search. Record the previous name, new name, actor and time in the owner’s client name history. Reject a save based on an older name version and replay an identical request without appending another entry. A save of the unchanged current name leaves the record intact.
 
 **Acceptance.** Independently created records remain separate. Preview fields before transfer. Exclude history, assessments and notes. Updates in one company cannot overwrite another’s record.
+
+**Evidence.** [Project linking, removal, search and cross-organisation access](../../tests/requirements/ORG-009/clients.test.mjs).
 
 <a id="org-010"></a>
 ### ORG-010 · M1 · draft · Build an evidence-based client profile

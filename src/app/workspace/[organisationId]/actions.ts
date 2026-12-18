@@ -8,7 +8,7 @@ import { writableOrganisationIdentity } from "@/app/_identity"
 import { isUkCompanyCountry, readCompanyProfileForm } from "@/lib/company-profile"
 import { saveCompanyProfile } from "@/server/company-profile"
 import { changeOrganisationIsolation } from "@/server/organisation-isolation"
-import { createOrganisationClient, linkProjectClient, renameOrganisationClient } from "@/server/clients"
+import { createOrganisationClient, linkProjectClient, renameOrganisationClient, unlinkProjectClient } from "@/server/clients"
 import { organisationName, organisationNameLimit, validUuid } from "@/server/organisations"
 import { createProject, projectName, projectNameLimit } from "@/server/projects"
 import { markWorkspaceNotificationsRead, setWorkspaceNotificationRead, validWorkspaceNotificationPriority, validWorkspaceNotificationType,
@@ -137,17 +137,35 @@ export async function saveOrganisationClientName(organisationId: string, clientI
   redirect(`${directory}#client-${clientId}`)
 }
 
-export async function addClientLink(organisationId: string, projectId: string, _previous: string | null, form: FormData) {
+export async function addClientLink(organisationId: string, projectId: string, requestId: string, _previous: string | null, form: FormData) {
   const clientId = form.get("client")
-  if (typeof clientId !== "string" || ![organisationId, projectId, clientId].every(validUuid)) return "Choose a client."
+  if (typeof clientId !== "string" || ![organisationId, projectId, clientId, requestId].every(validUuid)) return "Choose a client."
   const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const saved = await linkProjectClient(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,
-  }, clientId).catch(() => undefined)
+  }, clientId, requestId).catch(() => undefined)
   if (saved === undefined) return "Could not link the client. Try again."
   if (!saved) return "This client or project is unavailable."
   const clients = "/workspace/" + organisationId + "/projects/" + projectId + "/clients"
   revalidatePath(clients)
+  revalidatePath("/workspace/" + organisationId + "/clients")
   redirect(clients + "#client-" + clientId)
+}
+
+export async function removeClientLink(organisationId: string, projectId: string, clientId: string,
+  requestId: string, associationId: string, _previous: string | null) {
+  const t = await getTranslations("clientLinks")
+  const identity = await writableOrganisationIdentity(organisationId)
+  if (!identity || ![organisationId, projectId, clientId, requestId, associationId].every(validUuid)) return t("unavailable")
+  const removed = await unlinkProjectClient(identity.runtime.applicationPool, {
+    organisationId, projectId, actorId: identity.actor.id,
+  }, clientId, requestId, associationId).catch(() => undefined)
+  if (removed === undefined) return t("failed")
+  if (!removed) return t("unavailable")
+
+  const clients = "/workspace/" + organisationId + "/projects/" + projectId + "/clients"
+  revalidatePath(clients)
+  revalidatePath("/workspace/" + organisationId + "/clients")
+  redirect(clients + "#project-clients-title")
 }
