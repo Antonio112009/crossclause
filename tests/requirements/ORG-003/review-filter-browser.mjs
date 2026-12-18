@@ -6,7 +6,7 @@ import { Pool } from "pg"
 import { setContractFavourite } from "../../../src/server/contract-favourites.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { setContractTag } from "../../../src/server/contract-tags.ts"
-import { createContract, listContractsWithReviewStatus, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { createContract, listProjectContractEntries, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
 import { approveSnapshot, returnSnapshotForRevision, submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
@@ -107,7 +107,7 @@ try {
   assert.equal(await reader.locator(".contract-review-status").count(), 0)
   const readerId = (await listProjectAccess(pool, project)).find(person => person.email === invite.email)?.id
   assert(readerId)
-  assert((await listContractsWithReviewStatus(pool, { ...project, actorId: readerId })).every(row => row.reviewStatus === null))
+  assert((await listProjectContractEntries(pool, { ...project, actorId: readerId })).every(row => row.reviewStatus === null))
 
   const privateProject = { ...project, projectId: randomUUID() }
   assert(await createProject(pool, privateProject, privateProject.projectId, "Another project"))

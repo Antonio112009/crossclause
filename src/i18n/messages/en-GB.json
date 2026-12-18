@@ -74,6 +74,12 @@
     "projectUnavailable": "This project could not be created for this organisation."
   },
   "project": {
+    "contractType": "Contract type",
+    "allContractTypes": "All contract types",
+    "unclassifiedType": "Unclassified",
+    "projectTemplateType": "Project template",
+    "recordedParty": "Recorded party",
+    "allRecordedParties": "All recorded parties",
     "sharedPins": "Shared pins",
     "archived": "Archived · Read only",
     "newContract": "New contract",

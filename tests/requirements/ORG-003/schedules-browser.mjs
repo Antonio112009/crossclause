@@ -5,7 +5,7 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
-import { createOrganisation } from "../../../src/server/organisations.ts"
+import { createOrganisation, withOrganisationRead } from "../../../src/server/organisations.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
 import { linkSnapshotSchedule, readSnapshotScheduleRegister, unlinkSnapshotSchedule } from "../../../src/server/snapshot-schedules.ts"
@@ -123,6 +123,18 @@ try {
   assert.equal((await reader.request.get(register.replace(organisationId, otherOrg.organisationId))).status(), 404)
 
   const firstLink = initialLinks[0].linkId
+  const history = () => withOrganisationRead(pool, agreement, async client => {
+    const { rows } = await client.query(`
+      SELECT linked_by AS "linkedBy", linked_at AS "linkedAt", removed_by AS "removedBy", removed_at AS "removedAt"
+      FROM crossclause.snapshot_schedule_link
+      WHERE (organisation_id, project_id, agreement_contract_id, agreement_snapshot_id, link_id) = ($1, $2, $3, $4, $5)
+    `, [organisationId, project.projectId, agreement.contractId, agreement.snapshotId, firstLink])
+    return rows[0]
+  })
+  const createdLink = await history()
+  assert.equal(createdLink.linkedBy, actorId)
+  assert(createdLink.linkedAt instanceof Date)
+  assert.equal(createdLink.removedAt, null)
   const access = await listProjectAccess(pool, project)
   const readerId = access.find(person => person.email === invited.email)?.id
   assert(readerId)
@@ -140,6 +152,11 @@ try {
   await owner.reload()
   await button(owner, "Remove schedule").click()
   await owner.getByText("No schedules linked to this snapshot.", { exact: true }).waitFor()
+  const removedLink = await history()
+  assert.equal(removedLink.linkedBy, createdLink.linkedBy)
+  assert.deepEqual(removedLink.linkedAt, createdLink.linkedAt)
+  assert.equal(removedLink.removedBy, actorId)
+  assert(removedLink.removedAt instanceof Date && removedLink.removedAt >= createdLink.linkedAt)
   await reader.reload()
   await usage(reader).getByText("No agreements link to this snapshot.", { exact: true }).waitFor()
   assert.equal(await unlinkSnapshotSchedule(pool, agreement, firstLink), true)
@@ -150,6 +167,7 @@ try {
   const currentLinks = (await readSnapshotScheduleRegister(pool, agreement)).links
   assert.equal(currentLinks.length, 1)
   assert.notEqual(currentLinks[0].linkId, firstLink)
+  assert.deepEqual(await history(), removedLink)
   await reader.reload()
   await agreementLink(reader).waitFor()
 

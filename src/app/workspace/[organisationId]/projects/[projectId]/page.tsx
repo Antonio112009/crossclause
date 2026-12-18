@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { randomUUID } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getLocale, getTranslations } from "next-intl/server"
@@ -15,19 +15,43 @@ import { DraftCreationForm } from "@/components/draft-creation-form"
 import { buttonVariants } from "@/components/ui/button"
 import { contractTagFilter } from "@/lib/contract-tags"
 import { projectFoldersHref } from "@/lib/project-folders"
+import { findStarterTemplate } from "@/lib/starter-templates"
 import { workspaceIdentity } from "@/app/_identity"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
-import { contractReviewStatuses, contractTitleLimit, listContractsWithReviewStatus } from "@/server/contracts"
+import { contractReviewStatuses, contractTitleLimit, listProjectContractEntries } from "@/server/contracts"
 import { listFavouriteContractIds } from "@/server/contract-favourites"
 import { listPinnedContractIds } from "@/server/contract-pins"
 import { listContractTags } from "@/server/contract-tags"
 import { addContract, updateContractFavourite, updateContractPin } from "./actions"
 import { ContractShortcutForm } from "./contract-shortcut-form"
 
+function privateFacetId(projectId: string, category: "party" | "transaction", name: string) {
+  return createHash("sha256").update(projectId).update("|").update(category).update("|")
+    .update(name.normalize("NFC").toLowerCase()).digest("base64url").slice(0, 22)
+}
+
+function ProjectListFacet({ name, label, all, choices, selected }: {
+  name: "type" | "party"
+  label: string
+  all: string
+  choices: [string, string][]
+  selected: string | undefined
+}) {
+  if (choices.length === 0) return null
+  const id = "contract-" + name + "-filter"
+  return <div className="identity-input contract-project-facet">
+    <label htmlFor={id}>{label}</label>
+    <select id={id} name={name} defaultValue={selected ?? ""}>
+      <option value="">{all}</option>
+      {choices.map(([value, name]) => <option value={value} key={value}>{name}</option>)}
+    </select>
+  </div>
+}
+
 export default async function ProjectPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
-  searchParams: Promise<{ view?: string | string[]; tag?: string | string[]; review?: string | string[] }>
+  searchParams: Promise<{ view?: string | string[]; tag?: string | string[]; review?: string | string[]; type?: string | string[]; party?: string | string[] }>
 }) {
   const { organisationId, projectId } = await params
   const identity = await workspaceIdentity(organisationId)
@@ -43,7 +67,7 @@ export default async function ProjectPage({ params, searchParams }: {
   if (!project || !organisation) notFound()
   const projectScope = { ...scope, projectId }
   const results = await Promise.all([
-    listContractsWithReviewStatus(pool, projectScope), listFavouriteContractIds(pool, projectScope), listPinnedContractIds(pool, projectScope),
+    listProjectContractEntries(pool, projectScope), listFavouriteContractIds(pool, projectScope), listPinnedContractIds(pool, projectScope),
     listContractTags(pool, projectScope),
   ]).catch(() => null)
   if (!results) return <IdentityUnavailable />
@@ -55,8 +79,37 @@ export default async function ProjectPage({ params, searchParams }: {
   const tagFilter = contractTagFilter(tags, search.tag)
   const canSeeReview = organisation.role !== "reader"
   const reviewFilter = canSeeReview ? contractReviewStatuses.find(status => status === search.review) : undefined
-  const visible = contracts.filter(contract => (!favouritesOnly || favourites.has(contract.id)) &&
-    tagFilter.matches(contract.id) && (!reviewFilter || contract.reviewStatus === reviewFilter))
+  const types = new Map<string, string>()
+  const parties = new Map<string, string>()
+  const classified = contracts.map(contract => {
+    const starter = findStarterTemplate(contract.starterId)
+    let type = "unclassified"
+    let typeName = t("unclassifiedType")
+    if (contract.transactionType) {
+      type = privateFacetId(projectId, "transaction", contract.transactionType)
+      typeName = contract.transactionType
+    } else if (starter) {
+      type = starter.id
+      typeName = starter.title
+    } else if (contract.fromProjectTemplate) {
+      type = "project-template"
+      typeName = t("projectTemplateType")
+    }
+    if (!types.has(type)) types.set(type, typeName)
+    const partyIds = contract.partyNames.map(name => {
+      const key = privateFacetId(projectId, "party", name)
+      if (!parties.has(key)) parties.set(key, name)
+      return key
+    })
+    return { ...contract, type, partyIds }
+  })
+  const contractType = typeof search.type === "string" && types.has(search.type) ? search.type : undefined
+  const recordedParty = typeof search.party === "string" && parties.has(search.party) ? search.party : undefined
+  const visible = classified.filter(contract => (!favouritesOnly || favourites.has(contract.id)) &&
+    tagFilter.matches(contract.id) && (!reviewFilter || contract.reviewStatus === reviewFilter) &&
+    (!contractType || contract.type === contractType) && (!recordedParty || contract.partyIds.includes(recordedParty)))
+  const collator = new Intl.Collator(locale)
+  const sortedFacets = (values: Map<string, string>) => [...values].sort((first, second) => collator.compare(first[1], second[1]))
   const previews = visible.length ? await listContractCardPreviews(pool, projectScope, visible.map(contract => contract.id)).catch(() => null) : null
   const groups = [
     { title: t("sharedPins"), items: visible.filter(contract => pinned.has(contract.id)) },
@@ -70,6 +123,8 @@ export default async function ProjectPage({ params, searchParams }: {
     if (favourites) query.set("view", "favourites")
     if (tagFilter.selected) query.set("tag", tagFilter.selected)
     if (reviewFilter) query.set("review", reviewFilter)
+    if (contractType) query.set("type", contractType)
+    if (recordedParty) query.set("party", recordedParty)
     return query.size ? projectHref + "?" + query : projectHref
   }
 
@@ -106,9 +161,9 @@ export default async function ProjectPage({ params, searchParams }: {
         <Link href={viewHref(false)} aria-current={favouritesOnly ? undefined : "page"}>{t("allContracts")}</Link>
         <Link href={viewHref(true)} aria-current={favouritesOnly ? "page" : undefined}>{t("favourites")}</Link>
       </nav>
-      <ContractTagFilter key={`${reviewFilter ?? ""}:${tagFilter.selected ?? ""}`} action={projectHref}
-        choices={tagFilter.choices} selected={tagFilter.selected}
-        labels={{ tag: t("tag"), all: t("allTags"), apply: t(canSeeReview ? "applyFilters" : "applyTag") }}
+      <ContractTagFilter key={`[${reviewFilter ?? ""},${contractType ?? ""},${recordedParty ?? ""},${tagFilter.selected ?? ""}]`}
+        action={projectHref} choices={tagFilter.choices} selected={tagFilter.selected}
+        labels={{ tag: t("tag"), all: t("allTags"), apply: t("applyFilters") }}
         context={favouritesOnly ? { name: "view", value: "favourites" } : undefined}>
         {canSeeReview && <div className="identity-input">
           <label htmlFor="contract-review-filter">{t("reviewStatus")}</label>
@@ -117,6 +172,10 @@ export default async function ProjectPage({ params, searchParams }: {
             {contractReviewStatuses.map(status => <option value={status} key={status}>{t(`reviewStatuses.${status}`)}</option>)}
           </select>
         </div>}
+        <ProjectListFacet name="type" label={t("contractType")} all={t("allContractTypes")}
+          choices={sortedFacets(types)} selected={contractType} />
+        <ProjectListFacet name="party" label={t("recordedParty")} all={t("allRecordedParties")}
+          choices={sortedFacets(parties)} selected={recordedParty} />
       </ContractTagFilter>
       <ContractListLayout key={projectId} labels={{ group: t("layout"), list: t("list"), cards: t("cards") }} storageKey={`crossclause:contract-layout:${identity.actor.id}:${projectId}`}>
         {visible.length ? groups.filter(group => group.items.length > 0).map(group => <section key={group.title} className="contract-layout-group"
@@ -151,7 +210,7 @@ export default async function ProjectPage({ params, searchParams }: {
               </div>
             </li>)}
           </ul>
-        </section>) : <p className="projects-empty">{reviewFilter ? t("emptyFilters") : tagFilter.selected ? t("emptyTag") :
+        </section>) : <p className="projects-empty">{reviewFilter || contractType || recordedParty ? t("emptyFilters") : tagFilter.selected ? t("emptyTag") :
           favouritesOnly ? t("emptyFavourites") : t("empty")}</p>}
       </ContractListLayout>
     </section>
