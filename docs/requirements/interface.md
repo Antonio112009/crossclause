@@ -69,7 +69,7 @@ The palette also finds other tabs already open in the current organisation’s [
 **Evidence.** [Keyboard and touch navigation, action permissions, unsaved edits and exact revision links](../../tests/requirements/UX-004/commands.test.mjs). [Russian interface controls](../../tests/requirements/UX-001/interface-language.test.mjs), [split command](../../tests/requirements/DOC-002/split.test.mjs) and [merge command](../../tests/requirements/DOC-002/merge.test.mjs).
 
 <a id="ux-005"></a>
-### UX-005 · M0 · draft · Start on a personal Home page
+### UX-005 · M0 · verified · Start on a personal Home page
 
 After sign-in show a card for each accessible organisation with a direct route to its workspace. Lead with documents awaiting my review and open questions. Show recent activity with document title, actor, change summary and time. A review count represents distinct documents awaiting the signed-in user, even across several findings. Label the scope of open questions. Selecting a count opens the corresponding filtered list.
 

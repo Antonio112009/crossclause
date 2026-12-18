@@ -80,11 +80,11 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**24 of 135 requirements verified.**
+**25 of 135 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 24 / 60 | 36 |
+| M0 | 25 / 60 | 35 |
 | M1 | 0 / 71 | 71 |
 | M2 | 0 / 4 | 4 |
 
@@ -105,7 +105,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · B · Workspace — 6/10</summary>
+<summary>M0 · B · Workspace — 7/10</summary>
 
 - [x] [OPS-006](docs/requirements/operations.md#ops-006) Support comfortable reading · `verified` · `passed`
 - [ ] [ORG-007](docs/requirements/workspace.md#org-007) Maintain company details · `draft` · `partial`
@@ -115,7 +115,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [UX-001](docs/requirements/interface.md#ux-001) Choose interface language and appearance · `draft` · `partial`
 - [x] [UX-003](docs/requirements/interface.md#ux-003) Use tabs and compare documents · `verified` · `passed`
 - [x] [UX-004](docs/requirements/interface.md#ux-004) Use shortcuts and the command palette · `verified` · `passed`
-- [ ] [UX-005](docs/requirements/interface.md#ux-005) Start on a personal Home page · `draft` · `passed`
+- [x] [UX-005](docs/requirements/interface.md#ux-005) Start on a personal Home page · `verified` · `passed`
 - [x] [UX-010](docs/requirements/interface.md#ux-010) Keep the contract visually prominent · `verified` · `passed`
 
 </details>
