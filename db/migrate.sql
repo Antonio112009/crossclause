@@ -715,4 +715,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (77);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 78
+) AS apply_contract_editor_sessions \gset
+
+\if :apply_contract_editor_sessions
+  \ir migrations/0078_contract_editor_sessions.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (78);
+\endif
+
 COMMIT;

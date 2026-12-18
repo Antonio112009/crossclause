@@ -8,7 +8,7 @@ import type { RevisionLetterhead } from "./letterheads"
 import type { ReviewDates } from "./review-dates"
 import type { TextVariableSources } from "./text-variables"
 
-export type DraftSave = { requestId: string; base: number; draft: OrderedDraft }
+export type DraftSave = { requestId: string; base: number; draft: OrderedDraft; editorSessionId?: string }
 export type ConfirmedDraft = { revision: number; draft: OrderedDraft; savedAt?: string; governingLaw?: string | null; letterhead?: RevisionLetterhead | null; reviewDates?: ReviewDates; briefRole?: string | null }
 export type DraftCursor = { revision: number; anchor: number; head: number }
 export type DraftParticipant = { id: string; name: string; mode: "viewing" | "editing"; cursor?: DraftCursor }

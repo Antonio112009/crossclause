@@ -480,6 +480,21 @@
     "variableAbsent": "Not present in this revision",
     "headingChanged": "Heading changed"
   },
+  "editHistory": {
+    "open": "Edit history",
+    "individual": "Individual revisions",
+    "empty": "No editor saves in this history.",
+    "origin": "Editor",
+    "you": "{name} (you)",
+    "document": "Document edit",
+    "revision": "Revision {number}",
+    "range": "Revisions {first}–{last}",
+    "changes": "View changes",
+    "comparison": "View changes from revision {before} to {last}",
+    "pages": "Edit history pages",
+    "newest": "Newest edits",
+    "older": "Older edits"
+  },
   "revisionSearch": {
     "open": "Search revision {revision}",
     "link": "Search",
