@@ -1,27 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
-import { searchResultLimit, type WorkspaceSearchApproval, type WorkspaceSearchHit, type WorkspaceSearchLaw, type WorkspaceSearchQuery } from "../lib/workspace-search.ts"
+import {
+  searchResultLimit,
+  type WorkspaceSearchApproval, type WorkspaceSearchDates, type WorkspaceSearchHit,
+  type WorkspaceSearchLaw, type WorkspaceSearchQuery,
+} from "../lib/workspace-search.ts"
 import { validUuid, withOrganisationRead, type OrganisationScope } from "./organisations.ts"
 
 export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId: string | null,
   query: WorkspaceSearchQuery, law: WorkspaceSearchLaw | null = null, approval: WorkspaceSearchApproval | null = null,
-  partyRole: string | null = null, includeArchived = false) {
+  partyRole: string | null = null, includeArchived = false, dates?: WorkspaceSearchDates) {
   if (projectId !== null && !validUuid(projectId)) throw Error("Invalid project filter")
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<WorkspaceSearchHit>(`
       WITH visible_projects AS MATERIALIZED (
-        SELECT project_id, name, archived_at IS NOT NULL AS archived FROM crossclause.project
+        SELECT project_id, name, created_at, archived_at IS NOT NULL AS archived FROM crossclause.project
         WHERE organisation_id = $1 AND ($10::boolean OR archived_at IS NULL) AND ($2::uuid IS NULL OR project_id = $2)
       ), visible_contracts AS MATERIALIZED (
         SELECT c.project_id, project.name AS project_name, c.contract_id, c.title, c.head_revision,
-          brief.drafting_brief->>'ourRole' AS party_role
+          head.drafting_brief->>'ourRole' AS party_role, head.created_at AS saved_at
         FROM crossclause.contract AS c JOIN visible_projects AS project USING (project_id)
-        LEFT JOIN crossclause.contract_revision AS brief ON $9::text IS NOT NULL AND
-          (brief.organisation_id, brief.project_id, brief.contract_id, brief.revision) =
+        LEFT JOIN crossclause.contract_revision AS head ON
+          ($9::text IS NOT NULL OR $11::date IS NOT NULL OR $12::date IS NOT NULL) AND
+          (head.organisation_id, head.project_id, head.contract_id, head.revision) =
           (c.organisation_id, c.project_id, c.contract_id, c.head_revision)
         WHERE c.organisation_id = $1 AND ($9::text IS NULL OR (
           crossclause.can_edit_project(c.organisation_id, c.project_id)
-          AND lower(brief.drafting_brief->>'ourRole') = lower($9::text)
+          AND lower(head.drafting_brief->>'ourRole') = lower($9::text)
         )) AND ($6::text IS NULL OR EXISTS (
           SELECT 1 FROM crossclause.contract_revision AS revision
           WHERE (revision.organisation_id, revision.project_id, revision.contract_id, revision.revision) =
@@ -45,27 +50,27 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
         FROM crossclause.project_client AS pc JOIN visible_projects AS project USING (project_id)
         WHERE pc.organisation_id = $1
       ), visible_clients AS (
-        SELECT DISTINCT ON (oc.client_id) oc.client_id, cp.project_id, coalesce(cp.name, 'Client directory') AS project_name, oc.name
+        SELECT DISTINCT ON (oc.client_id) oc.client_id, cp.project_id, coalesce(cp.name, 'Client directory') AS project_name, oc.name, oc.created_at
         FROM crossclause.organisation_client AS oc LEFT JOIN client_projects AS cp USING (client_id)
         WHERE oc.organisation_id = $1 AND ($2::uuid IS NULL OR cp.project_id IS NOT NULL)
         ORDER BY oc.client_id, cp.archived, cp.name, cp.project_id
       ), search_query AS (
         SELECT CASE WHEN $4::boolean THEN phraseto_tsquery('pg_catalog.simple', $3)
           ELSE plainto_tsquery('pg_catalog.simple', $3) END AS value
-      ), entries (kind, project_id, project_name, contract_id, contract_title, revision, clause_id, note_id, title, body, client_id, folder_id, title_fts, body_fts) AS (
+      ), entries (kind, project_id, project_name, contract_id, contract_title, revision, clause_id, note_id, title, body, client_id, folder_id, title_fts, body_fts, occurred_at) AS (
         SELECT 'project', project_id, name, NULL::uuid, NULL::text, NULL::integer, NULL::text, NULL::uuid, name, NULL::text, NULL::uuid, NULL::uuid,
-          NULL::tsvector, NULL::tsvector FROM visible_projects WHERE $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL
+          NULL::tsvector, NULL::tsvector, created_at FROM visible_projects WHERE $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL
         UNION ALL
-        SELECT 'client', project_id, project_name, NULL, NULL, NULL, NULL, NULL, name, NULL, client_id, NULL, NULL, NULL FROM visible_clients WHERE $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL
+        SELECT 'client', project_id, project_name, NULL, NULL, NULL, NULL, NULL, name, NULL, client_id, NULL, NULL, NULL, created_at FROM visible_clients WHERE $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL
         UNION ALL
-        SELECT 'folder', f.project_id, project.name, NULL, NULL, NULL, NULL, NULL, f.name, NULL, NULL, f.folder_id, NULL, NULL
+        SELECT 'folder', f.project_id, project.name, NULL, NULL, NULL, NULL, NULL, f.name, NULL, NULL, f.folder_id, NULL, NULL, f.created_at
         FROM crossclause.project_folder AS f JOIN visible_projects AS project USING (project_id)
         WHERE f.organisation_id = $1 AND $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL
         UNION ALL
-        SELECT 'contract', project_id, project_name, contract_id, title, head_revision, NULL, NULL, title, NULL, NULL, NULL, NULL, NULL FROM visible_contracts
+        SELECT 'contract', project_id, project_name, contract_id, title, head_revision, NULL, NULL, title, NULL, NULL, NULL, NULL, NULL, saved_at FROM visible_contracts
         UNION ALL
         SELECT 'clause', c.project_id, c.project_name, c.contract_id, c.title, passage.revision, passage.clause_id, NULL,
-          passage.title, passage.body, NULL, NULL, passage.title_fts, passage.body_fts
+          passage.title, passage.body, NULL, NULL, passage.title_fts, passage.body_fts, c.saved_at
         FROM crossclause.contract_clause_search AS passage JOIN visible_contracts AS c
           ON (passage.project_id, passage.contract_id, passage.revision) =
             (c.project_id, c.contract_id, c.head_revision)
@@ -73,7 +78,7 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
         WHERE passage.organisation_id = $1 AND (passage.title_fts @@ search_query.value OR passage.body_fts @@ search_query.value)
         UNION ALL
         SELECT 'note', c.project_id, c.project_name, c.contract_id, c.title, note.anchor_revision, note.clause_id, note.note_id,
-          NULL, note.body, NULL, NULL, NULL, NULL
+          NULL, note.body, NULL, NULL, NULL, NULL, note.created_at
         FROM visible_contracts AS c JOIN crossclause.clause_note AS note
           ON (note.organisation_id, note.project_id, note.contract_id) = ($1, c.project_id, c.contract_id)
         WHERE $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL
@@ -86,7 +91,9 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
           SELECT coalesce(entries.title_fts, to_tsvector('pg_catalog.simple', entries.title)) AS title,
             coalesce(entries.body_fts, to_tsvector('pg_catalog.simple', entries.body)) AS body
         ) AS document
-        WHERE document.title @@ search_query.value OR document.body @@ search_query.value
+        WHERE (document.title @@ search_query.value OR document.body @@ search_query.value)
+          AND ($11::date IS NULL OR entries.occurred_at >= ($11::date::timestamp AT TIME ZONE 'UTC'))
+          AND ($12::date IS NULL OR entries.occurred_at < (($12::date + 1)::timestamp AT TIME ZONE 'UTC'))
       )
       SELECT kind, project_id AS "projectId", project_name AS "projectName", contract_id AS "contractId",
         $10::boolean AND EXISTS (SELECT FROM visible_projects AS p WHERE p.project_id = ranked.project_id AND p.archived) AS archived,
@@ -95,10 +102,13 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
         $8::text AS approval, CASE WHEN $9::text IS NOT NULL THEN (
           SELECT matched.party_role FROM visible_contracts AS matched
           WHERE (matched.project_id, matched.contract_id) = (ranked.project_id, ranked.contract_id)
-        ) END AS "partyRole"
+        ) END AS "partyRole",
+        CASE WHEN $11::date IS NOT NULL OR $12::date IS NOT NULL
+          THEN to_char(ranked.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') END AS "matchedDate"
       FROM ranked WHERE position <= $5 ORDER BY kind, position
     `, [scope.organisationId, projectId, query.text, query.phrase, searchResultLimit,
-      law === "unset" ? law : law?.code ?? null, law === "unset" ? null : law?.customName ?? null, approval, partyRole, includeArchived])
+      law === "unset" ? law : law?.code ?? null, law === "unset" ? null : law?.customName ?? null,
+      approval, partyRole, includeArchived, dates?.start ?? null, dates?.end ?? null])
     return rows
   })
 }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { parseCalendarDate } from "./calendar-date.ts"
 import { parseDraftingBrief } from "./drafting-brief.ts"
 import type { ClauseId } from "./contract.ts"
 import { parseGoverningLaw, type GoverningLaw } from "./governing-law.ts"
@@ -25,6 +26,15 @@ export function parseWorkspaceSearchRole(value: unknown): string | null | undefi
   if (value === null) return null
   const brief = parseDraftingBrief({ ourRole: value })
   return brief ? brief.ourRole ?? null : undefined
+}
+
+export type WorkspaceSearchDates = { start: string | null; end: string | null }
+
+export function parseWorkspaceSearchDates(rawStart: unknown, rawEnd: unknown): WorkspaceSearchDates | undefined {
+  const start = parseCalendarDate(rawStart)
+  const end = parseCalendarDate(rawEnd)
+  if (start === undefined || end === undefined || (start && end && start > end)) return
+  return { start, end }
 }
 
 export type WorkspaceSearchQuery = { text: string; phrase: boolean }
@@ -54,8 +64,9 @@ export type WorkspaceSearchHit = {
   snippet: string | null
   approval: WorkspaceSearchApproval | null
   partyRole: string | null
+  matchedDate: string | null
 }
 
 type SearchError = "unavailable" | "unverified" | "query" | "project" | "law" | "approval" |
-  "role" | "reviewAccess" | "roleAccess" | "failed"
+  "role" | "dates" | "reviewAccess" | "roleAccess" | "failed"
 export type WorkspaceSearchState = { hits: WorkspaceSearchHit[] | null; error?: SearchError }
