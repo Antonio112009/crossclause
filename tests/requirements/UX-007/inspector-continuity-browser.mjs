@@ -96,9 +96,13 @@ try {
   const switcher = page.getByRole("dialog", { name: "Switch organisation", exact: true })
   await button(switcher, otherName).click()
   await page.waitForURL(origin + "/workspace/" + otherScope.organisationId)
+  const projectPath = `/workspace/${otherScope.organisationId}/projects/${otherScope.projectId}`
+  const draftPath = `${projectPath}/contracts/${otherScope.contractId}`
   await page.getByRole("link", { name: otherProject, exact: true }).click()
-  await page.getByRole("link", { name: new RegExp(otherTitle) }).click()
-  await page.waitForURL(`${origin}/workspace/${otherScope.organisationId}/projects/${otherScope.projectId}/contracts/${otherScope.contractId}`)
+  await page.waitForURL(origin + projectPath)
+  const workingDraft = page.getByRole("link", { name: new RegExp(otherTitle) }).and(page.locator(`[href="${draftPath}"]`))
+  await workingDraft.click()
+  await page.waitForURL(origin + draftPath)
   await canvas.getByRole("heading", { name: otherTitle, exact: true }).waitFor()
   const secondTools = page.locator(".inspector .drafting-questions")
   const blankAnswers = secondTools.locator('textarea[name="body"]')
