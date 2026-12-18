@@ -68,6 +68,9 @@ try {
   await document.getByText(footnote, { exact: true }).waitFor()
   await modal.getByText("Plain layout · A4", { exact: true }).waitFor()
   assert.equal(await document.getByText("Plain layout · A4", { exact: true }).count(), 0)
+  const wordPagination = "Word uses Georgia. Page breaks may change if this font is unavailable."
+  await modal.getByText(wordPagination, { exact: true }).waitFor()
+  assert.equal(await document.getByText(wordPagination, { exact: true }).count(), 0)
   assert.equal(await document.getByText(note, { exact: true }).count(), 0)
   assert.equal(await document.getByRole("link", { name: "Clause " + (draft.order.indexOf(last) + 1), exact: true }).getAttribute("href"), "#clause-" + last)
   await owner.waitForFunction(() => document.querySelector('iframe[title="Saved client document"]')?.contentDocument?.scrollingElement?.scrollTop > 0)
@@ -116,6 +119,7 @@ try {
   assert.equal(await modal.locator("iframe").isVisible(), false)
   assert(await button(modal, "Open print dialog").isDisabled())
   assert.equal(await newTab.count(), 0)
+  assert.equal(await modal.getByText(wordPagination, { exact: true }).count(), 0)
   await owner.unroute(nextHref)
   await button(modal, "Refresh preview").click()
   await document.getByText(updated, { exact: false }).waitFor()

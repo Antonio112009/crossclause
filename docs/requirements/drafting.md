@@ -131,6 +131,8 @@ From a loaded client preview, open the displayed saved revision in a new browser
 
 Identify the letterhead name, its pinned version and the paper size in a loaded client preview. Label the plain layout and its paper size when no letterhead is pinned. Keep those details tied to the previewed revision until the editor refreshes it. Keep the labels outside the client copy.
 
+Name the Word typeface of the previewed layout and explain that font substitution can change automatic page breaks in the exported document. Show this guidance alongside the loaded preview. Keep it outside the client copy. See [Microsoft’s guidance on missing fonts](https://support.microsoft.com/en-us/office/fonts/use-the-modern-font-picker-in-office).
+
 **Acceptance.** Insert a paragraph before a table and check flow and footnote placement. Return to the editing position. Exclude internal findings and tooltips. A failed refresh never presents old layout as current.
 
 <a id="doc-010"></a>
