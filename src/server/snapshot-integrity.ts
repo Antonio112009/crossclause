@@ -29,6 +29,7 @@ async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: st
     snapshot,
     title: contract.title,
     canRun: contract.canEdit,
+    canExport: contract.canExport,
     canDecide: !project.archivedAt && (organisation.role === "owner" || organisation.role === "reviewer"),
     governingLaw,
     reviewScope: localReviewScope(governingLaw, contract.reviewDates),
@@ -38,9 +39,9 @@ async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: st
   }
 }
 
-export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, snapshotId: string) {
+export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, snapshotId: string, { requireExport = false } = {}) {
   const report = await snapshotFindings(pool, scope, snapshotId)
-  if (!report) return null
+  if (!report || (requireExport && !report.canExport)) return null
   const decisions = await withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<IntegrityDecision>(`
       SELECT decision_id AS id, finding, outcome, reason, author_name AS author, recorded_at AS "recordedAt"

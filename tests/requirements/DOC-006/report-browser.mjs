@@ -8,6 +8,8 @@ import { chromium } from "playwright"
 import { createClauseNote } from "../../../src/server/contract-notes.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { setProjectArchived } from "../../../src/server/projects.ts"
+import { readOrganisationTwoFactor, updateOrganisationTwoFactor } from "../../../src/server/organisation-two-factor.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -22,7 +24,8 @@ try {
   const owner = await browser.newPage()
   const editor = await browser.newPage()
   const reader = await browser.newPage()
-  for (const page of [owner, editor, reader]) page.setDefaultTimeout(7500)
+  const reviewer = await browser.newPage()
+  for (const page of [owner, editor, reader, reviewer]) page.setDefaultTimeout(7500)
   await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
   await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
   await owner.getByRole("heading", { name: "Browser Fixture Studio", exact: true }).waitFor()
@@ -38,6 +41,17 @@ try {
   const observer = { email: "reader@example.test", name: "Fixture Reader", role: "reader", password }
   await registerColleague(owner, reader, observer)
   await enrolFirstSession(reader, { origin, ...observer })
+  const policyScope = { organisationId, actorId }
+  const policy = await readOrganisationTwoFactor(pool, policyScope)
+  assert(policy)
+  if (policy.required) assert(await updateOrganisationTwoFactor(pool, policyScope, policy.version, false))
+  const reviewerAccount = { email: "reviewer@example.test", name: "Fixture Reviewer", role: "reviewer", password }
+  await registerColleague(owner, reviewer, reviewerAccount)
+  await reviewer.getByLabel("Email", { exact: true }).fill(reviewerAccount.email)
+  await reviewer.getByLabel("Password", { exact: true }).fill(password)
+  await button(reviewer, "Sign in").click()
+  await reviewer.getByRole("link", { name: "Set up later", exact: true }).click()
+  await reviewer.waitForURL(origin + "/workspace")
 
   const scope = { organisationId, projectId, contractId: randomUUID(), actorId }
   const url = project + "/contracts/" + scope.contractId
@@ -94,6 +108,13 @@ try {
   assert.equal(allowed.headers()["cache-control"], "private, no-store")
   assert.equal(await allowed.text(), report)
   assert.equal((await reader.request.get(endpoint)).status(), 404)
+  await reviewer.goto(url + "/checks?snapshot=" + snapshot.id)
+  await reviewer.getByRole("heading", { name: "Integrity check", exact: true }).waitFor()
+  assert.equal(await reviewer.getByRole("link", { name: "Download Markdown report", exact: true }).count(), 0)
+  const reviewerDownload = await reviewer.request.get(endpoint)
+  assert.equal(reviewerDownload.status(), 404)
+  assert.equal(reviewerDownload.headers()["content-disposition"], undefined)
+  assert.deepEqual(await reviewerDownload.json(), { error: "not_found" })
   assert.equal((await owner.request.get(endpoint + "&snapshot=" + randomUUID())).status(), 404)
   const guest = await browser.newPage()
   assert.equal((await guest.request.get(endpoint)).status(), 401)
@@ -124,6 +145,15 @@ try {
   assert.equal(wordAllowed.status(), 200)
   assert.equal(wordAllowed.headers()["cache-control"], "private, no-store")
   assert.equal((await reader.request.get(wordEndpoint)).status(), 404)
+
+  assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
+  await editor.goto(url + "/checks?snapshot=" + snapshot.id)
+  await editor.getByRole("link", { name: "Download Markdown report", exact: true }).waitFor()
+  const archived = await editor.request.get(endpoint)
+  assert.equal(archived.status(), 200)
+  assert.equal(await archived.text(), report)
+  assert.equal((await reviewer.request.get(endpoint)).status(), 404)
+  assert.equal(await setProjectArchived(pool, scope, 2, false), "saved")
 
   await owner.goto(project + "/people")
   await button(owner, "Remove access for Fixture Editor").click()

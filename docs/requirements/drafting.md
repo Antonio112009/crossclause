@@ -104,7 +104,7 @@ Editors select a snapshot, open [preview](#doc-009) and choose editable DOCX or 
 
 Offer a Word download in the print view of a named snapshot. Build it on the server from the same saved client content as that preview. Keep the revision number in the filename and check export permission again at download.
 
-From a named snapshot’s integrity results, editors can download a UTF-8 Markdown report for that revision. Include the snapshot identifier, the rules version, governing law as recorded, checked clauses, linked evidence and coverage gaps. Indicate the availability of recorded decisions. Recheck editor access on each download.
+From a named snapshot’s integrity results, editors can download a UTF-8 Markdown report for that revision. Include the snapshot identifier, the rules version, governing law as recorded, checked clauses, linked evidence and coverage gaps. Indicate the availability of recorded decisions. Use the same project export permission as the client downloads, including for archived snapshots. A reviewer can read the integrity results in the workspace but needs export permission to download the report. Check that permission on every download and omit the control when it is unavailable.
 
 **Acceptance.** Match text, numbering, links and footnotes across formats. Exclude internal notes, answers, What If conversations, saved situations, dispute scenarios, profiles and history even from metadata. Test DOCX in Word or LibreOffice and PDF against paginated preview. Preserve long table rows and searchable PDF text. Never deliver partial files after failure.
 
