@@ -624,6 +624,16 @@
     "failed": "Could not save this label. Try again."
   },
   "workspaceSearch": {
+    "acrossOrganisations": "Search my organisations",
+    "ownedBack": "Back to organisation search",
+    "ownedScope": "Search active projects and saved contract wording in organisations you own with sharing enabled.",
+    "ownedEmpty": "No other organisations are available for this search.",
+    "ownedSelection": "Organisations to search",
+    "ownedChecking": "Checking access and searching the selected organisations…",
+    "ownedQueryError": "Enter a word or phrase to search.",
+    "ownedSelectionError": "Select two or more organisations.",
+    "ownedUnavailable": "This combined search is unavailable. Reopen search to check your access.",
+    "ownedOmitted": "Some selected organisations are no longer available for this search.",
     "heading": "Search {name}",
     "landmark": "Organisation search",
     "query": "Words or quoted phrase",

@@ -189,7 +189,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 
 - [ ] [API-010](docs/requirements/integrations.md#api-010) Populate Companies House details · `draft` · `untested`
 - [ ] [LNK-004](docs/requirements/connections.md#lnk-004) Curate reusable wording · `draft` · `untested`
-- [ ] [LNK-008](docs/requirements/connections.md#lnk-008) Search and transfer across organisations · `draft` · `untested`
+- [ ] [LNK-008](docs/requirements/connections.md#lnk-008) Search and transfer across organisations · `draft` · `partial`
 - [ ] [OPS-008](docs/requirements/operations.md#ops-008) Control external processing · `draft` · `untested`
 - [ ] [OPS-009](docs/requirements/operations.md#ops-009) Handle untrusted data · `draft` · `untested`
 - [ ] [ORG-005](docs/requirements/workspace.md#org-005) Describe the parties · `draft` · `untested`

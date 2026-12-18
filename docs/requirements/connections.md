@@ -94,6 +94,8 @@ The inspector keeps the clause’s paragraphs, line breaks and inline formatting
 
 Explicitly select multiple [permitted organisations](workspace.md#org-006) from local search. Label results by organisation. Preview clause, template and document copies and check write access. Keep personal template versions and links to authorised organisation material in a personal library. Check provenance each time. Require separate approval to publish an independent copy.
 
+From an organisation's search page, an owner can explicitly select multiple organisations they own and search active projects, agreement titles and saved clause text. Offer the action only when the starting organisation allows sharing. Show the organisation and exact saved revision for each result. Require current ownership, the signed-in session policy and sharing at both ends. Recheck each setting after the searches complete. Omit an organisation whose settings or access changed and remove the entire combined result if the starting organisation became isolated. Do not retain a shared result or query between visits.
+
 **Acceptance.** Isolation blocks linked material even through old library links. Before transfer show remaining details and dependencies, exclude internal discussions and allow field replacement and link repair. Colleagues have no personal library access by default.
 
 <a id="lnk-009"></a>

@@ -42,7 +42,11 @@ export default async function SearchPage({ params, searchParams }: {
     <Link href={`/workspace/${organisationId}`} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {organisation.name}
     </Link>
-    <header className="workspace-intro"><h1>{t("heading", { name: organisation.name })}</h1></header>
+    <header className="workspace-intro">
+      <h1>{t("heading", { name: organisation.name })}</h1>
+      {organisation.role === "owner" && !organisation.isolated && !project &&
+        <Link className="workspace-back" href={`/workspace/${organisationId}/search/organisations`}>{t("acrossOrganisations")}</Link>}
+    </header>
     <NextIntlClientProvider messages={{ workspaceSearch }}>
       <WorkspaceSearch organisationId={organisationId} projects={projects} project={project?.id}
         starters={starterTemplates.map(({ id, title }) => ({ id, title }))} canFilterReview={organisation.role !== "reader"}
