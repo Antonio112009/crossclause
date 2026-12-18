@@ -3,14 +3,14 @@ import { randomUUID } from "node:crypto"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getLocale, getTranslations } from "next-intl/server"
+import { getFormatter, getLocale, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { NameForm } from "@/components/name-form"
 import { listClientDirectory } from "@/server/clients"
 import { organisationNameLimit, readOrganisation, validUuid } from "@/server/organisations"
-import { addOrganisationClient } from "../actions"
+import { addOrganisationClient, saveOrganisationClientName } from "../actions"
 
 export default async function OrganisationClientsPage({ params }: {
   params: Promise<{ organisationId: string }>
@@ -28,7 +28,7 @@ export default async function OrganisationClientsPage({ params }: {
   const clients = await listClientDirectory(pool, scope).catch(() => null)
   if (!clients) return <IdentityUnavailable />
   const requestId = randomUUID()
-  const [locale, t] = await Promise.all([getLocale(), getTranslations("clientDirectory")])
+  const [locale, t, format] = await Promise.all([getLocale(), getTranslations("clientDirectory"), getFormatter()])
   const workspace = "/workspace/" + organisationId
 
   return <IdentityShell wide language={locale} actions={<SignOutButton />}>
@@ -41,7 +41,7 @@ export default async function OrganisationClientsPage({ params }: {
       <NameForm key={requestId} action={addOrganisationClient.bind(null, organisationId, requestId)}
         label={t("name")} createLabel={t("create")} nameLimit={organisationNameLimit} />
       {clients.length > 0 ? <ul className="organisation-list">
-        {clients.map(({ id, name, projects }) => <li key={id} id={"client-" + id} className="version-row">
+        {clients.map(({ id, name, projects, version, history }) => <li key={id} id={"client-" + id} className="version-row">
           <div className="organisation-title">
             <strong>{name}</strong>
             <span>{t("reference", { reference: id.slice(-8) })}</span>
@@ -51,6 +51,23 @@ export default async function OrganisationClientsPage({ params }: {
                 {project.archived && <span className="role-label"> · {t("archived")}</span>}
               </li>)}
             </ul> : <span>{t("emptyProjects")}</span>}
+            <details>
+              <summary>{t("rename")}</summary>
+              <NameForm key={version} action={saveOrganisationClientName.bind(null, organisationId, id, version, randomUUID())}
+                label={t("newName")} createLabel={t("saveName")} pendingLabel={t("savingName")}
+                initialName={name} nameLimit={organisationNameLimit} />
+            </details>
+            {history.length > 0 && <details>
+              <summary>{t("nameHistory")}</summary>
+              <ol>
+                {history.map(change => <li key={change.version}>
+                  {t("nameChange", { previous: change.previousName, name: change.name, actor: change.actorName })}
+                  {" · "}<time dateTime={change.changedAt}>{format.dateTime(new Date(change.changedAt), {
+                    dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+                  })} UTC</time>
+                </li>)}
+              </ol>
+            </details>}
           </div>
         </li>)}
       </ul> : <p className="projects-empty">{t("empty")}</p>}

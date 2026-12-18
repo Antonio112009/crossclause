@@ -16,12 +16,22 @@ export function listOrganisationClients(pool: Pool, scope: OrganisationScope) {
 }
 
 
-type DirectoryClient = Client & { projects: { id: string; name: string; archived: boolean }[] }
+type NameChange = { version: number; previousName: string; name: string; actorName: string; changedAt: string }
+
+type DirectoryClient = Client & {
+  version: number
+  history: NameChange[]
+  projects: { id: string; name: string; archived: boolean }[]
+}
 
 export function listClientDirectory(pool: Pool, scope: OrganisationScope) {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<DirectoryClient>(`
-      SELECT oc.client_id AS id, oc.name,
+      SELECT oc.client_id AS id, oc.name, oc.name_version AS version,
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('version', h.version, 'previousName', h.previous_name,
+          'name', h.name, 'actorName', h.actor_name, 'changedAt', h.changed_at) ORDER BY h.version DESC)
+          FROM crossclause.organisation_client_name_change AS h
+          WHERE (h.organisation_id, h.client_id) = (oc.organisation_id, oc.client_id)), '[]'::jsonb) AS history,
         COALESCE(jsonb_agg(jsonb_build_object('id', p.project_id, 'name', p.name, 'archived', p.archived_at IS NOT NULL)
           ORDER BY (p.archived_at IS NOT NULL), p.name, p.project_id)
           FILTER (WHERE p.project_id IS NOT NULL), '[]'::jsonb) AS projects
@@ -30,7 +40,7 @@ export function listClientDirectory(pool: Pool, scope: OrganisationScope) {
       LEFT JOIN crossclause.project AS p
         ON (p.organisation_id, p.project_id) = (pc.organisation_id, pc.project_id)
       WHERE oc.organisation_id = $1
-      GROUP BY oc.client_id, oc.name
+      GROUP BY oc.organisation_id, oc.client_id
       ORDER BY oc.name, oc.client_id
     `, [scope.organisationId])
     return rows
@@ -65,10 +75,57 @@ export async function createOrganisationClient(pool: Pool, scope: OrganisationSc
     const retry = await client.query<Client>(`
       SELECT oc.client_id AS id, oc.name FROM crossclause.organisation_client AS oc
       JOIN crossclause.membership AS m USING (organisation_id)
-      WHERE oc.organisation_id = $1 AND oc.client_id = $2 AND oc.created_by = $3 AND oc.name = $4
+      WHERE oc.organisation_id = $1 AND oc.client_id = $2 AND oc.created_by = $3
+        AND COALESCE((SELECT previous_name FROM crossclause.organisation_client_name_change AS h
+          WHERE (h.organisation_id, h.client_id, h.version) = (oc.organisation_id, oc.client_id, 2)), oc.name) = $4
         AND m.permission_role = 'owner'
     `, keys)
     return retry.rows[0] ?? null
+  })
+}
+
+export async function renameOrganisationClient(pool: Pool, scope: OrganisationScope, input: {
+  clientId: string; requestId: string; base: number; name: string
+}): Promise<"saved" | "conflict" | "unavailable"> {
+  const { clientId, requestId, base } = input
+  const name = organisationName(input.name)
+  if (!name || !validUuid(clientId) || !validUuid(requestId) || !Number.isInteger(base) || base < 1 || base >= 2_147_483_647) {
+    return "unavailable"
+  }
+  const keys = [scope.organisationId, clientId]
+  return withOrganisationWrite(pool, scope, async client => {
+    const current = await client.query<{ name: string; version: number; actorName: string }>(`
+      SELECT oc.name, oc.name_version AS version, actor.display_name AS "actorName"
+      FROM crossclause.organisation_client AS oc
+      JOIN crossclause.membership AS owner ON owner.organisation_id = oc.organisation_id
+      JOIN crossclause.account AS actor ON actor.account_id = owner.account_id
+      WHERE (oc.organisation_id, oc.client_id) = ($1, $2) AND owner.account_id = $3
+        AND owner.permission_role = 'owner' AND owner.revoked_at IS NULL
+      FOR UPDATE OF oc
+    `, [...keys, scope.actorId])
+    const record = current.rows[0]
+    if (!record) return "unavailable"
+
+    const retry = await client.query<{ version: number; name: string; actorId: string }>(`
+      SELECT version, name, actor_id AS "actorId" FROM crossclause.organisation_client_name_change
+      WHERE (organisation_id, client_id, request_id) = ($1, $2, $3)
+    `, [...keys, requestId])
+    const previous = retry.rows[0]
+    if (previous) return previous.version === base + 1 && previous.name === name && previous.actorId === scope.actorId ? "saved" : "conflict"
+    if (record.version !== base) return "conflict"
+    if (record.name === name) return "saved"
+
+    const changed = await client.query(`
+      UPDATE crossclause.organisation_client SET name = $3, name_version = $4
+      WHERE (organisation_id, client_id) = ($1, $2)
+    `, [...keys, name, base + 1])
+    if (changed.rowCount !== 1) return "unavailable"
+    await client.query(`
+      INSERT INTO crossclause.organisation_client_name_change
+        (organisation_id, client_id, version, request_id, actor_id, actor_name, previous_name, name)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    `, [...keys, base + 1, requestId, scope.actorId, record.actorName, record.name, name])
+    return "saved"
   })
 }
 
