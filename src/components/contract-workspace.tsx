@@ -131,6 +131,7 @@ export function ContractWorkspace(props: { initial?: OrderedDraft; stored?: Stor
 
 function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; recovered: boolean; stored?: StoredDraft }) {
   const t = useTranslations("outlineClause")
+  const appearance = useTranslations("editorAppearance")
   const splitTrigger = useRef<HTMLButtonElement>(null)
   const mergeTrigger = useRef<HTMLButtonElement>(null)
   const previewTrigger = useRef<HTMLButtonElement>(null)
@@ -788,13 +789,13 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         <div>
           <h1>{agreement.title}</h1>
           {stored
-            ? <p><span>Governing law · {remote.confirmed.governingLaw ?? "To be selected"}</span>
+            ? <p><span>{appearance("law")} · {remote.confirmed.governingLaw ?? appearance("lawPending")}</span>
               {remote.confirmed.briefRole && <span> · Our role · {remote.confirmed.briefRole}</span>}
               {remote.confirmed.reviewDates?.execution && <>{" · "}Execution{" "}
                 <time dateTime={remote.confirmed.reviewDates.execution}>{remote.confirmed.reviewDates.execution}</time></>}
               {remote.confirmed.reviewDates?.assessment && <>{" · "}Assessment{" "}
                 <time dateTime={remote.confirmed.reviewDates.assessment}>{remote.confirmed.reviewDates.assessment}</time></>}
-              {canWrite && <>{" · "}<a className="stored-project-link" href={stored.contractHref + "/settings"}>Change governing law</a></>}
+              {canWrite && <>{" · "}<a className="stored-project-link" href={stored.contractHref + "/settings"}>{appearance("changeLaw")}</a></>}
             </p>
             : <p>{agreement.supplier} <span>·</span> {agreement.client}</p>}
         </div>
@@ -909,8 +910,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               mergeTrigger={mergeTrigger} snapshotLabelsHref={stored && `${stored.contractHref}/versions/labels`} />}
           </div>
           <div className="editor-status">
-            <Button size="icon-sm" variant="ghost" aria-label="Dark appearance" aria-pressed={darkAppearance}
-              title={darkAppearance ? "Switch to light appearance" : "Switch to dark appearance"} onClick={toggleAppearance}>
+            <Button size="icon-sm" variant="ghost" aria-label={appearance("dark")} aria-pressed={darkAppearance}
+              title={appearance(darkAppearance ? "toLight" : "toDark")} onClick={toggleAppearance}>
               {darkAppearance ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
             </Button>
             <span role="status" className="export-status" data-error={exportState === "failed"}>

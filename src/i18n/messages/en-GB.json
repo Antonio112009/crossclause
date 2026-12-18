@@ -132,6 +132,14 @@
     "pinDenied": "This draft cannot be pinned with your current access.",
     "pinFailed": "Could not update the shared pin. Try again."
   },
+  "editorAppearance": {
+    "dark": "Dark appearance",
+    "toLight": "Switch to light appearance",
+    "toDark": "Switch to dark appearance",
+    "law": "Governing law",
+    "lawPending": "To be selected",
+    "changeLaw": "Change governing law"
+  },
   "clientPreview": {
     "open": "Preview saved contract",
     "button": "Preview",

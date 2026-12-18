@@ -9,7 +9,7 @@ See [OPS-006](operations.md#ops-006) for devices and accessibility and [DOC-012]
 
 Default to British English and support Russian. Store user language separately from contract language and governing law. Offer light and dark themes. Print preview uses actual document colours, including background, logo and styling.
 
-The contract editor opens in light appearance. Users can switch its surrounding interface to dark and keep that preference for their account in the current browser. Apply the interface palette without changing the document or its selection. The paper and the print view render their document colours.
+The contract editor opens in light appearance. Users can switch its surrounding interface to dark and keep that preference for their account in the current browser. Apply the interface palette without changing the document or its selection. Translate the appearance control and the governing-law field label. Keep the saved governing-law value and the contract’s own colours in the editor and client copies.
 
 On Home, a signed-in user can switch between British English and Russian. Remember the choice for that account in the current browser. Translate navigation, role labels, workload counts, activity summaries and feedback on Home. Translate the organisation landing page, including project creation and isolation controls. Translate project navigation and the contract list, including tags, favourites, shared pins, list and card controls and the blank draft form. Keep project names, contract titles, tag names and the law selection independent of the interface. Screen readers receive the interface language. Document titles, contract text, governing law and client export metadata retain their own values.
 
@@ -20,6 +20,8 @@ Localise the editor’s client preview controls, revision label, accessible fram
 Use the selected interface language in organisation search for filters, result labels, actions, counts and feedback. Search the submitted words as entered. Show stored project and contract names, excerpts and user-entered roles, with links to the same revisions in both languages. Apply the same permissions.
 
 **Acceptance.** Switching to Russian and dark mode preserves the English original, jurisdiction, print colours, DOCX, PDF and reading position.
+
+**Evidence.** [Account language and saved wording in Chromium](../../tests/requirements/UX-001/interface-language.test.mjs) and [theme, reading position and client PDF and Word output in both languages](../../tests/requirements/UX-001/appearance.test.mjs).
 
 <a id="ux-002"></a>
 ### UX-002 · M1 · draft · Discuss and translate independently of document language

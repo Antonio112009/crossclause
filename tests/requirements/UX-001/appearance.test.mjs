@@ -2,5 +2,5 @@
 import test from "node:test"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
-test("UX-001 editor appearance preserves text, selection, governing law and print colours", () =>
+test("UX-001 English and Russian editor appearance preserve selection, governing law and client copies", () =>
   runBrowserFixture("tests/requirements/UX-001/appearance-browser.mjs"))

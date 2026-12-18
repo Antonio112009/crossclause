@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { readDraft } from "../../../src/lib/contract.ts"
+import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { readContract, saveContract } from "../../../src/server/contracts.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -14,11 +19,32 @@ const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
 const button = (page, name) => page.getByRole("button", { name, exact: true })
 const browser = await chromium.launch()
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const exportFiles = await mkdtemp(join(tmpdir(), "crossclause-appearance-"))
+
+async function clientCopies(page, printHref) {
+  const print = await page.context().newPage()
+  try {
+    await print.goto(printHref + "/content")
+    const pdf = await print.pdf({ preferCSSPageSize: true, printBackground: true })
+    assert.equal(pdf.subarray(0, 5).toString(), "%PDF-")
+    const rendered = pdf.toString("latin1").replace(/\b(CreationDate|ModDate) \(D:[^)]*\)/g, "$1 (rendered)")
+    const response = await page.request.get(printHref + "/word")
+    assert.equal(response.status(), 200)
+    const file = join(exportFiles, "client-copy.docx")
+    await writeFile(file, await response.body())
+    const word = execFileSync("unzip", ["-p", file, "word/document.xml", "word/styles.xml"], { encoding: "utf8" })
+    return { rendered, word }
+  } finally {
+    await print.close()
+  }
+}
 
 try {
-  const owner = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const ownerContext = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const owner = await ownerContext.newPage()
   owner.setDefaultTimeout(7500)
   await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
+  const home = owner.url()
   await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
   await owner.getByLabel("Project name").fill("Appearance fixture project")
   await button(owner, "Create project").click()
@@ -35,6 +61,11 @@ try {
   const wording = "Give written notice by the agreed deadline."
   draft.clauses.payment.content[0].content.unshift({ type: "text", text: wording + " " })
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).status, "saved")
+  const snapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Fixture client copy" })
+  assert(snapshot)
+  const printHref = `${contract}/versions/${snapshot.id}/print`
+  const englishCopies = await clientCopies(owner, printHref)
+  assert(englishCopies.word.includes(wording))
   await owner.goto(contract + "?clause=payment")
   const toggle = button(owner, "Dark appearance")
   await owner.getByText("Governing law · Scotland", { exact: true }).waitFor()
@@ -99,6 +130,27 @@ try {
   await toggle.click()
   await owner.locator('.workspace[data-appearance="light"]').waitFor()
   assert.equal(await bar(), lightBar)
+  await toggle.press("Enter")
+  await owner.locator('.workspace[data-appearance="dark"]').waitFor()
+
+  await owner.goto(home)
+  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
+  await button(owner, "Apply language").click()
+  await owner.getByRole("heading", { name: "Организации", exact: true, level: 1 }).waitFor()
+  await owner.goto(contract)
+  await owner.getByText("Применимое право · Scotland", { exact: true }).waitFor()
+  await owner.getByRole("link", { name: "Изменить применимое право", exact: true }).waitFor()
+  await owner.locator('.workspace[data-appearance="dark"]').waitFor()
+  assert.equal(await button(owner, "Тёмная тема").getAttribute("aria-pressed"), "true")
+  await owner.locator('.outline-item[aria-current="location"]').filter({ hasText: "Payment" }).waitFor()
+  await payment.filter({ hasText: wording }).waitFor()
+  assert.deepEqual(await colours(), light)
+  const russianCopies = await clientCopies(owner, printHref)
+  assert.equal(russianCopies.rendered === englishCopies.rendered, true, "Changing appearance and language changed the client PDF")
+  assert.equal(russianCopies.word === englishCopies.word, true, "Changing appearance and language changed the client Word content or styles")
+  const saved = await readContract(pool, scope)
+  assert.equal(saved.revision, 2)
+  assert.deepEqual(saved.governingLaw, { code: "SC", customName: null })
 } finally {
-  await Promise.all([browser.close(), pool.end()])
+  await Promise.all([browser.close(), pool.end(), rm(exportFiles, { recursive: true, force: true })])
 }
