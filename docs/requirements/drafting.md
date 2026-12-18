@@ -238,3 +238,5 @@ In a conflict-free undo preview, compare the structural checks for the current a
 An editor can apply a conflict-free preview as a new revision. Bind the action to the saved head used in that preview. Check project access, recompute the inverse on the server and require a new preview if the head has advanced. Attribute the revision to its editor and link to the revision it reverses. A repeated submission of the same confirmed preview returns the original result.
 
 **Acceptance.** A changes a deadline and B edits a separate sentence. Undoing A’s deadline preserves B’s work and both original entries. If B subsequently changed that same deadline, show the conflicting versions before any reversal. Recheck affected references and findings. An approved snapshot remains immutable.
+
+**Evidence.** [Attribution, conflicts within a paragraph, variable values and approval preservation](../../tests/requirements/DOC-017/undo-preview.test.mjs), and [ordinary undo and redo in the editor](../../tests/requirements/UX-004/commands.test.mjs).
