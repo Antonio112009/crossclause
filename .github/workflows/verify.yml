@@ -9,7 +9,12 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  groups:
+    name: Requirements group ${{ matrix.group }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -20,8 +25,6 @@ jobs:
         with:
           node-version: '26'
           package-manager-cache: false
-      - name: Test the verification tooling
-        run: node --test scripts/tests/*.test.mjs
       - name: Install pinned pnpm outside the checkout
         working-directory: ${{ runner.temp }}
         run: |
@@ -36,14 +39,55 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: '1'
       - name: Test PostgreSQL, application permissions and HTTP routes
+        if: matrix.group == 1
         run: bash scripts/test-postgres.sh --with-http
-      - name: Verify requirements and regenerate public progress
+      - name: Execute the assigned requirements
         run: |
-          export CROSSCLAUSE_EXPECTED_BUILD_ID="$(cat .next/BUILD_ID)"
-          node scripts/verify-cycle.mjs
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          CROSSCLAUSE_EXPECTED_BUILD_ID="$(cat .next/BUILD_ID)"
+          export CROSSCLAUSE_EXPECTED_BUILD_ID
+          node scripts/verify-cycle.mjs --group "$GROUP" 3 "$RUNNER_TEMP/verification-groups"
         env:
+          GROUP: ${{ matrix.group }}
           NEXT_TELEMETRY_DISABLED: '1'
           CROSSCLAUSE_REQUIREMENT_DIAGNOSTICS: '1'
+      - name: Retain group observations
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-group-${{ matrix.group }}
+          path: ${{ runner.temp }}/verification-groups/group-${{ matrix.group }}.json
+          if-no-files-found: error
+          overwrite: true
+
+  verify:
+    needs: groups
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - name: Test the verification tooling
+        run: node --test scripts/tests/*.test.mjs
+      - name: Read requirement observations from this workflow
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: verification-group-*
+          path: ${{ runner.temp }}/verification-groups
+          merge-multiple: true
+      - name: Verify requirements and regenerate public progress
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node scripts/verify-cycle.mjs --combine-groups 3 "$RUNNER_TEMP/verification-groups"
+      - name: Require each runner to succeed
+        if: always() && needs.groups.result != 'success'
+        run: exit 1
       - name: Publish the run summary
         if: always()
         run: |
@@ -53,3 +97,14 @@ jobs:
       - name: Check committed progress
         if: always()
         run: git diff --exit-code -- README.md ROADMAP.md
+      - name: Retain the combined evidence
+        if: always() && hashFiles('.verification/latest.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-report
+          path: |
+            .verification/latest.json
+            .verification/latest.md
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true

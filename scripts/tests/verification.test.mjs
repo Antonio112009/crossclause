@@ -173,3 +173,45 @@ test('parallel verification requires the production build and publishes every ou
   assert.deepEqual(rows.map(({id,state})=>[id,state]),[['ABC-001','partial'],['ABC-002','failed']])
   assert.deepEqual(blocked,['ABC-002'])
 })
+
+test('isolated verification groups combine one exact observation per requirement', t => {
+  const {cwd, put, suite} = fixture(t)
+  put('docs/requirements/one.md', '<a id="abc-001"></a>\n### ABC-001 · M0 · draft · First\n\n**Acceptance.** Test\n\n' +
+    '<a id="abc-002"></a>\n### ABC-002 · M0 · draft · Second\n\n**Acceptance.** Test\n')
+  mkdirSync(join(cwd, 'tests/requirements/ABC-002'))
+  mkdirSync(join(cwd, '.next'))
+  put('.next/BUILD_ID', 'exact-build')
+  suite("test('ABC-001 passes', () => {})")
+  put('tests/requirements/ABC-002/unit.test.mjs', "import { test } from 'node:test'\ntest('ABC-002 fails', () => { throw Error('failed check') })\n")
+  const identity = {GITHUB_RUN_ID:'12345', GITHUB_SHA:'a'.repeat(40), CROSSCLAUSE_EXPECTED_BUILD_ID:'exact-build'}
+  const run = (expected, args, overrides = {}) => {
+    const result = spawnSync(process.execPath, ['scripts/verify-cycle.mjs', ...args], {cwd, encoding:'utf8', env:{...process.env, ...identity, ...overrides}})
+    assert.equal(result.status, expected, result.stdout + result.stderr)
+  }
+  run(2, ['--group', '1', '2', 'groups'], {CROSSCLAUSE_EXPECTED_BUILD_ID:'unrelated-build'})
+  run(0, ['--group', '1', '2', 'groups'])
+  run(2, ['--combine-groups', '2', 'groups'])
+  run(1, ['--group', '2', '2', 'groups'])
+  run(2, ['--combine-groups', '2', 'groups'], {GITHUB_RUN_ID:'54321'})
+  run(2, ['--combine-groups', '2', 'groups'], {GITHUB_SHA:'b'.repeat(40)})
+  run(1, ['--combine-groups', '2', 'groups'])
+  const reportPath = join(cwd, '.verification/latest.json')
+  const published = readFileSync(reportPath, 'utf8')
+  const report = JSON.parse(published)
+  assert.deepEqual(report.rows.map(({id, state}) => [id, state]), [['ABC-001', 'partial'], ['ABC-002', 'failed']])
+  assert.deepEqual(report.blocked, ['ABC-002'])
+  assert.deepEqual(report.source, {workflowRun:'12345', commit:'a'.repeat(40)})
+
+  const first = JSON.parse(readFileSync(join(cwd, 'groups/group-1.json'), 'utf8'))
+  const secondPath = 'groups/group-2.json'
+  const second = JSON.parse(readFileSync(join(cwd, secondPath), 'utf8'))
+  for (const invalid of [
+    {...second, observations:first.observations},
+    {...second, observations:[{...second.observations[0], files:[]}]},
+    {...second, observations:[{...second.observations[0], digest:'different'}]},
+  ]) {
+    put(secondPath, JSON.stringify(invalid))
+    run(2, ['--combine-groups', '2', 'groups'])
+    assert.equal(readFileSync(reportPath, 'utf8'), published)
+  }
+})
