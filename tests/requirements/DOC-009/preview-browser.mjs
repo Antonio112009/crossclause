@@ -82,18 +82,38 @@ try {
   assert.equal(await active.getAttribute("aria-current"), "location")
 
   await open.click()
+  const newTab = modal.getByRole("link", { name: "Open in a new tab", exact: true })
+  const [detached] = await Promise.all([
+    owner.context().waitForEvent("page"),
+    newTab.click(),
+  ])
+  await detached.waitForURL(previewHref + "#clause-" + selected)
+  await detached.getByRole("heading", { name: /Acceptance$/ }).waitFor()
+  assert.equal(await detached.evaluate(() => window.opener), null)
+  assert.equal(await detached.getByText(note, { exact: true }).count(), 0)
+  await modal.waitFor({ state: "hidden" })
+  assert(await open.evaluate(element => document.activeElement === element))
+  assert.equal(await canvas.evaluate(element => element.scrollTop), originalScroll)
+
+  await open.click()
   const updated = "The new version allows five working days."
   draft.clauses[selected].content[0].content[0].text = updated
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft })).status, "saved")
   await modal.getByText("A newer saved revision is available.", { exact: true }).waitFor()
   await modal.getByText("Saved revision 2", { exact: true }).waitFor()
   assert.equal(await document.getByText(updated, { exact: false }).count(), 0)
+  assert.equal(await newTab.getAttribute("href"), new URL(previewHref).pathname + "?revision=2#clause-" + selected)
+  await detached.reload()
+  await detached.getByText(footnote, { exact: true }).waitFor()
+  assert.equal(await detached.getByText(updated, { exact: false }).count(), 0)
+  await detached.close()
   const nextHref = contract + "/preview?revision=3"
   await owner.route(nextHref, route => route.fulfill({ status: 503, body: "Unavailable" }))
   await button(modal, "Refresh preview").click()
   await modal.getByRole("alert").filter({ hasText: "Could not load the saved preview." }).waitFor()
   assert.equal(await modal.locator("iframe").isVisible(), false)
   assert(await button(modal, "Open print dialog").isDisabled())
+  assert.equal(await newTab.count(), 0)
   await owner.unroute(nextHref)
   await button(modal, "Refresh preview").click()
   await document.getByText(updated, { exact: false }).waitFor()

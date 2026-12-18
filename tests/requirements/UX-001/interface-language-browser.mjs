@@ -97,8 +97,19 @@ try {
   await document.getByText(wording, { exact: true }).waitFor()
   await preview.getByText("Сохранённая редакция 2", { exact: true }).waitFor()
   await button(preview, "Открыть окно печати").waitFor()
+  const previewTab = preview.getByRole("link", { name: "Открыть в новой вкладке", exact: true })
+  await previewTab.waitFor()
+  const desktopViewport = page.viewportSize()
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    await previewTab.waitFor()
+    assert(await preview.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth))
+    const tabBounds = await previewTab.boundingBox()
+    assert(tabBounds.x >= 0 && tabBounds.x + tabBounds.width <= width)
+  }
   await button(preview, "Закрыть предпросмотр").click()
   await preview.waitFor({ state: "hidden" })
+  await page.setViewportSize(desktopViewport)
 
   const paragraph = page.getByTestId("canvas").locator(".tiptap p").filter({ hasText: wording })
   await paragraph.click()

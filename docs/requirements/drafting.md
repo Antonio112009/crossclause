@@ -127,6 +127,8 @@ Open a client preview of the last confirmed revision from the editor toolbar wit
 
 A saved manual page break is visible as a separator in the editor and client preview. It starts the following content on a new page in the browser’s print output and becomes an editable page break in Word. The separator label is omitted from printed and exported copies.
 
+From a loaded client preview, open the displayed saved revision in a new browser tab, anchored to the clause selected when the preview opened if that clause exists in the saved document. Close the preview dialog and return focus and position to the editor. A newer save does not advance the separate tab. Recheck export permission on opening or reloading it. Make the action available after the preview has loaded successfully.
+
 **Acceptance.** Insert a paragraph before a table and check flow and footnote placement. Return to the editing position. Exclude internal findings and tooltips. A failed refresh never presents old layout as current.
 
 <a id="doc-010"></a>
