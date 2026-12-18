@@ -8,7 +8,7 @@ import { writableOrganisationIdentity } from "@/app/_identity"
 import { readCompanyProfileForm } from "@/lib/company-profile"
 import { saveCompanyProfile } from "@/server/company-profile"
 import { changeOrganisationIsolation } from "@/server/organisation-isolation"
-import { createOrganisationClient, linkProjectClient } from "@/server/clients"
+import { createOrganisationClient, linkProjectClient, renameOrganisationClient } from "@/server/clients"
 import { organisationName, organisationNameLimit, validUuid } from "@/server/organisations"
 import { createProject, projectName, projectNameLimit } from "@/server/projects"
 import { markWorkspaceNotificationsRead, setWorkspaceNotificationRead, validWorkspaceNotificationPriority, validWorkspaceNotificationType,
@@ -112,6 +112,25 @@ export async function addOrganisationClient(organisationId: string, requestId: s
   const directory = "/workspace/" + organisationId + "/clients"
   revalidatePath(directory)
   redirect(directory + "#client-" + client.id)
+}
+
+export async function saveOrganisationClientName(organisationId: string, clientId: string, base: number,
+  requestId: string, _previous: string | null, form: FormData) {
+  const [t, language] = await Promise.all([getTranslations("clientDirectory"), getTranslations("language")])
+  if (![organisationId, clientId, requestId].every(validUuid)) return t("renameUnavailable")
+  const identity = await writableOrganisationIdentity(organisationId)
+  if (!identity) return language("unverified")
+  const name = organisationName(form.get("name"))
+  if (!name) return t("renameInvalid", { count: organisationNameLimit })
+  const result = await renameOrganisationClient(identity.runtime.applicationPool, {
+    organisationId, actorId: identity.actor.id,
+  }, { clientId, requestId, base, name }).catch(() => undefined)
+  if (result === "unavailable") return t("renameUnavailable")
+  if (result === "conflict") return t("renameConflict")
+  if (result !== "saved") return t("renameFailed")
+  const directory = `/workspace/${organisationId}/clients`
+  revalidatePath(directory)
+  redirect(`${directory}#client-${clientId}`)
 }
 
 export async function addClientLink(organisationId: string, projectId: string, _previous: string | null, form: FormData) {

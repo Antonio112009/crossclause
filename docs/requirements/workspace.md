@@ -107,6 +107,8 @@ An owner can create a named client in the organisation directory and link that r
 
 In the owner’s client directory, list each client’s accessible linked projects and link to that client’s entry in each project. Identify archived projects and show when a client has no project links. Keep independently created records separate even when their names match.
 
+An owner can rename a client from the organisation directory. Keep the client identifier and project links, and show the current name in the directory, project lists and search. Record the previous name, new name, actor and time in the owner’s client name history. Reject a save based on an older name version and replay an identical request without appending another entry. A save of the unchanged current name leaves the record intact.
+
 **Acceptance.** Independently created records remain separate. Preview fields before transfer. Exclude history, assessments and notes. Updates in one company cannot overwrite another’s record.
 
 <a id="org-010"></a>

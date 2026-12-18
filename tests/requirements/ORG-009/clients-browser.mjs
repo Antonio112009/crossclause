@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { createOrganisationClient, linkProjectClient, listClientDirectory, listOrganisationClients, listProjectClients } from "../../../src/server/clients.ts"
+import { createOrganisationClient, linkProjectClient, listClientDirectory, listOrganisationClients, listProjectClients, renameOrganisationClient } from "../../../src/server/clients.ts"
 import { createOrganisation } from "../../../src/server/organisations.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, readProjectSettings, setProjectArchived } from "../../../src/server/projects.ts"
@@ -29,7 +29,8 @@ async function find(page, query) {
 }
 
 try {
-  const owner = await browser.newPage()
+  const ownerContext = await browser.newContext()
+  const owner = await ownerContext.newPage()
   const reader = await browser.newPage()
   for (const page of [owner, reader]) page.setDefaultTimeout(7500)
   await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
@@ -95,7 +96,7 @@ try {
   assert.equal(await createOrganisationClient(pool, readerScope, randomUUID(), "Blocked client"), null)
   assert.equal(await linkProjectClient(pool, { ...projects[0], actorId: readerId }, clientId), false)
   assert.deepEqual(await listOrganisationClients(pool, readerScope), [{ id: clientId, name: clientName }])
-  assert.deepEqual(await listClientDirectory(pool, readerScope), [{ id: clientId, name: clientName,
+  assert.deepEqual(await listClientDirectory(pool, readerScope), [{ id: clientId, name: clientName, version: 1, history: [],
     projects: [{ id: projects[0].projectId, name: projects[0].name, archived: false }],
   }])
   assert.equal((await reader.request.get(organisation + "/clients")).status(), 404)
@@ -132,6 +133,57 @@ try {
   await owner.waitForURL(projectUrl(projects[0]) + "/clients#client-" + clientId)
   await owner.getByRole("region", { name: "Linked clients", exact: true }).getByText(clientName, { exact: true }).waitFor()
   assert.equal(await owner.getByRole("heading", { name: "Link a client", exact: true }).count(), 0)
+
+  const directoryUrl = organisation + "/clients"
+  const staleTab = await ownerContext.newPage()
+  await Promise.all([staleTab.goto(directoryUrl), owner.goto(directoryUrl)])
+  const clientRow = page => page.locator(`#client-${clientId}`)
+  const rename = async (page, name) => {
+    const row = clientRow(page)
+    await row.getByText("Rename client", { exact: true }).click()
+    await row.getByLabel("New client name", { exact: true }).fill(name)
+    await button(row, "Save name").click()
+  }
+  const renamed = "Riverside Fixture Ltd"
+  await rename(owner, renamed)
+  await clientRow(owner).getByText(renamed, { exact: true }).waitFor()
+  await clientRow(owner).getByText("Name change history", { exact: true }).click()
+  await clientRow(owner).getByText(new RegExp(`changed ${clientName} to ${renamed}`)).waitFor()
+  assert(await clientRow(owner).locator("time").getAttribute("datetime"))
+  await rename(staleTab, "Stale directory name")
+  await clientRow(staleTab).getByRole("alert").getByText(/This client name changed/).waitFor()
+  await staleTab.close()
+
+  for (const project of projects) assert.deepEqual(await listProjectClients(pool, project), [{ id: clientId, name: renamed }])
+  assert.deepEqual(await listOrganisationClients(pool, otherScope), [foreign])
+  assert((await listOrganisationClients(pool, scope)).some(record => record.id === duplicate.id && record.name === clientName))
+  assert.deepEqual(await createOrganisationClient(pool, scope, clientId, clientName), { id: clientId, name: renamed })
+  await reader.goto(organisation + "/search")
+  await find(reader, "Riverside")
+  assert.equal(await hits(reader).count(), 0)
+  await reader.getByRole("checkbox", { name: "Include archived projects", exact: true }).check()
+  await find(reader, "Riverside")
+  await hits(reader).getByRole("link", { name: new RegExp(renamed) }).click()
+  await reader.waitForURL(projectUrl(projects[0]) + "/clients#client-" + clientId)
+  await reader.getByRole("region", { name: "Linked clients", exact: true }).getByText(renamed, { exact: true }).waitFor()
+  assert.deepEqual((await listClientDirectory(pool, readerScope))[0].history, [])
+
+  const update = { clientId, requestId: randomUUID(), base: 2, name: "Final client name" }
+  assert.equal(await renameOrganisationClient(pool, readerScope, update), "unavailable")
+  assert.equal(await renameOrganisationClient(pool, otherScope, update), "unavailable")
+  assert.equal(await renameOrganisationClient(pool, scope, { ...update, name: renamed }), "saved")
+  const differentRequest = { ...update, requestId: randomUUID(), name: "Competing client name" }
+  const outcomes = await Promise.all([renameOrganisationClient(pool, scope, update), renameOrganisationClient(pool, scope, differentRequest)])
+  assert.deepEqual(outcomes.toSorted(), ["conflict", "saved"])
+  const winner = outcomes[0] === "saved" ? update : differentRequest
+  assert.equal(await renameOrganisationClient(pool, scope, winner), "saved")
+  assert.equal(await renameOrganisationClient(pool, scope, { ...winner, name: "Changed request payload" }), "conflict")
+  const updated = (await listClientDirectory(pool, scope)).find(record => record.id === clientId)
+  assert.deepEqual(updated.history.map(({ version, previousName, name }) => ({ version, previousName, name })), [
+    { version: 3, previousName: renamed, name: winner.name },
+    { version: 2, previousName: clientName, name: renamed },
+  ])
+  assert(updated.history.every(change => change.actorName && Number.isFinite(Date.parse(change.changedAt))))
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

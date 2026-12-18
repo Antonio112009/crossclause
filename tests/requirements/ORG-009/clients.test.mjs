@@ -2,5 +2,5 @@
 import test from "node:test"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
-test("ORG-009 independent clients can be reused in projects while search and links respect grants", () =>
+test("ORG-009 reused clients keep their projects, scoped search and attributed name history", () =>
   runBrowserFixture("tests/requirements/ORG-009/clients-browser.mjs"))

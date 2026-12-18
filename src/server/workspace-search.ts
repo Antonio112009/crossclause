@@ -68,7 +68,10 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
       ), visible_clients AS (
         SELECT DISTINCT ON (oc.client_id) oc.client_id, cp.project_id, coalesce(cp.name, 'Client directory') AS project_name, oc.name, oc.created_at
         FROM crossclause.organisation_client AS oc LEFT JOIN client_projects AS cp USING (client_id)
-        WHERE oc.organisation_id = $1 AND ($2::uuid IS NULL OR cp.project_id IS NOT NULL)
+        WHERE oc.organisation_id = $1 AND (cp.project_id IS NOT NULL OR ($2::uuid IS NULL AND EXISTS (
+          SELECT FROM crossclause.membership AS owner
+          WHERE owner.organisation_id = oc.organisation_id AND owner.permission_role = 'owner' AND owner.revoked_at IS NULL
+        )))
         ORDER BY oc.client_id, cp.archived, cp.name, cp.project_id
       ), search_query AS (
         SELECT CASE WHEN $4::boolean THEN phraseto_tsquery('pg_catalog.simple', $3)
