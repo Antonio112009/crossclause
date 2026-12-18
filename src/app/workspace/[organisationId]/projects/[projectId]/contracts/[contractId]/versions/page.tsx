@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from "node:crypto"
+import { diffWordsWithSpace, type ChangeObject } from "diff"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
@@ -32,6 +33,16 @@ import { SnapshotCopyForm } from "./snapshot-copy-form"
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 const calendarDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
 const copySuffix = " (copy)"
+
+function comparisonWording(text: string, parts: readonly ChangeObject<string>[] | undefined, side: "earlier" | "later") {
+  if (!text) return "Empty clause"
+  if (!parts) return text
+  return parts.map((part, index) => {
+    if (part.removed) return side === "earlier" ? <del key={index}>{part.value}</del> : null
+    if (part.added) return side === "later" ? <ins key={index}>{part.value}</ins> : null
+    return part.value
+  })
+}
 
 function SigningDetails({ item }: { item: SigningDeclaration }) {
   return <>
@@ -124,7 +135,10 @@ export default async function VersionsPage({ params, searchParams }: {
   const changedBriefFields = selected?.canEdit && comparison.canEdit
     ? draftingBriefFields.filter(({ name }) => selected.draftingBrief[name] !== comparison.draftingBrief[name])
     : []
-  const changes = selected ? compareSnapshots(selected.draft, comparison.draft) : []
+  const [earlier, later] = selected && selected.revision > comparison.revision
+    ? [comparison, selected]
+    : [selected, comparison]
+  const changes = earlier ? compareSnapshots(earlier.draft, later.draft) : []
   const comparisonRevisions = Array.from(new Set([
     head.revision, comparison.revision, ...revisions.map(item => item.revision), ...snapshots.map(item => item.revision),
   ])).sort((left, right) => right - left)
@@ -347,13 +361,22 @@ export default async function VersionsPage({ params, searchParams }: {
         </div>
       </section>}
       {changes.length === 0 && <p className="projects-empty">The saved text matches.</p>}
-      {changes.map(change => <details key={change.id} open>
-        <summary>{change.title} <span>{change.kinds.join(", ")}</span></summary>
-        <div className="snapshot-text">
-          {change.previous && <div><h3>Earlier clause {change.previous.number}</h3><p>{change.previous.text || "Empty clause"}</p></div>}
-          {change.current && <div><h3>Clause {change.current.number} in revision {comparison.revision}</h3><p>{change.current.text || "Empty clause"}</p></div>}
-        </div>
-      </details>)}
+      {changes.map(change => {
+        const before = change.previous
+        const after = change.current
+        const edited = change.kinds.includes("Edited")
+        const parts = edited && before && after && before.text !== after.text && before.text.length + after.text.length <= 24_000
+          ? diffWordsWithSpace(before.text, after.text, { maxEditLength: 250, timeout: 15 }) : undefined
+        return <details key={change.id} open>
+          <summary>{change.title} <span>{change.kinds.join(", ")}</span></summary>
+          <div className="snapshot-text">
+            {before && <div><h3>Clause {before.number} in revision {earlier?.revision}</h3>
+              <p>{comparisonWording(before.text, parts, "earlier")}</p></div>}
+            {after && <div><h3>Clause {after.number} in revision {later.revision}</h3>
+              <p>{comparisonWording(after.text, parts, "later")}</p></div>}
+          </div>
+        </details>
+      })}
     </section>}
   </IdentityShell>
 }
