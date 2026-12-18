@@ -21,6 +21,7 @@ import { ClauseImpact } from "@/components/clause-impact"
 import { DraftConflict } from "@/components/draft-conflict"
 import { List, ListOrdered } from "lucide-react"
 import { ContractPreview } from "@/components/contract-preview"
+import { DocumentChat, documentChatSource, type ChatPassage } from "@/components/document-chat"
 import { ContractStructure } from "@/components/contract-structure"
 import { DraftColleagues } from "@/components/draft-colleagues"
 import { SavedDraftCheck } from "@/components/saved-draft-check"
@@ -143,6 +144,7 @@ export function ContractWorkspace(props: { initial?: OrderedDraft; stored?: Stor
 
 function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; recovered: boolean; stored?: StoredDraft }) {
   const t = useTranslations("outlineClause")
+  const chatText = useTranslations("documentChat")
   const appearance = useTranslations("editorAppearance")
   const inspectorText = useTranslations("editorInspector")
   const splitTrigger = useRef<HTMLButtonElement>(null)
@@ -163,6 +165,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const live = useDraftEvents(stored && !stored.fixed ? `${stored.contractHref}/events?after=${stored.revision}` : undefined,
     initialCanWrite && (!reading || structure) ? "editing" : "viewing")
   const canWrite = initialCanWrite && live.canEdit !== false
+  const chatAvailable = canWrite && live.status !== "unavailable"
+  const chat = useMemo(() => stored?.chatHref && chatAvailable ? documentChatSource(stored.chatHref) : undefined,
+    [chatAvailable, stored?.chatHref])
   const editable = canWrite && !reading && !structure
   const remote = useDraftSave(initial, draft, stored, canWrite)
   const exportable = stored?.canExport ?? true
@@ -181,6 +186,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [inspectorVisible, setInspectorVisible] = useState(true)
   const [inspectorWidth, setInspectorWidth] = useState(defaultInspectorWidth)
   const [mobileInspector, setMobileInspector] = useState(false)
+  const [tool, setTool] = useState<"references" | "chat">("references")
+  const [chatOpened, setChatOpened] = useState(false)
   const [outlineVisible, setOutlineVisible] = useState(false)
   const [outlineCollapsed, setOutlineCollapsed] = useState(false)
   const [outlineFocus, setOutlineFocus] = useState<ClauseId | null>(null)
@@ -502,13 +509,13 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     }
   }
 
-  function closeInspector() {
+  function closeInspector(keepOpen = false) {
     setTrail([])
     setDocumentReference(null)
     setFootnote(null)
-    setMobileInspector(false)
+    setMobileInspector(keepOpen)
     const desktop = !reading && window.matchMedia("(min-width: 1050px)").matches
-    if (desktop && !trail.length && !footnote) setInspectorVisible(false)
+    if (desktop && !keepOpen && !trail.length && !footnote) setInspectorVisible(false)
     const origin = source.current
     const priorScroll = trail.length || footnote ? toolsScroll.current : null
     source.current = null
@@ -517,7 +524,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     if (!origin && priorScroll === null) return
 
     requestAnimationFrame(() => {
-      if (desktop && priorScroll !== null && inspector.current) inspector.current.scrollTop = priorScroll
+      if ((desktop || keepOpen) && priorScroll !== null && inspector.current) inspector.current.scrollTop = priorScroll
       if (!origin) return
       const attribute = origin.dataset.impactTarget ? "data-impact-target" : "data-target"
       const card = origin.dataset.impactTarget ?? origin.dataset.target
@@ -530,6 +537,24 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         document.querySelector<HTMLButtonElement>('[aria-label="Toggle inspector"]')?.focus({ preventScroll: true })
       }
     })
+  }
+
+  function openChat() {
+    setTool("chat")
+    setChatOpened(true)
+    if (viewed || footnote) closeInspector(true)
+    setInspectorVisible(true)
+    setMobileInspector(true)
+    setOutlineVisible(false)
+  }
+
+  function browseChatPassage(passage: ChatPassage, origin: HTMLButtonElement) {
+    const current = passage.revision === remote.confirmed.revision && !unsaved && draft.order.includes(passage.clause)
+    if (stored && !current) {
+      window.open(contractLink(stored.contractHref, { revision: passage.revision, clause: passage.clause }), "_blank", "noopener,noreferrer")
+      return
+    }
+    openTarget(passage.clause, origin)
   }
 
   function openFootnote(origin: HTMLButtonElement) {
@@ -891,6 +916,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             setOutlineVisible(!outlineVisible)
             setMobileInspector(false)
           }}><ListTree /></Button>
+        {chat && <Button variant="outline" size="sm" aria-label={chatText("tab")} aria-controls={inspectorId}
+          onClick={openChat}>{chatText("tab")}</Button>}
         <Button variant="outline" size="icon" aria-label="Toggle inspector" title="Toggle inspector" aria-controls={inspectorId}
           onClick={event => {
             if (!reading && window.matchMedia("(min-width: 1050px)").matches) {
@@ -1049,9 +1076,22 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         <div className="pane-label">
           <Link2 size={16} /><h2>References</h2>
           {notesHref && <a className="stored-project-link" href={notesHref}>Internal notes</a>}
-          <Button ref={inspectorClose} size="icon-xs" variant="ghost" aria-label="Close inspector" onClick={closeInspector}><X /></Button>
+          <Button ref={inspectorClose} size="icon-xs" variant="ghost" aria-label="Close inspector" onClick={() => closeInspector()}><X /></Button>
         </div>
-        <div className="inspector-body">
+        {chat && <div className="document-tools" role="group" aria-label={chatText("tools")}>
+          <Button size="sm" variant="ghost" aria-pressed={tool === "references"} onClick={() => {
+            setTool("references")
+            if (viewed || footnote) closeInspector(true)
+          }}>{chatText("references")}</Button>
+          <Button size="sm" variant="ghost" aria-pressed={tool === "chat"} onClick={openChat}>{chatText("tab")}</Button>
+        </div>}
+        {chat && chatOpened && <DocumentChat source={chat} hidden={tool !== "chat" || Boolean(viewed || footnote)}
+          revision={remote.confirmed.revision} clause={remote.confirmed.draft.order.includes(active)
+            ? { id: active, label: targetTitle(active, remote.confirmed.draft.clauses) } : undefined}
+          browse={browseChatPassage} />}
+        <div className="inspector-body" hidden={Boolean(chat) && tool === "chat" && !viewed && !footnote}>
+          {chat && tool === "chat" && (viewed || footnote) && <Button className="mb-2" size="sm" variant="outline"
+            onClick={() => closeInspector(true)}>{chatText("returnToChat")}</Button>}
           {canWrite && stored && <SavedDraftCheck saved={remote.confirmed} starter={stored.integrityStarter}
             href={stored.contractHref} unsaved={unsaved} hidden={Boolean(viewed || footnote)} />}
           {canWrite && stored?.draftingGuidance && <DraftingQuestions guidance={stored.draftingGuidance} draft={draft}

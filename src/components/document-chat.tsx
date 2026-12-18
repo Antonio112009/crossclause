@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+"use client"
+
+import { useEffect, useId, useRef, useState } from "react"
+import { flushSync } from "react-dom"
+import { ArrowUp, ArrowUpRight, MessageSquarePlus } from "lucide-react"
+import { useTranslations } from "next-intl"
+import { Button } from "@/components/ui/button"
+import type { ClauseId } from "@/lib/contract"
+
+import type { ChatPassage, Conversation, ConversationQuestion } from "@/lib/document-conversation"
+export type { ChatPassage } from "@/lib/document-conversation"
+
+export type DocumentChatSource = {
+  list(signal: AbortSignal): Promise<Conversation[]>
+  start(name: string, signal: AbortSignal): Promise<Conversation>
+  send(input: ConversationQuestion, signal: AbortSignal): Promise<Conversation>
+}
+
+export function documentChatSource(href: string): DocumentChatSource {
+  async function post<Result>(body: object, signal: AbortSignal): Promise<Result> {
+    const response = await fetch(href, {
+      method: "POST", cache: "no-store", redirect: "error", signal,
+      headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    })
+    if (!response.ok) throw Error("Chat unavailable")
+    return response.json()
+  }
+  return {
+    list: signal => post({ action: "open" }, signal),
+    start: (name, signal) => post({ action: "start", name, id: crypto.randomUUID() }, signal),
+    send: (input, signal) => post({ action: "send", ...input }, signal),
+  }
+}
+
+export function DocumentChat({ source, hidden, revision, clause, browse }: {
+  source: DocumentChatSource
+  hidden: boolean
+  revision: number
+  clause?: { id: ClauseId; label: string }
+  browse: (passage: ChatPassage, origin: HTMLButtonElement) => void
+}) {
+  const t = useTranslations("documentChat")
+  const messageId = useId()
+  const [conversations, setConversations] = useState<Conversation[]>()
+  const [selection, setSelection] = useState<string>()
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [attempt, setAttempt] = useState(0)
+  const [problem, setProblem] = useState<"loadFailed" | "startFailed" | "sendFailed">()
+  const [starting, setStarting] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [restoring, setRestoring] = useState(false)
+  const pending = useRef<AbortController>(null)
+  const pendingList = useRef<AbortController>(null)
+  const composer = useRef<HTMLTextAreaElement>(null)
+  const transcript = useRef<HTMLOListElement>(null)
+  const submissions = useRef(new Map<string, { id: string; text: string; revision: number; clause?: ClauseId }>())
+  const current = conversations?.find(conversation => conversation.id === selection)
+  const draft = current ? drafts[current.id] ?? "" : ""
+
+  useEffect(() => {
+    const request = new AbortController()
+    pendingList.current = request
+    void source.list(request.signal).then(result => {
+      if (request.signal.aborted) return
+      setConversations(result)
+      setSelection(previous => result.some(conversation => conversation.id === previous) ? previous : result[0]?.id)
+      setRestoring(false)
+    }).catch(() => {
+      if (request.signal.aborted) return
+      setConversations(undefined)
+      setProblem("loadFailed")
+      setRestoring(false)
+    })
+    return () => {
+      request.abort()
+      if (pendingList.current === request) pendingList.current = null
+    }
+  }, [source, attempt])
+
+  useEffect(() => {
+    function hide(event: PageTransitionEvent) {
+      if (!event.persisted) return
+      pending.current?.abort()
+      pending.current = null
+      pendingList.current?.abort()
+      flushSync(() => {
+        setRestoring(true)
+        setBusy(false)
+        setProblem(undefined)
+      })
+    }
+    function resume(event: PageTransitionEvent) {
+      if (event.persisted) setAttempt(previous => previous + 1)
+    }
+    window.addEventListener("pagehide", hide)
+    window.addEventListener("pageshow", resume)
+    return () => {
+      pending.current?.abort()
+      window.removeEventListener("pagehide", hide)
+      window.removeEventListener("pageshow", resume)
+    }
+  }, [])
+  useEffect(() => {
+    const messages = transcript.current
+    if (messages?.getClientRects().length) messages.scrollTop = messages.scrollHeight
+  }, [current?.messages.length, selection])
+
+  function prepareRequest() {
+    const request = new AbortController()
+    pending.current = request
+    setBusy(true)
+    setProblem(undefined)
+    return request
+  }
+
+  function finishRequest(request: AbortController) {
+    if (pending.current !== request || request.signal.aborted) return
+    pending.current = null
+    setBusy(false)
+  }
+
+  async function create(name: string) {
+    if (!name || pending.current) return
+    const request = prepareRequest()
+    try {
+      const session = await source.start(name, request.signal)
+      if (request.signal.aborted) return
+      setConversations(previous => [...(previous ?? []), session])
+      setSelection(session.id)
+      setStarting(false)
+      requestAnimationFrame(() => composer.current?.focus())
+    } catch {
+      if (!request.signal.aborted) setProblem("startFailed")
+    } finally {
+      finishRequest(request)
+    }
+  }
+
+  async function send() {
+    const text = draft.trim()
+    if (!current || !text || pending.current) return
+    const request = prepareRequest()
+    try {
+      const prior = submissions.current.get(current.id)
+      const input = {
+        text, revision, clause: clause?.id,
+        id: prior?.text === text && prior.revision === revision && prior.clause === clause?.id ? prior.id : crypto.randomUUID(),
+      }
+      submissions.current.set(current.id, input)
+      const updated = await source.send({ conversation: current.id, ...input }, request.signal)
+      if (request.signal.aborted) return
+      if (updated.id !== current.id) throw Error("Unexpected conversation")
+      submissions.current.delete(current.id)
+      setConversations(previous => previous?.map(conversation => conversation.id === current.id ? updated : conversation))
+      setDrafts(previous => ({ ...previous, [current.id]: "" }))
+      requestAnimationFrame(() => composer.current?.focus())
+    } catch {
+      if (!request.signal.aborted) setProblem("sendFailed")
+    } finally {
+      finishRequest(request)
+    }
+  }
+
+  return <section hidden={hidden} className="document-chat" aria-label={t("tab")}>
+    {(!conversations || restoring) && (problem === "loadFailed" ? <div>
+      <p role="alert">{t("loadFailed")}</p>
+      <Button size="sm" variant="outline" onClick={() => { setProblem(undefined); setAttempt(value => value + 1) }}>{t("retry")}</Button>
+    </div> : <p role="status">{t("loading")}</p>)}
+    {conversations && !restoring && <>
+      <div className="flex items-end gap-2">
+        {conversations.length > 0 && <label className="grid flex-1 min-w-0 gap-1">
+          <span>{t("session")}</span>
+          <select value={selection} disabled={busy} onChange={event => {
+            setSelection(event.target.value)
+            setStarting(false)
+            setProblem(undefined)
+          }}>
+            {conversations.map(conversation => <option key={conversation.id} value={conversation.id}>
+              {conversation.isDefault ? t("defaultSession") : conversation.name}
+            </option>)}
+          </select>
+        </label>}
+        <Button size={conversations.length ? "icon-sm" : "sm"} variant="outline" disabled={busy}
+          aria-label={t("newSession")} title={t("newSession")} aria-expanded={starting} onClick={() => setStarting(value => !value)}>
+          <MessageSquarePlus aria-hidden="true" />{!conversations.length && t("newSession")}
+        </Button>
+      </div>
+      {starting && <form className="grid gap-2" onSubmit={event => {
+        event.preventDefault()
+        void create(String(new FormData(event.currentTarget).get("name") ?? "").trim())
+      }}>
+        <label className="grid gap-1">{t("sessionName")}<input name="name" required maxLength={100} autoFocus disabled={busy} /></label>
+        <Button type="submit" size="sm" disabled={busy}>{t("createSession")}</Button>
+      </form>}
+      {current && <>
+        <ol ref={transcript} className="document-chat-messages" aria-label={t("messages")} aria-live="polite">
+          {current.messages.map(message => <li key={message.id} data-author={message.role}>
+            <p className="document-chat-speaker">{t(message.role === "user" ? "you" : "assistant")}</p>
+            <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>
+            {message.passages?.map(passage => <Button key={passage.revision + ":" + passage.clause} size="sm" variant="outline"
+              onClick={event => browse(passage, event.currentTarget)}>
+              <ArrowUpRight aria-hidden="true" />{passage.label} · {t("revision", { revision: passage.revision })}
+            </Button>)}
+          </li>)}
+        </ol>
+        <form className="document-chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
+          <p className="document-chat-scope">{t("revision", { revision })}{clause && " · " + clause.label}</p>
+          <label className="sr-only" htmlFor={messageId}>{t("message")}</label>
+          <textarea id={messageId} ref={composer} value={draft} rows={3} maxLength={6000}
+            placeholder={t("message")} disabled={busy} onChange={event => {
+              const value = event.target.value
+              setDrafts(previous => ({ ...previous, [current.id]: value }))
+            }} />
+          <Button size="icon-sm" type="submit" aria-label={t("send")} title={t("send")} disabled={busy || !draft.trim()}>
+            <ArrowUp aria-hidden="true" />
+          </Button>
+          {busy && <p role="status">{t("working")}</p>}
+        </form>
+      </>}
+      {problem && problem !== "loadFailed" && <p className="identity-error" role="alert">{t(problem)}</p>}
+    </>}
+  </section>
+}

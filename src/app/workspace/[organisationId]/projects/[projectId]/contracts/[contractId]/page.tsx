@@ -12,6 +12,7 @@ import { findStarterVersion } from "@/lib/starter-templates"
 import { readClauseNote } from "@/server/contract-notes"
 import { readContract } from "@/server/contracts"
 import { pdfRendererSocket } from "@/server/client-pdf"
+import { documentConversationsEnabled } from "@/server/document-conversations"
 import { contractDraftingQuestions } from "@/lib/drafting-questions"
 import { listDraftingDecisions } from "@/server/drafting-decisions"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -95,6 +96,7 @@ export default async function ContractPage({ params, searchParams }: {
     projectHref,
     projectSearchHref: project.archivedAt ? undefined : `/workspace/${organisationId}/search?project=${projectId}`,
     versionsHref: contractHref + "/versions",
+    chatHref: canEdit && documentConversationsEnabled() ? contractHref + "/chat" : undefined,
     variableSources: canEdit ? {
       snapshotLabels: contractHref + "/versions/labels",
       companyNames: organisation.role === "owner" ? contractHref + "/settings/company-names" : undefined,

@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from "node:crypto"
+import type { Pool, PoolClient } from "pg"
+import { excerpt, isClauseId, referenceRelationships, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
+import type { ChatPassage, Conversation, ConversationQuestion } from "../lib/document-conversation.ts"
+import { checkDraftIntegrity, integrityFindingLabel } from "../lib/draft-integrity.ts"
+import { readContract, type ContractScope } from "./contracts.ts"
+import { validUuid, withOrganisationWrite } from "./organisations.ts"
+
+export function documentConversationsEnabled() {
+  return process.env.CROSSCLAUSE_LOCAL_CHAT === "1"
+}
+
+function keys(scope: ContractScope) {
+  return [scope.organisationId, scope.projectId, scope.contractId, scope.actorId]
+}
+
+type Session = Omit<Conversation, "messages">
+type Turn = {
+  conversation: string; id: string; question: string; answer: string; revision: number
+  clause: string | null; passages: ChatPassage[]
+}
+
+async function sessions(client: PoolClient, scope: ContractScope, only?: string): Promise<Conversation[]> {
+  const values = [...keys(scope), only ?? null]
+  const { rows } = await client.query<Session>(`
+    SELECT conversation_id AS id, name, is_default AS "isDefault"
+    FROM crossclause.document_conversation
+    WHERE (organisation_id, project_id, contract_id, actor_id) = ($1, $2, $3, $4)
+      AND ($5::uuid IS NULL OR conversation_id = $5)
+    ORDER BY is_default DESC, created_at, conversation_id
+  `, values)
+  if (!rows.length) return []
+  const { rows: turns } = await client.query<Turn>(`
+    SELECT conversation_id AS conversation, request_id AS id, question, answer, passages, clause, revision
+    FROM crossclause.document_conversation_turn
+    WHERE (organisation_id, project_id, contract_id, actor_id) = ($1, $2, $3, $4)
+      AND ($5::uuid IS NULL OR conversation_id = $5)
+    ORDER BY position
+  `, values)
+  const bySession = Map.groupBy(turns, turn => turn.conversation)
+  return rows.map(session => ({
+    ...session, messages: (bySession.get(session.id) ?? []).flatMap(turn => [
+      { id: turn.id, role: "user", text: turn.question },
+      { id: turn.id + "-answer", role: "assistant", text: turn.answer, passages: turn.passages },
+    ]),
+  }))
+}
+
+async function addConversation(client: PoolClient, scope: ContractScope, id: string, name: string, isDefault: boolean) {
+  await client.query(`
+    INSERT INTO crossclause.document_conversation (organisation_id, project_id, contract_id, conversation_id, name, is_default)
+    SELECT contract.organisation_id, contract.project_id, contract.contract_id, $4, $5, $6
+    FROM crossclause.contract AS contract
+    WHERE (contract.organisation_id, contract.project_id, contract.contract_id) = ($1, $2, $3)
+      AND crossclause.can_edit_project(contract.organisation_id, contract.project_id)
+    ON CONFLICT DO NOTHING
+  `, [scope.organisationId, scope.projectId, scope.contractId, id, name, isDefault])
+}
+
+export function openDocumentConversations(pool: Pool, scope: ContractScope) {
+  return withOrganisationWrite(pool, scope, async client => {
+    await addConversation(client, scope, randomUUID(), "Agreement conversation", true)
+    return sessions(client, scope)
+  })
+}
+
+export function startDocumentConversation(pool: Pool, scope: ContractScope, id: string, name: string) {
+  const title = name.trim()
+  if (!validUuid(id) || !title || title.length > 100 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(title)) return Promise.resolve(null)
+  return withOrganisationWrite(pool, scope, async client => {
+    await addConversation(client, scope, id, title, false)
+    const [session] = await sessions(client, scope, id)
+    return session && !session.isDefault && session.name === title ? session : null
+  })
+}
+
+function localAnswer(draft: OrderedDraft, revision: number, question: string, clause?: ClauseId) {
+  const russian = /\p{Script=Cyrillic}/u.test(question)
+  const text = russian ? {
+    replies: "В сохранённом пункте есть ссылки на эти положения.",
+    noLinks: "В сохранённом пункте нет ссылок, ведущих к доступным положениям этой редакции.",
+    checked: "Проверка сохранённой редакции",
+    clean: "В проверенных пунктах есть текст, внутренние ссылки открываются.",
+    missing: "Сначала выберите пункт договора и повторите вопрос.",
+    notFound: "В этой сохранённой редакции нет пункта с таким номером.",
+    shortened: "Откройте ссылку, чтобы прочитать пункт целиком.",
+    guidance: "Я могу показать сохранённый пункт, его внутренние ссылки или результаты структурной проверки.",
+  } : {
+    replies: "The saved clause links to these passages.",
+    noLinks: "The saved clause has no outgoing references with a target in this revision.",
+    checked: "Saved revision integrity check",
+    clean: "The checked clauses contain wording and their internal references resolve.",
+    missing: "Select a clause in the agreement and ask again.",
+    notFound: "That clause number is absent from the saved revision.",
+    shortened: "Open the link to read the complete saved clause.",
+    guidance: "I can show the saved clause, its internal references or the results of a structural check.",
+  }
+  const passage = (id: ClauseId): ChatPassage => ({ clause: id, revision, label: targetTitle(id, draft.clauses) })
+  if (/\b(?:checks?|integrity|findings?)\b|проверк|замечан/iu.test(question)) {
+    const report = checkDraftIntegrity(draft)
+    const findings = report.findings.slice(0, 8)
+    const passages = [...new Set(findings.map(finding => finding.clause))].map(passage)
+    const detail = findings.length ? findings.map(item => item.heading + " · " + integrityFindingLabel(item)).join("\n") : text.clean
+    return { answer: [text.checked + " · " + report.findings.length, detail].join("\n\n"), passages }
+  }
+  const links = /\b(?:links?|references?)\b|ссылк/iu.test(question)
+  const wording = /\b(?:show|quote|read)\b|покаж|прочит|цитир/iu.test(question)
+  if (links || wording) {
+    const number = question.match(/(?<!\p{L})(?:clause|пункт(?:а|е)?)\s+(\d+(?:\.\d+)*)/iu)?.[1]
+    const requested = number ? draft.order[Number(number) - 1] : clause
+    if (!requested) return { answer: number ? text.notFound : text.missing, passages: [] }
+    if (links) {
+      const ids = [...new Set([...referenceRelationships(draft.clauses[requested]).keys()].map(targetClause))]
+        .filter(id => draft.order.includes(id)).slice(0, 8)
+      return { answer: ids.length ? text.replies : text.noLinks, passages: ids.map(passage) }
+    }
+    const title = targetTitle(requested, draft.clauses)
+    const letters = Array.from(excerpt(draft.clauses[requested], draft.order))
+    const sample = letters.slice(0, 3500).join("")
+    const detail = letters.length > 3500 ? sample + "…\n\n" + text.shortened : sample
+    return { answer: title + "\n\n" + detail, passages: [passage(requested)] }
+  }
+  return { answer: text.guidance, passages: [] }
+}
+
+export async function answerDocumentConversation(pool: Pool, scope: ContractScope, input: ConversationQuestion) {
+  const { conversation, id, revision, clause } = input
+  const question = input.text.trim()
+  if (![conversation, id].every(validUuid) || !Number.isInteger(revision) || revision < 1 || revision > 2_147_483_647 ||
+      !question || question.length > 6000 || question.includes("\0") || (clause !== undefined && !isClauseId(clause))) return null
+  const saved = await readContract(pool, scope, revision, { requireEdit: true })
+  if (!saved || (clause && !saved.draft.order.includes(clause))) return null
+  const result = localAnswer(saved.draft, revision, question, clause)
+  return withOrganisationWrite(pool, scope, async client => {
+    const values = [...keys(scope), conversation, id]
+    await client.query(`
+      INSERT INTO crossclause.document_conversation_turn
+        (organisation_id, project_id, contract_id, conversation_id, request_id, revision, clause, question, answer, passages)
+      SELECT session.organisation_id, session.project_id, session.contract_id, session.conversation_id,
+        $6, $7, $8, $9, $10, $11::jsonb
+      FROM crossclause.document_conversation AS session
+      WHERE (session.organisation_id, session.project_id, session.contract_id, session.actor_id, session.conversation_id)
+        = ($1, $2, $3, $4, $5)
+        AND crossclause.can_edit_project(session.organisation_id, session.project_id)
+      ON CONFLICT DO NOTHING
+    `, [...values, revision, clause ?? null, question, result.answer, JSON.stringify(result.passages)])
+    const { rows } = await client.query<Turn>(`
+      SELECT revision, clause, question
+      FROM crossclause.document_conversation_turn
+      WHERE (organisation_id, project_id, contract_id, actor_id, conversation_id, request_id) = ($1, $2, $3, $4, $5, $6)
+        AND crossclause.can_edit_project(organisation_id, project_id)
+    `, values)
+    const stored = rows[0]
+    if (stored?.revision !== revision || stored.question !== question || stored.clause !== (clause ?? null)) return null
+    const [session] = await sessions(client, scope, conversation)
+    return session ?? null
+  })
+}

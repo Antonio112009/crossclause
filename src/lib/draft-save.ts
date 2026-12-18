@@ -43,6 +43,7 @@ export type StoredDraft = {
   versionsHref: string
   variableSources?: TextVariableSources
   notesHref?: string
+  chatHref?: string
   draftingGuidance?: DraftingGuidance
   integrityStarter?: IntegrityStarter
   revision: number

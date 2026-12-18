@@ -6,16 +6,16 @@ import { RecheckWorkspaceHistory } from "@/components/workspace-history"
 import "./globals.css"
 
 export const metadata: Metadata = {
-  title: "Services Agreement · Crossclause",
-  description: "Crossclause contract editor prototype",
+  title: { default: "Crossclause", template: "%s · Crossclause" },
+  description: "Draft, review and manage contracts in a self-hosted workspace.",
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [messages, locale] = await Promise.all([getMessages(), getLocale()])
-  const { clientPreview, draftCheck, draftingDecisions, editorAppearance, editorInspector, insertion, organisationSwitch, outlineClause, palette, password, textVariables } = messages
+  const { clientPreview, documentChat, draftCheck, draftingDecisions, editorAppearance, editorInspector, insertion, organisationSwitch, outlineClause, palette, password, textVariables } = messages
   return <html lang={locale}><body>
     <NextIntlClientProvider locale={locale}
-      messages={{ clientPreview, draftCheck, draftingDecisions, editorAppearance, editorInspector, insertion, organisationSwitch, outlineClause, palette, password, textVariables }}>
+      messages={{ clientPreview, documentChat, draftCheck, draftingDecisions, editorAppearance, editorInspector, insertion, organisationSwitch, outlineClause, palette, password, textVariables }}>
       <RecheckWorkspaceHistory />
       {children}
     </NextIntlClientProvider>

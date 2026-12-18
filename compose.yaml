@@ -32,6 +32,7 @@ services:
     image: ${CROSSCLAUSE_IMAGE:?Set CROSSCLAUSE_IMAGE}
     environment:
       CROSSCLAUSE_ORIGIN: ${CROSSCLAUSE_ORIGIN:?Set CROSSCLAUSE_ORIGIN}
+      CROSSCLAUSE_LOCAL_CHAT: ${CROSSCLAUSE_LOCAL_CHAT:-0}
     depends_on:
       migrate:
         condition: service_completed_successfully

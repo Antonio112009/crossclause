@@ -652,4 +652,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (70);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 71
+) AS apply_private_document_conversations \gset
+
+\if :apply_private_document_conversations
+  \ir migrations/0071_private_document_conversations.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (71);
+\endif
+
 COMMIT;
