@@ -99,6 +99,10 @@ docker compose -f compose.yaml -f compose.pdf.yaml up -d
 
 Set `CROSSCLAUSE_PDF_IMAGE` in your private Compose environment to use a separately built renderer image. Keep the web and renderer volumes scoped to this Compose project. The socket volume contains no export files. The renderer holds one job at a time and the web process waits up to 30 seconds. When the renderer is unavailable or busy, retry from the same preview or use browser printing. The default stack offers browser printing without the overlay. A rollback to a Word-only web image keeps its earlier export operations and history available. PDF audit records remain in the database for the newer image.
 
+## Enable local document chat
+
+Set `CROSSCLAUSE_LOCAL_CHAT=1` in the Compose environment to enable private document chat for editors. This mode handles questions about saved clauses, internal references and the saved structural checks inside the installation. It makes no requests to a model provider. Recreate the web service after changing this setting.
+
 ## Run outside Compose
 
 Provision three database logins in a dedicated PostgreSQL database before running `psql -X -f db/migrate.sql` as `crossclause_migrator`. The web process uses `crossclause_auth_app` for authentication and `crossclause_app` for application data. Run operator actions with the migration credential in a separate process.

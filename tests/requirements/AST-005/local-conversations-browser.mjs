@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
+import { chromium } from "playwright"
+import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { revokeProjectAccess, listProjectAccess } from "../../../src/server/project-access.ts"
+import { createProject } from "../../../src/server/projects.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const browser = await chromium.launch()
+
+try {
+  const owner = await browser.newPage()
+  const editor = await browser.newPage()
+  const reader = await browser.newPage()
+  await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
+  await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await owner.waitForURL(/\/workspace\/[a-f0-9-]+$/)
+  const scope = {
+    organisationId: new URL(owner.url()).pathname.split("/")[2], actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID,
+    projectId: randomUUID(), contractId: randomUUID(),
+  }
+  assert(await createProject(pool, scope, scope.projectId, "Private chat project"))
+  const project = owner.url() + "/projects/" + scope.projectId
+  await owner.goto(project + "/people")
+  const colleague = { email: "editor@example.test", name: "Synthetic Chat Editor", role: "editor", password }
+  const viewer = { email: "reader@example.test", name: "Synthetic Chat Reader", role: "reader", password }
+  await registerColleague(owner, editor, colleague)
+  await enrolFirstSession(editor, { origin, ...colleague })
+  await registerColleague(owner, reader, viewer)
+  await enrolFirstSession(reader, { origin, ...viewer })
+  assert(await createContract(pool, scope, "Synthetic chat agreement", { id: "sow", version: 1 }))
+  const { draft } = await readContract(pool, scope)
+  const [delivery, acceptance] = draft.order
+  const prompt = "Show the saved clause about the delivery date"
+  const firstText = "The parties confirm a five-day delivery period."
+  const newerText = "The parties confirm a seven-day delivery period."
+  draft.clauses[delivery].content[0].content = [
+    { type: "text", text: firstText }, { type: "reference", attrs: { target: acceptance } },
+  ]
+  assert.equal((await saveContract(pool, scope, { base: 1, requestId: randomUUID(), draft })).status, "saved")
+  draft.clauses[delivery].content[0].content[0].text = newerText
+  assert.equal((await saveContract(pool, scope, { base: 2, requestId: randomUUID(), draft })).status, "saved")
+
+  const contract = project + "/contracts/" + scope.contractId
+  await editor.goto(contract)
+  const toolbar = editor.locator(".document-actions")
+  await toolbar.getByRole("button", { name: "Chat", exact: true }).click()
+  const chat = editor.getByRole("region", { name: "Chat", exact: true })
+  const composer = chat.getByRole("textbox", { name: "Ask about this agreement", exact: true })
+  await composer.fill("Show links")
+  await chat.getByRole("button", { name: "Send message", exact: true }).click()
+  await chat.getByText("The saved clause links to these passages.", { exact: true }).waitFor()
+  await composer.fill("Keep this question unsent while checking the source.")
+  await chat.getByRole("button", { name: /Revision 3$/ }).click()
+  await editor.setViewportSize({ width: 834, height: 1112 })
+  await editor.getByRole("button", { name: "Return to chat", exact: true }).click()
+  assert.equal(await composer.inputValue(), "Keep this question unsent while checking the source.")
+  await chat.getByRole("button", { name: "New conversation", exact: true }).click()
+  await chat.getByLabel("Conversation name", { exact: true }).fill("Agreement notes")
+  await chat.getByRole("button", { name: "Start conversation", exact: true }).click()
+  const picker = chat.getByRole("combobox", { name: "Conversation", exact: true })
+  await picker.locator("option:checked").filter({ hasText: "Agreement notes" }).waitFor({ state: "attached" })
+  assert.equal(await composer.inputValue(), "")
+  await picker.selectOption({ label: "Agreement conversation" })
+  assert.equal(await composer.inputValue(), "Keep this question unsent while checking the source.")
+  await editor.reload()
+  await toolbar.getByRole("button", { name: "Chat", exact: true }).click()
+  await chat.getByText("The saved clause links to these passages.", { exact: true }).waitFor()
+
+  const endpoint = contract + "/chat"
+  const request = (page, input, url = endpoint) => page.request.post(url, { data: input, headers: { origin } })
+  const open = await request(editor, { action: "open" })
+  assert.equal(open.status(), 200)
+  assert.equal(open.headers()["cache-control"], "private, no-store")
+  const opened = await open.json()
+  const [primary] = opened
+  assert.equal(primary.isDefault, true)
+  assert.equal(primary.messages.length, 2)
+  assert.deepEqual(await (await request(editor, { action: "open" })).json(), opened)
+  assert.equal((await request(reader, { action: "open" })).status(), 404)
+  assert.equal((await editor.request.post(endpoint, { data: { action: "open" }, headers: { origin: "https://unrelated.example.test" } })).status(), 404)
+  assert.equal((await request(editor, { action: "open" }, endpoint.replace(scope.projectId, randomUUID()))).status(), 404)
+
+  const [ownerSession] = await (await request(owner, { action: "open" })).json()
+  assert.notEqual(ownerSession.id, primary.id)
+  const input = { action: "send", text: prompt, id: randomUUID(), conversation: primary.id, revision: 2, clause: delivery }
+  assert.equal((await request(owner, input)).status(), 404)
+  const sent = await Promise.all([request(editor, input), request(editor, input)])
+  for (const response of sent) {
+    assert.equal(response.status(), 200)
+    const result = await response.json()
+    assert.equal(result.messages.length, 4)
+    assert.equal(result.messages[2].text, prompt)
+    assert(result.messages[3].text.includes(firstText))
+    assert(!result.messages[3].text.includes(newerText))
+    assert.deepEqual(result.messages[3].passages.map(passage => [passage.revision, passage.clause]), [[2, delivery]])
+  }
+  assert.equal((await request(editor, { ...input, revision: 3 })).status(), 404)
+  const links = await request(editor, { ...input, id: randomUUID(), text: "Show links from this clause" })
+  const references = (await links.json()).messages.at(-1).passages
+  assert.deepEqual(references.map(passage => [passage.revision, passage.clause]), [[2, acceptance]])
+
+  const creation = { action: "start", name: "Payment discussion", id: randomUUID() }
+  const session = await (await request(editor, creation)).json()
+  assert.equal(session.isDefault, false)
+  assert.deepEqual(session.messages, [])
+  assert.deepEqual(await (await request(editor, creation)).json(), session)
+  const review = await request(editor, {
+    ...input, id: randomUUID(), conversation: session.id, text: "Покажи результаты проверки",
+  })
+  assert.match((await review.json()).messages.at(-1).text, /Проверка сохранённой редакции/)
+  const [first, extra, second] = await (await request(editor, { action: "open" })).json()
+  assert.equal(first.messages.length, 6)
+  assert.equal(extra.name, "Agreement notes")
+  assert.equal(extra.messages.length, 0)
+  assert.equal(second.messages.length, 2)
+  assert.deepEqual((await (await request(owner, { action: "open" })).json())[0].messages, [])
+  const grant = (await listProjectAccess(pool, scope)).find(item => item.email === colleague.email)
+  assert(grant)
+  assert(await revokeProjectAccess(pool, scope, grant.id, grant.grantVersion))
+  assert.equal((await request(editor, { action: "open" })).status(), 404)
+  assert.equal((await request(editor, input)).status(), 404)
+} finally {
+  await Promise.all([browser.close(), pool.end()])
+}

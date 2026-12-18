@@ -42,6 +42,24 @@ try {
   await page.getByText("Revision 2 · Read only", { exact: true }).waitFor()
   await page.getByText(body, { exact: true }).waitFor()
   const revision = page.url()
+  const chatEnabled = process.env.CROSSCLAUSE_LOCAL_CHAT === "1"
+  const localQuestion = "Show the saved clause about signing"
+  if (chatEnabled) {
+    await page.goto(origin + "/workspace")
+    await page.getByLabel("Язык интерфейса", { exact: true }).selectOption("en-GB")
+    await page.getByRole("button", { name: "Применить язык", exact: true }).click()
+    await page.getByRole("heading", { name: "Organisations", exact: true }).waitFor()
+    await page.goto(contract)
+    await page.locator(".document-actions").getByRole("button", { name: "Chat", exact: true }).click()
+    const chat = page.getByRole("region", { name: "Chat", exact: true })
+    await chat.getByRole("textbox", { name: "Ask about this agreement", exact: true }).fill(localQuestion)
+    await chat.getByRole("button", { name: "Send message", exact: true }).click()
+    await chat.getByText(body, { exact: false }).waitFor()
+    await page.goto(origin + "/workspace")
+    await page.getByLabel("Interface language", { exact: true }).selectOption("ru")
+    await page.getByRole("button", { name: "Apply language", exact: true }).click()
+    await page.getByRole("heading", { name: "Организации", exact: true }).waitFor()
+  }
   await page.goto(contract + "/versions")
   await page.getByLabel("Snapshot name for revision 2", { exact: true }).fill("Queued before restart")
   await page.getByRole("button", { name: "Save snapshot", exact: true }).click()
@@ -67,6 +85,13 @@ try {
   await reopened.goto(contract)
   await reopened.getByRole("heading", { name: "Restart fixture contract", exact: true, level: 1 }).waitFor()
   await reopened.getByText(body, { exact: true }).waitFor()
+  if (chatEnabled) {
+    await reopened.locator(".document-actions").getByRole("button", { name: "Chat", exact: true }).click()
+    const chat = reopened.getByRole("region", { name: "Chat", exact: true })
+    await chat.getByText(localQuestion, { exact: true }).waitFor()
+    await chat.getByText(body, { exact: false }).waitFor()
+    console.log("AST-005 private local conversation history survived a full Compose restart.")
+  }
   await reopened.goto(checks)
   const reopenedRuns = reopened.getByRole("region", { name: "Saved check runs", exact: true })
   for (let attempt = 0; attempt < 8; attempt++) {
