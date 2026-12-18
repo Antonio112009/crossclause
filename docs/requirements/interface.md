@@ -85,7 +85,7 @@ When browser Back or Forward returns to Home, request it again before showing ca
 
 **Acceptance.** Two pending findings on one assigned document count once. Selecting an activity opens the relevant revision. Show a clear empty state for a new organisation. For [isolated organisations](workspace.md#org-006), show only the workspace entry outside it and reveal activity and counts inside. Recheck access on opening and restoring Home. A failed load never looks like zero work.
 
-**Evidence.** [Current activity, project scope and restoration of Home from browser history](../../tests/requirements/UX-005/activity.test.mjs).
+**Evidence.** [Current activity, project scope and browser history](../../tests/requirements/UX-005/activity.test.mjs), [open drafting questions](../../tests/requirements/UX-005/open-questions.test.mjs), [clause flags](../../tests/requirements/DOC-013/open-flags.test.mjs), [reviewer access](../../tests/requirements/DOC-005/review-request.test.mjs) and [distinct agreements and unavailable review counts](../../tests/requirements/UX-005/review-queue.test.mjs).
 
 <a id="ux-006"></a>
 ### UX-006 · M0 · draft · Navigate the editor from the left
