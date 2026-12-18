@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useActionState, useEffect, useId, useState } from "react"
+import { useActionState, useEffect, useId, useRef, useState, type FormEvent } from "react"
+import type { Editor } from "@tiptap/react"
 import { useTranslations } from "next-intl"
-import { ArrowDown } from "lucide-react"
+import { ArrowDown, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { noteLength } from "@/lib/clause-notes"
-import { references, targetClause, targetLabel, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
+import { appendDraftingWording, clauseStart, references, targetClause, targetLabel, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
 import { contractLink } from "@/lib/contract-links"
 import { acceptancePaymentQuestions, draftingDecisionLabels, draftingQuestions, type DraftingDecision, type DraftingGuidance } from "@/lib/drafting-questions"
 
@@ -51,8 +52,70 @@ function DecisionForm({ action, decision, revision }: {
   </details>
 }
 
-function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past }: {
+function DraftingAnswerWording({ editor, target, heading, decision }: {
+  editor: Editor
+  target: ClauseId
+  heading: string
+  decision: DraftingDecision
+}) {
+  const t = useTranslations("draftingDecisions")
+  const dialog = useRef<HTMLDialogElement>(null)
+  const title = useId()
+  const field = useId()
+  const [preview, setPreview] = useState<{ decisionId: string; clause: Editor["state"]["doc"]; body: string }>()
+  const [error, setError] = useState<"invalidWording" | "wordingChanged">()
+
+  function open() {
+    const start = clauseStart(editor.state.doc, target)
+    if (start === undefined || !decision.body) return
+    const clause = editor.state.doc.resolve(start).node(1)
+    if (clause.attrs.id !== target) return
+    setPreview({ decisionId: decision.id, clause, body: decision.body })
+    setError(undefined)
+    dialog.current?.showModal()
+  }
+
+  function insert(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!preview) return
+    const wording = new FormData(event.currentTarget).get("wording")
+    const result = preview.decisionId === decision.id && preview.clause.attrs.id === target
+      ? appendDraftingWording(editor, preview.clause, wording) : "changed"
+    if (result !== "inserted") {
+      setError(result === "invalid" ? "invalidWording" : "wordingChanged")
+      return
+    }
+    dialog.current?.close()
+    editor.view.focus()
+  }
+
+  return <>
+    <Button size="sm" variant="outline" type="button" aria-haspopup="dialog" onClick={open}>
+      {t("previewWording")}
+    </Button>
+    <dialog ref={dialog} className="snapshot-dialog" aria-labelledby={title} onClose={() => setPreview(undefined)}
+      onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
+      <header className="snapshot-header">
+        <h2 id={title}>{t("previewWording")}</h2>
+        <Button size="icon-sm" variant="ghost" type="button" aria-label={t("cancelWording")}
+          onClick={() => dialog.current?.close()}><X /></Button>
+      </header>
+      {preview && <form className="snapshot-body identity-form" onSubmit={insert}>
+        <p>{t("wordingDestination", { heading })}</p>
+        <div className="identity-input">
+          <label htmlFor={field}>{t("wording")}</label>
+          <textarea id={field} name="wording" rows={5} autoFocus maxLength={noteLength} required defaultValue={preview.body} />
+        </div>
+        {error && <p className="identity-error" role="alert">{t(error)}</p>}
+        <Button type="submit">{t("insertWording")}</Button>
+      </form>}
+    </dialog>
+  </>
+}
+
+function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past, editor }: {
   question: Question
+  editor: Editor | null
   draft: OrderedDraft
   inspect: (target: Target, origin: HTMLElement) => void
   hidden?: boolean
@@ -91,12 +154,15 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
       <a className="stored-project-link" href={contractLink(contractHref, {
         revision: decision.revision, clause: decision.clause ?? undefined,
       })}>Open recorded revision {decision.revision}</a>
+      {editor && action && target && !past && !decision.needsReview && decision.state === "answered" && decision.body &&
+        <DraftingAnswerWording editor={editor} target={target} heading={question.heading} decision={decision} />}
     </div>}
     {action && <DecisionForm key={decision?.id ?? question.id} action={action} decision={decision} revision={revision} />}
   </div>
 }
 
-export function DraftingQuestions({ guidance, draft, active, hidden, goToClause, inspect, contractHref, revision }: {
+export function DraftingQuestions({ guidance, draft, active, hidden, goToClause, inspect, contractHref, revision, editor }: {
+  editor: Editor | null
   guidance: DraftingGuidance
   draft: OrderedDraft
   active: ClauseId
@@ -149,7 +215,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   const card = (question: Question, { hidden, past }: { hidden?: boolean; past?: boolean } = {}) => (
     <QuestionCard key={question.id} question={question} draft={draft} hidden={hidden} inspect={inspect} past={past}
       decision={decisions.get(question.id)} action={guidance.actions?.[question.id]}
-      revision={revision} contractHref={contractHref} goToClause={goToClause} />
+      revision={revision} contractHref={contractHref} goToClause={goToClause} editor={editor} />
   )
   if (!ranked.length && !past.length) return null
   return <details className="drafting-questions" hidden={hidden} open={expanded}

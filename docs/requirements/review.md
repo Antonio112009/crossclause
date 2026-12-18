@@ -115,9 +115,11 @@ When the private drafting brief makes payment dependent on acceptance, ask what 
 
 When the recorded inspection period changes, return the decision about silence to the open questions and say which input changed. Keep the prior decision visible with its author and source revision. Let an editor confirm or update it. Repeating the same period leaves the decision in place. Apply the same rule to the organisation queue and snapshot integrity view using the decisions available for the selected revision. Omit the question when payment timing makes it inapplicable.
 
+For a current answer with one matched clause, offer an editable wording preview showing that clause and explaining that confirmed text will appear in the client copy. After explicit confirmation, append the reviewed wording as ordinary paragraphs to that clause in one undoable edit. Preserve the recorded internal answer and its attribution. Cancelling leaves the draft unchanged. If the target clause or the answer changes while the preview is open, have the editor reopen it before inserting.
+
 **Acceptance.** After “five business days”, ask about silence after expiry. Avoid repeating answered questions unless relevant inputs change. Explain why a changed trigger requires reconsideration. Declining insertion preserves answer and original. Deferred items stay listed without repeated pop-ups.
 
-**Evidence.** [Private drafting decisions and snapshot review](../../tests/requirements/REV-011/decisions.test.mjs) and [reconsideration after a changed inspection period](../../tests/requirements/REV-011/payment-period-change.test.mjs).
+**Evidence.** [Private drafting decisions and snapshot review](../../tests/requirements/REV-011/decisions.test.mjs), [reconsideration after a changed inspection period](../../tests/requirements/REV-011/payment-period-change.test.mjs) and [confirmation, stale wording and undo](../../tests/requirements/REV-011/answer-wording.test.mjs).
 
 <a id="rev-012"></a>
 ### REV-012 · M1 · draft · Attack My Contract

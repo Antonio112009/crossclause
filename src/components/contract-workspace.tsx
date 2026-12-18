@@ -1054,7 +1054,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           {canWrite && stored && <SavedDraftCheck saved={remote.confirmed} starter={stored.integrityStarter}
             href={stored.contractHref} unsaved={unsaved} hidden={Boolean(viewed || footnote)} />}
           {canWrite && stored?.draftingGuidance && <DraftingQuestions guidance={stored.draftingGuidance} draft={draft}
-            active={active} hidden={Boolean(viewed || footnote)} goToClause={selectClause} inspect={openTarget}
+            active={active} hidden={Boolean(viewed || footnote)} goToClause={selectClause} inspect={openTarget} editor={editor}
             contractHref={stored.contractHref}
             revision={remote.confirmed.revision} />}
           {footnote ? <>
