@@ -7,8 +7,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { nameContractSnapshot, readContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { listContractRevisions, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { listSnapshotDisplayLabels, saveSnapshotDisplayLabel } from "../../../src/server/snapshot-display-labels.ts"
+import { withOrganisationWrite } from "../../../src/server/organisations.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -91,11 +93,48 @@ try {
   assert(content.includes("Synthetic evidence of the second author"))
   assert(!content.includes(invitee.name) && !content.includes("Browser Owner"))
 
+  await page.goto(versions)
+  const snapshotCard = page.locator("#snapshot-" + snapshot.id)
+  await snapshotCard.getByText("Change display label", { exact: true }).click()
+  await snapshotCard.getByLabel("Display label", { exact: true }).fill("Ready for review")
+  await button(snapshotCard, "Save label").click()
+  await snapshotCard.locator(".organisation-title > strong").getByText("Ready for review", { exact: true }).waitFor()
+  await snapshotCard.getByText("Original snapshot name · Client draft", { exact: true }).waitFor()
+  await snapshotCard.getByText("Label history", { exact: true }).click()
+  await snapshotCard.locator("ol").getByText("Previous label · Client draft", { exact: true }).waitFor()
+  await snapshotCard.locator("ol").getByText("Browser Owner", { exact: false }).waitFor()
+
+  const editorScope = { ...scope, actorId: revisions[0].authorId }
+  const ownerRequest = { snapshotId: snapshot.id, requestId: randomUUID(), base: 1, label: "Owner review label" }
+  const editorRequest = { snapshotId: snapshot.id, requestId: randomUUID(), base: 1, label: "Editor review label" }
+  const [ownerResult, editorResult] = await Promise.all([
+    saveSnapshotDisplayLabel(pool, scope, ownerRequest),
+    saveSnapshotDisplayLabel(pool, editorScope, editorRequest),
+  ])
+  assert.deepEqual([ownerResult, editorResult].sort(), ["conflict", "saved"])
+  const winner = ownerResult === "saved" ? { scope, request: ownerRequest } : { scope: editorScope, request: editorRequest }
+  assert.equal(await saveSnapshotDisplayLabel(pool, winner.scope, winner.request), "saved")
+  const labels = (await listSnapshotDisplayLabels(pool, scope)).get(snapshot.id)
+  assert.deepEqual(labels.map(item => [item.version, item.label, item.author]), [
+    [2, winner.request.label, winner.scope.actorId === scope.actorId ? "Browser Owner" : invitee.name],
+    [1, "Ready for review", "Browser Owner"],
+  ])
+  await assert.rejects(withOrganisationWrite(pool, scope, client =>
+    client.query("UPDATE crossclause.snapshot_display_label SET label = 'Synthetic overwrite'")
+  ), error => error.code === "42501")
+  assert.equal((await readContract(pool, scope)).revision, 3)
+  assert.deepEqual(await readContractSnapshot(pool, scope, snapshot.id), snapshot)
+  assert.equal(await (await page.request.get(print + "/content")).text(), html)
+
   await page.goto(project + "/people")
   await button(page, "Remove access for " + invitee.name).click()
   await button(page, "Remove access for " + invitee.name).waitFor({ state: "hidden" })
   assert.equal((await editor.request.get(versions)).status(), 404)
   assert.equal((await editor.request.get(fixedComparison)).status(), 404)
+  assert.equal(await saveSnapshotDisplayLabel(pool, editorScope, {
+    snapshotId: snapshot.id, requestId: randomUUID(), base: 2, label: "Revoked actor",
+  }), "unavailable")
+  assert.equal((await listSnapshotDisplayLabels(pool, editorScope)).size, 0)
   await page.goto(versions)
   await author(invitee.name).waitFor()
 } finally {

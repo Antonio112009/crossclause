@@ -192,6 +192,8 @@ Show the recorded author's display name and save time beside each revision in th
 
 From an attributed revision after the first save, open its changes from the immediately preceding revision. Compare those two fixed saves even when a newer working draft exists. Keep both revisions and their attribution intact.
 
+An editor can change a named snapshot’s display label from version history. Keep each label change with its previous label, recorded author and UTC time. Require the previous label version to match when saving. An exact retry returns the original change and a competing editor reopens the latest label to try again. The snapshot keeps its original name, revision, share link and exported wording. Show the original name and the label history beside the current display label. Colleagues with project read access can view the label history.
+
 **Acceptance.** Two people and an agent edit one clause. Show three attributable changes without logging keystrokes. Moving a label cannot replace a previously exported snapshot. Restoration creates a new version.
 
 <a id="doc-015"></a>

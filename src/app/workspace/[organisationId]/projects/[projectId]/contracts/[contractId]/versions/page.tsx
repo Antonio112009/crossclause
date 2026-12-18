@@ -17,13 +17,14 @@ import { compareSnapshots, snapshotNameLimit } from "@/lib/snapshots"
 import { findStarterVersion } from "@/lib/starter-templates"
 import { listSchedulesOmittedFromCopy, type CopySchedule } from "@/server/snapshot-schedules"
 import { listContractSnapshots } from "@/server/contract-snapshots"
+import { listSnapshotDisplayLabels } from "@/server/snapshot-display-labels"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { contractTitleLimit, listContractRevisions, readContract } from "@/server/contracts"
 import { listSnapshotReviewRequests } from "@/server/snapshot-review-requests"
 import { listSigningDeclarations, type SigningDeclaration } from "@/server/snapshot-signing"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { draftTextVariables } from "@/lib/text-variables"
-import { approveSnapshotReview, declareSnapshotSigned, duplicateSnapshot, nameSnapshot, requestSnapshotReview, restoreSnapshot, returnSnapshotReview, undoRevision } from "./actions"
+import { approveSnapshotReview, changeSnapshotLabel, declareSnapshotSigned, duplicateSnapshot, nameSnapshot, requestSnapshotReview, restoreSnapshot, returnSnapshotReview, undoRevision } from "./actions"
 import { ReviewDecisionForm } from "./review-decision-form"
 import { ReviewRequestForm } from "./review-request-form"
 import { RestoreSnapshotForm } from "./restore-form"
@@ -104,10 +105,10 @@ export default async function VersionsPage({ params, searchParams }: {
     listSigningDeclarations(pool, scope),
     against === undefined ? null : readContract(pool, scope, against),
     listSnapshotReviewRequests(pool, scope),
-    readOrganisation(pool, scope),
+    readOrganisation(pool, scope), listSnapshotDisplayLabels(pool, scope),
   ]).catch(() => null)
   if (!history) return <IdentityUnavailable />
-  const [head, { revisions, olderThan }, selected, snapshots, signing, target, reviewRequests, organisation] = history
+  const [head, { revisions, olderThan }, selected, snapshots, signing, target, reviewRequests, organisation, labels] = history
   if (!head || (compare !== undefined && !selected) || (against !== undefined && !target)) notFound()
   let undoPreview = null
   if (undo !== undefined) {
@@ -143,7 +144,7 @@ export default async function VersionsPage({ params, searchParams }: {
   const comparisonRevisions = Array.from(new Set([
     head.revision, comparison.revision, ...revisions.map(item => item.revision), ...snapshots.map(item => item.revision),
   ])).sort((left, right) => right - left)
-  const revisionSearch = await getTranslations("revisionSearch")
+  const [revisionSearch, labelText] = await Promise.all([getTranslations("revisionSearch"), getTranslations("snapshotLabels")])
   const revisionToName = selected?.revision ?? head.revision
   const starterName = findStarterVersion(head.starterId, head.starterVersion)?.title ?? head.starterId
   const defaultCopyTitle = head.title.length + copySuffix.length <= contractTitleLimit ? head.title + copySuffix : head.title
@@ -189,11 +190,32 @@ export default async function VersionsPage({ params, searchParams }: {
           const [current, ...earlier] = signing.get(snapshot.id) ?? []
           const review = reviewRequests.get(snapshot.revision)
           const approved = review?.outcome === "approved"
+          const history = labels.get(snapshot.id) ?? []
+          const label = history[0]?.label ?? snapshot.name
+          const labelVersion = history[0]?.version ?? 0
           const declarationId = randomUUID()
           return <li key={snapshot.id} id={`snapshot-${snapshot.id}`} className="version-row snapshot-version">
             <div className="organisation-title">
-              <strong>{snapshot.name}</strong>
+              <strong>{label}</strong>
+              {label !== snapshot.name && <span>{labelText("original", { name: snapshot.name })}</span>}
               <span>Revision {snapshot.revision} · <time dateTime={snapshot.namedAt.toISOString()}>{utcDate.format(snapshot.namedAt)} UTC</time></span>
+              {head.canEdit && <details className="snapshot-copy-form">
+                <summary>{labelText("change")}</summary>
+                <NameForm key={labelVersion} label={labelText("field")} initialName={label} nameLimit={snapshotNameLimit}
+                  createLabel={labelText("save")} pendingLabel={labelText("saving")}
+                  action={changeSnapshotLabel.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID(), labelVersion)} />
+              </details>}
+              {history.length > 0 && <details className="snapshot-copy-form">
+                <summary>{labelText("history")}</summary>
+                <ol className="discussion-history">
+                  {history.map((item, index) => <li key={item.version}>
+                    <p><strong>{item.label}</strong> · {item.author} ·{" "}
+                      <time dateTime={item.recordedAt.toISOString()}>{utcDate.format(item.recordedAt)} UTC</time>
+                    </p>
+                    <p>{labelText("previous", { label: history[index + 1]?.label ?? snapshot.name })}</p>
+                  </li>)}
+                </ol>
+              </details>}
               {review?.snapshotId === snapshot.id && <>
                 <p><strong>{approved ? "Approved internally" : review.outcome === "returned" ? "Returned for revision" : "Awaiting review"}</strong>
                   {" · "}Submitted by {review.author} ·{" "}
@@ -233,7 +255,7 @@ export default async function VersionsPage({ params, searchParams }: {
               {head.canEdit && <SigningForm key={current?.id ?? snapshot.id} declaration={current}
                 action={declareSnapshotSigned.bind(null, organisationId, projectId, contractId, snapshot.id, declarationId, current?.id ?? null)} />}
               {head.canEdit && <details className="snapshot-copy-form">
-                <summary aria-label={`Create a draft from this snapshot (${snapshot.name})`}>Create a draft from this snapshot</summary>
+                <summary aria-label={`Create a draft from this snapshot (${label})`}>Create a draft from this snapshot</summary>
                 <p>The new draft starts at revision 1. Review the parties, dates and amounts carried over from this snapshot.</p>
                 {copySchedules ? <>
                   <OmittedSchedules entries={copySchedules.get(snapshot.id) ?? []} />
@@ -245,19 +267,19 @@ export default async function VersionsPage({ params, searchParams }: {
               </details>}
             </div>
             <div className="version-actions">
-              <Link href={contractLink(contractHref, { revision: snapshot.revision })} aria-label={`Open snapshot ${snapshot.name}`}>Open</Link>
-              <Link href={`${versionsHref}?compare=${snapshot.revision}`} aria-label={`Compare snapshot ${snapshot.name}`}>Compare</Link>
-              <Link href={`${versionsHref}/${snapshot.id}/schedules`} aria-label={`Schedules for snapshot ${snapshot.name}`}>Schedules</Link>
+              <Link href={contractLink(contractHref, { revision: snapshot.revision })} aria-label={`Open snapshot ${label}`}>Open</Link>
+              <Link href={`${versionsHref}?compare=${snapshot.revision}`} aria-label={`Compare snapshot ${label}`}>Compare</Link>
+              <Link href={`${versionsHref}/${snapshot.id}/schedules`} aria-label={`Schedules for snapshot ${label}`}>Schedules</Link>
               {head.canExport && <Link href={`${versionsHref}/${snapshot.id}/print`}
-                aria-label={`Print view for snapshot ${snapshot.name}`}>Print view</Link>}
+                aria-label={`Print view for snapshot ${label}`}>Print view</Link>}
               {(head.canExport || organisation?.role === "reviewer") && <Link href={`${contractHref}/checks?snapshot=${snapshot.id}`}
-                aria-label={`Check integrity of snapshot ${snapshot.name}`}>Check integrity</Link>}
+                aria-label={`Check integrity of snapshot ${label}`}>Check integrity</Link>}
               {head.canEdit && <Link href={`/workspace/${organisationId}/projects/${projectId}/templates/project?${new URLSearchParams({
                 contract: contractId, snapshot: snapshot.id,
-              })}`} aria-label={`Create a template outline from ${snapshot.name}`}>Use outline</Link>}
+              })}`} aria-label={`Create a template outline from ${label}`}>Use outline</Link>}
               {head.canEdit && !review && <ReviewRequestForm
                 action={requestSnapshotReview.bind(null, organisationId, projectId, contractId, snapshot.id)} />}
-              {head.canEdit && <RestoreSnapshotForm name={snapshot.name}
+              {head.canEdit && <RestoreSnapshotForm name={label}
                 action={restoreSnapshot.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID(), head.revision)} />}
             </div>
           </li>
