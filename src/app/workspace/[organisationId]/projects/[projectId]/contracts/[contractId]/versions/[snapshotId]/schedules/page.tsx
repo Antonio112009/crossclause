@@ -8,9 +8,29 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { contractLink } from "@/lib/contract-links"
 import { validUuid } from "@/server/organisations"
-import { readSnapshotScheduleRegister } from "@/server/snapshot-schedules"
+import { readSnapshotScheduleRegister, type ScheduleDependency } from "@/server/snapshot-schedules"
 import { changeSnapshotSchedule } from "../../actions"
 import { ScheduleForm } from "./schedule-form"
+
+function IndirectLinks({ items, projectHref, id, heading }: {
+  items: ScheduleDependency[]; projectHref: string; id: string; heading: string
+}) {
+  if (!items.length) return null
+  return <section className="workspace-projects" aria-labelledby={id}>
+    <h2 id={id}>{heading}</h2>
+    <ul className="organisation-list">
+      {items.map(({ item, via }) => <li key={`${item.contractId}:${item.snapshotId}`} className="version-row">
+        <div className="organisation-title">
+          <strong>{item.title}</strong>
+          <span>{item.name} · Revision {item.revision}</span>
+          <span>Via {via.map(snapshot => `${snapshot.title} · ${snapshot.name} · Revision ${snapshot.revision}`).join(" → ")}</span>
+        </div>
+        <Link prefetch={false} href={contractLink(`${projectHref}/contracts/${item.contractId}`, { revision: item.revision })}
+          aria-label={`Open ${item.title}, revision ${item.revision}`}>Open revision</Link>
+      </li>)}
+    </ul>
+  </section>
+}
 
 export default async function ScheduleRegisterPage({ params }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string; snapshotId: string }>
@@ -25,7 +45,7 @@ export default async function ScheduleRegisterPage({ params }: {
     { organisationId, projectId, contractId, snapshotId, actorId: identity.actor.id }).catch(() => undefined)
   if (register === undefined) return <IdentityUnavailable />
   if (!register) notFound()
-  const { agreement, links, candidates, usedBy } = register
+  const { agreement, links, candidates, usedBy, indirectSchedules, indirectAgreements } = register
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={`${versionsHref}#snapshot-${snapshotId}`} className="workspace-back">
@@ -41,11 +61,12 @@ export default async function ScheduleRegisterPage({ params }: {
           <div className="organisation-title">
             <strong>{item.title}</strong>
             <span>{item.name} · Revision {item.revision}</span>
+            {item.headRevision > item.revision && <span>Newer working revision {item.headRevision}</span>}
           </div>
           <div className="version-actions">
             <Link href={contractLink(`${projectHref}/contracts/${item.contractId}`, { revision: item.revision })}
               aria-label={`Open ${item.title}, revision ${item.revision}`}>Open schedule</Link>
-            {agreement.canEdit && item.linkId && <ScheduleForm label="Remove schedule"
+            {agreement.canEdit && <ScheduleForm label="Remove schedule"
               action={changeSnapshotSchedule.bind(null, organisationId, projectId, contractId, snapshotId, "unlink", item.linkId)} />}
           </div>
         </li>)}
@@ -63,6 +84,7 @@ export default async function ScheduleRegisterPage({ params }: {
         </div>
       </ScheduleForm> : <p className="projects-empty">No other named snapshots are available in this project.</p>)}
     </section>
+    <IndirectLinks items={indirectSchedules} projectHref={projectHref} id="indirect-schedules-title" heading="Indirect schedules" />
     <section className="workspace-projects" aria-labelledby="agreements-using-schedule-title">
       <h2 id="agreements-using-schedule-title">Agreements using this snapshot</h2>
       {usedBy.length ? <ul className="organisation-list">
@@ -70,11 +92,13 @@ export default async function ScheduleRegisterPage({ params }: {
           <div className="organisation-title">
             <strong>{item.title}</strong>
             <span>{item.name} · Revision {item.revision}</span>
+            {item.headRevision > item.revision && <span>Newer working revision {item.headRevision}</span>}
           </div>
           <Link href={contractLink(`${projectHref}/contracts/${item.contractId}`, { revision: item.revision })}
             aria-label={`Open ${item.title}, revision ${item.revision}`}>Open agreement</Link>
         </li>)}
       </ul> : <p className="projects-empty">No agreements link to this snapshot.</p>}
     </section>
+    <IndirectLinks items={indirectAgreements} projectHref={projectHref} id="indirect-agreements-title" heading="Indirect agreements" />
   </IdentityShell>
 }
