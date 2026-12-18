@@ -266,6 +266,13 @@
     "changeLaw": "Change governing law"
   },
   "clientPreview": {
+    "copyReview": {
+      "title": "Unconfirmed substitutions",
+      "description": "These values were carried over from the source snapshot. Check that they apply to this agreement.",
+      "downloadTitle": "Review substitutions before downloading",
+      "back": "Back to the draft",
+      "download": "Download with these values"
+    },
     "namedTitle": "Print view",
     "namedRevision": "Revision {revision}",
     "versionHistory": "Back to version history",

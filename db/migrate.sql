@@ -778,4 +778,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (84);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 85
+) AS apply_copy_review_variables \gset
+
+\if :apply_copy_review_variables
+  \ir migrations/0085_copy_review_variables.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (85);
+\endif
+
 COMMIT;

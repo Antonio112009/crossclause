@@ -11,6 +11,7 @@ import { contractTabStorageKey, readContractTab } from "@/lib/contract-tabs"
 import { findStarterVersion } from "@/lib/starter-templates"
 import { readClauseNote } from "@/server/contract-notes"
 import { readContract } from "@/server/contracts"
+import { readCopySubstitutions } from "@/server/copy-substitutions"
 import { pdfRendererSocket } from "@/server/client-pdf"
 import { documentConversationsEnabled } from "@/server/document-conversations"
 import { contractDraftingQuestions } from "@/lib/drafting-questions"
@@ -38,9 +39,10 @@ export default async function ContractPage({ params, searchParams }: {
     readContract(pool, scope, target.revision),
     readProject(pool, scope, projectId),
     readOrganisation(pool, scope),
+    readCopySubstitutions(pool, scope),
   ]).catch(() => null)
   if (!context) return <IdentityUnavailable />
-  const [contract, project, organisation] = context
+  const [contract, project, organisation, copySubstitutions] = context
   if (!contract || !project || !organisation) notFound()
   const fixed = target.revision !== undefined
   if (target.clause && !contract.draft.order.includes(target.clause)) {
@@ -96,6 +98,7 @@ export default async function ContractPage({ params, searchParams }: {
     projectHref,
     projectSearchHref: project.archivedAt ? undefined : `/workspace/${organisationId}/search?project=${projectId}`,
     versionsHref: contractHref + "/versions",
+    copySubstitutions,
     chatHref: canEdit && documentConversationsEnabled() ? contractHref + "/chat" : undefined,
     variableSources: canEdit ? {
       snapshotLabels: contractHref + "/versions/labels",

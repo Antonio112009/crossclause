@@ -236,9 +236,9 @@ export async function duplicateContractSnapshot(pool: Pool, scope: ContractScope
     const law = parseGoverningLaw(source.lawCode, source.lawCustomName)
     if (law === undefined) throw Error("Invalid snapshot governing law")
     const original = readDraft(JSON.stringify(source.draft))
+    const available = draftTextVariables(original)
     const replacements = new Map<string, TextVariable>()
     if (input.variables?.size) {
-      const available = draftTextVariables(original)
       for (const [id, value] of input.variables) {
         const field = available.get(id)
         const replacement = field && readTextVariable({ ...field, value })
@@ -246,13 +246,16 @@ export async function duplicateContractSnapshot(pool: Pool, scope: ContractScope
         replacements.set(id, replacement)
       }
     }
+    const reviewVariables = [...available.values()]
+      .filter(field => (replacements.get(field.id)?.value ?? field.value) === field.value)
+      .map(field => field.id)
     const updated = applyVariableValues(original, replacements)
     const draft = { version: 3, ...remapDraftAnchors(updated, id => `clause-${copyUuid(input.copyId, id)}`) }
     const sourceProjectId = destinationProjectId.toLowerCase() === scope.projectId.toLowerCase() ? null : scope.projectId
     const sourceKey = `${scope.contractId.toLowerCase()}:${input.snapshotId.toLowerCase()}`
     const requestId = copyUuid(input.copyId, sourceProjectId ? `${sourceProjectId.toLowerCase()}:${sourceKey}` : sourceKey)
     return persistNewContract(client, { ...scope, projectId: destinationProjectId, contractId: input.copyId }, title, law, {
-      copy: { requestId, draft, letterhead: readRevisionLetterhead(source.letterhead), sourceProjectId },
+      copy: { requestId, draft, letterhead: readRevisionLetterhead(source.letterhead), sourceProjectId, reviewVariables },
     })
   })
 }
@@ -272,7 +275,7 @@ export function createContractFromProjectTemplate(pool: Pool, scope: ContractSco
 async function persistNewContract(client: PoolClient, scope: ContractScope, title: string, law: GoverningLaw | null, input: {
   starter?: StarterTemplate
   projectTemplate?: ProjectTemplate
-  copy?: { requestId: string; draft: { version: number } & OrderedDraft; letterhead: RevisionLetterhead | null; sourceProjectId: string | null }
+  copy?: { requestId: string; draft: { version: number } & OrderedDraft; letterhead: RevisionLetterhead | null; sourceProjectId: string | null; reviewVariables: string[] }
 }): Promise<ContractSummary | null> {
   const { starter, projectTemplate, copy } = input
   const { organisationId, projectId, contractId, actorId } = scope
@@ -281,6 +284,7 @@ async function persistNewContract(client: PoolClient, scope: ContractScope, titl
   const lawValues = [law?.code ?? null, law?.customName ?? null]
   const requestId = copy?.requestId ?? contractId
   const sourceProjectId = copy?.sourceProjectId ?? null
+  const reviewVariables = copy?.reviewVariables ?? []
   const result = await client.query<ContractSummary>(`
     INSERT INTO crossclause.contract (organisation_id, project_id, contract_id, created_by, title,
       starter_template_id, starter_template_version, project_template_id, project_template_version)
@@ -295,9 +299,9 @@ async function persistNewContract(client: PoolClient, scope: ContractScope, titl
     await client.query(`
       INSERT INTO crossclause.contract_revision
         (organisation_id, project_id, contract_id, revision, request_id, created_by, draft,
-          governing_law_code, governing_law_custom_name, letterhead)
-      VALUES ($1, $2, $3, 1, $4, $5, $6, $7, $8, $9)
-    `, [organisationId, projectId, contractId, requestId, actorId, draft, ...lawValues, copy?.letterhead ?? null])
+          governing_law_code, governing_law_custom_name, letterhead, copy_review_variables)
+      VALUES ($1, $2, $3, 1, $4, $5, $6, $7, $8, $9, $10)
+    `, [organisationId, projectId, contractId, requestId, actorId, draft, ...lawValues, copy?.letterhead ?? null, reviewVariables])
     return result.rows[0]
   }
 

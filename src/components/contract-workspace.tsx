@@ -22,6 +22,7 @@ import { DraftConflict } from "@/components/draft-conflict"
 import { List, ListOrdered } from "lucide-react"
 import dynamic from "next/dynamic"
 import { ContractPreview } from "@/components/contract-preview"
+import { CopySubstitutionList } from "@/components/copy-substitution-list"
 import { DocumentChat, documentChatSource, type ChatPassage } from "@/components/document-chat"
 import { ContractStructure } from "@/components/contract-structure"
 import { DraftColleagues } from "@/components/draft-colleagues"
@@ -43,6 +44,7 @@ import { RemoveClauseControl } from "@/components/remove-clause-control"
 import { clauseImpact } from "@/lib/clause-impact"
 import { numberedClauseMentions } from "@/lib/numbered-clause-mentions"
 import { documentFootnotes } from "@/lib/document-footnotes"
+import { pendingCopySubstitutions, type TextVariable } from "@/lib/text-variables"
 import type { StoredDraft } from "@/lib/draft-save"
 import {
   addClauseInEditor, clauseAt, clauseTitleLimit, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
@@ -153,6 +155,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const chatText = useTranslations("documentChat")
   const appearance = useTranslations("editorAppearance")
   const inspectorText = useTranslations("editorInspector")
+  const copyReviewText = useTranslations("clientPreview.copyReview")
+  const copyReviewDialog = useRef<HTMLDialogElement>(null)
+  const copyReviewHeading = useId()
+  const [docxReview, setDocxReview] = useState<{ draft: OrderedDraft; fields: TextVariable[] }>()
   const splitTrigger = useRef<HTMLButtonElement>(null)
   const mergeTrigger = useRef<HTMLButtonElement>(null)
   const previewTrigger = useRef<HTMLButtonElement>(null)
@@ -453,6 +459,18 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     } catch {
       setSaveState("failed")
     }
+  }
+
+  function reviewDocx() {
+    if (!editor || exportState === "preparing") return
+    const captured = draftFromEditor(editor.state.doc)
+    const fields = pendingCopySubstitutions(captured, stored?.copySubstitutions ?? [])
+    if (!fields.length) {
+      void downloadDocx(captured)
+      return
+    }
+    setDocxReview({ draft: captured, fields })
+    copyReviewDialog.current?.showModal()
   }
 
   async function downloadDocx(snapshot?: OrderedDraft): Promise<boolean> {
@@ -896,10 +914,27 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         {!stored && saveState === "failed" && <Button variant="outline" onClick={() => save(latest.current)}>Retry</Button>}
         {stored && exportable && <ContractPreview triggerRef={previewTrigger} href={stored.contractHref} revision={remote.confirmed.revision}
           clause={remote.confirmed.draft.order.includes(active) ? active : undefined}
-          letterhead={remote.confirmed.letterhead ?? null} unsaved={unsaved} paginated={stored.paginatedPreview} />}
+          letterhead={remote.confirmed.letterhead ?? null} unsaved={unsaved} paginated={stored.paginatedPreview}
+          savedDraft={remote.confirmed.draft} copySubstitutions={stored.copySubstitutions} />}
         {exportable && <Button className="print-control" variant="outline" aria-label="Download DOCX draft" title="Download DOCX draft"
-          disabled={!editor || exportState === "preparing"} onClick={() => downloadDocx()}><Download /><span>DOCX</span></Button>
+          disabled={!editor || exportState === "preparing"} onClick={reviewDocx}><Download /><span>DOCX</span></Button>
         }
+        {exportable && Boolean(stored?.copySubstitutions?.length) &&
+          <dialog ref={copyReviewDialog} aria-labelledby={copyReviewHeading} className="snapshot-dialog contract-preview"
+            onClose={event => { if (!event.currentTarget.open) setDocxReview(undefined) }}>
+            <section className="p-4">
+              <h2 id={copyReviewHeading}>{copyReviewText("downloadTitle")}</h2>
+              {docxReview && <CopySubstitutionList fields={docxReview.fields} />}
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" onClick={() => copyReviewDialog.current?.close()}>{copyReviewText("back")}</Button>
+                <Button disabled={!docxReview} onClick={() => {
+                  if (!docxReview) return
+                  copyReviewDialog.current?.close()
+                  void downloadDocx(docxReview.draft)
+                }}>{copyReviewText("download")}</Button>
+              </div>
+            </section>
+          </dialog>}
         {!stored && <SnapshotDialog draft={draft} capture={editor ? () => draftFromEditor(editor.state.doc) : undefined}
           download={downloadDocx} exportBusy={exportState === "preparing"} />}
         {!stored && exportable && <Button className="print-control" variant="outline" aria-label="Print draft" title="Print draft"

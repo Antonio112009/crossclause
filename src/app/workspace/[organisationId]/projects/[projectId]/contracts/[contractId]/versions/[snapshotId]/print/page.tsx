@@ -7,9 +7,13 @@ import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { SnapshotPdfDownload } from "@/components/snapshot-pdf-download"
+import { CopySubstitutionList } from "@/components/copy-substitution-list"
 import { SnapshotPrintFrame } from "@/components/snapshot-print-frame"
 import { validUuid } from "@/server/organisations"
+import { pendingCopySubstitutions } from "@/lib/text-variables"
 import { readClientSnapshot } from "@/server/client-snapshot"
+import { readCopySubstitutions } from "@/server/copy-substitutions"
+import { readContract } from "@/server/contracts"
 import { pdfRendererSocket } from "@/server/client-pdf"
 import { buttonVariants } from "@/components/ui/button"
 
@@ -21,9 +25,14 @@ export default async function SnapshotPrintPage({ params }: {
   const identity = await workspaceIdentity(organisationId)
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
-  const source = await readClientSnapshot(identity.runtime.applicationPool, scope, snapshotId).catch(() => undefined)
-  if (source === undefined) return <IdentityUnavailable />
+  const pool = identity.runtime.applicationPool
+  const context = await Promise.all([readClientSnapshot(pool, scope, snapshotId), readCopySubstitutions(pool, scope)]).catch(() => undefined)
+  if (!context) return <IdentityUnavailable />
+  const [source, carried] = context
   if (!source) notFound()
+  const saved = carried.length ? await readContract(pool, scope, source.snapshot.revision).catch(() => undefined) : null
+  if (saved === undefined || (carried.length && !saved?.canExport)) return <IdentityUnavailable />
+  const substitutions = saved ? pendingCopySubstitutions(saved.draft, carried) : []
 
   const [locale, text, home] = await Promise.all([getLocale(), getTranslations("clientPreview"), getTranslations("home")])
   const versions = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/versions`
@@ -35,6 +44,7 @@ export default async function SnapshotPrintPage({ params }: {
     <header className="workspace-intro">
       <h1>{text("namedTitle")}</h1>
       <p>{source.draft.title} · {source.snapshot.name} · {text("namedRevision", { revision: source.snapshot.revision })}</p>
+      <CopySubstitutionList fields={substitutions} />
       <div className="flex flex-wrap gap-2">
         <a href={`${versions}/${snapshotId}/print/word`}
           className={buttonVariants({ variant: "outline", className: "mt-3" })}>{text("wordDownload")}</a>
