@@ -5,13 +5,13 @@ import { renderPrintDocument } from "../lib/print-document.ts"
 
 export const printDocumentHeaders = {
   "Cache-Control": "private, no-store",
-  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
 }
 
-export function printDocumentResponse(draft: ClientDraft, letterhead?: LetterheadStyle) {
-  return new Response(renderPrintDocument(draft, letterhead), {
+export function printDocumentResponse(draft: ClientDraft, letterhead?: LetterheadStyle, logoSrc?: string) {
+  return new Response(renderPrintDocument(draft, letterhead, logoSrc), {
     headers: { ...printDocumentHeaders, "Content-Type": "text/html; charset=utf-8" },
   })
 }

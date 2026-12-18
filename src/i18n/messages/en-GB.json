@@ -382,6 +382,10 @@
     "labelHelp": "The text value appears in the client copy."
   },
   "letterheadDesigner": {
+    "logo": "Company logo",
+    "logoHelp": "Static PNG up to 256 KiB and 1,024 pixels on each side.",
+    "removeLogo": "Remove logo",
+    "invalidLogo": "Choose a static PNG no larger than 256 KiB.",
     "watermark": "Watermark",
     "watermarks": { "none": "None", "draft": "Draft", "confidential": "Confidential" },
     "undo": "Undo last change"

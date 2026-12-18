@@ -6,7 +6,6 @@ import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { clientDraftFromEditor } from "@/lib/contract"
 import { governingLawName } from "@/lib/governing-law"
 import { readContract } from "@/server/contracts"
 import { listProjectLetterheads } from "@/server/letterheads"
@@ -31,7 +30,6 @@ export default async function ContractSettingsPage({ params }: {
   if (contract === undefined) return <IdentityUnavailable />
   if (!contract?.canEdit) notFound()
   const letterheads = await listProjectLetterheads(pool, scope).catch(() => undefined)
-  const clientDraft = letterheads && clientDraftFromEditor(contract.draft, { title: contract.title, supplier: "", client: "" })
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
@@ -54,8 +52,8 @@ export default async function ContractSettingsPage({ params }: {
     </section>
     <section className="workspace-projects" aria-labelledby="contract-layout-title">
       <h2 id="contract-layout-title">Client layout</h2>
-      {letterheads && clientDraft ? <LetterheadForm key={contract.revision}
-        selected={contract.letterhead} letterheads={letterheads} draft={clientDraft}
+      {letterheads ? <LetterheadForm key={contract.revision}
+        selected={contract.letterhead} letterheads={letterheads} previewHref={href + "/preview"} revision={contract.revision}
         action={saveContractPresentation.bind(null, organisationId, projectId, contractId, randomUUID(), contract.revision)} />
         : <p role="status">Letterheads could not be loaded. Reopen these settings to try again.</p>}
     </section>

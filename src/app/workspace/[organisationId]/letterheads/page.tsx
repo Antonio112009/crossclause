@@ -10,6 +10,7 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { buttonVariants } from "@/components/ui/button"
 import { plainLetterhead } from "@/lib/letterheads"
 import { listLetterheads, listLetterheadVersions } from "@/server/letterheads"
+import { letterheadLogoDataUrl, resolveClientLogo } from "@/server/letterhead-logo"
 import { validUuid, readOrganisation } from "@/server/organisations"
 import { saveOrganisationLetterhead } from "./actions"
 import { LetterheadDesigner } from "./designer"
@@ -44,7 +45,11 @@ export default async function OrganisationLetterheads({ params, searchParams }: 
   const saved = version === undefined ? latest : versions.find(item => item.version === Number(version))
   if (requested && !saved) notFound()
 
-  const t = await getTranslations("letterheadDesigner")
+  const [logo, t] = await Promise.all([
+    resolveClientLogo(pool, scope, saved?.logoSha256).catch(() => null),
+    getTranslations("letterheadDesigner"),
+  ])
+  if (logo === null) return <IdentityUnavailable />
   const workspace = '/workspace/' + organisationId
   const href = workspace + '/letterheads'
   const selected = saved ? href + "?letterhead=" + saved.id : href
@@ -76,6 +81,8 @@ export default async function OrganisationLetterheads({ params, searchParams }: 
       initial={saved ?? { ...plainLetterhead, name: "" }} editing={Boolean(saved)} action={save} undoLabel={t("undo")}
       watermarkLabel={t("watermark")} watermarks={{
         none: t("watermarks.none"), draft: t("watermarks.draft"), confidential: t("watermarks.confidential"),
+      }} initialLogo={logo && letterheadLogoDataUrl(logo)} logoLabels={{
+        field: t("logo"), help: t("logoHelp"), remove: t("removeLogo"), invalid: t("invalidLogo"),
       }} />
   </IdentityShell>
 }

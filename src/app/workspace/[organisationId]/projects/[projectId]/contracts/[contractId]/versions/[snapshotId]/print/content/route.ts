@@ -2,6 +2,7 @@
 import { workspaceIdentity } from "@/app/_identity"
 import { validUuid } from "@/server/organisations"
 import { readClientSnapshot } from "@/server/client-snapshot"
+import { letterheadLogoDataUrl, resolveClientLogo } from "@/server/letterhead-logo"
 import { printDocumentHeaders as headers, printDocumentResponse } from "@/server/print-response"
 
 export async function GET(_request: Request, { params }: {
@@ -14,9 +15,11 @@ export async function GET(_request: Request, { params }: {
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
 
   try {
-    const source = await readClientSnapshot(identity.runtime.applicationPool, scope, snapshotId)
+    const pool = identity.runtime.applicationPool
+    const source = await readClientSnapshot(pool, scope, snapshotId)
     if (!source) return new Response(null, { status: 404, headers })
-    return printDocumentResponse(source.draft, source.letterhead)
+    const logo = await resolveClientLogo(pool, scope, source.letterhead?.logoSha256)
+    return printDocumentResponse(source.draft, source.letterhead, logo && letterheadLogoDataUrl(logo))
   } catch {
     return new Response(null, { status: 503, headers })
   }

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { validLogoSha256 } from "./letterhead-logo.ts"
+
 export const letterheadNameLimit = 120
 export const letterheadHeadingLimit = 120
 export const letterheadFooterLimit = 64
@@ -26,6 +28,7 @@ export type LetterheadStyle = {
   cover?: boolean
   footer?: string
   watermark?: LetterheadWatermark
+  logoSha256?: string
 }
 
 export const plainLetterhead: Readonly<LetterheadStyle> = {
@@ -59,7 +62,9 @@ function darkInk(colour: string) {
   return 1.05 / (0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05) >= 4.5
 }
 
-export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover" | "footer" | "watermark">, unknown> & { cover?: unknown; footer?: unknown; watermark?: unknown }): LetterheadDetails | null {
+export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover" | "footer" | "watermark" | "logoSha256">, unknown> & {
+  cover?: unknown; footer?: unknown; watermark?: unknown; logoSha256?: unknown
+}): LetterheadDetails | null {
   const name = singleLine(input.name, letterheadNameLimit)
   const heading = singleLine(input.heading, letterheadHeadingLimit)
   const footer = singleLine(input.footer === undefined ? "" : input.footer, letterheadFooterLimit)
@@ -67,10 +72,12 @@ export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cov
   const { paper, typeface, colour, cover } = input
   const watermark = input.watermark === undefined ? "none" : input.watermark
   if (watermark !== "none" && watermark !== "draft" && watermark !== "confidential") return null
+  const logoSha256 = input.logoSha256 ?? undefined
+  if (logoSha256 !== undefined && !validLogoSha256(logoSha256)) return null
   const margin = typeof input.margin === "string" && /^\d{2}$/.test(input.margin) ? Number(input.margin) : input.margin
   if (!name || heading === null || invalidFooter || (paper !== "a4" && paper !== "letter") || (typeface !== "serif" && typeface !== "sans") ||
     typeof margin !== "number" || !Number.isInteger(margin) || margin < 15 || margin > 35 ||
     typeof colour !== "string" || !darkInk(colour) || (cover !== undefined && typeof cover !== "boolean")) return null
   return { name, paper, margin, typeface, colour: colour.toLowerCase(), heading,
-    ...(cover && { cover }), ...(footer && { footer }), ...(watermark !== "none" && { watermark }) }
+    ...(cover && { cover }), ...(footer && { footer }), ...(watermark !== "none" && { watermark }), ...(logoSha256 && { logoSha256 }) }
 }
