@@ -3,7 +3,7 @@ import { validLogoSha256 } from "./letterhead-logo.ts"
 
 export const letterheadNameLimit = 120
 export const letterheadHeadingLimit = 120
-export const letterheadFooterLimit = 64
+export const letterheadMarginLineLimit = 64
 export const letterheadBodySize = { min: 10, max: 14, default: 11.5, step: 0.5 } as const
 
 export const letterheadPaper = {
@@ -29,6 +29,7 @@ export type LetterheadStyle = {
   cover?: boolean
   contents?: boolean
   footer?: string
+  runningHeader?: string
   watermark?: LetterheadWatermark
   logoSha256?: string
   bodyFontSize?: number
@@ -58,6 +59,11 @@ function singleLine(value: unknown, limit: number) {
   return trimmed.length <= limit ? trimmed : null
 }
 
+function marginLine(value: unknown) {
+  const line = singleLine(value === undefined ? "" : value, letterheadMarginLineLimit)
+  return line === null || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(line) ? null : line
+}
+
 function darkInk(colour: string) {
   if (colour.length !== 7 || !/^#[a-f0-9]{6}$/i.test(colour)) return false
   const channels = [1, 3, 5].map(start => parseInt(colour.slice(start, start + 2), 16) / 255)
@@ -72,13 +78,13 @@ export function parseLetterheadBodySize(input: unknown = letterheadBodySize.defa
   return size
 }
 
-export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover" | "contents" | "footer" | "watermark" | "logoSha256" | "bodyFontSize">, unknown> & {
-  cover?: unknown; contents?: unknown; footer?: unknown; watermark?: unknown; logoSha256?: unknown; bodyFontSize?: unknown
+export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover" | "contents" | "footer" | "runningHeader" | "watermark" | "logoSha256" | "bodyFontSize">, unknown> & {
+  cover?: unknown; contents?: unknown; footer?: unknown; runningHeader?: unknown; watermark?: unknown; logoSha256?: unknown; bodyFontSize?: unknown
 }): LetterheadDetails | null {
   const name = singleLine(input.name, letterheadNameLimit)
   const heading = singleLine(input.heading, letterheadHeadingLimit)
-  const footer = singleLine(input.footer === undefined ? "" : input.footer, letterheadFooterLimit)
-  const invalidFooter = footer === null || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(footer)
+  const footer = marginLine(input.footer)
+  const runningHeader = marginLine(input.runningHeader)
   const { paper, typeface, colour, cover, contents } = input
   const watermark = input.watermark === undefined ? "none" : input.watermark
   if (watermark !== "none" && watermark !== "draft" && watermark !== "confidential") return null
@@ -87,11 +93,11 @@ export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cov
   const bodyFontSize = parseLetterheadBodySize(input.bodyFontSize)
   if (bodyFontSize === null) return null
   const margin = typeof input.margin === "string" && /^\d{2}$/.test(input.margin) ? Number(input.margin) : input.margin
-  if (!name || heading === null || invalidFooter || (paper !== "a4" && paper !== "letter") || (typeface !== "serif" && typeface !== "sans") ||
+  if (!name || heading === null || footer === null || runningHeader === null || (paper !== "a4" && paper !== "letter") || (typeface !== "serif" && typeface !== "sans") ||
     typeof margin !== "number" || !Number.isInteger(margin) || margin < 15 || margin > 35 ||
     typeof colour !== "string" || !darkInk(colour) || (cover !== undefined && typeof cover !== "boolean") ||
     (contents !== undefined && typeof contents !== "boolean")) return null
   return { name, paper, margin, typeface, colour: colour.toLowerCase(), heading,
-    ...(cover && { cover }), ...(contents && { contents }), ...(footer && { footer }), ...(watermark !== "none" && { watermark }), ...(logoSha256 && { logoSha256 }),
+    ...(cover && { cover }), ...(contents && { contents }), ...(footer && { footer }), ...(runningHeader && { runningHeader }), ...(watermark !== "none" && { watermark }), ...(logoSha256 && { logoSha256 }),
     ...(bodyFontSize !== letterheadBodySize.default && { bodyFontSize }) }
 }

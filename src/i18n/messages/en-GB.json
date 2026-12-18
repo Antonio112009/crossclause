@@ -471,6 +471,7 @@
     "headingColour": "Heading colour",
     "firstHeading": "First-page heading line",
     "footer": "Footer line",
+    "runningHeader": "Header from page 2",
     "cover": "Add a title page",
     "saving": "Saving…",
     "saveVersion": "Save new version",

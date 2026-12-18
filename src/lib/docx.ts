@@ -130,6 +130,32 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
     })),
   ] : []
 
+  const pageHeader = (line?: string) => new Header({ children: [new Paragraph({
+    spacing: line ? { after: 0 } : undefined,
+    children: [
+      ...(line ? [new TextRun({ text: line, size: 16, color: colour, font: bodyFont.font })] : []),
+      ...(watermark ? [new Textbox({
+        style: {
+          position: "absolute", positionHorizontal: "center", positionHorizontalRelative: "page",
+          positionVertical: "center", positionVerticalRelative: "page", width: "420pt", height: "65pt",
+          wrapStyle: "none", zIndex: -251658752,
+        },
+        children: [new Paragraph({ alignment: AlignmentType.CENTER,
+          children: [new TextRun({ text: watermark.toUpperCase(), bold: true, font: "Arial", size: 92,
+            color: letterheadWatermarkColour.slice(1).toUpperCase() })],
+        })],
+      })] : []),
+    ],
+  })] })
+  const pageFooter = () => new Footer({ children: [new Paragraph({
+    alignment: style.footer ? AlignmentType.LEFT : AlignmentType.RIGHT,
+    tabStops: style.footer ? [{ type: TabStopType.RIGHT, position: twips(size.width) - 2 * margin }] : undefined,
+    children: [new TextRun({ size: 18, children: style.footer
+      ? [style.footer, new Tab(), PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES]
+      : [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES],
+    })],
+  })] })
+
   const document = new Document({
     title: draft.title,
     creator: "Crossclause",
@@ -142,29 +168,16 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
       id: "ContractTableHeader", name: "Contract table header", basedOn: "Normal", run: { bold: true },
     }] },
     sections: [{
-      properties: { page: { size: { width: twips(size.width), height: twips(size.height) },
-        margin: { top: margin, bottom: margin, left: margin, right: margin } } },
-      ...(watermark && { headers: { default: new Header({ children: [new Paragraph({
-        children: [new Textbox({
-          style: {
-            position: "absolute", positionHorizontal: "center", positionHorizontalRelative: "page",
-            positionVertical: "center", positionVerticalRelative: "page", width: "420pt", height: "65pt",
-            wrapStyle: "none", zIndex: -251658752,
-          },
-          children: [new Paragraph({ alignment: AlignmentType.CENTER,
-            children: [new TextRun({ text: watermark.toUpperCase(), bold: true, font: "Arial", size: 92,
-              color: letterheadWatermarkColour.slice(1).toUpperCase() })],
-          })],
-        })],
-      })] }) } }),
-      footers: { default: new Footer({ children: [new Paragraph({
-        alignment: style.footer ? AlignmentType.LEFT : AlignmentType.RIGHT,
-        tabStops: style.footer ? [{ type: TabStopType.RIGHT, position: twips(size.width) - 2 * margin }] : undefined,
-        children: [new TextRun({ size: 18, children: style.footer
-          ? [style.footer, new Tab(), PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES]
-          : [PageNumber.CURRENT, " / ", PageNumber.TOTAL_PAGES],
-        })],
-      })] }) },
+      properties: {
+        ...(style.runningHeader && { titlePage: true }),
+        page: { size: { width: twips(size.width), height: twips(size.height) },
+          margin: { top: margin, bottom: margin, left: margin, right: margin,
+            ...(style.runningHeader && { header: twips(style.margin / 2) }) } },
+      },
+      headers: style.runningHeader
+        ? { default: pageHeader(style.runningHeader), first: pageHeader() }
+        : watermark ? { default: pageHeader() } : undefined,
+      footers: { default: pageFooter(), ...(style.runningHeader && { first: pageFooter() }) },
       children: [
         ...(logo ? [new Paragraph({ keepNext: true, alignment: coverAlignment,
           spacing: { before: coverSpacing, after: 160 },

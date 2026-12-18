@@ -15,7 +15,7 @@ export async function saveOrganisationLetterhead(organisationId: string, id: str
     name: form.get("name"), paper: form.get("paper"), margin: form.get("margin"),
     typeface: form.get("typeface"), bodyFontSize: form.get("bodyFontSize") ?? undefined, colour: form.get("colour"), heading: form.get("heading"),
     cover: form.get("cover") === "on", contents: form.get("contents") === "on", footer: form.get("footer") ?? undefined,
-    watermark: form.get("watermark") ?? undefined,
+    watermark: form.get("watermark") ?? undefined, runningHeader: form.get("runningHeader") ?? undefined,
   })
   if (!details) return t("invalidSettings")
   if (![organisationId, id, requestId].every(validUuid)) return t("invalidTarget")
