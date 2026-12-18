@@ -112,7 +112,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [ORG-009](docs/requirements/workspace.md#org-009) Reuse client records · `draft` · `partial`
 - [x] [ORG-011](docs/requirements/workspace.md#org-011) Organise documents in nested project folders · `verified` · `passed`
 - [x] [ORG-012](docs/requirements/workspace.md#org-012) Browse, favourite and pin documents · `verified` · `passed`
-- [ ] [UX-001](docs/requirements/interface.md#ux-001) Choose interface language and appearance · `draft` · `partial`
+- [ ] [UX-001](docs/requirements/interface.md#ux-001) Choose interface language and appearance · `draft` · `passed`
 - [x] [UX-003](docs/requirements/interface.md#ux-003) Use tabs and compare documents · `verified` · `passed`
 - [x] [UX-004](docs/requirements/interface.md#ux-004) Use shortcuts and the command palette · `verified` · `passed`
 - [x] [UX-005](docs/requirements/interface.md#ux-005) Start on a personal Home page · `verified` · `passed`
