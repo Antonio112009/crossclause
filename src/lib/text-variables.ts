@@ -15,9 +15,13 @@ function variableText(value: unknown, limit: number) {
   return text && text.length <= limit && !/[\u0000-\u001f\u007f]/u.test(text) ? text : null
 }
 
+export function readTextVariableValue(value: unknown) {
+  return variableText(value, variableValueLimit)
+}
+
 export function readTextVariable(attrs: Record<string, unknown> | null | undefined): TextVariable | null {
   const name = variableText(attrs?.name, variableNameLimit)
-  const value = variableText(attrs?.value, variableValueLimit)
+  const value = readTextVariableValue(attrs?.value)
   const id = attrs?.id
   return name && value && typeof id === "string" && idPattern.test(id) ? { id: id.toLowerCase(), name, value } : null
 }

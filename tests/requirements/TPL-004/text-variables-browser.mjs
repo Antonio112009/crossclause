@@ -4,9 +4,12 @@ import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
+import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, readContract } from "../../../src/server/contracts.ts"
-import { createProject } from "../../../src/server/projects.ts"
+import { createProject, readProjectSettings, setProjectArchived } from "../../../src/server/projects.ts"
+import { saveSnapshotDisplayLabel } from "../../../src/server/snapshot-display-labels.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
@@ -116,6 +119,75 @@ try {
   for (const token of [firstToken, secondToken]) await token.getByText(revised, { exact: true }).waitFor()
   await page.goto(new URL(snapshot, origin).href)
   for (const token of [firstToken, secondToken]) await token.getByText(value, { exact: true }).waitFor()
+
+  const revision = (await readContract(pool, scope)).revision
+  const sourceSnapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision, name: "Draft before dispatch" })
+  const other = { ...scope, contractId: randomUUID() }
+  assert(await createContract(pool, other, "Another agreement in the same project"))
+  const emptyList = await page.request.get(workspace + `/projects/${scope.projectId}/contracts/${other.contractId}/versions/labels`)
+  assert.equal(emptyList.status(), 200)
+  assert.deepEqual(await emptyList.json(), [])
+  assert(await nameContractSnapshot(pool, other, { id: randomUUID(), revision: 1, name: "Other contract only" }))
+  const chosenLabel = "Issued for synthetic review"
+  const nextLabel = "Superseded synthetic review label"
+  const rename = (base, label) => saveSnapshotDisplayLabel(pool, scope, {
+    snapshotId: sourceSnapshot.id, requestId: randomUUID(), base, label,
+  })
+  assert.equal(await rename(0, chosenLabel), "saved")
+  const labelsHref = href + "/versions/labels"
+  const options = await page.request.get(labelsHref)
+  assert.equal(options.status(), 200)
+  assert.equal(options.headers()["cache-control"], "private, no-store")
+  assert.deepEqual((await options.json()).map(option => option.label), [chosenLabel, snapshotName])
+
+  await page.goto(href)
+  await outline.getByRole("button", { name: /Scope and deliverables$/ }).click()
+  await button(page, "Insert text variable").click()
+  await form.getByLabel("Variable name", { exact: true }).fill("Issued version")
+  const field = form.getByLabel("Text value", { exact: true })
+  await field.fill("Manual value remains available")
+  await page.route(labelsHref, route => route.fulfill({ status: 503 }))
+  const loadLabels = button(form, "Load saved version labels")
+  await loadLabels.click()
+  await form.getByRole("alert").getByText(/Could not load saved version labels/).waitFor()
+  assert.equal(await field.inputValue(), "Manual value remains available")
+  await page.unroute(labelsHref)
+  await loadLabels.click()
+  await form.getByText("The text value appears in the client copy.", { exact: true }).waitFor()
+  await form.getByLabel("Saved version label", { exact: true }).selectOption({ label: `Revision ${revision} · ${chosenLabel}` })
+  assert.equal(await field.inputValue(), chosenLabel)
+  await button(form, "Insert variable").click()
+  await canvas.getByText(chosenLabel, { exact: true }).waitFor()
+  await page.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
+  assert.equal(await rename(1, nextLabel), "saved")
+  await page.reload()
+  await canvas.getByText(chosenLabel, { exact: true }).waitFor()
+  assert.equal(await canvas.getByText(nextLabel, { exact: true }).count(), 0)
+
+  await button(page, "Preview saved contract").click()
+  const printedClause = print.locator(`#clause-${second}`)
+  await printedClause.getByText(chosenLabel).waitFor()
+  assert.equal(await printedClause.getByText(nextLabel).count(), 0)
+  await button(preview, "Close client preview").click()
+  const labelledDownload = page.waitForEvent("download")
+  await button(page, "Download DOCX draft").click()
+  const labelledWord = execFileSync("unzip", ["-p", await (await labelledDownload).path(), "word/document.xml"], { encoding: "utf8" })
+  assert(labelledWord.includes(chosenLabel) && !labelledWord.includes(nextLabel))
+
+  const reader = await browser.newPage()
+  reader.setDefaultTimeout(7500)
+  await page.goto(workspace + `/projects/${scope.projectId}/people`)
+  const invitee = { email: "reader@example.test", name: "Variable Reader", role: "reader", password }
+  await registerColleague(page, reader, invitee)
+  await enrolFirstSession(reader, { origin, ...invitee })
+  assert((await reader.goto(href)).ok())
+  await reader.getByRole("heading", { name: "Synthetic variables agreement", level: 1, exact: true }).waitFor()
+  assert.equal(await button(reader, "Insert text variable").count(), 0)
+  assert.equal((await reader.request.get(labelsHref)).status(), 404)
+
+  const settings = await readProjectSettings(pool, scope)
+  assert.equal(await setProjectArchived(pool, scope, settings.version, true), "saved")
+  assert.equal((await page.request.get(labelsHref)).status(), 404)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
