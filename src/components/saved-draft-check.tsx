@@ -40,39 +40,40 @@ export function SavedDraftCheck({ saved, starter, href, unsaved, hidden }: {
   }
 
   return <section className="draft-check" aria-labelledby={heading} hidden={hidden}>
-    <h3 id={heading}>Integrity check</h3>
+    <h3 id={heading}>{t("title")}</h3>
     <div className="draft-check-actions">
       <Button ref={runButton} type="button" size="sm" variant="outline" aria-controls={result ? results : undefined}
-        onClick={run}>{result ? "Run check again" : "Check saved revision"}</Button>
-      {result && <Button type="button" size="sm" variant="ghost" onClick={() => { setResult(undefined); runButton.current?.focus() }}>Clear results</Button>}
+        onClick={run}>{t(result ? "rerun" : "run")}</Button>
+      {result && <Button type="button" size="sm" variant="ghost" onClick={() => { setResult(undefined); runButton.current?.focus() }}>{t("clear")}</Button>}
     </div>
     {result && <div id={results} className="draft-check-results">
-      <p role="status">Revision {result.checked.revision} · Rules version {integrityRulesVersion}</p>
-      {result.checked.revision !== saved.revision && <p role="status">Revision {saved.revision} is available to check.</p>}
-      {unsaved && <p role="status">The editor has unsaved changes.</p>}
-      <p>{result.coveredClauses} {result.coveredClauses === 1 ? "clause" : "clauses"} checked for empty bodies and unresolved references.</p>
+      <p role="status">{t("revision", { revision: result.checked.revision, version: integrityRulesVersion })}</p>
+      {result.checked.revision !== saved.revision && <p role="status">{t("newRevision", { revision: saved.revision })}</p>}
+      {unsaved && <p role="status">{t("unsaved")}</p>}
+      <p>{t("coverage", { count: result.coveredClauses })}</p>
       <details className="space-y-2">
-        <summary className="cursor-pointer text-sm font-medium">Review scope</summary>
+        <summary className="cursor-pointer text-sm font-medium">{t("scope")}</summary>
         <dl className="space-y-1 text-sm">
-          <div><dt>Governing law</dt><dd>{result.checked.governingLaw ?? "To be selected"}</dd></div>
-          <div><dt>Intended execution date</dt><dd>{result.scope.execution ?? "To be supplied"}</dd></div>
-          <div><dt>Assessment date</dt><dd>{result.scope.assessment ?? "To be supplied"}</dd></div>
-          <div><dt>Legal pack</dt><dd>{result.scope.legalPack}</dd></div>
+          <div><dt>{t("law")}</dt><dd>{result.checked.governingLaw ?? t("lawPending")}</dd></div>
+          <div><dt>{t("execution")}</dt><dd>{result.scope.execution ?? t("datePending")}</dd></div>
+          <div><dt>{t("assessment")}</dt><dd>{result.scope.assessment ?? t("datePending")}</dd></div>
+          <div><dt>{t("legalPack")}</dt><dd>{t("packUnavailable")}</dd></div>
         </dl>
-        <p>{result.scope.nextInput}</p>
+        <p>{t(`nextSteps.${result.scope.nextStep}`, { dates: t(`dateLabels.${result.scope.datesNeeded}`) })}</p>
       </details>
-      {result.starter && <p>{result.starter.title} starter structure · Version {result.starter.version}</p>}
+      {result.starter && <p>{t("starter", { title: result.starter.title, version: result.starter.version })}</p>}
       {result.findings.length > 0 ? <ul>
         {result.findings.map(finding => <li key={finding.id}>
-          <div><strong>{finding.label}</strong><span>{finding.heading}</span>
+          <div><strong>{finding.kind === "broken-reference" ? t("brokenReference", { count: finding.count })
+            : t(finding.kind === "empty-clause" ? "emptyClause" : "missingSection")}</strong><span>{finding.heading}</span>
             {finding.clause && affected?.has(finding.clause) && <span className="font-semibold">{t("relatedEdit")}</span>}
           </div>
           <a href={contractLink(href, { revision: result.checked.revision, clause: finding.clause })}
-            aria-label={"Open " + finding.heading + " in revision " + result.checked.revision}>
-            {finding.clause ? "Open clause" : "Open revision"}
+            aria-label={t("findingLink", { heading: finding.heading, revision: result.checked.revision })}>
+            {t(finding.clause ? "openClause" : "openRevision")}
           </a>
         </li>)}
-      </ul> : <p>No structural findings in the checked clauses.</p>}
+      </ul> : <p>{t("noFindings")}</p>}
     </div>}
   </section>
 }
