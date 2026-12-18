@@ -56,7 +56,7 @@ On a systemd host, offer an opt-in daily timer for the existing database backup 
 
 **Acceptance.** Restore revisions, permissions, attachments and audit trail in isolation. Verify hashes, elapsed time and denial to an unrelated user. Notify operators on backup failure.
 
-In the self-hosted database walkthrough, restore draft hashes, a completed check and a fixed-revision Word export event to an isolated database. Compare the event’s revision, snapshot, actor, request and timestamp between the backup source and restore. Check that the restored owner can read the event and an unrelated account cannot. Report elapsed fixture recovery time.
+In the self-hosted database walkthrough, restore draft hashes, a completed check, a saved letterhead logo and a fixed-revision Word export event to an isolated database. Compare the logo bytes against the original digest and confirm that the saved letterhead still identifies the asset. Compare the event’s revision, snapshot, actor, request and timestamp between the backup source and restore. Check that the restored owner can read the event and logo and an unrelated account cannot. Report elapsed fixture recovery time.
 
 When the isolated renderer is enabled in the walkthrough, read the saved-revision PDF from the editor and verify its text before backing up. Restore the editor preparation and named snapshot exports with the rest of the history. Check that the editor preparation names the saved revision without a snapshot ID.
 
