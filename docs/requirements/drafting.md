@@ -183,7 +183,11 @@ When copying a named snapshot, preview its stored text variables and optionally 
 
 Before copying, list the separate schedules linked to the selected snapshot by contract, snapshot and revision. Explain that their links will be left out of the new draft. Show the same warning in the quick copy and variable review forms. Leave schedules linked to the source unchanged. If the list is unavailable, ask the editor to reopen the history before copying.
 
+The review form can select another active project in the source organisation. Use the source project by default and for quick copies. List only projects the editor can currently edit. Choose the destination in the same form as the copy title and replacement fields. Recheck editing access to both active projects when creating the copy. If the destination becomes unavailable, create no draft. Keep the entered title and replacement values, and require the editor to refresh the destinations or select another available project before submitting again. A repeated submission of the same reviewed copy creates one draft. Keep the source snapshot, project and schedules independent of the copy, and open the new draft in its destination.
+
 **Acceptance.** Editing a copy leaves the original intact. Flag omitted schedules and list unconfirmed substitutions before export.
+
+**Evidence.** [Copying variables and schedules with project access and retry checks](../../tests/requirements/DOC-011/copy-variables.test.mjs).
 
 <a id="doc-012"></a>
 ### DOC-012 · M0 · draft · Switch document views

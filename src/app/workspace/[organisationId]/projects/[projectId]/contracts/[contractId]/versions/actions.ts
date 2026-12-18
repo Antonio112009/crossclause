@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use server"
 
-import { revalidatePath } from "next/cache"
+import { refresh, revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { writableOrganisationIdentity } from "@/app/_identity"
@@ -9,7 +9,7 @@ import { validUuid } from "@/server/organisations"
 import { applyHistoricalUndo } from "@/server/historical-undo"
 import { nameContractSnapshot, restoreContractSnapshot } from "@/server/contract-snapshots"
 import { saveSnapshotDisplayLabel } from "@/server/snapshot-display-labels"
-import { contractTitle, duplicateContractSnapshot } from "@/server/contracts"
+import { contractTitle, duplicateContractSnapshot, snapshotCopyId } from "@/server/contracts"
 import { approveSnapshot, returnSnapshotForRevision, submitSnapshotForReview } from "@/server/snapshot-review-requests"
 import { linkSnapshotSchedule, unlinkSnapshotSchedule } from "@/server/snapshot-schedules"
 import { recordSigningDeclaration, signingDate } from "@/server/snapshot-signing"
@@ -65,7 +65,7 @@ export async function restoreSnapshot(organisationId: string, projectId: string,
 }
 
 export async function duplicateSnapshot(organisationId: string, projectId: string, contractId: string,
-  snapshotId: string, copyId: string, _previous: string | null, form: FormData) {
+  snapshotId: string, copyId: string, chooseDestination: boolean, _previous: string | null, form: FormData) {
   const identity = await writeScope(organisationId, projectId, contractId)
   if (!identity) return "Could not verify this request."
   const title = contractTitle(form.get("name"))
@@ -77,10 +77,21 @@ export async function duplicateSnapshot(organisationId: string, projectId: strin
     if (!validUuid(id) || typeof value !== "string" || variables.has(id)) return "Check the selected text fields."
     variables.set(id, value)
   }
-  const copy = await duplicateContractSnapshot(identity.pool, identity.scope, { snapshotId, copyId, title, variables })
-    .catch(() => null)
-  if (!copy) return "Could not create a draft from this snapshot. Reopen version history and try again."
-  redirect(`/workspace/${organisationId}/projects/${projectId}/contracts/${copy.id}`)
+  const destination = chooseDestination ? form.get("destination") : projectId
+  const requestId = chooseDestination ? form.get("copyRequestId") : copyId
+  const t = await getTranslations("snapshotCopy")
+  if (typeof destination !== "string" || !validUuid(destination) || typeof requestId !== "string" || !validUuid(requestId)) {
+    return t("failed")
+  }
+  const id = chooseDestination ? snapshotCopyId(requestId, destination) : requestId
+  const copy = await duplicateContractSnapshot(identity.pool, identity.scope, {
+    snapshotId, copyId: id, title, variables, destinationProjectId: destination,
+  }).catch(() => null)
+  if (!copy) {
+    if (chooseDestination) refresh()
+    return t("failed")
+  }
+  redirect(`/workspace/${organisationId}/projects/${destination}/contracts/${copy.id}`)
 }
 
 export async function declareSnapshotSigned(organisationId: string, projectId: string, contractId: string,

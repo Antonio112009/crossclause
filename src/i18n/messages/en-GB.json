@@ -424,6 +424,12 @@
     "unavailable": "These security settings are unavailable.",
     "reopen": "Reopen security settings to review the latest requirement."
   },
+  "snapshotCopy": {
+    "destination": "Destination project",
+    "unavailable": "Selected project unavailable",
+    "refresh": "Refresh projects",
+    "failed": "Could not create the copy. Check access to both projects and try again."
+  },
   "revisionComparison": {
     "variablesChanged": "Contract variables changed",
     "revision": "Revision {revision}",
