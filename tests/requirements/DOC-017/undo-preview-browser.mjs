@@ -3,9 +3,11 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
+import { nameContractSnapshot, readContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, listContractRevisions, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { applyHistoricalUndo } from "../../../src/server/historical-undo.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
+import { approveSnapshot, listSnapshotReviewRequests, submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -42,7 +44,7 @@ try {
   const access = await listProjectAccess(pool, scope)
   const editor = { ...scope, actorId: access.find(grant => grant.email === invitedEditor.email)?.id }
   assert(editor.actorId)
-  assert(await createContract(pool, scope, "Synthetic deadline agreement"))
+  assert(await createContract(pool, scope, "Synthetic deadline agreement", undefined, { code: "EW", customName: null }))
   const url = project + "/contracts/" + scope.contractId + "/versions"
   const initial = await readContract(pool, scope)
   const [clause] = initial.draft.order
@@ -51,16 +53,23 @@ try {
   const changedDeadline = "Give notice within 30 days."
   const laterDeadline = "Give notice within 45 days."
   const laterSentence = "Copy the new accounts contact."
-  draft.clauses[clause].content = [paragraph(originalDeadline), paragraph("Copy accounts.")]
+  const priorSentence = "Copy accounts."
+  draft.clauses[clause].content = [paragraph(originalDeadline + " " + priorSentence)]
   const save = async (version, scope) => {
     const saved = await saveContract(pool, scope, { requestId: randomUUID(), base: version - 1, draft })
     assert.equal(saved.status, "saved")
     assert.equal(saved.revision, version)
   }
   await save(2, scope)
-  draft.clauses[clause].content[0] = paragraph(changedDeadline)
+  draft.clauses[clause].content[0] = paragraph(changedDeadline + " " + priorSentence)
   await save(3, scope)
-  draft.clauses[clause].content[1] = paragraph(laterSentence)
+  const approved = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 3, name: "Agreed fictional wording" })
+  assert(approved)
+  assert(await submitSnapshotForReview(pool, editor, approved.id))
+  assert.equal(await approveSnapshot(pool, scope, approved.id, "Approved for the synthetic test."), "saved")
+  const approvedDecision = (await listSnapshotReviewRequests(pool, scope)).get(3)
+  const approvedDraft = (await readContract(pool, scope, 3)).draft
+  draft.clauses[clause].content[0] = paragraph(changedDeadline + " " + laterSentence)
   await save(4, editor)
 
   await author.goto(url)
@@ -88,7 +97,10 @@ try {
   await author.locator("#revision-6").getByRole("link", { name: "Reverses revision 3", exact: true }).waitFor()
   const restored = await readContract(pool, scope)
   assert.equal(restored.revision, 6)
-  assert.deepEqual(restored.draft.clauses[clause].content, [originalDeadline, laterSentence, lateAddition].map(paragraph))
+  assert.deepEqual(restored.draft.clauses[clause].content, [originalDeadline + " " + laterSentence, lateAddition].map(paragraph))
+  assert.deepEqual(await readContractSnapshot(pool, scope, approved.id), approved)
+  assert.deepEqual((await listSnapshotReviewRequests(pool, scope)).get(3), approvedDecision)
+  assert.deepEqual((await readContract(pool, scope, approved.revision)).draft, approvedDraft)
   const [undo, collaborator, , original] = (await listContractRevisions(pool, scope)).revisions
   assert.equal(undo.authorId, scope.actorId)
   assert.equal(undo.undoesRevision, 3)
@@ -103,7 +115,7 @@ try {
   assert.deepEqual(await applyHistoricalUndo(pool, editor, replay), reversion)
   assert.equal((await readContract(pool, scope)).revision, 7)
 
-  draft.clauses[clause].content[0] = paragraph(laterDeadline)
+  draft.clauses[clause].content[0] = paragraph(laterDeadline + " " + laterSentence)
   await save(8, editor)
   await author.goto(url + "?undo=3")
   await preview(3).getByText("Review the conflicting changes manually.", { exact: true }).waitFor()
@@ -126,7 +138,7 @@ try {
   assert.equal((await applyHistoricalUndo(pool, scope, { revision: 9, base: 10, requestId: randomUUID() })).status, "blocked")
   assert.equal((await readContract(pool, scope)).revision, 10)
   const earlier = await readContract(pool, scope, 3)
-  assert.equal(earlier.draft.clauses[clause].content[0].content[0].text, changedDeadline)
+  assert.equal(earlier.draft.clauses[clause].content[0].content[0].text, changedDeadline + " " + priorSentence)
 
   const response = `clause-${randomUUID()}`
   draft.order.push(response)
@@ -147,6 +159,25 @@ try {
   await author.waitForURL(url + "#revision-14")
   assert.equal((await readContract(pool, scope)).draft.clauses[response].content[0].content[0].text,
     "Respond within two working days.")
+
+  const variableId = randomUUID()
+  const setAmount = value => {
+    draft.clauses[response].content[0].content = [{ type: "textVariable", attrs: { id: variableId, name: "Response fee", value } }]
+  }
+  setAmount("£150")
+  await save(15, scope)
+  setAmount("£175")
+  await save(16, scope)
+  setAmount("£200")
+  await save(17, editor)
+  await author.goto(url + "?undo=16")
+  const conflictingAmount = preview(16).locator("details").filter({ hasText: "Variable · Response fee" })
+  for (const [label, value] of [["Before revision 16", "£150"], ["Revision 16", "£175"], ["Current revision 17", "£200"]]) {
+    await conflictingAmount.getByRole("heading", { name: label, exact: true }).locator("..").getByText(value, { exact: true }).waitFor()
+  }
+  assert.equal(await apply(preview(16)).count(), 0)
+  assert.equal((await applyHistoricalUndo(pool, scope, { revision: 16, base: 17, requestId: randomUUID() })).status, "blocked")
+  assert.equal((await readContract(pool, scope)).revision, 17)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

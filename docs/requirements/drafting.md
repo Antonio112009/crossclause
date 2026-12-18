@@ -227,7 +227,7 @@ Link multiple amendments to the original snapshot. Record execution and effectiv
 **Acceptance.** With three differently dated amendments, check original, intermediate and current views. Surface unknown dates and conflicting precedence without silently choosing. Renumbering retains lineage.
 
 <a id="doc-017"></a>
-### DOC-017 · M0 · draft · Undo an individual change safely
+### DOC-017 · M0 · verified · Undo an individual change safely
 
 Track every accepted content, formatting and structural change within [attributed history](#doc-014). Group typing into meaningful edits. Local undo and redo target the current author’s actions. Authorised editors can separately select a historical change, preview its inverse against the current draft and confirm a new, attributed revision linked to the original. Preserve intervening contributions. Where later edits depend on the target, show the conflict and require manual reconciliation.
 
@@ -238,3 +238,5 @@ In a conflict-free undo preview, compare the structural checks for the current a
 An editor can apply a conflict-free preview as a new revision. Bind the action to the saved head used in that preview. Check project access, recompute the inverse on the server and require a new preview if the head has advanced. Attribute the revision to its editor and link to the revision it reverses. A repeated submission of the same confirmed preview returns the original result.
 
 **Acceptance.** A changes a deadline and B edits a separate sentence. Undoing A’s deadline preserves B’s work and both original entries. If B subsequently changed that same deadline, show the conflicting versions before any reversal. Recheck affected references and findings. An approved snapshot remains immutable.
+
+**Evidence.** [Attribution, conflicts within a paragraph, variable values and approval preservation](../../tests/requirements/DOC-017/undo-preview.test.mjs), and [ordinary undo and redo in the editor](../../tests/requirements/UX-004/commands.test.mjs).
