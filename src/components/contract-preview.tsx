@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useId, useRef, useState } from "react"
+import { useId, useRef, useState, type Ref } from "react"
 import { ExternalLink, Eye, Printer, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -12,8 +12,9 @@ import { printClauseAnchor } from "@/lib/print-document"
 type PreviewLayout = Pick<RevisionLetterhead, "name" | "version" | "paper" | "typeface"> | null
 type Preview = { revision: number; clause?: ClauseId; letterhead: PreviewLayout; attempt: number }
 
-export function ContractPreview({ href, revision, clause, letterhead, unsaved }: {
+export function ContractPreview({ href, revision, clause, letterhead, unsaved, triggerRef }: {
   href: string; revision: number; clause?: ClauseId; letterhead: PreviewLayout; unsaved: boolean
+  triggerRef?: Ref<HTMLButtonElement>
 }) {
   const t = useTranslations("clientPreview")
   const heading = useId()
@@ -46,7 +47,7 @@ export function ContractPreview({ href, revision, clause, letterhead, unsaved }:
   const paper = letterheadPaper[layout?.paper ?? plainLetterhead.paper].label
   const wordFont = letterheadTypefaces[layout?.typeface ?? plainLetterhead.typeface].word
   return <>
-    <Button className="print-control" variant="outline" aria-haspopup="dialog" aria-label={t("open")}
+    <Button ref={triggerRef} className="print-control" variant="outline" aria-haspopup="dialog" aria-label={t("open")}
       title={t("open")} onClick={() => { load(); dialog.current?.showModal() }}>
       <Eye aria-hidden="true" /><span>{t("button")}</span>
     </Button>

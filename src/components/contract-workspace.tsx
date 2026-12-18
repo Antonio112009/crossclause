@@ -132,6 +132,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const t = useTranslations("outlineClause")
   const splitTrigger = useRef<HTMLButtonElement>(null)
   const mergeTrigger = useRef<HTMLButtonElement>(null)
+  const previewTrigger = useRef<HTMLButtonElement>(null)
   const [draft, setDraft] = useState(initial)
   const initialCanWrite = stored?.canEdit ?? true
   const [reading, setReading] = useState(false)
@@ -755,7 +756,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         <ContractCommands draft={draft} editor={editor} editable={editable} selectClause={selectClause}
           openSplit={() => splitTrigger.current?.click()} openMerge={() => mergeTrigger.current?.click()}
           versionsHref={stored?.versionsHref} notesHref={notesHref} noteRevision={!unsaved ? remote.confirmed.revision : undefined}
-          canPrint={exportable} searchHref={stored?.projectSearchHref} />
+          openPreview={exportable ? () => {
+            if (stored) previewTrigger.current?.click()
+            else window.print()
+          } : undefined} searchHref={stored?.projectSearchHref} />
       </div>
     </header>
 
@@ -788,7 +792,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         {stored && canWrite && (remote.status === "retry" || remote.status === "unavailable") &&
           <Button variant="outline" onClick={remote.save}>Retry</Button>}
         {!stored && saveState === "failed" && <Button variant="outline" onClick={() => save(latest.current)}>Retry</Button>}
-        {stored && exportable && <ContractPreview href={stored.contractHref} revision={remote.confirmed.revision}
+        {stored && exportable && <ContractPreview triggerRef={previewTrigger} href={stored.contractHref} revision={remote.confirmed.revision}
           clause={remote.confirmed.draft.order.includes(active) ? active : undefined}
           letterhead={remote.confirmed.letterhead ?? null} unsaved={unsaved} />}
         {exportable && <Button className="print-control" variant="outline" aria-label="Download DOCX draft" title="Download DOCX draft"

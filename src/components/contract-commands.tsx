@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { adjacentClauses, clauseSplitPoint, selectionForNote, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 
-export function ContractCommands({ draft, editor, editable, selectClause, versionsHref, notesHref, noteRevision, canPrint, searchHref, openSplit, openMerge }: {
+export function ContractCommands({ draft, editor, editable, selectClause, versionsHref, notesHref, noteRevision, openPreview, searchHref, openSplit, openMerge }: {
   draft: OrderedDraft
   editor: Editor | null
   editable: boolean
@@ -14,7 +14,7 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   versionsHref?: string
   notesHref?: string
   noteRevision?: number
-  canPrint: boolean
+  openPreview?: () => void
   searchHref?: string
   openSplit: () => void
   openMerge: () => void
@@ -73,7 +73,7 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   if (versionsHref && editable) actions.push({
     id: "snapshot", label: t("snapshot"), run: () => window.location.assign(versionsHref + "#item-name"),
   })
-  if (canPrint && editor) actions.push({ id: "print", label: t("print"), run: () => window.print() })
+  if (openPreview && editor) actions.push({ id: "print", label: t("print"), run: openPreview })
 
   const terms = query.toLowerCase().trim().split(/\s+/)
   const matches = (label: string) => terms.every(term => label.toLowerCase().includes(term))
