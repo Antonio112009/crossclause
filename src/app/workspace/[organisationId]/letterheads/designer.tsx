@@ -2,10 +2,11 @@
 "use client"
 
 import { useActionState, useRef, useState } from "react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import type { ClientDraft } from "@/lib/contract"
 import {
-  letterheadFooterLimit, letterheadHeadingLimit, letterheadNameLimit, letterheadPaper, letterheadTypefaces, parseLetterhead, type LetterheadDetails, type LetterheadWatermark,
+  letterheadFooterLimit, letterheadHeadingLimit, letterheadNameLimit, letterheadPaper, letterheadTypefaces, letterheadWatermarks, parseLetterhead, type LetterheadDetails, type LetterheadWatermark,
 } from "@/lib/letterheads"
 import { inspectStaticLetterheadPng, letterheadLogoBytes } from "@/lib/letterhead-logo"
 import { renderPrintDocument } from "@/lib/print-document"
@@ -39,11 +40,10 @@ type LetterheadForm = Omit<LetterheadDetails, "margin" | "cover" | "contents" | 
 }
 type LetterheadEdits = { values: LetterheadForm; previous: LetterheadForm[]; field?: keyof LetterheadForm }
 
-export function LetterheadDesigner({ initial, action, editing, undoLabel, watermarkLabel, watermarks, initialLogo, logoLabels, contentsLabel }: {
-  initial: LetterheadDetails; action?: SaveLetterhead; editing: boolean; undoLabel: string
-  watermarkLabel: string; watermarks: Record<LetterheadWatermark, string>
-  contentsLabel: string; initialLogo?: string; logoLabels: { field: string; help: string; remove: string; invalid: string }
+export function LetterheadDesigner({ initial, action, editing, initialLogo }: {
+  initial: LetterheadDetails; action?: SaveLetterhead; editing: boolean; initialLogo?: string
 }) {
+  const t = useTranslations("letterheadDesigner")
   const saved: LetterheadForm = { ...initial, margin: String(initial.margin), cover: Boolean(initial.cover),
     contents: Boolean(initial.contents), footer: initial.footer ?? "", watermark: initial.watermark ?? "none", logo: undefined }
   const [edits, setEdits] = useState<LetterheadEdits>({ values: saved, previous: [] })
@@ -127,93 +127,93 @@ export function LetterheadDesigner({ initial, action, editing, undoLabel, waterm
     <form className="identity-card identity-form letterhead-controls" action={submitLetterhead}
       onBlur={() => setEdits(current => current.field ? { ...current, field: undefined } : current)}>
       <fieldset disabled={!action || pending}>
-        <legend>Page settings</legend>
+        <legend>{t("pageSettings")}</legend>
         <div className="identity-input">
-          <label htmlFor="letterhead-name">Letterhead name</label>
+          <label htmlFor="letterhead-name">{t("name")}</label>
           <input id="letterhead-name" name="name" required maxLength={letterheadNameLimit}
             value={values.name} onChange={event => field("name", event.target.value)} />
         </div>
         <div className="identity-input">
-          <label htmlFor="letterhead-paper">Paper size</label>
+          <label htmlFor="letterhead-paper">{t("paperSize")}</label>
           <select id="letterhead-paper" name="paper" value={values.paper}
             onChange={event => field("paper", event.target.value as LetterheadDetails["paper"])}>
             {Object.entries(letterheadPaper).map(([id, option]) => <option key={id} value={id}>{option.label}</option>)}
           </select>
         </div>
         <div className="identity-input">
-          <label htmlFor="letterhead-margin">Margins (mm)</label>
+          <label htmlFor="letterhead-margin">{t("margins")}</label>
           <input id="letterhead-margin" name="margin" type="number" required min={15} max={35} step={1} value={values.margin}
             onChange={event => field("margin", event.target.value)} />
         </div>
         <div className="identity-input">
-          <label htmlFor="letterhead-typeface">Typeface</label>
+          <label htmlFor="letterhead-typeface">{t("typeface")}</label>
           <select id="letterhead-typeface" name="typeface" value={values.typeface}
             onChange={event => field("typeface", event.target.value as LetterheadDetails["typeface"])}>
-            {Object.entries(letterheadTypefaces).map(([id, option]) => <option key={id} value={id}>{option.label}</option>)}
+            {Object.keys(letterheadTypefaces).map(id => <option key={id} value={id}>{t(`typefaces.${id}`)}</option>)}
           </select>
         </div>
         <div className="identity-input">
-          <label htmlFor="letterhead-colour">Heading colour</label>
+          <label htmlFor="letterhead-colour">{t("headingColour")}</label>
           <input id="letterhead-colour" name="colour" type="color" value={values.colour}
             onChange={event => field("colour", event.target.value)} />
         </div>
         <div className="identity-input">
-          <label htmlFor="letterhead-heading">First-page heading line</label>
+          <label htmlFor="letterhead-heading">{t("firstHeading")}</label>
           <input id="letterhead-heading" name="heading" maxLength={letterheadHeadingLimit}
             value={values.heading} onChange={event => field("heading", event.target.value)} />
         </div>
         <div className="identity-input">
-          <label htmlFor="letterhead-footer">Footer line</label>
+          <label htmlFor="letterhead-footer">{t("footer")}</label>
           <input id="letterhead-footer" name="footer" maxLength={letterheadFooterLimit}
             value={values.footer} onChange={event => field("footer", event.target.value)} />
         </div>
         <div className="identity-input">
-          <label htmlFor="letterhead-watermark">{watermarkLabel}</label>
+          <label htmlFor="letterhead-watermark">{t("watermark")}</label>
           <select id="letterhead-watermark" name="watermark" value={values.watermark}
             onChange={event => field("watermark", event.target.value as LetterheadWatermark)}>
-            {Object.entries(watermarks).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            {Object.keys(letterheadWatermarks).map(id => <option key={id} value={id}>{t(`watermarks.${id}`)}</option>)}
           </select>
         </div>
         <div className="identity-input">
-          <label htmlFor="letterhead-logo">{logoLabels.field}</label>
+          <label htmlFor="letterhead-logo">{t("logo")}</label>
           <input id="letterhead-logo" type="file" accept="image/png,.png" aria-describedby="letterhead-logo-help"
             onChange={event => {
               const file = event.currentTarget.files?.[0]
               event.currentTarget.value = ""
               if (file) readLogo(file)
             }} />
-          <span id="letterhead-logo-help">{logoLabels.help}</span>
+          <span id="letterhead-logo-help">{t("logoHelp")}</span>
           {values.logo && <span>{values.logo.file.name}</span>}
-          {logoError && <p className="identity-error" role="alert">{logoLabels.invalid}</p>}
+          {logoError && <p className="identity-error" role="alert">{t("invalidLogo")}</p>}
           {logo && <Button type="button" variant="outline" onClick={() => {
             cancelLogoRead()
             field("logo", initialLogo ? null : undefined)
-          }}>{logoLabels.remove}</Button>}
+          }}>{t("removeLogo")}</Button>}
         </div>
         <label className="flex items-center gap-2">
           <input type="checkbox" name="cover" checked={values.cover} onChange={event => field("cover", event.target.checked)} />
-          Add a title page
+          {t("cover")}
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" name="contents" checked={values.contents}
             onChange={event => field("contents", event.target.checked)} />
-          {contentsLabel}
+          {t("contents")}
         </label>
         {action && <div className="drafting-decision-actions">
           <Button type="submit" disabled={logoLoading || !style || !values.name.trim() || (editing && !changed)}>
-            {pending ? "Saving…" : editing ? "Save new version" : "Create letterhead"}
+            {t(pending ? "saving" : editing ? "saveVersion" : "create")}
           </Button>
-          <Button type="button" variant="outline" disabled={!edits.previous.length} onClick={undo}>{undoLabel}</Button>
-          <Button type="button" variant="outline" disabled={!changed} onClick={reset}>Reset</Button>
+          <Button type="button" variant="outline" disabled={!edits.previous.length} onClick={undo}>{t("undo")}</Button>
+          <Button type="button" variant="outline" disabled={!changed} onClick={reset}>{t("reset")}</Button>
         </div>}
       </fieldset>
       {message && <p className="identity-error" role="alert">{message}</p>}
     </form>
 
     <section className="letterhead-sample" aria-labelledby="sample-title">
-      <header><h2 id="sample-title">Live sample</h2><p>Fonts depend on availability on your device.</p></header>
-      {style ? <iframe title="Sample contract layout" sandbox="" srcDoc={renderPrintDocument(sample, style, logo)} />
-        : <p role="status">Choose margins between 15 and 35 mm, and use a dark heading colour.</p>}
+      <header><h2 id="sample-title">{t("liveSample")}</h2><p>{t("fontAvailability")}</p></header>
+      {style ? <iframe title={t("sampleTitle")} sandbox="" srcDoc={renderPrintDocument(sample, style, logo)} />
+        : <p role="status">{t("invalidStyle")}</p>}
     </section>
   </div>
 }

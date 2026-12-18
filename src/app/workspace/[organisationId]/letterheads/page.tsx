@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { notFound } from "next/navigation"
-import { getTranslations } from "next-intl/server"
+import { NextIntlClientProvider } from "next-intl"
+import { getFormatter, getMessages, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -14,8 +15,6 @@ import { letterheadLogoDataUrl, resolveClientLogo } from "@/server/letterhead-lo
 import { validUuid, readOrganisation } from "@/server/organisations"
 import { saveOrganisationLetterhead } from "./actions"
 import { LetterheadDesigner } from "./designer"
-
-const formattedDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 
 export default async function OrganisationLetterheads({ params, searchParams }: {
   params: Promise<{ organisationId: string }>
@@ -45,9 +44,9 @@ export default async function OrganisationLetterheads({ params, searchParams }: 
   const saved = version === undefined ? latest : versions.find(item => item.version === Number(version))
   if (requested && !saved) notFound()
 
-  const [logo, t] = await Promise.all([
+  const [logo, t, format, { letterheadDesigner }, home] = await Promise.all([
     resolveClientLogo(pool, scope, saved?.logoSha256).catch(() => null),
-    getTranslations("letterheadDesigner"),
+    getTranslations("letterheadDesigner"), getFormatter(), getMessages(), getTranslations("home"),
   ])
   if (logo === null) return <IdentityUnavailable />
   const workspace = '/workspace/' + organisationId
@@ -57,32 +56,32 @@ export default async function OrganisationLetterheads({ params, searchParams }: 
   const save = readOnly ? undefined :
     saveOrganisationLetterhead.bind(null, organisationId, saved?.id ?? randomUUID(), saved?.version ?? 0, randomUUID())
 
-  return <IdentityShell wide actions={<SignOutButton />}>
+  return <IdentityShell wide actions={<SignOutButton label={home("signOut")} />}>
     <Link href={workspace} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
     <header className="workspace-intro project-heading">
-      <div><h1>Letterheads</h1>{saved && <p>{saved.name} · Version {saved.version}</p>}</div>
-      {saved && <Link className={buttonVariants({ variant: "outline" })} href={href}>New letterhead</Link>}
+      <div><h1>{t("title")}</h1>{saved && <p>{saved.name} · {t("version", { version: saved.version })}</p>}</div>
+      {saved && <Link className={buttonVariants({ variant: "outline" })} href={href}>{t("newLetterhead")}</Link>}
     </header>
-    {letterheads.length > 0 && <nav aria-label="Saved letterheads" className="letterhead-links">
+    {letterheads.length > 0 && <nav aria-label={t("savedLetterheads")} className="letterhead-links">
       {letterheads.map(item => <Link className={buttonVariants({ variant: "outline" })} key={item.id}
         href={href + "?letterhead=" + item.id} aria-current={saved?.id === item.id ? "page" : undefined}>{item.name}</Link>)}
     </nav>}
-    {saved && <section className="letterhead-version-list" aria-label="Version history">
-      <p>Saved <time dateTime={saved.createdAt.toISOString()}>{formattedDate.format(saved.createdAt)} UTC</time></p>
-      {versions.length > 1 && <nav aria-label="Letterhead versions" className="letterhead-links">
+    {saved && <section className="letterhead-version-list" aria-label={t("history")}>
+      <p>{t.rich("savedAt", { time: () => <time dateTime={saved.createdAt.toISOString()}>
+        {format.dateTime(saved.createdAt, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC
+      </time> })}</p>
+      {versions.length > 1 && <nav aria-label={t("versions")} className="letterhead-links">
         {versions.map(item => <Link key={item.version} className={buttonVariants({ variant: "outline" })}
           href={item === latest ? selected : selected + "&version=" + item.version}
           aria-current={item.version === saved.version ? "page" : undefined}>
-          {item === latest ? "Current version" : "Version " + item.version}
+          {item === latest ? t("currentVersion") : t("version", { version: item.version })}
         </Link>)}
       </nav>}
     </section>}
-    <LetterheadDesigner key={(saved?.id ?? "new") + ":" + (saved?.version ?? 0)}
-      initial={saved ?? { ...plainLetterhead, name: "" }} editing={Boolean(saved)} action={save} undoLabel={t("undo")}
-      watermarkLabel={t("watermark")} watermarks={{
-        none: t("watermarks.none"), draft: t("watermarks.draft"), confidential: t("watermarks.confidential"),
-      }} initialLogo={logo && letterheadLogoDataUrl(logo)} logoLabels={{
-        field: t("logo"), help: t("logoHelp"), remove: t("removeLogo"), invalid: t("invalidLogo"),
-      }} contentsLabel={t("contents")} />
+    <NextIntlClientProvider messages={{ letterheadDesigner }}>
+      <LetterheadDesigner key={(saved?.id ?? "new") + ":" + (saved?.version ?? 0)}
+        initial={saved ?? { ...plainLetterhead, name: "" }} editing={Boolean(saved)} action={save}
+        initialLogo={logo && letterheadLogoDataUrl(logo)} />
+    </NextIntlClientProvider>
   </IdentityShell>
 }

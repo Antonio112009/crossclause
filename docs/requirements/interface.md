@@ -19,9 +19,11 @@ Localise the editor’s client preview controls, revision label, accessible fram
 
 Use the selected interface language in organisation search for filters, result labels, actions, counts and feedback. Search the submitted words as entered. Show stored project and contract names, excerpts and user-entered roles, with links to the same revisions in both languages. Apply the same permissions.
 
+Use the selected language for the organisation’s [letterhead designer](templates.md#tpl-008), version history, controls, validation and save feedback. Display saved times in the interface language with UTC stated. Keep saved letterhead names and text as entered, and render the same client layout and sample document in either language.
+
 **Acceptance.** Switching to Russian and dark mode preserves the English original, jurisdiction, print colours, DOCX, PDF and reading position.
 
-**Evidence.** [Account language and saved wording in Chromium](../../tests/requirements/UX-001/interface-language.test.mjs) and [theme, reading position and client PDF and Word output in both languages](../../tests/requirements/UX-001/appearance.test.mjs).
+**Evidence.** [Account language and saved wording in Chromium](../../tests/requirements/UX-001/interface-language.test.mjs), [theme, reading position and client PDF and Word output in both languages](../../tests/requirements/UX-001/appearance.test.mjs) and [translated letterhead history with unchanged client rendering](../../tests/requirements/UX-001/letterheads.test.mjs).
 
 <a id="ux-002"></a>
 ### UX-002 · M1 · draft · Discuss and translate independently of document language
