@@ -52,7 +52,7 @@ Store each accepted save as an attributed revision and advance the document head
 **Evidence.** [Lost acknowledgement and autosave retry in Chromium](../../tests/requirements/DOC-003/autosave.test.mjs) and [co-editing recovery](../../tests/requirements/COL-003/co-edit.test.mjs).
 
 <a id="doc-004"></a>
-### DOC-004 · M0 · draft · Compare and restore snapshots
+### DOC-004 · M0 · verified · Compare and restore snapshots
 
 Editors name immutable snapshots. A named snapshot keeps the captured content even if the working draft changes, and editors can choose it for comparison and export. Capture a revision before review, submission for approval and export. Distinguish additions, deletions, moves, text changes and parameter changes. Restoration creates a revision.
 
