@@ -29,6 +29,8 @@ After an editor checks the saved draft, offer the governing law, execution date,
 
 **Acceptance.** Selecting Scotland cannot run EW. Ask for missing dates rather than assuming today.
 
+**Evidence.** [Current permissions and versioned governing law](../../tests/requirements/LAW-001/governing-law.test.mjs), and [explicit jurisdiction options, saved dates and disclosure when legal analysis is unavailable](../../tests/requirements/LAW-001/scope.test.mjs).
+
 <a id="law-002"></a>
 ### LAW-002 · M1 · draft · Register a source
 
