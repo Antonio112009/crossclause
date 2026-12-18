@@ -50,10 +50,18 @@ try {
   newer.clauses.services.content[0].content[0].text = "Working revision content only."
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft: newer })).status, "saved")
 
+  const content = contract + "/versions/" + snapshot.id + "/print/content"
+  await owner.route(content, route => route.fulfill({ status: 503, body: "Unavailable" }))
   await owner.goto(contract + "/versions")
   await owner.getByRole("link", { name: "Print view for snapshot Agreed export", exact: true }).click()
   await owner.getByRole("heading", { name: "Print view", exact: true }).waitFor()
   await owner.getByText("Synthetic printable agreement · Agreed export · Revision 2", { exact: true }).waitFor()
+  const print = button(owner, "Print or save as PDF")
+  await owner.getByRole("alert").getByText("Could not load the saved preview.", { exact: true }).waitFor()
+  assert(await print.isDisabled())
+  assert.equal(await owner.locator('iframe[title="Printable contract"]').isVisible(), false)
+  await owner.unroute(content)
+  await button(owner, "Refresh preview").click()
   const frame = owner.frameLocator('iframe[title="Printable contract"]')
   await frame.getByRole("heading", { name: "Synthetic printable agreement", exact: true }).waitFor()
   await frame.getByText(explanation, { exact: true }).waitFor()
@@ -63,9 +71,9 @@ try {
   await owner.locator('iframe[title="Printable contract"]').evaluate(element => {
     element.contentWindow.print = () => { element.dataset.printed = "true" }
   })
-  await button(owner, "Open print dialog").click()
+  await print.click()
   await owner.locator('iframe[data-printed="true"]').waitFor()
-  const content = owner.url() + "/content"
+  assert.equal(owner.url() + "/content", content)
   const response = await owner.request.get(content)
   assert.equal(response.status(), 200)
   assert.match(response.headers()["cache-control"], /no-store/)

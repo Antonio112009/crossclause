@@ -78,7 +78,7 @@ try {
   await frame.evaluate(element => {
     element.contentWindow.print = () => { element.dataset.printed = element.contentDocument.title }
   })
-  await button(modal, "Open print dialog").click()
+  await button(modal, "Print or save as PDF").click()
   assert.equal(await frame.getAttribute("data-printed"), "Synthetic preview agreement")
   await button(modal, "Close client preview").click()
   await modal.waitFor({ state: "hidden" })
@@ -117,7 +117,7 @@ try {
   await button(modal, "Refresh preview").click()
   await modal.getByRole("alert").filter({ hasText: "Could not load the saved preview." }).waitFor()
   assert.equal(await modal.locator("iframe").isVisible(), false)
-  assert(await button(modal, "Open print dialog").isDisabled())
+  assert(await button(modal, "Print or save as PDF").isDisabled())
   assert.equal(await newTab.count(), 0)
   assert.equal(await modal.getByText(wordPagination, { exact: true }).count(), 0)
   await owner.unroute(nextHref)

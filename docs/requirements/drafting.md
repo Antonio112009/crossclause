@@ -133,6 +133,8 @@ A saved manual page break is visible as a separator in the editor and client pre
 
 From a loaded client preview, open the displayed saved revision in a new browser tab, anchored to the clause selected when the preview opened if that clause exists in the saved document. Close the preview dialog and return focus and position to the editor. A newer save does not advance the separate tab. Recheck export permission on opening or reloading it. Make the action available after the preview has loaded successfully.
 
+Label the print control in both client previews so an editor can find the browser’s PDF option. Open the print dialog for the loaded saved revision. If a named snapshot’s preview fails to load, leave printing unavailable and offer a retry for the same snapshot with a fresh permission check.
+
 Identify the letterhead name, its pinned version and the paper size in a loaded client preview. Label the plain layout and its paper size when no letterhead is pinned. Keep those details tied to the previewed revision until the editor refreshes it. Keep the labels outside the client copy.
 
 Name the Word typeface of the previewed layout and explain that font substitution can change automatic page breaks in the exported document. Show this guidance alongside the loaded preview. Keep it outside the client copy. See [Microsoft’s guidance on missing fonts](https://support.microsoft.com/en-us/office/fonts/use-the-modern-font-picker-in-office).
