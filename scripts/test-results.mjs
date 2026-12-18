@@ -13,7 +13,10 @@ export default async function* results(events) {
       }
     }
     else if (data.details?.type !== 'suite') {
-      if (data.name.startsWith(id+' ')) counts.pass++
+      if (data.name.startsWith(id+' ')) {
+        counts.pass++
+        if (process.env.CROSSCLAUSE_REQUIREMENT_DIAGNOSTICS === '1') process.stderr.write('Passed ' + data.name + '\n')
+      }
       else counts.skipped++
     }
   }
