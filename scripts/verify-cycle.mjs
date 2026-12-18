@@ -49,11 +49,13 @@ async function observe(row) {
   const dir = join(suites, row.id)
   const env = {...process.env, CROSSCLAUSE_REQUIREMENT_ID:row.id}
   delete env.NODE_TEST_CONTEXT
+  // Each notification file starts its own server and database against the same compiled bundle.
+  const testFilesInParallel = row.id === 'COL-005' && env.CROSSCLAUSE_EXPECTED_BUILD_ID ? 2 : 1
   let result
   let failure
   try {
     result = await exec(process.execPath, [
-      '--test', '--test-concurrency=1', '--test-reporter=./scripts/test-results.mjs',
+      '--test', '--test-concurrency=' + testFilesInParallel, '--test-reporter=./scripts/test-results.mjs',
       ...files.map(f => join(dir,f))
     ], {cwd:root, env, encoding:'utf8', timeout:row.id === 'OPS-001' ? 360_000 : 120_000, killSignal:'SIGKILL'})
   } catch (error) {
