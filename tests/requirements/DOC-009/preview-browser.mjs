@@ -82,7 +82,7 @@ try {
   assert.equal(await active.getAttribute("aria-current"), "location")
 
   await open.click()
-  const newTab = modal.getByRole("link", { name: "Open preview in a new tab", exact: true })
+  const newTab = modal.getByRole("link", { name: "Open in a new tab", exact: true })
   const [detached] = await Promise.all([
     owner.context().waitForEvent("page"),
     newTab.click(),

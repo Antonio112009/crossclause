@@ -127,7 +127,7 @@
     "button": "Preview",
     "title": "Client preview",
     "revision": "Saved revision {revision}",
-    "newTab": "Open preview in a new tab",
+    "newTab": "Open in a new tab",
     "print": "Open print dialog",
     "close": "Close client preview",
     "loading": "Loading saved preview…",
