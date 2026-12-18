@@ -132,6 +132,14 @@
     "pinDenied": "This draft cannot be pinned with your current access.",
     "pinFailed": "Could not update the shared pin. Try again."
   },
+  "editorAppearance": {
+    "dark": "Dark appearance",
+    "toLight": "Switch to light appearance",
+    "toDark": "Switch to dark appearance",
+    "law": "Governing law",
+    "lawPending": "To be selected",
+    "changeLaw": "Change governing law"
+  },
   "clientPreview": {
     "open": "Preview saved contract",
     "button": "Preview",
@@ -167,7 +175,43 @@
     "signature": "Insert a printable signature block"
   },
   "draftCheck": {
-    "relatedEdit": "Recheck after related edit"
+    "relatedEdit": "Recheck after related edit",
+    "title": "Integrity check",
+    "run": "Check saved revision",
+    "rerun": "Run check again",
+    "clear": "Clear results",
+    "revision": "Revision {revision} · Rules version {version}",
+    "newRevision": "Revision {revision} is available to check.",
+    "unsaved": "The editor has unsaved changes.",
+    "coverage": "{count, plural, one {# clause} other {# clauses}} checked for empty bodies and unresolved references.",
+    "scope": "Review scope",
+    "law": "Governing law",
+    "lawPending": "To be selected",
+    "execution": "Intended execution date",
+    "assessment": "Assessment date",
+    "datePending": "To be supplied",
+    "legalPack": "Legal pack",
+    "packUnavailable": "Unavailable",
+    "dateLabels": {
+      "neither": "",
+      "execution": "intended execution date",
+      "assessment": "assessment date",
+      "both": "intended execution date and assessment date"
+    },
+    "nextSteps": {
+      "pack": "A legal pack is required to assess this scope.",
+      "law": "Choose the governing law for legal review.",
+      "dates": "Confirm the {dates} for legal review.",
+      "lawAndDates": "Choose the governing law and confirm the {dates} for legal review."
+    },
+    "starter": "{title} starter structure · Version {version}",
+    "emptyClause": "Empty clause",
+    "missingSection": "Missing starter section",
+    "brokenReference": "{count, plural, one {# unresolved internal reference} other {# unresolved internal references}}",
+    "findingLink": "Open {heading} in revision {revision}",
+    "openClause": "Open clause",
+    "openRevision": "Open revision",
+    "noFindings": "No structural findings in the checked clauses."
   },
   "editorInspector": {
     "resize": "Resize reference inspector",

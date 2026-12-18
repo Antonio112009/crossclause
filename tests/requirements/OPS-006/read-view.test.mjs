@@ -2,5 +2,5 @@
 import test from "node:test"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
-test("OPS-006 Read preserves the visible selection and opens references on desktop, tablet and phone", () =>
+test("OPS-006 keyboard reading preserves selection through findings, comparison and reference overlays", () =>
   runBrowserFixture("tests/requirements/OPS-006/read-view-browser.mjs"))

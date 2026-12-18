@@ -68,15 +68,15 @@ An organisation owner can place or release a preservation hold on a project, inc
 **Evidence.** [Project inventory before archive and after restoration](../../tests/requirements/OPS-005/project-inventory.test.mjs) and [owner-only hold history, conflicts and archive handling](../../tests/requirements/OPS-005/holds.test.mjs).
 
 <a id="ops-006"></a>
-### OPS-006 · M0 · draft · Support comfortable reading
+### OPS-006 · M0 · verified · Support comfortable reading
 
 Prioritise desktop, then tablet. Phones focus on reading and references. Full mobile editing is deferred. See [themes](interface.md#ux-001). Wide screens show the outline on the left, a white page with limited line length centrally and findings or a [linked clause](connections.md#lnk-007) on the right. Read hides panels and editing controls while retaining links. Restore panels and position on return. Preserve position on narrow screens. Support keyboard navigation, visible focus, screen reader labels, 200% zoom and non-colour status cues.
 
-Switching a working draft from Write to Read folds both panels and centres the document. Open the outline or a reference as an overlay while reading. Returning to Write restores its previous panel visibility. Keep the current reading position and editor selection through the change in layout.
+Switching a working draft from Write to Read folds both panels and centres the document. Open the outline or a reference as an overlay while reading. Opening the inspector overlay from the toolbar moves focus into it. Escape returns focus to the toolbar control without scrolling the document. Returning to Write restores its previous panel visibility. Keep the current reading position and editor selection through the change in layout and while comparing saved passages in a separate tab.
 
 **Acceptance.** At 768 and 1440 px toggle Read halfway through a long contract, inspect a finding, compare passages and return to the selection without mouse or lost text. At 360 px read a clause and return from a link.
 
-**Evidence.** [Reading position and reference overlays at desktop, tablet and phone widths](../../tests/requirements/OPS-006/read-view.test.mjs).
+**Evidence.** [Keyboard reading, findings, comparison and reference overlays at desktop, tablet and phone widths](../../tests/requirements/OPS-006/read-view.test.mjs) and [legibility at 200% zoom](../../tests/requirements/UX-010/layout.test.mjs).
 
 <a id="ops-007"></a>
 ### OPS-007 · M0 · draft · Measure performance

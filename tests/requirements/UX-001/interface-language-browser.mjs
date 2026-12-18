@@ -82,7 +82,7 @@ try {
   await page.goto(contract)
   await heading(page, title).waitFor()
   await page.getByText(wording, { exact: true }).waitFor()
-  await page.getByText(/Governing law · England and Wales/).waitFor()
+  await page.getByText("Применимое право · England and Wales", { exact: true }).waitFor()
   const previewHref = contract + "/preview?revision=2"
   const savedPreview = await page.request.get(previewHref)
   assert.equal(savedPreview.status(), 200)
