@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import { ArrowLeft, ArrowRight, Copy, FilePlus2, FileText, FileUp, LayoutTemplate, MessageSquare } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { getLocale, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { DraftCreationForm } from "@/components/draft-creation-form"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -13,17 +14,18 @@ import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
 import { addContract } from "../../actions"
 
-function CreationMethods({ href, templatesHref }: { href: string; templatesHref: string }) {
+async function CreationMethods({ href, templatesHref }: { href: string; templatesHref: string }) {
+  const t = await getTranslations("creationChooser")
   const methods = [
-    { title: "Blank draft", example: "Write a new agreement with your own clause structure.", icon: FilePlus2, href: href + "?method=blank" },
-    { title: "Starter template", example: "Use a starting outline for a statement of work.", icon: LayoutTemplate, href: templatesHref },
-    { title: "Copy a snapshot", example: "Reuse a previous agreement for a new engagement.", icon: Copy, href: href + "?method=copy" },
-    { title: "Import a document", example: "Bring an existing Word agreement into the editor.", icon: FileUp },
-    { title: "Guided interview", example: "Answer questions about scope, payment and approval.", icon: MessageSquare },
+    { title: t("blank"), example: t("blankExample"), icon: FilePlus2, href: href + "?method=blank" },
+    { title: t("template"), example: t("templateExample"), icon: LayoutTemplate, href: templatesHref },
+    { title: t("copy"), example: t("copyExample"), icon: Copy, href: href + "?method=copy" },
+    { title: t("import"), example: t("importExample"), icon: FileUp },
+    { title: t("interview"), example: t("interviewExample"), icon: MessageSquare },
   ]
 
   return <section className="workspace-projects" aria-labelledby="creation-methods-title">
-    <h2 id="creation-methods-title">How would you like to start?</h2>
+    <h2 id="creation-methods-title">{t("heading")}</h2>
     <ul className="organisation-list">
       {methods.map(({ title, example, icon: Icon, href: methodHref }) => {
         const description = <>
@@ -32,7 +34,7 @@ function CreationMethods({ href, templatesHref }: { href: string; templatesHref:
         </>
         return <li key={title}>{methodHref
           ? <Link className="organisation-link" href={methodHref}>{description}<ArrowRight size={18} aria-hidden="true" /></Link>
-          : <div className="organisation-link creation-method-unavailable">{description}<span>Unavailable</span></div>}
+          : <div className="organisation-link creation-method-unavailable">{description}<span>{t("unavailable")}</span></div>}
         </li>
       })}
     </ul>
@@ -64,27 +66,29 @@ export default async function NewContractPage({ params, searchParams }: {
   const sources = method === "copy" ? await projectSnapshotSources(pool, scope).catch(() => undefined) : []
   if (!recent || !sources) return <IdentityUnavailable />
 
-  return <IdentityShell wide actions={<SignOutButton />}>
+  const [locale, t, projectText, home] = await Promise.all([
+    getLocale(), getTranslations("creationChooser"), getTranslations("project"), getTranslations("home"),
+  ])
+  return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
     <Link href={method === undefined ? projectHref : href} className="workspace-back">
-      <ArrowLeft size={16} aria-hidden="true" /> {method === undefined ? "Back to project" : "All creation methods"}
+      <ArrowLeft size={16} aria-hidden="true" /> {method === undefined ? t("back") : t("allMethods")}
     </Link>
     <header className="workspace-intro">
-      <h1>{method === "blank" ? "Blank draft" : method === "copy" ? "Copy a snapshot" : "New contract"}</h1>
+      <h1>{method ? t(method) : projectText("newContract")}</h1>
       <p>{organisation.name} · {project.name}</p>
     </header>
     {method === undefined && <>
       <CreationMethods href={href} templatesHref={templatesHref} />
       {recent.length > 0 && <section className="workspace-projects" aria-labelledby="recent-templates-title">
-        <h2 id="recent-templates-title">Recently used templates</h2>
+        <h2 id="recent-templates-title">{t("recents")}</h2>
         <ul className="organisation-list">
           {recent.map(({ kind, id, version, title }) => {
-            const source = kind === "project"
-              ? `${templatesHref}/project?${new URLSearchParams({ template: id, version: String(version) })}`
-              : `${templatesHref}?${new URLSearchParams({ template: id })}`
+            const query = new URLSearchParams({ template: id, version: String(version) })
+            const source = (kind === "project" ? `${templatesHref}/project` : templatesHref) + "?" + query
             return <li key={`${kind}:${id}:${version}`}>
               <Link href={source} className="organisation-link">
                 <span className="file-icon" aria-hidden="true"><LayoutTemplate size={20} /></span>
-                <span className="organisation-title"><strong>{title}</strong><span>Version {version}</span></span>
+                <span className="organisation-title"><strong>{title}</strong><span>{t("version", { version })}</span></span>
                 <ArrowRight size={18} aria-hidden="true" />
               </Link>
             </li>
@@ -94,11 +98,14 @@ export default async function NewContractPage({ params, searchParams }: {
     </>}
     {method === "blank" && <div className="contract-create-actions">
       <DraftCreationForm action={addContract.bind(null, organisationId, projectId, randomUUID())}
-        createLabel="Create blank draft" nameLimit={contractTitleLimit} />
-      <Link href={projectHref} className="workspace-back">Cancel</Link>
+        createLabel={projectText("createBlank")} nameLimit={contractTitleLimit}
+        labels={{ title: projectText("contractTitle"), creating: projectText("creating"), lawFields: {
+          law: projectText("governingLaw"), later: projectText("chooseLawLater"), other: projectText("otherLaw"), custom: projectText("customLaw"),
+        } }} />
+      <Link href={projectHref} className="workspace-back">{t("cancel")}</Link>
     </div>}
     {method === "copy" && <section className="workspace-projects" aria-labelledby="copy-source-title">
-      <h2 id="copy-source-title">Choose a source contract</h2>
+      <h2 id="copy-source-title">{t("source")}</h2>
       {sources.length ? <ul className="organisation-list">
         {sources.map(contract => <li key={contract.id}>
           <Link className="organisation-link" href={projectHref + "/contracts/" + contract.id + "/versions#named-snapshots-title"}>
@@ -107,7 +114,7 @@ export default async function NewContractPage({ params, searchParams }: {
             <ArrowRight size={18} aria-hidden="true" />
           </Link>
         </li>)}
-      </ul> : <p className="projects-empty">Name a snapshot in this project to use it as a source.</p>}
+      </ul> : <p className="projects-empty">{t("noSources")}</p>}
     </section>}
   </IdentityShell>
 }

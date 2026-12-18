@@ -116,9 +116,13 @@ When a reference temporarily replaces the drafting tools, remember the tools’ 
 
 New contract opens a chooser with the [five creation methods](drafting.md#doc-001), one short example each and recently used authorised templates. Show the destination organisation and project before creating anything. Make unavailable methods clear during staged rollout. Do not select a different method silently. List up to three distinct available starter or project template versions previously used by the current account in this project, most recent first. Open the exact version for preview. Keep the shortcuts empty for a new user and exclude unavailable versions.
 
-Open the project’s New contract chooser with examples for a blank draft, starter template, copy, import and guided interview. Link each available method to its existing drafting flow. Copy lists contracts with named snapshots in the selected project. Show up to three starter versions the signed-in editor chose most recently in that project, provided those versions remain available to start a draft. Show import and interview availability explicitly. Leave the project unchanged when the editor cancels before creating a draft.
+Open the project’s New contract chooser with examples for a blank draft, starter or project template, copy, import and guided interview. Link each available method to its existing drafting flow. Copy lists contracts with named snapshots in the selected project. Encode the exact template version in the shortcut and reject a stale URL rather than opening a different version. Leave the project unchanged when the editor cancels before creating a draft.
 
-**Acceptance.** In a full installation all five routes work from the same chooser. A new user sees helpful examples without recent templates. A withdrawn template disappears. Cancelling leaves no empty contract.
+Use the selected interface language for the chooser, method descriptions, availability labels, recent version labels, blank draft form and copy source picker. Keep organisation, project, template and contract names as entered.
+
+**Acceptance.** In M0 the blank, template and copy routes open from the same chooser. Import and interview remain visible as unavailable until [DOC-007](drafting.md#doc-007) and [AST-002](assistant.md#ast-002) are available. In a full installation all five routes work from the same chooser. A new user sees helpful examples without recent templates. A withdrawn template disappears and an old exact shortcut cannot silently open another version. Cancelling leaves no empty contract.
+
+**Evidence.** [The five methods, cancellation, permissions and exact template links in Chromium](../../tests/requirements/UX-008/chooser.test.mjs).
 
 <a id="ux-009"></a>
 ### UX-009 · M1 · draft · Explain suggestions in context
