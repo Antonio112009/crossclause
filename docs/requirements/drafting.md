@@ -110,6 +110,8 @@ From a named snapshot’s integrity results, editors can download a UTF-8 Markdo
 
 **Acceptance.** Match text, numbering, links and footnotes across formats. Exclude internal notes, answers, What If conversations, saved situations, dispute scenarios, profiles and history even from metadata. Test DOCX in Word or LibreOffice and PDF against paginated preview. Preserve long table rows and searchable PDF text. Never deliver partial files after failure.
 
+**Evidence.** [The saved snapshot, Word and Markdown downloads](../../tests/requirements/DOC-006/report.test.mjs) and [a client table spanning multiple pages](../../tests/requirements/DOC-006/long-table.test.mjs).
+
 <a id="doc-007"></a>
 ### DOC-007 · M1 · draft · Import an existing agreement
 
