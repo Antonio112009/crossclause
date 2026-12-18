@@ -15,11 +15,18 @@ project=$2
 compose=(docker compose --env-file "$fixture" --project-name "$project" --file compose.yaml)
 work=$(mktemp -d)
 restored=
+recovery_volume=
 cleanup() {
+  local result=$?
   if [[ -n "$restored" ]]; then
-    docker stop --time 2 "$restored" >/dev/null 2>&1 || true
+    docker stop --time 2 "$restored" >/dev/null 2>&1 || result=1
+    docker rm --force "$restored" >/dev/null || result=1
   fi
-  rm -r -- "$work"
+  if [[ "$recovery_volume" =~ ^[0-9a-f]{64}$ ]]; then
+    docker volume rm "$recovery_volume" >/dev/null || result=1
+  fi
+  rm -r -- "$work" || result=1
+  exit "$result"
 }
 trap cleanup EXIT
 
@@ -35,18 +42,25 @@ archive=$(bash scripts/backup-database.sh "$work" --env-file "$fixture" --projec
 (cd -- "$archive" && sha256sum --check SHA256SUMS)
 
 restore_started=$SECONDS
+for name in CROSSCLAUSE_DB_ADMIN_PASSWORD CROSSCLAUSE_MIGRATOR_PASSWORD CROSSCLAUSE_AUTH_PASSWORD CROSSCLAUSE_APP_PASSWORD; do
+  secret=$(openssl rand -hex 32)
+  export "$name=$secret"
+done
+unset secret
+recovery_volume=$(bash scripts/restore-database.sh "$archive")
+[[ "$recovery_volume" =~ ^[0-9a-f]{64}$ ]]
 database_image=$(docker inspect --format '{{.Config.Image}}' "$("${compose[@]}" ps -q db)")
-restored=$(docker run --rm --detach --network none \
-  --env POSTGRES_DB=crossclause --env POSTGRES_PASSWORD=crossclause-restore-fixture \
-  --mount "type=bind,source=$root/db/test/roles.sql,target=/restore-roles.sql,readonly" "$database_image")
+restored=$(docker run --detach --network none \
+  --mount "type=volume,source=$recovery_volume,target=/var/lib/postgresql" "$database_image")
 for ((attempt = 0; attempt < 40; attempt++)); do
   if docker exec "$restored" pg_isready -h 127.0.0.1 -U postgres -d crossclause >/dev/null 2>&1; then break; fi
   sleep 0.25
 done
 docker exec "$restored" pg_isready -h 127.0.0.1 -U postgres -d crossclause
-docker exec "$restored" psql -X -v ON_ERROR_STOP=1 -d crossclause -U postgres -f /restore-roles.sql >/dev/null
-docker exec -i "$restored" pg_restore --single-transaction --exit-on-error --dbname=crossclause --username=postgres \
-  < "$archive/database.dump"
+unscoped=$(PGPASSWORD=$CROSSCLAUSE_APP_PASSWORD docker exec --env PGPASSWORD "$restored" \
+  psql -X -Atq --no-password -v ON_ERROR_STOP=1 -h 127.0.0.1 -d crossclause -U crossclause_app \
+  -c 'SELECT count(*) FROM crossclause.contract_revision')
+test "$unscoped" = 0
 
 cat > "$work/inspect.sql" <<'SQL'
 SELECT account_id AS original_actor FROM crossclause.account WHERE display_name = 'Synthetic Owner' \gset
@@ -92,14 +106,14 @@ source_state=$("${compose[@]}" exec -T db "${inspect[@]}" < "$work/inspect.sql")
 restored_state=$(docker exec -i "$restored" "${inspect[@]}" < "$work/inspect.sql")
 test "$source_state" = "$restored_state"
 test "$(printf '%s\n' "$restored_state" | wc -l | tr -d '[:space:]')" = "$((11 + export_count))"
-printf '%s\n' "$restored_state" | grep -Fxq 'owner-visible=2'
-printf '%s\n' "$restored_state" | grep -Fxq 'outsider-visible=0'
-printf '%s\n' "$restored_state" | grep -Fxq 'owner-completed-checks=1'
-printf '%s\n' "$restored_state" | grep -Fxq 'outsider-visible-checks=0'
-printf '%s\n' "$restored_state" | grep -Fxq "owner-visible-exports=$export_count"
-printf '%s\n' "$restored_state" | grep -Fxq "owner-preview-exports=$((export_count == 3))"
+grep -Fxq 'owner-visible=2' <<< "$restored_state"
+grep -Fxq 'outsider-visible=0' <<< "$restored_state"
+grep -Fxq 'owner-completed-checks=1' <<< "$restored_state"
+grep -Fxq 'outsider-visible-checks=0' <<< "$restored_state"
+grep -Fxq "owner-visible-exports=$export_count" <<< "$restored_state"
+grep -Fxq "owner-preview-exports=$((export_count == 3))" <<< "$restored_state"
 test "$(printf '%s\n' "$restored_state" | grep -Ec '^owner-export-fingerprint=[0-9a-f]{64}$')" = "$export_count"
-printf '%s\n' "$restored_state" | grep -Fxq 'outsider-visible-exports=0'
+grep -Fxq 'outsider-visible-exports=0' <<< "$restored_state"
 test "$(printf '%s\n' "$restored_state" | grep -Ec '^owner-logo-fingerprint=[0-9a-f]{64}$')" = 1
-printf '%s\n' "$restored_state" | grep -Fxq 'outsider-visible-logos=0'
+grep -Fxq 'outsider-visible-logos=0' <<< "$restored_state"
 echo "OPS-004 the isolated restore retained revisions, check results, the letterhead logo and export attribution in $((SECONDS - restore_started))s. Access boundaries held."
