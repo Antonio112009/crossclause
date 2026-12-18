@@ -99,6 +99,9 @@ try {
   }, tabletPosition)
   await page.waitForFunction(from => document.querySelector(".tiptap")?.editor.state.selection.from === from, tabletPosition)
   await button(page, "Insert content").tap()
+  const tabletMenu = await menu.boundingBox()
+  assert(tabletMenu.y >= 0 && tabletMenu.y + tabletMenu.height <= 810, "the full command list stays in the viewport")
+  assert.equal(await menu.getByRole("button", { name: /^\/(formula|ai) / }).count(), 0)
   await menu.getByRole("button", { name: /\/footnote/ }).tap()
   await footnoteForm.getByLabel("Footnote text").fill("Retain the evidence.")
   await button(footnoteForm, "Insert footnote").tap()
@@ -136,6 +139,32 @@ try {
   const xml = execFileSync("unzip", ["-p", await (await download).path(), "word/document.xml"], { encoding: "utf8" })
   for (const text of ["For and on behalf of", "Example Signing Company", "Signature", "Date"]) assert(xml.includes(text))
 
+  const beforeContextChecks = await readDocument()
+  await signature.getByRole("cell", { name: "Example Signing Company", exact: true }).click()
+  await button(page, "Insert content").click()
+  await search.fill("page-break")
+  await menu.getByRole("status").getByText("No matching insertion commands.", { exact: true }).waitFor()
+  await page.keyboard.press("Escape")
+  await menu.waitFor({ state: "hidden" })
+  assert.deepEqual(await readDocument(), beforeContextChecks)
+
+  await paragraph.evaluate(node => {
+    const editor = node.closest(".tiptap").editor
+    editor.commands.setTextSelection(editor.view.posAtDOM(node, 0))
+    editor.view.focus()
+  })
+  await button(page, "Bulleted list").click()
+  await editor.getByRole("list").waitFor()
+  const listDraft = await readDocument()
+  await button(page, "Insert content").click()
+  await search.fill("page-break")
+  await menu.getByRole("status").getByText("No matching insertion commands.", { exact: true }).waitFor()
+  await page.keyboard.press("Escape")
+  await menu.waitFor({ state: "hidden" })
+  assert.deepEqual(await readDocument(), listDraft)
+  await button(page, "Undo").click()
+  assert.deepEqual(await readDocument(), beforeContextChecks)
+
   const beforeDefinition = await readDocument()
   await paragraph.evaluate(node => {
     const editor = node.closest(".tiptap").editor
@@ -159,6 +188,25 @@ try {
     .find(node => node.type === "reference" && node.attrs.wording === "SLA")
   assert.equal(reference.attrs.target, next.attrs.id)
   assert.equal(reference.attrs.relationship, "definition")
+  const otherParagraph = editor.locator('[data-clause="acceptance"] .clause-body p').first()
+  const otherCaret = await otherParagraph.evaluate(node => {
+    const editor = node.closest(".tiptap").editor
+    const position = editor.view.posAtDOM(node, 0)
+    editor.commands.setTextSelection(position)
+    editor.view.focus()
+    return position
+  })
+  await page.keyboard.press("/")
+  await search.fill("reference")
+  await search.press("Enter")
+  await linkForm.getByLabel("Destination clause").selectOption(next.attrs.id)
+  await linkForm.getByLabel("Link type").selectOption("definition")
+  await button(linkForm, "Insert reference").click()
+  const secondReference = await editor.evaluate((element, from) => element.editor.state.doc.nodeAt(from)?.attrs, otherCaret)
+  assert.equal(secondReference.target, next.attrs.id)
+  assert.equal(secondReference.relationship, "definition")
+  await button(page, "Undo").click()
+  assert.deepEqual(await readDocument(), afterDefinition)
   await button(page, "Undo").click()
   assert.deepEqual(await readDocument(), beforeDefinition)
 
@@ -193,6 +241,40 @@ try {
   await outline.waitFor({ state: "hidden" })
   await editor.getByRole("heading", { name: /Desktop scope clarification$/ }).waitFor()
   assert.equal(await editor.evaluate(element => element.editor.state.selection.$from.node(1).attrs.title), "Desktop scope clarification")
+  await button(page, "Undo").click()
+  assert.deepEqual(await readDocument(), beforeDefinition)
+
+  await paragraph.evaluate(node => {
+    const editor = node.closest(".tiptap").editor
+    editor.commands.setTextSelection(editor.view.posAtDOM(node, 0))
+    editor.view.focus()
+  })
+  const headingCaret = await editor.evaluate(element => element.editor.state.selection.from)
+  const originalHeading = beforeDefinition.content.find(node => node.attrs.id === "services")
+  const openHeading = async () => {
+    await page.keyboard.press("/")
+    await search.fill("heading")
+    await menu.getByRole("button", { name: "/heading Rename this clause", exact: true }).waitFor()
+    await search.press("Enter")
+    await clauseTitle.waitFor()
+    assert.equal(await clauseTitle.inputValue(), originalHeading.attrs.title)
+  }
+  await openHeading()
+  await clauseTitle.fill("Cancelled service heading")
+  await page.keyboard.press("Escape")
+  await outline.waitFor({ state: "hidden" })
+  assert.deepEqual(await readDocument(), beforeDefinition)
+  assert.equal(await editor.evaluate(element => element.editor.state.selection.from), headingCaret)
+
+  await openHeading()
+  await clauseTitle.fill("Service scope and boundaries")
+  await button(outline, "Save title").click()
+  await outline.waitFor({ state: "hidden" })
+  await editor.getByRole("heading", { name: /Service scope and boundaries$/ }).waitFor()
+  const changedHeading = (await readDocument()).content.find(node => node.attrs.id === "services")
+  assert.equal(changedHeading.attrs.title, "Service scope and boundaries")
+  assert.deepEqual(changedHeading.content, originalHeading.content)
+  assert.equal(await editor.evaluate(element => element.editor.state.selection.from), headingCaret)
   await button(page, "Undo").click()
   assert.deepEqual(await readDocument(), beforeDefinition)
 

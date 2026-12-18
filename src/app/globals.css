@@ -439,17 +439,21 @@ button:not([disabled]) { cursor: pointer; }
 .contract-command-results [data-command-result] span { flex-shrink: 0; color: var(--soft); font-size: 11px; }
 .insert-commands {
   --insert-width: min(320px, calc(100dvw - 16px));
+  --insert-offset: clamp(8px, var(--insert-y), calc(100dvh - 185px));
   inset: auto;
-  top: clamp(8px, var(--insert-y), calc(100dvh - 185px));
+  top: var(--insert-offset);
   left: clamp(8px, var(--insert-x), calc(100dvw - var(--insert-width) - 8px));
   width: var(--insert-width);
-  max-height: calc(100dvh - 16px);
+  max-height: calc(100dvh - var(--insert-offset) - 8px);
   margin: 0;
 }
-.insert-commands[data-above="true"] { top: auto; bottom: clamp(8px, var(--insert-y), calc(100dvh - 185px)); }
+.insert-commands[open] { display: flex; flex-direction: column; }
+.insert-commands[data-above="true"] { top: auto; bottom: var(--insert-offset); }
 .insert-commands::backdrop { background: transparent; }
 .insert-commands .snapshot-header { padding-block: 8px; }
-@media print { .insert-commands { display: none; } }
+.insert-commands :is(.snapshot-header, .contract-command-search) { flex-shrink: 0; }
+.insert-commands .contract-command-results { min-height: 0; }
+@media print { .insert-commands[open] { display: none; } }
 @media (max-width: 720px) {
   .contract-commands-trigger span { display: none; }
   .contract-commands-trigger { min-width: 36px; }

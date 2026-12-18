@@ -48,14 +48,14 @@ import {
   isClauseId, type ClauseId, type OrderedDraft, type Target,
 } from "@/lib/contract"
 
-type ClauseForm =
-  | { kind: "add"; after: ClauseId; cursor?: {
-      position: number
-      doc: Editor["state"]["doc"]
-      outlineWasOpen: boolean
-      outlineWasCollapsed: boolean
-    } }
-  | { kind: "rename"; clause: ClauseId; heading: string }
+type ClauseForm = ({ kind: "add"; after: ClauseId } | { kind: "rename"; clause: ClauseId; heading: string }) & {
+  cursor?: {
+    position: number
+    doc: Editor["state"]["doc"]
+    outlineWasOpen: boolean
+    outlineWasCollapsed: boolean
+  }
+}
 type ExportState = "idle" | "preparing" | "started" | "failed"
 type SaveState = "ready" | "saved" | "failed" | "recover"
 type Hint = { target: Target; edge: number; left: number; above: boolean }
@@ -80,10 +80,10 @@ function scrollToClause(editor: Editor, scroller: HTMLDivElement | null, id: Cla
   }
 }
 
-function Toolbar({ editor, draft, addClause, splitTrigger, mergeTrigger, snapshotLabelsHref }: {
+function Toolbar({ editor, draft, openClauseForm, splitTrigger, mergeTrigger, snapshotLabelsHref }: {
   editor: Editor | null
   draft: OrderedDraft
-  addClause: (position: number) => void
+  openClauseForm: (position: number, kind: ClauseForm["kind"]) => void
   splitTrigger: React.Ref<HTMLButtonElement>
   mergeTrigger: React.Ref<HTMLButtonElement>
   snapshotLabelsHref?: string
@@ -111,7 +111,7 @@ function Toolbar({ editor, draft, addClause, splitTrigger, mergeTrigger, snapsho
       aria-pressed={state?.bulleted ?? false} onClick={() => editor?.chain().focus().toggleBulletList().run()}><List /></Button>
     <Button size="icon-sm" variant="ghost" aria-label="Numbered list" title="Numbered list" disabled={!editor}
       aria-pressed={state?.numbered ?? false} onClick={() => editor?.chain().focus().toggleOrderedList().run()}><ListOrdered /></Button>
-    {editor && <><InsertCommands editor={editor} draft={draft} addClause={addClause} snapshotLabelsHref={snapshotLabelsHref} /><SplitClauseDialog editor={editor} draft={draft} trigger={splitTrigger} />
+    {editor && <><InsertCommands editor={editor} draft={draft} openClauseForm={openClauseForm} snapshotLabelsHref={snapshotLabelsHref} /><SplitClauseDialog editor={editor} draft={draft} trigger={splitTrigger} />
       <MergeClauseDialog editor={editor} draft={draft} trigger={mergeTrigger} /></>}
   </div>
 }
@@ -669,6 +669,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       setClauseTitleError(null)
       setOutlineVisible(false)
       editor.view.focus()
+      restoreCollapsedOutline(clauseForm.cursor?.outlineWasCollapsed)
       return
     }
     if (clauseStart(editor.state.doc, clauseForm.after) === undefined) {
@@ -695,15 +696,15 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     setClauseForm(next)
   }
 
-  function openClauseAtCursor(position: number) {
+  function openClauseFormAtCursor(position: number, kind: ClauseForm["kind"]) {
     if (!editor || !editable) return
     const doc = editor.state.doc
-    const after = clauseAt(doc.resolve(position))
-    if (!after) return
+    const clause = clauseAt(doc.resolve(position))
+    if (!clause) return
+    const cursor = { position, doc, outlineWasOpen: outlineVisible, outlineWasCollapsed: outlineCollapsed }
     setClauseTitleError(null)
-    setClauseForm({ kind: "add", after, cursor: {
-      position, doc, outlineWasOpen: outlineVisible, outlineWasCollapsed: outlineCollapsed,
-    } })
+    setClauseForm(kind === "add" ? { kind, after: clause, cursor }
+      : { kind, clause, heading: targetTitle(clause, latest.current.clauses), cursor })
     setMobileInspector(false)
     setOutlineVisible(true)
     if (outlineCollapsed) {
@@ -721,7 +722,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   function cancelClause() {
     setClauseForm(null)
     setClauseTitleError(null)
-    const cursor = clauseForm?.kind === "add" ? clauseForm.cursor : undefined
+    const cursor = clauseForm?.cursor
     if (cursor && editor) {
       setOutlineVisible(cursor.outlineWasOpen)
       if (editor.state.doc.eq(cursor.doc)) editor.commands.setTextSelection(cursor.position)
@@ -919,7 +920,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             <span>{String(index + 1).padStart(2, "0")}</span><span>{targetTitle(id, draft.clauses)}</span>
           </button>)}
         </div>
-        {clauseForm && <form className="outline-add" key={clauseForm.kind === "add" && clauseForm.cursor ? "add-at-cursor" : clauseForm.kind} hidden={!editable} onSubmit={submitClauseTitle}>
+        {clauseForm && <form className="outline-add" key={clauseForm.cursor ? clauseForm.kind + "-at-cursor" : clauseForm.kind} hidden={!editable} onSubmit={submitClauseTitle}>
           <label htmlFor="clause-title">{t("title")}</label>
           <input id="clause-title" name="clause-title" maxLength={clauseTitleLimit} required autoFocus
             defaultValue={clauseForm.kind === "rename" ? clauseForm.heading : ""}
@@ -953,7 +954,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               <Button size="sm" variant="ghost" aria-pressed={structure} disabled={!editor}
                 onClick={() => changeDocumentView("structure")}>Structure</Button>
             </div>
-            {editable && <Toolbar editor={editor} draft={draft} addClause={openClauseAtCursor} splitTrigger={splitTrigger}
+            {editable && <Toolbar editor={editor} draft={draft} openClauseForm={openClauseFormAtCursor} splitTrigger={splitTrigger}
               mergeTrigger={mergeTrigger} snapshotLabelsHref={stored && `${stored.contractHref}/versions/labels`} />}
           </div>
           <div className="editor-status">
