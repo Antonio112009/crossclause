@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { noteLength } from "@/lib/clause-notes"
 import { appendDraftingWording, clauseStart, references, targetClause, targetLabel, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
 import { contractLink } from "@/lib/contract-links"
-import { acceptancePaymentQuestions, draftingDecisionLabels, draftingQuestions, type DraftingDecision, type DraftingGuidance } from "@/lib/drafting-questions"
+import { conditionalPaymentQuestions, draftingDecisionLabels, draftingQuestions, type DraftingDecision, type DraftingGuidance } from "@/lib/drafting-questions"
 
 type Question = ReturnType<typeof draftingQuestions>[number]
 type DecisionAction = NonNullable<DraftingGuidance["actions"]>[string]
@@ -209,7 +209,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
     const decision = decisions.get(question.id)
     return decision && decision.state !== "reopened" && (!decision.needsReview || !showOpen)
   })
-  const past = draftingQuestions(acceptancePaymentQuestions.filter(question =>
+  const past = draftingQuestions(conditionalPaymentQuestions.filter(question =>
     decisions.has(question.id) && !guidance.questions.some(current => current.id === question.id)), draft, active)
   const [first, ...others] = open
   const card = (question: Question, { hidden, past }: { hidden?: boolean; past?: boolean } = {}) => (
