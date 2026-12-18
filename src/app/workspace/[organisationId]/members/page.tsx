@@ -9,8 +9,8 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { listMembershipRevocations, listOrganisationMembers, readOrganisation, validUuid } from "@/server/organisations"
 import { projectEventCursor } from "@/server/project-access-events"
-import { removeOrganisationMember } from "./actions"
-import { RemoveMemberForm } from "./remove-member-form"
+import { removeOrganisationMember, restoreRemovedOrganisationMember } from "./actions"
+import { MemberAccessForm } from "./member-access-form"
 
 export default async function OrganisationMembersPage({ params, searchParams }: {
   params: Promise<{ organisationId: string }>
@@ -49,7 +49,7 @@ export default async function OrganisationMembersPage({ params, searchParams }: 
           <th scope="row" className="p-2 font-medium [overflow-wrap:anywhere]">{member.name}</th>
           <td className="p-2 capitalize">{home(`roles.${member.role}`)}</td>
           <td className="p-2"><time dateTime={member.joinedAt.toISOString()}>{date.format(member.joinedAt)}</time></td>
-          <td className="p-2">{member.role !== "owner" && <RemoveMemberForm
+          <td className="p-2">{member.role !== "owner" && <MemberAccessForm variant="destructive"
             action={removeOrganisationMember.bind(null, organisationId, member.id, member.version, randomUUID())}
             label={t("memberRemove", { name: member.name })} confirmation={t("memberConfirm", { name: member.name })}
             submitLabel={t("memberRemoveSubmit")} failure={t("memberRemoveFailed")} />}</td>
@@ -74,6 +74,22 @@ export default async function OrganisationMembersPage({ params, searchParams }: 
               <div><dt>{t("memberRequestId")}</dt><dd>{event.requestId}</dd></div>
             </dl>
           </details>
+          {event.restoredAt ? <div className="organisation-title">
+            <strong>{t("memberRestored")}</strong>
+            <span>{event.restoredBy} ·{" "}
+              <time dateTime={event.restoredAt.toISOString()}>{timestamp.format(event.restoredAt)} UTC</time></span>
+            <details>
+              <summary>{t("memberRestorationDetails")}</summary>
+              <dl className="organisation-title">
+                <div><dt>{t("memberOwnerId")}</dt><dd>{event.restoredById}</dd></div>
+                <div><dt>{t("memberRequestId")}</dt><dd>{event.restorationRequestId}</dd></div>
+              </dl>
+            </details>
+          </div> : <MemberAccessForm variant="default"
+            action={restoreRemovedOrganisationMember.bind(null, organisationId, event.id, randomUUID())}
+            label={t("memberRestore", { name: event.affected })}
+            confirmation={t("memberRestoreConfirm", { name: event.affected })}
+            submitLabel={t("memberRestoreSubmit")} failure={t("memberRestoreFailed")} />}
         </li>)}
       </ol> : <p className="projects-empty">{t("memberHistoryEmpty")}</p>}
       {before && <Link className="workspace-back" href={href + "/members#membership-history"}>{t("memberEventsLatest")}</Link>}

@@ -124,6 +124,18 @@ export function revokeOrganisationMember(pool: DatabasePool, scope: Organisation
   })
 }
 
+export function restoreOrganisationMember(pool: DatabasePool, scope: OrganisationScope, input: {
+  removalId: string; requestId: string
+}) {
+  return withOrganisationWrite(pool, scope, async client => {
+    const { rows } = await client.query<{ restored: boolean }>(
+      "SELECT crossclause.restore_organisation_member($1, $2, $3) AS restored",
+      [scope.organisationId, input.removalId, input.requestId],
+    )
+    return rows[0]?.restored === true
+  })
+}
+
 type MembershipRevocation = {
   id: string
   requestId: string
@@ -134,18 +146,26 @@ type MembershipRevocation = {
   role: Exclude<Organisation["role"], "owner">
   joinedAt: Date
   at: Date
+  restoredAt: Date | null
+  restoredBy: string | null
+  restoredById: string | null
+  restorationRequestId: string | null
 }
 
 export function listMembershipRevocations(pool: DatabasePool, scope: OrganisationScope, before: string | null) {
   return withOrganisationRead(pool, scope, async client => {
     const pageSize = 25
     const { rows } = await client.query<MembershipRevocation>(`
-      SELECT event_id::text AS id, request_id AS "requestId", actor_id AS "actorId", actor_name AS actor,
-        affected_id AS "affectedId", affected_name AS affected, affected_role AS role,
-        membership_joined_at AS "joinedAt", created_at AS at
-      FROM crossclause.organisation_member_revocation
-      WHERE organisation_id = $1 AND ($2::bigint IS NULL OR event_id < $2::bigint)
-      ORDER BY event_id DESC LIMIT $3
+      SELECT removal.event_id::text AS id, removal.request_id AS "requestId", removal.actor_id AS "actorId",
+        removal.actor_name AS actor, removal.affected_id AS "affectedId", removal.affected_name AS affected,
+        removal.affected_role AS role, removal.membership_joined_at AS "joinedAt", removal.created_at AS at,
+        restoration.created_at AS "restoredAt", restoration.actor_name AS "restoredBy",
+        restoration.actor_id AS "restoredById", restoration.request_id AS "restorationRequestId"
+      FROM crossclause.organisation_member_revocation AS removal
+      LEFT JOIN crossclause.organisation_member_restoration AS restoration
+        ON restoration.organisation_id = removal.organisation_id AND restoration.removal_event_id = removal.event_id
+      WHERE removal.organisation_id = $1 AND ($2::bigint IS NULL OR removal.event_id < $2::bigint)
+      ORDER BY removal.event_id DESC LIMIT $3
     `, [scope.organisationId, before, pageSize + 1])
     return { events: rows.slice(0, pageSize), earlier: rows.length > pageSize ? rows[pageSize - 1].id : null }
   })

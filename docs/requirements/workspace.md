@@ -30,6 +30,8 @@ Owners can review active explicit project grants and revoke a colleague's access
 
 An owner can remove an active editor, reviewer or reader from the organisation through the members directory. Name the affected account in the confirmation. The removal ends access to every project in that organisation from the next request, including requests using an existing session, old link or pending invitation. Preserve access granted by other organisations and retain authorship and previous decisions. The action never removes an owner. Check the displayed membership before applying the removal and treat an exact retry as the original decision.
 
+An owner can restore the non-owner membership shown in a removal event. Restore the same account and organisation role as a new membership period. Close its previous project grants and pending invitations in that organisation before reactivating the membership. An old invitation cannot grant access after restoration. A fresh project invitation with the restored role can grant access through the normal acceptance flow. Existing grants in other organisations and documents' recorded authorship stay intact. Bind restoration to the displayed removal event. An exact retry returns the original outcome, and a stale event cannot restore a later removal.
+
 **Acceptance.** Prevent removal of the last owner. Reject revoked invitations and direct write requests from readers. Membership alone never opens existing projects.
 
 **Evidence.** [Owner membership directory and independent project grants](../../tests/requirements/ORG-002/members.test.mjs).
