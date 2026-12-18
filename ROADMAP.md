@@ -8,7 +8,7 @@ Our first goal is a contract that two people can edit, explain and export confid
 
 [View the verification checklist ↓](#progress)
 
-**Current phase.** Build and verify M0 on a self-hosted installation. The checklist shows the evidence available for each requirement and the remaining work before a milestone passes.
+M0 is the active milestone. A team can already work on a shared draft, follow clause references and review saved versions on a self-hosted installation. The checklist tracks which individual requirements have passed current verification and what remains before the milestone passes.
 
 | Stage | What success looks like | Status |
 | --- | --- | --- |

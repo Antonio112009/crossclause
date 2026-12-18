@@ -10,21 +10,26 @@ A self-hosted workspace for people who draft, negotiate and review commercial co
 
 [Product roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Versioning](VERSIONING.md) · [Workspace walkthrough](docs/workspace.md) · [Requirements](docs/requirements/README.md) · [Sustainability](SUSTAINABILITY.md) · [Contributing](CONTRIBUTING.md)
 
-> [!IMPORTANT]
-> **Local prototype.** Try the editor with a sample Services Agreement. Use the outline to jump between clauses or open a blue reference to read the target beside the document. Changes stay in your browser. Use synthetic text while the prototype is being evaluated.
+Crossclause is building its first release milestone. Try it with fictional contracts while the [milestone checks](ROADMAP.md#progress) are in progress.
 
-## Run the editor locally
+## Try Crossclause
 
-Use Node.js 26 and pnpm 12.29.0.
+### Shared workspace on your own server
+
+Follow the [Docker Compose guide](docs/guides/hosting.md) to start the workspace, run migrations and provision the first owner. Sign in, choose **Set up later**, then **Create trial organisation** to explore with a password. The organisation created during provisioning requires a second factor. An owner who has enrolled can manage the trial organisation’s policy in **Security**.
+
+Create a project and open a contract from a starter template or a blank draft. The outline places you at a clause. Select a cross-reference to read the linked text alongside the draft. Save a named revision, compare it with another revision and open its client preview to download Word or save a PDF from the browser’s print dialog. A colleague with project access can follow an internal link and collaborate on the working draft.
+
+### Local editor demo
+
+Use Node.js 26 and pnpm 12.29.0 from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
 pnpm dev
 ```
 
-Open [the local editor](http://127.0.0.1:3000). Try clause 4, then follow its reference to clause 3 and the Business Day definition. Edit a sentence and reload to check the local draft. The [editor trial](docs/editor.md) records the current scope.
-
-The self-hosted identity trial runs the private organisation workspace, PostgreSQL, first-owner setup and two-factor sign-in. Follow the [Docker Compose setup](docs/guides/hosting.md) to try it on your own machine.
+Open [the local editor](http://127.0.0.1:3000) without identity services configured. The fictional Services Agreement lets you try clause navigation and reference inspection straight away. Its edits stay in your browser. [Editor trial](docs/editor.md)
 
 ## Why we started Crossclause
 
@@ -46,7 +51,7 @@ Consider a supplier who gets paid after the client accepts the work. The draft g
 
 > **What if the client never replies?**
 
-The proposed workspace would surface the inspection period, link to the payment trigger and check the schedules for an exception. If the agreement never explains what silence means, the reviewer would see that gap. Adding a deadline alone might still leave the payment date uncertain.
+In a draft where payment depends on acceptance, the local drafting questions ask how long the client has to inspect. After an editor records the period, the next question asks what should happen if the client says nothing. The answer stays in the internal drafting panel until an editor chooses how to use it. The roadmap adds sourced comparisons and dispute replays to this workflow.
 
 | Step | What the author would see |
 | --- | --- |
@@ -71,7 +76,7 @@ The proposed workspace would surface the inspection period, link to the payment 
 
 ## Roadmap
 
-![Current design phase followed by local drafting, assisted review and extensions](docs/assets/roadmap.svg)
+![Delivery sequence from specification to a local workspace, assisted review and extensions](docs/assets/roadmap.svg)
 
 The first practical goal is straightforward. Two people should be able to draft together, resolve a conflicting change, follow a reference and export the same approved revision without sending the contract to a model.
 
