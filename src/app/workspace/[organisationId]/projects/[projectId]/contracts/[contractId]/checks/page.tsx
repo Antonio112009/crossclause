@@ -13,7 +13,7 @@ import { contractLink } from "@/lib/contract-links"
 import { findingCategories, findingSeverities, integrityCoverageGaps, integrityRulesVersion } from "@/lib/draft-integrity"
 import { listNotesOnRemovedClauses } from "@/server/contract-notes"
 import { listDraftingDecisions } from "@/server/drafting-decisions"
-import { integrityCheck, listIntegrityRuns } from "@/server/integrity-runs"
+import { integrityCheck, listIntegrityRuns, type IntegrityRun } from "@/server/integrity-runs"
 import { readSnapshotIntegrity } from "@/server/snapshot-integrity"
 import { validUuid } from "@/server/organisations"
 import { integrityDecisionOutcomes, type IntegrityDecision } from "@/lib/integrity-decisions"
@@ -22,6 +22,23 @@ import { IntegrityRunForm } from "./integrity-run-form"
 import { FindingDecisionForm } from "./finding-decision-form"
 
 const entryDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
+
+const savedCheckLabels = { clauses: "Clause integrity", starter: "Starter structure" } as const
+const savedCheckProgress = { queued: "Waiting for worker", running: "Run in progress", failed: "Run failed", cancelled: "Cancelled" } as const
+const starterCoverageGaps = {
+  "no-starter": "Not applicable · No bundled starter",
+  "version-unavailable": "Missing data · Saved starter version unavailable",
+} as const
+
+type SavedCheck = keyof typeof savedCheckLabels
+
+function savedCheckOutcome(run: IntegrityRun, check: SavedCheck) {
+  if (!(run.checks & integrityCheck[check])) return "Not selected"
+  if (run.status !== "completed") return savedCheckProgress[run.status]
+  if (check === "clauses") return typeof run.result?.checkedClauses === "number" ? "Completed" : "Result unavailable"
+  if (run.result?.starter === "checked") return "Completed"
+  return run.result?.starterGap ? starterCoverageGaps[run.result.starterGap] : "Starter result unavailable"
+}
 
 function ReviewDecision({ entry }: { entry: IntegrityDecision }) {
   return <>
@@ -156,19 +173,19 @@ export default async function IntegrityPage({ params, searchParams }: {
           {runs.map(run => <li key={run.id} id={`check-run-${run.id}`} className="version-row">
             <div className="organisation-title">
               <strong className="capitalize">{run.status}</strong>
-              <p>Revision {run.revision} · Rules version {run.rulesVersion} ·{" "}
+              <p>Revision {run.revision} · Rules version {run.rulesVersion} · Executor version {run.executorVersion} ·{" "}
                 <time dateTime={run.requestedAt.toISOString()}>{entryDate.format(run.requestedAt)} UTC</time></p>
-              <p>{[
-                run.checks & integrityCheck.clauses ? "Empty clauses and unresolved references" : null,
-                run.checks & integrityCheck.starter ? "Missing starter sections" : null,
-              ].filter(Boolean).join(" · ")}</p>
+              <dl className="space-y-1">
+                {(Object.keys(savedCheckLabels) as SavedCheck[]).map(check => <div key={check} className="flex flex-wrap gap-x-2">
+                  <dt>{savedCheckLabels[check]}</dt><dd>{savedCheckOutcome(run, check)}</dd>
+                </div>)}
+              </dl>
               {run.retryOf && <p>{runIds.has(run.retryOf)
                 ? <Link href={`#check-run-${run.retryOf}`}>Retry of failed run</Link>
                 : "Retry of a previous failed run"}</p>}
               {run.result && <details>
                 <summary>{run.result.findings.length} {run.result.findings.length === 1 ? "finding" : "findings"}</summary>
                 {run.result.checkedClauses !== null && <p>Clauses checked · {run.result.checkedClauses}</p>}
-                {run.result.starter === "unavailable" && <p>Starter structure is unavailable for this snapshot.</p>}
                 {run.result.findings.length > 0 && <ul className="discussion-history">
                   {run.result.findings.map(finding => <li key={finding.id}>
                     <Link href={contractLink(contractHref, { revision: run.revision, clause: finding.clause })}>

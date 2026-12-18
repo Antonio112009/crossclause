@@ -12,15 +12,17 @@ const integrityExecutorVersion = 1
 type RunResult = {
   checkedClauses: number | null
   starter: "checked" | "unavailable" | null
+  starterGap?: "no-starter" | "version-unavailable"
   findings: ReturnType<typeof integrityReviewFindings>
 }
 
-type IntegrityRun = {
+export type IntegrityRun = {
   id: string
   checks: number
   status: "queued" | "running" | "completed" | "failed" | "cancelled"
   revision: number
   rulesVersion: number
+  executorVersion: number
   retryOf: string | null
   retryable: boolean
   result: RunResult | null
@@ -32,7 +34,8 @@ type IntegrityRun = {
 export function listIntegrityRuns(pool: Pool, scope: ContractScope, snapshotId: string) {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<IntegrityRun>(`
-      SELECT run_id AS id, checks, status, revision, rules_version AS "rulesVersion", result,
+      SELECT run_id AS id, checks, status, revision, rules_version AS "rulesVersion",
+        executor_version AS "executorVersion", result,
         retry_of AS "retryOf",
         status = 'failed' AND rules_version = $6 AND executor_version = $7 AS retryable,
         requested_at AS "requestedAt", updated_at AS "updatedAt", requester_id = $5 AS "requestedByMe"
@@ -135,6 +138,7 @@ export async function processIntegrityRun(pool: Pool) {
   const result: RunResult = {
     checkedClauses: clauses?.coveredClauses ?? null,
     starter: starter ? "checked" : starterRequested ? "unavailable" : null,
+    ...(starterRequested && !starter && { starterGap: contract.starterId ? "version-unavailable" : "no-starter" }),
     findings: integrityReviewFindings(clauses?.findings ?? [], starter?.missing ?? []),
   }
   const output = JSON.stringify(result)
