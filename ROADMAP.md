@@ -80,11 +80,11 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**34 of 135 requirements verified.**
+**35 of 135 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 34 / 60 | 26 |
+| M0 | 35 / 60 | 25 |
 | M1 | 0 / 71 | 71 |
 | M2 | 0 / 4 | 4 |
 
@@ -121,7 +121,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · C · Document core — 8/14</summary>
+<summary>M0 · C · Document core — 9/14</summary>
 
 - [ ] [DOC-001](docs/requirements/drafting.md#doc-001) Start a draft · `draft` · `partial`
 - [ ] [DOC-002](docs/requirements/drafting.md#doc-002) Edit structure · `draft` · `partial`
@@ -129,7 +129,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [x] [DOC-004](docs/requirements/drafting.md#doc-004) Compare and restore snapshots · `verified` · `passed`
 - [x] [DOC-010](docs/requirements/drafting.md#doc-010) Explain terms and abbreviations · `verified` · `passed`
 - [ ] [DOC-011](docs/requirements/drafting.md#doc-011) Duplicate a contract · `draft` · `partial`
-- [ ] [DOC-012](docs/requirements/drafting.md#doc-012) Switch document views · `draft` · `partial`
+- [x] [DOC-012](docs/requirements/drafting.md#doc-012) Switch document views · `verified` · `passed`
 - [ ] [DOC-014](docs/requirements/drafting.md#doc-014) Trace authorship and label versions · `draft` · `partial`
 - [x] [DOC-017](docs/requirements/drafting.md#doc-017) Undo an individual change safely · `verified` · `passed`
 - [x] [LAW-001](docs/requirements/evidence.md#law-001) Set the scope of analysis · `verified` · `passed`
