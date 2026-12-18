@@ -96,7 +96,8 @@ try {
   const document = preview.frameLocator('iframe[title="Сохранённый документ для клиента"]')
   await document.getByText(wording, { exact: true }).waitFor()
   await preview.getByText("Сохранённая редакция 2", { exact: true }).waitFor()
-  await button(preview, "Открыть окно печати").waitFor()
+  const print = button(preview, "Печать или сохранение в PDF")
+  await print.waitFor()
   const previewTab = preview.getByRole("link", { name: "Открыть в новой вкладке", exact: true })
   await previewTab.waitFor()
   const desktopViewport = page.viewportSize()
@@ -104,8 +105,10 @@ try {
     await page.setViewportSize({ width, height: 800 })
     await previewTab.waitFor()
     assert(await preview.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth))
-    const tabBounds = await previewTab.boundingBox()
-    assert(tabBounds.x >= 0 && tabBounds.x + tabBounds.width <= width)
+    for (const action of [previewTab, print]) {
+      const bounds = await action.boundingBox()
+      assert(bounds.x >= 0 && bounds.x + bounds.width <= width)
+    }
   }
   await button(preview, "Закрыть предпросмотр").click()
   await preview.waitFor({ state: "hidden" })
