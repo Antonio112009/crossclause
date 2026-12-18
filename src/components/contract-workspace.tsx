@@ -132,6 +132,7 @@ export function ContractWorkspace(props: { initial?: OrderedDraft; stored?: Stor
 function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; recovered: boolean; stored?: StoredDraft }) {
   const t = useTranslations("outlineClause")
   const appearance = useTranslations("editorAppearance")
+  const inspectorText = useTranslations("editorInspector")
   const splitTrigger = useRef<HTMLButtonElement>(null)
   const mergeTrigger = useRef<HTMLButtonElement>(null)
   const previewTrigger = useRef<HTMLButtonElement>(null)
@@ -144,6 +145,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const inspectorPreferenceKey = appearanceKey + ":inspector"
   const inspectorWidthKey = inspectorPreferenceKey + ":width"
   const inspectorId = useId()
+  const noteDescriptionId = useId()
   const [showCursors, setShowCursors] = useState(true)
   const live = useDraftEvents(stored && !stored.fixed ? `${stored.contractHref}/events?after=${stored.revision}` : undefined,
     initialCanWrite && (!reading || structure) ? "editing" : "viewing")
@@ -377,11 +379,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         editor.commands.setTextSelection(position)
         setActive(target)
         scrollToClause(editor, canvas.current, target)
-        if (stored?.noteRange) {
+        if (stored?.noteAnnotation) {
           const start = editor.state.doc.resolve(position).start(1)
-          const { from, to } = stored.noteRange
+          const { from, to } = stored.noteAnnotation
           const textPosition = start + from
-          showSavedNoteHighlight(editor, { from: textPosition, to: start + to })
+          showSavedNoteHighlight(editor, { from: textPosition, to: start + to, descriptionId: noteDescriptionId })
           const scroller = canvas.current
           if (scroller) {
             const text = editor.view.coordsAtPos(textPosition)
@@ -392,7 +394,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       setPositionReady(true)
     })
     return () => cancelAnimationFrame(frame)
-  }, [editor, positionKey, stored?.linkedClause, stored?.noteRange])
+  }, [editor, noteDescriptionId, positionKey, stored?.linkedClause, stored?.noteAnnotation])
 
   useEffect(() => {
     if (!positionKey || !positionReady || live.status === "unavailable" || !remote.confirmed.draft.order.includes(active)) return
@@ -741,7 +743,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     </section>
   </IdentityShell>
 
-  return <div className="workspace" data-reading={reading} data-tabs={Boolean(stored)} data-appearance={darkAppearance ? "dark" : "light"}
+  return <div className="workspace" data-reading={reading} data-tabs={Boolean(stored)}
+    data-annotated={Boolean(stored?.noteAnnotation)} data-appearance={darkAppearance ? "dark" : "light"}
     onKeyDown={event => {
       if (event.key !== "Escape") return
       if (editable && clauseForm) cancelClause()
@@ -797,6 +800,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               {remote.confirmed.reviewDates?.assessment && <>{" · "}Assessment{" "}
                 <time dateTime={remote.confirmed.reviewDates.assessment}>{remote.confirmed.reviewDates.assessment}</time></>}
               {canWrite && <>{" · "}<a className="stored-project-link" href={stored.contractHref + "/settings"}>{appearance("changeLaw")}</a></>}
+              {stored.noteAnnotation && <>{" · "}<a id={noteDescriptionId} className="stored-project-link" href={stored.noteAnnotation.href}>
+                {inspectorText("flaggedWording", { reason: inspectorText(`noteReasons.${stored.noteAnnotation.reason}`) })}
+              </a></>}
             </p>
             : <p>{agreement.supplier} <span>·</span> {agreement.client}</p>}
         </div>

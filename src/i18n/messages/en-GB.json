@@ -215,7 +215,16 @@
   },
   "editorInspector": {
     "resize": "Resize reference inspector",
-    "width": "{width} pixels"
+    "width": "{width} pixels",
+    "flaggedWording": "Flagged wording · {reason}",
+    "noteReasons": {
+      "note": "Note",
+      "unresolved": "Unresolved",
+      "investigate": "Investigate",
+      "client": "Check with client",
+      "partner": "Discuss with partner",
+      "legal": "Seek legal review"
+    }
   },
   "outlineClause": {
     "add": "Add clause",

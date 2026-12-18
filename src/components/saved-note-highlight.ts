@@ -4,6 +4,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import type { ClauseNoteRange } from "@/lib/clause-notes"
 
+type HighlightRange = ClauseNoteRange & { descriptionId: string }
 const key = new PluginKey<DecorationSet>("savedNoteHighlight")
 
 export const SavedNoteHighlight = Extension.create({
@@ -14,12 +15,12 @@ export const SavedNoteHighlight = Extension.create({
       state: {
         init: () => DecorationSet.empty,
         apply(transaction, previous) {
-          const selection: ClauseNoteRange | undefined = transaction.getMeta(key)
+          const selection: HighlightRange | undefined = transaction.getMeta(key)
           if (!selection) return transaction.docChanged ? DecorationSet.empty : previous
-          const { from, to } = selection
+          const { from, to, descriptionId } = selection
           if (from < 1 || from >= to || to >= transaction.doc.content.size) return DecorationSet.empty
           return DecorationSet.create(transaction.doc, [
-            Decoration.inline(from, to, { nodeName: "mark", class: "saved-note-highlight" }),
+            Decoration.inline(from, to, { nodeName: "mark", class: "saved-note-highlight", "aria-describedby": descriptionId }),
           ])
         },
       },
@@ -28,6 +29,6 @@ export const SavedNoteHighlight = Extension.create({
   },
 })
 
-export function showSavedNoteHighlight(editor: Editor, range: ClauseNoteRange) {
+export function showSavedNoteHighlight(editor: Editor, range: HighlightRange) {
   editor.view.dispatch(editor.state.tr.setMeta(key, range).setMeta("addToHistory", false))
 }

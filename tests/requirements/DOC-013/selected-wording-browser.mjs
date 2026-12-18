@@ -69,14 +69,28 @@ try {
   const highlight = page.locator("mark.saved-note-highlight")
   await highlight.getByText(quote, { exact: true }).waitFor()
   assert.equal(await highlight.evaluate(node => getComputedStyle(node).backgroundColor), "rgb(255, 237, 163)")
+  const description = page.getByRole("link", { name: "Flagged wording · Check with client", exact: true })
+  await description.waitFor()
+  assert.equal(await description.getAttribute("href"), new URL(href).pathname + "/notes#note-" + note.id)
+  assert.equal(await highlight.getAttribute("aria-describedby"), await description.getAttribute("id"))
+  await page.setViewportSize({ width: 360, height: 800 })
+  const labelBounds = await description.boundingBox()
+  const barBounds = await page.locator(".document-bar").boundingBox()
+  assert(labelBounds && barBounds)
+  assert(labelBounds.x >= 0 && labelBounds.x + labelBounds.width <= 360)
+  assert(labelBounds.y >= barBounds.y && labelBounds.y + labelBounds.height <= barBounds.y + barBounds.height)
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.emulateMedia({ media: "print" })
   assert.equal(await highlight.evaluate(node => getComputedStyle(node).backgroundColor), "rgba(0, 0, 0, 0)")
+  await description.waitFor({ state: "hidden" })
   await page.emulateMedia({ media: "screen" })
   const download = page.waitForEvent("download")
   await button(page, "Download DOCX draft").click()
   const document = execFileSync("unzip", ["-p", await (await download).path(), "word/document.xml"], { encoding: "utf8" })
   assert(document.includes(quote))
-  assert(!document.includes(internal) && !document.includes(note.id) && !document.includes("commentRangeStart"))
+  for (const metadata of [internal, note.id, note.author, "Check with client", "commentRangeStart"]) {
+    assert(!document.includes(metadata))
+  }
 
   const reader = await browser.newPage()
   reader.setDefaultTimeout(7500)
@@ -88,6 +102,7 @@ try {
   await reader.getByText("Revision 2 · Read only", { exact: true }).waitFor()
   await reader.locator("[data-clause=definitions] .clause-body").getByText(/^Business Day means/).waitFor()
   assert.equal(await reader.locator("mark.saved-note-highlight").count(), 0)
+  assert.equal(await reader.getByRole("link", { name: "Flagged wording · Check with client", exact: true }).count(), 0)
   assert.equal((await reader.request.get(href + "/notes")).status(), 404)
 
   assert.equal(await createClauseNote(pool, scope, {

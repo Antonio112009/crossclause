@@ -215,7 +215,16 @@
   },
   "editorInspector": {
     "resize": "Изменить ширину панели ссылок",
-    "width": "{width} пикс."
+    "width": "{width} пикс.",
+    "flaggedWording": "Пометка к тексту · {reason}",
+    "noteReasons": {
+      "note": "Заметка",
+      "unresolved": "Открытый вопрос",
+      "investigate": "Разобраться",
+      "client": "Уточнить с клиентом",
+      "partner": "Обсудить с партнёром",
+      "legal": "Проверить с юристом"
+    }
   },
   "outlineClause": {
     "add": "Добавить пункт",

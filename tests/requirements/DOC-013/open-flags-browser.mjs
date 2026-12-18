@@ -71,15 +71,29 @@ try {
   const invitee = { name: "Synthetic Flag Reviewer", email: "flag-reviewer@example.test", role: "reviewer", password }
   await registerColleague(owner, reviewer, invitee)
   await enrolFirstSession(reviewer, { origin, ...invitee })
+  await owner.goto(contract + "/notes#note-" + flag.id)
+  await thread.getByText("Assign discussion", { exact: true }).click()
+  await thread.getByLabel("Assignee", { exact: true }).selectOption({ label: invitee.name })
+  await button(thread, "Save assignee").click()
+  await thread.getByText("Assigned to " + invitee.name, { exact: true }).waitFor()
   await reviewer.getByRole("link", { name: /Browser Fixture Studio/ }).click()
   await reviewer.getByRole("link", { name: "Open drafting questions", exact: true }).click()
   await flags(reviewer).getByText(flag.body, { exact: true }).waitFor()
+  await flags(reviewer).getByText("Assigned to " + invitee.name, { exact: true }).waitFor()
   assert.equal(await flags(reviewer).getByText(restricted.body, { exact: true }).count(), 0)
 
+  const moved = { ...draft, order: [...draft.order.filter(id => id !== "services"), "services"] }
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft: moved })).status, "saved")
+  const directory = reviewer.url()
+  await reviewer.reload()
+  await flags(reviewer).getByText(flag.body, { exact: true }).waitFor()
+  await flags(reviewer).locator(`a[href$="#note-${flag.id}"]`).click()
+  await reviewer.locator(`#note-${flag.id}`).getByRole("link", { name: "Original revision 2", exact: true }).waitFor()
+  await reviewer.goto(directory)
   const { services, ...clauses } = draft.clauses
   assert(services)
-  const changed = { order: draft.order.filter(id => id !== "services"), clauses }
-  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft: changed })).status, "saved")
+  const changed = { order: moved.order.filter(id => id !== "services"), clauses }
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 3, draft: changed })).status, "saved")
   await reviewer.reload()
   await flags(reviewer).getByRole("link", { name: /Removed clause/ }).waitFor()
   assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
