@@ -11,6 +11,7 @@ import { contractTabStorageKey, readContractTab } from "@/lib/contract-tabs"
 import { findStarterVersion } from "@/lib/starter-templates"
 import { readClauseNote } from "@/server/contract-notes"
 import { readContract } from "@/server/contracts"
+import { pdfRendererSocket } from "@/server/client-pdf"
 import { contractDraftingQuestions } from "@/lib/drafting-questions"
 import { listDraftingDecisions } from "@/server/drafting-decisions"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -109,6 +110,7 @@ export default async function ContractPage({ params, searchParams }: {
     noteAnnotation: annotation,
     canEdit,
     canExport: contract.canExport,
+    paginatedPreview: Boolean(pdfRendererSocket()),
     save: canEdit ? writeContract.bind(null, organisationId, projectId, contractId) : undefined,
   }} />
 }

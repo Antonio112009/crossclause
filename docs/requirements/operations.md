@@ -39,6 +39,8 @@ Record successful project invitation creation, acceptance and revocation, and re
 
 When a Word or PDF copy is ready to return, record its format, authenticated account, UTC time, scope, contract, snapshot, saved revision and a server-generated request ID. Recheck project edit access when committing the event. Organisation owners can read the project's document export history. An event records that the server prepared the copy. Contract content and authentication material stay outside this history.
 
+Record a completed PDF preparation for the editor's saved-revision page view in the same project history. Identify the exact revision and request, distinguish it from a named snapshot copy and omit the snapshot ID. Require the current session and project export permission before returning the completed file. A failed, incomplete or denied preparation records no successful event.
+
 **Acceptance.** Trace an export to its initiator and revision without content, keys or full prompts. The ordinary application role cannot rewrite history.
 
 <a id="ops-004"></a>

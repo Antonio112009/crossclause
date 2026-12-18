@@ -194,6 +194,7 @@
     "pagesRetry": "Retry page view",
     "pagesFailed": "Could not prepare the pages. The saved document preview is still available.",
     "pagesUnsupported": "Your browser cannot display PDF pages here. Use Print or download the PDF.",
+    "draftPagesUnsupported": "Your browser cannot display PDF pages here. Use Print or save as PDF.",
     "pagesNewTab": "Open PDF in a new tab",
     "pagesFrame": "Paginated contract",
     "open": "Preview saved contract",

@@ -11,16 +11,17 @@ export function pdfRendererSocket() {
   return path && isAbsolute(path) ? path : undefined
 }
 
-export function renderClientPdf(html: string, socketPath: string): Promise<Uint8Array<ArrayBuffer> | null> {
+export function renderClientPdf(html: string, socketPath: string, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer> | null> {
   const content = Buffer.from(html)
-  if (content.byteLength > pdfInputLimit) return Promise.resolve(null)
+  if (content.byteLength > pdfInputLimit || signal?.aborted) return Promise.resolve(null)
+  const timeout = AbortSignal.timeout(pdfRenderTimeout)
 
   return new Promise(resolve => {
     const output = request({
       socketPath,
       method: "POST",
       path: "/render",
-      signal: AbortSignal.timeout(pdfRenderTimeout),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       headers: { "content-type": "text/html; charset=utf-8", "content-length": content.length },
     }, response => {
       response.on("error", () => resolve(null))

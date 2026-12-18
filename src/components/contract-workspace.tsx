@@ -860,7 +860,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         {!stored && saveState === "failed" && <Button variant="outline" onClick={() => save(latest.current)}>Retry</Button>}
         {stored && exportable && <ContractPreview triggerRef={previewTrigger} href={stored.contractHref} revision={remote.confirmed.revision}
           clause={remote.confirmed.draft.order.includes(active) ? active : undefined}
-          letterhead={remote.confirmed.letterhead ?? null} unsaved={unsaved} />}
+          letterhead={remote.confirmed.letterhead ?? null} unsaved={unsaved} paginated={stored.paginatedPreview} />}
         {exportable && <Button className="print-control" variant="outline" aria-label="Download DOCX draft" title="Download DOCX draft"
           disabled={!editor || exportState === "preparing"} onClick={() => downloadDocx()}><Download /><span>DOCX</span></Button>
         }
