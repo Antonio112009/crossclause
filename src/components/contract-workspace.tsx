@@ -97,11 +97,17 @@ function Toolbar({ editor, draft, openClauseForm, splitTrigger, mergeTrigger, sn
     }),
   })
 
+  function runHistory(action: "undo" | "redo") {
+    if (!editor) return
+    editor.view.focus()
+    editor.commands[action]()
+  }
+
   return <div className="toolbar-controls" aria-label="Editing controls">
     <Button size="icon-sm" variant="ghost" aria-label="Undo" title="Undo" disabled={!state?.undo}
-      onClick={() => editor?.chain().focus().undo().run()}><Undo2 /></Button>
+      onClick={() => runHistory("undo")}><Undo2 /></Button>
     <Button size="icon-sm" variant="ghost" aria-label="Redo" title="Redo" disabled={!state?.redo}
-      onClick={() => editor?.chain().focus().redo().run()}><Redo2 /></Button>
+      onClick={() => runHistory("redo")}><Redo2 /></Button>
     <span className="tool-divider" />
     <Button size="icon-sm" variant="ghost" aria-label="Bold" title="Bold" disabled={!editor}
       aria-pressed={state?.bold ?? false} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold /></Button>

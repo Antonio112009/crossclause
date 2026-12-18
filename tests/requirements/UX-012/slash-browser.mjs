@@ -241,15 +241,20 @@ try {
   await outline.waitFor({ state: "hidden" })
   await editor.getByRole("heading", { name: /Desktop scope clarification$/ }).waitFor()
   assert.equal(await editor.evaluate(element => element.editor.state.selection.$from.node(1).attrs.title), "Desktop scope clarification")
-  await button(page, "Undo").click()
-  assert.deepEqual(await readDocument(), beforeDefinition)
-
-  await paragraph.evaluate(node => {
-    const editor = node.closest(".tiptap").editor
-    editor.commands.setTextSelection(editor.view.posAtDOM(node, 0))
-    editor.view.focus()
+  const headingCaret = await button(page, "Undo").evaluate(async control => {
+    const editor = document.querySelector(".tiptap").editor
+    control.focus()
+    control.click()
+    const cursor = editor.state.selection.from
+    editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true, cancelable: true }))
+    const headingCommand = [...document.querySelectorAll("button[data-command-result]")]
+      .find(command => command.textContent.includes("/heading"))
+    headingCommand.click()
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    if (document.activeElement?.id !== "clause-title") throw Error("Undo reclaimed focus after the heading form opened")
+    return cursor
   })
-  const headingCaret = await editor.evaluate(element => element.editor.state.selection.from)
+  assert.deepEqual(await readDocument(), beforeDefinition)
   const originalHeading = beforeDefinition.content.find(node => node.attrs.id === "services")
   const openHeading = async () => {
     await page.keyboard.press("/")
@@ -257,10 +262,12 @@ try {
     await menu.getByRole("button", { name: "/heading Rename this clause", exact: true }).waitFor()
     await search.press("Enter")
     await clauseTitle.waitFor()
+    await page.waitForFunction(() => document.activeElement?.id === "clause-title")
     assert.equal(await clauseTitle.inputValue(), originalHeading.attrs.title)
   }
-  await openHeading()
   await clauseTitle.fill("Cancelled service heading")
+  assert.equal(await clauseTitle.inputValue(), "Cancelled service heading")
+  assert.deepEqual(await readDocument(), beforeDefinition)
   await page.keyboard.press("Escape")
   await outline.waitFor({ state: "hidden" })
   assert.deepEqual(await readDocument(), beforeDefinition)
