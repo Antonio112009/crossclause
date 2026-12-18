@@ -29,13 +29,13 @@ Let users choose a conversation language or write naturally. Allow Russian expla
 **Acceptance.** Compare figures, numbering and terminology in a Russian discussion of an English clause. Mark translations stale after edits. Never replace or export the original with a reference translation.
 
 <a id="ux-003"></a>
-### UX-003 · M0 · draft · Use tabs and compare documents
+### UX-003 · M0 · verified · Use tabs and compare documents
 
 Open contracts and revisions in internal tabs. Compare two documents side by side across authorised projects. Remember panel positions, editor preferences, active tab and document positions per user. Enforce [isolation](workspace.md#org-006) across organisations.
 
 Opening a saved draft or an exact revision adds a tab for the current organisation and account in this browser. Retain up to 12 tab identifiers between visits. Request tab labels from the server with the current session and project grants before showing them. Remove entries the server confirms are unavailable. Keep each revision distinct from the working draft. An ordinary switch or close request keeps an unsaved draft open and explains that it must be saved first. After a successful save, the requested action is available again. Opening another browser tab leaves the current draft open.
 
-Remember whether the signed-in account shows or hides the desktop inspector in Write mode in this browser. Opening a linked clause, switching to Read or opening an inspector overlay on a narrow screen does not replace that choice. Restore the preference when the account reopens a contract.
+Remember whether the signed-in account shows or hides the desktop inspector in Write mode in this browser. Opening a linked clause, switching to Read or opening an inspector overlay on a narrow screen does not replace that choice. Restore the preference when the account reopens a contract. In desktop Write, resize the inspector with a draggable [keyboard-accessible separator](https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/). Remember its chosen width for the same account across contracts in the browser. The responsive overlay uses its normal width. Adjusting the desktop width leaves the contract revision and selected text intact.
 
 When reopening a contract tab, restore the last selected clause in this browser for the signed-in account. Store its stable identifier separately for a working draft and each fixed revision. An explicit clause link opens its own target. If a previously selected clause is absent, open the first available clause. Remembering a position neither writes a revision nor stores document text.
 
@@ -44,6 +44,8 @@ From an open contract, compare it with another authorised contract in the same o
 Inside an organisation, offer a link to the last active working draft or fixed revision from this browser. Remember the active tab separately for each account and organisation. Recheck the target’s current access before showing its title or opening it. Keep the workspace usable if browser storage is unavailable or the target can no longer be opened.
 
 **Acceptance.** Compare an agreement and statement of work on desktop. Rearrange or switch between them on tablet. Reopen the last active fixed revision from the organisation workspace. Recheck permissions before restoring titles or text. Warn before closing unsaved work.
+
+**Evidence.** [Tab limits, tablet switching, resume access, per-account position and inspector preferences](../../tests/requirements/UX-003/tabs.test.mjs), [comparison of fixed and archived revisions](../../tests/requirements/UX-003/contract-comparison.test.mjs) and [reading and responsive overlays](../../tests/requirements/OPS-006/read-view.test.mjs).
 
 <a id="ux-004"></a>
 ### UX-004 · M0 · verified · Use shortcuts and the command palette

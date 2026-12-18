@@ -159,6 +159,10 @@
   "draftCheck": {
     "relatedEdit": "Recheck after related edit"
   },
+  "editorInspector": {
+    "resize": "Resize reference inspector",
+    "width": "{width} pixels"
+  },
   "outlineClause": {
     "add": "Add clause",
     "rename": "Rename selected clause",

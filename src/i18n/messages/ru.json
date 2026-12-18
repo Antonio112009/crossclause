@@ -159,6 +159,10 @@
   "draftCheck": {
     "relatedEdit": "Перепроверить после связанной правки"
   },
+  "editorInspector": {
+    "resize": "Изменить ширину панели ссылок",
+    "width": "{width} пикс."
+  },
   "outlineClause": {
     "add": "Добавить пункт",
     "rename": "Переименовать выбранный пункт",

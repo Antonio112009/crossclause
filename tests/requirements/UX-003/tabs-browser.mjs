@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
 import { chromium } from "playwright"
+import { createContract as createStoredContract } from "../../../src/server/contracts.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const browser = await chromium.launch()
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
 
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, hasTouch: true })
@@ -156,6 +160,28 @@ try {
   await reader.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })))
   assert(!(await (await revokedResume).text()).includes(mainTitle))
   assert.equal(await readerResume.count(), 0)
+
+  const projectId = new URL(main.project).pathname.split("/").at(-1)
+  const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
+  const otherContracts = await Promise.all(Array.from({ length: 12 }, async (_, index) => {
+    const contractId = randomUUID()
+    const title = `Synthetic capacity ${index + 1}`
+    assert(await createStoredContract(pool, { actorId, organisationId, projectId, contractId }, title))
+    return { title, path: new URL(main.project).pathname + "/contracts/" + contractId }
+  }))
+  await page.goto(main.href)
+  await link(tabs(page), mainTitle).waitFor()
+  const storageKey = `crossclause:tabs:${actorId}:${organisationId}`
+  await page.evaluate(({ storageKey, paths }) => localStorage.setItem(storageKey, JSON.stringify(paths)), {
+    storageKey, paths: otherContracts.map(entry => entry.path),
+  })
+  await page.reload()
+  await link(tabs(page), otherContracts.at(-1).title).waitFor()
+  await link(tabs(page), mainTitle).waitFor()
+  assert.equal(await tabs(page).getByRole("listitem").count(), 12)
+  assert.equal(await link(tabs(page), otherContracts[0].title).count(), 0)
+  assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey),
+    [...otherContracts.slice(1).map(entry => entry.path), main.path])
 } finally {
-  await browser.close()
+  await Promise.all([browser.close(), pool.end()])
 }
