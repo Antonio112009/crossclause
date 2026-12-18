@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
 import { chromium } from "playwright"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
+import { createContract } from "../../../src/server/contracts.ts"
+import { listProjectAccess } from "../../../src/server/project-access.ts"
+import { createProject } from "../../../src/server/projects.ts"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
@@ -10,6 +15,7 @@ const button = (page, name) => page.getByRole("button", { name, exact: true })
 const title = page => page.getByLabel("Contract title", { exact: true })
 const recent = page => page.getByRole("region", { name: "Recently used templates", exact: true })
 const browser = await chromium.launch()
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
 
 try {
   const owner = await browser.newPage()
@@ -22,6 +28,8 @@ try {
   await button(owner, "Create project").click()
   await owner.getByRole("heading", { name: "Statements project", exact: true }).waitFor()
   const project = owner.url()
+  const [, , organisationId, , projectId] = new URL(project).pathname.split("/")
+  const ownerScope = { organisationId, projectId, actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID }
   await owner.goto(project + "/people")
   const invitedEditor = { email: "editor@example.test", name: "Fixture Editor", role: "editor", password }
   await registerColleague(owner, editor, invitedEditor)
@@ -156,6 +164,28 @@ try {
   await russianMethods.getByRole("link", { name: /^Скопировать сохранённую версию/ }).click()
   await editor.getByRole("heading", { name: "Выберите исходный договор", exact: true }).waitFor()
   await editor.getByRole("link", { name: "Staged services contract", exact: true }).waitFor()
+
+  const access = await listProjectAccess(pool, ownerScope)
+  const actorId = access.find(person => person.email === invitedEditor.email)?.id
+  assert(actorId)
+  for (const id of ["nda", "consultancy", "sow"]) {
+    assert(await createContract(pool, { ...ownerScope, actorId, contractId: randomUUID() }, `Recent ${id}`, { id, version: 1 }))
+  }
+  await editor.goto(chooser)
+  const links = await russianRecents.getByRole("link").evaluateAll(rows => rows.map(row => {
+    const { searchParams } = new URL(row.href)
+    return [searchParams.get("template"), searchParams.get("version")]
+  }))
+  assert.deepEqual(links, [["sow", "1"], ["consultancy", "1"], ["nda", "1"]])
+
+  const otherScope = { ...ownerScope, projectId: randomUUID() }
+  assert(await createProject(pool, ownerScope, otherScope.projectId, "Separate recents project"))
+  assert(await createContract(pool, { ...otherScope, contractId: randomUUID() }, "Other project only", { id: "saas", version: 1 }))
+  const otherChoice = project.replace(projectId, otherScope.projectId) + "/contracts/new"
+  await owner.goto(otherChoice)
+  await recent(owner).getByRole("link", { name: /^SaaS/ }).waitFor()
+  await owner.goto(chooser)
+  assert.equal(await recent(owner).count(), 0)
 } finally {
-  await browser.close()
+  await Promise.all([browser.close(), pool.end()])
 }
