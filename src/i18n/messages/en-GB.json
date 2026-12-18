@@ -27,6 +27,17 @@
   "draftingDecisions": {
     "prepareFollowUp": "Prepare follow-up flag",
     "followUpUnavailable": "The saved question is unavailable for this clause. Reopen it from the contract.",
+    "interview": {
+      "startDraft": "Interview entire draft",
+      "startClause": "Interview this clause",
+      "returnToList": "Return to question list",
+      "draftScope": "Whole draft",
+      "clauseScope": "Interview for {title}",
+      "clauseRemoved": "This clause is no longer in the draft.",
+      "remaining": "{count, plural, one {# question left} other {# questions left}}",
+      "finished": "No open questions remain in this interview.",
+      "upcoming": "Upcoming questions ({count})"
+    },
     "previewWording": "Preview wording",
     "cancelWording": "Cancel wording preview",
     "wordingDestination": "The confirmed wording will be added to the end of {heading} and will appear in the client copy.",

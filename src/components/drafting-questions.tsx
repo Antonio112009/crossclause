@@ -177,12 +177,17 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   goToClause: (clause: ClauseId) => void
   inspect: (target: Target, origin: HTMLElement) => void
 }) {
+  const t = useTranslations("draftingDecisions.interview")
+  const [interview, setInterview] = useState<{ anchor: ClauseId; scope: "draft" | "clause" } | null>(null)
+  const interviewControl = useRef<HTMLButtonElement>(null)
+  const levelControl = useRef<HTMLSelectElement>(null)
+  const moveFocus = useRef(false)
   const [expanded, setExpanded] = useState(true)
   const [level, setLevel] = useState<Level>("Balanced")
   const [requested, setRequested] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const levelField = useId()
-  const showOpen = level !== "Silent" || requested
+  const showOpen = interview !== null || level !== "Silent" || requested
 
   useEffect(() => {
     try {
@@ -191,6 +196,19 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
       setLevel("Balanced")
     }
   }, [guidance.preferenceKey])
+
+  useEffect(() => {
+    if (moveFocus.current) {
+      moveFocus.current = false
+      const control = interviewControl.current ?? levelControl.current
+      control?.focus({ preventScroll: true })
+    }
+  }, [interview])
+
+  function switchInterview(scope?: "draft" | "clause") {
+    moveFocus.current = true
+    setInterview(scope ? { anchor: active, scope } : null)
+  }
 
   function changeLevel(value: string) {
     const next = questionLevel(value)
@@ -203,13 +221,15 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
     }
   }
 
-  const ranked = draftingQuestions(guidance.questions, draft, active)
+  const ranked = draftingQuestions(guidance.questions, draft, interview?.anchor ?? active)
   const decisions = new Map(guidance.decisions.map(decision => [decision.question, decision]))
   const unanswered = ranked.filter(question => {
     const decision = decisions.get(question.id)
     return !decision || decision.state === "reopened" || decision.needsReview
   })
-  const open = level === "Essential" ? unanswered.filter(question => question.material) : unanswered
+  const open = unanswered.filter(question =>
+    (interview?.scope !== "clause" || question.target === interview.anchor) &&
+    (interview !== null || level !== "Essential" || question.material))
   const stored = ranked.filter(question => {
     const decision = decisions.get(question.id)
     return decision && decision.state !== "reopened" && (!decision.needsReview || !showOpen)
@@ -226,20 +246,38 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   return <details className="drafting-questions" hidden={hidden} open={expanded}
     onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary>Drafting questions</summary>
-    <div className="drafting-question-settings">
-      <label htmlFor={levelField}>Guidance level</label>
-      <select id={levelField} value={level} onChange={event => changeLevel(event.currentTarget.value)}>
-        {levels.map(value => <option key={value}>{value}</option>)}
-      </select>
-    </div>
-    {first && level === "Silent" && <Button variant="outline" size="sm" onClick={() => setRequested(!requested)}>
+    {interview ? <div className="drafting-question-settings">
+      <Button ref={interviewControl} variant="outline" size="sm" type="button"
+        onClick={() => switchInterview()}>{t("returnToList")}</Button>
+      <p>{interview.scope === "clause" ? t("clauseScope", { title: targetTitle(interview.anchor, draft.clauses) }) : t("draftScope")}</p>
+      <p role="status">{interview.scope === "clause" && !draft.order.includes(interview.anchor)
+        ? t("clauseRemoved") : open.length ? t("remaining", { count: open.length }) : t("finished")}</p>
+    </div> : <>
+      <div className="drafting-question-settings">
+        <label htmlFor={levelField}>Guidance level</label>
+        <select ref={levelControl} id={levelField} value={level} onChange={event => changeLevel(event.currentTarget.value)}>
+          {levels.map(value => <option key={value}>{value}</option>)}
+        </select>
+      </div>
+      {guidance.actions && unanswered.length > 0 && <div className="drafting-decision-actions">
+        <Button ref={interviewControl} variant="outline" size="sm" type="button"
+          onClick={() => switchInterview("draft")}>{t("startDraft")}</Button>
+        {unanswered.some(question => question.target === active) && <Button variant="outline" size="sm" type="button"
+          onClick={() => switchInterview("clause")}>{t("startClause")}</Button>}
+      </div>}
+    </>}
+    {!interview && first && level === "Silent" && <Button variant="outline" size="sm" onClick={() => setRequested(!requested)}>
       {requested ? "Hide open questions" : "Show open questions"}
     </Button>}
-    {first ? card(first, { hidden: !showOpen }) : <p className="projects-empty">
+    {first ? card(first, { hidden: !showOpen }) : !interview && <p className="projects-empty">
       {unanswered.length ? "No essential questions remain. Choose Balanced or Thorough to see other open questions." : "Every question has a recorded decision."}
     </p>}
     {!guidance.actions && <p className="projects-empty">Decision storage is unavailable. Reopen this draft to retry.</p>}
-    {others.length > 0 && <details className="drafting-questions-more" hidden={!showOpen} open={level === "Thorough" || moreOpen}
+    {interview && others.length > 0 && <details className="drafting-questions-more">
+      <summary>{t("upcoming", { count: others.length })}</summary>
+      <ol>{others.map(question => <li key={question.id}>{question.text}</li>)}</ol>
+    </details>}
+    {!interview && others.length > 0 && <details className="drafting-questions-more" hidden={!showOpen} open={level === "Thorough" || moreOpen}
       onToggle={event => { if (level !== "Thorough") setMoreOpen(event.currentTarget.open) }}>
       <summary hidden={level === "Thorough"}>Other questions ({others.length})</summary>
       <ul>{others.map(question => <li key={question.id}>{card(question)}</li>)}</ul>
