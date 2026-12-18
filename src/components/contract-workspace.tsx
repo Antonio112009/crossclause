@@ -80,13 +80,14 @@ function scrollToClause(editor: Editor, scroller: HTMLDivElement | null, id: Cla
   }
 }
 
-function Toolbar({ editor, draft, openClauseForm, splitTrigger, mergeTrigger, snapshotLabelsHref }: {
+function Toolbar({ editor, draft, openClauseForm, splitTrigger, mergeTrigger, snapshotLabelsHref, companyNamesHref }: {
   editor: Editor | null
   draft: OrderedDraft
   openClauseForm: (position: number, kind: ClauseForm["kind"]) => void
   splitTrigger: React.Ref<HTMLButtonElement>
   mergeTrigger: React.Ref<HTMLButtonElement>
   snapshotLabelsHref?: string
+  companyNamesHref?: string
 }) {
   const state = useEditorState({
     editor,
@@ -117,7 +118,8 @@ function Toolbar({ editor, draft, openClauseForm, splitTrigger, mergeTrigger, sn
       aria-pressed={state?.bulleted ?? false} onClick={() => editor?.chain().focus().toggleBulletList().run()}><List /></Button>
     <Button size="icon-sm" variant="ghost" aria-label="Numbered list" title="Numbered list" disabled={!editor}
       aria-pressed={state?.numbered ?? false} onClick={() => editor?.chain().focus().toggleOrderedList().run()}><ListOrdered /></Button>
-    {editor && <><InsertCommands editor={editor} draft={draft} openClauseForm={openClauseForm} snapshotLabelsHref={snapshotLabelsHref} /><SplitClauseDialog editor={editor} draft={draft} trigger={splitTrigger} />
+    {editor && <><InsertCommands editor={editor} draft={draft} openClauseForm={openClauseForm} snapshotLabelsHref={snapshotLabelsHref}
+      companyNamesHref={companyNamesHref} /><SplitClauseDialog editor={editor} draft={draft} trigger={splitTrigger} />
       <MergeClauseDialog editor={editor} draft={draft} trigger={mergeTrigger} /></>}
   </div>
 }
@@ -970,7 +972,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                 onClick={() => changeDocumentView("structure")}>Structure</Button>
             </div>
             {editable && <Toolbar editor={editor} draft={draft} openClauseForm={openClauseFormAtCursor} splitTrigger={splitTrigger}
-              mergeTrigger={mergeTrigger} snapshotLabelsHref={stored && `${stored.contractHref}/versions/labels`} />}
+              mergeTrigger={mergeTrigger} snapshotLabelsHref={stored && `${stored.contractHref}/versions/labels`}
+              companyNamesHref={stored?.companyNamesHref} />}
           </div>
           <div className="editor-status">
             <Button size="icon-sm" variant="ghost" aria-label={appearance("dark")} aria-pressed={darkAppearance}
