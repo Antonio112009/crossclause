@@ -87,7 +87,7 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
         WHERE f.organisation_id = $1 AND $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL AND $14::text IS NULL
         UNION ALL
         SELECT 'template', template.project_id, project.name, NULL, NULL, NULL, NULL, NULL,
-          template.name, template.purpose, NULL, NULL, NULL, NULL, NULL,
+          template.name, template.purpose, NULL, NULL, NULL, NULL, template.published_at,
           jsonb_build_object('id', template.template_id, 'version', template.version)
         FROM crossclause.project_template AS template JOIN visible_projects AS project USING (project_id)
         LEFT JOIN crossclause.project_template_availability AS availability
