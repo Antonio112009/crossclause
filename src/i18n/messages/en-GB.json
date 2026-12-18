@@ -233,6 +233,25 @@
     "unavailable": "These security settings are unavailable.",
     "reopen": "Reopen security settings to review the latest requirement."
   },
+  "revisionSearch": {
+    "open": "Search revision {revision}",
+    "link": "Search",
+    "back": "Version history",
+    "heading": "Search revision {revision}",
+    "landmark": "Saved revision search",
+    "query": "Words or quoted phrase",
+    "search": "Search",
+    "searching": "Searching…",
+    "matches": "Matching clauses",
+    "count": "{count, plural, one {# match found.} other {# matches found.}}",
+    "limited": "Showing the first {count} matches.",
+    "empty": "No matching clauses in this revision.",
+    "errors": {
+      "query": "Enter a word or a phrase in quotation marks.",
+      "unavailable": "This revision is unavailable.",
+      "failed": "Could not search this revision. Try again."
+    }
+  },
   "workspaceSearch": {
     "heading": "Search {name}",
     "landmark": "Organisation search",
