@@ -31,17 +31,17 @@ export const contractPreparationFields = [
 
 export const draftingBriefFields = [...draftingContextFields, ...contractPreparationFields] as const
 
-type BriefField = typeof draftingBriefFields[number]["name"]
+export type DraftingBriefField = typeof draftingBriefFields[number]["name"]
 const inapplicableFields = contractPreparationFields.map(field => field.name).filter(name => name !== "paymentTiming")
 export type InapplicableBriefField = typeof inapplicableFields[number]
-export type DraftingBrief = Partial<Record<BriefField, string>> & { notApplicable?: InapplicableBriefField[] }
+export type DraftingBrief = Partial<Record<DraftingBriefField, string>> & { notApplicable?: InapplicableBriefField[] }
 
-export function draftingBriefFieldState(brief: DraftingBrief, name: BriefField) {
+export function draftingBriefFieldState(brief: DraftingBrief, name: DraftingBriefField) {
   if (brief.notApplicable?.some(field => field === name)) return "inapplicable"
   return brief[name] ? "recorded" : "open"
 }
 
-export function draftingBriefValue(brief: DraftingBrief, name: BriefField) {
+export function draftingBriefValue(brief: DraftingBrief, name: DraftingBriefField) {
   if (draftingBriefFieldState(brief, name) === "inapplicable") return "Not applicable"
   const value = brief[name]
   return name === "paymentTiming" && value && isPaymentTiming(value) ? paymentTimings[value] : value

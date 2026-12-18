@@ -3,6 +3,7 @@
 
 import { useActionState, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { draftingBriefFields } from "@/lib/drafting-brief"
 import { projectTemplateHeadingLimit, projectTemplateNameLimit, projectTemplateOutlineLimit, projectTemplatePurposeLimit } from "@/lib/project-template-outlines"
 
 export function TemplateOutlineForm({ action, sourceHeadings }: {
@@ -48,6 +49,15 @@ export function TemplateOutlineForm({ action, sourceHeadings }: {
         <textarea id="outline-headings" name="headings" value={headings} onChange={event => setHeadings(event.target.value)}
           rows={5} required maxLength={projectTemplateOutlineLimit} />
       </div>
+      <details className="space-y-2">
+        <summary>Inputs to collect</summary>
+        <div className="space-y-2" role="group" aria-label="Drafting brief inputs">
+          {draftingBriefFields.map(({ name, label }) => <label key={name} className="flex items-center gap-2">
+            <input type="checkbox" name="requiredField" value={name} className="size-4" style={{ minHeight: 0, padding: 0 }} />
+            {label}
+          </label>)}
+        </div>
+      </details>
       {message && <p className="identity-error" role="alert">{message}</p>}
       <Button type="submit">{pending ? "Saving…" : "Save template outline"}</Button>
     </fieldset>

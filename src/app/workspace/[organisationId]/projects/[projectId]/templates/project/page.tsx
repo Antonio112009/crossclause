@@ -9,6 +9,7 @@ import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { targetTitle } from "@/lib/contract"
 import { contractRevisionNumber } from "@/lib/contract-links"
+import { draftingBriefFields } from "@/lib/drafting-brief"
 import { readContractSnapshot } from "@/server/contract-snapshots"
 import { contractTitleLimit, readContract } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -96,6 +97,11 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
         <section aria-labelledby="project-template-outline"><h3 id="project-template-outline">Clause outline</h3>
           <ol>{selected.headings.map((heading, index) => <li key={index}>{heading}</li>)}</ol>
         </section>
+        {selected.requiredFields.length > 0 && <section aria-labelledby="project-template-inputs">
+          <h3 id="project-template-inputs">Inputs to collect</h3>
+          <ul>{draftingBriefFields.filter(field => selected.requiredFields.includes(field.name))
+            .map(({ name, label }) => <li key={name}>{label}</li>)}</ul>
+        </section>}
         {selected.withdrawn
           ? <p role="status">This template version is withdrawn. Existing contracts keep their saved source.</p>
           : <DraftCreationForm key={`${selected.id}:${selected.version}`} createLabel="Create from this outline" nameLimit={contractTitleLimit}
