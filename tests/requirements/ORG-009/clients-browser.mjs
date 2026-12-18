@@ -3,10 +3,10 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { createOrganisationClient, linkProjectClient, listOrganisationClients, listProjectClients } from "../../../src/server/clients.ts"
+import { createOrganisationClient, linkProjectClient, listClientDirectory, listOrganisationClients, listProjectClients } from "../../../src/server/clients.ts"
 import { createOrganisation } from "../../../src/server/organisations.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
-import { createProject } from "../../../src/server/projects.ts"
+import { createProject, readProjectSettings, setProjectArchived } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -73,6 +73,17 @@ try {
     assert.deepEqual(await listProjectClients(pool, project), [{ id: clientId, name: clientName }])
   }
 
+  await owner.goto(organisation + "/clients")
+  const linkedClient = directory.locator(`#client-${clientId}`)
+  const unlinkedDuplicate = directory.locator(`#client-${duplicate.id}`)
+  const projectLinks = linkedClient.getByRole("list", { name: "Linked projects", exact: true })
+  for (const project of projects) {
+    const link = projectLinks.getByRole("link", { name: project.name, exact: true })
+    assert.equal(new URL(await link.getAttribute("href"), organisation).href, projectUrl(project) + "/clients#client-" + clientId)
+  }
+  assert.equal(await projectLinks.getByRole("link").count(), 2)
+  await unlinkedDuplicate.getByText("No linked projects.", { exact: true }).waitFor()
+
   await owner.goto(projectUrl(projects[0]) + "/people")
   const invitee = { email: "reader@example.test", name: "Scoped reader", role: "reader", password }
   await registerColleague(owner, reader, invitee)
@@ -84,6 +95,9 @@ try {
   assert.equal(await createOrganisationClient(pool, readerScope, randomUUID(), "Blocked client"), null)
   assert.equal(await linkProjectClient(pool, { ...projects[0], actorId: readerId }, clientId), false)
   assert.deepEqual(await listOrganisationClients(pool, readerScope), [{ id: clientId, name: clientName }])
+  assert.deepEqual(await listClientDirectory(pool, readerScope), [{ id: clientId, name: clientName,
+    projects: [{ id: projects[0].projectId, name: projects[0].name, archived: false }],
+  }])
   assert.equal((await reader.request.get(organisation + "/clients")).status(), 404)
   assert.equal((await reader.request.get(projectUrl(projects[1]) + "/clients")).status(), 404)
 
@@ -105,6 +119,19 @@ try {
   await reader.waitForURL(projectUrl(projects[0]) + "/clients#client-" + clientId)
   await reader.getByRole("region", { name: "Linked clients", exact: true }).getByText(clientName, { exact: true }).waitFor()
   assert.equal(await reader.getByRole("heading", { name: "Link a client", exact: true }).count(), 0)
+
+  const settings = await readProjectSettings(pool, projects[0])
+  assert(settings)
+  assert.equal(await setProjectArchived(pool, projects[0], settings.version, true), "saved")
+  await owner.goto(organisation + "/clients")
+  const archived = projectLinks.getByRole("listitem").filter({ hasText: projects[0].name })
+  await archived.getByText(/Archived/).waitFor()
+  await unlinkedDuplicate.getByText("No linked projects.", { exact: true }).waitFor()
+  assert.deepEqual(await projectLinks.getByRole("link").allTextContents(), [projects[1].name, projects[0].name])
+  await archived.getByRole("link", { name: projects[0].name, exact: true }).click()
+  await owner.waitForURL(projectUrl(projects[0]) + "/clients#client-" + clientId)
+  await owner.getByRole("region", { name: "Linked clients", exact: true }).getByText(clientName, { exact: true }).waitFor()
+  assert.equal(await owner.getByRole("heading", { name: "Link a client", exact: true }).count(), 0)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

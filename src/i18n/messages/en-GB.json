@@ -368,6 +368,17 @@
     "labelOption": "Revision {revision} · {label}",
     "labelHelp": "The text value appears in the client copy."
   },
+  "clientDirectory": {
+    "title": "Client directory",
+    "organisationClients": "Clients in {organisation}",
+    "name": "Client name",
+    "create": "Create client",
+    "reference": "Reference {reference}",
+    "linkedProjects": "Linked projects",
+    "archived": "Archived",
+    "emptyProjects": "No linked projects.",
+    "empty": "No client records yet."
+  },
   "notificationInbox": {
     "title": "Notifications",
     "unreadCount": "{count} unread",

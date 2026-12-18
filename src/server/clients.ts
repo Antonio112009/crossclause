@@ -15,6 +15,28 @@ export function listOrganisationClients(pool: Pool, scope: OrganisationScope) {
   })
 }
 
+
+type DirectoryClient = Client & { projects: { id: string; name: string; archived: boolean }[] }
+
+export function listClientDirectory(pool: Pool, scope: OrganisationScope) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<DirectoryClient>(`
+      SELECT oc.client_id AS id, oc.name,
+        COALESCE(jsonb_agg(jsonb_build_object('id', p.project_id, 'name', p.name, 'archived', p.archived_at IS NOT NULL)
+          ORDER BY (p.archived_at IS NOT NULL), p.name, p.project_id)
+          FILTER (WHERE p.project_id IS NOT NULL), '[]'::jsonb) AS projects
+      FROM crossclause.organisation_client AS oc
+      LEFT JOIN crossclause.project_client AS pc USING (organisation_id, client_id)
+      LEFT JOIN crossclause.project AS p
+        ON (p.organisation_id, p.project_id) = (pc.organisation_id, pc.project_id)
+      WHERE oc.organisation_id = $1
+      GROUP BY oc.client_id, oc.name
+      ORDER BY oc.name, oc.client_id
+    `, [scope.organisationId])
+    return rows
+  })
+}
+
 export function listProjectClients(pool: Pool, scope: ProjectScope) {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<Client>(`

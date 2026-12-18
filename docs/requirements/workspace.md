@@ -101,6 +101,8 @@ Clients exist independently of projects. Link each client to multiple projects a
 
 An owner can create a named client in the organisation directory and link that record to several projects. List only the clients linked to the current project for colleagues with access. A repeated link keeps one association. Treat two records with the same name as independent. Reject links that cross organisation boundaries or refer to an unavailable project or client.
 
+In the owner’s client directory, list each client’s accessible linked projects and link to that client’s entry in each project. Identify archived projects and show when a client has no project links. Keep independently created records separate even when their names match.
+
 **Acceptance.** Independently created records remain separate. Preview fields before transfer. Exclude history, assessments and notes. Updates in one company cannot overwrite another’s record.
 
 <a id="org-010"></a>
