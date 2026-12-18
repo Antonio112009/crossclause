@@ -32,27 +32,44 @@ const sample: ClientDraft = {
 }
 
 type SaveLetterhead = (_previous: string | null, form: FormData) => Promise<string | null>
+type LetterheadForm = Omit<LetterheadDetails, "margin" | "cover" | "footer"> & { margin: string; cover: boolean; footer: string }
+type LetterheadEdits = { values: LetterheadForm; previous: LetterheadForm[]; field?: keyof LetterheadForm }
 
-export function LetterheadDesigner({ initial, action, editing }: {
-  initial: LetterheadDetails; action?: SaveLetterhead; editing: boolean
+export function LetterheadDesigner({ initial, action, editing, undoLabel }: {
+  initial: LetterheadDetails; action?: SaveLetterhead; editing: boolean; undoLabel: string;
 }) {
-  const saved = { ...initial, cover: Boolean(initial.cover), footer: initial.footer ?? "" }
-  const [values, setValues] = useState(saved)
-  const [marginText, setMarginText] = useState(String(initial.margin))
+  const saved: LetterheadForm = { ...initial, margin: String(initial.margin), cover: Boolean(initial.cover), footer: initial.footer ?? "" }
+  const [edits, setEdits] = useState<LetterheadEdits>({ values: saved, previous: [] })
   const [message, submit, pending] = useActionState(action ?? (async () => null), null)
-  const style = parseLetterhead({ ...values, name: "Sample", margin: marginText })
-  const changed = marginText !== String(initial.margin) ||
-    Object.entries(values).some(([key, value]) => saved[key as keyof LetterheadDetails] !== value)
-  const field = <K extends keyof LetterheadDetails>(key: K, value: LetterheadDetails[K]) =>
-    setValues(current => ({ ...current, [key]: value }))
+  const { values } = edits
+  const style = parseLetterhead({ ...values, name: "Sample" })
+  const changed = Object.entries(values).some(([key, value]) => saved[key as keyof LetterheadForm] !== value)
+
+  function field<K extends keyof LetterheadForm>(key: K, value: LetterheadForm[K]) {
+    setEdits(current => {
+      if (current.values[key] === value) return current
+      return {
+        values: { ...current.values, [key]: value },
+        previous: current.field === key ? current.previous : [...current.previous, current.values],
+        field: key,
+      }
+    })
+  }
+
+  function undo() {
+    setEdits(current => {
+      const previous = current.previous.at(-1)
+      return previous ? { values: previous, previous: current.previous.slice(0, -1) } : current
+    })
+  }
 
   function reset() {
-    setValues(saved)
-    setMarginText(String(initial.margin))
+    setEdits({ values: saved, previous: [] })
   }
 
   return <div className="letterhead-designer">
-    <form className="identity-card identity-form letterhead-controls" action={submit}>
+    <form className="identity-card identity-form letterhead-controls" action={submit}
+      onBlur={() => setEdits(current => current.field ? { ...current, field: undefined } : current)}>
       <fieldset disabled={!action || pending}>
         <legend>Page settings</legend>
         <div className="identity-input">
@@ -69,8 +86,8 @@ export function LetterheadDesigner({ initial, action, editing }: {
         </div>
         <div className="identity-input">
           <label htmlFor="letterhead-margin">Margins (mm)</label>
-          <input id="letterhead-margin" name="margin" type="number" required min={15} max={35} step={1} value={marginText}
-            onChange={event => setMarginText(event.target.value)} />
+          <input id="letterhead-margin" name="margin" type="number" required min={15} max={35} step={1} value={values.margin}
+            onChange={event => field("margin", event.target.value)} />
         </div>
         <div className="identity-input">
           <label htmlFor="letterhead-typeface">Typeface</label>
@@ -102,6 +119,7 @@ export function LetterheadDesigner({ initial, action, editing }: {
           <Button type="submit" disabled={!style || !values.name.trim() || (editing && !changed)}>
             {pending ? "Saving…" : editing ? "Save new version" : "Create letterhead"}
           </Button>
+          <Button type="button" variant="outline" disabled={!edits.previous.length} onClick={undo}>{undoLabel}</Button>
           <Button type="button" variant="outline" disabled={!changed} onClick={reset}>Reset</Button>
         </div>}
       </fieldset>

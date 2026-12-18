@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { notFound } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -43,6 +44,7 @@ export default async function OrganisationLetterheads({ params, searchParams }: 
   const saved = version === undefined ? latest : versions.find(item => item.version === Number(version))
   if (requested && !saved) notFound()
 
+  const t = await getTranslations("letterheadDesigner")
   const workspace = '/workspace/' + organisationId
   const href = workspace + '/letterheads'
   const selected = saved ? href + "?letterhead=" + saved.id : href
@@ -71,6 +73,6 @@ export default async function OrganisationLetterheads({ params, searchParams }: 
       </nav>}
     </section>}
     <LetterheadDesigner key={(saved?.id ?? "new") + ":" + (saved?.version ?? 0)}
-      initial={saved ?? { ...plainLetterhead, name: "" }} editing={Boolean(saved)} action={save} />
+      initial={saved ?? { ...plainLetterhead, name: "" }} editing={Boolean(saved)} action={save} undoLabel={t("undo")} />
   </IdentityShell>
 }

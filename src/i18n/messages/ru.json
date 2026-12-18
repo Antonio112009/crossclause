@@ -381,6 +381,9 @@
     "labelOption": "Редакция {revision} · {label}",
     "labelHelp": "Текстовое значение появится в экземпляре для клиента."
   },
+  "letterheadDesigner": {
+    "undo": "Отменить последнее изменение"
+  },
   "clientDirectory": {
     "title": "Справочник клиентов",
     "organisationClients": "Клиенты организации «{organisation}»",
