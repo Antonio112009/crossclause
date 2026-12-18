@@ -9,7 +9,8 @@ import { Braces, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { clauseAt, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
-import { readTextVariable, textVariables, variableNameLimit, variableValueLimit, type TextVariable } from "@/lib/text-variables"
+import { readTextVariable, textVariables, variableNameLimit, variableValueLimit, type TextVariable, type TextVariableSources } from "@/lib/text-variables"
+import type { PartyNameOption } from "@/app/workspace/[organisationId]/projects/[projectId]/contracts/[contractId]/settings/party-names/route"
 import type { CompanyNameOption } from "@/server/company-profile"
 import type { SnapshotLabelOption } from "@/server/snapshot-display-labels"
 
@@ -29,7 +30,7 @@ type TextValueOption = { id: string; description: string; value: string }
 type TextValueOptions = { status: "idle" | "loading" | "failed" } | { status: "loaded"; options: TextValueOption[] }
 
 function TextValuePicker({ href, source, onChoose }: {
-  href: string; source: "snapshots" | "company"; onChoose: (value: string) => void
+  href: string; source: keyof TextVariableSources; onChoose: (value: string) => void
 }) {
   const t = useTranslations("textVariables")
   const id = useId()
@@ -47,12 +48,24 @@ function TextValuePicker({ href, source, onChoose }: {
       const response = await fetch(href, { signal: controller.signal, redirect: "error" })
       if (!response.ok) throw Error("Text values unavailable")
       const data = await response.json()
-      const options = source === "company" ? (data as CompanyNameOption[]).map(option => ({
-        id: option.field, value: option.value,
-        description: t("companyNames.option", { field: t(`companyNames.${option.field}`), value: option.value, version: option.version }),
-      })) : (data as SnapshotLabelOption[]).map(option => ({
-        id: option.id, value: option.label, description: t("labelOption", { label: option.label, revision: option.revision }),
-      }))
+      let options: TextValueOption[]
+      switch (source) {
+        case "companyNames":
+          options = (data as CompanyNameOption[]).map(({ field, value, version }) => ({
+            id: field, value, description: t("companyNames.option", { field: t(`companyNames.${field}`), value, version }),
+          }))
+          break
+        case "partyNames":
+          options = (data as PartyNameOption[]).map(({ field, value, revision }) => ({
+            id: field, value, description: t("partyNames.option", { field: t(`partyNames.${field}`), value, revision }),
+          }))
+          break
+        case "snapshotLabels":
+          options = (data as SnapshotLabelOption[]).map(({ id, label, revision }) => ({
+            id, value: label, description: t("snapshotLabels.option", { label, revision }),
+          }))
+          break
+      }
       if (!controller.signal.aborted) setState({ status: "loaded", options })
     } catch {
       if (!controller.signal.aborted) setState({ status: "failed" })
@@ -60,21 +73,21 @@ function TextValuePicker({ href, source, onChoose }: {
   }
 
   if (state.status !== "loaded") return <>
-    <Button type="button" variant="outline" disabled={state.status === "loading"} onClick={load}>{t(source === "company" ? "companyNames.load" : "loadLabels")}</Button>
-    {state.status === "loading" && <p role="status">{t(source === "company" ? "companyNames.loading" : "loadingLabels")}</p>}
-    {state.status === "failed" && <p role="alert" className="identity-error">{t(source === "company" ? "companyNames.failed" : "labelsFailed")}</p>}
+    <Button type="button" variant="outline" disabled={state.status === "loading"} onClick={load}>{t(`${source}.load`)}</Button>
+    {state.status === "loading" && <p role="status">{t(`${source}.loading`)}</p>}
+    {state.status === "failed" && <p role="alert" className="identity-error">{t(`${source}.failed`)}</p>}
   </>
-  if (!state.options.length) return <p role="status">{t(source === "company" ? "companyNames.empty" : "labelsEmpty")}</p>
+  if (!state.options.length) return <p role="status">{t(`${source}.empty`)}</p>
 
   return <div className="identity-input">
-    <label htmlFor={id}>{t(source === "company" ? "companyNames.source" : "labelSource")}</label>
+    <label htmlFor={id}>{t(`${source}.source`)}</label>
     <select id={id} value={selected} aria-describedby={id + "-help"} onChange={event => {
       const choice = event.target.value
       setSelected(choice)
       const option = state.options.find(item => item.id === choice)
       if (option) onChoose(option.value)
     }}>
-      <option value="">{t(source === "company" ? "companyNames.choose" : "chooseLabel")}</option>
+      <option value="">{t(`${source}.choose`)}</option>
       {state.options.map(option => <option key={option.id} value={option.id}>
         {option.description}
       </option>)}
@@ -83,8 +96,8 @@ function TextValuePicker({ href, source, onChoose }: {
   </div>
 }
 
-export function TextVariableDialog({ editor, draft, triggerRef, snapshotLabelsHref, companyNamesHref }: {
-  editor: Editor; draft: OrderedDraft; triggerRef?: Ref<HTMLButtonElement>; snapshotLabelsHref?: string; companyNamesHref?: string
+export function TextVariableDialog({ editor, draft, triggerRef, variableSources }: {
+  editor: Editor; draft: OrderedDraft; triggerRef?: Ref<HTMLButtonElement>; variableSources?: TextVariableSources
 }) {
   const t = useTranslations("textVariables")
   const dialog = useRef<HTMLDialogElement>(null)
@@ -216,8 +229,9 @@ export function TextVariableDialog({ editor, draft, triggerRef, snapshotLabelsHr
               <input id={id + "-value"} name="value" value={newValue} maxLength={variableValueLimit} required
                 onChange={event => setNewValue(event.target.value)} />
             </div>
-            {snapshotLabelsHref && <TextValuePicker href={snapshotLabelsHref} source="snapshots" onChoose={setNewValue} />}
-            {companyNamesHref && <TextValuePicker href={companyNamesHref} source="company" onChoose={setNewValue} />}
+            {variableSources?.snapshotLabels && <TextValuePicker href={variableSources.snapshotLabels} source="snapshotLabels" onChoose={setNewValue} />}
+            {variableSources?.companyNames && <TextValuePicker href={variableSources.companyNames} source="companyNames" onChoose={setNewValue} />}
+            {variableSources?.partyNames && <TextValuePicker href={variableSources.partyNames} source="partyNames" onChoose={setNewValue} />}
           </>}
           <Button type="submit" disabled={changed}>{t("insert")}</Button>
         </>}

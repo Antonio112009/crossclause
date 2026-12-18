@@ -46,9 +46,11 @@ When creating a text variable, an editor can ask to load the current display lab
 
 While creating a text variable, an organisation owner with current access to edit the draft can load the legal and trading names from the organisation’s latest saved [company profile](workspace.md#org-007). Show the field and source version before filling the value for review. Insert the chosen wording only when the owner confirms the variable. Preserve the value if the company profile changes. Require an active project and the organisation’s session policy. Keep manual entry available when there is no suitable name.
 
+An editor creating a text variable can also load the party names from the latest saved drafting brief for that contract. Show whether each name is our party or the other party and show the source revision. Choosing a name fills the value for review before insertion. Keep the variable fixed when the brief changes and leave manual entry available when no names can be loaded. Require edit access to the active project and the organisation’s session policy. Exclude all other brief fields from the response.
+
 **Acceptance.** A price change updates linked occurrences, preserves manually entered figures and leaves snapshots untouched. Flag missing values. Insert a selected snapshot label and check that Word and print show its value. Rename the snapshot and verify that the inserted value stays fixed. Reject label lookups by readers and outside the contract’s scope.
 
-**Evidence.** [Company names, access and fixed client copies](../../tests/requirements/TPL-004/company-names.test.mjs).
+**Evidence.** [Company names, access and fixed client copies](../../tests/requirements/TPL-004/company-names.test.mjs) and [party names from the saved drafting brief](../../tests/requirements/TPL-004/party-names.test.mjs).
 
 <a id="tpl-005"></a>
 ### TPL-005 · M1 · draft · Calculate amounts and validate instalments

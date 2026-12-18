@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import test from "node:test"
+import { runBrowserFixture } from "../../browser/run-fixture.mjs"
+
+test("TPL-004 a saved party name is available only to editors and stays fixed in client copies", () =>
+  runBrowserFixture("tests/requirements/TPL-004/party-names-browser.mjs"))
