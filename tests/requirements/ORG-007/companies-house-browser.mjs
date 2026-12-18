@@ -23,7 +23,10 @@ try {
   const legalName = owner.getByLabel("Legal name", { exact: true })
   const address = owner.getByLabel("Registered address", { exact: true })
   await owner.getByLabel("Trading name", { exact: true }).fill("Trading fixture")
-  await owner.getByLabel("Tax identifier or VAT number", { exact: true }).fill("Manual tax fixture")
+  const tax = owner.getByLabel("Other tax identifier", { exact: true })
+  const vat = owner.getByLabel("VAT registration number", { exact: true })
+  await tax.fill("Manual tax fixture")
+  await vat.fill("GB 123 4567 89")
   await owner.getByLabel("Country of registration", { exact: true }).fill("United Kingdom")
   const terms = "Keep the agreed terms from the private fixture."
   await owner.getByLabel("Standard payment terms", { exact: true }).fill(terms)
@@ -41,6 +44,8 @@ try {
   await apply.click()
   assert.equal(await legalName.inputValue(), "Synthetic Registry Studio Limited")
   assert.equal(await address.inputValue(), "12 Sample Street\nEdinburgh\nEH1 1AA\nScotland")
+  assert.equal(await tax.inputValue(), "Manual tax fixture")
+  assert.equal(await vat.inputValue(), "GB 123 4567 89")
   assert.equal(await owner.getByLabel("Company registration number", { exact: true }).inputValue(), "SC123456")
   assert.equal(await readCompanyProfile(pool, scope), null)
   await owner.getByRole("button", { name: "Save company profile", exact: true }).click()
@@ -49,6 +54,7 @@ try {
   assert.equal(saved.legalName, "Synthetic Registry Studio Limited")
   assert.equal(saved.tradingName, "Trading fixture")
   assert.equal(saved.taxIdentifier, "Manual tax fixture")
+  assert.equal(saved.vatNumber, "GB123456789")
   assert.equal(saved.registrationCountry, "United Kingdom")
   assert.equal(saved.paymentTerms, terms)
 

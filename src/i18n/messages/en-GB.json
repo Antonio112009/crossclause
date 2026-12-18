@@ -1,4 +1,12 @@
 {
+  "companyVat": {
+    "label": "VAT registration number",
+    "otherTaxIdentifier": "Other tax identifier",
+    "ukHint": "Optional. Use nine digits with an optional GB or XI prefix, or GD followed by three digits.",
+    "genericHint": "Optional. Enter the VAT number issued in the country of registration.",
+    "invalidUk": "Check the VAT registration number. Use nine digits with an optional GB or XI prefix, or GD followed by three digits.",
+    "invalid": "Enter a VAT registration number without line breaks or control characters."
+  },
   "home": {
     "heading": "Organisations",
     "organisationName": "Organisation name",

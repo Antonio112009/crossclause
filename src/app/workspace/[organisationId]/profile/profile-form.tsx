@@ -3,13 +3,15 @@
 
 import { useActionState, useState, type ChangeEvent } from "react"
 import { Button } from "@/components/ui/button"
-import { companyProfileFields, type CompanyProfileDetails } from "@/lib/company-profile"
+import { companyProfileFields, isUkCompanyCountry, type CompanyProfileDetails } from "@/lib/company-profile"
 import type { CompaniesHouseLookup } from "@/server/companies-house"
 import { CompaniesHouseLookupForm } from "./companies-house-lookup"
 
-export function ProfileForm({ action, initial, lookup }: {
+export function ProfileForm({ action, initial, lookup, taxLabels, vatHints }: {
   action: (_previous: string | null, form: FormData) => Promise<string | null>
   initial: CompanyProfileDetails | null
+  taxLabels: Pick<CompanyProfileDetails, "taxIdentifier" | "vatNumber">
+  vatHints: { uk: string; other: string }
   lookup?: (_previous: CompaniesHouseLookup, form: FormData) => Promise<CompaniesHouseLookup>
 }) {
   const [message, submit, pending] = useActionState(action, null)
@@ -28,9 +30,15 @@ export function ProfileForm({ action, initial, lookup }: {
             setFields(current => ({ ...current, [name]: value }))
           },
         }
+        const fieldLabel = name === "taxIdentifier" || name === "vatNumber" ? taxLabels[name] : label
         return <div key={name} className="identity-input">
-          <label htmlFor={name}>{label}</label>
-          {"multiline" in field ? <textarea {...input} rows={4} /> : <input {...input} />}
+          <label htmlFor={name}>{fieldLabel}</label>
+          {"multiline" in field ? <textarea {...input} rows={4} /> : <input {...input}
+            aria-describedby={name === "vatNumber" ? "company-vat-hint" : undefined}
+            spellCheck={name === "vatNumber" ? false : undefined} />}
+          {name === "vatNumber" && <span id="company-vat-hint" className="font-normal text-[color:var(--soft)]">
+            {isUkCompanyCountry(fields.registrationCountry ?? "") ? vatHints.uk : vatHints.other}
+          </span>}
         </div>
       })}
       <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save company profile"}</Button>
