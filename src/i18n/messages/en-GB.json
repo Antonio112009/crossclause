@@ -25,6 +25,13 @@
     "setUpSecondFactor": "Set up two-factor authentication"
   },
   "draftingDecisions": {
+    "previewWording": "Preview wording",
+    "cancelWording": "Cancel wording preview",
+    "wordingDestination": "The confirmed wording will be added to the end of {heading} and will appear in the client copy.",
+    "wording": "Wording to insert",
+    "insertWording": "Insert wording",
+    "invalidWording": "Enter wording that can be used in the contract.",
+    "wordingChanged": "The clause or answer changed. Close the preview and open it again before inserting.",
     "inspectionPeriodChanged": "The inspection period changed after this decision. Review what happens if the client does not respond.",
     "needsReview": "Review after period change"
   },

@@ -556,6 +556,27 @@ export function insertClauseDefinition(editor: Editor, id: ClauseId, termInput: 
   })
 }
 
+export function appendDraftingWording(editor: Editor, expected: ProseMirrorNode, input: unknown): "inserted" | "invalid" | "changed" {
+  const text = noteText(input)
+  if (!text) return "invalid"
+  try { exportText(text) } catch { return "invalid" }
+  if (!editor.isEditable || !isClauseId(expected.attrs.id)) return "changed"
+  const inserted = editor.commands.command(({ state, tr }) => {
+    const start = clauseStart(state.doc, expected.attrs.id)
+    if (start === undefined) return false
+    const resolved = state.doc.resolve(start)
+    if (!resolved.node(1).eq(expected)) return false
+    const end = resolved.end(1)
+    const paragraphs = text.split(/\r\n?|\n/).map(line =>
+      state.schema.nodes.paragraph.create(null, line ? state.schema.text(line) : undefined))
+    const cursor = end + paragraphs.reduce((size, node) => size + node.nodeSize, 0) - 1
+    closeHistory(tr).insert(end, paragraphs)
+    tr.setSelection(TextSelection.create(tr.doc, cursor)).scrollIntoView()
+    return true
+  })
+  return inserted ? "inserted" : "changed"
+}
+
 export function clauseParagraphEnd(selection: Selection) {
   const { $from, empty } = selection
   return empty && $from.depth === 2 && $from.parent.type.name === "paragraph" &&
