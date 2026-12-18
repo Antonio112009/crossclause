@@ -15,7 +15,7 @@
 These references require expert assessment of applicability, versions and exceptions before use in a published legal pack.
 
 <a id="law-001"></a>
-### LAW-001 · M0 · draft · Set the scope of analysis
+### LAW-001 · M0 · verified · Set the scope of analysis
 
 Show governing law, region and pack version in editor and report independently of language. Allow future US packs to distinguish states and applicable federal rules, and support other countries. Separate governing law, intended execution date, assessment date and transaction facts. For missing law, conflicting clauses or unavailable packs, show available textual checks and explain skipped legal analysis.
 
@@ -28,6 +28,8 @@ For the local integrity check, show the snapshot's governing law, the structural
 After an editor checks the saved draft, offer the governing law, execution date, assessment date and legal pack availability alongside that result. Use the same scope and missing-input messages in the editor and named snapshot report. Keep a result tied to the revision that was checked until the editor requests a new check.
 
 **Acceptance.** Selecting Scotland cannot run EW. Ask for missing dates rather than assuming today.
+
+**Evidence.** [Current permissions and versioned governing law](../../tests/requirements/LAW-001/governing-law.test.mjs), and [explicit jurisdiction options, saved dates and disclosure when legal analysis is unavailable](../../tests/requirements/LAW-001/scope.test.mjs).
 
 <a id="law-002"></a>
 ### LAW-002 · M1 · draft · Register a source

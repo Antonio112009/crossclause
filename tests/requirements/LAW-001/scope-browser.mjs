@@ -23,6 +23,16 @@ try {
   await owner.getByRole("heading", { name: "Legal scope fixture", exact: true }).waitFor()
   const project = owner.url()
   const [, , organisationId, , projectId] = new URL(project).pathname.split("/")
+  const governingLaw = owner.getByRole("combobox", { name: "Governing law", exact: true })
+  const choices = await governingLaw.getByRole("option").allTextContents()
+  assert.deepEqual(choices, ["Choose later", "England and Wales", "Scotland", "Northern Ireland", "Other legal system"])
+  assert.equal(await governingLaw.inputValue(), "")
+  await governingLaw.selectOption("other")
+  const namedLaw = owner.getByRole("textbox", { name: "Name of legal system", exact: true })
+  assert.equal(await namedLaw.getAttribute("required"), "")
+  await namedLaw.fill("Fictional legal region")
+  await governingLaw.selectOption("")
+  await namedLaw.waitFor({ state: "hidden" })
 
   const cases = [
     { law: { code: "SC", customName: null }, label: "Scotland",
