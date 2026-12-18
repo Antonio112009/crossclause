@@ -129,6 +129,8 @@ A saved manual page break is visible as a separator in the editor and client pre
 
 From a loaded client preview, open the displayed saved revision in a new browser tab, anchored to the clause selected when the preview opened if that clause exists in the saved document. Close the preview dialog and return focus and position to the editor. A newer save does not advance the separate tab. Recheck export permission on opening or reloading it. Make the action available after the preview has loaded successfully.
 
+Identify the letterhead name, its pinned version and the paper size in a loaded client preview. Label the plain layout and its paper size when no letterhead is pinned. Keep those details tied to the previewed revision until the editor refreshes it. Keep the labels outside the client copy.
+
 **Acceptance.** Insert a paragraph before a table and check flow and footnote placement. Return to the editing position. Exclude internal findings and tooltips. A failed refresh never presents old layout as current.
 
 <a id="doc-010"></a>
