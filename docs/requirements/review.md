@@ -17,7 +17,11 @@ Queue a structural check of a named snapshot with selected clause and starter ch
 
 From the working editor, an editor can run the structural check on the last confirmed revision without naming a snapshot. Show its revision, rule version, coverage and exact links to affected clauses. A newer save leaves the displayed results intact and prompts the editor to run again. Label pending edits and preserve the result while the editor inspects a reference. Use the selected interface language for the inline check controls, coverage, finding types and links. Keep saved clause headings, dates, governing-law names, rule versions and destinations as recorded.
 
+On a saved structural run, show the recorded rules and executor versions and the outcome for each check group. Distinguish checks that were not selected, checks waiting or in progress, failed or cancelled runs, and completed checks. When the starter check was selected, distinguish a draft with no bundled starter from a recorded starter version that cannot be loaded. Earlier runs with an unavailable starter result retain that outcome without inferring the cause. Successful clause checks remain visible when starter coverage is missing.
+
 **Acceptance.** Edits during analysis leave inputs fixed. Show partial failure alongside successes. Retries do not duplicate findings.
+
+**Evidence.** [Saved run scope, cancellation and retry](../../tests/requirements/REV-001/queue.test.mjs) and [checks of the last confirmed draft](../../tests/requirements/REV-001/saved-draft-check.test.mjs).
 
 <a id="rev-002"></a>
 ### REV-002 · M0 · draft · Check integrity
