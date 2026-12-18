@@ -30,7 +30,9 @@ Before removing a clause with dependent passages, show direct sources that will 
 
 From a named schedule snapshot, show the agreements that currently link to that exact snapshot. Open each agreement’s fixed revision and keep the association visible when either working draft changes. Use the same project access as the schedule register. Keep incoming links visible in read-only archives and remove them when the source link is removed.
 
-**Acceptance.** Changing a time definition highlights dependent payment and penalty terms. Preserve closed findings with their original text.
+When a newer revision is saved after an in-editor integrity check, mark each displayed clause finding that depends on an edited clause as needing recheck. Include findings on edited or removed clauses and findings reachable from an edited, added or removed clause through explicit references in the checked or newly saved revision. Keep showing the original result, its fixed link and the existing option to run the check again. Leave unrelated findings unflagged. Rechecking the latest revision clears these markers. Keep saved reports and triage decisions with their original evidence.
+
+**Acceptance.** Changing a time definition highlights dependent payment and penalty terms. An unrelated finding remains unflagged. Open a marked finding on the checked revision, then recheck the current revision. Preserve closed findings with their original text.
 
 <a id="lnk-003"></a>
 ### LNK-003 · M0 · draft · Find comparable clauses
