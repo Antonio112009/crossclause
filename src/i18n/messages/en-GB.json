@@ -84,6 +84,27 @@
     "createFailed": "Could not create the project. Try again.",
     "projectUnavailable": "This project could not be created for this organisation."
   },
+  "creationChooser": {
+    "heading": "How would you like to start?",
+    "blank": "Blank draft",
+    "blankExample": "Write a new agreement with your own clause structure.",
+    "template": "Starter template",
+    "templateExample": "Use a starting outline for a statement of work.",
+    "copy": "Copy a snapshot",
+    "copyExample": "Reuse a previous agreement for a new engagement.",
+    "import": "Import a document",
+    "importExample": "Bring an existing Word agreement into the editor.",
+    "interview": "Guided interview",
+    "interviewExample": "Answer questions about scope, payment and approval.",
+    "unavailable": "Unavailable",
+    "back": "Back to project",
+    "allMethods": "All creation methods",
+    "recents": "Recently used templates",
+    "version": "Version {version}",
+    "cancel": "Cancel",
+    "source": "Choose a source contract",
+    "noSources": "Name a snapshot in this project to use it as a source."
+  },
   "project": {
     "contractType": "Contract type",
     "allContractTypes": "All contract types",

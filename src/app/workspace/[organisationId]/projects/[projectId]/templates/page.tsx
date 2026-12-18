@@ -7,7 +7,8 @@ import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { DraftCreationForm } from "@/components/draft-creation-form"
-import { findStarterTemplate, starterJurisdiction, starterReviewStatus, starterTemplates } from "@/lib/starter-templates"
+import { contractRevisionNumber } from "@/lib/contract-links"
+import { findStarterTemplate, findStarterVersion, starterJurisdiction, starterReviewStatus, starterTemplates } from "@/lib/starter-templates"
 import { contractTitleLimit } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
@@ -15,7 +16,7 @@ import { addStarterContract } from "../actions"
 
 export default async function ProjectTemplatesPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
-  searchParams: Promise<{ template?: string | string[] }>
+  searchParams: Promise<{ template?: string | string[]; version?: string | string[] }>
 }) {
   const { organisationId, projectId } = await params
   const identity = await workspaceIdentity(organisationId)
@@ -29,8 +30,10 @@ export default async function ProjectTemplatesPage({ params, searchParams }: {
   const [project, organisation] = access
   if (!project || project.archivedAt || (organisation?.role !== "owner" && organisation?.role !== "editor")) notFound()
 
-  const requested = (await searchParams).template
-  const selected = requested === undefined ? starterTemplates[0] : findStarterTemplate(requested)
+  const { template: requested, version } = await searchParams
+  const selected = version === undefined
+    ? (requested === undefined ? starterTemplates[0] : findStarterTemplate(requested))
+    : findStarterVersion(typeof requested === "string" ? requested : null, contractRevisionNumber(version))
   if (!selected) notFound()
   const projectHref = `/workspace/${organisationId}/projects/${projectId}`
 
