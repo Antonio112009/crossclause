@@ -2,7 +2,7 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
-import { getMessages, getTranslations } from "next-intl/server"
+import { getLocale, getMessages, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -34,8 +34,10 @@ export default async function SearchPage({ params, searchParams }: {
   const project = active.find(item => item.id === requested)
   if (requested !== undefined && !project) notFound()
 
-  const [t, { workspaceSearch }] = await Promise.all([getTranslations("workspaceSearch"), getMessages()])
-  return <IdentityShell wide actions={<SignOutButton />}>
+  const [locale, t, { workspaceSearch }, home] = await Promise.all([
+    getLocale(), getTranslations("workspaceSearch"), getMessages(), getTranslations("home"),
+  ])
+  return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
     <Link href={`/workspace/${organisationId}`} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {organisation.name}
     </Link>

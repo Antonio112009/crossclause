@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
+import { setContractTag } from "../../../src/server/contract-tags.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { changeOrganisationIsolation, readOrganisationIsolation } from "../../../src/server/organisation-isolation.ts"
 import { createOrganisation } from "../../../src/server/organisations.ts"
@@ -33,7 +34,10 @@ try {
   }
   assert(await createProject(pool, scope, scope.projectId, "English synthetic project"))
   const title = "Synthetic English agreement"
+  const tag = "Commercial sample"
   assert(await createContract(pool, scope, title, undefined, { code: "EW" }))
+  assert(await setContractTag(pool, scope, tag, true))
+  assert(await createContract(pool, { ...scope, contractId: randomUUID() }, "Another fictional draft"))
   const initial = await readContract(pool, scope)
   const draft = initial.draft
   const wording = "The parties will exchange signed copies."
@@ -65,6 +69,20 @@ try {
   await page.goto(workspace)
   await page.getByRole("link", { name: "Поиск по организации", exact: true }).waitFor()
   await page.getByRole("heading", { name: "Проекты", exact: true }).waitFor()
+  await page.getByText("Ваша роль", { exact: true }).waitFor()
+  const isolate = page.getByRole("checkbox", { name: "Изолировать эту организацию", exact: true })
+  await isolate.check()
+  await button(page, "Сохранить настройку изоляции").click()
+  await page.getByText("Включена", { exact: true }).waitFor()
+  await isolate.uncheck()
+  await button(page, "Сохранить настройку изоляции").click()
+  await page.getByText("Выключена", { exact: true }).waitFor()
+  const createdProject = "Another synthetic English project"
+  await page.getByLabel("Название проекта", { exact: true }).fill(createdProject)
+  await button(page, "Создать проект").click()
+  await heading(page, createdProject).waitFor()
+  await page.goto(workspace)
+  await page.getByRole("link", { name: createdProject, exact: true }).waitFor()
   await page.getByRole("link", { name: "English synthetic project", exact: true }).click()
   await page.getByRole("heading", { name: "Договоры", exact: true }).waitFor()
   await page.getByLabel("Название договора", { exact: true }).waitFor()
@@ -72,6 +90,16 @@ try {
   const layout = page.getByRole("group", { name: "Вид списка договоров", exact: true })
   await button(layout, "Карточки").click()
   await page.locator("[data-layout=cards]").getByRole("link", { name: title, exact: true }).waitFor()
+  await page.getByLabel("Тег", { exact: true }).selectOption({ label: tag })
+  await button(page, "Применить фильтры").click()
+  await page.waitForURL(url => url.searchParams.has("tag"))
+  const contractList = page.getByRole("region", { name: "Другие договоры", exact: true })
+  await contractList.getByRole("link", { name: title, exact: true }).getByText(tag, { exact: true }).waitFor()
+  assert.equal(await contractList.getByRole("link", { name: "Another fictional draft", exact: true }).count(), 0)
+  await button(page, `Закрепление · ${title}`).click()
+  const pinned = page.getByRole("region", { name: "Закреплённые договоры", exact: true })
+  await pinned.getByRole("link", { name: title, exact: true }).waitFor()
+  assert.equal(await button(pinned, `Закрепление · ${title}`).getAttribute("aria-pressed"), "true")
   const favourite = button(page, `Избранное · ${title}`)
   await favourite.click()
   await page.waitForFunction(label => document.querySelector(`[aria-label="${label}"]`)?.getAttribute("aria-pressed") === "true",
@@ -197,6 +225,8 @@ try {
   await page.getByRole("heading", { name: "Contracts", exact: true }).waitFor()
   await page.locator("[data-layout=cards]").getByRole("link", { name: title, exact: true }).waitFor()
   assert.equal(await button(page, `Favourite ${title}`).getAttribute("aria-pressed"), "true")
+  await page.getByRole("region", { name: "Shared pins", exact: true }).getByText(tag, { exact: true }).waitFor()
+  await page.getByLabel("Tag", { exact: true }).getByRole("option", { name: tag, exact: true }).waitFor({ state: "attached" })
   assert.equal(await (await page.request.get(previewHref)).text(), savedDocument)
   await page.goto(contract)
   await button(page, "Preview saved contract").waitFor()
