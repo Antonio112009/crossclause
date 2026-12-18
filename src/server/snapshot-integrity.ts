@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { isDeepStrictEqual } from "node:util"
 import type { Pool } from "pg"
+import { clausesAffectedByEdits } from "../lib/clause-impact.ts"
 import { noteText } from "../lib/clause-notes.ts"
 import { integrityDecisionOutcomes, isIntegrityDecisionOutcome, type IntegrityDecision } from "../lib/integrity-decisions.ts"
 import { contractLink } from "../lib/contract-links.ts"
@@ -28,6 +30,7 @@ async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: st
   return {
     contractHref: "/workspace/" + scope.organisationId + "/projects/" + scope.projectId + "/contracts/" + scope.contractId,
     snapshot,
+    contract,
     title: contract.title,
     canRun: contract.canEdit,
     canExport: contract.canExport,
@@ -38,6 +41,64 @@ async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: st
     questionPrompts: contract.canEdit ? draftingQuestions(
       contractDraftingQuestions(contract.starterId, contract.starterVersion, contract.draftingBrief.paymentTiming), contract.draft, contract.draft.order[0]) : null,
   }
+}
+
+type SnapshotFindings = NonNullable<Awaited<ReturnType<typeof snapshotFindings>>>
+
+type PreviousDecision = {
+  finding: string
+  outcome: IntegrityDecision["outcome"]
+  reason: string
+  author: string
+  revision: number
+  href: string
+}
+
+async function previousDecisions(pool: Pool, scope: ContractScope, report: SnapshotFindings,
+  history: ReadonlyMap<string, IntegrityDecision[]>) {
+  const revision = report.snapshot.revision - 1
+  const undecided = report.findings.filter(finding => finding.clause && !history.has(finding.id))
+  if (revision < 1 || !undecided.length) return []
+
+  const ids = undecided.map(finding => finding.id)
+  const earlier = await withOrganisationRead(pool, scope, async client => {
+    const values = [scope.organisationId, scope.projectId, scope.contractId, revision]
+    const { rows: decisions } = await client.query<Omit<PreviousDecision, "revision" | "href">>(`
+      SELECT DISTINCT ON (finding) finding, outcome, reason, author_name AS author
+      FROM crossclause.integrity_finding_decision
+      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = $4
+        AND rules_version = $5 AND finding = ANY ($6::text[])
+      ORDER BY finding, position DESC
+    `, [...values, integrityRulesVersion, ids])
+    const closed = decisions.filter(item => item.outcome === "dismissed" || item.outcome === "risk-accepted")
+    if (!closed.length) return null
+    const { rows } = await client.query<{ id: string; revision: number }>(`
+      SELECT snapshot_id AS id, revision FROM crossclause.contract_snapshot
+      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision IN ($4::integer, $4::integer + 1)
+      ORDER BY named_at, snapshot_id
+    `, values)
+    return { closed, snapshots: rows }
+  })
+  const previousSnapshot = earlier?.snapshots.find(snapshot => snapshot.revision === revision)
+  if (!earlier || !previousSnapshot) return []
+
+  const [before, schedules] = await Promise.all([
+    readContract(pool, scope, revision),
+    listLinkedScheduleSnapshots(pool, scope, earlier.snapshots.map(snapshot => snapshot.id), { requireEdit: false }),
+  ])
+  const after = report.contract
+  if (!before || schedules.size || !isDeepStrictEqual(before.governingLaw, after.governingLaw) ||
+    !isDeepStrictEqual(before.reviewDates, after.reviewDates) || !isDeepStrictEqual(before.draftingBrief, after.draftingBrief)) return []
+
+  const historic = checkDraftIntegrity(before.draft)
+  const previousFindingIds = new Set(historic.findings.map(finding => `${finding.clause}:${finding.kind}`))
+  const affected = clausesAffectedByEdits(before.draft, after.draft)
+  const unchanged = new Set(undecided.flatMap(finding => finding.clause && !affected.has(finding.clause) &&
+    previousFindingIds.has(finding.id) && before.draft.order.indexOf(finding.clause) === after.draft.order.indexOf(finding.clause) ? [finding.id] : []))
+  const search = new URLSearchParams({ snapshot: previousSnapshot.id })
+  return earlier.closed.filter(item => unchanged.has(item.finding)).map(item => ({
+    ...item, revision, href: `${report.contractHref}/checks?${search}#finding-${item.finding}`,
+  }))
 }
 
 export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, snapshotId: string, { requireExport = false } = {}) {
@@ -66,7 +127,9 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
       : schedules.length ? "These schedules are linked to this snapshot. Their contents are outside this check."
       : "No schedules are linked to this snapshot.",
   }
-  return { ...report, decisions: history, scheduleCoverage }
+  const previous = register && !schedules.length ? await previousDecisions(pool, scope, report, history).catch(() => []) : []
+  const { contract: _contract, ...scopeReport } = report
+  return { ...scopeReport, decisions: history, scheduleCoverage, previous }
 }
 
 type DecisionInput = {
@@ -119,7 +182,7 @@ function markdownText(value: string) {
 }
 
 export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof readSnapshotIntegrity>>>, origin: string) {
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, scheduleCoverage } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, scheduleCoverage, previous } = report
   const jurisdiction = governingLaw ? markdownText(governingLaw) : "To be selected"
   const evidenceLink = (clause?: typeof findings[number]["clause"]) =>
     new URL(contractLink(contractHref, { revision: snapshot.revision, clause }), origin).href
@@ -169,6 +232,9 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
       " · " + markdownText(decision.author) + " · " + decision.recordedAt.toISOString() + " · " + markdownText(decision.reason)))
       : ["No decisions have been recorded for this revision and rule version."]),
     "",
+    ...(previous.length ? ["## Earlier decisions on unchanged findings", "", ...previous.map(item =>
+      "- " + integrityDecisionOutcomes[item.outcome] + " · " + markdownText(item.author) + " · " +
+      "[Revision " + item.revision + "](" + new URL(item.href, origin).href + ") · " + markdownText(item.reason)), ""] : []),
     "## Coverage gaps",
     "",
     integrityCoverageGaps,

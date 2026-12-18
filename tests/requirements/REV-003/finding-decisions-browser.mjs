@@ -8,6 +8,7 @@ import { createContract, readContract, saveContract } from "../../../src/server/
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
 import { readSnapshotIntegrity, recordIntegrityDecision } from "../../../src/server/snapshot-integrity.ts"
+import { linkSnapshotSchedule, readSnapshotScheduleRegister, unlinkSnapshotSchedule } from "../../../src/server/snapshot-schedules.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -100,14 +101,63 @@ try {
   await editor.goto(report)
   await card(editor).getByText(reopenReason, { exact: true }).waitFor()
   assert.equal(await editor.getByText("Change decision", { exact: true }).count(), 0)
-  original.draft.clauses[original.draft.order[0]].attrs.title = "Renamed introduction"
+  await owner.goto(report)
+  const earlierReason = "The introduction remains open while the parties confirm the commercial details."
+  await (await draft(owner, "Change decision", "risk-accepted", earlierReason)).click()
+  await card(owner).getByText(earlierReason, { exact: true }).waitFor()
+
+  const unrelated = `clause-${randomUUID()}`
+  original.draft.order.push(unrelated)
+  original.draft.clauses[unrelated] = { type: "doc", attrs: { title: "Separate delivery note" },
+    content: [{ type: "paragraph", content: [{ type: "text", text: "Delivery staff will work remotely." }] }] }
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft: original.draft })).status, "saved")
   const later = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Later revision" })
   assert(later)
-  assert.equal((await readSnapshotIntegrity(pool, scope, later.id)).decisions.size, 0)
+  const laterReport = contract + "/checks?snapshot=" + later.id
+  await reviewer.goto(laterReport)
+  const prior = card(reviewer).getByText("Earlier decision on unchanged evidence", { exact: true })
+  await prior.click()
+  await card(reviewer).getByText(earlierReason, { exact: true }).waitFor()
+  assert.equal(new URL(await card(reviewer).getByRole("link", { name: "Revision 1", exact: true }).getAttribute("href"), origin).href,
+    report + "#finding-" + finding.id)
+  const undecided = await readSnapshotIntegrity(pool, scope, later.id)
+  assert.equal(undecided.decisions.size, 0)
+  assert.deepEqual(undecided.previous.map(({ finding, outcome, revision }) => ({ finding, outcome, revision })), [
+    { finding: finding.id, outcome: "risk-accepted", revision: 1 },
+  ])
+  const nextMarkdown = await editor.request.get(contract + "/checks/report?snapshot=" + later.id)
+  assert.equal(nextMarkdown.status(), 200)
+  const nextText = await nextMarkdown.text()
+  assert(nextText.includes("## Earlier decisions on unchanged findings") && nextText.includes(earlierReason))
+  assert(nextText.includes("No decisions have been recorded for this revision and rule version."))
+
+  const scheduleScope = { ...scope, contractId: randomUUID() }
+  assert(await createContract(pool, scheduleScope, "Separate schedule for same source revision"))
+  const schedule = await nameContractSnapshot(pool, scheduleScope, { id: randomUUID(), revision: 1, name: "Schedule" })
+  assert(schedule)
+  const scheduleSource = { ...scope, snapshotId: alias.id }
+  assert(await linkSnapshotSchedule(pool, scheduleSource, randomUUID(), `${scheduleScope.contractId}:${schedule.id}`))
+  assert.deepEqual((await readSnapshotIntegrity(pool, scope, later.id)).previous, [])
+  const register = await readSnapshotScheduleRegister(pool, scheduleSource)
+  assert(await unlinkSnapshotSchedule(pool, scheduleSource, register.links[0].linkId))
+  await reviewer.reload()
+  await prior.waitFor()
+  const renewedReason = "The reviewer accepted the structural gap again on the current wording."
+  await (await draft(reviewer, "Record decision", "risk-accepted", renewedReason)).click()
+  await card(reviewer).getByText("Change decision", { exact: true }).waitFor()
+  await card(reviewer).getByText(renewedReason, { exact: true }).waitFor()
+  await prior.waitFor({ state: "hidden" })
+
+  original.draft.clauses[original.draft.order[0]].attrs.title = "Renamed introduction"
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft: original.draft })).status, "saved")
+  const changed = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 3, name: "Changed evidence" })
+  assert(changed)
+  const changedReport = await readSnapshotIntegrity(pool, scope, changed.id)
+  assert.equal(changedReport.decisions.size, 0)
+  assert.deepEqual(changedReport.previous, [])
   assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
   await owner.goto(report)
-  await card(owner).getByText(reopenReason, { exact: true }).waitFor()
+  await card(owner).getByText(earlierReason, { exact: true }).waitFor()
   assert.equal(await owner.getByText("Change decision", { exact: true }).count(), 0)
   assert.equal(await recordIntegrityDecision(pool, scope, { ...retry, id: randomUUID() }), "unavailable")
 } finally {

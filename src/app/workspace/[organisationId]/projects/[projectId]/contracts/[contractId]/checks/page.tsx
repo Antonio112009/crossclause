@@ -51,7 +51,7 @@ export default async function IntegrityPage({ params, searchParams }: {
   if (!checklist) return <IdentityUnavailable />
   const [report, runs] = checklist
   if (!report) notFound()
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, scheduleCoverage } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, scheduleCoverage, previous } = report
   const questionPrompts = report.questionPrompts
   const [questionDecisions, removedNotes, questionText] = await Promise.all([
     questionPrompts?.length ? listDraftingDecisions(pool, scope, snapshot.revision).catch(() => null) : [],
@@ -65,6 +65,7 @@ export default async function IntegrityPage({ params, searchParams }: {
   })
   const runIds = new Set(runs.map(run => run.id))
   const retried = new Set(runs.map(run => run.retryOf))
+  const previousByFinding = new Map(previous.map(item => [item.finding, item]))
   const visible = findings.filter(finding => (!type || finding.kind === type) && (!severity || finding.severity === severity))
 
   return <IdentityShell wide actions={<SignOutButton />}>
@@ -210,6 +211,7 @@ export default async function IntegrityPage({ params, searchParams }: {
       {visible.length ? <ul className="organisation-list">
         {visible.map(finding => {
           const [current, ...earlier] = decisions.get(finding.id) ?? []
+          const previousDecision = previousByFinding.get(finding.id)
           return <li key={finding.id} id={"finding-" + finding.id} className="version-row">
             <div className="organisation-title">
               <strong>{finding.label}</strong>
@@ -218,6 +220,12 @@ export default async function IntegrityPage({ params, searchParams }: {
               <p>{finding.consequence}</p>
               <p>{finding.next}</p>
               {current && <ReviewDecision entry={current} />}
+              {previousDecision && <details className="snapshot-signing-form">
+                <summary>Earlier decision on unchanged evidence</summary>
+                <p>{integrityDecisionOutcomes[previousDecision.outcome]} · {previousDecision.author} ·{" "}
+                  <Link href={previousDecision.href}>Revision {previousDecision.revision}</Link></p>
+                <p className="clause-note-body">{previousDecision.reason}</p>
+              </details>}
               {earlier.length > 0 && <details className="snapshot-signing-form">
                 <summary>Earlier decisions</summary>
                 <ol className="discussion-history">

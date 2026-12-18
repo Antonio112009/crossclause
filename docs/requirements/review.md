@@ -41,7 +41,11 @@ On a saved structural report, filter findings by type and severity. An unresolve
 
 From a saved structural report, owners and authorised reviewers can confirm, dismiss, accept the risk, refer or reopen a finding with a reason. Keep the decision history, author and time with that exact revision and rule version, including when a second snapshot names the same revision. Competing decisions preserve the first accepted event and ask the other reviewer to reopen the report. Eligible editors can read the decisions, and archived projects retain their history without accepting new decisions. Include the same history in the internal Markdown report.
 
+For a current clause finding without a decision, show a closed decision from the immediately preceding saved revision only when the rule version, finding, clause and explicit clause dependencies still match. Require the same governing law, review dates and saved drafting brief. Leave earlier decisions out when either revision has linked schedules or scope cannot be checked. Identify the previous revision, author and reason. Keep the current decision open until an authorised reviewer explicitly records a new one. Include the same earlier decision and source in the internal Markdown report.
+
 **Acceptance.** Open highlighted text from the summary. Closure preserves history. Carry decisions forward only after verifying that grounds and dependencies remain unchanged.
+
+**Evidence.** [Attribution, unchanged grounds and revised decisions in the workspace and Markdown](../../tests/requirements/REV-003/finding-decisions.test.mjs).
 
 <a id="rev-004"></a>
 ### REV-004 · M1 · draft · Compare obligations
