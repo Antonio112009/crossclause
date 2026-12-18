@@ -15,7 +15,7 @@
 These references require expert assessment of applicability, versions and exceptions before use in a published legal pack.
 
 <a id="law-001"></a>
-### LAW-001 · M0 · draft · Set the scope of analysis
+### LAW-001 · M0 · verified · Set the scope of analysis
 
 Show governing law, region and pack version in editor and report independently of language. Allow future US packs to distinguish states and applicable federal rules, and support other countries. Separate governing law, intended execution date, assessment date and transaction facts. For missing law, conflicting clauses or unavailable packs, show available textual checks and explain skipped legal analysis.
 
