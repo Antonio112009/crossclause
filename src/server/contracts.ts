@@ -411,19 +411,20 @@ export async function saveContract(
     const saved = await client.query<Revision>(`
       INSERT INTO crossclause.contract_revision
         (organisation_id, project_id, contract_id, revision, request_id, created_by, draft, restored_from, undoes_revision,
-          governing_law_code, governing_law_custom_name, letterhead, intended_execution_date, assessment_date, drafting_brief)
+          governing_law_code, governing_law_custom_name, letterhead, intended_execution_date, assessment_date, drafting_brief, draft_edited)
       SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9,
         CASE WHEN $11::boolean THEN $12::text ELSE source.governing_law_code END,
         CASE WHEN $11::boolean THEN $13::text ELSE source.governing_law_custom_name END,
         CASE WHEN $14::boolean THEN $15::jsonb ELSE source.letterhead END,
         CASE WHEN $16::boolean THEN $17::date ELSE source.intended_execution_date END,
         CASE WHEN $16::boolean THEN $18::date ELSE source.assessment_date END,
-        CASE WHEN $19::boolean THEN $20::jsonb ELSE source.drafting_brief END
+        CASE WHEN $19::boolean THEN $20::jsonb ELSE source.drafting_brief END,
+        $21::boolean AND $7::jsonb IS DISTINCT FROM source.draft
       FROM crossclause.contract_revision AS source
       WHERE source.organisation_id = $1 AND source.project_id = $2 AND source.contract_id = $3
         AND source.revision = COALESCE($8::integer, $10::integer)
       RETURNING revision, created_at AS "savedAt"
-    `, [...keys, revision, requestId, actorId, draft, restoredFrom, undoesRevision, base, ...lawValues, ...presentationValues, ...reviewValues, ...briefValues])
+    `, [...keys, revision, requestId, actorId, draft, restoredFrom, undoesRevision, base, ...lawValues, ...presentationValues, ...reviewValues, ...briefValues, !provenance])
     if (saved.rowCount !== 1) throw Error("Contract revision source is unavailable")
     const updated = await client.query(`
       UPDATE crossclause.contract SET head_revision = $4

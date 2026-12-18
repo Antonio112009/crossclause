@@ -34,6 +34,8 @@ export async function GET() {
       applicationPool.query("SELECT selection_start, selection_end, selection_quote FROM crossclause.clause_note LIMIT 0"),
       applicationPool.query("SELECT title_fts, body_fts FROM crossclause.contract_clause_search LIMIT 0"),
       applicationPool.query("SELECT event_type FROM crossclause.clause_reply_notification LIMIT 0"),
+      applicationPool.query("SELECT event_type, latest_revision FROM crossclause.contract_edit_notification LIMIT 0"),
+      applicationPool.query("SELECT read_through_revision FROM crossclause.contract_edit_receipt LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.snapshot_review_request LIMIT 0"),
       applicationPool.query("SELECT event_type FROM crossclause.snapshot_review_notification LIMIT 0"),
       applicationPool.query("SELECT outcome, rules_version FROM crossclause.snapshot_review_return LIMIT 0"),

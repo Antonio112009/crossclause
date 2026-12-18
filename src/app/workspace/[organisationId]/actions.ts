@@ -16,14 +16,14 @@ import { markWorkspaceNotificationsRead, setWorkspaceNotificationRead, validWork
 
 
 
-export async function saveNotification(organisationId: string, key: WorkspaceNotificationKey, read: boolean, _previous: string | null) {
+export async function saveNotification(organisationId: string, key: WorkspaceNotificationKey, read: boolean, observedRevision: number | undefined, _previous: string | null) {
   const t = await getTranslations("notificationInbox")
   if (!validUuid(organisationId)) return t("organisationUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return t("unverifiedRequest")
   const saved = await setWorkspaceNotificationRead(identity.runtime.applicationPool, {
     organisationId, actorId: identity.actor.id,
-  }, key, read).catch(() => undefined)
+  }, key, read, observedRevision).catch(() => undefined)
   if (saved === false) return t("notificationUnavailable")
   if (!saved) return t("changeFailed")
   revalidatePath(`/workspace/${organisationId}/notifications`)
