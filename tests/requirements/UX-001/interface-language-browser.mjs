@@ -138,7 +138,7 @@ try {
 
   await button(page, "Открыть команды").click()
   const palette = page.getByRole("dialog", { name: "Команды", exact: true })
-  const commands = palette.getByRole("searchbox", { name: "Поиск по командам и пунктам", exact: true })
+  const commands = palette.getByRole("searchbox", { name: "Поиск по командам, пунктам и вкладкам", exact: true })
   await commands.fill("историю")
   await button(palette, "Открыть историю версий").waitFor()
   await commands.fill("пункт 1")

@@ -2,5 +2,5 @@
 import test from "node:test"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
-test("UX-004 desktop shortcuts and tablet commands preserve focus and open scoped project search", () =>
+test("UX-004 keyboard and touch commands preserve focus, permissions, saved revisions and unsaved edits", () =>
   runBrowserFixture("tests/requirements/UX-004/commands-browser.mjs"))

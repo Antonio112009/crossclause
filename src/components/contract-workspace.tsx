@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
-import { ContractTabs } from "@/components/contract-tabs"
+import { ContractTabs, useContractTabs } from "@/components/contract-tabs"
 import { OrganisationSwitch } from "@/components/organisation-switch"
 import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
@@ -335,6 +335,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   }, [editor, positions, showCursors])
 
   const unsaved = stored ? remote.status !== "saved" && live.status !== "unavailable" : saveState === "failed"
+  const contractTabs = useContractTabs(stored?.tabs, stored?.projectHref, unsaved)
   useEffect(() => {
     if (!unsaved) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
@@ -754,6 +755,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </>
         : <><span className="sample-label">Sample workspace</span><span className="avatar" aria-label="Local workspace">CC</span></>}
         <ContractCommands draft={draft} editor={editor} editable={editable} selectClause={selectClause}
+          tabs={contractTabs.tabs.filter(tab => tab.href !== stored?.tabs.current.href)} openTab={contractTabs.open}
           openSplit={() => splitTrigger.current?.click()} openMerge={() => mergeTrigger.current?.click()}
           versionsHref={stored?.versionsHref} notesHref={notesHref} noteRevision={!unsaved ? remote.confirmed.revision : undefined}
           openPreview={exportable ? () => {
@@ -763,7 +765,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       </div>
     </header>
 
-    {stored && <ContractTabs scope={stored.tabs} projectHref={stored.projectHref} unsaved={unsaved} />}
+    {stored && <ContractTabs scope={stored.tabs} navigation={contractTabs} />}
 
     <header className="document-bar">
       <div className="document-name">

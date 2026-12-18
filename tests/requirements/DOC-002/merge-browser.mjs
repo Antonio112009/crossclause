@@ -52,7 +52,7 @@ try {
     await first.getByText(firstText, { exact: true }).click()
     if (viaCommands) {
       await page.keyboard.press("Control+k")
-      const search = page.getByRole("searchbox", { name: "Search commands and clauses", exact: true })
+      const search = page.getByRole("searchbox", { name: "Search commands, clauses and tabs", exact: true })
       await search.fill("merge with next")
       await search.press("Enter")
     } else await trigger.click()

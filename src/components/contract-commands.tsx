@@ -5,8 +5,10 @@ import { Command, Search, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { adjacentClauses, clauseSplitPoint, selectionForNote, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
+import type { ContractTab } from "@/lib/contract-tabs"
 
-export function ContractCommands({ draft, editor, editable, selectClause, versionsHref, notesHref, noteRevision, openPreview, searchHref, openSplit, openMerge }: {
+export function ContractCommands({ draft, editor, editable, selectClause, versionsHref, notesHref, noteRevision, openPreview,
+  searchHref, openSplit, openMerge, tabs, openTab }: {
   draft: OrderedDraft
   editor: Editor | null
   editable: boolean
@@ -18,6 +20,8 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   searchHref?: string
   openSplit: () => void
   openMerge: () => void
+  tabs: readonly ContractTab[]
+  openTab: (href: string) => void
 }) {
   const t = useTranslations("palette")
   const dialog = useRef<HTMLDialogElement>(null)
@@ -78,6 +82,9 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   const terms = query.toLowerCase().trim().split(/\s+/)
   const matches = (label: string) => terms.every(term => label.toLowerCase().includes(term))
   const matchingActions = actions.filter(action => matches(action.label))
+  const matchingTabs = tabs.map(tab => ({ href: tab.href,
+    label: tab.revision ? t("tabRevision", { title: tab.title, revision: tab.revision }) : tab.title,
+  })).filter(tab => matches(`${t("tabs")} ${t("tabKeyword")} ${tab.label}`))
   const matchingClauses = draft.order.map((id, index) => ({
     id, number: index + 1, title: targetTitle(id, draft.clauses),
   })).filter(clause => matches(`Clause Пункт ${clause.number} ${clause.title}`))
@@ -142,7 +149,13 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
             <span>{t("clause", { number: clause.number })}</span>{clause.title}
           </button>)}
         </section>}
-        {!matchingActions.length && !matchingClauses.length && <p role="status">{t("empty")}</p>}
+        {matchingTabs.length > 0 && <section aria-labelledby="contract-command-tabs">
+          <h3 id="contract-command-tabs">{t("tabs")}</h3>
+          {matchingTabs.map(tab => <button key={tab.href} type="button" data-command-result onClick={() => run(() => openTab(tab.href))}>
+            {tab.label}
+          </button>)}
+        </section>}
+        {!matchingActions.length && !matchingClauses.length && !matchingTabs.length && <p role="status">{t("empty")}</p>}
       </div>
     </dialog>
   </>

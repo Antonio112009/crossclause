@@ -44,7 +44,7 @@ From an open contract, compare it with another authorised contract in the same o
 **Acceptance.** Compare an agreement and statement of work on desktop. Rearrange or switch between them on tablet. Recheck permissions before restoring titles or text. Warn before closing unsaved work.
 
 <a id="ux-004"></a>
-### UX-004 · M0 · draft · Use shortcuts and the command palette
+### UX-004 · M0 · verified · Use shortcuts and the command palette
 
 Open the palette with Cmd+K or Ctrl+K, including the same keyboard position on a Russian layout. Support search, section and tab navigation, undo, redo, version creation and preview. Display hints, shortcuts and role-appropriate commands. Offer touch equivalents on tablets.
 
@@ -54,7 +54,11 @@ From a saved contract in an active project, Search this project opens workspace 
 
 From a saved contract, the Print preview command opens the same [client preview](drafting.md#doc-009) as its toolbar control. Preview the most recently confirmed revision with the active clause and its saved letterhead. Enforce the same export permission.
 
-**Acceptance.** In both keyboard layouts, open the palette and reach a clause without a mouse. Restore focus on dismissal. Use the palette to open the saved client preview. Readers cannot edit. Shortcuts do not interfere with typing.
+The palette also finds other tabs already open in the current organisation’s [contract tab strip](#ux-003). Show the title and any fixed revision. Include only tabs whose access has been rechecked. Open the selected tab at its exact revision using the same unsaved-edit safeguard as the tab strip.
+
+**Acceptance.** In both keyboard layouts, open the palette and reach a clause without a mouse. Restore focus on dismissal. Use the palette to open the saved client preview and switch to an authorised tab. Readers cannot edit. Shortcuts do not interfere with typing.
+
+**Evidence.** [Keyboard and touch navigation, action permissions, unsaved edits and exact revision links](../../tests/requirements/UX-004/commands.test.mjs). [Russian interface controls](../../tests/requirements/UX-001/interface-language.test.mjs), [split command](../../tests/requirements/DOC-002/split.test.mjs) and [merge command](../../tests/requirements/DOC-002/merge.test.mjs).
 
 <a id="ux-005"></a>
 ### UX-005 · M0 · draft · Start on a personal Home page
