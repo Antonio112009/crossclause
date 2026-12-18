@@ -162,6 +162,40 @@ try {
   await button(page, "Undo").click()
   assert.deepEqual(await readDocument(), beforeDefinition)
 
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const outline = page.getByRole("navigation", { name: "Document outline" })
+  const clauseTitle = outline.getByLabel("Clause title", { exact: true })
+  await button(page, "Toggle outline").click()
+  await outline.waitFor({ state: "hidden" })
+  await paragraph.evaluate(node => {
+    const editor = node.closest(".tiptap").editor
+    editor.commands.setTextSelection(editor.view.posAtDOM(node, 0))
+    editor.view.focus()
+  })
+  const desktopCaret = await editor.evaluate(element => element.editor.state.selection.from)
+  const openDesktopClause = async () => {
+    await page.keyboard.press("/")
+    await search.fill("clause")
+    await search.press("Enter")
+    await clauseTitle.waitFor()
+    await page.waitForFunction(() => document.activeElement?.id === "clause-title")
+  }
+  await openDesktopClause()
+  await clauseTitle.fill("Cancelled desktop clause")
+  await page.keyboard.press("Escape")
+  await outline.waitFor({ state: "hidden" })
+  assert.deepEqual(await readDocument(), beforeDefinition)
+  assert.equal(await editor.evaluate(element => element.editor.state.selection.from), desktopCaret)
+
+  await openDesktopClause()
+  await clauseTitle.fill("Desktop scope clarification")
+  await button(outline, "Add").click()
+  await outline.waitFor({ state: "hidden" })
+  await editor.getByRole("heading", { name: /Desktop scope clarification$/ }).waitFor()
+  assert.equal(await editor.evaluate(element => element.editor.state.selection.$from.node(1).attrs.title), "Desktop scope clarification")
+  await button(page, "Undo").click()
+  assert.deepEqual(await readDocument(), beforeDefinition)
+
   await page.setViewportSize({ width: 640, height: 810 })
   await paragraph.evaluate(node => {
     const editor = node.closest(".tiptap").editor
@@ -169,8 +203,6 @@ try {
     editor.view.focus()
   })
   const originalCaret = await editor.evaluate(element => element.editor.state.selection.from)
-  const outline = page.getByRole("navigation", { name: "Document outline" })
-  const clauseTitle = outline.getByLabel("Clause title", { exact: true })
   const openClauseForm = async () => {
     await button(page, "Insert content").tap()
     await menu.getByRole("button", { name: "/clause Add a clause after this one", exact: true }).tap()

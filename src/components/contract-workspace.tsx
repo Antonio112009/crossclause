@@ -49,7 +49,12 @@ import {
 } from "@/lib/contract"
 
 type ClauseForm =
-  | { kind: "add"; after: ClauseId; cursor?: { position: number; doc: Editor["state"]["doc"]; outlineWasOpen: boolean } }
+  | { kind: "add"; after: ClauseId; cursor?: {
+      position: number
+      doc: Editor["state"]["doc"]
+      outlineWasOpen: boolean
+      outlineWasCollapsed: boolean
+    } }
   | { kind: "rename"; clause: ClauseId; heading: string }
 type ExportState = "idle" | "preparing" | "started" | "failed"
 type SaveState = "ready" | "saved" | "failed" | "recover"
@@ -678,6 +683,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     setClauseForm(null)
     setClauseTitleError(null)
     selectClause(id)
+    restoreCollapsedOutline(clauseForm.cursor?.outlineWasCollapsed)
   }
 
   function showClauseForm(next: ClauseForm) {
@@ -695,9 +701,21 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     const after = clauseAt(doc.resolve(position))
     if (!after) return
     setClauseTitleError(null)
-    setClauseForm({ kind: "add", after, cursor: { position, doc, outlineWasOpen: outlineVisible } })
+    setClauseForm({ kind: "add", after, cursor: {
+      position, doc, outlineWasOpen: outlineVisible, outlineWasCollapsed: outlineCollapsed,
+    } })
     setMobileInspector(false)
     setOutlineVisible(true)
+    if (outlineCollapsed) {
+      rememberLayoutAnchor(false)
+      setOutlineCollapsed(false)
+    }
+  }
+
+  function restoreCollapsedOutline(wasCollapsed?: boolean) {
+    if (!wasCollapsed) return
+    rememberLayoutAnchor(false)
+    setOutlineCollapsed(true)
   }
 
   function cancelClause() {
@@ -708,6 +726,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       setOutlineVisible(cursor.outlineWasOpen)
       if (editor.state.doc.eq(cursor.doc)) editor.commands.setTextSelection(cursor.position)
       editor.view.focus()
+      restoreCollapsedOutline(cursor.outlineWasCollapsed)
       return
     }
     const control = clauseForm?.kind === "rename" ? renameControl : addControl
@@ -835,7 +854,12 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         <Button className="outline-toggle" data-desktop variant="outline" size="icon" aria-label={t("toggle")}
           aria-controls={outlineId} aria-expanded={!outlineCollapsed} onClick={() => {
             rememberLayoutAnchor(false)
-            setOutlineCollapsed(collapsed => !collapsed)
+            if (!outlineCollapsed && clauseForm) {
+              setClauseForm(null)
+              setClauseTitleError(null)
+              setOutlineVisible(false)
+            }
+            setOutlineCollapsed(!outlineCollapsed)
           }}><ListTree /></Button>
         <Button ref={outlineControl} className="outline-toggle" data-overlay variant="outline" size="icon" aria-label={t("toggle")}
           aria-controls={outlineId} aria-expanded={outlineVisible}
