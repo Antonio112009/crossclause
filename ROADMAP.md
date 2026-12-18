@@ -80,18 +80,18 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**31 of 135 requirements verified.**
+**32 of 135 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 31 / 60 | 29 |
+| M0 | 32 / 60 | 28 |
 | M1 | 0 / 71 | 71 |
 | M2 | 0 / 4 | 4 |
 
 <details>
-<summary>M0 · A · Installation and identity — 2/10</summary>
+<summary>M0 · A · Installation and identity — 3/10</summary>
 
-- [ ] [OPS-001](docs/requirements/operations.md#ops-001) Self-host the service · `draft` · `partial`
+- [x] [OPS-001](docs/requirements/operations.md#ops-001) Self-host the service · `verified` · `passed`
 - [ ] [OPS-002](docs/requirements/operations.md#ops-002) Protect data · `draft` · `partial`
 - [ ] [OPS-003](docs/requirements/operations.md#ops-003) Keep an audit trail · `draft` · `partial`
 - [ ] [OPS-004](docs/requirements/operations.md#ops-004) Restore an installation · `draft` · `partial`

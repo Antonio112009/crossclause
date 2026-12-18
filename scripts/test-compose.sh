@@ -87,14 +87,27 @@ image="$project:local"
 if [[ -n "$pdf_image" ]]; then docker build -f Dockerfile.pdf --tag "$pdf_image" .; fi
 docker build --tag "$image" .
 trap 'clean_up; docker image rm "$image" >/dev/null' EXIT
-if startup_output=$(docker run --rm --network none "$image" 2>&1); then
-  echo "The image unexpectedly started without identity settings" >&2
-  exit 1
+expect_missing_secret() {
+  local service=$1 setting=$2 startup_output
+  shift 2
+  if startup_output=$(docker run --rm --network none "$@" "$image" "$service" 2>&1); then
+    printf '%s unexpectedly started without %s\n' "$service" "$setting" >&2
+    return 1
+  fi
+  case "$startup_output" in
+    *"Missing required secret $setting"*) ;;
+    *) printf '%s\n' "$startup_output" >&2; return 1 ;;
+  esac
+}
+expect_missing_secret web CROSSCLAUSE_AUTH_SECRET
+if [[ "$mode" != "--benchmark" ]]; then
+  smoke_auth_secret=$(openssl rand -hex 32)
+  expect_missing_secret web CROSSCLAUSE_AUTH_PASSWORD --env "CROSSCLAUSE_AUTH_SECRET=$smoke_auth_secret"
+  expect_missing_secret web CROSSCLAUSE_APP_PASSWORD --env "CROSSCLAUSE_AUTH_SECRET=$smoke_auth_secret" \
+    --env 'CROSSCLAUSE_AUTH_DATABASE_URL=postgresql://crossclause_auth_app:synthetic@127.0.0.1/crossclause'
+  expect_missing_secret integrity-worker CROSSCLAUSE_APP_PASSWORD
+  expect_missing_secret provision-owner CROSSCLAUSE_MIGRATOR_PASSWORD
 fi
-case "$startup_output" in
-  *"Missing required secret CROSSCLAUSE_AUTH_SECRET"*) ;;
-  *) printf '%s\n' "$startup_output" >&2; exit 1 ;;
-esac
 if [[ "$mode" == "--benchmark" ]]; then
   cat > "$resource_limits" <<'YAML'
 services:
@@ -158,8 +171,19 @@ test -z "$(docker inspect --format '{{range .HostConfig.PortBindings}}{{println 
   test ! -e /run/secrets/CROSSCLAUSE_MIGRATOR_PASSWORD
 '
 
-owner=(run --rm -T --no-deps owner provision-owner owner@example.test "Synthetic Owner" "Synthetic Organisation")
 export CROSSCLAUSE_FIXTURE_PASSWORD=Synthetic-owner-53
+NODE_EXTRA_CA_CERTS="$certificate" node --input-type=module - "$origin" <<'JS'
+import assert from "node:assert/strict"
+const origin = process.argv[2]
+const response = await fetch(origin + "/api/auth/sign-up/email", {
+  method: "POST",
+  headers: { origin, "content-type": "application/json" },
+  body: JSON.stringify({ email: "uninvited@example.test", name: "Synthetic uninvited user", password: process.env.CROSSCLAUSE_FIXTURE_PASSWORD }),
+})
+assert(response.status >= 400 && response.status < 500)
+JS
+test "$("${compose[@]}" "${db_fixture[@]}" -Atc 'SELECT count(*) FROM crossclause.account')" = 0
+owner=(run --rm -T --no-deps owner provision-owner owner@example.test "Synthetic Owner" "Synthetic Organisation")
 printf '%s\n' "$CROSSCLAUSE_FIXTURE_PASSWORD" | "${compose[@]}" "${owner[@]}"
 NODE_EXTRA_CA_CERTS="$certificate" node --input-type=module - "$origin" <<'JS'
 import assert from "node:assert/strict"
@@ -175,10 +199,13 @@ assert(response.headers.getSetCookie().some(cookie => /;\s*httponly(?:;|$)/i.tes
 JS
 "${compose[@]}" run --rm -T --no-deps migrate
 CROSSCLAUSE_URL="$origin" CROSSCLAUSE_SMOKE_PDF="$pdf_image" node tests/browser/compose-restart.mjs "${compose[@]}"
-if printf '%s\n' "$CROSSCLAUSE_FIXTURE_PASSWORD" | "${compose[@]}" "${owner[@]}"; then
-  echo "Repeated owner provisioning unexpectedly succeeded" >&2
+if printf '%s\n' "$CROSSCLAUSE_FIXTURE_PASSWORD" | "${compose[@]}" run --rm -T --no-deps owner provision-owner \
+  second-owner@example.test "Synthetic Second Owner" "Unexpected Organisation"; then
+  echo "Provisioning a second owner unexpectedly succeeded" >&2
   exit 1
 fi
+test "$("${compose[@]}" "${db_fixture[@]}" -Atc 'SELECT count(*) FROM crossclause.account')" = 1
+test "$("${compose[@]}" "${db_fixture[@]}" -Atc 'SELECT count(*) FROM crossclause.organisation')" = 1
 
 echo "OPS-001 the hosted stack retained its first owner and the saved contract after a restart."
 

@@ -5,7 +5,7 @@
 Pilot targets are provisional pending initial load tests. See the [operator guide](../guides/hosting.md).
 
 <a id="ops-001"></a>
-### OPS-001 · M0 · draft · Self-host the service
+### OPS-001 · M0 · verified · Self-host the service
 
 Ship Docker Compose, versioned images, sample configuration without secrets, migrations, readiness checks and first-owner setup without public registration. Separate migration, authentication and application database accounts. Provision the first owner and their first isolated organisation from an operator command. The first-owner operation is atomic and refuses repeats. Record successfully applied database migrations and make a repeated run safe for an already migrated database.
 
@@ -15,7 +15,7 @@ The readiness probe checks the organisation members directory, the revision pres
 
 **Acceptance.** On a clean server without SaaS create a contract, restart and reopen the same version. Missing required secrets block service and identify the missing setting by name.
 
-**Evidence.** [Clean Compose installation over HTTPS, first-owner setup and draft recovery](../../tests/requirements/OPS-001/compose.test.mjs).
+**Evidence.** [Clean Compose installation over HTTPS, missing secrets by name, closed registration, one-time owner setup and draft recovery](../../tests/requirements/OPS-001/compose.test.mjs).
 
 <a id="ops-002"></a>
 ### OPS-002 · M0 · draft · Protect data
