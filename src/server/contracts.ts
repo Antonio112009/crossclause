@@ -62,14 +62,32 @@ export function listContracts(pool: Pool, scope: ProjectScope): Promise<Contract
   })
 }
 
-export function listContractsWithReviewStatus(pool: Pool, scope: ProjectScope) {
+export function listProjectContractEntries(pool: Pool, scope: ProjectScope) {
   return withOrganisationRead(pool, scope, async client => {
-    const result = await client.query<ContractSummary & { reviewStatus: ContractReviewStatus | null }>(`
-      SELECT contract.contract_id AS id, contract.title,
+    const result = await client.query<ContractSummary & {
+      reviewStatus: ContractReviewStatus | null
+      starterId: string | null
+      fromProjectTemplate: boolean
+      transactionType: string | null
+      partyNames: string[]
+    }>(`
+      WITH project_access AS MATERIALIZED (
+        SELECT crossclause.can_edit_project($1, $2) AS can_edit
+      )
+      SELECT contract.contract_id AS id, contract.title, contract.starter_template_id AS "starterId",
+        contract.project_template_id IS NOT NULL AS "fromProjectTemplate",
+        CASE WHEN project_access.can_edit THEN revision.drafting_brief->>'transactionType' END AS "transactionType",
+        CASE WHEN project_access.can_edit THEN array_remove(ARRAY[
+          revision.drafting_brief->>'ourParty', revision.drafting_brief->>'otherParty'
+        ], NULL) ELSE ARRAY[]::text[] END AS "partyNames",
         CASE WHEN colleague.account_id IS NOT NULL THEN
           coalesce(decision.outcome, CASE WHEN request.revision IS NULL THEN 'draft' ELSE 'inReview' END)
         END AS "reviewStatus"
       FROM crossclause.contract AS contract
+      CROSS JOIN project_access
+      LEFT JOIN crossclause.contract_revision AS revision
+        ON (revision.organisation_id, revision.project_id, revision.contract_id, revision.revision)
+          = (contract.organisation_id, contract.project_id, contract.contract_id, contract.head_revision)
       LEFT JOIN crossclause.membership AS colleague ON colleague.organisation_id = contract.organisation_id
         AND colleague.account_id = $3 AND colleague.revoked_at IS NULL
         AND colleague.permission_role IN ('owner', 'editor', 'reviewer')

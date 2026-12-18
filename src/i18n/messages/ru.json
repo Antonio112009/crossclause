@@ -74,6 +74,12 @@
     "projectUnavailable": "Не удалось создать проект в этой организации."
   },
   "project": {
+    "contractType": "Тип договора",
+    "allContractTypes": "Все типы договоров",
+    "unclassifiedType": "Без типа",
+    "projectTemplateType": "Шаблон проекта",
+    "recordedParty": "Указанная сторона",
+    "allRecordedParties": "Все указанные стороны",
     "sharedPins": "Закреплённые договоры",
     "archived": "В архиве · Только чтение",
     "newContract": "Новый договор",

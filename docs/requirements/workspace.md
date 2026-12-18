@@ -33,7 +33,7 @@ Owners can review active explicit project grants and revoke a colleague's access
 **Evidence.** [Owner membership directory and independent project grants](../../tests/requirements/ORG-002/members.test.mjs).
 
 <a id="org-003"></a>
-### ORG-003 · M0 · draft · Organise project material
+### ORG-003 · M0 · verified · Organise project material
 
 Owners create, rename, archive and restore projects. Editors [organise and tag documents](#org-011), filter by status, party and type, and link agreements to specific schedule revisions. Archives are read-only.
 
@@ -45,11 +45,13 @@ Owners can archive a project from its settings and restore it from the organisat
 
 On the project contract list, owners, editors and reviewers can filter by the current saved revision’s internal review status. A revision is Draft before submission, In review after submission, and Approved or Returned after the recorded decision. A newer revision starts as Draft while previous decisions remain in version history. The status filter combines with tags and favourites and applies to archived projects for authorised readers of the review history. Accounts with the reader role receive the normal contract list even when opening a URL with a review status filter. The list omits review labels for those accounts.
 
+Filter the project list by contract type and recorded party alongside status, tags and favourites. Classify contracts by their recorded starter, project template origin or unclassified draft. An available transaction type in the current drafting brief takes precedence for people permitted to edit it. These people can also select either party recorded in that brief, matched case-insensitively. Apply the same access check to filter choices and results. Keep party names and private transaction types out of filter URLs. A working revision change updates its choices without altering any saved revision. Ignore unknown or unauthorised filter values. In an archived project, show the filters available from its authorised read-only metadata.
+
 From an agreement’s named snapshot, editors can link a named snapshot of another contract in the same project as a schedule. Show both revision numbers and open the exact linked revision. A newer working draft leaves the link fixed. Keep this register internal to the project. Adding and removing a link records its actor and time. A repeated link leaves one active association. A retry of a removal cannot remove a later association. Readers can follow existing links within their project grant. Archived projects keep their links available for reading and prevent changes until restored.
 
 **Acceptance.** Exclude archives from ordinary results. Restore IDs and links unchanged. Reject links to another organisation’s schedules.
 
-**Evidence.** [Archived project permissions and recovery](../../tests/requirements/ORG-003/archive.test.mjs), [version-pinned schedules](../../tests/requirements/ORG-003/schedules.test.mjs) and [current-revision review filters](../../tests/requirements/ORG-003/review-filter.test.mjs).
+**Evidence.** [Archived project permissions and recovery](../../tests/requirements/ORG-003/archive.test.mjs), [version-pinned schedules](../../tests/requirements/ORG-003/schedules.test.mjs) and [current-revision review filters](../../tests/requirements/ORG-003/review-filter.test.mjs) and [contract types, recorded parties and project settings](../../tests/requirements/ORG-003/type-party-filter.test.mjs).
 
 <a id="org-004"></a>
 ### ORG-004 · M0 · draft · Enforce access boundaries
