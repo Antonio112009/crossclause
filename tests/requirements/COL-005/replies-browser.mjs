@@ -81,6 +81,22 @@ try {
   const otherOrganisation = await createOrganisation(pool, { ...scope, organisationId: randomUUID() }, "Other inbox company")
   assert(otherOrganisation)
   assert.equal((await listReplyNotifications(pool, { ...scope, organisationId: otherOrganisation.id })).unread, 0)
+  const isolatedInbox = `${origin}/workspace/${otherOrganisation.id}/notifications`
+  await owner.goto(inbox + "?project=" + projectId + "&type=reply")
+  await unread(owner, 1).waitFor()
+  await owner.getByText("Switch organisation", { exact: true }).click()
+  const switcher = owner.getByRole("navigation", { name: "Switch organisation", exact: true })
+  const company = switcher.getByRole("link", { name: "Other inbox company", exact: true })
+  assert.equal(new URL(await company.getAttribute("href"), origin).href, isolatedInbox)
+  await company.click()
+  await owner.waitForURL(isolatedInbox)
+  await unread(owner, 0).waitFor()
+  assert.equal(await entries.getByText(/Synthetic notification contract/).count(), 0)
+  await owner.getByText("Switch organisation", { exact: true }).click()
+  await switcher.getByRole("link", { name: "Browser Fixture Studio", exact: true }).click()
+  await owner.waitForURL(inbox)
+  await unread(owner, 1).waitFor()
+  assert.equal((await editor.request.get(isolatedInbox)).status(), 404)
   assert.equal(await setReplyNotificationRead(pool, editorScope,
     { projectId, contractId, noteId: ownerNote.id, activityId: firstReply.id }, true), false)
 
