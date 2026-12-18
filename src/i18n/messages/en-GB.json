@@ -227,6 +227,9 @@
     }
   },
   "outlineClause": {
+    "toggle": "Toggle outline",
+    "navigation": "Document outline",
+    "heading": "Outline",
     "add": "Add clause",
     "rename": "Rename selected clause",
     "title": "Clause title",

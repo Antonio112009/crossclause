@@ -92,7 +92,11 @@ Keep the document central. Switch the collapsible left panel between page thumbn
 
 Tab enters the outline at the active clause. Arrow keys move keyboard focus between clauses, and Home and End reach the first and last entries. Activate the focused clause to bring it into view and place the caret in its first paragraph. Moving focus through the outline leaves the document selection in place until activation.
 
+In the wide writing workspace, the outline starts open and the toolbar can collapse or expand it independently of the inspector. Preserve the active clause, text selection and visible position through the width change. In Read and on a narrow screen, opening the outline overlays the document.
+
 **Acceptance.** Select a page, switch to the outline, move a heading and return to thumbnails. Both views follow the same clause even after repagination. Collapsing the panel preserves selection and reading position. Activate the final outline row by keyboard and type in the selected clause immediately.
+
+**Evidence.** [Keyboard traversal, desktop outline and narrow-screen touch](../../tests/requirements/UX-006/outline.test.mjs).
 
 <a id="ux-007"></a>
 ### UX-007 · M0 · verified · Inspect references alongside work in progress
@@ -157,7 +161,7 @@ The /variable command opens the text-variable form at the same caret as the edit
 
 The /table command opens the table insertion form from a clause paragraph. Choose a row and column count and whether to use the first row as headers. Insert the table after that paragraph. Cancelling leaves the paragraph and its cursor unchanged. The /page-break command inserts a manual break after the current clause paragraph. Move the caret to the next block and allow undo or selecting and deleting the break. Exclude the command from list items and table cells. From a clause paragraph, /signature adds an editable table for the party, name, signature and date, and puts the caret in the party’s blank field. The table survives saving and appears in client preview and editable Word. Undo removes the entire insertion.
 
-From a clause paragraph, /clause opens the outline’s clause title form, including when the outline is collapsed. Save to add a blank clause immediately after the source clause and move the caret into the new body. Cancel to leave the contract unchanged and return to the original caret if the draft has not changed. Undo removes the new clause as one action.
+From a clause paragraph, /clause opens the outline’s clause title form, including when the outline is collapsed. Save to add a blank clause immediately after the source clause and move the caret into the new body. Cancel to leave the contract unchanged and return to the original caret if the draft has not changed. Undo removes the new clause as one action. If the desktop outline was collapsed when the title form opened, collapse it again after confirmation or cancellation.
 
 From a clause paragraph, /definition opens a term and meaning form. Saving adds a clause immediately after the current clause and inserts the term at the original caret as a link to the new definition. Undo reverses both changes together.
 
