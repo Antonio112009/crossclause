@@ -227,7 +227,7 @@ Link multiple amendments to the original snapshot. Record execution and effectiv
 **Acceptance.** With three differently dated amendments, check original, intermediate and current views. Surface unknown dates and conflicting precedence without silently choosing. Renumbering retains lineage.
 
 <a id="doc-017"></a>
-### DOC-017 · M0 · draft · Undo an individual change safely
+### DOC-017 · M0 · verified · Undo an individual change safely
 
 Track every accepted content, formatting and structural change within [attributed history](#doc-014). Group typing into meaningful edits. Local undo and redo target the current author’s actions. Authorised editors can separately select a historical change, preview its inverse against the current draft and confirm a new, attributed revision linked to the original. Preserve intervening contributions. Where later edits depend on the target, show the conflict and require manual reconciliation.
 
