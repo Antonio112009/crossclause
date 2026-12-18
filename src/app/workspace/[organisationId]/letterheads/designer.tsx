@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import type { ClientDraft } from "@/lib/contract"
 import {
-  letterheadBodySize, letterheadFooterLimit, letterheadHeadingLimit, letterheadNameLimit, letterheadPaper, letterheadTypefaces, letterheadWatermarks, parseLetterhead, parseLetterheadBodySize, type LetterheadDetails, type LetterheadWatermark,
+  letterheadBodySize, letterheadMarginLineLimit, letterheadHeadingLimit, letterheadNameLimit, letterheadPaper, letterheadTypefaces, letterheadWatermarks, parseLetterhead, parseLetterheadBodySize, type LetterheadDetails, type LetterheadWatermark,
 } from "@/lib/letterheads"
 import { inspectStaticLetterheadPng, letterheadLogoBytes } from "@/lib/letterhead-logo"
 import { renderPrintDocument } from "@/lib/print-document"
@@ -35,8 +35,8 @@ const sample: ClientDraft = {
 
 type SaveLetterhead = (_previous: string | null, form: FormData) => Promise<string | null>
 type LogoUpload = { file: File; source: string }
-type LetterheadForm = Omit<LetterheadDetails, "margin" | "cover" | "contents" | "footer" | "watermark" | "bodyFontSize"> & {
-  margin: string; bodyFontSize: string; cover: boolean; contents: boolean; footer: string; watermark: LetterheadWatermark; logo?: LogoUpload | null
+type LetterheadForm = Omit<LetterheadDetails, "margin" | "cover" | "contents" | "footer" | "runningHeader" | "watermark" | "bodyFontSize"> & {
+  margin: string; bodyFontSize: string; cover: boolean; contents: boolean; footer: string; runningHeader: string; watermark: LetterheadWatermark; logo?: LogoUpload | null
 }
 type LetterheadEdits = { values: LetterheadForm; previous: LetterheadForm[]; field?: keyof LetterheadForm }
 
@@ -46,7 +46,8 @@ export function LetterheadDesigner({ initial, action, editing, initialLogo }: {
   const t = useTranslations("letterheadDesigner")
   const saved: LetterheadForm = { ...initial, margin: String(initial.margin),
     bodyFontSize: String(initial.bodyFontSize ?? letterheadBodySize.default), cover: Boolean(initial.cover),
-    contents: Boolean(initial.contents), footer: initial.footer ?? "", watermark: initial.watermark ?? "none", logo: undefined }
+    contents: Boolean(initial.contents), footer: initial.footer ?? "", runningHeader: initial.runningHeader ?? "",
+    watermark: initial.watermark ?? "none", logo: undefined }
   const [edits, setEdits] = useState<LetterheadEdits>({ values: saved, previous: [] })
   const [message, submit, pending] = useActionState(action ?? (async () => null), null)
   const [logoError, setLogoError] = useState(false)
@@ -170,8 +171,13 @@ export function LetterheadDesigner({ initial, action, editing, initialLogo }: {
             value={values.heading} onChange={event => field("heading", event.target.value)} />
         </div>
         <div className="identity-input">
+          <label htmlFor="letterhead-running-header">{t("runningHeader")}</label>
+          <input id="letterhead-running-header" name="runningHeader" maxLength={letterheadMarginLineLimit}
+            value={values.runningHeader} onChange={event => field("runningHeader", event.target.value)} />
+        </div>
+        <div className="identity-input">
           <label htmlFor="letterhead-footer">{t("footer")}</label>
-          <input id="letterhead-footer" name="footer" maxLength={letterheadFooterLimit}
+          <input id="letterhead-footer" name="footer" maxLength={letterheadMarginLineLimit}
             value={values.footer} onChange={event => field("footer", event.target.value)} />
         </div>
         <div className="identity-input">
@@ -219,6 +225,12 @@ export function LetterheadDesigner({ initial, action, editing, initialLogo }: {
 
     <section className="letterhead-sample" aria-labelledby="sample-title">
       <header><h2 id="sample-title">{t("liveSample")}</h2><p>{t("fontAvailability")}</p></header>
+      {style?.runningHeader && <dl className="border rounded-md bg-white px-4 py-2">
+        <dt className="text-sm text-muted-foreground">{t("runningHeader")}</dt>
+        <dd style={{ color: style.colour, fontFamily: letterheadTypefaces[style.typeface].css }} data-running-header-sample>
+          {style.runningHeader}
+        </dd>
+      </dl>}
       {style ? <iframe title={t("sampleTitle")} sandbox="" srcDoc={renderPrintDocument(sample, style, logo)} />
         : <p role="status">{t(parseLetterheadBodySize(values.bodyFontSize) === null ? "invalidBodySize" : "invalidStyle")}</p>}
     </section>

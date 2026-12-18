@@ -7,7 +7,8 @@ import { validUuid, withOrganisationRead, withOrganisationWrite, type Organisati
 
 type Letterhead = RevisionLetterhead & { createdBy: string; createdAt: Date }
 const styleColumns = `name, paper, margin, typeface, colour, heading, cover_page AS cover, footer, watermark,
-  logo_sha256 AS "logoSha256", show_contents AS contents, body_font_half_points::float8 / 2 AS "bodyFontSize"`
+  logo_sha256 AS "logoSha256", show_contents AS contents, body_font_half_points::float8 / 2 AS "bodyFontSize",
+  running_header AS "runningHeader"`
 const columns = `letterhead_id AS id, version, created_by AS "createdBy", created_at AS "createdAt", ${styleColumns}`
 
 export function listLetterheads(pool: Pool, scope: OrganisationScope) {
@@ -69,7 +70,7 @@ export async function saveLetterhead(pool: Pool, scope: OrganisationScope, input
     const sha256 = uploaded?.sha256 ?? originalLogo?.rows[0]?.sha256 ?? null
     const matches = (entry?: Letterhead) => entry && Boolean(entry.cover) === Boolean(details.cover) &&
       Boolean(entry.contents) === Boolean(details.contents) && (entry.footer ?? "") === (details.footer ?? "") && (entry.watermark ?? "none") === (details.watermark ?? "none") &&
-      (entry.logoSha256 ?? null) === sha256 &&
+      (entry.runningHeader ?? "") === (details.runningHeader ?? "") && (entry.logoSha256 ?? null) === sha256 &&
       (entry.bodyFontSize ?? letterheadBodySize.default) === (details.bodyFontSize ?? letterheadBodySize.default) &&
       Object.entries(details).every(([key, value]) => key === "logoSha256" || entry[key as keyof LetterheadDetails] === value)
 
@@ -91,12 +92,12 @@ export async function saveLetterhead(pool: Pool, scope: OrganisationScope, input
 
     const result = await client.query(`
       INSERT INTO crossclause.letterhead_version
-        (organisation_id, letterhead_id, version, request_id, created_by, name, paper, margin, typeface, colour, heading, cover_page, footer, watermark, logo_sha256, show_contents, body_font_half_points)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+        (organisation_id, letterhead_id, version, request_id, created_by, name, paper, margin, typeface, colour, heading, cover_page, footer, watermark, logo_sha256, show_contents, body_font_half_points, running_header)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
       ON CONFLICT DO NOTHING
     `, [organisationId, id, base + 1, requestId, actorId, details.name, details.paper,
       details.margin, details.typeface, details.colour, details.heading, Boolean(details.cover), details.footer ?? "", details.watermark ?? "none",
-      sha256, Boolean(details.contents), (details.bodyFontSize ?? letterheadBodySize.default) * 2])
+      sha256, Boolean(details.contents), (details.bodyFontSize ?? letterheadBodySize.default) * 2, details.runningHeader ?? ""])
     if (result.rowCount) {
       if (uploaded) {
         await client.query(`

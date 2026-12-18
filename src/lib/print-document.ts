@@ -63,8 +63,12 @@ function printStyle(style: LetterheadStyle) {
   const footer = style.footer
     ? `@bottom-left { content: ${cssString(style.footer)}; width: ${width - style.margin * 2 - 25}mm; overflow-wrap: anywhere; font: 8pt ${font}; }`
     : ""
+  const runningHeader = style.runningHeader
+    ? `@top-left { content: ${cssString(style.runningHeader)}; width: ${width - style.margin * 2}mm; overflow-wrap: anywhere; color: ${style.colour}; font: 8pt ${font}; }`
+    : ""
   return `
-  @page { size: ${width}mm ${height}mm; margin: ${margin}; @bottom-right { content: counter(page) " / " counter(pages); font: 9pt system-ui; } ${footer} }
+  @page { size: ${width}mm ${height}mm; margin: ${margin}; @bottom-right { content: counter(page) " / " counter(pages); font: 9pt system-ui; } ${footer} ${runningHeader} }
+  ${runningHeader ? "@page :first { @top-left { content: none; } }" : ""}
   * { box-sizing: border-box; }
   html { background: #e9eef4; color: #141414; }
   body { margin: 0; font: ${style.bodyFontSize ?? letterheadBodySize.default}pt/1.55 ${font}; overflow-wrap: anywhere; }

@@ -17,6 +17,8 @@ const browser = await chromium.launch()
 const button = (page, name) => page.getByRole("button", { name, exact: true })
 const heading = page => page.getByLabel("First-page heading line", { exact: true })
 const footer = page => page.getByLabel("Footer line", { exact: true })
+const runningHeader = page => page.getByLabel("Header from page 2", { exact: true })
+const runningSample = page => page.locator("[data-running-header-sample]")
 const sample = page => page.frameLocator('iframe[title="Sample contract layout"]')
 const cover = page => page.getByLabel("Add a title page", { exact: true })
 
@@ -33,6 +35,7 @@ try {
   await sample(owner).getByText("Draft", { exact: true }).waitFor()
   const undo = button(owner, "Undo last change")
   assert(await undo.isDisabled())
+  assert.equal(await runningHeader(owner).inputValue(), "")
   const name = "Synthetic client layout"
   await owner.getByLabel("Letterhead name", { exact: true }).fill(name)
   await owner.getByLabel("Paper size", { exact: true }).selectOption("letter")
@@ -83,7 +86,14 @@ try {
 
   const revised = "Example Studio Ltd"
   const revisedFooter = "Fictitious Studio Ltd"
+  const revisedHeader = "Synthetic client working copy"
   assert(await undo.isDisabled())
+  await runningHeader(owner).fill(revisedHeader)
+  await runningSample(owner).getByText(revisedHeader, { exact: true }).waitFor()
+  assert.equal(await runningSample(owner).evaluate(element => getComputedStyle(element).color), "rgb(30, 79, 113)")
+  await undo.click()
+  assert.equal(await runningHeader(owner).inputValue(), "")
+  await runningSample(owner).waitFor({ state: "hidden" })
   await cover(owner).check()
   await heading(owner).fill(revised + " temporary")
   await heading(owner).fill(revised)
@@ -106,8 +116,10 @@ try {
   await sample(owner).locator(".client-cover").getByRole("heading", { name: "Sample services agreement" }).waitFor()
   await heading(owner).fill(revised)
   await footer(owner).fill(revisedFooter)
+  await runningHeader(owner).fill(revisedHeader)
   await button(owner, "Reset").click()
   assert(await undo.isDisabled())
+  assert.equal(await runningHeader(owner).inputValue(), "")
   assert.equal(await heading(owner).inputValue(), originalHeading)
   assert.equal(await footer(owner).inputValue(), originalFooter)
   assert.equal(await cover(owner).isChecked(), false)
@@ -115,8 +127,10 @@ try {
   await heading(owner).fill(revised)
   await footer(owner).fill(revisedFooter)
   await cover(owner).check()
+  await runningHeader(owner).fill(revisedHeader)
   await button(owner, "Save new version").click()
   await owner.getByText(name + " · Version 2", { exact: true }).waitFor()
+  assert.equal(await runningHeader(owner).inputValue(), revisedHeader)
   assert.equal(await cover(owner).isChecked(), true)
   await sample(owner).getByText(revised, { exact: true }).waitFor()
 
@@ -124,23 +138,27 @@ try {
   await stale.getByRole("alert").filter({ hasText: /A newer version may exist/ }).waitFor()
   assert.equal(await heading(stale).inputValue(), "An unsaved alternative")
   const stored = await listLetterheadVersions(pool, scope, id)
-  assert.deepEqual(stored.map(entry => [entry.version, entry.heading, entry.footer, entry.createdBy]), [
-    [2, revised, revisedFooter, scope.actorId], [1, originalHeading, originalFooter, scope.actorId],
+  assert.deepEqual(stored.map(entry => [entry.version, entry.heading, entry.footer, entry.runningHeader, entry.createdBy]), [
+    [2, revised, revisedFooter, revisedHeader, scope.actorId], [1, originalHeading, originalFooter, "", scope.actorId],
   ])
   await owner.getByRole("link", { name: "Version 1", exact: true }).click()
   await sample(owner).getByText(originalHeading, { exact: true }).waitFor()
   assert(await heading(owner).isDisabled())
   assert.equal(await footer(owner).inputValue(), originalFooter)
+  assert.equal(await runningHeader(owner).inputValue(), "")
+  assert(await runningHeader(owner).isDisabled())
   assert.equal(await cover(owner).isChecked(), false)
   assert.equal(await button(owner, "Save new version").count(), 0)
   await owner.getByRole("link", { name: "Current version", exact: true }).click()
   await sample(owner).getByText(revised, { exact: true }).waitFor()
 
-  const cleared = { ...stored[0], footer: "" }
-  assert.equal(await saveLetterhead(pool, scope, { id, base: 2, requestId: randomUUID(), details: cleared }), "saved")
+  const cleared = { ...stored[0], footer: "", runningHeader: "" }
+  const requestId = randomUUID()
+  assert.equal(await saveLetterhead(pool, scope, { id, base: 2, requestId, details: cleared }), "saved")
+  assert.equal(await saveLetterhead(pool, scope, { id, base: 2, requestId, details: cleared }), "saved")
   assert.equal(await saveLetterhead(pool, scope, { id, base: 3, requestId: randomUUID(), details: cleared }), "unchanged")
-  assert.deepEqual((await listLetterheadVersions(pool, scope, id)).map(entry => [entry.version, entry.footer]), [
-    [3, ""], [2, revisedFooter], [1, originalFooter],
+  assert.deepEqual((await listLetterheadVersions(pool, scope, id)).map(entry => [entry.version, entry.footer, entry.runningHeader]), [
+    [3, "", ""], [2, revisedFooter, revisedHeader], [1, originalFooter, ""],
   ])
 
   const other = { ...scope, organisationId: randomUUID() }
