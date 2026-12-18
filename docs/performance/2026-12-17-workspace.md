@@ -95,3 +95,17 @@ The follow-up used the same PostgreSQL and Node.js versions, Compose limits, 100
 | Submit check | 1,051 | 0 | 22.5 ms | 44.6 ms | 2,000 ms |
 
 All ten drafts reopened at the expected revisions with the last acknowledged wording. All 1,091 structural checks requested across both phases completed on their pinned 100-clause revisions. No runs remained pending and the warm-up reported zero errors.
+
+## Production HTTPS repeat after linked-schedule coverage on 18 December 2026
+
+The repeat used main commit `2cd2438459e8e81c0ab1f1f58f550a83f1c1045d` (tree `5938771fcf1938e2a931d02d52458f687481a90e`) and web image `sha256:f3b9b8da038c72dbbf275ad89b0db2443d6388f87bd49e34d81ae52fa54ff451`. The arm64 Compose services used PostgreSQL 19.0 and Node.js 26.15.0 in the Docker Desktop Linux VM. The database, web process and integrity worker shared four CPUs and 8 GB of container memory. Chromium from Playwright 1.66.0 and the loopback HTTPS proxy ran on the macOS host outside those limits.
+
+Ten signed-in synthetic editors used the project and organisation search scopes, saved in distinct drafts and submitted structural checks on fixed snapshots among 100,000 fictional clauses. A 30-second warm-up preceded 900.7 measured seconds. Chromium measured from request start to response end.
+
+| Operation | Measured samples | Errors | p50 | p95 | Target p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Search | 10,306 | 0 | 107.7 ms | 282.3 ms | 1,000 ms |
+| Save | 10,306 | 0 | 14 ms | 27 ms | 500 ms |
+| Submit check | 1,035 | 0 | 27.1 ms | 51.9 ms | 2,000 ms |
+
+All ten drafts reopened at the expected revisions with the last acknowledged wording. All 1,075 structural checks requested across both phases completed on their pinned revisions. No runs remained pending and the warm-up reported zero errors. The [measurement record](../../tests/requirements/OPS-007/https-full.json) identifies the measured build and fixture. The current-build smoke tests continue to check scope, persistence and review completion.
