@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { readDraft } from "../../../src/lib/contract.ts"
-import { saveContract } from "../../../src/server/contracts.ts"
+import { createContract, saveContract } from "../../../src/server/contracts.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -12,7 +12,8 @@ const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const browser = await chromium.launch()
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const page = await context.newPage()
   page.setDefaultTimeout(7500)
   const button = name => page.getByRole("button", { name, exact: true })
   const outline = page.getByRole("navigation", { name: "Document outline", exact: true })
@@ -83,6 +84,48 @@ try {
   await button("Undo").click()
   await outline.getByRole("button", { name: /Definitions$/ }).waitFor()
   assert.equal(await canvas.getByRole("button", { name: "Unresolved reference", exact: true }).count(), 0)
+
+  const review = { ...scope, contractId: randomUUID() }
+  assert(await createContract(pool, review, "Synthetic affected findings agreement"))
+  const withFindings = structuredClone(readDraft(null))
+  const absentClause = "clause-" + randomUUID()
+  for (const id of ["services", "acceptance", "payment"]) {
+    withFindings.clauses[id].content[0].content.push({ type: "reference", attrs: { target: absentClause } })
+  }
+  assert.equal((await saveContract(pool, review, { requestId: randomUUID(), base: 1, draft: withFindings })).status, "saved")
+  await page.goto(url.replace(contractId, review.contractId))
+  await button("Check saved revision").click()
+  const check = inspector.getByRole("region", { name: "Integrity check", exact: true })
+  const directFinding = check.getByRole("listitem").filter({ hasText: "Delivery and acceptance" })
+  const indirectFinding = check.getByRole("listitem").filter({ hasText: "Fees and payment" })
+  const unrelatedFinding = check.getByRole("listitem").filter({ hasText: "Services" })
+  const marker = "Recheck after related edit"
+  await unrelatedFinding.waitFor()
+  assert.equal(await check.getByText(marker, { exact: true }).count(), 0)
+
+  await outline.getByRole("button", { name: /Definitions$/ }).click()
+  const wording = "Updated synthetic Business Day definition. "
+  await page.keyboard.insertText(wording)
+  await check.getByRole("status").getByText("Revision 3 is available to check.", { exact: true }).waitFor()
+  await directFinding.getByText(marker, { exact: true }).waitFor()
+  await indirectFinding.getByText(marker, { exact: true }).waitFor()
+  assert.equal(await unrelatedFinding.getByText(marker, { exact: true }).count(), 0)
+  assert.equal(await check.getByText(marker, { exact: true }).count(), 2)
+
+  const original = indirectFinding.getByRole("link", { name: /Fees and payment in revision 2$/ })
+  const destination = new URL(await original.getAttribute("href"), origin)
+  assert.equal(destination.searchParams.get("clause"), "payment")
+  assert.equal(destination.searchParams.get("revision"), "2")
+  const originalPage = await context.newPage()
+  await originalPage.goto(destination.href)
+  await originalPage.getByRole("status").getByText("Revision 2 · Read only", { exact: true }).waitFor()
+  assert.equal(await originalPage.getByTestId("canvas").getByText(wording).count(), 0)
+  await originalPage.close()
+
+  await button("Run check again").click()
+  await check.getByRole("status").getByText(/^Revision 3 · Rules version/).waitFor()
+  await indirectFinding.getByRole("link", { name: /Fees and payment in revision 3$/ }).waitFor()
+  assert.equal(await check.getByText(marker, { exact: true }).count(), 0)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

@@ -156,6 +156,9 @@
     "page-break": "Insert a page break",
     "signature": "Insert a printable signature block"
   },
+  "draftCheck": {
+    "relatedEdit": "Recheck after related edit"
+  },
   "outlineClause": {
     "add": "Add clause",
     "rename": "Rename selected clause",

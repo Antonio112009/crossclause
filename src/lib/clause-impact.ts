@@ -3,15 +3,18 @@ import { references, targetClause, type ClauseId, type OrderedDraft } from "./co
 
 export type ClauseImpactPath = { clause: ClauseId; via: ClauseId[] }
 
-export function clauseImpact(draft: OrderedDraft, start: ClauseId): ClauseImpactPath[] {
+function incomingLinks(draft: OrderedDraft) {
   const incoming = new Map(draft.order.map(id => [id, [] as ClauseId[]]))
-  if (!incoming.has(start)) return []
-
   for (const id of draft.order) {
     const destinations = new Set(references(draft.clauses[id]).map(targetClause))
     for (const destination of destinations) incoming.get(destination)?.push(id)
   }
+  return incoming
+}
 
+export function clauseImpact(draft: OrderedDraft, start: ClauseId): ClauseImpactPath[] {
+  if (!draft.order.includes(start)) return []
+  const incoming = incomingLinks(draft)
   const pending = [start]
   const paths = new Map<ClauseId, ClauseId[]>([[start, []]])
   const affected: ClauseImpactPath[] = []
@@ -22,6 +25,28 @@ export function clauseImpact(draft: OrderedDraft, start: ClauseId): ClauseImpact
       paths.set(dependant, via)
       pending.push(dependant)
       affected.push({ clause: dependant, via })
+    }
+  }
+  return affected
+}
+
+export function clausesAffectedByEdits(checked: OrderedDraft, current: OrderedDraft) {
+  const all = new Set([...checked.order, ...current.order])
+  const changed = [...all].filter(id => JSON.stringify(checked.clauses[id]) !== JSON.stringify(current.clauses[id]))
+  const affected = new Set(changed)
+  if (!changed.length) return affected
+
+  for (const draft of [checked, current]) {
+    const incoming = incomingLinks(draft)
+    const pending = [...changed]
+    const visited = new Set(changed)
+    for (const id of pending) {
+      for (const dependant of incoming.get(id) ?? []) {
+        if (visited.has(dependant)) continue
+        visited.add(dependant)
+        affected.add(dependant)
+        pending.push(dependant)
+      }
     }
   }
   return affected
