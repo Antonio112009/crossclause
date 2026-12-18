@@ -9,7 +9,7 @@ export type ProjectTemplate = ProjectTemplateOutline & TemplateVersion & { avail
 
 const selectedVersions = `
   SELECT template.organisation_id, template.project_id, template.template_id AS id,
-    template.version, template.name, template.purpose, template.headings,
+    template.version, template.name, template.purpose, template.headings, template.required_fields AS "requiredFields",
     coalesce(availability.availability_version, 0) AS "availabilityVersion",
     coalesce(availability.withdrawn, false) AS withdrawn
   FROM crossclause.project_template AS template
@@ -21,7 +21,7 @@ const selectedVersions = `
 export function listProjectTemplates(pool: Pool, scope: ProjectScope, includeWithdrawn = false) {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<ProjectTemplate>(`
-      SELECT id, version, name, purpose, headings, "availabilityVersion", withdrawn
+      SELECT id, version, name, purpose, headings, "requiredFields", "availabilityVersion", withdrawn
       FROM (${selectedVersions}) AS template
       WHERE organisation_id = $1 AND project_id = $2 AND ($3::boolean OR NOT withdrawn)
       ORDER BY name, id, version DESC
@@ -32,7 +32,7 @@ export function listProjectTemplates(pool: Pool, scope: ProjectScope, includeWit
 
 async function readProjectTemplate(client: PoolClient, scope: ProjectScope, source: TemplateVersion) {
   const { rows } = await client.query<ProjectTemplate>(`
-    SELECT id, version, name, purpose, headings, "availabilityVersion", withdrawn
+    SELECT id, version, name, purpose, headings, "requiredFields", "availabilityVersion", withdrawn
     FROM (${selectedVersions}) AS template
     WHERE organisation_id = $1 AND project_id = $2 AND id = $3 AND version = $4
   `, [scope.organisationId, scope.projectId, source.id, source.version])
@@ -82,23 +82,26 @@ export function setProjectTemplateAvailability(pool: Pool, scope: ProjectScope, 
   })
 }
 
-export function createProjectTemplate(pool: Pool, scope: ProjectScope, id: string, input: ProjectTemplateOutline) {
-  const template = parseProjectTemplateOutline(input.name, input.purpose, input.headings.join("\n"))
+export function createProjectTemplate(pool: Pool, scope: ProjectScope, id: string,
+  input: Omit<ProjectTemplateOutline, "requiredFields"> & { requiredFields?: ProjectTemplateOutline["requiredFields"] }) {
+  const template = parseProjectTemplateOutline(input.name, input.purpose, input.headings.join("\n"), input.requiredFields)
   if (!validUuid(id) || !template) return Promise.resolve(null)
-  const { name, purpose, headings } = template
+  const { name, purpose, headings, requiredFields } = template
   return withOrganisationWrite(pool, scope, async client => {
     const { rows } = await client.query<ProjectTemplate>(`
-      INSERT INTO crossclause.project_template (organisation_id, project_id, template_id, version, name, purpose, headings, created_by)
-      SELECT $1::uuid, $2::uuid, $3::uuid, 1, $4, $5, $6, $7
+      INSERT INTO crossclause.project_template (organisation_id, project_id, template_id, version, name, purpose, headings, required_fields, created_by)
+      SELECT $1::uuid, $2::uuid, $3::uuid, 1, $4, $5, $6, $7, $8
       WHERE crossclause.can_edit_project($1, $2)
       ON CONFLICT (organisation_id, project_id, template_id, version) DO NOTHING
-      RETURNING template_id AS id, version, name, purpose, headings, 0 AS "availabilityVersion", false AS withdrawn
-    `, [scope.organisationId, scope.projectId, id, name, purpose, headings, scope.actorId])
+      RETURNING template_id AS id, version, name, purpose, headings, required_fields AS "requiredFields",
+        0 AS "availabilityVersion", false AS withdrawn
+    `, [scope.organisationId, scope.projectId, id, name, purpose, headings, requiredFields, scope.actorId])
     if (rows[0]) return rows[0]
 
     const previous = await readProjectTemplate(client, scope, { id, version: 1 })
     return previous?.name === name && previous.purpose === purpose &&
-      previous.headings.length === headings.length && previous.headings.every((heading, index) => heading === headings[index])
+      previous.headings.length === headings.length && previous.headings.every((heading, index) => heading === headings[index]) &&
+      previous.requiredFields.length === requiredFields.length && previous.requiredFields.every((name, index) => name === requiredFields[index])
       ? previous : null
   })
 }

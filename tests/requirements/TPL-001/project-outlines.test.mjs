@@ -4,10 +4,13 @@ import test from "node:test"
 import { parseProjectTemplateOutline } from "../../../src/lib/project-template-outlines.ts"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
-test("TPL-001 reusable outlines validate names and ordered headings", () => {
+test("TPL-001 reusable outlines validate headings and normalise required brief fields", () => {
   assert.deepEqual(parseProjectTemplateOutline(" Delivery ", " Optional ", " Scope\r\n \r\n Payment "), {
-    name: "Delivery", purpose: "Optional", headings: ["Scope", "Payment"],
+    name: "Delivery", purpose: "Optional", headings: ["Scope", "Payment"], requiredFields: [],
   })
+  assert.deepEqual(parseProjectTemplateOutline("Delivery", "", "Payment", ["paymentCurrency", "otherParty", "otherParty"]).requiredFields,
+    ["otherParty", "paymentCurrency"])
+  assert.equal(parseProjectTemplateOutline("Delivery", "", "Payment", ["privateField"]), null)
   assert.equal(parseProjectTemplateOutline("Delivery", "", "\r\n"), null)
   assert.equal(parseProjectTemplateOutline("Delivery", "", "a".repeat(97)), null)
   assert.equal(parseProjectTemplateOutline("Delivery", "", Array(41).fill("Heading").join("\n")), null)
