@@ -9,6 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { draftingRoleLimit } from "@/lib/drafting-brief"
 import { governingLawNameLimit, governingLaws } from "@/lib/governing-law"
 import { contractTagLimit } from "@/lib/contract-tags"
+import { catalogueClausePurposes } from "@/lib/catalogue-clause-purpose"
 import { discussionReplyAnchor } from "@/lib/clause-notes"
 import { contractLink } from "@/lib/contract-links"
 import { projectFoldersHref } from "@/lib/project-folders"
@@ -67,6 +68,7 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
             const projectName = hit.kind === "client" && !hit.projectId ? t("directory") : hit.projectName
             const source = [hit.kind !== "project" ? projectName : undefined, hit.archived ? t("archived") : undefined,
               hit.clause ? hit.contractTitle : undefined,
+              hit.catalogueHeading ? t("catalogueHeading", { heading: hit.catalogueHeading }) : undefined,
               hit.template ? t("templateVersion", { number: hit.template.version }) : undefined,
               hit.starterVersion ? t("starterVersion", { number: hit.starterVersion }) : undefined,
               hit.revision !== null && (hit.clause || hit.approval || hit.partyRole || hit.starterVersion) ? t("revision", { number: hit.revision }) : undefined,
@@ -119,13 +121,14 @@ export function WorkspaceSearch({ organisationId, projects, project, starters, c
   const [partyRole, setPartyRole] = useState("")
   const [contractTag, setContractTag] = useState("")
   const [starter, setStarter] = useState("")
+  const [purpose, setPurpose] = useState("")
   const [filtered, setFiltered] = useState(false)
   const [clauses, setClauses] = useState<SelectedClause[]>([])
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
-    setFiltered(Boolean(law || approval || partyRole.trim() || contractTag.trim() || starter || fields.get("dateStart") || fields.get("dateEnd")))
+    setFiltered(Boolean(law || approval || partyRole.trim() || contractTag.trim() || starter || purpose || fields.get("dateStart") || fields.get("dateEnd")))
     startTransition(() => submit(fields))
   }
 
@@ -189,6 +192,13 @@ export function WorkspaceSearch({ organisationId, projects, project, starters, c
         <select id="workspace-search-starter" name="starter" value={starter} onChange={event => setStarter(event.target.value)}>
           <option value="">{t("allStarters")}</option>
           {starters.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+        </select>
+      </div>
+      <div className="identity-input">
+        <label htmlFor="workspace-search-purpose">{t("purpose")}</label>
+        <select id="workspace-search-purpose" name="purpose" value={purpose} onChange={event => setPurpose(event.target.value)}>
+          <option value="">{t("allPurposes")}</option>
+          {catalogueClausePurposes.map(value => <option key={value} value={value}>{t(`purposes.${value}`)}</option>)}
         </select>
       </div>
       <div className="identity-input">

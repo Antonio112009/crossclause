@@ -2,6 +2,7 @@
 "use server"
 
 import { writableOrganisationIdentity } from "@/app/_identity"
+import { parseCatalogueClausePurpose } from "@/lib/catalogue-clause-purpose"
 import {
   isWorkspaceSearchApproval, parseWorkspaceSearch, parseWorkspaceSearchDates,
   parseWorkspaceSearchLaw, parseWorkspaceSearchRole, parseWorkspaceSearchStarter, parseWorkspaceSearchTag, type WorkspaceSearchState,
@@ -33,6 +34,8 @@ export async function searchOrganisation(organisationId: string, _previous: Work
   if (contractTag === undefined) return { hits: null, error: "tag" }
   const starter = parseWorkspaceSearchStarter(form.get("starter"))
   if (starter === undefined) return { hits: null, error: "starter" }
+  const purpose = parseCatalogueClausePurpose(form.get("purpose"))
+  if (purpose === undefined) return { hits: null, error: "purpose" }
   const includeArchived = form.get("includeArchived") === "on"
   if (partyRole === undefined) return { hits: null, error: "role" }
   const scope = { organisationId, actorId: identity.actor.id }
@@ -44,7 +47,7 @@ export async function searchOrganisation(organisationId: string, _previous: Work
     if (partyRole && organisation.role !== "owner" && organisation.role !== "editor") {
       return { hits: null, error: "roleAccess" }
     }
-    return { hits: await searchWorkspace(pool, scope, project, query, law, approval, partyRole, includeArchived, dates, contractTag, starter) }
+    return { hits: await searchWorkspace(pool, scope, project, query, law, approval, partyRole, includeArchived, dates, contractTag, starter, purpose) }
   } catch {
     return { hits: null, error: "failed" }
   }

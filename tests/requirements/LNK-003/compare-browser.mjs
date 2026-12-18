@@ -62,9 +62,17 @@ try {
         ],
       }] }] },
     ]
+    const finance = draft.order.find(id => ["Fees and payment", "Fees and expenses"].includes(draft.clauses[id].attrs.title))
+    if (finance) {
+      draft.clauses[finance].attrs.originalTitle = draft.clauses[finance].attrs.title
+      draft.clauses[finance].attrs.title = fixture.project + " billing arrangements"
+      draft.clauses[finance].content = [{ type: "paragraph", content: [{ type: "text", text: "The remittance window starts when the invoice arrives." }] }]
+    } else {
+      draft.clauses[clause].content.push({ type: "paragraph", content: [{ type: "text", text: "The parties mentioned a remittance window here." }] })
+    }
     assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).status, "saved")
     const projectUrl = workspace + "/projects/" + scope.projectId
-    cases.push({ ...fixture, scope, projectUrl, clause, draft })
+    cases.push({ ...fixture, scope, projectUrl, clause, finance, draft })
   }
 
   const [delivery, renewals] = cases
@@ -91,6 +99,26 @@ try {
   assert.equal(await starter.inputValue(), "sow")
 
   await starter.selectOption("")
+  const purpose = owner.getByLabel("Clause purpose", { exact: true })
+  await phrase.fill('"remittance window"')
+  await purpose.selectOption("payment")
+  await search.click()
+  for (const fixture of cases.slice(0, 3)) {
+    const classified = starterMatches.getByRole("link", { name: new RegExp(fixture.project + " billing arrangements") })
+    await classified.waitFor()
+    const href = new URL(await classified.getAttribute("href"), origin)
+    assert.equal(href.searchParams.get("clause"), fixture.finance)
+    assert.equal(href.searchParams.get("revision"), "2")
+  }
+  assert.equal(await starterMatches.getByText(/^.*Catalogue section · Fees and payment/).count(), 2)
+  assert.equal(await starterMatches.getByRole("checkbox").count(), 3)
+  assert.equal(await starterMatches.getByText(cases[3].heading, { exact: true }).count(), 0)
+  assert.equal(await purpose.inputValue(), "payment")
+  assert.equal(await phrase.inputValue(), '"remittance window"')
+  await purpose.selectOption("acceptance")
+  await search.click()
+  await owner.getByText("You can also remove a filter to broaden the search.", { exact: true }).waitFor()
+  await purpose.selectOption("")
   await phrase.fill('"payment deadline"')
   await owner.getByLabel("Contract tag", { exact: true }).fill("Fees and invoicing")
   await owner.getByRole("button", { name: "Search", exact: true }).click()
@@ -271,6 +299,14 @@ try {
   await readerSubmit.click()
   await reader.getByText("No matches. Try different words or another project.", { exact: true }).waitFor()
   assert.equal(await reader.getByText(renewals.heading, { exact: true }).count(), 0)
+
+  await readerWords.fill('"remittance window"')
+  await reader.getByLabel("Clause purpose", { exact: true }).selectOption("payment")
+  await readerSubmit.click()
+  const visiblePurpose = reader.getByRole("region", { name: "Clauses", exact: true })
+  await visiblePurpose.getByText(delivery.project + " billing arrangements", { exact: true }).waitFor()
+  assert.equal(await visiblePurpose.getByRole("checkbox").count(), 1)
+  assert.equal(await visiblePurpose.getByText(renewals.project + " billing arrangements", { exact: true }).count(), 0)
 
   const malformed = new URL(comparison)
   malformed.searchParams.set("right", malformed.searchParams.get("left"))

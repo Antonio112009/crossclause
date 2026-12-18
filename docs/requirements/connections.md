@@ -51,6 +51,8 @@ In workspace search, filter contract and clause matches by an exact [contract ta
 
 Let a reader choose a bundled starter as a workspace search filter. Restrict results to accessible contracts and clauses with that recorded starter, including clauses that have been renamed. Apply the keyword query and other selected filters to the same scope. Identify the recorded starter version and link each match to its exact saved revision. Keep the chosen starter in the search form.
 
+Filter keyword or phrase matches by the recorded purpose of a bundled starter clause. Offer payment and invoicing, acceptance and testing, and termination and exit. Match the original section of the exact bundled starter version even if an author renamed its heading. Show the original catalogue heading beside the current wording and open the exact saved revision. Apply the other selected search filters. Leave clauses without a recognised source section out of a purpose-filtered search.
+
 Select two saved clause matches from workspace search and open them side by side. Keep the saved revisions fixed when the live drafts change. Show the project, contract, governing law and exact source link for each clause. Preserve the wording, paragraphs, lists, cross-references and footnotes. Check both sources in the current organisation and active projects on every comparison load. If either source is unavailable, withhold the comparison.
 
 **Acceptance.** Find tagged Fees and Invoicing clauses by payment deadline. Compare days and triggering events side by side. Suggest adjusting filters on empty results.

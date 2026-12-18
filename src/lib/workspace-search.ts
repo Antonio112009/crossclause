@@ -74,6 +74,7 @@ export type WorkspaceSearchHit = {
   folderId: string | null
   template?: { id: string; version: number }
   starterVersion?: number
+  catalogueHeading?: string
   title: string
   snippet: string | null
   approval: WorkspaceSearchApproval | null
@@ -82,7 +83,7 @@ export type WorkspaceSearchHit = {
 }
 
 type SearchError = "unavailable" | "unverified" | "query" | "project" | "law" | "approval" |
-  "role" | "tag" | "starter" | "dates" | "reviewAccess" | "roleAccess" | "failed"
+  "role" | "tag" | "starter" | "purpose" | "dates" | "reviewAccess" | "roleAccess" | "failed"
 export type WorkspaceSearchState = { hits: WorkspaceSearchHit[] | null; error?: SearchError }
 
 export type RevisionSearchHit = { clause: ClauseId; title: string; snippet: string | null }
