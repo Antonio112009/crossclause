@@ -14,7 +14,7 @@ import { contractLink } from "@/lib/contract-links"
 import { projectFoldersHref } from "@/lib/project-folders"
 import { searchApprovals, searchKinds, searchQueryLimit, searchResultLimit, type WorkspaceSearchHit, type WorkspaceSearchState } from "@/lib/workspace-search"
 
-function hitHref(organisationId: string, hit: WorkspaceSearchHit) {
+export function hitHref(organisationId: string, hit: WorkspaceSearchHit, pinRevision = false) {
   const organisation = "/workspace/" + organisationId
   const project = hit.projectId ? organisation + "/projects/" + hit.projectId : organisation
   if (hit.folderId) return projectFoldersHref(project, hit.folderId)
@@ -28,7 +28,7 @@ function hitHref(organisationId: string, hit: WorkspaceSearchHit) {
     const anchor = hit.replyId ? discussionReplyAnchor(hit.noteId, hit.replyId) : "note-" + hit.noteId
     return `${contract}/notes#${anchor}`
   }
-  return hit.clause || hit.approval || hit.partyRole || hit.archived || hit.matchedDate || hit.starterVersion
+  return pinRevision || hit.clause || hit.approval || hit.partyRole || hit.archived || hit.matchedDate || hit.starterVersion
     ? contractLink(contract, { revision: hit.revision ?? undefined, clause: hit.clause ?? undefined })
     : contract
 }
