@@ -36,6 +36,7 @@ try {
   assert.equal(await page.locator("html").getAttribute("lang"), "ru")
   const field = page.getByLabel("Название бланка", { exact: true })
   const margin = page.getByLabel("Поля (мм)", { exact: true })
+  assert.equal(await page.getByLabel("Размер основного текста (пт)", { exact: true }).inputValue(), "11.5")
   const sample = page.frameLocator('iframe[title="Образец оформления договора"]')
   await field.fill(content)
   await page.getByLabel("Шрифт", { exact: true }).selectOption({ label: "Без засечек" })

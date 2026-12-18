@@ -4,6 +4,7 @@ import { validLogoSha256 } from "./letterhead-logo.ts"
 export const letterheadNameLimit = 120
 export const letterheadHeadingLimit = 120
 export const letterheadFooterLimit = 64
+export const letterheadBodySize = { min: 10, max: 14, default: 11.5, step: 0.5 } as const
 
 export const letterheadPaper = {
   a4: { label: "A4", width: 210, height: 297 },
@@ -30,6 +31,7 @@ export type LetterheadStyle = {
   footer?: string
   watermark?: LetterheadWatermark
   logoSha256?: string
+  bodyFontSize?: number
 }
 
 export const plainLetterhead: Readonly<LetterheadStyle> = {
@@ -63,8 +65,15 @@ function darkInk(colour: string) {
   return 1.05 / (0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05) >= 4.5
 }
 
-export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover" | "contents" | "footer" | "watermark" | "logoSha256">, unknown> & {
-  cover?: unknown; contents?: unknown; footer?: unknown; watermark?: unknown; logoSha256?: unknown
+export function parseLetterheadBodySize(input: unknown = letterheadBodySize.default) {
+  const size = typeof input === "string" && /^\d{1,2}(?:\.\d+)?$/.test(input) ? Number(input) : input
+  if (typeof size !== "number" || size < letterheadBodySize.min || size > letterheadBodySize.max ||
+    !Number.isInteger(size / letterheadBodySize.step)) return null
+  return size
+}
+
+export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover" | "contents" | "footer" | "watermark" | "logoSha256" | "bodyFontSize">, unknown> & {
+  cover?: unknown; contents?: unknown; footer?: unknown; watermark?: unknown; logoSha256?: unknown; bodyFontSize?: unknown
 }): LetterheadDetails | null {
   const name = singleLine(input.name, letterheadNameLimit)
   const heading = singleLine(input.heading, letterheadHeadingLimit)
@@ -75,11 +84,14 @@ export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cov
   if (watermark !== "none" && watermark !== "draft" && watermark !== "confidential") return null
   const logoSha256 = input.logoSha256 ?? undefined
   if (logoSha256 !== undefined && !validLogoSha256(logoSha256)) return null
+  const bodyFontSize = parseLetterheadBodySize(input.bodyFontSize)
+  if (bodyFontSize === null) return null
   const margin = typeof input.margin === "string" && /^\d{2}$/.test(input.margin) ? Number(input.margin) : input.margin
   if (!name || heading === null || invalidFooter || (paper !== "a4" && paper !== "letter") || (typeface !== "serif" && typeface !== "sans") ||
     typeof margin !== "number" || !Number.isInteger(margin) || margin < 15 || margin > 35 ||
     typeof colour !== "string" || !darkInk(colour) || (cover !== undefined && typeof cover !== "boolean") ||
     (contents !== undefined && typeof contents !== "boolean")) return null
   return { name, paper, margin, typeface, colour: colour.toLowerCase(), heading,
-    ...(cover && { cover }), ...(contents && { contents }), ...(footer && { footer }), ...(watermark !== "none" && { watermark }), ...(logoSha256 && { logoSha256 }) }
+    ...(cover && { cover }), ...(contents && { contents }), ...(footer && { footer }), ...(watermark !== "none" && { watermark }), ...(logoSha256 && { logoSha256 }),
+    ...(bodyFontSize !== letterheadBodySize.default && { bodyFontSize }) }
 }
