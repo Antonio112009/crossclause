@@ -85,9 +85,11 @@ After warm-up on 4 vCPUs, 8 GB RAM, SSD, 100,000 clauses and ten concurrent user
 
 Provide an opt-in benchmark using a disposable database seeded with 100,000 fictional clauses and ten authorised editors. After warm-up, alternate scoped searches with saves to separate drafts. Report duration, sample count, p50, p95, error totals and final revision checks for each operation. Mark shorter smoke runs and the absence of the HTTP layer or review queue in adapter measurements. In the combined adapter workload each editor also enqueues selected structural checks on a fixed snapshot every tenth search and save cycle. Run a concurrent worker and report queue submission latency, successful completion on the exact revision and any jobs left pending.
 
+Offer a separate opt-in HTTP workload on a disposable self-hosted installation. Sign in ten synthetic editors through the normal second-factor flow. Measure production search, clause autosave and check-submission requests over HTTPS. Confirm search results by scope, reopen each last acknowledged revision and check that queued work finished on its pinned revision. Report HTTP resource timing separately from adapter measurements and label shorter smoke runs.
+
 **Acceptance.** Publish workload and 15-minute results. Check latency, errors and lost writes during background review.
 
-**Evidence.** The [concurrent workload smoke test](../../tests/requirements/OPS-007/concurrent-workspace.test.mjs) checks the workload report, preserved drafts and drained review jobs on a smaller fixture. The [15-minute adapter report](../performance/2026-12-17-workspace.md) records the larger workload and its measurement scope.
+**Evidence.** The [concurrent workload smoke test](../../tests/requirements/OPS-007/concurrent-workspace.test.mjs) checks the workload report, preserved drafts and drained review jobs on a smaller fixture. The [15-minute performance report](../performance/2026-12-17-workspace.md) records the larger adapter and HTTPS workloads and their measurement scopes.
 
 <a id="ops-008"></a>
 ### OPS-008 · M1 · draft · Control external processing

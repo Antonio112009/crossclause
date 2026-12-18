@@ -5,6 +5,13 @@ INSERT INTO crossclause_auth."user" (id, name, email, "emailVerified")
 SELECT md5('bench-actor-' || number)::uuid, 'Fixture editor ' || number, 'editor-' || number || '@example.test', false
 FROM generate_series(1, 10) AS number;
 
+\if :{?fixture_password_hash}
+INSERT INTO crossclause_auth."account" ("accountId", "providerId", "userId", password, "updatedAt")
+SELECT id::text, 'credential', id, :'fixture_password_hash', now()
+FROM crossclause_auth."user"
+WHERE email = ANY (ARRAY(SELECT 'editor-' || number || '@example.test' FROM generate_series(1, 10) AS number));
+\endif
+
 INSERT INTO crossclause.account (account_id, auth_user_id, display_name)
 SELECT md5('bench-actor-' || number)::uuid, md5('bench-actor-' || number)::uuid, 'Fixture editor ' || number
 FROM generate_series(1, 10) AS number;
@@ -55,6 +62,14 @@ CROSS JOIN LATERAL (
     FROM generate_series(1, 100) AS position
   ) AS clause
 ) AS outline;
+
+\if :{?fixture_password_hash}
+INSERT INTO crossclause.contract_snapshot (organisation_id, project_id, contract_id, snapshot_id, revision, named_by, name)
+SELECT c.organisation_id, c.project_id, c.contract_id, md5('bench-snapshot-' || number)::uuid, 1,
+  md5('bench-actor-' || number)::uuid, 'Synthetic fixed review'
+FROM generate_series(1, 10) AS number
+JOIN crossclause.contract AS c ON c.contract_id = md5('bench-contract-' || number)::uuid;
+\endif
 
 COMMIT;
 ANALYZE crossclause.project;

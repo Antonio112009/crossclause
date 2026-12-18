@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { createHash, randomUUID } from "node:crypto"
+import { randomUUID } from "node:crypto"
 import { setTimeout as wait } from "node:timers/promises"
 import { Pool } from "pg"
 import { readContract, saveContract } from "../../src/server/contracts.ts"
@@ -7,6 +7,7 @@ import { nameContractSnapshot } from "../../src/server/contract-snapshots.ts"
 import { enqueueIntegrityRun, integrityCheck, processIntegrityRun } from "../../src/server/integrity-runs.ts"
 import { withOrganisationRead } from "../../src/server/organisations.ts"
 import { searchWorkspace } from "../../src/server/workspace-search.ts"
+import { fixtureId, newMetric, summarise } from "./workspace-metrics.mjs"
 
 const duration = Number(process.env.CROSSCLAUSE_BENCHMARK_SECONDS)
 const warmup = Number(process.env.CROSSCLAUSE_BENCHMARK_WARMUP)
@@ -14,22 +15,6 @@ const contracts = Number(process.env.CROSSCLAUSE_BENCHMARK_CONTRACTS)
 const editors = 10
 const targets = { search: 1000, save: 500, queue: 2000 }
 const reviewQueue = process.env.CROSSCLAUSE_BENCHMARK_REVIEW === "1"
-
-function fixtureId(name) {
-  const digest = createHash("md5").update("bench-" + name).digest("hex")
-  return [digest.slice(0, 8), digest.slice(8, 12), digest.slice(12, 16), digest.slice(16, 20), digest.slice(20)].join("-")
-}
-
-function newMetric() {
-  return { durations: [], errors: 0 }
-}
-
-function summarise(metric, target) {
-  const sorted = metric.durations.toSorted((a, b) => a - b)
-  const percentile = percent => sorted.length
-    ? Math.round(sorted[Math.ceil(sorted.length * percent) - 1] * 10) / 10 : null
-  return { samples: sorted.length, errors: metric.errors, p50Ms: percentile(0.5), p95Ms: percentile(0.95), targetMs: target }
-}
 
 const pool = new Pool({ max: editors, statement_timeout: 30_000 })
 const reviewPool = reviewQueue ? new Pool({ max: 2, statement_timeout: 30_000 }) : null
