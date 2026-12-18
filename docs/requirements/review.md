@@ -109,6 +109,8 @@ An editor can record an answer, defer a starter or general question, mark it ina
 
 In the integrity view for a named snapshot, owners and active project editors can see unresolved, reopened and deferred drafting questions for the selected revision. Use the latest recorded decision at or before that revision. Link questions to a matching clause in the snapshot when one exists. Keep answer and reason text in the internal drafting pane. Leave structural findings and approval decisions independent of this list.
 
+When the private drafting brief makes payment dependent on acceptance, ask what the parties want to happen if the client gives no response before the stated inspection period ends. Offer this as the next material suggestion after an editor records the period in that question set. Give examples of choices to discuss and a link to the matching acceptance clause when available. Keep the answer separate from the contract through the same decision mechanism. Changing the payment timing hides this prompt and retains its prior decisions under the [drafting question rules](#rev-010).
+
 **Acceptance.** After “five business days”, ask about silence after expiry. Avoid repeating answered questions unless relevant inputs change. Explain why a changed trigger requires reconsideration. Declining insertion preserves answer and original. Deferred items stay listed without repeated pop-ups.
 
 <a id="rev-012"></a>
