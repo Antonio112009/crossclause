@@ -78,9 +78,10 @@ try {
   await reviewer.goto(report(old))
   await reviewer.getByRole("heading", { name: "Integrity check", exact: true }).waitFor()
   assert.equal(await reviewer.getByRole("heading", { name: "Required drafting inputs" }).count(), 0)
+  assert.equal(await reviewer.getByRole("link", { name: "Download Markdown report", exact: true }).count(), 0)
   const reviewMarkdown = await reviewer.request.get(report(old, "/report"))
-  assert.equal(reviewMarkdown.status(), 200)
-  assert(!(await reviewMarkdown.text()).includes("Required drafting inputs"))
+  assert.equal(reviewMarkdown.status(), 404)
+  assert.deepEqual(await reviewMarkdown.json(), { error: "not_found" })
 
   const noFields = await createProjectTemplate(pool, scope, randomUUID(), { name: "Simple outline", purpose: "", headings: ["Simple heading"] })
   assert(noFields)
