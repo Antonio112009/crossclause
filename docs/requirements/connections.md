@@ -20,7 +20,7 @@ In the selected clause, identify plain-text mentions of a single whole clause nu
 **Evidence.** [Typed links, cycles and plain mentions](../../tests/requirements/LNK-001/link-types.test.mjs) and [nested inspection with cursor restoration](../../tests/requirements/LNK-007/inspector.test.mjs).
 
 <a id="lnk-002"></a>
-### LNK-002 · M0 · draft · Assess the impact of an edit
+### LNK-002 · M0 · verified · Assess the impact of an edit
 
 List directly and indirectly affected passages, including schedules, with dependency paths. Mark related findings stale. Leave unstructured text unchanged.
 
@@ -28,13 +28,13 @@ The reference inspector shows which clauses depend on the selected clause throug
 
 Before removing a clause with dependent passages, show direct sources that will retain unresolved links and indirect dependencies with their paths. Cancelling leaves the document and its selection intact. If the working document changes while the warning is open, ask the editor to reopen it against the current wording. Confirmed removal preserves the referenced links for review and supports undo.
 
-From a named schedule snapshot, show the agreements that currently link to that exact snapshot. Open each agreement’s fixed revision and keep the association visible when either working draft changes. In both directions of the schedule register, label a newer working revision alongside the linked revision. The link still opens the revision selected when the association was made. Use the same project access as the schedule register. Keep incoming links visible in read-only archives and remove them when the source link is removed.
+From a named schedule snapshot, show the agreements that currently link to that exact snapshot. Open each agreement’s fixed revision and keep the association visible when either working draft changes. In both directions of the schedule register, label a newer working revision alongside the linked revision. The link still opens the revision selected when the association was made. List indirectly linked schedules and agreements separately. Show a shortest route through the visible named snapshots, including each revision, and open the exact endpoint. Cyclic links terminate and a snapshot appears at most once in each direction. Use the same project access as the schedule register. Keep authorised paths in read-only archives and stop following a link when it is removed.
 
 When a newer revision is saved after an in-editor integrity check, mark each displayed clause finding that depends on an edited clause as needing recheck. Include findings on edited or removed clauses and findings reachable from an edited, added or removed clause through explicit references in the checked or newly saved revision. Keep showing the original result, its fixed link and the existing option to run the check again. Leave unrelated findings unflagged. Rechecking the latest revision clears these markers. Keep saved reports and triage decisions with their original evidence.
 
 **Acceptance.** Changing a time definition highlights dependent payment and penalty terms. An unrelated finding remains unflagged. Open a marked finding on the checked revision, then recheck the current revision. Preserve closed findings with their original text.
 
-**Evidence.** [Direct and indirect clause links and related findings](../../tests/requirements/LNK-002/impact.test.mjs) and [linked and newer revisions in the schedule register](../../tests/requirements/ORG-003/schedules.test.mjs).
+**Evidence.** [Direct and indirect clause links and related findings](../../tests/requirements/LNK-002/impact.test.mjs) and [version-pinned routes and cycles through the schedule register](../../tests/requirements/LNK-002/schedules.test.mjs).
 
 <a id="lnk-003"></a>
 ### LNK-003 · M0 · draft · Find comparable clauses

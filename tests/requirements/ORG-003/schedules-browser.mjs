@@ -152,6 +152,53 @@ try {
   assert.notEqual(currentLinks[0].linkId, firstLink)
   await reader.reload()
   await agreementLink(reader).waitFor()
+
+  const appendix = await createNamedSnapshot({ ...project, contractId: randomUUID() }, "Synthetic annex",
+    "Agreed annex", "The original annex supplies the delivery exceptions.")
+  const appendixKey = `${appendix.contractId}:${appendix.snapshotId}`
+  assert(await linkSnapshotSchedule(pool, schedule, randomUUID(), appendixKey))
+  assert(await linkSnapshotSchedule(pool, appendix, randomUUID(), `${agreement.contractId}:${agreement.snapshotId}`))
+  const appendixRegister = `${home}/contracts/${appendix.contractId}/versions/${appendix.snapshotId}/schedules`
+  const indirectSchedules = owner.getByRole("region", { name: "Indirect schedules", exact: true })
+  await owner.goto(register)
+  const indirectAnnex = indirectSchedules.getByRole("link", { name: "Open Synthetic annex, revision 2", exact: true })
+  await indirectAnnex.waitFor()
+  await indirectSchedules.getByText("Via Synthetic delivery terms · Original dates · Revision 2", { exact: true }).waitFor()
+  assert.equal(await indirectSchedules.getByRole("link").count(), 1)
+  assert.equal(new URL(await indirectAnnex.getAttribute("href"), origin).href,
+    `${home}/contracts/${appendix.contractId}?revision=2`)
+  const indirectAgreements = reader.getByRole("region", { name: "Indirect agreements", exact: true })
+  await reader.goto(appendixRegister)
+  const indirectAgreement = indirectAgreements.getByRole("link", { name: "Open Synthetic master agreement, revision 2", exact: true })
+  await indirectAgreement.waitFor()
+  assert.equal(await indirectAgreements.getByRole("link").count(), 1)
+  assert.equal(new URL(await indirectAgreement.getAttribute("href"), origin).href,
+    `${home}/contracts/${agreement.contractId}?revision=2`)
+  assert.equal((await reader.request.get(appendixRegister.replace(organisationId, otherOrg.organisationId))).status(), 404)
+
+  assert(await linkSnapshotSchedule(pool, agreement, randomUUID(), appendixKey))
+  await owner.reload()
+  assert.equal(await indirectSchedules.count(), 0)
+  const directAnnex = owner.getByRole("region", { name: "Schedules for this snapshot", exact: true })
+    .getByRole("link", { name: "Open Synthetic annex, revision 2", exact: true })
+  await directAnnex.waitFor()
+  const directLink = (await readSnapshotScheduleRegister(pool, agreement)).links.find(link => link.contractId === appendix.contractId)
+  assert(directLink)
+  assert(await unlinkSnapshotSchedule(pool, agreement, directLink.linkId))
+  const nestedLink = (await readSnapshotScheduleRegister(pool, schedule)).links.find(link => link.contractId === appendix.contractId)
+  assert(nestedLink)
+  assert.equal(await setProjectArchived(pool, project, 3, true), "saved")
+  await owner.reload()
+  await indirectAnnex.waitFor()
+  await reader.reload()
+  await indirectAgreement.waitFor()
+  assert.equal(await setProjectArchived(pool, project, 4, false), "saved")
+  assert(await unlinkSnapshotSchedule(pool, schedule, nestedLink.linkId))
+  await owner.reload()
+  await savedLink.waitFor()
+  assert.equal(await indirectSchedules.count(), 0)
+  await reader.reload()
+  assert.equal(await indirectAgreements.count(), 0)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

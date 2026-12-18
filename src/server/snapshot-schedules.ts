@@ -4,12 +4,31 @@ import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 
 type ScheduleScope = ContractScope & { snapshotId: string }
-type Schedule = {
-  contractId: string; snapshotId: string; title: string; name: string; revision: number
-  headRevision: number; linkId: string | null
+export type CopySchedule = { contractId: string; snapshotId: string; title: string; name: string; revision: number }
+type Schedule = CopySchedule & { headRevision: number }
+type ScheduleEdge = { linkId: string; agreement: Schedule; schedule: Schedule }
+export type ScheduleDependency = { item: Schedule; via: Schedule[] }
+
+function snapshotKey({ contractId, snapshotId }: Pick<Schedule, "contractId" | "snapshotId">) {
+  return `${contractId}:${snapshotId}`
 }
 
-export type CopySchedule = { contractId: string; snapshotId: string; title: string; name: string; revision: number }
+function indirectDependencies(start: string, links: Map<string, ScheduleEdge[]>, target: (edge: ScheduleEdge) => Schedule) {
+  const seen = new Set([start])
+  const pending = [{ key: start, via: [] as Schedule[] }]
+  const found: ScheduleDependency[] = []
+  for (const { key, via } of pending) {
+    for (const edge of links.get(key) ?? []) {
+      const item = target(edge)
+      const next = snapshotKey(item)
+      if (seen.has(next)) continue
+      seen.add(next)
+      if (via.length) found.push({ item, via })
+      pending.push({ key: next, via: [...via, item] })
+    }
+  }
+  return found
+}
 
 export function listSchedulesOmittedFromCopy(pool: Pool, scope: ContractScope, snapshotIds: string[]):
   Promise<ReadonlyMap<string, CopySchedule[]>> {
@@ -45,33 +64,46 @@ export function readSnapshotScheduleRegister(pool: Pool, scope: ScheduleScope) {
     `, keys)
     const agreement = source.rows[0]
     if (!agreement) return null
-    const schedules = await client.query<Schedule>(`
-      SELECT target.contract_id AS "contractId", target.snapshot_id AS "snapshotId", contract.title,
-        target.name, target.revision, contract.head_revision AS "headRevision", link.link_id AS "linkId"
-      FROM crossclause.contract_snapshot AS target JOIN crossclause.contract USING (organisation_id, project_id, contract_id)
-      LEFT JOIN crossclause.snapshot_schedule_link AS link ON
-        (link.organisation_id, link.project_id, link.schedule_contract_id, link.schedule_snapshot_id) =
-          (target.organisation_id, target.project_id, target.contract_id, target.snapshot_id)
-        AND (link.agreement_contract_id, link.agreement_snapshot_id) = ($3, $4) AND link.removed_at IS NULL
-      WHERE target.organisation_id = $1 AND target.project_id = $2 AND target.contract_id <> $3
-        AND (link.link_id IS NOT NULL OR crossclause.can_edit_project(target.organisation_id, target.project_id))
-      ORDER BY contract.title, target.revision DESC, target.name, target.snapshot_id
-    `, keys)
-    const usedBy = await client.query<Omit<Schedule, "linkId">>(`
-      SELECT source.contract_id AS "contractId", source.snapshot_id AS "snapshotId", contract.title, source.name,
-        source.revision, contract.head_revision AS "headRevision"
+    const edges = await client.query<ScheduleEdge>(`
+      SELECT link.link_id AS "linkId",
+        jsonb_build_object('contractId', source.contract_id, 'snapshotId', source.snapshot_id, 'title', agreement.title,
+          'name', source.name, 'revision', source.revision, 'headRevision', agreement.head_revision) AS agreement,
+        jsonb_build_object('contractId', target.contract_id, 'snapshotId', target.snapshot_id, 'title', schedule.title,
+          'name', target.name, 'revision', target.revision, 'headRevision', schedule.head_revision) AS schedule
       FROM crossclause.snapshot_schedule_link AS link
       JOIN crossclause.contract_snapshot AS source ON
         (source.organisation_id, source.project_id, source.contract_id, source.snapshot_id) =
         (link.organisation_id, link.project_id, link.agreement_contract_id, link.agreement_snapshot_id)
-      JOIN crossclause.contract AS contract ON (contract.organisation_id, contract.project_id, contract.contract_id) =
+      JOIN crossclause.contract AS agreement ON (agreement.organisation_id, agreement.project_id, agreement.contract_id) =
         (source.organisation_id, source.project_id, source.contract_id)
-      WHERE (link.organisation_id, link.project_id, link.schedule_contract_id, link.schedule_snapshot_id) = ($1, $2, $3, $4)
-        AND link.removed_at IS NULL
-      ORDER BY contract.title, source.revision DESC, source.name, source.snapshot_id
-    `, keys)
-    return { agreement, links: schedules.rows.filter(item => item.linkId), candidates: schedules.rows.filter(item => !item.linkId),
-      usedBy: usedBy.rows }
+      JOIN crossclause.contract_snapshot AS target ON
+        (target.organisation_id, target.project_id, target.contract_id, target.snapshot_id) =
+        (link.organisation_id, link.project_id, link.schedule_contract_id, link.schedule_snapshot_id)
+      JOIN crossclause.contract AS schedule ON (schedule.organisation_id, schedule.project_id, schedule.contract_id) =
+        (target.organisation_id, target.project_id, target.contract_id)
+      WHERE (link.organisation_id, link.project_id) = ($1, $2) AND link.removed_at IS NULL
+      ORDER BY agreement.title, source.revision DESC, source.name, source.snapshot_id,
+        schedule.title, target.revision DESC, target.name, target.snapshot_id
+    `, [scope.organisationId, scope.projectId])
+    const byAgreement = Map.groupBy(edges.rows, edge => snapshotKey(edge.agreement))
+    const bySchedule = Map.groupBy(edges.rows, edge => snapshotKey(edge.schedule))
+    const start = snapshotKey(scope)
+    const links = (byAgreement.get(start) ?? []).map(({ schedule, linkId }) => ({ ...schedule, linkId }))
+    const usedBy = (bySchedule.get(start) ?? []).map(({ agreement }) => agreement)
+    const linked = new Set(links.map(snapshotKey))
+    const available = agreement.canEdit ? await client.query<Schedule & { linkId: null }>(`
+      SELECT target.contract_id AS "contractId", target.snapshot_id AS "snapshotId", contract.title,
+        target.name, target.revision, contract.head_revision AS "headRevision", NULL AS "linkId"
+      FROM crossclause.contract_snapshot AS target JOIN crossclause.contract USING (organisation_id, project_id, contract_id)
+      WHERE target.organisation_id = $1 AND target.project_id = $2 AND target.contract_id <> $3
+        AND crossclause.can_edit_project(target.organisation_id, target.project_id)
+      ORDER BY contract.title, target.revision DESC, target.name, target.snapshot_id
+    `, [scope.organisationId, scope.projectId, scope.contractId]) : undefined
+    return {
+      agreement, links, candidates: available?.rows.filter(item => !linked.has(snapshotKey(item))) ?? [], usedBy,
+      indirectSchedules: indirectDependencies(start, byAgreement, edge => edge.schedule),
+      indirectAgreements: indirectDependencies(start, bySchedule, edge => edge.agreement),
+    }
   })
 }
 
