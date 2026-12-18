@@ -28,7 +28,7 @@ function hitHref(organisationId: string, hit: WorkspaceSearchHit) {
     const anchor = hit.replyId ? discussionReplyAnchor(hit.noteId, hit.replyId) : "note-" + hit.noteId
     return `${contract}/notes#${anchor}`
   }
-  return hit.clause || hit.approval || hit.partyRole || hit.archived || hit.matchedDate
+  return hit.clause || hit.approval || hit.partyRole || hit.archived || hit.matchedDate || hit.starterVersion
     ? contractLink(contract, { revision: hit.revision ?? undefined, clause: hit.clause ?? undefined })
     : contract
 }
@@ -68,7 +68,8 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
             const source = [hit.kind !== "project" ? projectName : undefined, hit.archived ? t("archived") : undefined,
               hit.clause ? hit.contractTitle : undefined,
               hit.template ? t("templateVersion", { number: hit.template.version }) : undefined,
-              hit.revision !== null && (hit.clause || hit.approval || hit.partyRole) ? t("revision", { number: hit.revision }) : undefined,
+              hit.starterVersion ? t("starterVersion", { number: hit.starterVersion }) : undefined,
+              hit.revision !== null && (hit.clause || hit.approval || hit.partyRole || hit.starterVersion) ? t("revision", { number: hit.revision }) : undefined,
               hit.approval ? t(`reviewStatus.${hit.approval}`) : undefined,
               hit.partyRole ? t("displayRole", { role: hit.partyRole }) : undefined,
               hit.matchedDate ? format.dateTime(new Date(hit.matchedDate + "T00:00:00Z"),
@@ -98,10 +99,11 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
   </div>
 }
 
-export function WorkspaceSearch({ organisationId, projects, project, canFilterReview, canFilterRole, action }: {
+export function WorkspaceSearch({ organisationId, projects, project, starters, canFilterReview, canFilterRole, action }: {
   organisationId: string
   projects: { id: string; name: string; archived: boolean }[]
   project?: string
+  starters: { id: string; title: string }[]
   canFilterReview: boolean
   canFilterRole: boolean
   action: (_previous: WorkspaceSearchState, form: FormData) => Promise<WorkspaceSearchState>
@@ -116,13 +118,14 @@ export function WorkspaceSearch({ organisationId, projects, project, canFilterRe
   const [approval, setApproval] = useState("")
   const [partyRole, setPartyRole] = useState("")
   const [contractTag, setContractTag] = useState("")
+  const [starter, setStarter] = useState("")
   const [filtered, setFiltered] = useState(false)
   const [clauses, setClauses] = useState<SelectedClause[]>([])
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
-    setFiltered(Boolean(law || approval || partyRole.trim() || contractTag.trim() || fields.get("dateStart") || fields.get("dateEnd")))
+    setFiltered(Boolean(law || approval || partyRole.trim() || contractTag.trim() || starter || fields.get("dateStart") || fields.get("dateEnd")))
     startTransition(() => submit(fields))
   }
 
@@ -180,6 +183,13 @@ export function WorkspaceSearch({ organisationId, projects, project, canFilterRe
         <label htmlFor="workspace-search-tag">{t("tag")}</label>
         <input id="workspace-search-tag" name="contractTag" value={contractTag} onChange={event => setContractTag(event.target.value)}
           maxLength={contractTagLimit} autoComplete="off" />
+      </div>
+      <div className="identity-input">
+        <label htmlFor="workspace-search-starter">{t("starter")}</label>
+        <select id="workspace-search-starter" name="starter" value={starter} onChange={event => setStarter(event.target.value)}>
+          <option value="">{t("allStarters")}</option>
+          {starters.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+        </select>
       </div>
       <div className="identity-input">
         <label htmlFor="workspace-search-date-start">{t("dateStart")}</label>

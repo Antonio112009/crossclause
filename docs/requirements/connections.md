@@ -49,6 +49,8 @@ An owner or editor can filter contract and clause matches by Our party’s role 
 
 In workspace search, filter contract and clause matches by an exact [contract tag](workspace.md#org-011). Match the complete label without case sensitivity or leading and trailing spaces. Treat the tag as a filter on the accessible contract and retain the original keyword or phrase query. Apply the project, archive, law and other selected filters together. A removed tag stops qualifying that contract on the next search.
 
+Let a reader choose a bundled starter as a workspace search filter. Restrict results to accessible contracts and clauses with that recorded starter, including clauses that have been renamed. Apply the keyword query and other selected filters to the same scope. Identify the recorded starter version and link each match to its exact saved revision. Keep the chosen starter in the search form.
+
 Select two saved clause matches from workspace search and open them side by side. Keep the saved revisions fixed when the live drafts change. Show the project, contract, governing law and exact source link for each clause. Preserve the wording, paragraphs, lists, cross-references and footnotes. Check both sources in the current organisation and active projects on every comparison load. If either source is unavailable, withhold the comparison.
 
 **Acceptance.** Find tagged Fees and Invoicing clauses by payment deadline. Compare days and triggering events side by side. Suggest adjusting filters on empty results.

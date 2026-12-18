@@ -36,16 +36,16 @@ try {
     { project: "Renewals project", contract: "Support agreement", heading: "When payment is due",
       code: "SC", law: "Scotland", text: "Payment deadline is 14 days after written acceptance." },
     { project: "Named law project", contract: "Named law agreement", heading: "Invoicing with named law",
-      code: "other", law: "New York", text: "Payment deadline is 10 days after inspection." },
+      code: "other", law: "New York", starter: "msa", text: "Payment deadline is 10 days after inspection." },
     { project: "No law project", contract: "Agreement with no law", heading: "Invoicing with no law selected",
-      code: null, law: null, text: "Payment deadline is 21 days after delivery." },
+      code: null, law: null, starter: "nda", text: "Payment deadline is 21 days after delivery." },
   ]
   const cases = []
   for (const fixture of input) {
     const scope = { actorId, organisationId, projectId: randomUUID(), contractId: randomUUID() }
     assert(await createProject(pool, scope, scope.projectId, fixture.project))
     const choice = fixture.code ? { code: fixture.code, customName: fixture.code === "other" ? fixture.law : null } : null
-    assert(await createContract(pool, scope, fixture.contract, { id: "sow", version: 1 }, choice))
+    assert(await createContract(pool, scope, fixture.contract, { id: fixture.starter ?? "sow", version: 1 }, choice))
     const { draft } = await readContract(pool, scope)
     const [clause, link] = draft.order
     for (const id of draft.order) {
@@ -70,7 +70,28 @@ try {
   const [delivery, renewals] = cases
   for (const fixture of [delivery, renewals]) assert(await setContractTag(pool, fixture.scope, "Fees and invoicing", true))
   await owner.goto(workspace + "/search")
-  await owner.getByLabel("Words or quoted phrase").fill('"payment deadline"')
+  const starter = owner.getByLabel("Source starter", { exact: true })
+  const phrase = owner.getByLabel("Words or quoted phrase", { exact: true })
+  await phrase.fill('"payment deadline"')
+  await starter.selectOption("sow")
+  const search = owner.getByRole("button", { name: "Search", exact: true })
+  await search.click()
+  const starterMatches = owner.getByRole("region", { name: "Clauses", exact: true })
+  await starterMatches.getByText(delivery.heading, { exact: true }).waitFor()
+  await starterMatches.getByText(renewals.heading, { exact: true }).waitFor()
+  assert.equal(await starterMatches.getByText(/Bundled starter · Version 1/).count(), 2)
+  assert.equal(await starterMatches.getByRole("checkbox").count(), 2)
+  assert.equal(await starter.inputValue(), "sow")
+
+  await phrase.fill(renewals.contract)
+  await search.click()
+  const starterContract = owner.getByRole("region", { name: "Contracts", exact: true }).getByRole("link", { name: /Support agreement/ })
+  await starterContract.waitFor()
+  assert.equal(await starterContract.getAttribute("href"), new URL(renewals.projectUrl).pathname + `/contracts/${renewals.scope.contractId}?revision=2`)
+  assert.equal(await starter.inputValue(), "sow")
+
+  await starter.selectOption("")
+  await phrase.fill('"payment deadline"')
   await owner.getByLabel("Contract tag", { exact: true }).fill("Fees and invoicing")
   await owner.getByRole("button", { name: "Search", exact: true }).click()
   const first = owner.getByRole("checkbox", { name: label(delivery.heading, delivery.contract), exact: true })
@@ -244,6 +265,11 @@ try {
   await readerTag.fill(renewalTag)
   await readerSubmit.click()
   await reader.getByText("You can also remove a filter to broaden the search.", { exact: true }).waitFor()
+  assert.equal(await reader.getByText(renewals.heading, { exact: true }).count(), 0)
+  await readerTag.fill("")
+  await reader.getByLabel("Source starter", { exact: true }).selectOption("sow")
+  await readerSubmit.click()
+  await reader.getByText("No matches. Try different words or another project.", { exact: true }).waitFor()
   assert.equal(await reader.getByText(renewals.heading, { exact: true }).count(), 0)
 
   const malformed = new URL(comparison)

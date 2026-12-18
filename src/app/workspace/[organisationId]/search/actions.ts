@@ -4,7 +4,7 @@
 import { writableOrganisationIdentity } from "@/app/_identity"
 import {
   isWorkspaceSearchApproval, parseWorkspaceSearch, parseWorkspaceSearchDates,
-  parseWorkspaceSearchLaw, parseWorkspaceSearchRole, parseWorkspaceSearchTag, type WorkspaceSearchState,
+  parseWorkspaceSearchLaw, parseWorkspaceSearchRole, parseWorkspaceSearchStarter, parseWorkspaceSearchTag, type WorkspaceSearchState,
 } from "@/lib/workspace-search"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { searchWorkspace } from "@/server/workspace-search"
@@ -31,6 +31,8 @@ export async function searchOrganisation(organisationId: string, _previous: Work
   if (!dates) return { hits: null, error: "dates" }
   const contractTag = parseWorkspaceSearchTag(form.get("contractTag"))
   if (contractTag === undefined) return { hits: null, error: "tag" }
+  const starter = parseWorkspaceSearchStarter(form.get("starter"))
+  if (starter === undefined) return { hits: null, error: "starter" }
   const includeArchived = form.get("includeArchived") === "on"
   if (partyRole === undefined) return { hits: null, error: "role" }
   const scope = { organisationId, actorId: identity.actor.id }
@@ -42,7 +44,7 @@ export async function searchOrganisation(organisationId: string, _previous: Work
     if (partyRole && organisation.role !== "owner" && organisation.role !== "editor") {
       return { hits: null, error: "roleAccess" }
     }
-    return { hits: await searchWorkspace(pool, scope, project, query, law, approval, partyRole, includeArchived, dates, contractTag) }
+    return { hits: await searchWorkspace(pool, scope, project, query, law, approval, partyRole, includeArchived, dates, contractTag, starter) }
   } catch {
     return { hits: null, error: "failed" }
   }

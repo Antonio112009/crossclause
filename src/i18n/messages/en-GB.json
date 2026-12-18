@@ -611,6 +611,9 @@
     },
     "partyRole": "Our party’s role",
     "tag": "Contract tag",
+    "starter": "Source starter",
+    "allStarters": "All starter origins",
+    "starterVersion": "Bundled starter · Version {number}",
     "dateStart": "From date (UTC)",
     "dateEnd": "To date (UTC)",
     "includeArchived": "Include archived projects",
@@ -653,6 +656,7 @@
       "role": "Enter a valid role from the drafting brief.",
       "reviewAccess": "Review status requires access to internal reviews.",
       "tag": "Enter a valid contract tag.",
+      "starter": "Choose a bundled starter from the list.",
       "dates": "Enter a valid date range with the start on or before the end.",
       "roleAccess": "The role filter requires access to edit drafting briefs.",
       "failed": "Could not search this organisation. Try again."

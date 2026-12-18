@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
+import { starterTemplates } from "@/lib/starter-templates"
 import { WorkspaceSearch } from "@/components/workspace-search"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { listProjects } from "@/server/projects"
@@ -43,7 +44,8 @@ export default async function SearchPage({ params, searchParams }: {
     </Link>
     <header className="workspace-intro"><h1>{t("heading", { name: organisation.name })}</h1></header>
     <NextIntlClientProvider messages={{ workspaceSearch }}>
-      <WorkspaceSearch organisationId={organisationId} projects={projects} project={project?.id} canFilterReview={organisation.role !== "reader"}
+      <WorkspaceSearch organisationId={organisationId} projects={projects} project={project?.id}
+        starters={starterTemplates.map(({ id, title }) => ({ id, title }))} canFilterReview={organisation.role !== "reader"}
         canFilterRole={organisation.role === "owner" || organisation.role === "editor"} action={searchOrganisation.bind(null, organisationId)} />
     </NextIntlClientProvider>
   </IdentityShell>
