@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ClauseId, ClientBlock, ClientDraft, ClientInline } from "./contract.ts"
 
-import { letterheadBodySize, letterheadPaper, letterheadTypefaces, letterheadWatermarkColour, letterheadWatermarks, plainLetterhead, type LetterheadStyle } from "./letterheads.ts"
+import { letterheadBodySize, letterheadPaper, letterheadTypefaces, letterheadWatermarkColour, letterheadWatermarks, plainLetterhead, resolveLetterheadLogoAlignment, type LetterheadStyle } from "./letterheads.ts"
 
 const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as const
 const marks = { bold: "strong", italic: "em", strike: "s", underline: "u", code: "code" } as const
@@ -83,7 +83,8 @@ function printStyle(style: LetterheadStyle) {
     .client-cover { min-block-size: max(210px, min(${height - style.margin * 2}mm, 115vw)); }
   }
   .client-logo { display: block; inline-size: auto; block-size: auto; max-inline-size: min(100%, 42mm); max-block-size: 18mm; margin-block-end: 8pt; object-fit: contain; }
-  .client-cover .client-logo { margin-inline: auto; }
+  .client-logo[data-alignment="centre"] { margin-inline: auto; }
+  .client-logo[data-alignment="right"] { margin-inline: auto 0; }
   .letterhead-line { color: ${style.colour}; font-weight: bold; margin-block-end: 8pt; }
   h1, h2 { color: ${style.colour}; }
   h1 { font-size: 30pt; line-height: 1.16; margin: 6pt 0; }
@@ -136,7 +137,7 @@ export function renderPrintDocument(draft: ClientDraft, style: Readonly<Letterhe
 <style>${printStyle(style)}</style></head>
 <body><main data-print-document>
 ${watermark ? `<p class="client-watermark"><span>${escapeHtml(watermark)}</span></p>` : ""}
-<header${style.cover ? ' class="client-cover"' : ""}>${logoSrc ? `<img class="client-logo" src="${escapeHtml(logoSrc)}" alt="Company logo">` : ""}${style.heading ? `<p class="letterhead-line">${escapeHtml(style.heading)}</p>` : ""}<p>Draft</p><h1>${title}</h1>${parties ? `<p>${parties}</p>` : ""}</header>
+<header${style.cover ? ' class="client-cover"' : ""}>${logoSrc ? `<img class="client-logo" data-alignment="${resolveLetterheadLogoAlignment(style)}" src="${escapeHtml(logoSrc)}" alt="Company logo">` : ""}${style.heading ? `<p class="letterhead-line">${escapeHtml(style.heading)}</p>` : ""}<p>Draft</p><h1>${title}</h1>${parties ? `<p>${parties}</p>` : ""}</header>
 ${contents}
 ${clauses}
 ${notes ? `<section class="footnotes" aria-labelledby="footnotes-title"><h2 id="footnotes-title">Footnotes</h2><ol>${notes}</ol></section>` : ""}

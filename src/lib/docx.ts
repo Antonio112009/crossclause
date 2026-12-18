@@ -6,7 +6,9 @@ import {
 import type { ClauseId, ClientBlock, ClientDraft, ClientInline } from "./contract"
 import { letterheadLogoSize, type LetterheadLogoImage } from "./letterhead-logo.ts"
 
-import { letterheadBodySize, letterheadPaper, letterheadTypefaces, letterheadWatermarkColour, letterheadWatermarks, plainLetterhead, type LetterheadStyle } from "./letterheads.ts"
+import { letterheadBodySize, letterheadPaper, letterheadTypefaces, letterheadWatermarkColour, letterheadWatermarks, plainLetterhead, resolveLetterheadLogoAlignment, type LetterheadStyle } from "./letterheads.ts"
+
+const logoAlignment = { left: AlignmentType.LEFT, centre: AlignmentType.CENTER, right: AlignmentType.RIGHT }
 
 function bookmarkName(id: ClauseId) {
   // Word bookmark names have a 40-character limit. Added clause IDs carry a UUID.
@@ -179,7 +181,7 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
         : watermark ? { default: pageHeader() } : undefined,
       footers: { default: pageFooter(), ...(style.runningHeader && { first: pageFooter() }) },
       children: [
-        ...(logo ? [new Paragraph({ keepNext: true, alignment: coverAlignment,
+        ...(logo ? [new Paragraph({ keepNext: true, alignment: logoAlignment[resolveLetterheadLogoAlignment(style)],
           spacing: { before: coverSpacing, after: 160 },
           children: [new ImageRun({ data: logo.data, type: "png", transformation: letterheadLogoSize(logo.width, logo.height),
             altText: { title: "Company logo", description: "Company logo", name: "Company logo" } })],

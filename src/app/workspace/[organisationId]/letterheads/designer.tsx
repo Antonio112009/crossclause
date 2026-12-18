@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import type { ClientDraft } from "@/lib/contract"
 import {
-  letterheadBodySize, letterheadMarginLineLimit, letterheadHeadingLimit, letterheadNameLimit, letterheadPaper, letterheadTypefaces, letterheadWatermarks, parseLetterhead, parseLetterheadBodySize, type LetterheadDetails, type LetterheadWatermark,
+  letterheadBodySize, letterheadLogoAlignments, letterheadMarginLineLimit, letterheadHeadingLimit, letterheadNameLimit, letterheadPaper, letterheadTypefaces, letterheadWatermarks, parseLetterhead, parseLetterheadBodySize, type LetterheadDetails, type LetterheadLogoAlignment, type LetterheadWatermark,
 } from "@/lib/letterheads"
 import { inspectStaticLetterheadPng, letterheadLogoBytes } from "@/lib/letterhead-logo"
 import { renderPrintDocument } from "@/lib/print-document"
@@ -35,8 +35,9 @@ const sample: ClientDraft = {
 
 type SaveLetterhead = (_previous: string | null, form: FormData) => Promise<string | null>
 type LogoUpload = { file: File; source: string }
-type LetterheadForm = Omit<LetterheadDetails, "margin" | "cover" | "contents" | "footer" | "runningHeader" | "watermark" | "bodyFontSize"> & {
-  margin: string; bodyFontSize: string; cover: boolean; contents: boolean; footer: string; runningHeader: string; watermark: LetterheadWatermark; logo?: LogoUpload | null
+type LetterheadForm = Omit<LetterheadDetails, "margin" | "cover" | "contents" | "footer" | "runningHeader" | "watermark" | "bodyFontSize" | "logoAlignment"> & {
+  margin: string; bodyFontSize: string; cover: boolean; contents: boolean; footer: string; runningHeader: string; watermark: LetterheadWatermark;
+  logoAlignment: LetterheadLogoAlignment; logo?: LogoUpload | null
 }
 type LetterheadEdits = { values: LetterheadForm; previous: LetterheadForm[]; field?: keyof LetterheadForm }
 
@@ -47,7 +48,7 @@ export function LetterheadDesigner({ initial, action, editing, initialLogo }: {
   const saved: LetterheadForm = { ...initial, margin: String(initial.margin),
     bodyFontSize: String(initial.bodyFontSize ?? letterheadBodySize.default), cover: Boolean(initial.cover),
     contents: Boolean(initial.contents), footer: initial.footer ?? "", runningHeader: initial.runningHeader ?? "",
-    watermark: initial.watermark ?? "none", logo: undefined }
+    watermark: initial.watermark ?? "none", logoAlignment: initial.logoAlignment ?? "automatic", logo: undefined }
   const [edits, setEdits] = useState<LetterheadEdits>({ values: saved, previous: [] })
   const [message, submit, pending] = useActionState(action ?? (async () => null), null)
   const [logoError, setLogoError] = useState(false)
@@ -202,6 +203,13 @@ export function LetterheadDesigner({ initial, action, editing, initialLogo }: {
             cancelLogoRead()
             field("logo", initialLogo ? null : undefined)
           }}>{t("removeLogo")}</Button>}
+        </div>
+        <div className="identity-input">
+          <label htmlFor="letterhead-logo-alignment">{t("logoAlignment")}</label>
+          <select id="letterhead-logo-alignment" name="logoAlignment" value={values.logoAlignment}
+            onChange={event => field("logoAlignment", event.target.value as LetterheadLogoAlignment)}>
+            {letterheadLogoAlignments.map(id => <option key={id} value={id}>{t(`logoAlignments.${id}`)}</option>)}
+          </select>
         </div>
         <label className="flex items-center gap-2">
           <input type="checkbox" name="cover" checked={values.cover} onChange={event => field("cover", event.target.checked)} />

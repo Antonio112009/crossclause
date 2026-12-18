@@ -20,6 +20,9 @@ export const letterheadWatermarks = { none: "", draft: "Draft", confidential: "C
 export const letterheadWatermarkColour = "#87919f"
 export type LetterheadWatermark = keyof typeof letterheadWatermarks
 
+export const letterheadLogoAlignments = ["automatic", "left", "centre", "right"] as const
+export type LetterheadLogoAlignment = typeof letterheadLogoAlignments[number]
+
 export type LetterheadStyle = {
   paper: keyof typeof letterheadPaper
   margin: number
@@ -32,7 +35,13 @@ export type LetterheadStyle = {
   runningHeader?: string
   watermark?: LetterheadWatermark
   logoSha256?: string
+  logoAlignment?: LetterheadLogoAlignment
   bodyFontSize?: number
+}
+
+export function resolveLetterheadLogoAlignment(style: LetterheadStyle) {
+  if (style.logoAlignment && style.logoAlignment !== "automatic") return style.logoAlignment
+  return style.cover ? "centre" : "left"
 }
 
 export const plainLetterhead: Readonly<LetterheadStyle> = {
@@ -78,8 +87,8 @@ export function parseLetterheadBodySize(input: unknown = letterheadBodySize.defa
   return size
 }
 
-export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover" | "contents" | "footer" | "runningHeader" | "watermark" | "logoSha256" | "bodyFontSize">, unknown> & {
-  cover?: unknown; contents?: unknown; footer?: unknown; runningHeader?: unknown; watermark?: unknown; logoSha256?: unknown; bodyFontSize?: unknown
+export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover" | "contents" | "footer" | "runningHeader" | "watermark" | "logoSha256" | "logoAlignment" | "bodyFontSize">, unknown> & {
+  cover?: unknown; contents?: unknown; footer?: unknown; runningHeader?: unknown; watermark?: unknown; logoSha256?: unknown; logoAlignment?: unknown; bodyFontSize?: unknown
 }): LetterheadDetails | null {
   const name = singleLine(input.name, letterheadNameLimit)
   const heading = singleLine(input.heading, letterheadHeadingLimit)
@@ -90,6 +99,9 @@ export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cov
   if (watermark !== "none" && watermark !== "draft" && watermark !== "confidential") return null
   const logoSha256 = input.logoSha256 ?? undefined
   if (logoSha256 !== undefined && !validLogoSha256(logoSha256)) return null
+  const requestedAlignment = input.logoAlignment === undefined ? "automatic" : input.logoAlignment
+  const logoAlignment = letterheadLogoAlignments.find(alignment => alignment === requestedAlignment)
+  if (logoAlignment === undefined) return null
   const bodyFontSize = parseLetterheadBodySize(input.bodyFontSize)
   if (bodyFontSize === null) return null
   const margin = typeof input.margin === "string" && /^\d{2}$/.test(input.margin) ? Number(input.margin) : input.margin
@@ -99,5 +111,6 @@ export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cov
     (contents !== undefined && typeof contents !== "boolean")) return null
   return { name, paper, margin, typeface, colour: colour.toLowerCase(), heading,
     ...(cover && { cover }), ...(contents && { contents }), ...(footer && { footer }), ...(runningHeader && { runningHeader }), ...(watermark !== "none" && { watermark }), ...(logoSha256 && { logoSha256 }),
+    ...(logoAlignment !== "automatic" && { logoAlignment }),
     ...(bodyFontSize !== letterheadBodySize.default && { bodyFontSize }) }
 }
