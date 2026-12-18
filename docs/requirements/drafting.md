@@ -102,7 +102,7 @@ In a snapshot’s integrity view, show notes separately when their original clau
 **Evidence.** [Scoped review requests and decisions](../../tests/requirements/DOC-005/review-request.test.mjs), [accepted risks and action-required findings](../../tests/requirements/DOC-005/review-exceptions.test.mjs) and [approval history and notes on removed clauses](../../tests/requirements/DOC-005/removed-notes.test.mjs).
 
 <a id="doc-006"></a>
-### DOC-006 · M0 · draft · Export a contract and report
+### DOC-006 · M0 · verified · Export a contract and report
 
 Editors select a snapshot, open [preview](#doc-009) and choose editable DOCX or print-ready PDF with reproducible fonts and numbering. Generate the client copy from the chosen document content without reading workspace panels or transient editor state. An unresolved link remains visible as draft text without a broken hyperlink. Offer a separate Markdown report with revision ID, scope, evidence, decisions and gaps. Mark drafts clearly.
 
@@ -114,7 +114,7 @@ From a named snapshot’s integrity results, editors can download a UTF-8 Markdo
 
 **Acceptance.** Match text, numbering, links and footnotes across formats. Exclude internal notes, answers, What If conversations, saved situations, dispute scenarios, profiles and history even from metadata. Test DOCX in Word or LibreOffice and PDF against paginated preview. Preserve long table rows and searchable PDF text. Never deliver partial files after failure.
 
-**Evidence.** [The saved snapshot, Word and Markdown downloads](../../tests/requirements/DOC-006/report.test.mjs) and [a client table spanning multiple pages](../../tests/requirements/DOC-006/long-table.test.mjs).
+**Evidence.** [The saved snapshot, Word and Markdown downloads](../../tests/requirements/DOC-006/report.test.mjs), [a client table spanning multiple pages](../../tests/requirements/DOC-006/long-table.test.mjs), [renderer failure and revoked export access](../../tests/requirements/OPS-003/word-export.test.mjs) and [the LibreOffice and PDF comparison](../../tests/requirements/DOC-006/format-compatibility.test.mjs).
 
 <a id="doc-007"></a>
 ### DOC-007 · M1 · draft · Import an existing agreement

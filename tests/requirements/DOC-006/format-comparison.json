@@ -1,0 +1,31 @@
+{
+  "sourceCommit": "f12d2b5c48361277530b5c5fc9f1543458fbc82f",
+  "sourceTree": "1a583d83b6359c7906b6350637e3d60dc9df5e1d",
+  "reviewedAt": "2026-12-18T16:28:57.051Z",
+  "reviewedBy": "Codex",
+  "libreOffice": "LibreOfficeDev 26.8.0.0.alpha0 2c87e51eeaa2b413ff4ae097b2705eea1995d8e5",
+  "requirementSha256": "1e1c055b7401b751c816fc91e53036fcff7258e1ea4ce337475c73653f3d2b4d",
+  "snapshot": {
+    "revision": 2,
+    "wordPages": 1,
+    "pdfPages": 1,
+    "pdfPreviewLinks": 2,
+    "wordLinks": 3,
+    "textAndFootnotePresent": true,
+    "privateTextAbsent": true,
+    "pdfPreviewImageSha256": "98f4957bb21cf15f54a6aaa863b04946d9b6fa6f4b12ce8a90c77ac9de7c095c",
+    "pdfDownloadImageSha256": "98f4957bb21cf15f54a6aaa863b04946d9b6fa6f4b12ce8a90c77ac9de7c095c"
+  },
+  "table": {
+    "wordPages": 3,
+    "pdfPages": 3,
+    "wordEntries": 60,
+    "pdfEntries": 60
+  },
+  "observations": [
+    "The client PDF and the in-app PDF view have identical searchable text and rasterised pages.",
+    "LibreOffice substitutes installed fonts and renders its native footnote at the foot of the page. The client PDF uses the explanations section after the clauses.",
+    "Both table copies retain all entries in order and repeat the header on each of three pages."
+  ],
+  "sourceInputsSha256": "554778b0fd2a1b971e2400f41d56e4086068fa0ec1fd7941ceb372fb5fdd64e5"
+}
