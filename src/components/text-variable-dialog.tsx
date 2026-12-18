@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { clauseAt, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 import { readTextVariable, textVariables, variableNameLimit, variableValueLimit, type TextVariable, type TextVariableSources } from "@/lib/text-variables"
 import type { PartyNameOption } from "@/app/workspace/[organisationId]/projects/[projectId]/contracts/[contractId]/settings/party-names/route"
+import type { TransactionTermOption } from "@/app/workspace/[organisationId]/projects/[projectId]/contracts/[contractId]/settings/transaction-terms/route"
 import type { CompanyNameOption } from "@/server/company-profile"
 import type { SnapshotLabelOption } from "@/server/snapshot-display-labels"
 
@@ -56,8 +57,9 @@ function TextValuePicker({ href, source, onChoose }: {
           }))
           break
         case "partyNames":
-          options = (data as PartyNameOption[]).map(({ field, value, revision }) => ({
-            id: field, value, description: t("partyNames.option", { field: t(`partyNames.${field}`), value, revision }),
+        case "transactionTerms":
+          options = (data as (PartyNameOption | TransactionTermOption)[]).map(({ field, value, revision }) => ({
+            id: field, value, description: t(`${source}.option`, { field: t(`${source}.${field}`), value, revision }),
           }))
           break
         case "snapshotLabels":
@@ -232,6 +234,8 @@ export function TextVariableDialog({ editor, draft, triggerRef, variableSources 
             {variableSources?.snapshotLabels && <TextValuePicker href={variableSources.snapshotLabels} source="snapshotLabels" onChoose={setNewValue} />}
             {variableSources?.companyNames && <TextValuePicker href={variableSources.companyNames} source="companyNames" onChoose={setNewValue} />}
             {variableSources?.partyNames && <TextValuePicker href={variableSources.partyNames} source="partyNames" onChoose={setNewValue} />}
+            {variableSources?.transactionTerms && <TextValuePicker href={variableSources.transactionTerms}
+              source="transactionTerms" onChoose={setNewValue} />}
           </>}
           <Button type="submit" disabled={changed}>{t("insert")}</Button>
         </>}

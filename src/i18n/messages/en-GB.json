@@ -450,6 +450,18 @@
       "otherParty": "Other party",
       "option": "{field} · {value} · Revision {revision}"
     },
+    "transactionTerms": {
+      "load": "Load transaction terms from the drafting brief",
+      "loading": "Loading transaction terms…",
+      "failed": "Could not load transaction terms. Try again or enter a value manually.",
+      "empty": "No transaction terms are available in the saved drafting brief.",
+      "source": "Drafting brief transaction term",
+      "choose": "Choose a transaction term",
+      "paymentBasis": "Payment amounts or basis",
+      "paymentCurrency": "Currency",
+      "commercialDates": "Key commercial dates or triggers",
+      "option": "{field} · {value} · Revision {revision}"
+    },
     "snapshotLabels": {
       "load": "Load saved version labels",
       "loading": "Loading saved version labels…",

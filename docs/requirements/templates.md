@@ -50,9 +50,11 @@ While creating a text variable, an organisation owner with current access to edi
 
 An editor creating a text variable can also load the party names from the latest saved drafting brief for that contract. Show whether each name is our party or the other party and show the source revision. Choosing a name fills the value for review before insertion. Keep the variable fixed when the brief changes and leave manual entry available when no names can be loaded. Require edit access to the active project and the organisation’s session policy. Exclude all other brief fields from the response.
 
+An editor creating a text variable can load the payment amounts or basis, currency and key commercial dates or triggers from the latest saved drafting brief for that contract. Show each recorded value with its field label and source revision. Leave open and inapplicable fields out of the list. Return only these three fields, with the same project access and session checks as for party names. Selecting a value fills the variable form for review. Insert it only after confirmation and keep it fixed when the brief changes. If the lookup fails or has no eligible values, keep manual entry available.
+
 **Acceptance.** A price change updates linked occurrences, preserves manually entered figures and leaves snapshots untouched. Flag missing values. Insert a selected snapshot label and check that Word and print show its value. Rename the snapshot and verify that the inserted value stays fixed. Reject label lookups by readers and outside the contract’s scope.
 
-**Evidence.** [Company names, access and fixed client copies](../../tests/requirements/TPL-004/company-names.test.mjs) and [party names from the saved drafting brief](../../tests/requirements/TPL-004/party-names.test.mjs).
+**Evidence.** [Company names, access and fixed client copies](../../tests/requirements/TPL-004/company-names.test.mjs) and [party names and transaction terms from the saved drafting brief](../../tests/requirements/TPL-004/party-names.test.mjs).
 
 <a id="tpl-005"></a>
 ### TPL-005 · M1 · draft · Calculate amounts and validate instalments

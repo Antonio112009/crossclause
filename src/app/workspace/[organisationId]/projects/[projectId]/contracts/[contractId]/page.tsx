@@ -101,6 +101,7 @@ export default async function ContractPage({ params, searchParams }: {
       snapshotLabels: contractHref + "/versions/labels",
       companyNames: organisation.role === "owner" ? contractHref + "/settings/company-names" : undefined,
       partyNames: contractHref + "/settings/party-names",
+      transactionTerms: contractHref + "/settings/transaction-terms",
     } : undefined,
     draftingGuidance,
     integrityStarter: starter && { title: starter.title, version: starter.version, clauses: starter.clauses },
