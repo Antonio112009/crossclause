@@ -190,15 +190,19 @@ The review form can select another active project in the source organisation. Us
 **Evidence.** [Copying variables and schedules with project access and retry checks](../../tests/requirements/DOC-011/copy-variables.test.mjs).
 
 <a id="doc-012"></a>
-### DOC-012 · M0 · draft · Switch document views
+### DOC-012 · M0 · verified · Switch document views
 
 In Write, edit the rendered content directly (WYSIWYG). Reflect styles, lists, tables and variables immediately in place or in a synchronised preview on the right. Update the outline on heading changes. Offer continuous, paginated and structured clause views. [Read](operations.md#ops-006) and [Print Preview](#doc-009) show the same revision. Preserve position and selection.
 
 An editor can switch the open draft between Write and Read without reloading. Read keeps the current text, outline and references available and suspends document editing. Returning to Write restores editing at the existing position. Switching modes does not create a revision or delay a pending save. Readers and fixed revisions open in Read.
 
+Open the saved client preview from either text view. Check its displayed revision before comparing the text and layout with the editor. Closing it restores the originating view, document selection and scroll position.
+
 Structure presents the document’s ordered clause headings and outgoing references. Open any listed clause in the previous text view. Editors can move a clause up or down from its row. Renumber its references using the existing clause identifiers and save the move through normal draft history. Opening or closing Structure alone preserves the caret and creates no revision. Readers and fixed revisions can navigate the list without move controls.
 
 **Acceptance.** Heading styles update without refresh. Move a clause in structure view and open both text views. Links retain their target. Switching views creates no edit.
+
+**Evidence.** [Editing, pending saves and selection across Write, Read and preview](../../tests/requirements/DOC-012/text-views.test.mjs), [structure and revision-specific references](../../tests/requirements/DOC-012/structure.test.mjs) and [paginated client preview](../../tests/requirements/DOC-009/print.test.mjs).
 
 <a id="doc-013"></a>
 ### DOC-013 · M0 · verified · Flag text for colleagues
