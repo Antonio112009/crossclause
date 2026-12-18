@@ -5,7 +5,7 @@ import { useActionState, useEffect, useId, useRef, useState, type FormEvent } fr
 import type { Editor } from "@tiptap/react"
 import { useTranslations } from "next-intl"
 import { ArrowDown, X } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { noteLength } from "@/lib/clause-notes"
 import { appendDraftingWording, clauseStart, references, targetClause, targetLabel, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
 import { contractLink } from "@/lib/contract-links"
@@ -128,6 +128,9 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
 }) {
   const t = useTranslations("draftingDecisions")
   const { target } = question
+  const followUpHref = action && target && !past && (!decision || decision.state === "reopened" ||
+    decision.state === "deferred" || decision.needsReview)
+    ? `${contractHref}/notes?${new URLSearchParams({ clause: target, question: question.id })}` : undefined
   const linked = target ? references(draft.clauses[target]).filter(reference => {
     const destination = targetClause(reference)
     return destination !== target && draft.order.includes(destination)
@@ -138,6 +141,8 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
     {target && !past && <Button variant="ghost" size="sm" onClick={() => goToClause(target)}>
       <ArrowDown aria-hidden="true" /> Go to {question.heading}
     </Button>}
+    {followUpHref && <a className={buttonVariants({ variant: "outline", size: "sm" })} href={followUpHref}
+      target="_blank" rel="noopener noreferrer">{t("prepareFollowUp")}</a>}
     {!past && linked.length > 0 && <ul aria-label="Linked passages to review">
       {linked.map(reference => <li key={reference}>
         <Button type="button" variant="ghost" size="sm" className="h-auto whitespace-normal text-left"

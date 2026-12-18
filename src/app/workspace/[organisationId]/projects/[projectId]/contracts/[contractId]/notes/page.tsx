@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -9,6 +10,7 @@ import { SignOutButton } from "@/components/identity-forms"
 import { discussionReplyAnchor, noteReasons } from "@/lib/clause-notes"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { isClauseId, readClauseNoteSelection, targetTitle, type OrderedDraft } from "@/lib/contract"
+import { contractDraftingQuestions, draftingQuestions } from "@/lib/drafting-questions"
 import { listClauseReactions, type ClauseReaction } from "@/server/clause-reactions"
 import { listContractNotes, listDiscussionColleagues, type ClauseDiscussion, type DiscussionColleague } from "@/server/contract-notes"
 import { readContract } from "@/server/contracts"
@@ -84,7 +86,7 @@ function Notes({ notes, reactions, draft, href, scope, writable, colleagues, vie
 export default async function ContractNotesPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
   searchParams: Promise<{
-    clause?: string | string[]; from?: string | string[]; to?: string | string[]; revision?: string | string[]
+    clause?: string | string[]; from?: string | string[]; to?: string | string[]; revision?: string | string[]; question?: string | string[]
   }>
 }) {
   const { organisationId, projectId, contractId } = await params
@@ -106,6 +108,12 @@ export default async function ContractNotesPage({ params, searchParams }: {
   const requested = await searchParams
   const rangeRequested = requested.from !== undefined || requested.to !== undefined || requested.revision !== undefined
   const selected = isClauseId(requested.clause) && draft.order.includes(requested.clause) ? requested.clause : undefined
+  const followUpRequested = requested.question !== undefined
+  const followUp = typeof requested.question === "string" && contract.canEdit && selected && !rangeRequested
+    ? draftingQuestions(contractDraftingQuestions(contract.starterId, contract.starterVersion, contract.draftingBrief.paymentTiming), draft, selected)
+      .find(question => question.id === requested.question && question.target === selected)
+    : undefined
+  const followUpMessage = followUpRequested && !followUp ? (await getTranslations("draftingDecisions"))("followUpUnavailable") : undefined
   let anchor = null
   let anchorLabel: string | undefined
   if (rangeRequested) {
@@ -132,12 +140,13 @@ export default async function ContractNotesPage({ params, searchParams }: {
       <ArrowLeft size={16} aria-hidden="true" /> Back to contract
     </Link>
     <header className="workspace-intro"><h1>Internal notes</h1><p>{title}</p></header>
-    {writable && <NoteForm key={requestId}
+    {followUpMessage && <p role="status">{followUpMessage}</p>}
+    {writable && (!followUpRequested || followUp) && <NoteForm key={requestId}
       action={addClauseNote.bind(null, organisationId, projectId, contractId, requestId, anchor?.revision ?? revision,
         anchor && { clause: anchor.clause, range: anchor.range })}
       clauses={anchor ? [{ id: anchor.clause, label: anchorLabel ?? "" }] :
-        draft.order.map((id, index) => ({ id, label: `${index + 1}. ${targetTitle(id, draft.clauses)}` }))}
-      selected={anchor?.clause ?? selected} wording={anchor?.quote}
+        draft.order.flatMap((id, index) => !followUp || id === followUp.target ? [{ id, label: `${index + 1}. ${targetTitle(id, draft.clauses)}` }] : [])}
+      selected={anchor?.clause ?? selected} wording={anchor?.quote} followUp={followUp?.text}
     />}
     <section className="workspace-projects" aria-labelledby="clause-notes-title">
       <h2 id="clause-notes-title">Current clauses</h2>

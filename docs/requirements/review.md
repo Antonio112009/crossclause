@@ -133,9 +133,11 @@ When the recorded inspection period changes, return the decision about silence t
 
 For a current answer with one matched clause, offer an editable wording preview showing that clause and explaining that confirmed text will appear in the client copy. After explicit confirmation, append the reviewed wording as ordinary paragraphs to that clause in one undoable edit. Preserve the recorded internal answer and its attribution. Cancelling leaves the draft unchanged. If the target clause or the answer changes while the preview is open, have the editor reopen it before inserting.
 
+From an open, deferred or reopened drafting question matched to a clause, editors can open an internal flag form in another browser tab. Check the current saved draft when opening the form to confirm the question still applies to that clause. Prefill the question as an editable note with Investigate selected. The flag links to the revision used to prepare the form. Creating it leaves the question's decision and the contract unchanged. Colleagues assign and resolve it through the existing clause discussion. Keep answers and other private drafting context out of the flag unless the editor enters them. When the saved question and clause no longer match, ask the editor to reopen the question before creating its flag.
+
 **Acceptance.** After “five business days”, ask about silence after expiry. Avoid repeating answered questions unless relevant inputs change. Explain why a changed trigger requires reconsideration. Declining insertion preserves answer and original. Deferred items stay listed without repeated pop-ups.
 
-**Evidence.** [Private drafting decisions and snapshot review](../../tests/requirements/REV-011/decisions.test.mjs), [reconsideration after a changed inspection period](../../tests/requirements/REV-011/payment-period-change.test.mjs) and [confirmation, stale wording and undo](../../tests/requirements/REV-011/answer-wording.test.mjs).
+**Evidence.** [Private drafting decisions and snapshot review](../../tests/requirements/REV-011/decisions.test.mjs), [reconsideration after a changed inspection period](../../tests/requirements/REV-011/payment-period-change.test.mjs) [confirmation, stale wording and undo](../../tests/requirements/REV-011/answer-wording.test.mjs) and [follow-up flags and assignment](../../tests/requirements/REV-011/decisions.test.mjs).
 
 <a id="rev-012"></a>
 ### REV-012 · M1 · draft · Attack My Contract
