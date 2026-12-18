@@ -3,11 +3,12 @@
 
 import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
+import { getTranslations } from "next-intl/server"
 import { writableOrganisationIdentity } from "@/app/_identity"
 import { integrityScheduleLimit } from "@/lib/draft-integrity"
 import { validUuid } from "@/server/organisations"
 import { cancelIntegrityRun, enqueueIntegrityRun, integrityCheck, retryIntegrityRun } from "@/server/integrity-runs"
-import { recordIntegrityDecision } from "@/server/snapshot-integrity"
+import { recordIntegrityAssignment, recordIntegrityDecision } from "@/server/snapshot-integrity"
 
 export async function saveFindingDecision(organisationId: string, projectId: string, contractId: string,
   snapshotId: string, finding: string, id: string, replaces: string | null, _previous: string | null, form: FormData) {
@@ -22,6 +23,25 @@ export async function saveFindingDecision(organisationId: string, projectId: str
   if (result === "unavailable") return "This finding requires review access to an active project."
   if (result === "conflict") return "This finding has changed. Reopen the report to review the current decision."
   if (result !== "saved") return "Could not save this decision. Try again."
+  revalidatePath(`/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/checks`)
+  return null
+}
+
+export async function saveFindingAssignment(organisationId: string, projectId: string, contractId: string,
+  snapshotId: string, finding: string, id: string, replaces: string | null, _previous: string | null, form: FormData) {
+  const identity = await writableOrganisationIdentity(organisationId)
+  const t = await getTranslations("findingAssignment")
+  const assignee = form.get("assignee")
+  if (!identity || ![organisationId, projectId, contractId, snapshotId, id].every(validUuid) || typeof assignee !== "string") {
+    return t("invalid")
+  }
+  const result = await recordIntegrityAssignment(identity.runtime.applicationPool, {
+    organisationId, projectId, contractId, actorId: identity.actor.id,
+  }, { snapshotId, finding, id, replaces, assigneeId: assignee || null }).catch(() => undefined)
+  if (result === "invalid") return t("invalid")
+  if (result === "unavailable") return t("unavailable")
+  if (result === "conflict") return t("conflict")
+  if (result !== "saved") return t("failed")
   revalidatePath(`/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/checks`)
   return null
 }

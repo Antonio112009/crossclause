@@ -49,11 +49,13 @@ On a saved structural report, combine filters for type, severity and the latest 
 
 From a saved structural report, owners and authorised reviewers can confirm, dismiss, accept the risk, refer or reopen a finding with a reason. Keep the decision history, author and time with that exact revision and rule version, including when a second snapshot names the same revision. Competing decisions preserve the first accepted event and ask the other reviewer to reopen the report. Eligible editors can read the decisions, and archived projects retain their history without accepting new decisions. Include the same history in the internal Markdown report.
 
+An owner or authorised reviewer can assign, reassign or clear responsibility for a finding in an active project. Offer only active owners, editors and reviewers with access to that project, including the acting reviewer. Pin the assignment to the finding, saved revision and rule version so another snapshot of the same revision shows the same assignment. Keep each change with the actor, assignee and UTC time. Reject competing changes against a stale assignment and treat an exact retry as the original event. Project colleagues who can read the report can see the assignment and its history, including in an archived project. Preserve the recorded name if the assignee loses access, and let an authorised reviewer choose a replacement. Include the same attribution in the internal Markdown report.
+
 For a current clause finding without a decision, show a closed decision from the immediately preceding saved revision only when the rule version, finding, clause and explicit clause dependencies still match. Require the same governing law, review dates and saved drafting brief. Leave earlier decisions out when either revision has linked schedules or scope cannot be checked. Identify the previous revision, author and reason. Keep the current decision open until an authorised reviewer explicitly records a new one. Include the same earlier decision and source in the internal Markdown report.
 
 **Acceptance.** Open highlighted text from the summary. Closure preserves history. Carry decisions forward only after verifying that grounds and dependencies remain unchanged.
 
-**Evidence.** [Attribution, unchanged grounds and revised decisions in the workspace and Markdown](../../tests/requirements/REV-003/finding-decisions.test.mjs).
+**Evidence.** [Assignments, unchanged grounds and attributed decisions in the workspace and Markdown](../../tests/requirements/REV-003/finding-decisions.test.mjs).
 
 <a id="rev-004"></a>
 ### REV-004 · M1 · draft · Compare obligations

@@ -32,6 +32,21 @@
     "createTrial": "Create trial organisation",
     "setUpSecondFactor": "Set up two-factor authentication"
   },
+  "findingAssignment": {
+    "change": "Assign responsibility",
+    "label": "Finding assignee",
+    "save": "Save assignment",
+    "unassigned": "Unassigned",
+    "assigned": "Assigned to {name}",
+    "cleared": "Assignment cleared",
+    "history": "Assignment history",
+    "removed": "Previous assignee is unavailable",
+    "directoryUnavailable": "Could not load eligible colleagues. Reopen this report to try again.",
+    "invalid": "Choose an eligible colleague or clear the assignment.",
+    "unavailable": "This finding or colleague is unavailable for assignment.",
+    "conflict": "The assignment changed. Reopen the report to review it.",
+    "failed": "Could not save this assignment. Try again."
+  },
   "draftingDecisions": {
     "prepareFollowUp": "Prepare follow-up flag",
     "followUpUnavailable": "The saved question is unavailable for this clause. Reopen it from the contract.",
