@@ -73,4 +73,6 @@ Show a pending snapshot review in the organisation inbox for the owner and revie
 
 Classify failed checks, pending review requests and assignments as requiring attention. Replies, mentions and completed checks are routine. Show the attention label beside the corresponding notification. Combine the urgency filter with project, unread status and event type in the list and unread count. Apply the same urgency selection to Mark all read, including items beyond the displayed page. The inbox and its read-state controls follow the viewer’s interface language.
 
+Browse older notifications in the same project, status, event and urgency scope. Keep the unread total and mark-all action scoped to the complete filtered inbox. Newly arrived notifications stay on the newest page and do not repeat or displace items on an open older page. Recheck permissions for each page, including when browser history returns to the inbox.
+
 **Acceptance.** A burst of edits creates a grouped update, while a new material risk remains separately visible with a reason and suggested action. Marking all attention items read leaves routine items unread. Reading an alert does not resolve its finding. Respect [isolation](workspace.md#org-006) even in counts and recheck permissions before display and navigation. No email, Telegram, Slack or other external notification is sent.

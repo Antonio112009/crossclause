@@ -2,7 +2,7 @@
 import type { Metadata } from "next"
 import { NextIntlClientProvider } from "next-intl"
 import { getLocale, getMessages } from "next-intl/server"
-import { RecheckHomeHistory } from "@/components/home-history"
+import { RecheckWorkspaceHistory } from "@/components/workspace-history"
 import "./globals.css"
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return <html lang={locale}><body>
     <NextIntlClientProvider locale={locale}
       messages={{ clientPreview, draftCheck, editorAppearance, editorInspector, insertion, organisationSwitch, outlineClause, palette, password, textVariables }}>
-      <RecheckHomeHistory />
+      <RecheckWorkspaceHistory />
       {children}
     </NextIntlClientProvider>
   </body></html>
