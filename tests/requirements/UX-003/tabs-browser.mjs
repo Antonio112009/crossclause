@@ -95,11 +95,29 @@ try {
   await page.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
   await link(tabs(page), appendixTitle).tap()
   await page.waitForURL(appendix.href)
-  await link(tabs(page), mainTitle).tap()
-  await page.waitForURL(main.href)
-  await canvas.getByText("Synthetic edit to retain.", { exact: true }).waitFor()
-  await button(tabs(page), "Close " + mainTitle).tap()
-  await page.waitForURL(appendix.href)
+  const lookup = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  let first = true
+  const catalogue = `${origin}/api/organisations/${organisationId}/contract-tabs?*`
+  await page.route(catalogue, async route => {
+    if (first && route.request().headers().referer === main.href) {
+      first = false
+      lookup.resolve()
+      await release.promise
+    }
+    await route.continue().catch(() => undefined)
+  })
+  try {
+    await link(tabs(page), mainTitle).tap()
+    await page.waitForURL(main.href)
+    await lookup.promise
+    await canvas.getByText("Synthetic edit to retain.", { exact: true }).waitFor()
+    await button(tabs(page), "Close " + mainTitle).tap()
+    await page.waitForURL(appendix.href)
+  } finally {
+    release.resolve()
+    await page.unroute(catalogue)
+  }
   await link(tabs(page), appendixTitle).waitFor()
   assert.equal(await link(tabs(page), mainTitle).count(), 0)
 
