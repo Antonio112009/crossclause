@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { chooseDocumentView, viewButton } from "../../browser/document-view.mjs"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
@@ -155,8 +156,7 @@ try {
   await outline.waitFor()
   assert.equal(await last.getAttribute("aria-current"), "location")
 
-  const read = button(page, "Read")
-  await read.click()
+  await chooseDocumentView(page, "Read")
   await outline.waitFor({ state: "hidden" })
   const readingWidth = (await readingPosition()).width
   await toggle.click()
@@ -170,7 +170,7 @@ try {
     const offset = section.getBoundingClientRect().top - section.closest(".canvas").getBoundingClientRect().top
     return offset >= 0 && offset <= 20
   })
-  assert.equal(await read.getAttribute("aria-pressed"), "true")
+  await viewButton(page, "Read").waitFor()
 
   const project = contract.split("/contracts/")[0]
   await page.getByRole("link", { name: "Project", exact: true }).click()

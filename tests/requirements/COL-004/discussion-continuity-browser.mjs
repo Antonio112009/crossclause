@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { chooseDocumentView } from "../../browser/document-view.mjs"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
@@ -19,7 +20,7 @@ const ownerId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
 const browser = await chromium.launch()
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
 const button = (parent, name) => parent.getByRole("button", { name, exact: true })
-const modes = page => page.getByRole("group", { name: "Document view", exact: true })
+
 const saved = page => page.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
 const section = page => page.getByTestId("canvas").locator("[data-clause=payment]")
 const originalText = "Pay £30 within 14 days."
@@ -79,13 +80,13 @@ try {
   await savedWording(editor, editedText)
   await editor.getByRole("status").getByText("Could not save", { exact: true }).waitFor()
 
-  await button(modes(owner), "Structure").click()
+  await chooseDocumentView(owner, "Structure")
   await button(owner, "Move Fees and payment down").click()
   await saved(owner)
   const moved = await readContract(pool, scope)
   assert.equal(moved.revision, 3)
   assert.equal(moved.draft.order.indexOf("payment"), draft.order.indexOf("payment") + 1)
-  await button(modes(owner), "Write").click()
+  await chooseDocumentView(owner, "Write")
   await editor.context().setOffline(false)
   await Promise.all([owner, editor].map(page => savedWording(page, editedText)))
   await saved(editor)

@@ -122,9 +122,19 @@ button:not([disabled]) { cursor: pointer; }
 
 .editor-area { min-width: 0; min-height: 0; display: grid; grid-template-rows: 49px minmax(0, 1fr); }
 .editor-bar { display: flex; align-items: center; justify-content: space-between; background: #fafbfd; border-bottom: 1px solid var(--border); padding-inline: 17px; color: var(--soft); font-size: 12px; }
-.editor-controls, .view-controls { display: flex; align-items: center; gap: 5px; }
-.view-controls { gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; }
-.view-controls [aria-pressed="true"] { background: var(--selection); color: var(--primary); }
+.editor-controls { display: flex; align-items: center; gap: 5px; }
+.contract-view-trigger { background: var(--selection); color: var(--primary); }
+.contract-view-menu {
+  min-width: 154px; padding: 4px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--background); color: var(--foreground); box-shadow: 0 6px 24px #17243a24;
+}
+.contract-view-menu :is([role="menuitemradio"], [role="menuitemcheckbox"]) {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  min-height: 30px; padding: 4px 8px; border-radius: 5px; outline: none; cursor: pointer;
+}
+.contract-view-menu [data-highlighted] { background: var(--selection); color: var(--primary); }
+.contract-view-menu [data-disabled] { color: var(--soft); cursor: default; }
+.contract-view-menu [role="separator"] { height: 1px; margin-block: 4px; background: var(--border); }
 .toolbar-controls { display: flex; align-items: center; gap: 3px; }
 .toolbar-controls [aria-pressed="true"] { background: var(--selection); color: var(--primary); }
 .editor-status { display: flex; align-items: center; gap: 8px; }
@@ -246,19 +256,49 @@ button:not([disabled]) { cursor: pointer; }
     background: var(--muted);
   }
 
-  .workspace[data-appearance="dark"] :is(.outline-item[aria-current], .view-controls [aria-pressed="true"], .toolbar-controls [aria-pressed="true"]) {
+  .workspace[data-appearance="dark"] :is(.outline-item[aria-current], .toolbar-controls [aria-pressed="true"]) {
     color: var(--primary);
     background: var(--selection);
   }
 
   .workspace[data-appearance="dark"] .save-status { color: #a4dfcd; }
   .workspace[data-appearance="dark"] .save-status[data-error="true"] { color: #ffc595; }
-  .workspace[data-appearance="dark"] .paper {
+  .workspace[data-appearance="dark"] .paper:not([data-sheet-appearance="dark"]) {
     --primary: #194fac;
     --border: #dce3ed;
     --soft: #52637b;
     color-scheme: light;
   }
+
+  .paper[data-sheet-appearance="dark"] {
+    --document-ink: #e4ecf8;
+    --primary: #a4c6ff;
+    --soft: #bbcbe3;
+    --border: #536884;
+    --sheet-reference-fill: #2b456b;
+    --sheet-review-fill: #62491f;
+    background: #192437;
+    border-color: var(--border);
+    color-scheme: dark;
+    caret-color: var(--document-ink);
+  }
+  .paper[data-sheet-appearance="dark"] .paper-kicker { color: var(--soft); }
+  .paper[data-sheet-appearance="dark"] .clause h3 span { color: #b4ccef; }
+  .paper[data-sheet-appearance="dark"] .inline-reference { color: var(--primary); text-decoration-color: currentColor; }
+  .paper[data-sheet-appearance="dark"] :is(.inline-reference:hover, .inline-reference:focus-visible,
+    .inline-reference[data-inspecting], .document-footnote button[data-inspecting], .selectedCell, .draft-peer-selection) {
+    background: var(--sheet-reference-fill);
+    box-shadow: none;
+  }
+  .paper[data-sheet-appearance="dark"] .inline-reference[data-unresolved] { color: #ffc0cf; }
+  .paper[data-sheet-appearance="dark"] .clause-body :is(td, th) { border-color: #7084a1; }
+  .paper[data-sheet-appearance="dark"] .clause-body th:not(.selectedCell) { background: #263650; }
+  .paper[data-sheet-appearance="dark"] :is(.saved-note-highlight, .saved-marker-highlight) {
+    background: var(--sheet-review-fill);
+    color: #ffe6aa;
+    text-decoration-color: currentColor;
+  }
+  .paper[data-sheet-appearance="dark"] ::selection { background: #3a5882; color: #f4f8ff; }
 }
 
 @media (max-width: 1049px) {

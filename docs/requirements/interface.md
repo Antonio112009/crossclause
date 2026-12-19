@@ -204,13 +204,15 @@ Show a single-line status bar below the work area. It holds the save state and l
 
 <a id="ux-015"></a>
 
-### UX-015 · M0 · draft · Choose the sheet appearance while editing
+### UX-015 · M0 · verified · Choose the sheet appearance while editing
 
-The sheet starts light. In Write and Read an author can switch the sheet to a dark reading appearance from View. Store the choice for the account in the current browser, separately from the [interface theme](#ux-001). Derive dark sheet colours from the document styles so that headings, numbering, links, highlights and tables keep their distinctions and contrast.
+The sheet starts light. In Write and Read an author can switch the sheet to a dark reading appearance from View. Store the choice for the account in the current browser, separately from the [interface theme](#ux-001). Apply it to the sheet in every contract this account can open, including read-only revisions. A different account on the same browser starts with its own preference. If browser storage is unavailable, the change applies for the current editing session. Derive dark sheet colours from the document styles so that headings, numbering, links, highlights and tables keep their distinctions and contrast.
 
 The dark sheet is a screen preference only. Client preview, page thumbnails, print, PDF and Word output always use the document’s own colours and letterhead. Comparisons and review highlights remain distinguishable on both sheets.
 
-**Acceptance.** Switch the sheet to dark in Write, open the client preview and download a PDF. Both show the light document. Reopen the contract in the same browser and find the dark sheet. Check text, links, tables and review highlights at 4.5:1 or better on the dark sheet. Changing the sheet creates no revision.
+**Acceptance.** Switch the sheet to dark in Write, open the client preview and download a PDF. Both show the light document. Reopen the contract in the same browser and find the dark sheet. Check text, links, tables and review highlights at 4.5:1 or better on the dark sheet. Change the interface theme and retain the sheet choice. On the same browser, open the contract as a second account and check its own sheet choice. Changing the sheet creates no revision.
+
+**Evidence.** [Account-scoped sheet appearance, contrast, thumbnails and client exports](../../tests/requirements/UX-015/appearance.test.mjs).
 
 <a id="ux-016"></a>
 

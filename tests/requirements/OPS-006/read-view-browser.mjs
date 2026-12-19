@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { chooseDocumentView } from "../../browser/document-view.mjs"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
@@ -89,7 +90,7 @@ try {
     const before = await selection()
     assert(before.offset > 0 && before.offset < 300 && before.to > before.from)
 
-    await button(page, "Read").press("Enter")
+    await chooseDocumentView(page, "Read", "keyboard")
     await canvas.locator('.tiptap[contenteditable="false"]').waitFor()
     await outline.waitFor({ state: "hidden" })
     await inspector.waitFor({ state: "hidden" })
@@ -150,7 +151,7 @@ try {
     await page.keyboard.press("Escape")
     await inspector.waitFor({ state: "hidden" })
     await page.waitForFunction(id => document.activeElement?.dataset.reference === id, target)
-    await button(page, "Write").press("Enter")
+    await chooseDocumentView(page, "Write", "keyboard")
     await canvas.locator('.tiptap[contenteditable="true"]').waitFor()
     await outline.waitFor()
     await inspector.waitFor({ state: "hidden" })
@@ -167,7 +168,7 @@ try {
   const phoneClause = phoneCanvas.locator(`[data-clause="${source}"]`)
   const phoneInspector = phone.getByRole("complementary", { name: "Reference inspector", exact: true })
   await phoneClause.getByRole("heading", { name: /Provision 11$/ }).waitFor()
-  await button(phone, "Read").tap()
+  await chooseDocumentView(phone, "Read", "touch")
   await phoneCanvas.locator('.tiptap[contenteditable="false"]').waitFor()
   const phoneLink = button(phoneClause, "Clause 1")
   await phoneLink.scrollIntoViewIfNeeded()
