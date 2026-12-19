@@ -7,7 +7,13 @@ export async function createInvitationLink(access, { email, role }) {
 }
 
 export async function registerColleague(access, page, { name, email, role, password }) {
-  await page.goto(await createInvitationLink(access, { email, role }))
+  const invitation = await createInvitationLink(access, { email, role })
+  try {
+    await page.goto(invitation)
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.startsWith("page.goto: net::ERR_NETWORK_CHANGED")) throw error
+    await page.goto(invitation)
+  }
   await page.getByLabel("Invited email address", { exact: true }).fill(email)
   await page.getByLabel("Name", { exact: true }).fill(name)
   await page.getByLabel("New password", { exact: true }).fill(password)

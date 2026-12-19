@@ -898,6 +898,18 @@
     "separateChecks": "Separate checks",
     "privateConversations": "Private conversations require separate handling without revealing members’ conversations.",
     "backups": "The operator must confirm which backups are affected and when the last affected backup expires.",
+    "scheduledAt": "Review opens",
+    "dueAt": "Review due since",
+    "unscheduled": "No archive review scheduled.",
+    "requestTitle": "Project deletion request",
+    "requestHelp": "Record your confirmation for the operator. The project remains archived and available for review.",
+    "confirm": "I reviewed the listed dependencies and confirm this request.",
+    "recordRequest": "Record deletion request",
+    "recording": "Recording…",
+    "recorded": "Deletion request recorded.",
+    "confirmationRequired": "Confirm that you reviewed the project dependencies.",
+    "reviewChanged": "This review is no longer current. Reopen it before confirming.",
+    "confirmationFailed": "Could not record the deletion request. Try again.",
     "unavailable": "The deletion review is unavailable. Reopen it from project settings to try again."
   },
   "contractLetterhead": {
