@@ -788,6 +788,18 @@
     "unavailable": "This check is no longer available for confirmation. Reopen the review.",
     "failed": "Could not record the deletion request. Try again."
   },
+  "discussionRetentionReview": {
+    "back": "Back to project settings",
+    "title": "Discussions due for review",
+    "revision": "Anchored to revision {revision, number}",
+    "activity": "Last discussion activity <time></time>",
+    "replies": "{count, plural, one {# reply} other {# replies}}",
+    "reactions": "{count, plural, one {# reaction} other {# reactions}}",
+    "open": "Open discussion",
+    "empty": "No discussions due for review on this page.",
+    "firstPage": "First page",
+    "nextPage": "Next page"
+  },
   "projectRetention": {
     "title": "Retention periods",
     "help": "Enter days until review. Leave a field blank to keep that data indefinitely. Review is required before deletion.",
@@ -795,6 +807,7 @@
     "discussionDays": "Internal discussions (days)",
     "checkDays": "Completed integrity checks (days)",
     "archiveReview": "Archived project review",
+    "openDiscussionReview": "Review discussions",
     "discussionReview": "Discussion review",
     "checkReview": "Completed check review",
     "reviewDue": "Review due",

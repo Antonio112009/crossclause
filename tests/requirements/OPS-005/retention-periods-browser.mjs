@@ -3,13 +3,15 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
+import { addClause, removeClause } from "../../../src/lib/contract.ts"
+import { setClauseReaction } from "../../../src/server/clause-reactions.ts"
 import { createClauseNote, recordClauseActivity } from "../../../src/server/contract-notes.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
-import { createContract, readContract } from "../../../src/server/contracts.ts"
+import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { enqueueIntegrityRun, processIntegrityRun } from "../../../src/server/integrity-runs.ts"
 import { createOrganisation, withOrganisationRead, withOrganisationWrite } from "../../../src/server/organisations.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
-import { readProjectRetention, saveProjectRetention } from "../../../src/server/project-retention.ts"
+import { listDueDiscussions, readProjectRetention, saveProjectRetention } from "../../../src/server/project-retention.ts"
 import { createProject, readProjectSettings } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -17,7 +19,14 @@ import { registerColleague } from "../../browser/invite-colleague.mjs"
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
-const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const fixture = new URL(process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL)
+assert.equal(fixture.hostname, "127.0.0.1")
+assert.equal(fixture.username, "crossclause_app")
+const pool = new Pool({ connectionString: fixture.href })
+const adminFixture = new URL(fixture.href)
+adminFixture.username = "postgres"
+adminFixture.password = "crossclause-synthetic-tests"
+const admin = new Pool({ connectionString: adminFixture.href })
 const browser = await chromium.launch()
 const button = (parent, name) => parent.getByRole("button", { name, exact: true })
 const retentionRegion = page => page.getByRole("region", { name: "Retention periods", exact: true })
@@ -37,6 +46,7 @@ try {
   const scope = { organisationId, projectId: randomUUID(), actorId, contractId: randomUUID() }
   const project = workspace + "/projects/" + scope.projectId
   const settings = project + "/settings"
+  const discussionReview = settings + "/discussion-review"
   assert(await createProject(pool, scope, scope.projectId, "Synthetic retention project"))
   assert(await createContract(pool, scope, "Synthetic retention agreement"))
   const { draft } = await readContract(pool, scope)
@@ -65,6 +75,10 @@ try {
   const editorScope = { ...scope, actorId: access.id }
   const initialPeriods = { archiveDays: 30, discussionDays: 2, checkDays: 1 }
   assert.equal((await editor.request.get(settings)).status(), 404)
+  assert.equal((await editor.request.get(discussionReview)).status(), 404)
+  assert.equal((await owner.request.get(discussionReview.replace(organisationId, other.organisationId))).status(), 404)
+  await owner.goto(discussionReview)
+  await owner.getByRole("status").getByText("No review scheduled", { exact: true }).waitFor()
   assert.equal(await readProjectRetention(pool, editorScope), null)
   assert.equal(await saveProjectRetention(pool, editorScope, { base: 0, requestId: randomUUID(), periods: initialPeriods }), "unavailable")
   assert(await recordClauseActivity(pool, scope, {
@@ -136,6 +150,9 @@ try {
   await hold.getByLabel("Hold reason", { exact: true }).fill("Preserve the synthetic records.")
   await button(hold, "Place hold").click()
   await retention.getByRole("status").getByText(/review is paused/).waitFor()
+  await stale.goto(discussionReview)
+  await stale.getByRole("status").getByText(/review is paused/).waitFor()
+  assert.equal(await stale.getByRole("link", { name: "Open discussion" }).count(), 0)
   const paused = await readProjectRetention(pool, scope, later)
   assert.deepEqual(
     [paused.held, paused.archiveReviewAt, paused.archiveDue, paused.discussionsDue, paused.checksDue],
@@ -150,6 +167,67 @@ try {
   await button(owner, "Restore project").click()
   await owner.getByText("Active", { exact: true }).waitFor()
   assert.equal((await readProjectRetention(pool, scope, later)).archiveReviewAt, null)
+
+  const emptyReview = owner.getByRole("link", { name: "Review discussions", exact: true })
+  await emptyReview.click()
+  await owner.getByText("No discussions due for review on this page.", { exact: true }).waitFor()
+  const replyId = randomUUID()
+  assert(await recordClauseActivity(pool, scope, { noteId: idle.id, id: replyId, kind: "reply", body: "An older reply." }))
+  assert.equal(await setClauseReaction(pool, scope, { noteId: idle.id, kind: "acknowledged", active: true }), "saved")
+  for (let index = 0; index < 25; index++) {
+    assert(await createClauseNote(pool, scope, {
+      id: randomUUID(), revision: 1, clause: draft.order[0], reason: "note", body: "A synthetic earlier discussion.",
+    }))
+  }
+  const old = new Date(Date.now() - 3 * day)
+  await admin.query(`UPDATE crossclause.clause_note SET created_at = $4
+    WHERE (organisation_id, project_id, contract_id) = ($1, $2, $3)`,
+  [organisationId, scope.projectId, scope.contractId, old])
+  await admin.query(`UPDATE crossclause.clause_note_activity SET created_at = $4
+    WHERE (organisation_id, project_id, contract_id) = ($1, $2, $3) AND activity_id = $5`,
+  [organisationId, scope.projectId, scope.contractId, old, replyId])
+  assert.equal((await readProjectRetention(pool, scope)).discussionsDue, "26")
+  const first = await listDueDiscussions(pool, scope)
+  const second = await listDueDiscussions(pool, scope, first.next)
+  const all = [...first.discussions, ...second.discussions]
+  assert.equal(new Set(all.map(({ noteId }) => noteId)).size, 26)
+  assert.equal(second.next, null)
+  assert.equal(all.some(({ noteId }) => noteId === reactivated.id), false)
+  const idleReview = all.find(({ noteId }) => noteId === idle.id)
+  assert.deepEqual([idleReview.revision, idleReview.replies, idleReview.reactions, new Date(idleReview.activityAt)], [1, 1, 1, old])
+
+  const extended = addClause(draft, draft.order[0], `clause-${randomUUID()}`, "Remaining clause")
+  assert(extended)
+  assert.equal((await saveContract(pool, scope, {
+    requestId: randomUUID(), base: 1, draft: removeClause(extended, draft.order[0]),
+  })).status, "saved")
+  await owner.goto(settings)
+  await button(owner, "Archive project").click()
+  await owner.getByText("Archived · Read only", { exact: true }).waitFor()
+  await owner.getByRole("link", { name: "Review discussions", exact: true }).click()
+  await owner.waitForURL(discussionReview)
+  await owner.getByRole("heading", { name: "Discussions due for review", exact: true }).waitFor()
+  assert.equal(await owner.getByRole("link", { name: "Open discussion", exact: true }).count(), 25)
+  await owner.getByRole("link", { name: "Next page", exact: true }).click()
+  await owner.getByRole("link", { name: "First page", exact: true }).waitFor()
+  assert.equal(await owner.getByRole("link", { name: "Open discussion", exact: true }).count(), 1)
+  await owner.getByRole("link", { name: "First page", exact: true }).click()
+  await owner.getByRole("link", { name: "Next page", exact: true }).waitFor()
+  assert.equal(await owner.getByRole("link", { name: "Open discussion", exact: true }).count(), 25)
+  if (second.discussions.some(({ noteId }) => noteId === idle.id)) {
+    await owner.getByRole("link", { name: "Next page", exact: true }).click()
+  }
+  const exactDiscussion = owner.locator(`a[href$="#note-${idle.id}"]`)
+  await exactDiscussion.locator("..").getByText("1 reply · 1 reaction", { exact: true }).waitFor()
+  assert.equal(await owner.getByText("An idle discussion.", { exact: true }).count(), 0)
+  await exactDiscussion.click()
+  const removed = owner.getByRole("region", { name: "Removed clauses", exact: true })
+  await removed.locator("#note-" + idle.id).getByText("An idle discussion.", { exact: true }).waitFor()
+  assert.equal(new URL(owner.url()).hash, "#note-" + idle.id)
+
+  await owner.goto(settings)
+  await button(owner, "Restore project").click()
+  await owner.getByText("Active", { exact: true }).waitFor()
   await discussionDays.fill("")
   await button(retention, "Save retention periods").click()
   await retention.getByText("No review scheduled", { exact: true }).waitFor()
@@ -158,5 +236,5 @@ try {
   assert.equal(cleared.discussionsDue, null)
   assert.equal(cleared.checksDue, "1")
 } finally {
-  await Promise.all([browser.close(), pool.end()])
+  await Promise.all([browser.close(), pool.end(), admin.end()])
 }
