@@ -187,3 +187,47 @@ From a clause paragraph, /definition opens a term and meaning form. Saving adds 
 Extend the [command palette](#ux-004) with English and Russian requests for navigation, search, comparisons and permitted actions. Show interpreted scope, filters, revision selection and proposed operation. Clarify ambiguous terms such as active contracts when status is not recorded. Use [workspace search](connections.md#lnk-009) and current permissions. Link results to evidence and distinguish verified absence from incomplete review. Prefer local lookups for structured queries. Preview changes and require confirmation for writes. Apply [budget controls](models.md#mdl-003) before model calls.
 
 **Acceptance.** Find agreements missing liability caps, payment periods over 30 days and clauses the user flagged for client discussion. Compare termination terms across the selected company’s confirmed active agreements. Distinguish business from calendar days and missing data from a negative result. Do not mix isolated organisations, broaden permissions or make changes on an ambiguous request.
+
+<a id="ux-014"></a>
+
+### UX-014 · M0 · draft · Work from one editor toolbar, menus and a status bar
+
+Keep at most three bars above the sheet: the workspace bar, the contract tabs and one editing toolbar. Place a **File** menu and a **View** menu at the start of the editing toolbar. File offers Save version, Versions, Contract details, Download and Client preview. Page setup appears in File once [print settings](templates.md#tpl-002) are editable from the editor. View offers Write, Read and Structure from [document views](drafting.md#doc-012), [sheet appearance](#ux-015), the outline and inspector toggles and the [link map](connections.md#lnk-012). Show the current view name on the View control. Keep undo and redo as toolbar buttons with the standard shortcuts.
+
+Because the draft [saves automatically](drafting.md#doc-003), File offers no plain Save. Save version records a named version through [version labels](drafting.md#doc-014). Versions lists named versions first and can include every saved revision with its author and time.
+
+Contract details shows the full title, governing law, contract language, type, client, folder, review status and tags. Editors change permitted fields there. Readers see the same fields without edit controls.
+
+Show a single-line status bar below the work area. It holds the save state and last confirmed save time, the revision number with a link to Versions, the [colleagues in the draft](collaboration.md#col-002), the current clause and the number of open drafting questions. Show the save state only in the status bar. Keep the status bar visible from 1024 px. Below 1280 px shorten its labels, truncate the clause title and keep the full text in a tooltip rather than hiding items. Below 1024 px keep the save state and move the rest into View.
+
+**Acceptance.** At 1280 × 800 and 1024 × 768 the editor shows no more than three bars above the sheet and one below it. Choose Read and then Structure from View, return to Write and keep the caret. Save version from File, find it at the top of Versions and see every intermediate revision after expanding the list. Go offline and see the status bar change without losing focus. A reader opens Contract details without edit controls. Russian labels fit without wrapping the toolbar at 1280 px.
+
+<a id="ux-015"></a>
+
+### UX-015 · M0 · draft · Choose the sheet appearance while editing
+
+The sheet starts light. In Write and Read an author can switch the sheet to a dark reading appearance from View. Store the choice for the account in the current browser, separately from the [interface theme](#ux-001). Derive dark sheet colours from the document styles so that headings, numbering, links, highlights and tables keep their distinctions and contrast.
+
+The dark sheet is a screen preference only. Client preview, page thumbnails, print, PDF and Word output always use the document’s own colours and letterhead. Comparisons and review highlights remain distinguishable on both sheets.
+
+**Acceptance.** Switch the sheet to dark in Write, open the client preview and download a PDF. Both show the light document. Reopen the contract in the same browser and find the dark sheet. Check text, links, tables and review highlights at 4.5:1 or better on the dark sheet. Changing the sheet creates no revision.
+
+<a id="ux-016"></a>
+
+### UX-016 · M1 · draft · Switch the right panel between clause tools and chat
+
+Give the right panel two top-level modes: **Clause** and **Chat**. Clause holds references, drafting questions and notes for the current clause. Chat holds the [scoped chat session](assistant.md#ast-005) alone. Show the switch above the panel content and keep its position the same in both modes. Each mode keeps its scroll position, unfinished input and selection when the user switches. Opening a reference from the sheet switches to Clause and returns to Chat on Back, following [inspector continuity](#ux-007). An author can drag selected wording from the sheet into Chat to attach it as context, with the same scope rules as [selection actions](#ux-011).
+
+The panel can move to the left or right edge of the work area. Remember its side and width for the account in the current browser.
+
+**Acceptance.** Type an unsent message in Chat, open a nested reference from the sheet and return to Chat with the message intact. Drag a selected sentence into Chat and see it attached with its clause number. Move the panel to the left, reload and find it there. Without model services the Chat mode is unavailable and explains why.
+
+<a id="ux-017"></a>
+
+### UX-017 · M1 · draft · Keep several projects open in parallel tabs
+
+Let an author keep contracts from different projects of the same organisation open as tabs and switch between them without losing each tab’s view, position and panel state. Show the project name in each tab’s tooltip and in the workspace bar for the active tab. Apply [tab retention and access checks](#ux-003) to each tab.
+
+**Open question.** Whether tabs from different organisations may share one window. Option A keeps one organisation per window and asks the author to open another window for a second organisation. Option B allows mixed tabs, marks each with its organisation colour and name and asks for confirmation before pasting text from one organisation into another. Either option must preserve [isolation](workspace.md#org-006).
+
+**Acceptance.** Open contracts from two projects, move the caret in each and switch back and forth. Both keep their positions and panels. Revoking access to one project removes its tab and leaves the other open.
