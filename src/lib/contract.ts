@@ -372,15 +372,71 @@ export function clauseSplitPoint(editor: Editor): ClauseSplitPoint | undefined {
   return { source, original, index, offset }
 }
 
-export function splitClauseInEditor(editor: Editor, point: ClauseSplitPoint, id: ClauseId, value: string) {
+type SplitReference = {
+  position: number
+  sourceTitle: string
+  sourceNumber: number
+  occurrence: number
+  wording: string
+  before: string
+  after: string
+}
+
+export function reviewClauseSplit(editor: Editor) {
+  const point = clauseSplitPoint(editor)
+  if (!point) return
+  const document = editor.state.doc
+  const links: SplitReference[] = []
+  const occurrences = new Map<number, number>()
+  let definedTerms = 0
+  document.descendants((node, position) => {
+    const target = node.attrs.target
+    if (node.type.name !== "reference" || !isTarget(target) || targetClause(target) !== point.source) return
+    if (target !== point.source) {
+      definedTerms++
+      return
+    }
+    const resolved = document.resolve(position)
+    const { parent, parentOffset } = resolved
+    const source = resolved.node(1)
+    const sourceNumber = resolved.index(0) + 1
+    const occurrence = (occurrences.get(sourceNumber) ?? 0) + 1
+    occurrences.set(sourceNumber, occurrence)
+    const start = Math.max(0, parentOffset - 70)
+    const endOfLink = parentOffset + node.nodeSize
+    const end = Math.min(parent.content.size, endOfLink + 70)
+    links.push({
+      position, sourceNumber, occurrence,
+      sourceTitle: source.attrs.title,
+      wording: node.attrs.label,
+      before: (start ? "…" : "") + parent.textBetween(start, parentOffset, " ", splitContextText),
+      after: parent.textBetween(endOfLink, end, " ", splitContextText) + (end < parent.content.size ? "…" : ""),
+    })
+  })
+  return { point, document, links, definedTerms }
+}
+
+function splitContextText(node: ProseMirrorNode) {
+  return node.attrs.label ?? node.attrs.value ?? " "
+}
+
+export function splitClauseInEditor(editor: Editor, review: NonNullable<ReturnType<typeof reviewClauseSplit>>,
+  id: ClauseId, value: string, redirected: readonly number[]) {
   const title = readTitle(value)
   if (!title || !editor.isEditable || !isAddedId(id)) return false
+  const eligible = new Set(review.links.map(link => link.position))
+  if (redirected.some(position => !eligible.has(position))) return false
+  const { point } = review
   return editor.commands.command(({ state, tr }) => {
+    if (!state.doc.eq(review.document)) return false
+    const order = documentOrder(state.doc)
     const start = clauseStart(state.doc, point.source)
-    if (start === undefined || clauseStart(state.doc, id) !== undefined) return false
+    if (!order || start === undefined || order.includes(id)) return false
     const position = state.doc.resolve(start).before(1)
-    const clause = state.doc.nodeAt(position)
-    if (!clause?.eq(point.original)) return false
+    // The reviewed positions still match the draft until the clause is split.
+    for (const at of redirected) tr.setNodeAttribute(at, "target", id)
+    const clause = tr.doc.nodeAt(position)
+    if (!clause) throw Error("The reviewed clause is missing")
     const children: ProseMirrorNode[] = []
     clause.forEach(child => children.push(child))
     const { index, offset } = point
@@ -389,13 +445,11 @@ export function splitClauseInEditor(editor: Editor, point: ClauseSplitPoint, id:
     const after = children.slice(index + 1)
     if (offset > 0) before.push(paragraph.cut(0, offset))
     if (offset < paragraph.content.size || !paragraph.content.size) after.unshift(paragraph.cut(offset))
-    if (!before.length || !after.length) return false
+    if (!before.length || !after.length) throw Error("The reviewed split point is invalid")
 
     const retained = clause.copy(Fragment.fromArray(before))
     const added = clause.type.create({ id, title }, Fragment.fromArray(after))
     closeHistory(tr).setMeta(structureChange, true)
-    const order = documentOrder(state.doc)
-    if (!order) return false
     order.splice(order.indexOf(point.source) + 1, 0, id)
     tr.replaceWith(position, position + clause.nodeSize, [retained, added])
     normaliseContractMarkup(tr, order)

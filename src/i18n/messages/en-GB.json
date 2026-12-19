@@ -495,6 +495,20 @@
     "snapshot": "Name a snapshot",
     "print": "Print preview"
   },
+  "splitClause": {
+    "title": "Split clause",
+    "trigger": "Split clause at the caret",
+    "close": "Close split dialogue",
+    "describe": "Move the text after the caret into a new clause after {title}.",
+    "newTitle": "New clause title",
+    "references": "References to this clause",
+    "selectLinks": "Select the links that should open the new clause.",
+    "source": "Clause {number} · {title} · link {occurrence}",
+    "definedTerms": "Review defined-term links separately in the editor.",
+    "missingTitle": "Enter a title for the new clause.",
+    "stale": "The draft changed. Close this dialogue and choose the split point again.",
+    "submit": "Split at caret"
+  },
   "password": {
     "hidePassword": "Hide password",
     "showPassword": "Show password",
