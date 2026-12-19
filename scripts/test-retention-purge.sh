@@ -52,8 +52,22 @@ run_sql "
     CASE WHEN run_id = '$run' THEN '$request'::uuid ELSE '$held_request'::uuid END, requester_id, 'Fixture owner'
   FROM crossclause.integrity_run WHERE status = 'completed';" >/dev/null
 
-mkdir "$work/archives" "$work/journal" "$work/shims"
-archive=$(bash scripts/backup-database.sh "$work/archives" "${options[@]}")
+mkdir "$work/archives" "$work/legacy" "$work/after" "$work/overdue" "$work/corrupt" "$work/journal" "$work/shims"
+if CROSSCLAUSE_BACKUP_RETENTION_DAYS=0 bash scripts/backup-database.sh "$work/archives" "${options[@]}" \
+  > "$work/output" 2> "$work/error"; then
+  echo "Expected an invalid archive retention period to fail." >&2
+  exit 1
+fi
+test ! -s "$work/output"
+grep -Fq 'Set CROSSCLAUSE_BACKUP_RETENTION_DAYS to a whole number' "$work/error"
+archive=$(CROSSCLAUSE_BACKUP_RETENTION_DAYS=5 bash scripts/backup-database.sh "$work/archives" "${options[@]}")
+before=$(date -u +%s)
+last_archive=$(CROSSCLAUSE_BACKUP_RETENTION_DAYS=9 bash scripts/backup-database.sh "$work/archives" "${options[@]}")
+after=$(date -u +%s)
+last_expiry=$(sed -n 's/^expires_unix=//p' "$last_archive/retention-info.txt")
+(( last_expiry >= before + 9 * 86400 && last_expiry <= after + 9 * 86400 ))
+last_expiry_utc=$(node -e 'console.log(new Date(Number(process.argv[1]) * 1000).toISOString().replace(".000Z", "Z"))' "$last_expiry")
+legacy=$(CROSSCLAUSE_BACKUP_RETENTION_DAYS= bash scripts/backup-database.sh "$work/legacy" "${options[@]}")
 export CROSSCLAUSE_FIXTURE_DOCKER=$(command -v docker)
 export CROSSCLAUSE_FIXTURE_SYNC=
 if sync --version 2>/dev/null | grep -q '^sync (GNU coreutils) '; then
@@ -185,6 +199,42 @@ test "$(run_sql 'SELECT count(*) FROM crossclause.integrity_run')" = 5
 test "$(run_sql "SELECT count(*) FROM crossclause.integrity_run_receipt WHERE organisation_id = '$other_organisation'")" = 2
 test "$(run_sql "SELECT count(*) FROM crossclause.integrity_run WHERE organisation_id = '$organisation' AND run_id = '$retry' AND retry_of IS NULL")" = 1
 test "$(run_sql 'SELECT count(*) FROM crossclause.integrity_deletion_request')" = 5
+
+report() {
+  bash scripts/report-integrity-backup-expiry.sh "$1" "$organisation" "$project" "${2:-$request}" "${options[@]}"
+}
+archived_after_purge=$(CROSSCLAUSE_BACKUP_RETENTION_DAYS=30 bash scripts/backup-database.sh "$work/after" "${options[@]}")
+test "$(report "$work/after")" = $'status=none\naffected_archives=0\nunknown_archives=0\ninventory_changed=false\nlast_expiry_utc=none'
+cp -R -- "$archived_after_purge" "$work/archives/"
+expected=$'status=scheduled\naffected_archives=2\nunknown_archives=0\ninventory_changed=false\nlast_expiry_utc='"$last_expiry_utc"
+test "$(report "$work/archives")" = "$expected"
+
+mv -- "$legacy" "$work/archives/renamed-undated-archive"
+test "$(report "$work/archives")" = $'status=unknown\naffected_archives=3\nunknown_archives=1\ninventory_changed=false\nlast_expiry_utc=unknown'
+mv -- "$work/archives/renamed-undated-archive" "$work/legacy/"
+
+mkdir "$work/archives/.crossclause-installation.incomplete"
+test "$(report "$work/archives")" = $'status=unknown\naffected_archives=2\nunknown_archives=1\ninventory_changed=false\nlast_expiry_utc=unknown'
+rmdir "$work/archives/.crossclause-installation.incomplete"
+
+cp -R -- "$archive" "$work/overdue/"
+overwritten="$work/overdue/${archive##*/}"
+printf '%s\n' 'format=crossclause-backup-retention-1' 'expires_unix=86400' > "$overwritten/retention-info.txt"
+test "$(report "$work/overdue")" = $'status=unknown\naffected_archives=1\nunknown_archives=1\ninventory_changed=false\nlast_expiry_utc=unknown'
+(cd "$overwritten" && sha256sum SHA256SUMS retention-info.txt > RETENTION-SHA256SUMS)
+test "$(report "$work/overdue")" = $'status=overdue\naffected_archives=1\nunknown_archives=0\ninventory_changed=false\nlast_expiry_utc=1970-01-02T00:00:00Z'
+test -f "$overwritten/database.dump"
+
+cp -R -- "$archive" "$work/corrupt/"
+printf '%s\n' 'Synthetic checksum mismatch' >> "$work/corrupt/${archive##*/}/database.dump"
+test "$(report "$work/corrupt")" = $'status=unknown\naffected_archives=0\nunknown_archives=1\ninventory_changed=false\nlast_expiry_utc=unknown'
+
+if report "$work/archives" "$held_request" > "$work/output" 2> "$work/error"; then
+  echo 'Reported archive expiry for a cancelled deletion.' >&2
+  exit 1
+fi
+test ! -s "$work/output"
+grep -Fq 'No completed deletion matches the supplied identifiers.' "$work/error"
 
 recovered_volume=$(bash scripts/restore-database.sh "$archive" --replay-deletions "$work/journal" 2> "$work/restored")
 grep -Fxq 'Removed 1 integrity runs while replaying confirmed deletions.' "$work/restored"

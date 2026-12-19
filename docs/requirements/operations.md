@@ -101,6 +101,10 @@ Show the reference of a recorded deletion request to the owner. A Compose operat
 
 **Evidence.** [Operator deletion, interrupted commit and journal replay](../../tests/requirements/OPS-005/deletion-operator.test.mjs).
 
+A Compose operator can report the backup expiry for a completed integrity-run deletion using its organisation, project and request identifiers and one protected backup directory. Allow an explicit retention period in elapsed days at backup publication. Store the resulting UTC date with checksums tied to the archive and keep existing archives usable. Inspect the archived table data for the exact organisation, project, contract and run without restoring it or printing the data. Report the latest scheduled expiry of matching archives that are still present. Distinguish no matching archive, a past-due expiry, and an unknown expiry caused by an unreadable archive, an incomplete inventory, or missing or invalid retention metadata on a matching archive. A schedule does not certify destruction. The report is limited to the selected directory.
+
+**Evidence.** [Exact archived run matching and scheduled, overdue and unknown backup expiry](../../tests/requirements/OPS-005/deletion-operator.test.mjs).
+
 An organisation owner can place or release a preservation hold on a project, including an archived project. Require a reason and show the current state and its attributed history in project settings. Keep each decision as an immutable event. A retry preserves the event for that request and a competing change requires the owner to reopen the settings. A hold stays attached to the project across archive and restoration.
 
 In project settings, an organisation owner can set independent retention periods for the archived project, internal discussions and completed integrity runs. Accept one to 36,500 days per category, with an empty field meaning no scheduled review. Append each changed policy with its author, UTC time and request identifier. An exact retry retains the original event, and a competing edit requires the owner to reopen settings. Keep the settings available in archived projects.
