@@ -11,9 +11,11 @@ const generalDraftingQuestions = [
     text: "What should happen if a deadline is missed?", reason: "Agree how each party gives notice and what happens to dependent dates or payments." },
 ] as const satisfies readonly StarterQuestion[]
 
+export const inspectionPeriodQuestion = "payment-inspection-period"
+
 const acceptanceClause = { clause: "Acceptance", otherClauseTitles: ["Delivery and acceptance", "Testing and acceptance"] }
 export const acceptancePaymentQuestions: readonly StarterQuestion[] = [
-  { ...acceptanceClause, id: "payment-inspection-period", material: true,
+  { ...acceptanceClause, id: inspectionPeriodQuestion, material: true,
     text: "How long does the client have to inspect the work?",
     reason: "When payment follows acceptance, the inspection window affects when payment becomes due." },
   { ...acceptanceClause, id: "payment-inspection-no-response", material: true,
@@ -64,10 +66,20 @@ export type DraftingDecision = {
   needsReview: boolean
 }
 
+export type InspectionScheduleSource = {
+  id: string
+  title: string
+  snapshot: string
+  revision: number
+  value: string
+  href: string
+}
+
 export type DraftingGuidance = {
   preferenceKey: string
   questions: readonly StarterQuestion[]
   decisions: readonly DraftingDecision[]
+  inspectionSources?: { agreementRevision: number; sources: InspectionScheduleSource[] }
   actions?: Record<string, (previous: string | null, form: FormData) => Promise<string | null>>
 }
 
