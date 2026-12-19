@@ -60,12 +60,17 @@ export function SavedDraftCheck({ saved, starter, href, unsaved, hidden }: {
           <div><dt>{t("legalPack")}</dt><dd>{t("packUnavailable")}</dd></div>
         </dl>
         <p>{t(`nextSteps.${result.scope.nextStep}`, { dates: t(`dateLabels.${result.scope.datesNeeded}`) })}</p>
+        <p>{t("markerExample")}</p>
       </details>
       {result.starter && <p>{t("starter", { title: result.starter.title, version: result.starter.version })}</p>}
       {result.findings.length > 0 ? <ul>
         {result.findings.map(finding => <li key={finding.id}>
-          <div><strong>{finding.kind === "broken-reference" ? t("brokenReference", { count: finding.count })
-            : t(finding.kind === "empty-clause" ? "emptyClause" : "missingSection")}</strong><span>{finding.heading}</span>
+          <div>
+            <strong>{finding.kind === "broken-reference" ? t("brokenReference", { count: finding.count })
+              : finding.kind === "unfilled-field" ? t("unfilledField", { count: finding.count })
+              : t(finding.kind === "empty-clause" ? "emptyClause" : "missingSection")}</strong>
+            <span>{finding.heading}</span>
+            {finding.kind === "unfilled-field" && <span>{finding.fields.join(", ")}</span>}
             {finding.clause && affected?.has(finding.clause) && <span className="font-semibold">{t("relatedEdit")}</span>}
           </div>
           <a href={contractLink(href, { revision: result.checked.revision, clause: finding.clause })}

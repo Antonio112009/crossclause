@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { parseIntegrityRulesVersion } from "@/lib/draft-integrity"
 import { identityUnavailable } from "@/server/access-http"
 import { organisationSessionAccess } from "@/server/organisation-two-factor"
 import { getAuthRuntime, readSession } from "@/server/auth"
@@ -13,8 +14,12 @@ export async function GET(request: Request, { params }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
 }) {
   const { organisationId, projectId, contractId } = await params
-  const snapshots = new URL(request.url).searchParams.getAll("snapshot")
-  if (snapshots.length !== 1 || ![organisationId, projectId, contractId, snapshots[0]].every(validUuid)) {
+  const search = new URL(request.url).searchParams
+  const snapshots = search.getAll("snapshot")
+  const versions = search.getAll("rules")
+  const rulesVersion = parseIntegrityRulesVersion(versions[0])
+  if (snapshots.length !== 1 || versions.length > 1 || rulesVersion === null ||
+      ![organisationId, projectId, contractId, snapshots[0]].every(validUuid)) {
     return Response.json({ error: "not_found" }, { status: 404, headers: noStore })
   }
   try {
@@ -28,7 +33,7 @@ export async function GET(request: Request, { params }: {
     }
     const report = await readSnapshotIntegrity(auth.applicationPool, {
       organisationId, projectId, contractId, actorId: session.user.id,
-    }, snapshots[0], { requireExport: true })
+    }, snapshots[0], { requireExport: true, rulesVersion })
     if (!report) return Response.json({ error: "not_found" }, { status: 404, headers: noStore })
     return new Response(integrityMarkdown(report, auth.origin), {
       headers: {

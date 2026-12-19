@@ -98,6 +98,15 @@ try {
   assert.equal(await recordIntegrityAssignment(pool, scope, { ...assignmentInput, assigneeId: readerId }), "unavailable")
   assert.equal(await recordIntegrityAssignment(pool, scope, { ...assignmentInput, finding: "missing-finding" }), "unavailable")
 
+  await reviewer.goto(report + "&rules=2")
+  await (await assignment(reviewer, actorId)).click()
+  await card(reviewer).getByText("Assigned to Fixture reviewer", { exact: true }).waitFor()
+  assert.equal((await readSnapshotIntegrity(pool, scope, alias.id, { rulesVersion: 2 })).assignments.get(finding.id)[0].assigneeId, actorId)
+  assert.equal((await readSnapshotIntegrity(pool, scope, snapshot.id)).assignments.size, 0)
+  const oldDownload = await editor.request.get(contract + "/checks/report?snapshot=" + snapshot.id + "&rules=2")
+  assert.equal(oldDownload.status(), 200)
+  assert((await oldDownload.text()).includes("Assigned to Fixture reviewer"))
+
   await owner.goto(report)
   const staleAssignment = await assignment(owner, actorId)
   await reviewer.goto(report)

@@ -5,8 +5,9 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
-import { enqueueIntegrityRun, integrityCheck, listIntegrityRuns, processIntegrityRun } from "../../../src/server/integrity-runs.ts"
+import { enqueueIntegrityRun, integrityCheck, listIntegrityRuns, processIntegrityRun, retryIntegrityRun } from "../../../src/server/integrity-runs.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
+import { withOrganisationWrite } from "../../../src/server/organisations.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { linkSnapshotSchedule, unlinkSnapshotSchedule } from "../../../src/server/snapshot-schedules.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
@@ -50,16 +51,24 @@ try {
   }
   assert(await createProject(pool, base, base.projectId, "Schedule run fixture"))
   const project = workspace + "/projects/" + base.projectId
-  async function snapshot(title, name) {
+  async function snapshot(title, name, wording) {
     const scope = { ...base, contractId: randomUUID(), snapshotId: randomUUID() }
     assert(await createContract(pool, scope, title))
-    assert(await nameContractSnapshot(pool, scope, { id: scope.snapshotId, revision: 1, name }))
-    return scope
+    let revision = 1
+    if (wording) {
+      const { draft } = await readContract(pool, scope)
+      draft.clauses[draft.order[0]].content[0].content = [{ type: "text", text: wording }]
+      const saved = await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })
+      assert.equal(saved.status, "saved")
+      revision = saved.revision
+    }
+    assert(await nameContractSnapshot(pool, scope, { id: scope.snapshotId, revision, name }))
+    return { ...scope, revision }
   }
 
   const agreement = await snapshot("Recorded agreement", "Agreement at signing")
   const chosen = await snapshot("Inspection schedule", "Original inspection terms")
-  const omitted = await snapshot("Pricing schedule", "Original price sheet")
+  const omitted = await snapshot("Pricing schedule", "Original price sheet", "The schedule price is [[Schedule price]].")
   const firstLink = randomUUID()
   const otherLink = randomUUID()
   assert(await linkSnapshotSchedule(pool, agreement, firstLink, chosen.contractId + ":" + chosen.snapshotId))
@@ -72,16 +81,16 @@ try {
   await page.goto(report)
   const runs = page.getByRole("region", { name: "Saved check runs", exact: true })
   const schedule = runs.getByRole("checkbox", { name: "Inspection schedule · Original inspection terms · Revision 1", exact: true })
-  const otherSchedule = runs.getByRole("checkbox", { name: "Pricing schedule · Original price sheet · Revision 1", exact: true })
+  const otherSchedule = runs.getByRole("checkbox", { name: "Pricing schedule · Original price sheet · Revision 2", exact: true })
   await otherSchedule.waitFor()
-  await runs.getByRole("checkbox", { name: "Empty clauses and unresolved references", exact: true }).uncheck()
+  await runs.getByRole("checkbox", { name: "Empty clauses, unresolved references and unfilled drafting fields", exact: true }).uncheck()
   await runs.getByRole("checkbox", { name: "Missing starter sections", exact: true }).uncheck()
   await schedule.check()
   await button(runs, "Queue selected checks").click()
   await runs.getByText("queued", { exact: true }).waitFor()
   const [original] = await listIntegrityRuns(pool, agreement, agreement.snapshotId)
   assert.equal(original.checks, 0)
-  assert.equal(original.executorVersion, 2)
+  assert.deepEqual([original.rulesVersion, original.executorVersion], [3, 3])
   assert.deepEqual(original.scheduleInputs.map(item => [item.linkId, item.revision]), [[firstLink, 1]])
   const originalItem = runs.locator("#check-run-" + original.id)
   await originalItem.getByRole("link", { name: /Inspection schedule.*Revision 1/ }).waitFor()
@@ -94,9 +103,12 @@ try {
   assert.equal(await enqueueIntegrityRun(pool, agreement, agreement.snapshotId, original.id, 0, [firstLink]), true)
   assert.equal(await enqueueIntegrityRun(pool, agreement, agreement.snapshotId, randomUUID(), 0, [firstLink]), false)
 
-  assert.equal((await pool.query("SELECT run_id FROM crossclause.claim_integrity_run($1, 1)", [randomUUID()])).rowCount, 0)
+  for (const previousExecutor of [1, 2]) {
+    const claim = await pool.query("SELECT run_id FROM crossclause.claim_integrity_run($1, $2)", [randomUUID(), previousExecutor])
+    assert.equal(claim.rowCount, 0)
+  }
   const lease = randomUUID()
-  const claim = await pool.query("SELECT run_id FROM crossclause.claim_integrity_run($1, 2)", [lease])
+  const claim = await pool.query("SELECT run_id FROM crossclause.claim_integrity_run($1, 3)", [lease])
   assert.equal(claim.rows[0].run_id, original.id)
   assert.equal((await pool.query("SELECT crossclause.finish_integrity_run($1, 'failed', NULL) AS accepted", [lease])).rows[0].accepted, true)
   await button(runs, "Refresh run status").click()
@@ -133,6 +145,44 @@ try {
   const normalized = new Map(partial.result.schedules.map(entry => [entry.linkId, entry.status]))
   assert.equal(normalized.get(newLink), "completed")
   assert.equal(normalized.get(otherLink), "failed")
+
+  const latestPriceRun = randomUUID()
+  assert(await enqueueIntegrityRun(pool, agreement, agreement.snapshotId, latestPriceRun, 0, [otherLink]))
+  const oldPriceRun = randomUUID()
+  assert.equal(await withOrganisationWrite(pool, agreement, async client => (await client.query(
+    "INSERT INTO crossclause.integrity_run " +
+    "(organisation_id, project_id, contract_id, snapshot_id, run_id, revision, requester_id, rules_version, executor_version, checks, schedule_links) " +
+    "VALUES ($1, $2, $3, $4, $5, 1, $6, 2, 2, 0, $7)",
+    [agreement.organisationId, agreement.projectId, agreement.contractId, agreement.snapshotId, oldPriceRun, agreement.actorId, [otherLink]],
+  )).rowCount), 1)
+  const oldLease = randomUUID()
+  const claimOld = await pool.query("SELECT run_id FROM crossclause.claim_integrity_run($1, 2)", [oldLease])
+  assert.equal(claimOld.rows[0].run_id, oldPriceRun)
+  assert.equal((await pool.query("SELECT crossclause.finish_integrity_run($1, 'failed', NULL) AS accepted", [oldLease])).rows[0].accepted, true)
+  assert((await listIntegrityRuns(pool, agreement, agreement.snapshotId)).find(run => run.id === oldPriceRun).retryable)
+  assert(await unlinkSnapshotSchedule(pool, agreement, otherLink))
+  const oldPriceRetry = randomUUID()
+  assert(await retryIntegrityRun(pool, agreement, agreement.snapshotId, oldPriceRun, oldPriceRetry))
+  assert(await retryIntegrityRun(pool, agreement, agreement.snapshotId, oldPriceRun, oldPriceRetry))
+  assert(await processIntegrityRun(pool))
+  assert(await processIntegrityRun(pool))
+  assert.equal(await processIntegrityRun(pool), false)
+  const priceRuns = await listIntegrityRuns(pool, agreement, agreement.snapshotId)
+  const latestPrice = priceRuns.find(run => run.id === latestPriceRun)
+  const historicalPrice = priceRuns.find(run => run.id === oldPriceRetry)
+  assert.deepEqual([latestPrice.rulesVersion, latestPrice.executorVersion], [3, 3])
+  assert.deepEqual([historicalPrice.rulesVersion, historicalPrice.executorVersion], [2, 2])
+  assert.equal(historicalPrice.scheduleInputs[0].revision, omitted.revision)
+  assert.equal(historicalPrice.result.schedules[0].findingCount, 0)
+  assert.deepEqual(latestPrice.result.schedules[0].findings[0].fields, ["Schedule price"])
+
+  await button(runs, "Refresh run status").click()
+  const priceSchedule = runs.locator("#check-run-" + latestPriceRun).getByRole("region", { name: "Schedule check results" })
+  const priceFinding = priceSchedule.getByRole("link", { name: /^Unfilled drafting field/ })
+  await priceSchedule.getByText("Schedule price", { exact: true }).waitFor()
+  const omittedClause = (await readContract(pool, omitted, omitted.revision)).draft.order[0]
+  assert.equal(new URL(await priceFinding.getAttribute("href"), origin).href,
+    project + "/contracts/" + omitted.contractId + "?revision=" + omitted.revision + "&clause=" + omittedClause)
 
   await page.goto(project + "/people")
   const colleague = { email: "schedule-run-reader@example.test", name: "Schedule run reader", role: "reader", password }
