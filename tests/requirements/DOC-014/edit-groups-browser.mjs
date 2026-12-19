@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { listContractEditGroups } from "../../../src/server/contract-edit-history.ts"
+import { listContractSnapshots, restoreContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { applyHistoricalUndo } from "../../../src/server/historical-undo.ts"
 import { createContract, listContractRevisions, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { withOrganisationRead } from "../../../src/server/organisations.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
@@ -138,6 +140,45 @@ try {
   assert.deepEqual(older.groups.map(group => [group.firstRevision, group.lastRevision]),
     [[9, 9], [8, 8], [7, 7], [6, 6], [5, 5], [4, 4], [2, 3]])
   assert.equal(older.olderThan, undefined)
+
+  const [checkpoint] = await listContractSnapshots(pool, scope)
+  assert.equal(checkpoint.revision, 5)
+  const restore = { base: 39, requestId: randomUUID() }
+  assert.equal((await restoreContractSnapshot(pool, scope, checkpoint.id, restore)).revision, 40)
+  assert.equal((await restoreContractSnapshot(pool, scope, checkpoint.id, restore)).revision, 40)
+  const reversal = { revision: 40, base: 40, requestId: randomUUID() }
+  assert.equal((await applyHistoricalUndo(pool, scope, reversal)).revision, 41)
+  assert.equal((await applyHistoricalUndo(pool, scope, reversal)).revision, 41)
+
+  const [reversed, restored] = (await listContractEditGroups(pool, scope)).groups
+  assert.deepEqual([reversed.firstRevision, reversed.lastRevision, reversed.restoredFrom, reversed.undoesRevision], [41, 41, null, 40])
+  assert.deepEqual([restored.firstRevision, restored.lastRevision, restored.restoredFrom, restored.undoesRevision], [40, 40, 5, null])
+  assert(reversed.authorId === scope.actorId && restored.authorId === scope.actorId)
+  assert.deepEqual((await listContractEditGroups(pool, editorScope)).groups, [])
+
+  const next = structuredClone((await readContract(pool, scope)).draft)
+  addWording(next, first, "A later save outside the comparison.")
+  assert.equal((await saveContract(pool, scope, {
+    requestId: randomUUID(), editorSessionId: randomUUID(), base: 41, draft: next,
+  })).revision, 42)
+  await history.goto(versions + "?history=edits")
+  for (const [label, selected, before, last] of [
+    ["Restored from revision 5", 5, 39, 40],
+    ["Reversed revision 40", 40, 40, 41],
+  ]) {
+    const source = region.getByRole("link", { name: label, exact: true })
+    await source.waitFor()
+    assert.equal(await source.count(), 1)
+    assert.equal(await source.getAttribute("href"), new URL(contract).pathname + "?revision=" + selected)
+    const entry = rows.filter({ has: history.getByRole("link", { name: label, exact: true }) })
+    await entry.getByText("Browser Owner (you)", { exact: false }).waitFor()
+    assert.equal(await entry.locator("time").count(), 1)
+    await entry.getByRole("link", { name: "View changes from revision " + before + " to " + last, exact: true }).click()
+    const compared = history.getByRole("region", { name: "Revision " + before + " compared with " + last, exact: true })
+    await compared.getByText(/Synthetic isolated editing session 38/).waitFor()
+    assert.equal(await compared.getByText(/A later save outside the comparison/).count(), 0)
+    assert.equal((await editor.request.get(history.url())).status(), 404)
+  }
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
