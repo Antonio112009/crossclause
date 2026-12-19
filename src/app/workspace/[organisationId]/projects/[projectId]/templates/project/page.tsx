@@ -8,9 +8,11 @@ import { workspaceIdentity } from "@/app/_identity"
 import { DraftCreationForm } from "@/components/draft-creation-form"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { clauseOutline } from "@/lib/clause-hierarchy"
 import { targetTitle } from "@/lib/contract"
 import { contractRevisionNumber } from "@/lib/contract-links"
 import { draftingBriefFields } from "@/lib/drafting-brief"
+import { projectTemplateHeadingRows, type ProjectTemplateHeadings } from "@/lib/project-template-outlines"
 import { readContractSnapshot } from "@/server/contract-snapshots"
 import { contractTitleLimit, readContract } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -45,7 +47,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
   if (!project || project.archivedAt || (organisation?.role !== "owner" && organisation?.role !== "editor")) notFound()
   const canManage = organisation.role === "owner"
   if (manage && !canManage) notFound()
-  let source: { id: string; name: string; revision: number; headings: string[] } | null = null
+  let source: (ProjectTemplateHeadings & { id: string; name: string; revision: number }) | null = null
   if (typeof sourceContract === "string" && typeof sourceSnapshot === "string") {
     const sourceScope = { ...scope, contractId: sourceContract }
     const snapshot = await readContractSnapshot(pool, sourceScope, sourceSnapshot).catch(() => undefined)
@@ -55,7 +57,8 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
     if (saved === undefined) return <IdentityUnavailable />
     if (!saved?.canEdit) notFound()
     source = { id: snapshot.id, name: snapshot.name, revision: snapshot.revision,
-      headings: saved.draft.order.map(clause => targetTitle(clause, saved.draft.clauses)) }
+      headings: saved.draft.order.map(clause => targetTitle(clause, saved.draft.clauses)),
+      headingDepths: [...clauseOutline(saved.draft).values()].map(entry => entry.depth) }
   }
   const templates = source ? [] : await listProjectTemplates(pool, scope, canManage).catch(() => undefined)
   if (!templates) return <IdentityUnavailable />
@@ -71,6 +74,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
   const library = projectHref + "/templates/project"
   const formId = randomUUID()
   const save = saveProjectTemplate.bind(null, organisationId, projectId, formId)
+  const t = await getTranslations("projectTemplateVersion")
   if (source) return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={library} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> Project templates
@@ -78,9 +82,9 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
     <header className="workspace-intro"><h1>Create an outline from a snapshot</h1>
       <p>{source.name} · Revision {source.revision}</p>
     </header>
-    <TemplateOutlineForm key={source.id} action={save} sourceHeadings={source.headings} />
+    <TemplateOutlineForm key={source.id} action={save} sourceOutline={source} indentation={t("indentation")} />
   </IdentityShell>
-  const t = await getTranslations("projectTemplateVersion")
+  const nested = selected?.headingDepths?.some(depth => depth > 0)
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={projectHref + "/templates"} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> Starter templates
@@ -99,7 +103,12 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
         <header><h2 id="selected-project-template">{selected.name}</h2><p>{t("version", { number: selected.version })}</p></header>
         {selected.purpose && <p>{selected.purpose}</p>}
         <section aria-labelledby="project-template-outline"><h3 id="project-template-outline">Clause outline</h3>
-          <ol>{selected.headings.map((heading, index) => <li key={index}>{heading}</li>)}</ol>
+          <ol className={nested ? "template-numbered-outline" : undefined} role="list">
+            {projectTemplateHeadingRows(selected).map(({ heading, depth, number }) =>
+              <li key={number} style={depth ? { marginInlineStart: Math.min(depth, 6) * 12 } : undefined}>
+                {nested ? number + ". " : ""}{heading}
+              </li>)}
+          </ol>
         </section>
         {selected.requiredFields.length > 0 && <section aria-labelledby="project-template-inputs">
           <h3 id="project-template-inputs">Inputs to collect</h3>
@@ -113,7 +122,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
         {!selected.withdrawn && selected.latestVersion === selected.version && <details className="workspace-projects">
           <summary>{t("edit")}</summary>
           <TemplateOutlineForm key={selected.id + ":" + selected.version + ":" + selected.availabilityVersion}
-            initial={selected} submitLabel={t("publish")} action={publishProjectOutline.bind(null, organisationId, projectId,
+            initial={selected} indentation={t("indentation")} submitLabel={t("publish")} action={publishProjectOutline.bind(null, organisationId, projectId,
               selected.id, selected.version, selected.availabilityVersion, randomUUID())} />
         </details>}
         {canManage && <TemplateAvailabilityForm key={`${selected.id}:${selected.version}:${selected.availabilityVersion}`}
@@ -132,7 +141,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
     </section>}
     <details className="workspace-projects">
       <summary>Create a template outline</summary>
-      <TemplateOutlineForm key={formId} action={save} />
+      <TemplateOutlineForm key={formId} action={save} indentation={t("indentation")} />
     </details>
   </IdentityShell>
 }

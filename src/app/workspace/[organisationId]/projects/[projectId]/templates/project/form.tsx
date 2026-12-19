@@ -4,11 +4,13 @@
 import { useActionState, useId, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { draftingBriefFields } from "@/lib/drafting-brief"
-import { projectTemplateHeadingLimit, projectTemplateNameLimit, projectTemplateOutlineLimit, projectTemplatePurposeLimit, type ProjectTemplateOutline } from "@/lib/project-template-outlines"
+import { projectTemplateHeadingLimit, projectTemplateHeadingRows, projectTemplateNameLimit, projectTemplateOutlineLimit,
+  projectTemplateOutlineText, projectTemplatePurposeLimit, type ProjectTemplateHeadings, type ProjectTemplateOutline } from "@/lib/project-template-outlines"
 
-export function TemplateOutlineForm({ action, sourceHeadings, initial, submitLabel = "Save template outline" }: {
-  sourceHeadings?: string[]
+export function TemplateOutlineForm({ action, sourceOutline, initial, indentation, submitLabel = "Save template outline" }: {
+  sourceOutline?: ProjectTemplateHeadings
   initial?: ProjectTemplateOutline
+  indentation: string
   submitLabel?: string
   action: (_previous: string | null, form: FormData) => Promise<string | null>
 }) {
@@ -16,8 +18,9 @@ export function TemplateOutlineForm({ action, sourceHeadings, initial, submitLab
   const formId = useId()
   const [name, setName] = useState(initial?.name ?? "")
   const [purpose, setPurpose] = useState(initial?.purpose ?? "")
-  const largeOutline = sourceHeadings && sourceHeadings.length > projectTemplateHeadingLimit
-  const [headings, setHeadings] = useState(initial?.headings.join("\n") ?? (sourceHeadings && !largeOutline ? sourceHeadings.join("\n") : ""))
+  const largeOutline = sourceOutline && sourceOutline.headings.length > projectTemplateHeadingLimit
+  const proposed = initial ?? (largeOutline ? undefined : sourceOutline)
+  const [headings, setHeadings] = useState(() => proposed ? projectTemplateOutlineText(proposed) : "")
   const [requiredFields, setRequiredFields] = useState(initial?.requiredFields ?? [])
   const [selected, setSelected] = useState<number[]>([])
 
@@ -33,25 +36,26 @@ export function TemplateOutlineForm({ action, sourceHeadings, initial, submitLab
         <textarea id={formId + "-purpose"} name="purpose" value={purpose} onChange={event => setPurpose(event.target.value)}
           rows={2} maxLength={projectTemplatePurposeLimit} />
       </div>
-      {largeOutline && <div className="outline-source-choices" role="group" aria-labelledby={formId + "-source-title"}>
+      {largeOutline && sourceOutline && <div className="outline-source-choices" role="group" aria-labelledby={formId + "-source-title"}>
         <p id={formId + "-source-title"}>Choose up to {projectTemplateHeadingLimit} saved headings</p>
-        <ul>{sourceHeadings.map((heading, index) => {
+        <ul>{projectTemplateHeadingRows(sourceOutline).map(({ heading, depth, number }, index) => {
           const included = selected.includes(index)
-          return <li key={index}><label>
+          return <li key={number} style={depth ? { marginInlineStart: Math.min(depth, 6) * 12 } : undefined}><label>
             <input type="checkbox" checked={included} disabled={selected.length >= projectTemplateHeadingLimit && !included}
               onChange={() => setSelected(previous => previous.includes(index) ? previous.filter(item => item !== index) : [...previous, index])} />
-            {index + 1}. {heading}
+            {number}. {heading}
           </label></li>
         })}</ul>
         <Button type="button" variant="outline" disabled={!selected.length}
-          onClick={() => setHeadings(sourceHeadings.filter((_, index) => selected.includes(index)).join("\n"))}>
+          onClick={() => setHeadings(projectTemplateOutlineText(sourceOutline, selected))}>
           {headings ? "Replace outline with selected headings" : "Use selected headings"}
         </Button>
       </div>}
       <div className="identity-input">
         <label htmlFor={formId + "-headings"}>Clause headings, one per line</label>
         <textarea id={formId + "-headings"} name="headings" value={headings} onChange={event => setHeadings(event.target.value)}
-          rows={5} required maxLength={projectTemplateOutlineLimit} />
+          rows={5} required maxLength={projectTemplateOutlineLimit} aria-describedby={formId + "-indentation"} />
+        <p id={formId + "-indentation"}>{indentation}</p>
       </div>
       <details className="space-y-2">
         <summary>Inputs to collect</summary>
