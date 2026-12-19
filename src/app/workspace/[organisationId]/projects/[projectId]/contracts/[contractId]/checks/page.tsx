@@ -19,12 +19,13 @@ import {
 import { listDiscussionColleagues, listNotesOnRemovedClauses } from "@/server/contract-notes"
 import { listDraftingDecisions } from "@/server/drafting-decisions"
 import { listDraftingScheduleEvidence } from "@/server/drafting-schedule-sources"
-import { integrityCheck, listIntegrityRuns, type IntegrityRun } from "@/server/integrity-runs"
+import { integrityCheck, isPendingIntegrityRun, listIntegrityRuns, type IntegrityRun } from "@/server/integrity-runs"
 import { readSnapshotIntegrity } from "@/server/snapshot-integrity"
 import { validUuid } from "@/server/organisations"
 import { integrityDecisionOutcomes, isIntegrityDecisionOutcome, type IntegrityDecision } from "@/lib/integrity-decisions"
 import { changeIntegrityRun, saveFindingAssignment, saveFindingDecision } from "./actions"
 import { IntegrityRunForm } from "./integrity-run-form"
+import { IntegrityRunProgress } from "./integrity-run-progress"
 import { FindingDecisionForm } from "./finding-decision-form"
 import { FindingAssignmentForm } from "./finding-assignment-form"
 
@@ -122,7 +123,7 @@ export default async function IntegrityPage({ params, searchParams }: {
   if (!report) notFound()
   const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments } = report
   const questionPrompts = report.questionPrompts
-  const [questionDecisions, inspectionSources, removedNotes, questionText, assignmentText, colleagues, findingText, outlineText] = await Promise.all([
+  const [questionDecisions, inspectionSources, removedNotes, questionText, assignmentText, colleagues, findingText, outlineText, progressText] = await Promise.all([
     questionPrompts?.length ? listDraftingDecisions(pool, scope, snapshot.revision).catch(() => null) : [],
     questionPrompts?.some(question => question.id === inspectionPeriodQuestion)
       ? listDraftingScheduleEvidence(pool, scope, snapshot.revision, { snapshotId: snapshot.id, includeInspection: true })
@@ -130,7 +131,7 @@ export default async function IntegrityPage({ params, searchParams }: {
     listNotesOnRemovedClauses(pool, scope, snapshot.revision).catch(() => null),
     getTranslations("draftingDecisions"), getTranslations("findingAssignment"),
     canDecide && findings.length ? listDiscussionColleagues(pool, scope).catch(() => null) : [],
-    getTranslations("findingStatus"), getTranslations("outlineCoverage"),
+    getTranslations("findingStatus"), getTranslations("outlineCoverage"), getTranslations("integrityProgress"),
   ])
   const assignees = colleagues && [{ id: identity.actor.id, name: identity.actor.name }, ...colleagues]
   const assignmentLabels = {
@@ -143,6 +144,11 @@ export default async function IntegrityPage({ params, searchParams }: {
     return (!item.deepReview || Boolean(decision)) &&
       (decision?.needsReview || (decision?.state !== "answered" && decision?.state !== "inapplicable"))
   })
+  const watch = new URLSearchParams({ snapshot: snapshot.id })
+  for (const run of runs.filter(run => isPendingIntegrityRun(run.status))) {
+    watch.append("run", `${run.id}:${run.status}`)
+  }
+  const progressHref = watch.has("run") ? `${contractHref}/checks/progress?${watch}` : null
   const runIds = new Set(runs.map(run => run.id))
   const retried = new Set(runs.map(run => run.retryOf))
   const previousByFinding = new Map(previous.map(item => [item.finding, item]))
@@ -274,7 +280,9 @@ export default async function IntegrityPage({ params, searchParams }: {
       <h2 id="integrity-runs-title">Saved check runs</h2>
       <p>Run structural checks on this fixed revision or its linked schedules. The checks run locally.</p>
       {canRun && rulesVersion !== integrityRulesVersion && <p>New runs use rules version {integrityRulesVersion}.</p>}
-      {canRun && <IntegrityRunForm key={runs[0]?.id ?? snapshot.id} operation="queue"
+      {progressHref && <IntegrityRunProgress key={progressHref} href={progressHref}
+        watching={progressText("watching")} delayed={progressText("delayed")} />}
+      {canRun && <IntegrityRunForm key={runs.find(run => run.requestedByMe)?.id ?? snapshot.id} operation="queue"
         schedules={scheduleCoverage.schedules} action={changeIntegrityRun.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID(), "queue")} />}
       {runs.length > 0 && <>
         <form method="get" className="my-3">
@@ -288,7 +296,7 @@ export default async function IntegrityPage({ params, searchParams }: {
         <ol className="organisation-list">
           {runs.map(run => <li key={run.id} id={`check-run-${run.id}`} className="version-row">
             <div className="organisation-title">
-              <strong className="capitalize">{run.status}</strong>
+              <strong className="capitalize" role="status">{run.status}</strong>
               <p>Revision {run.revision} · Rules version {run.rulesVersion} · Executor version {run.executorVersion} ·{" "}
                 <time dateTime={run.requestedAt.toISOString()}>{entryDate.format(run.requestedAt)} UTC</time></p>
               <dl className="space-y-1">
@@ -314,7 +322,7 @@ export default async function IntegrityPage({ params, searchParams }: {
                 </ul>}
               </details>}
             </div>
-            {canRun && run.requestedByMe && (run.status === "queued" || run.status === "running") &&
+            {canRun && run.requestedByMe && isPendingIntegrityRun(run.status) &&
               <IntegrityRunForm operation="cancel"
                 action={changeIntegrityRun.bind(null, organisationId, projectId, contractId, snapshot.id, run.id, "cancel")} />}
             {canRun && run.retryable && !retried.has(run.id) && <IntegrityRunForm operation={run.status === "completed" ? "retry-schedules" : "retry"}
