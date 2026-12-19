@@ -52,8 +52,10 @@ if [[ ! -e "$journal/.format" && ! -L "$journal/.format" ]]; then
   [[ ${#entries[@]} == 1 && "${entries[0]}" == "$journal/.lock" ]] || fail "The deletion journal marker is missing."
   publish "$journal/.format" "$format" || fail "Could not initialise the deletion journal durably."
 fi
-[[ -f "$journal/.format" && ! -L "$journal/.format" ]] &&
-  printf '%s\n' "$format" | cmp -s -- "$journal/.format" - || fail "The deletion journal marker is invalid."
+[[ -f "$journal/.format" && ! -L "$journal/.format" ]] && {
+  printf '%s\n' "$format" | cmp -s -- "$journal/.format" - ||
+    printf '%s\n' 'crossclause-retention-directory-2' | cmp -s -- "$journal/.format" -
+} || fail "The deletion journal marker is invalid."
 
 selection=$("${compose[@]}" exec -T db "${postgres[@]}" 2>/dev/null <<'SQL'
 SELECT request.contract_id, request.run_id, request.operation_id,
