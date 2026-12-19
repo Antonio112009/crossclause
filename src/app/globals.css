@@ -632,7 +632,8 @@ button:not([disabled]) { cursor: pointer; }
 .organisation-empty h2 { font-weight: 680; }
 .workspace-back { color: var(--primary); display: inline-flex; gap: 6px; align-items: center; margin-bottom: 13px; }
 .isolation-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 0 16px; }
-.isolation-form [role="alert"] { flex-basis: 100%; }
+.isolation-form :is(.isolation-description, [role="alert"]) { flex-basis: 100%; }
+.isolation-description { margin: 0; color: var(--soft); }
 .organisation-facts { background: white; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-wrap: wrap; gap: 18px 38px; padding: 16px; }
 .organisation-facts dt { color: var(--soft); font-size: 12px; }
 .organisation-facts dd { font-weight: 650; }
@@ -650,9 +651,9 @@ button:not([disabled]) { cursor: pointer; }
 .clause-note-heading h3 { font-weight: 670; }
 .clause-note-heading span { padding: 2px 6px; border-radius: 4px; background: #fff3cc; color: #674910; font-size: 11px; }
 .clause-note-body { margin-block: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.saved-note-highlight { background: #ffeda3; color: inherit; text-decoration: underline dotted #9e6d13; }
+.saved-note-highlight, .saved-marker-highlight { background: #ffeda3; color: inherit; text-decoration: underline dotted #9e6d13; }
 @media print {
-  .saved-note-highlight { background: transparent; text-decoration: none; }
+  .saved-note-highlight, .saved-marker-highlight { background: transparent; text-decoration: none; }
 }
 .clause-note footer { font-size: 12px; color: var(--soft); }
 .clause-note footer a { color: var(--primary); text-decoration: underline; }

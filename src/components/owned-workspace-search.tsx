@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { startTransition, useActionState, useEffect, useRef, useState } from "react"
+import { startTransition, useActionState, useEffect, useState } from "react"
 import { flushSync } from "react-dom"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
@@ -20,92 +20,96 @@ export function OwnedWorkspaceSearch({ current, organisations, action, recheck }
   recheck: (access: OwnedSearchAccess) => Promise<string[] | null>
 }) {
   const t = useTranslations("workspaceSearch")
-  const [restoring, setRestoring] = useState(false)
-  const [validation, setValidation] = useState<{ access: OwnedSearchAccess; permitted: string[] | null }>()
-  const refreshing = useRef(false)
-  const [state, dispatch, pending] = useActionState(async (_previous: OwnedSearchState, values: FormData) => {
-    try {
-      return await action(values)
-    } finally {
-      refreshing.current = false
-      setRestoring(false)
-    }
-  }, {})
-  const lastQuery = useRef<FormData>(null)
-
-  useEffect(() => {
-    function refresh() {
-      if (!lastQuery.current || pending || refreshing.current) return
-      const previous = lastQuery.current
-      refreshing.current = true
-      flushSync(() => setRestoring(true))
-      startTransition(() => dispatch(previous))
-    }
-    function hideResults() {
-      if (lastQuery.current) flushSync(() => setRestoring(true))
-    }
-    function hide(event: PageTransitionEvent) {
-      if (event.persisted) hideResults()
-    }
-    function resume(event: PageTransitionEvent) {
-      if (event.persisted) refresh()
-    }
-    function visibility() {
-      if (document.visibilityState === "visible") refresh()
-      else hideResults()
-    }
-    document.addEventListener("visibilitychange", visibility)
-    window.addEventListener("focus", refresh)
-    window.addEventListener("pagehide", hide)
-    window.addEventListener("pageshow", resume)
-    return () => {
-      document.removeEventListener("visibilitychange", visibility)
-      window.removeEventListener("focus", refresh)
-      window.removeEventListener("pagehide", hide)
-      window.removeEventListener("pageshow", resume)
-    }
-  }, [dispatch, pending])
-
+  const [validation, setValidation] = useState<{
+    access: OwnedSearchAccess
+    permitted?: string[] | null
+    checking: boolean
+  }>()
+  const [state, dispatch, pending] = useActionState((_previous: OwnedSearchState, values: FormData) => action(values), {})
   const access = state.access
+
   useEffect(() => {
     if (!access || pending) return
     const checkedAccess = access
-    let disposed = false
-    let running = false
-    let deadline: number | undefined
+    let checkInProgress: { restoring: boolean; deadline: number } | null = null
+    let unavailable = false
 
-    function settled(permitted: string[] | null) {
-      if (disposed || !running) return
-      running = false
-      window.clearTimeout(deadline)
-      if (!permitted?.length) window.clearInterval(timer)
-      setValidation(previous => ({
-        access: checkedAccess,
-        permitted: permitted && previous?.access === checkedAccess
-          ? previous.permitted?.filter(id => permitted.includes(id)) ?? null
-          : permitted,
-      }))
+    function cancelCheck() {
+      if (checkInProgress) window.clearTimeout(checkInProgress.deadline)
+      checkInProgress = null
     }
 
-    function check() {
-      if (running || document.visibilityState !== "visible") return
-      running = true
-      deadline = window.setTimeout(() => settled(null), accessCheckMs)
+    function concealResults() {
+      cancelCheck()
+      if (unavailable) return
+      flushSync(() => setValidation(previous => ({
+        access: checkedAccess,
+        permitted: previous?.access === checkedAccess ? previous.permitted : undefined,
+        checking: true,
+      })))
+    }
+
+    function checkAccess(restoring: boolean) {
+      if (unavailable || document.visibilityState !== "visible") return
+      if (checkInProgress && (!restoring || checkInProgress.restoring)) return
+      if (restoring) concealResults()
+
+      const check = { restoring, deadline: window.setTimeout(() => settled(null), accessCheckMs) }
+      checkInProgress = check
+      function settled(permitted: string[] | null) {
+        if (check !== checkInProgress) return
+        cancelCheck()
+        if (!permitted?.length) {
+          unavailable = true
+          window.clearInterval(timer)
+        }
+        setValidation(previous => {
+          const previouslyPermitted = previous?.access === checkedAccess ? previous.permitted : undefined
+          return {
+            access: checkedAccess,
+            permitted: permitted && previouslyPermitted !== undefined
+              ? previouslyPermitted?.filter(id => permitted.includes(id)) ?? null
+              : permitted,
+            checking: false,
+          }
+        })
+      }
+
       startTransition(async () => {
         const permitted = await recheck(checkedAccess).catch(() => null)
         settled(permitted)
       })
     }
 
-    const timer = window.setInterval(check, accessCheckMs)
+    function recheckOnReturn() { checkAccess(true) }
+    function visibility() {
+      if (document.visibilityState === "visible") recheckOnReturn()
+      else concealResults()
+    }
+    function hide(event: PageTransitionEvent) {
+      if (event.persisted) concealResults()
+    }
+    function resume(event: PageTransitionEvent) {
+      if (event.persisted) recheckOnReturn()
+    }
+
+    const timer = window.setInterval(() => checkAccess(false), accessCheckMs)
+    document.addEventListener("visibilitychange", visibility)
+    window.addEventListener("focus", recheckOnReturn)
+    window.addEventListener("pagehide", hide)
+    window.addEventListener("pageshow", resume)
     return () => {
-      disposed = true
+      cancelCheck()
       window.clearInterval(timer)
-      window.clearTimeout(deadline)
+      document.removeEventListener("visibilitychange", visibility)
+      window.removeEventListener("focus", recheckOnReturn)
+      window.removeEventListener("pagehide", hide)
+      window.removeEventListener("pageshow", resume)
     }
   }, [access, pending, recheck])
 
-  const permitted = validation && validation.access === access ? validation.permitted : undefined
+  const currentValidation = validation?.access === access ? validation : undefined
+  const permitted = currentValidation?.permitted
   const groups = state.groups?.filter(group => permitted === undefined || permitted?.includes(group.organisationId)) ?? []
   const issue = state.groups && !groups.length ? "unavailable" : state.issue
   const omitted = groups.length > 0 && (state.omitted || groups.length < (state.groups?.length ?? 0))
@@ -115,7 +119,6 @@ export function OwnedWorkspaceSearch({ current, organisations, action, recheck }
     <form className="workspace-search-form" method="post" onSubmit={event => {
       event.preventDefault()
       const values = new FormData(event.currentTarget)
-      lastQuery.current = values
       startTransition(() => dispatch(values))
     }}>
       <label className="identity-input">
@@ -131,7 +134,7 @@ export function OwnedWorkspaceSearch({ current, organisations, action, recheck }
       </fieldset>
       <Button type="submit" disabled={pending}><Search aria-hidden="true" size={16} />{t("search")}</Button>
     </form>
-    {(pending || restoring) ? <p role="status">{t("ownedChecking")}</p> : <>
+    {(pending || currentValidation?.checking) ? <p role="status">{t(pending ? "ownedChecking" : "ownedRechecking")}</p> : <>
       {issue && <p role="alert">{t(issue === "invalidQuery" ? "ownedQueryError"
         : issue === "invalidSelection" ? "ownedSelectionError" : "ownedUnavailable")}</p>}
       {omitted && <p role="status">{t("ownedOmitted")}</p>}

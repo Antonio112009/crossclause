@@ -11,7 +11,7 @@ import { SignOutButton } from "@/components/identity-forms"
 import { buttonVariants } from "@/components/ui/button"
 import { noteReasons } from "@/lib/clause-notes"
 import { contractLink } from "@/lib/contract-links"
-import { inspectionPeriodQuestion, schedulePrecedenceQuestion } from "@/lib/drafting-questions"
+import { draftingQuestionCopy, inspectionPeriodQuestion, schedulePrecedenceQuestion } from "@/lib/drafting-questions"
 import {
   findingCategories, findingSeverities, integrityClauseChecks, integrityCleanResult, integrityCoverageGaps,
   integrityRulesVersion, integritySnapshotQuery, parseIntegrityRulesVersion, supportedIntegrityRulesVersions, type RepeatedClauseNumber,
@@ -131,7 +131,7 @@ export default async function IntegrityPage({ params, searchParams }: {
   if (!checklist) return <IdentityUnavailable />
   const [report, runs] = checklist
   if (!report) notFound()
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments, markerExcerpts } = report
   const questionState = readSnapshotDraftingQuestions(pool, scope, snapshot.revision, report.questionPrompts).catch(() => null)
   const [questions, inspectionSources, removedNotes, questionText, assignmentText, colleagues, findingText, outlineText, progressText] = await Promise.all([
     questionState,
@@ -242,7 +242,7 @@ export default async function IntegrityPage({ params, searchParams }: {
         : questions.outstanding.length ? <ul className="organisation-list">
           {questions.outstanding.map(question => <li key={question.id} className="version-row">
             <div className="organisation-title">
-              <strong>{question.deepReview ? questionText(`deepReview.${question.deepReview}.text`) : question.text}</strong>
+              <strong>{draftingQuestionCopy(question, "text", questionText)}</strong>
               <span>{questionText(question.status === "needsReview" ? "needsReview" : `review.${question.status}`)} · {question.heading}</span>
               {question.status === "needsReview" && <p>{questionText("inspectionPeriodChanged")}</p>}
               {question.id === inspectionPeriodQuestion && <DraftingScheduleSources sources={inspectionSources} />}
@@ -372,7 +372,15 @@ export default async function IntegrityPage({ params, searchParams }: {
               <strong>{finding.label}</strong>
               <span>{finding.heading}</span>
               <span className="integrity-finding-severity">{findingSeverities[finding.severity]}</span>
-              {finding.kind === "unfilled-field" && <p>{finding.fields.join(", ")}</p>}
+              {finding.kind === "unfilled-field" && <>
+                <p>{finding.fields.join(", ")}</p>
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  {markerExcerpts.get(finding.id)?.map(({ marker, text }) =>
+                    <Link key={marker} className="stored-project-link" href={contractLink(contractHref, {
+                      revision: snapshot.revision, clause: finding.clause, marker,
+                    })}>{text}</Link>)}
+                </div>
+              </>}
               {finding.kind === "repeated-number" && <RepeatedNumberEvidence numbering={finding.numbering} href={contractHref} revision={snapshot.revision} />}
               <p>{finding.consequence}</p>
               <p>{finding.next}</p>

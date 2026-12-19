@@ -40,5 +40,5 @@ export async function writableOrganisationIdentity(organisationId: string) {
   if (!identity?.session || (await headers()).get("origin") !== identity.runtime.origin) return null
   const access = await organisationSessionAccess(identity.runtime, identity.session, organisationId).catch(() => undefined)
   if (access !== "allowed") return null
-  return { runtime: identity.runtime, actor: identity.session.user }
+  return { runtime: identity.runtime, actor: identity.session.user, factorConfirmed: hasConfirmedFactor(identity.session) }
 }

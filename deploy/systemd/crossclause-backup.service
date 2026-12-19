@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 [Unit]
-Description=Back up the Crossclause Compose database
+Description=Back up the Crossclause Compose installation
+OnFailure=crossclause-backup-alert.service
 
 [Service]
 Type=oneshot
 UMask=0077
 EnvironmentFile=%h/.config/crossclause/backup.env
 ExecStartPre=/usr/bin/test -f ${CROSSCLAUSE_BACKUP_DIRECTORY}/.crossclause-backup-target
-ExecStart=/usr/bin/bash ${CROSSCLAUSE_INSTALL_DIRECTORY}/scripts/backup-database.sh ${CROSSCLAUSE_BACKUP_DIRECTORY} --env-file ${CROSSCLAUSE_INSTALL_DIRECTORY}/.env
+ExecStart=/usr/bin/bash ${CROSSCLAUSE_INSTALL_DIRECTORY}/scripts/backup-installation.sh ${CROSSCLAUSE_BACKUP_DIRECTORY} --env-file ${CROSSCLAUSE_INSTALL_DIRECTORY}/.env

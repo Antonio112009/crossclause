@@ -8,11 +8,17 @@ import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { signInLocation } from "@/lib/contract-links"
 import { readOrganisation } from "@/server/organisations"
-import { readOrganisationTwoFactor } from "@/server/organisation-two-factor"
+import { listOrganisationIsolationEvents } from "@/server/organisation-isolation"
+import { projectEventCursor } from "@/server/project-access-events"
+import { listOrganisationTwoFactorEvents, readOrganisationTwoFactor } from "@/server/organisation-two-factor"
 import { saveOrganisationTwoFactor } from "./actions"
 import { PolicyForm } from "./policy-form"
+import { PolicyHistory } from "./policy-history"
 
-export default async function OrganisationSecurityPage({ params }: { params: Promise<{ organisationId: string }> }) {
+export default async function OrganisationSecurityPage({ params, searchParams }: {
+  params: Promise<{ organisationId: string }>
+  searchParams: Promise<{ beforeIsolation?: string | string[]; beforeTwoFactor?: string | string[] }>
+}) {
   const { organisationId } = await params
   const workspace = `/workspace/${organisationId}`
   const identity = await workspaceIdentity(organisationId, workspace + "/security")
@@ -24,7 +30,17 @@ export default async function OrganisationSecurityPage({ params }: { params: Pro
   if (!settings) return <IdentityUnavailable />
   const [organisation, policy] = settings
   if (organisation?.role !== "owner" || !policy) notFound()
-  const t = await getTranslations("organisationSecurity")
+  const filters = await searchParams
+  const before = {
+    beforeIsolation: projectEventCursor(filters.beforeIsolation),
+    beforeTwoFactor: projectEventCursor(filters.beforeTwoFactor),
+  }
+  const [isolationHistory, twoFactorHistory, t] = await Promise.all([
+    listOrganisationIsolationEvents(pool, scope, before.beforeIsolation).catch(() => undefined),
+    listOrganisationTwoFactorEvents(pool, scope, before.beforeTwoFactor).catch(() => undefined),
+    getTranslations("organisationSecurity"),
+  ])
+  const securityPath = workspace + "/security"
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={workspace} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
     <header className="workspace-intro"><h1>{t("title")}</h1></header>
@@ -37,5 +53,7 @@ export default async function OrganisationSecurityPage({ params }: { params: Pro
         : <p>{t("verifyFirst")} <Link href={signInLocation("sign-in/second-factor", workspace + "/security")}
           className="stored-project-link">{t("setUp")}</Link></p>}
     </section>
+    <PolicyHistory path={securityPath} kind="twoFactor" before={before} history={twoFactorHistory} />
+    <PolicyHistory path={securityPath} kind="isolation" before={before} history={isolationHistory} />
   </IdentityShell>
 }

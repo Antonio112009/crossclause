@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
+import type { DiscussionDeletionSelection } from "./discussion-deletion-requests.ts"
 import { projectRetentionFields, validProjectRetentionPeriod, type ProjectRetentionPeriods } from "../lib/project-retention.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import type { ProjectScope } from "./projects.ts"
@@ -28,6 +29,10 @@ const latestPolicy = `
   WHERE organisation_id = $1 AND project_id = $2
   ORDER BY version DESC LIMIT 1`
 
+const latestHold = `
+  SELECT active FROM crossclause.project_preservation_hold_event
+  WHERE organisation_id = $1 AND project_id = $2 ORDER BY version DESC LIMIT 1`
+
 const samePeriods = "(policy.archive_days, policy.discussion_days, policy.check_days) IS NOT DISTINCT FROM ($6::integer, $7::integer, $8::integer)"
 
 export function readProjectRetention(pool: Pool, scope: ProjectScope, reviewedAt = new Date()) {
@@ -38,17 +43,11 @@ export function readProjectRetention(pool: Pool, scope: ProjectScope, reviewedAt
         policy.author_name AS author, policy.recorded_at AS "recordedAt", coalesce(hold.active, false) AS held,
         CASE WHEN hold.active IS NOT TRUE THEN dates.archive_at END AS "archiveReviewAt",
         coalesce(hold.active IS NOT TRUE AND dates.archive_at <= $4, false) AS "archiveDue",
-        CASE WHEN hold.active IS NOT TRUE AND dates.discussion_cutoff IS NOT NULL THEN (
+        CASE WHEN hold.active IS NOT TRUE AND policy.discussion_days IS NOT NULL THEN (
           SELECT count(*)::text
-          FROM crossclause.clause_note AS note
-          WHERE note.organisation_id = project.organisation_id AND note.project_id = project.project_id
-            AND note.created_at <= dates.discussion_cutoff
-            AND NOT EXISTS (
-              SELECT FROM crossclause.clause_note_activity AS activity
-              WHERE (activity.organisation_id, activity.project_id, activity.contract_id, activity.note_id)
-                = (note.organisation_id, note.project_id, note.contract_id, note.note_id)
-                AND activity.applied AND activity.created_at > dates.discussion_cutoff
-            )
+          FROM crossclause.discussion_deletion_candidate AS candidate
+          WHERE (candidate.organisation_id, candidate.project_id) = (project.organisation_id, project.project_id)
+            AND candidate.review_at <= $4
         ) END AS "discussionsDue",
         CASE WHEN hold.active IS NOT TRUE AND dates.check_cutoff IS NOT NULL THEN (
           SELECT count(*)::text
@@ -58,17 +57,74 @@ export function readProjectRetention(pool: Pool, scope: ProjectScope, reviewedAt
         ) END AS "checksDue"
       FROM (${ownerProject}) AS project
       LEFT JOIN (${latestPolicy}) AS policy ON true
-      LEFT JOIN (
-        SELECT active FROM crossclause.project_preservation_hold_event
-        WHERE organisation_id = $1 AND project_id = $2 ORDER BY version DESC LIMIT 1
-      ) AS hold ON true
+      LEFT JOIN (${latestHold}) AS hold ON true
       CROSS JOIN LATERAL (
         SELECT project.archived_at + policy.archive_days * interval '24 hours' AS archive_at,
-          $4::timestamptz - policy.discussion_days * interval '24 hours' AS discussion_cutoff,
           $4::timestamptz - policy.check_days * interval '24 hours' AS check_cutoff
       ) AS dates
     `, [scope.organisationId, scope.projectId, scope.actorId, reviewedAt])
     return rows[0] ?? null
+  })
+}
+
+type DiscussionReview = DiscussionDeletionSelection & {
+  contract: string
+  activityAt: string
+  replies: number
+  confirmation: { requestId: string; author: string; recordedAt: string } | null
+}
+
+const discussionPageSize = 25
+
+export function discussionReviewCursor(value: unknown) {
+  if (typeof value !== "string") return null
+  const parts = value.split(".")
+  return parts.length === 2 && parts.every(validUuid) ? value : null
+}
+
+export function listDueDiscussions(pool: Pool, scope: ProjectScope, before: string | null = null, reviewedAt = new Date()) {
+  const [beforeContract = null, beforeNote = null] = discussionReviewCursor(before)?.split(".") ?? []
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<{ held: boolean; scheduled: boolean; discussion: DiscussionReview | null }>(`
+      SELECT coalesce(hold.active, false) AS held, policy.discussion_days IS NOT NULL AS scheduled,
+        CASE WHEN note.note_id IS NOT NULL THEN jsonb_build_object(
+          'contractId', note.contract_id, 'contract', contract.title, 'noteId', note.note_id,
+          'revision', note.anchor_revision, 'activityAt', note.activity_at, 'policyVersion', note.policy_version,
+          'holdVersion', note.hold_version, 'activityPosition', note.activity_position,
+          'replies', note.replies, 'reactions', note.reaction_count,
+          'confirmation', CASE WHEN request.request_id IS NOT NULL THEN jsonb_build_object(
+            'requestId', request.request_id, 'author', request.author_name, 'recordedAt', request.recorded_at
+          ) END
+        ) END AS discussion
+      FROM (${ownerProject}) AS project
+      LEFT JOIN (${latestPolicy}) AS policy ON true
+      LEFT JOIN (${latestHold}) AS hold ON true
+      LEFT JOIN LATERAL (
+        SELECT *
+        FROM crossclause.discussion_deletion_candidate AS candidate
+        WHERE (candidate.organisation_id, candidate.project_id) = (project.organisation_id, project.project_id)
+          AND candidate.review_at <= $4
+          AND ($5::uuid IS NULL OR (candidate.contract_id, candidate.note_id) < ($5::uuid, $6::uuid))
+        ORDER BY candidate.contract_id DESC, candidate.note_id DESC LIMIT $7
+      ) AS note ON true
+      LEFT JOIN crossclause.contract AS contract
+        ON (contract.organisation_id, contract.project_id, contract.contract_id)
+         = (note.organisation_id, note.project_id, note.contract_id)
+      LEFT JOIN crossclause.discussion_deletion_request AS request
+        ON (request.organisation_id, request.project_id, request.contract_id, request.note_id, request.anchor_revision,
+            request.policy_version, request.hold_version, request.activity_position, request.reaction_count)
+         = (note.organisation_id, note.project_id, note.contract_id, note.note_id, note.anchor_revision,
+            note.policy_version, note.hold_version, note.activity_position, note.reaction_count)
+      ORDER BY note.contract_id DESC, note.note_id DESC
+    `, [scope.organisationId, scope.projectId, scope.actorId, reviewedAt, beforeContract, beforeNote, discussionPageSize + 1])
+    if (!rows.length) return null
+    const { held, scheduled } = rows[0]
+    const discussions = rows.slice(0, discussionPageSize).flatMap(({ discussion }) => discussion ? [discussion] : [])
+    const last = discussions.at(-1)
+    return {
+      held, scheduled, discussions,
+      next: rows.length > discussionPageSize && last ? `${last.contractId}.${last.noteId}` : null,
+    }
   })
 }
 

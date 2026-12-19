@@ -20,6 +20,10 @@ if [[ "$mode" == "--benchmark" ]]; then
     exit 2
   fi
 fi
+if [[ "$mode" == "--pdf" ]] && ! command -v pdftotext >/dev/null; then
+  echo "The PDF walkthrough requires Poppler's pdftotext on the test host." >&2
+  exit 1
+fi
 project="crossclause-smoke-$$"
 port=${CROSSCLAUSE_SMOKE_PORT:-0}
 temporary=$(mktemp -d)
@@ -27,14 +31,13 @@ fixture="$temporary/compose.env"
 key="$temporary/proxy.key"
 certificate="$temporary/proxy.crt"
 proxy_port="$temporary/proxy.port"
+owner_recovery_code="$temporary/owner-recovery-code"
 upstream_address="$temporary/upstream.address"
 resource_limits="$temporary/limits.yaml"
 compose=(docker compose --env-file "$fixture" --project-name "$project" --file compose.yaml)
 services=(db migrate web integrity-worker)
 pdf_image=""
 if [[ "$mode" == "--pdf" ]]; then
-  compose+=(--file compose.pdf.yaml)
-  services+=(pdf-renderer)
   pdf_image="$project:pdf"
 fi
 
@@ -49,7 +52,7 @@ clean_up() {
   fi
   if [[ -s "$fixture" ]]; then "${compose[@]}" down --volumes --remove-orphans; fi
   if [[ -n "$pdf_image" ]]; then docker image rm "$pdf_image" >/dev/null 2>&1 || true; fi
-  rm -f "$fixture" "$key" "$certificate" "$proxy_port" "$upstream_address" "$resource_limits"
+  rm -f "$fixture" "$key" "$certificate" "$proxy_port" "$upstream_address" "$resource_limits" "$owner_recovery_code"
   rmdir "$temporary"
 }
 proxy_pid=""
@@ -125,14 +128,6 @@ fi
 "${compose[@]}" up -d --wait --wait-timeout 90
 "${compose[@]}" port web 3000 > "$upstream_address"
 test "$("${https[@]}" -fsS -o /dev/null -w '%{http_code}' "$origin/api/ready")" = 204
-if [[ -n "$pdf_image" ]]; then
-  test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$("${compose[@]}" ps -q pdf-renderer)")" = none
-  "${compose[@]}" exec -T pdf-renderer sh -ec '
-    test "$(id -u)" -ne 0
-    test ! -e /run/secrets/CROSSCLAUSE_APP_PASSWORD
-    test ! -e /run/secrets/CROSSCLAUSE_AUTH_SECRET
-  '
-fi
 db_fixture=(exec -T db psql -X -q -v ON_ERROR_STOP=1 -d crossclause -U postgres)
 if [[ "$mode" == "--benchmark" ]]; then
   export CROSSCLAUSE_FIXTURE_PASSWORD="Aa1!$(openssl rand -hex 24)"
@@ -194,8 +189,22 @@ assert.deepEqual(await response.json(), { ok: true })
 assert(response.headers.getSetCookie().some(cookie => /;\s*httponly(?:;|$)/i.test(cookie) && /;\s*secure(?:;|$)/i.test(cookie)))
 JS
 "${compose[@]}" run --rm -T --no-deps migrate
+restart_fixture=("${compose[@]}")
+if [[ -n "$pdf_image" ]]; then
+  compose+=(--file compose.pdf.yaml)
+  services+=(pdf-renderer)
+fi
 CROSSCLAUSE_URL="$origin" CROSSCLAUSE_SMOKE_PDF="$pdf_image" CROSSCLAUSE_SMOKE_UPSTREAM="$upstream_address" \
-  node tests/browser/compose-restart.mjs "${compose[@]}"
+  CROSSCLAUSE_SMOKE_RECOVERY_CODE_FILE="$owner_recovery_code" \
+  node tests/browser/compose-restart.mjs "${restart_fixture[@]}"
+if [[ -n "$pdf_image" ]]; then
+  test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$("${compose[@]}" ps -q pdf-renderer)")" = none
+  "${compose[@]}" exec -T pdf-renderer sh -ec '
+    test "$(id -u)" -ne 0
+    test ! -e /run/secrets/CROSSCLAUSE_APP_PASSWORD
+    test ! -e /run/secrets/CROSSCLAUSE_AUTH_SECRET
+  '
+fi
 if printf '%s\n' "$CROSSCLAUSE_FIXTURE_PASSWORD" | "${compose[@]}" run --rm -T --no-deps owner provision-owner \
   second-owner@example.test "Synthetic Second Owner" "Unexpected Organisation"; then
   echo "Provisioning a second owner unexpectedly succeeded" >&2

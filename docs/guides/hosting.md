@@ -126,6 +126,18 @@ unset owner_password
 
 ## Upgrade and recovery
 
+### Installation backup
+
+Run this command from the installation checkout against the existing single-server Compose project. Use a protected, mounted backup directory. The daily timer runs the same command.
+
+```sh
+bash scripts/backup-installation.sh /mnt/crossclause-backups
+```
+
+The completed directory contains the PostgreSQL archive and two companion files, `installation.env` and `installation-info.txt`. The companion environment file records the deployed image reference, public origin, loopback port and local chat setting. The inventory identifies the web and database images and records enabled overlays. A deployed PDF renderer contributes its image reference and identifier. Drafts and stored assets such as letterhead logos are included in PostgreSQL. [Docker container inspection reference](https://docs.docker.com/reference/cli/docker/container/inspect/)
+
+Verify `SHA256SUMS` and `INSTALLATION-SHA256SUMS` from within the completed directory. Preserve the authentication material and host reverse proxy configuration on the operator’s separately protected storage. Keep custom Compose overrides with that configuration. For a manually selected Compose project, append its existing `--env-file` and `--project-name` options. Rerun the backup after a deployment change so the database snapshot and recovery settings refer to the same deployment.
+
 ### Database backup
 
 Run the backup command against a running Compose database. Pass an existing directory on encrypted backup storage that the operator controls. The database archive contains contracts and authentication records, including recovery data. Restrict its storage permissions and keep credentials and configuration in a separate protected location.
@@ -140,30 +152,78 @@ PostgreSQL captures a consistent database snapshot while the service runs. The a
 
 ### Stage a database recovery
 
-Use a trusted archive from the backup command, on protected storage. Export the four database passwords from your recovery installation's secret configuration into the operator shell. Use the Compose checkout that corresponds to the archive's application version. PostgreSQL restores the contents of the archive using the recovery database's administrator role. [PostgreSQL restore reference](https://www.postgresql.org/docs/19/app-pgrestore.html).
+Use a trusted archive from the backup command, on protected storage. Export the four database passwords from your recovery installation's secret configuration into the operator shell. Use a recovery command that supports the retained journal format. Use the archive’s application version when reopening the staged volume. PostgreSQL restores the contents of the archive using the recovery database's administrator role. [PostgreSQL restore reference](https://www.postgresql.org/docs/19/app-pgrestore.html).
+
+Choose the deletion handling explicitly when staging. Use the independent journal for installations with confirmed deletions. Use `--no-deletion-journal` only after confirming that the source installation has no deletion journal, including for changes after the archive was taken.
 
 ```sh
-CROSSCLAUSE_RECOVERY_VOLUME=$(bash scripts/restore-database.sh /mnt/crossclause-backups/COMPLETED_ARCHIVE) &&
+CROSSCLAUSE_RECOVERY_VOLUME=$(bash scripts/restore-database.sh /mnt/crossclause-backups/COMPLETED_ARCHIVE \
+  --no-deletion-journal) &&
   export CROSSCLAUSE_RECOVERY_VOLUME
 ```
 
 The command verifies both checksums and restores into a newly allocated local Docker volume in a temporary container with only loopback networking. It prints the volume name on standard output and reports the archive version and elapsed recovery time on standard error. Keep the staged volume on protected storage and save its name with the recovery record. [Docker's isolated network driver](https://docs.docker.com/engine/network/drivers/none/).
 
-Use a separate Compose project and recovery environment file with the same four database passwords, the recovered application configuration and its separately stored authentication secret. Choose an unused loopback web port and the corresponding test origin. Save this override as `recovery-volume.yaml` to attach the staged volume to that recovery project.
-
-```yaml
-volumes:
-  database:
-    external: true
-    name: ${CROSSCLAUSE_RECOVERY_VOLUME:?Set the staged recovery volume}
-```
+Use a separate Compose project and a private recovery environment file. For an installation backup, start the recovery environment from `installation.env` and use `installation-info.txt` to select the same application image and optional overlay files. Supply the four recovery database passwords and the original authentication secret from protected storage. For a database-only backup, assemble these settings from the separately saved configuration. Choose an unused loopback web port and the corresponding test origin. Use the supplied `compose.recovery.yaml` override to attach the staged volume. The volume is declared external to the Compose project. [Compose external volumes](https://docs.docker.com/reference/compose-file/volumes/#external).
 
 ```sh
 docker compose --env-file .env.recovery --project-name crossclause-recovery \
-  --file compose.yaml --file recovery-volume.yaml up -d
+  --file compose.yaml --file compose.recovery.yaml up -d
 ```
 
 Verify accounts and project access, revisions, attachments and exports before any cutover. For a rehearsal, stop the recovery Compose project and remove the named recovery volume once you finish checking it.
+
+### Replay confirmed deletions
+
+When an older archive predates confirmed integrity-run deletions, provide the independently retained journal before exposing the recovered workspace. Keep it on protected storage separate from the archive. Its first line is `crossclause-retention-deletions-1`. Every following line is a tab-separated record with `integrity-run` followed by the organisation, project, contract and run UUIDs in that order. Include only completed deletion decisions for the installation being recovered.
+
+```sh
+CROSSCLAUSE_RECOVERY_VOLUME=$(bash scripts/restore-database.sh /mnt/crossclause-backups/COMPLETED_ARCHIVE \
+  --replay-deletions /mnt/crossclause-retention/confirmed.tsv) &&
+  export CROSSCLAUSE_RECOVERY_VOLUME
+```
+
+The command applies the journal inside the isolated recovery database and reports separate counts for matching integrity runs and discussions removed. Replaying a journal after those rows are gone is safe. An invalid journal or a replay failure prevents the command from returning a staged volume. When the archive records completed deletions, the supplied journal must cover each recorded run or discussion by its type and exact organisation, project and contract. The archive ledger only establishes deletions already recorded when the backup was taken. [PostgreSQL transaction handling in psql](https://www.postgresql.org/docs/19/app-psql.html#APP-PSQL-OPTION-SINGLE-TRANSACTION).
+
+The same option accepts the installation’s protected journal directory. The directory marker `.format` contains `crossclause-retention-directory-1`. Each operation uses a regular file named `<operation-uuid>.tsv` with one tab-separated line containing its state, `integrity-run` and the four identifiers in the order above. Use lower-case UUIDs. Recovery replays `completed` records and skips `cancelled` records. A `pending` record requires reconciliation with the source database before staging can start. Keep one journal directory per installation on independent storage.
+
+The `crossclause-retention-directory-2` marker also accepts `clause-discussion` records. The four identifiers are the organisation, project, contract and note UUIDs. The same directory can hold both types. The integrity-run deletion command accepts either directory format. Use the newer recovery command for a version 2 directory.
+
+The recovery command holds a `.lock` directory until staging finishes. The deletion operator must use the same lock. If a process stopped while holding it, establish that the process has terminated before removing an empty stale lock. Keep the original installation from making further changes during a recovery cut-over.
+
+### Complete a confirmed integrity-run deletion
+
+An organisation owner reviews each result and confirms the request in project settings. Give the Compose operator the request reference shown there and the organisation and project identifiers from the project address. On the Linux operator host, create a private directory on reliable independent storage. This command uses GNU Coreutils for durable journal writes and initialises an empty directory on first use.
+
+```sh
+bash scripts/purge-integrity-run.sh /mnt/crossclause-retention ORGANISATION_ID PROJECT_ID REQUEST_ID
+```
+
+The command returns `completed` or `cancelled`. It cancels a stale request if the run, confirming owner, retention policy or preservation hold changed. If the operation is interrupted, retry with the same identifiers, journal directory and source installation. The database outcome settles an uncertain commit. Keep the journal available for all archive recoveries. If a failed process left a stale lock, establish that it has terminated and clear its temporary files from `.lock` before removing the lock. Never discard an unresolved pending record to make recovery proceed.
+
+### Complete a confirmed discussion deletion
+
+Use the request reference shown in the discussion retention review. Use the same private journal directory as integrity-run deletion. The operator command upgrades a first-format directory under the journal lock before it records a discussion operation.
+
+```sh
+bash scripts/purge-discussion.sh /mnt/crossclause-retention ORGANISATION_ID PROJECT_ID REQUEST_ID
+```
+
+The command returns `completed` or `cancelled`. A new reply, changed reaction count, changed retention policy, preservation hold or loss of the confirming owner’s access can cancel the request. After an interrupted operation, repeat the command against the same source installation and journal directory. Use recovery tooling that reads the second journal format.
+
+### Check backup expiry after a deletion
+
+Set `CROSSCLAUSE_BACKUP_RETENTION_DAYS` to a whole number from 1 to 36,500 for backups covered by your storage retention policy. The database and installation backup commands record the date at publication. For scheduled backups set the same value in the backup service’s environment file. Set a matching lifecycle on the backup storage.
+
+```sh
+CROSSCLAUSE_BACKUP_RETENTION_DAYS=30 bash scripts/backup-database.sh /mnt/crossclause-backups
+bash scripts/report-integrity-backup-expiry.sh /mnt/crossclause-backups ORGANISATION_ID PROJECT_ID REQUEST_ID
+bash scripts/report-discussion-backup-expiry.sh /mnt/crossclause-backups ORGANISATION_ID PROJECT_ID DISCUSSION_REQUEST_ID
+```
+
+Run the report against the installation where the deletion completed. It reads the selected local archive directory and reports the last scheduled expiry in UTC. `overdue` means the archive is still present after its date. `unknown` means the directory changed during the scan, an archive could not be inspected, or a matching archive has no valid recorded date. `none` means the selected directory holds no matching archive. Retain the independent deletion journal and account for copies on other storage separately.
+
+Pass `--publish` immediately after the request identifier to share the aggregate result with the project owner. The completed deletions pages for checks and discussions show the inspection time and reported expiry. A newer inspection supersedes an older one. The report retains no storage paths or archive contents.
 
 ### Schedule a daily backup on Linux
 
@@ -171,7 +231,9 @@ Use the systemd user timer as the same operator who runs Compose. Set the instal
 
 ```sh
 mkdir -p ~/.config/systemd/user ~/.config/crossclause
-install -m 644 deploy/systemd/crossclause-backup.service deploy/systemd/crossclause-backup.timer ~/.config/systemd/user/
+install -m 644 deploy/systemd/crossclause-backup.service deploy/systemd/crossclause-backup.timer \
+  deploy/systemd/crossclause-backup-alert.service ~/.config/systemd/user/
+install -m 700 deploy/systemd/backup-alert.sh ~/.config/crossclause/backup-alert.sh
 touch /mnt/crossclause-backups/.crossclause-backup-target
 ```
 
@@ -192,10 +254,28 @@ systemctl --user enable --now crossclause-backup.timer
 systemctl --user list-timers crossclause-backup.timer
 ```
 
-The timer runs at 02:15 UTC and catches up one missed backup when it resumes. Keep the operator's login manager active after logout if this host runs unattended. Monitor failed runs through the host's journal. Take an additional manual backup before an upgrade and back up configuration and key material independently. [systemd timer reference](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html)
+The timer runs at 02:15 UTC and catches up one missed backup when it resumes. Keep the operator's login manager active after logout if this host runs unattended. Take an additional manual installation backup before an upgrade and preserve proxy configuration and key material independently. [systemd timer reference](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html)
+
+### Receive backup failure alerts
+
+A failed backup starts `crossclause-backup-alert.service`, including when the backup target marker is missing. The alert service logs an error and records the last failure on the operator’s host state storage. The alert creates a directory accessible only to the operator under the user’s XDG state directory. The host state path is independent of the backup destination. The record remains available after later successful backups.
+
+```sh
+journalctl --user -u crossclause-backup-alert.service -n 20
+cat "${XDG_STATE_HOME:-$HOME/.local/state}/crossclause-backup/last-failure"
+```
+
+To connect the alert to host monitoring, install an executable local handler at `~/.config/crossclause/backup-alert-hook` with mode `0700`. It receives three lines on standard input containing the backup unit, UTC failure time and result category. Give the handler any additional configuration it needs using its own protected files. Its output stays outside the journal. If the handler fails, the alert service records a delivery error and keeps the failure record. The alert unit has a 30-second start timeout. [systemd failure dependencies](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html#OnFailure=) · [systemd failure metadata](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#%24MONITOR_SERVICE_RESULT)
 
 ### Upgrade rehearsal
 
-Pause writes and queue processing for a consistent backup. Save the database, files, configuration and version inventory. Restore to an isolated host to verify. Review schema changes and rehearse migrations on a copy before upgrading. Afterwards test permissions, saving, search and export.
+Create a separate pre-upgrade directory on mounted, protected backup storage. Stop the web service and integrity worker, keeping PostgreSQL running. Use the same Compose project and environment as the deployed installation.
+
+```sh
+docker compose stop web integrity-worker
+bash scripts/backup-installation.sh /mnt/crossclause-backups/pre-upgrade
+```
+
+Keep the host configuration and keys on their separate protected storage. Restore the archive to an isolated Compose project and compare the recovered image identifiers against `installation-info.txt`. Review schema changes and rehearse migrations on a copy before upgrading. Afterwards test permissions, saving, search and export.
 
 On failure stop writes. Revert images if the old version supports the schema. Otherwise restore the entire pre-migration set to separate volumes, replay deletions, verify hashes and permissions, then switch the proxy. Retain original volumes until verified. Record recovery time and potential data loss window.

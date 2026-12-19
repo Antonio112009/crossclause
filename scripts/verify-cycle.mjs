@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { refreshProgress } from './public-progress.mjs'
 import { createHash, randomUUID } from 'node:crypto'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
+import { runRequirementSuite } from './run-requirement-suite.mjs'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
@@ -15,7 +14,9 @@ const suites = join(root, 'tests/requirements')
 const args = process.argv.slice(2)
 const read = path => readFileSync(path, 'utf8').trim()
 const hash = text => createHash('sha256').update(text).digest('hex')
-const exec = promisify(execFile)
+const cancellation = new AbortController()
+const interrupt = signal => cancellation.abort(signal)
+const interruptedExitCode = {SIGINT: 130, SIGTERM: 143}
 
 function requireProductionBuild() {
   const expected = process.env.CROSSCLAUSE_EXPECTED_BUILD_ID
@@ -49,27 +50,20 @@ async function observe(row) {
   const dir = join(suites, row.id)
   const env = {...process.env, CROSSCLAUSE_REQUIREMENT_ID:row.id}
   delete env.NODE_TEST_CONTEXT
-  // Each notification file starts its own server and database against the same compiled bundle.
-  const testFilesInParallel = row.id === 'COL-005' && env.CROSSCLAUSE_EXPECTED_BUILD_ID ? 2 : 1
-  let result
-  let failure
-  try {
-    result = await exec(process.execPath, [
-      '--test', '--test-concurrency=' + testFilesInParallel, '--test-reporter=./scripts/test-results.mjs',
-      ...files.map(f => join(dir,f))
-    ], {cwd:root, env, encoding:'utf8', timeout:row.id === 'OPS-001' ? 360_000 : 120_000, killSignal:'SIGKILL'})
-  } catch (error) {
-    failure = error
-    result = error
-  }
+  // Notification and retention files use separate databases and share only the compiled bundle.
+  const testFilesInParallel = ['COL-005', 'OPS-005'].includes(row.id) && env.CROSSCLAUSE_EXPECTED_BUILD_ID ? 2 : 1
+  const result = await runRequirementSuite([
+    '--test', '--test-concurrency=' + testFilesInParallel, '--test-reporter=./scripts/test-results.mjs',
+    ...files.map(f => join(dir,f)),
+  ], {cwd:root, env, timeout:row.id === 'OPS-001' ? 360_000 : 120_000, signal:cancellation.signal})
   let counts
   try { counts = JSON.parse(result.stdout) } catch { /* invalid reporter output fails closed */ }
   if (validCounts(counts)) observation.counts = counts
-  if (failure || !observation.counts || counts.fail !== 0) {
+  if (result.reason || !observation.counts || counts.fail !== 0) {
     if (env.CROSSCLAUSE_REQUIREMENT_DIAGNOSTICS === '1' && result.stderr) {
       process.stderr.write(row.id + '\n' + result.stderr)
     }
-    observation.reason = typeof failure?.code === 'string' ? failure.code : failure?.killed ? 'ETIMEDOUT' : 'suite or reporter error'
+    observation.reason = result.reason ?? 'suite or reporter error'
   }
   return observation
 }
@@ -107,11 +101,14 @@ async function observeRows(rows, workers) {
   const observations = new Map()
   let next = 0
   async function checkRows() {
-    for (let row = rows[next++]; row; row = rows[next++]) observations.set(row.id, await observe(row))
+    for (let row = rows[next++]; row && !cancellation.signal.aborted; row = rows[next++]) {
+      observations.set(row.id, await observe(row))
+    }
   }
   const outcomes = await Promise.allSettled(Array.from({length:workers}, checkRows))
   const failure = outcomes.find(result => result.status === 'rejected')
   if (failure) throw failure.reason
+  if (cancellation.signal.aborted) throw Error('Verification interrupted.')
   return observations
 }
 
@@ -241,7 +238,12 @@ async function main() {
   writeFileSync(lock,String(process.pid),{flag:'wx'})
   try { await run(rows, gate, workers, groups) } finally { unlinkSync(lock) }
 }
+process.on('SIGINT', interrupt)
+process.on('SIGTERM', interrupt)
 try { await main() } catch (error) {
   console.error(error.message)
-  process.exitCode = 2
+  process.exitCode = interruptedExitCode[cancellation.signal.reason] ?? 2
+} finally {
+  process.off('SIGINT', interrupt)
+  process.off('SIGTERM', interrupt)
 }

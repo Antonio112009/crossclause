@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { listOrganisations, withOrganisationRead } from "../../../src/server/organisations.ts"
+import { updateOrganisationTwoFactor } from "../../../src/server/organisation-two-factor.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -74,9 +75,13 @@ try {
   assert.equal((await reader.request.get(api)).status(), 200)
   await verifiedOwner.goto(trial + "/security")
   await verifiedOwner.getByRole("heading", { name: "Security", exact: true }).waitFor()
+  const historyRegion = verifiedOwner.getByRole("region", { name: "Two-factor policy history" })
+  const policyEvents = historyRegion.getByRole("listitem")
+  await historyRegion.getByText("No two-factor policy changes in this part of the history.", { exact: true }).waitFor()
   await field(verifiedOwner, "Organisation requirement").selectOption("on")
   await button(verifiedOwner, "Save requirement").click()
   await verifiedOwner.getByText("Two-factor authentication is required for this organisation.", { exact: true }).waitFor()
+  await policyEvents.first().getByText("Password access allowed → Two-factor required", { exact: true }).waitFor()
   assert.equal((await reader.request.get(api)).status(), 403)
   assert.equal((await reader.request.head(contract + "/events")).status(), 403)
   await reader.goto(contract)
@@ -96,6 +101,38 @@ try {
     { version: 2, author: actorId, previous: false, required: true },
     { version: 3, author: actorId, previous: true, required: false },
   ])
+
+  await policyEvents.first().getByText("Two-factor required → Password access allowed", { exact: true }).waitFor()
+  assert.equal(await policyEvents.count(), 2)
+  await policyEvents.nth(1).getByText("Password access allowed → Two-factor required", { exact: true }).waitFor()
+  await policyEvents.first().getByText("Browser Owner", { exact: true }).waitFor()
+  assert.match(await policyEvents.first().locator("time").getAttribute("datetime"), /^[0-9]{4}-[0-9]{2}-[0-9]{2}T.*Z$/)
+  await policyEvents.first().getByText("Event details", { exact: true }).click()
+  await policyEvents.first().getByText(actorId, { exact: true }).waitFor()
+  assert.deepEqual(await updateOrganisationTwoFactor(pool, scope, 2, false), { required: false, version: 3 })
+  await verifiedOwner.reload()
+  await policyEvents.nth(1).waitFor()
+  assert.equal(await policyEvents.count(), 2)
+  assert.equal((await reader.request.get(trial + "/security")).status(), 404)
+  assert.equal((await reader.request.get(trial + "/security?beforeTwoFactor=3")).status(), 404)
+
+  await verifiedOwner.goto(`${origin}/workspace/${existing.id}/security`)
+  await historyRegion.getByText("No two-factor policy changes in this part of the history.", { exact: true }).waitFor()
+  for (let version = 3; version <= 26; version += 1) {
+    const required = version % 2 === 1
+    assert.deepEqual(await updateOrganisationTwoFactor(pool, scope, version, required), { required, version: version + 1 })
+  }
+  await verifiedOwner.goto(trial + "/security?beforeIsolation=2")
+  await policyEvents.first().getByText(/^Setting version 27 ·/).waitFor()
+  assert.equal(await policyEvents.count(), 25)
+  await historyRegion.getByRole("link", { name: "Earlier two-factor policy changes", exact: true }).click()
+  await historyRegion.getByRole("link", { name: "Latest two-factor policy changes", exact: true }).waitFor()
+  await policyEvents.first().getByText(/^Setting version 2 ·/).waitFor()
+  assert.equal(await policyEvents.count(), 1)
+  assert.equal(new URL(verifiedOwner.url()).searchParams.get("beforeIsolation"), "2")
+  await historyRegion.getByRole("link", { name: "Latest two-factor policy changes", exact: true }).click()
+  await policyEvents.first().getByText(/^Setting version 27 ·/).waitFor()
+  assert.equal(await policyEvents.count(), 25)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

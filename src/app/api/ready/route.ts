@@ -16,12 +16,23 @@ export async function GET() {
       applicationPool.query("SELECT FROM crossclause.organisation_member_restoration LIMIT 0"),
       applicationPool.query("SELECT name_version FROM crossclause.organisation_client LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.organisation_client_name_change LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.client_name_copy LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.document_conversation LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.document_conversation_turn LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.project LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.project_client_link_event LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.project_preservation_hold_event LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.project_retention_event LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.project_deletion_review LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.project_deletion_request LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.integrity_deletion_candidate LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.integrity_deletion_request LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.discussion_deletion_candidate LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.discussion_deletion_request LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.discussion_deletion_outcome LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.discussion_backup_expiry_report LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.integrity_deletion_outcome LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.integrity_backup_expiry_report LIMIT 0"),
       applicationPool.query(`
         SELECT starter_template_id, starter_template_version, project_template_id, project_template_version, required_outline
         FROM crossclause.contract LIMIT 0

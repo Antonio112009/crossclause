@@ -41,6 +41,13 @@ case "$1 $2" in
         echo 'Synthetic private contract content in database error' >&2
         exit 1
       fi
+      if [[ "$CROSSCLAUSE_RESTORE_TEST_MODE" == 'missing-companions' ]]; then
+        rm -- "$CROSSCLAUSE_RESTORE_TEST_ARCHIVE/installation.env" "$CROSSCLAUSE_RESTORE_TEST_ARCHIVE/installation-info.txt" "$CROSSCLAUSE_RESTORE_TEST_ARCHIVE/INSTALLATION-SHA256SUMS"
+      fi
+    elif [[ "$*" == *" psql "* && "$*" == *" --single-transaction "* ]]; then
+      program=$(cat)
+      [[ "$program" == *'AS journal_incomplete'* ]]
+      printf '0\\t0\\n'
     else
       cat >/dev/null
     fi ;;
@@ -63,7 +70,7 @@ esac
   return {
     backup,
     actions: () => readFile(log, "utf8"),
-    restore: (mode = "ok", secrets = {}) => run("bash", ["scripts/restore-database.sh", backup], {
+    restore: (mode = "ok", secrets = {}, choice = ["--no-deletion-journal"]) => run("bash", ["scripts/restore-database.sh", backup, ...choice], {
       env: {
         ...process.env,
         PATH: root + delimiter + process.env.PATH,
@@ -72,6 +79,7 @@ esac
         CROSSCLAUSE_AUTH_PASSWORD: "3".repeat(64),
         CROSSCLAUSE_APP_PASSWORD: "4".repeat(64),
         CROSSCLAUSE_RESTORE_TEST_LOG: log,
+        CROSSCLAUSE_RESTORE_TEST_ARCHIVE: backup,
         CROSSCLAUSE_RESTORE_TEST_MODE: mode,
         ...secrets,
       },
@@ -84,6 +92,7 @@ test("OPS-004 stages an isolated volume and publishes its name after a clean dat
   const { stdout, stderr } = await restore()
   assert.equal(stdout.trim(), volume)
   assert.match(stderr, /^Staged Crossclause 0\.1\.0-alpha\.1 from 20261218T220000Z in \d+s\.$/m)
+  assert.match(stderr, /^The operator declared that the source installation has no deletion journal\.$/m)
   const calls = (await actions()).trim().split("\n")
   assert.equal(calls[1], "volume create --driver local --label com.crossclause.purpose=recovery")
   assert(calls[2].startsWith("create --network none "))
@@ -97,12 +106,36 @@ test("OPS-004 stages an isolated volume and publishes its name after a clean dat
   assert(!calls.some(line => line.includes("1".repeat(64))))
 })
 
-test("OPS-004 rejects missing secrets and a tampered archive before allocating anything", async t => {
+test("OPS-004 rejects missing recovery decisions, secrets and a tampered archive before allocating anything", async t => {
   const { backup, restore, actions } = await fixture(t)
+  for (const choice of [[], ["--replay-deletions"], ["--no-deletion-journal", "--replay-deletions", "journal.tsv"]]) {
+    await assert.rejects(restore("ok", {}, choice), error => error.code === 2 && error.stdout === "" && /Usage:/.test(error.stderr))
+  }
   await assert.rejects(restore("ok", { CROSSCLAUSE_APP_PASSWORD: "" }), /Set CROSSCLAUSE_APP_PASSWORD/)
   await writeFile(join(backup, "database.dump"), "changed archive\n")
   await assert.rejects(restore(), /The backup checksums do not match/)
   assert.equal(await actions(), "")
+})
+
+test("OPS-004 restores an installation archive with complete settings and rejects incomplete or changed companions", async t => {
+  const { backup, restore, actions } = await fixture(t)
+  const settings = "CROSSCLAUSE_ORIGIN=https://example.test\n"
+  const info = "format=crossclause-compose-settings-1\ncompose_project=example\n"
+  const companions = [["installation.env", settings], ["installation-info.txt", info]]
+  await writeFile(join(backup, companions[0][0]), settings)
+  await assert.rejects(restore(), /installation settings are incomplete or their checksums do not match/)
+  assert.equal(await actions(), "")
+  await writeFile(join(backup, companions[1][0]), info)
+  await writeFile(join(backup, "INSTALLATION-SHA256SUMS"), companions
+    .map(([name, body]) => createHash("sha256").update(body).digest("hex") + "  " + name + "\n").join(""))
+  await writeFile(join(backup, companions[0][0]), "CROSSCLAUSE_ORIGIN=https://changed.test\n")
+  await assert.rejects(restore(), /installation settings are incomplete or their checksums do not match/)
+  assert.equal(await actions(), "")
+  await writeFile(join(backup, companions[0][0]), settings)
+  assert.equal((await restore()).stdout.trim(), volume)
+  await assert.rejects(restore("missing-companions"), error =>
+    error.stdout === "" && error.stderr.includes("The backup changed during recovery."))
+  assert((await actions()).trim().endsWith("volume rm " + volume))
 })
 
 for (const [mode, error] of [

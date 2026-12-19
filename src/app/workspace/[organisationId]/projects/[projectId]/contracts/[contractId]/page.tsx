@@ -5,6 +5,7 @@ import Link from "next/link"
 import { workspaceIdentity } from "@/app/_identity"
 import { ContractWorkspace } from "@/components/contract-workspace"
 import { governingLawName } from "@/lib/governing-law"
+import { unfilledMarkerEvidence } from "@/lib/draft-integrity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { contractLink, parseContractLink } from "@/lib/contract-links"
 import { contractTabStorageKey, readContractTab } from "@/lib/contract-tabs"
@@ -23,7 +24,9 @@ import { saveDraftingDecision, writeContract } from "../../actions"
 
 export default async function ContractPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
-  searchParams: Promise<{ revision?: string | string[]; clause?: string | string[]; note?: string | string[] }>
+  searchParams: Promise<{
+    revision?: string | string[]; clause?: string | string[]; note?: string | string[]; marker?: string | string[]
+  }>
 }) {
   const { organisationId, projectId, contractId } = await params
   if (![organisationId, projectId, contractId].every(validUuid)) notFound()
@@ -62,6 +65,8 @@ export default async function ContractPage({ params, searchParams }: {
   const annotation = note?.selection && note.revision === target.revision && note.clause === target.clause ? {
     from: note.selection.from, to: note.selection.to, reason: note.reason, href: `${contractHref}/notes#note-${note.id}`,
   } : undefined
+  const markerAnnotation = target.marker && target.clause && organisation.role !== "reader"
+    ? unfilledMarkerEvidence(contract.draft.clauses[target.clause])[target.marker - 1] : undefined
   const canEdit = !fixed && contract.canEdit
   const starter = canEdit ? findStarterVersion(contract.starterId, contract.starterVersion) : undefined
   const questions = canEdit ? contractDraftingQuestions(
@@ -123,6 +128,7 @@ export default async function ContractPage({ params, searchParams }: {
     fixed,
     linkedClause: target.clause,
     noteAnnotation: annotation,
+    markerAnnotation,
     canEdit,
     canExport: contract.canExport,
     paginatedPreview: Boolean(pdfRendererSocket()),
