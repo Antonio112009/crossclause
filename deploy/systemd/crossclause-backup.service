@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 [Unit]
 Description=Back up the Crossclause Compose database
+OnFailure=crossclause-backup-alert.service
 
 [Service]
 Type=oneshot

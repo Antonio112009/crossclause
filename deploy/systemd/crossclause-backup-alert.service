@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+[Unit]
+Description=Alert the operator after a Crossclause database backup failure
+
+[Service]
+Type=oneshot
+UMask=0077
+StateDirectory=crossclause-backup
+StateDirectoryMode=0700
+SyslogIdentifier=crossclause-backup-alert
+SyslogLevel=err
+TimeoutStartSec=30s
+ExecStart=/usr/bin/bash "%h/.config/crossclause/backup-alert.sh" "%h/.config/crossclause/backup-alert-hook"
