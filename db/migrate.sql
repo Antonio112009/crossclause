@@ -796,4 +796,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (86);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 87
+) AS apply_letterhead_list_and_footnote_styles \gset
+
+\if :apply_letterhead_list_and_footnote_styles
+  \ir migrations/0087_letterhead_list_and_footnote_styles.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (87);
+\endif
+
 COMMIT;

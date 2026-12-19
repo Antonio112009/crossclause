@@ -1,7 +1,7 @@
 {
-  "sourceCommit": "7596e170a13a3482e3de5e5437f7a84da78ee2b7",
-  "sourceTree": "d84da43333383643f6199c55536bfc46c554f460",
-  "reviewedAt": "2026-12-19T04:19:28.751Z",
+  "sourceCommit": "ff87f631338ac7e8ac08a896d2b31e0576a2b9c5",
+  "sourceTree": "11437d66599f4d77a2133cc49539c05ac53c3e36",
+  "reviewedAt": "2026-12-19T05:10:28.242Z",
   "reviewedBy": "Codex",
   "libreOffice": "LibreOfficeDev 26.8.0.0.alpha0 2c87e51eeaa2b413ff4ae097b2705eea1995d8e5",
   "requirementSha256": "1e1c055b7401b751c816fc91e53036fcff7258e1ea4ce337475c73653f3d2b4d",
@@ -27,5 +27,5 @@
     "LibreOffice substitutes installed fonts and renders its native footnote at the foot of the page. The client PDF uses the explanations section after the clauses.",
     "Both table copies retain all entries in order and repeat the header on each of three pages."
   ],
-  "sourceInputsSha256": "c4fdc7d8797460bb85458e3c901af55b773f16dd47a6d5fc07bc8b3749505406"
+  "sourceInputsSha256": "f3f3d715022d9b42e816f994868bd484f5e159a5bef38d26c65c04711bffc1b2"
 }

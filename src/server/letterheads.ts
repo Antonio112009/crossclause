@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
-import { letterheadBodySize, parseLetterhead, type LetterheadDetails, type RevisionLetterhead } from "../lib/letterheads.ts"
+import { letterheadBodySize, letterheadListIndent, parseLetterhead, type LetterheadDetails, type RevisionLetterhead } from "../lib/letterheads.ts"
 import type { ProjectScope } from "./projects.ts"
 import { normaliseLetterheadLogo } from "./letterhead-logo.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
@@ -8,7 +8,8 @@ import { validUuid, withOrganisationRead, withOrganisationWrite, type Organisati
 type Letterhead = RevisionLetterhead & { createdBy: string; createdAt: Date }
 const styleColumns = `name, paper, margin, typeface, colour, heading, cover_page AS cover, footer, watermark,
   logo_sha256 AS "logoSha256", show_contents AS contents, body_font_half_points::float8 / 2 AS "bodyFontSize",
-  running_header AS "runningHeader", logo_alignment AS "logoAlignment"`
+  running_header AS "runningHeader", logo_alignment AS "logoAlignment", list_indent_points AS "listIndent",
+  footnote_font_half_points::float8 / 2 AS "footnoteFontSize"`
 const columns = `letterhead_id AS id, version, created_by AS "createdBy", created_at AS "createdAt", ${styleColumns}`
 
 export function listLetterheads(pool: Pool, scope: OrganisationScope) {
@@ -73,6 +74,8 @@ export async function saveLetterhead(pool: Pool, scope: OrganisationScope, input
       (entry.runningHeader ?? "") === (details.runningHeader ?? "") && (entry.logoSha256 ?? null) === sha256 &&
       (entry.logoAlignment ?? "automatic") === (details.logoAlignment ?? "automatic") &&
       (entry.bodyFontSize ?? letterheadBodySize.default) === (details.bodyFontSize ?? letterheadBodySize.default) &&
+      (entry.listIndent ?? letterheadListIndent.default) === (details.listIndent ?? letterheadListIndent.default) &&
+      (entry.footnoteFontSize ?? undefined) === details.footnoteFontSize &&
       Object.entries(details).every(([key, value]) => key === "logoSha256" || entry[key as keyof LetterheadDetails] === value)
 
     const priorRequest = await client.query<Letterhead>(`
@@ -93,13 +96,15 @@ export async function saveLetterhead(pool: Pool, scope: OrganisationScope, input
 
     const result = await client.query(`
       INSERT INTO crossclause.letterhead_version
-        (organisation_id, letterhead_id, version, request_id, created_by, name, paper, margin, typeface, colour, heading, cover_page, footer, watermark, logo_sha256, show_contents, body_font_half_points, running_header, logo_alignment)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+        (organisation_id, letterhead_id, version, request_id, created_by, name, paper, margin, typeface, colour, heading, cover_page, footer, watermark, logo_sha256, show_contents, body_font_half_points, running_header, logo_alignment,
+          list_indent_points, footnote_font_half_points)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
       ON CONFLICT DO NOTHING
     `, [organisationId, id, base + 1, requestId, actorId, details.name, details.paper,
       details.margin, details.typeface, details.colour, details.heading, Boolean(details.cover), details.footer ?? "", details.watermark ?? "none",
       sha256, Boolean(details.contents), (details.bodyFontSize ?? letterheadBodySize.default) * 2, details.runningHeader ?? "",
-      details.logoAlignment ?? "automatic"])
+      details.logoAlignment ?? "automatic", details.listIndent ?? letterheadListIndent.default,
+      details.footnoteFontSize === undefined ? null : details.footnoteFontSize * 2])
     if (result.rowCount) {
       if (uploaded) {
         await client.query(`

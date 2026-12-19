@@ -5,6 +5,8 @@ export const letterheadNameLimit = 120
 export const letterheadHeadingLimit = 120
 export const letterheadMarginLineLimit = 64
 export const letterheadBodySize = { min: 10, max: 14, default: 11.5, step: 0.5 } as const
+export const letterheadListIndent = { choices: [12, 18, 24], default: 18 } as const
+export const letterheadFootnoteSizes = [8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12] as const
 
 export const letterheadPaper = {
   a4: { label: "A4", width: 210, height: 297 },
@@ -37,6 +39,8 @@ export type LetterheadStyle = {
   logoSha256?: string
   logoAlignment?: LetterheadLogoAlignment
   bodyFontSize?: number
+  listIndent?: number
+  footnoteFontSize?: number
 }
 
 export function resolveLetterheadLogoAlignment(style: LetterheadStyle) {
@@ -80,15 +84,20 @@ function darkInk(colour: string) {
   return 1.05 / (0.2126 * red + 0.7152 * green + 0.0722 * blue + 0.05) >= 4.5
 }
 
+function points(input: unknown) {
+  return typeof input === "string" && /^\d{1,2}(?:\.\d+)?$/.test(input) ? Number(input) : input
+}
+
 export function parseLetterheadBodySize(input: unknown = letterheadBodySize.default) {
-  const size = typeof input === "string" && /^\d{1,2}(?:\.\d+)?$/.test(input) ? Number(input) : input
+  const size = points(input)
   if (typeof size !== "number" || size < letterheadBodySize.min || size > letterheadBodySize.max ||
     !Number.isInteger(size / letterheadBodySize.step)) return null
   return size
 }
 
-export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover" | "contents" | "footer" | "runningHeader" | "watermark" | "logoSha256" | "logoAlignment" | "bodyFontSize">, unknown> & {
-  cover?: unknown; contents?: unknown; footer?: unknown; runningHeader?: unknown; watermark?: unknown; logoSha256?: unknown; logoAlignment?: unknown; bodyFontSize?: unknown
+export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cover" | "contents" | "footer" | "runningHeader" | "watermark" | "logoSha256" | "logoAlignment" | "bodyFontSize" | "listIndent" | "footnoteFontSize">, unknown> & {
+  cover?: unknown; contents?: unknown; footer?: unknown; runningHeader?: unknown; watermark?: unknown; logoSha256?: unknown; logoAlignment?: unknown; bodyFontSize?: unknown;
+  listIndent?: unknown; footnoteFontSize?: unknown
 }): LetterheadDetails | null {
   const name = singleLine(input.name, letterheadNameLimit)
   const heading = singleLine(input.heading, letterheadHeadingLimit)
@@ -103,7 +112,12 @@ export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cov
   const logoAlignment = letterheadLogoAlignments.find(alignment => alignment === requestedAlignment)
   if (logoAlignment === undefined) return null
   const bodyFontSize = parseLetterheadBodySize(input.bodyFontSize)
-  if (bodyFontSize === null) return null
+  const indent = points(input.listIndent ?? letterheadListIndent.default)
+  const listIndent = letterheadListIndent.choices.find(value => value === indent)
+  const configuredFootnote = input.footnoteFontSize != null && input.footnoteFontSize !== ""
+  const footnoteSize = points(input.footnoteFontSize)
+  const footnoteFontSize = letterheadFootnoteSizes.find(value => value === footnoteSize)
+  if (bodyFontSize === null || listIndent === undefined || (configuredFootnote && footnoteFontSize === undefined)) return null
   const margin = typeof input.margin === "string" && /^\d{2}$/.test(input.margin) ? Number(input.margin) : input.margin
   if (!name || heading === null || footer === null || runningHeader === null || (paper !== "a4" && paper !== "letter") || (typeface !== "serif" && typeface !== "sans") ||
     typeof margin !== "number" || !Number.isInteger(margin) || margin < 15 || margin > 35 ||
@@ -112,5 +126,7 @@ export function parseLetterhead(input: Record<keyof Omit<LetterheadDetails, "cov
   return { name, paper, margin, typeface, colour: colour.toLowerCase(), heading,
     ...(cover && { cover }), ...(contents && { contents }), ...(footer && { footer }), ...(runningHeader && { runningHeader }), ...(watermark !== "none" && { watermark }), ...(logoSha256 && { logoSha256 }),
     ...(logoAlignment !== "automatic" && { logoAlignment }),
-    ...(bodyFontSize !== letterheadBodySize.default && { bodyFontSize }) }
+    ...(bodyFontSize !== letterheadBodySize.default && { bodyFontSize }),
+    ...(listIndent !== letterheadListIndent.default && { listIndent }),
+    ...(footnoteFontSize !== undefined && { footnoteFontSize }) }
 }
