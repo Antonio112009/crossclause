@@ -4,12 +4,14 @@ import { execFileSync } from "node:child_process"
 import { writeFileSync } from "node:fs"
 import { PNG } from "pngjs"
 import { chromium } from "playwright"
+import { checkSavedPdf } from "./compose-pdf.mjs"
 import { enrolFirstSession } from "./first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const [docker, ...compose] = process.argv.slice(2)
-const browser = await chromium.launch(process.env.CROSSCLAUSE_SMOKE_PDF ? { channel: "chromium" } : {})
+const pdfEnabled = Boolean(process.env.CROSSCLAUSE_SMOKE_PDF)
+const browser = await chromium.launch(pdfEnabled ? { channel: "chromium" } : {})
 
 try {
   const context = await browser.newContext({ ignoreHTTPSErrors: true })
@@ -92,8 +94,9 @@ try {
   await page.close()
 
   execFileSync(docker, [...compose, "down"], { stdio: "inherit", timeout: 60_000 })
-  execFileSync(docker, [...compose, "up", "-d", "--wait", "--wait-timeout", "90"], { stdio: "inherit", timeout: 105_000 })
-  const address = execFileSync(docker, [...compose, "port", "web", "3000"], { timeout: 10_000 })
+  const restartedCompose = pdfEnabled ? [...compose, "--file", "compose.pdf.yaml"] : compose
+  execFileSync(docker, [...restartedCompose, "up", "-d", "--wait", "--wait-timeout", "90"], { stdio: "inherit", timeout: 105_000 })
+  const address = execFileSync(docker, [...restartedCompose, "port", "web", "3000"], { timeout: 10_000 })
   writeFileSync(process.env.CROSSCLAUSE_SMOKE_UPSTREAM, address)
 
   const reopened = await context.newPage()
@@ -140,29 +143,9 @@ try {
   await reopened.getByRole("link", { name: "Download Word draft", exact: true }).click()
   const namedContents = execFileSync("unzip", ["-p", await (await namedExport).path(), "word/document.xml"], { encoding: "utf8" })
   assert(namedContents.includes(body))
-  if (process.env.CROSSCLAUSE_SMOKE_PDF) {
-    const pdfDownload = reopened.waitForEvent("download")
-    await reopened.getByRole("button", { name: "Download PDF draft", exact: true }).click()
-    const pdf = await pdfDownload
-    assert.equal(pdf.suggestedFilename(), "crossclause-draft-revision-2.pdf")
-    const text = execFileSync("pdftotext", ["-layout", await pdf.path(), "-"], { encoding: "utf8" })
-    assert(text.includes(body))
-    assert(!text.includes("Queued before restart"))
+  if (pdfEnabled) {
+    await checkSavedPdf(reopened, { contract, revision: 2, savedText: body, snapshotName: "Queued before restart" })
     console.log("DOC-006 the isolated Compose renderer returned a searchable PDF of the fixed revision.")
-
-    await reopened.goto(contract)
-    await reopened.getByRole("button", { name: "Preview saved contract", exact: true }).click()
-    const preview = reopened.getByRole("dialog", { name: "Client preview", exact: true })
-    await preview.getByText("Saved revision 2", { exact: true }).waitFor()
-    const prepared = reopened.waitForResponse(response => response.url() === contract + "/preview/pdf?revision=2" &&
-      response.request().method() === "POST")
-    await preview.getByRole("button", { name: "Show PDF pages", exact: true }).click()
-    const response = await prepared
-    assert.equal(response.status(), 200)
-    assert.equal(response.headers()["content-type"], "application/pdf")
-    await preview.locator('iframe[title="Paginated contract"]').waitFor()
-    const pageText = execFileSync("pdftotext", ["-layout", "-", "-"], { input: await response.body(), encoding: "utf8" })
-    assert.equal(pageText, text)
     console.log("DOC-009 the editor preview showed the same searchable revision through the isolated Compose renderer.")
   }
 } finally {
