@@ -5,20 +5,20 @@ import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { DraftingScheduleSources } from "@/components/drafting-schedule-sources"
+import { DraftingScheduleLinks, DraftingScheduleSources } from "@/components/drafting-schedule-sources"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { buttonVariants } from "@/components/ui/button"
 import { noteReasons } from "@/lib/clause-notes"
 import { contractLink } from "@/lib/contract-links"
-import { inspectionPeriodQuestion } from "@/lib/drafting-questions"
+import { inspectionPeriodQuestion, schedulePrecedenceQuestion } from "@/lib/drafting-questions"
 import {
   findingCategories, findingSeverities, integrityClauseChecks, integrityCleanResult, integrityCoverageGaps,
   integrityRulesVersion, integritySnapshotQuery, parseIntegrityRulesVersion, supportedIntegrityRulesVersions,
 } from "@/lib/draft-integrity"
 import { listDiscussionColleagues, listNotesOnRemovedClauses } from "@/server/contract-notes"
 import { listDraftingDecisions } from "@/server/drafting-decisions"
-import { listInspectionScheduleSources } from "@/server/drafting-schedule-sources"
+import { listDraftingScheduleEvidence } from "@/server/drafting-schedule-sources"
 import { integrityCheck, listIntegrityRuns, type IntegrityRun } from "@/server/integrity-runs"
 import { readSnapshotIntegrity } from "@/server/snapshot-integrity"
 import { validUuid } from "@/server/organisations"
@@ -125,7 +125,8 @@ export default async function IntegrityPage({ params, searchParams }: {
   const [questionDecisions, inspectionSources, removedNotes, questionText, assignmentText, colleagues, findingText] = await Promise.all([
     questionPrompts?.length ? listDraftingDecisions(pool, scope, snapshot.revision).catch(() => null) : [],
     questionPrompts?.some(question => question.id === inspectionPeriodQuestion)
-      ? listInspectionScheduleSources(pool, scope, snapshot.revision, snapshot.id).catch(() => undefined) : undefined,
+      ? listDraftingScheduleEvidence(pool, scope, snapshot.revision, { snapshotId: snapshot.id, includeInspection: true })
+        .then(evidence => evidence.inspectionSources).catch(() => undefined) : undefined,
     listNotesOnRemovedClauses(pool, scope, snapshot.revision).catch(() => null),
     getTranslations("draftingDecisions"), getTranslations("findingAssignment"),
     canDecide && findings.length ? listDiscussionColleagues(pool, scope).catch(() => null) : [],
@@ -139,7 +140,8 @@ export default async function IntegrityPage({ params, searchParams }: {
   const questionStates = new Map(questionDecisions?.map(item => [item.question, item]))
   const outstanding = questionPrompts?.filter(item => {
     const decision = questionStates.get(item.id)
-    return decision?.needsReview || (decision?.state !== "answered" && decision?.state !== "inapplicable")
+    return (!item.deepReview || Boolean(decision)) &&
+      (decision?.needsReview || (decision?.state !== "answered" && decision?.state !== "inapplicable"))
   })
   const runIds = new Set(runs.map(run => run.id))
   const retried = new Set(runs.map(run => run.retryOf))
@@ -206,10 +208,13 @@ export default async function IntegrityPage({ params, searchParams }: {
               : state === "deferred" ? "Deferred" : state === "reopened" ? "Reopened" : "Open"
             return <li key={question.id} className="version-row">
               <div className="organisation-title">
-                <strong>{question.text}</strong>
+                <strong>{question.deepReview ? questionText(`deepReview.${question.deepReview}.text`) : question.text}</strong>
                 <span>{status} · {question.heading}</span>
                 {decision?.needsReview && <p>{questionText("inspectionPeriodChanged")}</p>}
                 {question.id === inspectionPeriodQuestion && <DraftingScheduleSources sources={inspectionSources} />}
+                {question.id === schedulePrecedenceQuestion && <DraftingScheduleLinks sources={scheduleCoverage.schedules.map(schedule => ({
+                  id: `${schedule.contractId}:${schedule.snapshotId}`, title: schedule.title, snapshot: schedule.name, revision: schedule.revision, href: schedule.href,
+                }))} />}
               </div>
               {question.target && <Link href={contractLink(contractHref, { revision: snapshot.revision, clause: question.target })}>
                 Open clause in revision {snapshot.revision}

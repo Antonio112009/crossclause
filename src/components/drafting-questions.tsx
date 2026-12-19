@@ -4,21 +4,22 @@
 import { useActionState, useEffect, useId, useRef, useState, type FormEvent } from "react"
 import type { Editor } from "@tiptap/react"
 import { useTranslations } from "next-intl"
+import { useRouter } from "next/navigation"
 import { ArrowDown, X } from "lucide-react"
-import { DraftingScheduleSources } from "@/components/drafting-schedule-sources"
+import { DraftingScheduleLinks, DraftingScheduleSources } from "@/components/drafting-schedule-sources"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { noteLength } from "@/lib/clause-notes"
 import { appendDraftingWording, clauseStart, references, targetClause, targetLabel, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
 import { contractLink } from "@/lib/contract-links"
 import {
-  conditionalPaymentQuestions, draftingDecisionLabels, draftingQuestions, inspectionPeriodQuestion,
-  type DraftingDecision, type DraftingGuidance, type InspectionScheduleSource,
+  conditionalPaymentQuestions, draftingDecisionLabels, draftingQuestions, inspectionPeriodQuestion, schedulePrecedenceQuestion,
+  type DraftingDecision, type DraftingGuidance, type DraftingScheduleEvidence,
 } from "@/lib/drafting-questions"
 
 type Question = ReturnType<typeof draftingQuestions>[number]
 type DecisionAction = NonNullable<DraftingGuidance["actions"]>[string]
 const decisionTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
-const levels = ["Silent", "Essential", "Balanced", "Thorough"] as const
+const levels = ["Silent", "Essential", "Balanced", "Thorough", "Deep Review"] as const
 type Level = typeof levels[number]
 
 function questionLevel(value: string | null): Level {
@@ -117,7 +118,7 @@ function DraftingAnswerWording({ editor, target, heading, decision }: {
   </>
 }
 
-function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past, editor, inspectionSources }: {
+function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past, editor, scheduleEvidence, refreshSchedules }: {
   question: Question
   editor: Editor | null
   draft: OrderedDraft
@@ -126,13 +127,16 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
   past?: boolean
   decision?: DraftingDecision
   action?: DecisionAction
-  inspectionSources?: InspectionScheduleSource[]
+  scheduleEvidence?: DraftingScheduleEvidence
+  refreshSchedules: () => void
   revision: number
   contractHref: string
   goToClause: (clause: ClauseId) => void
 }) {
   const t = useTranslations("draftingDecisions")
-  const { target } = question
+  const { target, deepReview } = question
+  const questionText = deepReview ? t(`deepReview.${deepReview}.text`) : question.text
+  const reason = deepReview ? t(`deepReview.${deepReview}.reason`) : question.reason
   const followUpHref = action && target && !past && (!decision || decision.state === "reopened" ||
     decision.state === "deferred" || decision.needsReview)
     ? `${contractHref}/notes?${new URLSearchParams({ clause: target, question: question.id })}` : undefined
@@ -141,8 +145,8 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
     return destination !== target && draft.order.includes(destination)
   }) : []
   return <div className="drafting-question" hidden={hidden}>
-    <p>{question.text}</p>
-    <p className="drafting-question-reason">{past ? "Recorded under an earlier payment timing." : question.reason}</p>
+    <p>{questionText}</p>
+    <p className="drafting-question-reason">{past ? "Recorded under an earlier payment timing." : reason}</p>
     {target && !past && <Button variant="ghost" size="sm" onClick={() => goToClause(target)}>
       <ArrowDown aria-hidden="true" /> Go to {question.heading}
     </Button>}
@@ -156,7 +160,12 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
         </Button>
       </li>)}
     </ul>}
-    {!past && question.id === inspectionPeriodQuestion && <DraftingScheduleSources sources={inspectionSources} />}
+    {!past && question.id === inspectionPeriodQuestion && <DraftingScheduleSources sources={scheduleEvidence?.inspectionSources} />}
+    {!past && question.id === schedulePrecedenceQuestion && (scheduleEvidence
+      ? scheduleEvidence.schedules.length > 0
+        ? <DraftingScheduleLinks sources={scheduleEvidence.schedules} />
+        : <p>{t("deepReview.noSources")}</p>
+      : <Button type="button" size="sm" variant="outline" onClick={refreshSchedules}>{t("deepReview.refresh")}</Button>)}
     {decision?.needsReview && !past && <p className="drafting-question-reason">{t("inspectionPeriodChanged")}</p>}
     {decision && <div className="drafting-decision">
       <p><strong>{draftingDecisionLabels[decision.state]}</strong> · {decision.author}</p>
@@ -167,7 +176,7 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
           revision: decision.revision, clause: decision.clause ?? undefined,
         })}>Open recorded revision {decision.revision}</a>
         <a className="stored-project-link" href={contractHref + "/decisions?" + new URLSearchParams({ question: question.id })}
-          target="_blank" rel="noopener" aria-label={t("history.questionLink", { question: question.text })}>
+          target="_blank" rel="noopener" aria-label={t("history.questionLink", { question: questionText })}>
           {t("history.link")}
         </a>
       </div>
@@ -190,6 +199,8 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   inspect: (target: Target, origin: HTMLElement) => void
 }) {
   const t = useTranslations("draftingDecisions.interview")
+  const deep = useTranslations("draftingDecisions.deepReview")
+  const router = useRouter()
   const [interview, setInterview] = useState<{ anchor: ClauseId; scope: "draft" | "clause" } | null>(null)
   const interviewControl = useRef<HTMLButtonElement>(null)
   const levelControl = useRef<HTMLSelectElement>(null)
@@ -236,6 +247,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   const ranked = draftingQuestions(guidance.questions, draft, interview?.anchor ?? active)
   const decisions = new Map(guidance.decisions.map(decision => [decision.question, decision]))
   const unanswered = ranked.filter(question => {
+    if (question.deepReview && level !== "Deep Review") return false
     const decision = decisions.get(question.id)
     return !decision || decision.state === "reopened" || decision.needsReview
   })
@@ -244,15 +256,18 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
     (interview !== null || level !== "Essential" || question.material))
   const stored = ranked.filter(question => {
     const decision = decisions.get(question.id)
+    if (question.deepReview && level !== "Deep Review") return Boolean(decision)
     return decision && decision.state !== "reopened" && (!decision.needsReview || !showOpen)
   })
   const past = draftingQuestions(conditionalPaymentQuestions.filter(question =>
     decisions.has(question.id) && !guidance.questions.some(current => current.id === question.id)), draft, active)
   const [first, ...others] = open
+  const showAll = level === "Thorough" || level === "Deep Review"
   const card = (question: Question, { hidden, past }: { hidden?: boolean; past?: boolean } = {}) => (
     <QuestionCard key={question.id} question={question} draft={draft} hidden={hidden} inspect={inspect} past={past}
       decision={decisions.get(question.id)} action={guidance.actions?.[question.id]}
-      inspectionSources={guidance.inspectionSources?.agreementRevision === revision ? guidance.inspectionSources.sources : undefined}
+      scheduleEvidence={guidance.scheduleEvidence?.agreementRevision === revision ? guidance.scheduleEvidence : undefined}
+      refreshSchedules={() => router.refresh()}
       revision={revision} contractHref={contractHref} goToClause={goToClause} editor={editor} />
   )
   if (!ranked.length && !past.length) return null
@@ -269,7 +284,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
       <div className="drafting-question-settings">
         <label htmlFor={levelField}>Guidance level</label>
         <select ref={levelControl} id={levelField} value={level} onChange={event => changeLevel(event.currentTarget.value)}>
-          {levels.map(value => <option key={value}>{value}</option>)}
+          {levels.map(value => <option key={value} value={value}>{value === "Deep Review" ? deep("label") : value}</option>)}
         </select>
       </div>
       {guidance.actions && unanswered.length > 0 && <div className="drafting-decision-actions">
@@ -288,11 +303,13 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
     {!guidance.actions && <p className="projects-empty">Decision storage is unavailable. Reopen this draft to retry.</p>}
     {interview && others.length > 0 && <details className="drafting-questions-more">
       <summary>{t("upcoming", { count: others.length })}</summary>
-      <ol>{others.map(question => <li key={question.id}>{question.text}</li>)}</ol>
+      <ol>{others.map(question => <li key={question.id}>{
+        question.deepReview ? deep(`${question.deepReview}.text`) : question.text
+      }</li>)}</ol>
     </details>}
-    {!interview && others.length > 0 && <details className="drafting-questions-more" hidden={!showOpen} open={level === "Thorough" || moreOpen}
-      onToggle={event => { if (level !== "Thorough") setMoreOpen(event.currentTarget.open) }}>
-      <summary hidden={level === "Thorough"}>Other questions ({others.length})</summary>
+    {!interview && others.length > 0 && <details className="drafting-questions-more" hidden={!showOpen} open={showAll || moreOpen}
+      onToggle={event => { if (!showAll) setMoreOpen(event.currentTarget.open) }}>
+      <summary hidden={showAll}>Other questions ({others.length})</summary>
       <ul>{others.map(question => <li key={question.id}>{card(question)}</li>)}</ul>
     </details>}
     {stored.length + past.length > 0 && <details className="drafting-questions-more">

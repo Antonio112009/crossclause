@@ -5,7 +5,7 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { changeContractDraftingBrief, createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
-import { listInspectionScheduleSources } from "../../../src/server/drafting-schedule-sources.ts"
+import { listDraftingScheduleEvidence } from "../../../src/server/drafting-schedule-sources.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { linkSnapshotSchedule, unlinkSnapshotSchedule } from "../../../src/server/snapshot-schedules.ts"
@@ -19,6 +19,9 @@ const browser = await chromium.launch()
 const prompt = "How long does the client have to inspect the work?"
 const sources = page => page.getByRole("region", { name: "Inspection period in linked schedules", exact: true })
 const differing = "The linked schedules give different values. Confirm which one applies."
+const precedence = "What should happen if the agreement and a schedule give different instructions?"
+const support = "Who will handle problems found after the work is accepted?"
+const related = page => page.getByRole("region", { name: "Related schedule revisions", exact: true })
 
 try {
   const owner = await browser.newPage({ viewport: { width: 1440, height: 900 } })
@@ -89,8 +92,47 @@ try {
   assert.equal(await sources(owner).getByText("Confidential example", { exact: false }).count(), 0)
 
   const report = contract + "/checks?snapshot=" + snapshot.id
+  assert.equal(await owner.getByText(precedence, { exact: true }).count(), 0)
   await owner.goto(report)
   await firstSource(owner).waitFor()
+  assert.equal(await owner.getByText(precedence, { exact: true }).count(), 0)
+
+  await owner.goto(contract)
+  const guidance = owner.getByLabel("Guidance level")
+  await guidance.selectOption("Deep Review")
+  await owner.getByText(support, { exact: true }).waitFor()
+  await related(owner).getByRole("link", { name: /Pricing schedule/ }).waitFor()
+  const acceptedSchedule = related(owner).getByRole("link", {
+    name: "Services schedule · Accepted inspection terms · revision 2", exact: true,
+  })
+  assert.equal(await related(owner).getByRole("link").count(), 3)
+  assert.equal(await acceptedSchedule.getAttribute("href"), new URL(project).pathname + "/contracts/" + first.schedule.contractId + "?revision=2")
+  const [linkedPage] = await Promise.all([owner.waitForEvent("popup"), acceptedSchedule.click()])
+  await linkedPage.getByText("The inspection window is", { exact: false }).first().waitFor()
+  await linkedPage.close()
+
+  const precedenceCard = owner.locator(".drafting-question").filter({ hasText: precedence })
+  await precedenceCard.getByText("Record a decision", { exact: true }).click()
+  const privateReason = "Agree which instructions apply before circulation."
+  await precedenceCard.getByLabel("Answer or reason").fill(privateReason)
+  await precedenceCard.getByRole("button", { name: "Defer", exact: true }).click()
+  await owner.getByText("Saved decisions (1)", { exact: true }).waitFor()
+  await guidance.selectOption("Balanced")
+  assert.equal(await owner.getByText(support, { exact: true }).count(), 0)
+  await owner.getByText("Saved decisions (1)", { exact: true }).click()
+  await precedenceCard.getByRole("paragraph").filter({ hasText: privateReason }).waitFor()
+  const historyHref = await precedenceCard.getByRole("link", { name: /decision history.*What should happen/i }).getAttribute("href")
+  await owner.goto(new URL(historyHref, origin).href)
+  await owner.getByText(precedence, { exact: true }).waitFor()
+  await owner.getByText(privateReason, { exact: true }).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, 2)
+
+  await owner.goto(report)
+  await firstSource(owner).waitFor()
+  await owner.getByText(precedence, { exact: true }).waitFor()
+  assert.equal(await owner.getByText(support, { exact: true }).count(), 0)
+  assert.equal(await related(owner).getByRole("link", { name: /Testing schedule/ }).count(), 0)
+  assert.equal(await related(owner).getByRole("link").count(), 2)
   assert.equal(await secondSource(owner).count(), 0)
   assert.equal(await sources(owner).getByText(differing, { exact: true }).count(), 0)
   await owner.goto(contract + "/checks?snapshot=" + alias.id)
@@ -105,7 +147,10 @@ try {
   await reviewer.getByRole("heading", { name: "Integrity check", exact: true }).waitFor()
   assert.equal(await sources(reviewer).count(), 0)
   const reviewerId = (await listProjectAccess(pool, scope)).find(person => person.email === colleague.email).id
-  assert.deepEqual(await listInspectionScheduleSources(pool, { ...scope, actorId: reviewerId }, 2, snapshot.id), [])
+  assert.deepEqual(await listDraftingScheduleEvidence(pool, { ...scope, actorId: reviewerId }, 2, {
+    snapshotId: snapshot.id, includeInspection: true,
+  }), { agreementRevision: 2, schedules: [], inspectionSources: [] })
+  assert.equal(await reviewer.getByText(precedence, { exact: true }).count(), 0)
 
   assert(await unlinkSnapshotSchedule(pool, { ...scope, snapshotId: snapshot.id }, firstLink))
   await owner.goto(report)
@@ -120,7 +165,8 @@ try {
 
   const exported = await owner.request.get(contract + "/checks/report?snapshot=" + alias.id)
   assert.equal(exported.status(), 200)
-  assert(!(await exported.text()).includes("Ten business days"))
+  const exportedText = await exported.text()
+  for (const privateText of ["Ten business days", precedence, privateReason]) assert(!exportedText.includes(privateText))
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
