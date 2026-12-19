@@ -196,11 +196,11 @@ Keep at most three bars above the sheet: the workspace bar, the contract tabs an
 
 Because the draft [saves automatically](drafting.md#doc-003), File offers no plain Save. Save version records a named version through [version labels](drafting.md#doc-014). Versions lists named versions first and can include every saved revision with its author and time.
 
-Contract details shows the full title, governing law, contract language, type, client, folder, review status and tags. Editors change permitted fields there. Readers see the same fields without edit controls.
+Contract details shows the full title, governing law, contract language, type, client, folder, review status and tags. Editors change permitted fields there. Readers see the fields they have permission to view, with read-only controls.
 
-Show a single-line status bar below the work area. It holds the save state and last confirmed save time, the revision number with a link to Versions, the [colleagues in the draft](collaboration.md#col-002), the current clause and the number of open drafting questions. Show the save state only in the status bar. Keep the status bar visible from 1024 px. Below 1280 px shorten its labels, truncate the clause title and keep the full text in a tooltip rather than hiding items. Below 1024 px keep the save state and move the rest into View.
+Show a single-line status bar below the work area. It holds the save state and last confirmed save time, the revision number with a link to Versions, the [colleagues in the draft](collaboration.md#col-002), the current clause and, for users with [access to private drafting questions](review.md#rev-011), the number of open questions. Omit the question count when access cannot be confirmed. Show the save state only in the status bar. Keep the status bar visible from 1024 px. Below 1280 px shorten its labels, truncate the clause title and keep the full text in a tooltip rather than hiding items. Below 1024 px keep the save state and move the rest into View.
 
-**Acceptance.** At 1280 × 800 and 1024 × 768 the editor shows no more than three bars above the sheet and one below it. Choose Read and then Structure from View, return to Write and keep the caret. Save version from File, find it at the top of Versions and see every intermediate revision after expanding the list. Go offline and see the status bar change without losing focus. A reader opens Contract details without edit controls. Russian labels fit without wrapping the toolbar at 1280 px.
+**Acceptance.** At 1280 × 800 and 1024 × 768 the editor shows no more than three bars above the sheet and one below it. Choose Read and then Structure from View, return to Write and keep the caret. Save version from File, find it at the top of Versions and see every intermediate revision after expanding the list. Go offline and see the status bar change without losing focus. A reader opens the permitted Contract details and sees no edit controls or private question count. Russian labels fit without wrapping the toolbar at 1280 px.
 
 <a id="ux-015"></a>
 
@@ -216,7 +216,7 @@ The dark sheet is a screen preference only. Client preview, page thumbnails, pri
 
 ### UX-016 · M1 · draft · Switch the right panel between clause tools and chat
 
-Give the right panel two top-level modes: **Clause** and **Chat**. Clause holds references, drafting questions and notes for the current clause. Chat holds the [scoped chat session](assistant.md#ast-005) alone. Show the switch above the panel content and keep its position the same in both modes. Each mode keeps its scroll position, unfinished input and selection when the user switches. Opening a reference from the sheet switches to Clause and returns to Chat on Back, following [inspector continuity](#ux-007). An author can drag selected wording from the sheet into Chat to attach it as context, with the same scope rules as [selection actions](#ux-011).
+Give the right panel two top-level modes: **Clause** and **Chat**. Clause holds references, drafting questions and notes that the viewer can access for the current clause. Chat holds the [scoped chat session](assistant.md#ast-005) alone. Show the switch above the panel content and keep its position the same in both modes. Each mode keeps its scroll position, unfinished input and selection when the user switches. Opening a reference from the sheet switches to Clause and returns to Chat on Back, following [inspector continuity](#ux-007). An author can drag selected wording from the sheet into Chat to attach it as context, with the same scope rules as [selection actions](#ux-011).
 
 The panel can move to the left or right edge of the work area. Remember its side and width for the account in the current browser.
 
