@@ -152,10 +152,13 @@ PostgreSQL captures a consistent database snapshot while the service runs. The a
 
 ### Stage a database recovery
 
-Use a trusted archive from the backup command, on protected storage. Export the four database passwords from your recovery installation's secret configuration into the operator shell. Use the Compose checkout that corresponds to the archive's application version. PostgreSQL restores the contents of the archive using the recovery database's administrator role. [PostgreSQL restore reference](https://www.postgresql.org/docs/19/app-pgrestore.html).
+Use a trusted archive from the backup command, on protected storage. Export the four database passwords from your recovery installation's secret configuration into the operator shell. Use a recovery command that supports the retained journal format. Use the archive’s application version when reopening the staged volume. PostgreSQL restores the contents of the archive using the recovery database's administrator role. [PostgreSQL restore reference](https://www.postgresql.org/docs/19/app-pgrestore.html).
+
+Choose the deletion handling explicitly when staging. Use the independent journal for installations with confirmed deletions. Use `--no-deletion-journal` only after confirming that the source installation has no deletion journal, including for changes after the archive was taken.
 
 ```sh
-CROSSCLAUSE_RECOVERY_VOLUME=$(bash scripts/restore-database.sh /mnt/crossclause-backups/COMPLETED_ARCHIVE) &&
+CROSSCLAUSE_RECOVERY_VOLUME=$(bash scripts/restore-database.sh /mnt/crossclause-backups/COMPLETED_ARCHIVE \
+  --no-deletion-journal) &&
   export CROSSCLAUSE_RECOVERY_VOLUME
 ```
 
@@ -170,7 +173,7 @@ docker compose --env-file .env.recovery --project-name crossclause-recovery \
 
 Verify accounts and project access, revisions, attachments and exports before any cutover. For a rehearsal, stop the recovery Compose project and remove the named recovery volume once you finish checking it.
 
-### Replay confirmed integrity-run deletions
+### Replay confirmed deletions
 
 When an older archive predates confirmed integrity-run deletions, provide the independently retained journal before exposing the recovered workspace. Keep it on protected storage separate from the archive. Its first line is `crossclause-retention-deletions-1`. Every following line is a tab-separated record with `integrity-run` followed by the organisation, project, contract and run UUIDs in that order. Include only completed deletion decisions for the installation being recovered.
 
@@ -180,7 +183,36 @@ CROSSCLAUSE_RECOVERY_VOLUME=$(bash scripts/restore-database.sh /mnt/crossclause-
   export CROSSCLAUSE_RECOVERY_VOLUME
 ```
 
-The command applies the journal inside the isolated recovery database and reports the number of matching runs removed. Replaying a journal after those rows are gone is safe. An invalid journal or a replay failure prevents the command from returning a staged volume. [PostgreSQL transaction handling in psql](https://www.postgresql.org/docs/19/app-psql.html#APP-PSQL-OPTION-SINGLE-TRANSACTION).
+The command applies the journal inside the isolated recovery database and reports separate counts for matching integrity runs and discussions removed. Replaying a journal after those rows are gone is safe. An invalid journal or a replay failure prevents the command from returning a staged volume. When the archive records completed deletions, the supplied journal must cover each recorded run or discussion by its type and exact organisation, project and contract. The archive ledger only establishes deletions already recorded when the backup was taken. [PostgreSQL transaction handling in psql](https://www.postgresql.org/docs/19/app-psql.html#APP-PSQL-OPTION-SINGLE-TRANSACTION).
+
+The same option accepts the installation’s protected journal directory. The directory marker `.format` contains `crossclause-retention-directory-1`. Each operation uses a regular file named `<operation-uuid>.tsv` with one tab-separated line containing its state, `integrity-run` and the four identifiers in the order above. Use lower-case UUIDs. Recovery replays `completed` records and skips `cancelled` records. A `pending` record requires reconciliation with the source database before staging can start. Keep one journal directory per installation on independent storage.
+
+The `crossclause-retention-directory-2` marker also accepts `clause-discussion` records. The four identifiers are the organisation, project, contract and note UUIDs. The same directory can hold both types. The integrity-run deletion command accepts either directory format. Use the newer recovery command for a version 2 directory.
+
+The recovery command holds a `.lock` directory until staging finishes. The deletion operator must use the same lock. If a process stopped while holding it, establish that the process has terminated before removing an empty stale lock. Keep the original installation from making further changes during a recovery cut-over.
+
+### Complete a confirmed integrity-run deletion
+
+An organisation owner reviews each result and confirms the request in project settings. Give the Compose operator the request reference shown there and the organisation and project identifiers from the project address. On the Linux operator host, create a private directory on reliable independent storage. This command uses GNU Coreutils for durable journal writes and initialises an empty directory on first use.
+
+```sh
+bash scripts/purge-integrity-run.sh /mnt/crossclause-retention ORGANISATION_ID PROJECT_ID REQUEST_ID
+```
+
+The command returns `completed` or `cancelled`. It cancels a stale request if the run, confirming owner, retention policy or preservation hold changed. If the operation is interrupted, retry with the same identifiers, journal directory and source installation. The database outcome settles an uncertain commit. Keep the journal available for all archive recoveries. If a failed process left a stale lock, establish that it has terminated and clear its temporary files from `.lock` before removing the lock. Never discard an unresolved pending record to make recovery proceed.
+
+### Check backup expiry after a deletion
+
+Set `CROSSCLAUSE_BACKUP_RETENTION_DAYS` to a whole number from 1 to 36,500 for backups covered by your storage retention policy. The database and installation backup commands record the date at publication. For scheduled backups set the same value in the backup service’s environment file. Set a matching lifecycle on the backup storage.
+
+```sh
+CROSSCLAUSE_BACKUP_RETENTION_DAYS=30 bash scripts/backup-database.sh /mnt/crossclause-backups
+bash scripts/report-integrity-backup-expiry.sh /mnt/crossclause-backups ORGANISATION_ID PROJECT_ID REQUEST_ID
+```
+
+Run the report against the installation where the deletion completed. It reads the selected local archive directory and reports the last scheduled expiry in UTC. `overdue` means the archive is still present after its date. `unknown` means the directory changed during the scan, an archive could not be inspected, or a matching archive has no valid recorded date. `none` means the selected directory holds no matching archive. Retain the independent deletion journal and account for copies on other storage separately.
+
+Pass `--publish` immediately after the request identifier to share the aggregate result with the project owner. The completed deletions page in project settings shows the inspection time and reported expiry. A newer inspection supersedes an older one. The report retains no storage paths or archive contents.
 
 ### Schedule a daily backup on Linux
 

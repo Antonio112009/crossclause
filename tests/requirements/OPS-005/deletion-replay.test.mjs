@@ -5,7 +5,7 @@ import { promisify } from "node:util"
 
 const run = promisify(execFile)
 
-test("OPS-005 replays confirmed integrity-run deletions on an isolated restored volume", async () => {
+test("OPS-005 replays confirmed integrity-run and discussion deletions on an isolated restored volume", async () => {
   try {
     await run("bash", ["scripts/test-retention-replay.sh"], { timeout: 108_000, maxBuffer: 1024 * 1024 })
   } catch (error) {

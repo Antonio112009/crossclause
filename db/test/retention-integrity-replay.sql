@@ -35,6 +35,26 @@ BEGIN
     VALUES
       (scope.organisation_id, project, contract, erased_run, scope.account_id),
       (scope.organisation_id, project, contract, survivor, scope.account_id);
+
+    -- Reuse the run IDs to verify that the journal distinguishes resource types.
+    INSERT INTO crossclause.clause_note
+      (organisation_id, project_id, contract_id, note_id, anchor_revision, clause_id, reason, body, author_id, author_name)
+    SELECT scope.organisation_id, project, contract, note_id, 1, 'fixture', 'note',
+      'Synthetic discussion', scope.account_id, 'Fixture author'
+    FROM unnest(ARRAY[erased_run, survivor]) AS note(note_id);
+    INSERT INTO crossclause.clause_note_activity
+      (organisation_id, project_id, contract_id, note_id, activity_id, position, kind, body, applied, author_id, author_name)
+    SELECT scope.organisation_id, project, contract, note_id, note_id, 1, 'reply',
+      'Synthetic reply', true, scope.account_id, 'Fixture author'
+    FROM unnest(ARRAY[erased_run, survivor]) AS note(note_id);
+    INSERT INTO crossclause.clause_note_reaction
+      (organisation_id, project_id, contract_id, note_id, author_id, kind, author_name)
+    SELECT scope.organisation_id, project, contract, note_id, scope.account_id, 'useful', 'Fixture author'
+    FROM unnest(ARRAY[erased_run, survivor]) AS note(note_id);
+    INSERT INTO crossclause.clause_reply_receipt
+      (organisation_id, project_id, contract_id, note_id, activity_id, recipient_id)
+    SELECT scope.organisation_id, project, contract, note_id, note_id, scope.account_id
+    FROM unnest(ARRAY[erased_run, survivor]) AS note(note_id);
   END LOOP;
 END
 $fixture$;

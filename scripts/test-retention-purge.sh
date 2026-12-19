@@ -1,0 +1,303 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$root"
+work=$(mktemp -d)
+project_name="crossclause-purge-fixture-$(openssl rand -hex 8)"
+options=(--env-file /dev/null --project-name "$project_name")
+compose=(docker compose --file compose.yaml "${options[@]}")
+recovered_volume=
+recovered_db=
+cleanup() {
+  local status=$?
+  if [[ -n "$recovered_db" ]]; then docker rm -f "$recovered_db" >/dev/null || status=1; fi
+  if [[ -n "$recovered_volume" ]]; then docker volume rm "$recovered_volume" >/dev/null || status=1; fi
+  "${compose[@]}" down --volumes >/dev/null 2>&1 || status=1
+  rm -r -- "$work" || status=1
+  exit "$status"
+}
+trap cleanup EXIT
+
+export CROSSCLAUSE_IMAGE=crossclause:local CROSSCLAUSE_ORIGIN=https://localhost
+for setting in CROSSCLAUSE_DB_ADMIN_PASSWORD CROSSCLAUSE_MIGRATOR_PASSWORD CROSSCLAUSE_AUTH_PASSWORD CROSSCLAUSE_APP_PASSWORD CROSSCLAUSE_AUTH_SECRET; do
+  export "$setting=$(openssl rand -hex 32)"
+done
+"${compose[@]}" up -d --wait db >/dev/null
+source_db=$("${compose[@]}" ps -q db)
+psql=(psql -X --no-password -v ON_ERROR_STOP=1 -d crossclause -U postgres)
+run_sql() { docker exec "$source_db" "${psql[@]}" -qAt -c "$1"; }
+docker exec -i "$source_db" "${psql[@]}" < db/test/roles.sql >/dev/null
+docker cp db "$source_db:/crossclause-db"
+docker exec "$source_db" psql -X -v ON_ERROR_STOP=1 -d crossclause -U crossclause_migrator \
+  -f /crossclause-db/migrate.sql >/dev/null
+cat db/test/seed.sql db/test/retention-integrity-replay.sql | docker exec -i "$source_db" "${psql[@]}" >/dev/null
+
+organisation=20000000-0000-4000-8000-000000000001
+other_organisation=20000000-0000-4000-8000-000000000002
+project=30000000-0000-4000-8000-000000000033
+run=60000000-0000-4000-8000-00000000006a
+retry=60000000-0000-4000-8000-000000000062
+request=80000000-0000-4000-8000-000000000001
+held_request=80000000-0000-4000-8000-000000000002
+run_sql "
+  UPDATE crossclause.integrity_run SET updated_at = clock_timestamp() - interval '72 hours' WHERE status = 'completed';
+  INSERT INTO crossclause.project_retention_event (organisation_id, project_id, version, request_id, check_days, recorded_by, author_name)
+  SELECT organisation_id, '$project', 1, gen_random_uuid(), 1, account_id, 'Fixture owner' FROM crossclause.membership;
+  INSERT INTO crossclause.integrity_deletion_request
+    (organisation_id, project_id, contract_id, run_id, snapshot_id, revision, completed_at,
+     policy_version, hold_version, request_id, recorded_by, author_name)
+  SELECT organisation_id, project_id, contract_id, run_id, snapshot_id, revision, updated_at, 1, 0,
+    CASE WHEN run_id = '$run' THEN '$request'::uuid ELSE '$held_request'::uuid END, requester_id, 'Fixture owner'
+  FROM crossclause.integrity_run WHERE status = 'completed';" >/dev/null
+
+mkdir "$work/archives" "$work/legacy" "$work/after" "$work/overdue" "$work/corrupt" "$work/journal" "$work/shims"
+if CROSSCLAUSE_BACKUP_RETENTION_DAYS=0 bash scripts/backup-database.sh "$work/archives" "${options[@]}" \
+  > "$work/output" 2> "$work/error"; then
+  echo "Expected an invalid archive retention period to fail." >&2
+  exit 1
+fi
+test ! -s "$work/output"
+grep -Fq 'Set CROSSCLAUSE_BACKUP_RETENTION_DAYS to a whole number' "$work/error"
+archive=$(CROSSCLAUSE_BACKUP_RETENTION_DAYS=5 bash scripts/backup-database.sh "$work/archives" "${options[@]}")
+before=$(date -u +%s)
+last_archive=$(CROSSCLAUSE_BACKUP_RETENTION_DAYS=9 bash scripts/backup-database.sh "$work/archives" "${options[@]}")
+after=$(date -u +%s)
+last_expiry=$(sed -n 's/^expires_unix=//p' "$last_archive/retention-info.txt")
+(( last_expiry >= before + 9 * 86400 && last_expiry <= after + 9 * 86400 ))
+last_expiry_utc=$(node -e 'console.log(new Date(Number(process.argv[1]) * 1000).toISOString().replace(".000Z", "Z"))' "$last_expiry")
+legacy=$(CROSSCLAUSE_BACKUP_RETENTION_DAYS= bash scripts/backup-database.sh "$work/legacy" "${options[@]}")
+export CROSSCLAUSE_FIXTURE_DOCKER=$(command -v docker)
+export CROSSCLAUSE_FIXTURE_SYNC=
+if sync --version 2>/dev/null | grep -q '^sync (GNU coreutils) '; then
+  CROSSCLAUSE_FIXTURE_SYNC=$(command -v sync)
+fi
+cat > "$work/shims/sync" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "$1" == --version ]]; then printf '%s\n' 'sync (GNU coreutils) fixture'; exit 0; fi
+if [[ ${CROSSCLAUSE_FIXTURE_SYNC_FAIL:-0} == 1 ]]; then exit 1; fi
+if [[ -n "$CROSSCLAUSE_FIXTURE_SYNC" ]]; then exec "$CROSSCLAUSE_FIXTURE_SYNC" "$@"; fi
+shift
+node --input-type=module - "$@" <<'JS'
+import { open } from 'node:fs/promises'
+for (const name of process.argv.slice(2)) {
+  const file = await open(name, 'r')
+  try { await file.sync() } finally { await file.close() }
+}
+JS
+STUB
+cat > "$work/shims/docker" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ -n "${CROSSCLAUSE_FIXTURE_RESTORE_TRACE:-}" ]]; then printf '%s\n' "$*" >> "$CROSSCLAUSE_FIXTURE_RESTORE_TRACE"; fi
+if [[ ${CROSSCLAUSE_FIXTURE_LOSE_RESULT:-0} != 1 || " $* " != *' --file=- '* ]]; then
+  exec "$CROSSCLAUSE_FIXTURE_DOCKER" "$@"
+fi
+query=$(cat)
+printf '%s\n' "$query" | "$CROSSCLAUSE_FIXTURE_DOCKER" "$@"
+if [[ "$query" == *'SELECT crossclause.complete_integrity_deletion('* ]]; then exit 75; fi
+STUB
+chmod 700 "$work/shims/sync" "$work/shims/docker"
+
+purge() {
+  PATH="$work/shims:$PATH" bash scripts/purge-integrity-run.sh "$work/journal" "$1" "$project" "$2" "${options[@]}"
+}
+expect_purge_failure() {
+  if purge "$1" "$2" > "$work/output" 2> "$work/error"; then
+    echo "Expected the operator command to stop." >&2
+    return 1
+  fi
+  test ! -s "$work/output"
+  grep -Fxq "$3" "$work/error" || { cat "$work/error" >&2; return 1; }
+  test ! -e "$work/journal/.lock"
+}
+record_path() {
+  local id
+  id=$(run_sql "SELECT operation_id FROM crossclause.integrity_deletion_request
+    WHERE organisation_id = '$1' AND project_id = '$project' AND request_id = '$2'")
+  [[ "$id" =~ ^[0-9a-f-]{36}$ ]]
+  printf '%s/%s.tsv\n' "$work/journal" "$id"
+}
+record_state() { cut -f1 "$1"; }
+
+expect_purge_failure "$organisation" '80000000-0000-4000-8000-000000000099' \
+  'No confirmed deletion request matches the supplied identifiers.'
+target_record=$(record_path "$organisation" "$request")
+held_record=$(record_path "$organisation" "$held_request")
+CROSSCLAUSE_FIXTURE_SYNC_FAIL=1 expect_purge_failure "$organisation" "$request" \
+  'Could not write the pending deletion record durably.'
+test ! -e "$target_record"
+test "$(run_sql 'SELECT count(*) FROM crossclause.integrity_run')" = 6
+
+if docker exec "$source_db" psql -X -qAt -v ON_ERROR_STOP=1 -d crossclause -U crossclause_app \
+  -c "SELECT crossclause.complete_integrity_deletion('$organisation', '$project', '$request')" > "$work/refused" 2>&1; then
+  echo "The application role could invoke the operator command." >&2
+  exit 1
+fi
+grep -Fq 'permission denied for function complete_integrity_deletion' "$work/refused"
+
+run_sql "CREATE TABLE public.purge_fixture_dependency (
+  organisation_id uuid, project_id uuid, contract_id uuid, run_id uuid,
+  FOREIGN KEY (organisation_id, project_id, contract_id, run_id) REFERENCES crossclause.integrity_run);
+  INSERT INTO public.purge_fixture_dependency
+  SELECT organisation_id, project_id, contract_id, run_id FROM crossclause.integrity_run WHERE organisation_id = '$organisation' AND run_id = '$run';" >/dev/null
+expect_purge_failure "$organisation" "$request" 'The deletion outcome is uncertain. Retry this request against the source database.'
+test "$(record_state "$target_record")" = pending
+test "$(run_sql 'SELECT count(*) FROM crossclause.integrity_deletion_outcome')" = 0
+test "$(run_sql "SELECT count(*) FROM crossclause.integrity_run_receipt WHERE organisation_id = '$organisation'")" = 2
+test "$(run_sql "SELECT retry_of FROM crossclause.integrity_run WHERE organisation_id = '$organisation' AND run_id = '$retry'")" = "$run"
+run_sql 'DROP TABLE public.purge_fixture_dependency' >/dev/null
+
+CROSSCLAUSE_FIXTURE_LOSE_RESULT=1 expect_purge_failure "$organisation" "$request" \
+  'The deletion outcome is uncertain. Retry this request against the source database.'
+test "$(record_state "$target_record")" = pending
+test "$(run_sql 'SELECT decision FROM crossclause.integrity_deletion_outcome')" = completed
+if bash scripts/restore-database.sh "$archive" --replay-deletions "$work/journal" > "$work/output" 2> "$work/error"; then
+  echo 'Recovery accepted an unreconciled operation.' >&2
+  exit 1
+fi
+test ! -s "$work/output"
+grep -Fq 'The deletion journal contains a pending operation.' "$work/error"
+test "$(purge "$organisation" "$request")" = completed
+test "$(purge "$organisation" "$request")" = completed
+test "$(record_state "$target_record")" = completed
+
+run_sql "BEGIN;
+  INSERT INTO crossclause.project_preservation_hold_event
+    (organisation_id, project_id, recorded_by, version, request_id, active, reason, author_name)
+  SELECT organisation_id, '$project', account_id, 1, gen_random_uuid(), true, 'Synthetic preservation hold', 'Fixture owner'
+  FROM crossclause.membership WHERE organisation_id = '$organisation';
+  SELECT pg_sleep(1);
+  COMMIT;" > "$work/hold.log" &
+holding=$!
+hold_lock_query="SELECT count(*) FROM pg_locks WHERE relation = 'crossclause.project_preservation_hold_event'::regclass
+  AND mode = 'RowExclusiveLock' AND granted"
+for ((attempt = 0; attempt < 30; attempt++)); do
+  if [[ $(run_sql "$hold_lock_query") == 1 ]]; then break; fi
+  sleep 0.05
+done
+[[ $attempt -lt 30 ]]
+test "$(purge "$organisation" "$held_request")" = cancelled
+wait "$holding"
+run_sql "INSERT INTO crossclause.project_retention_event (organisation_id, project_id, version, request_id, check_days, recorded_by, author_name)
+  SELECT organisation_id, '$project', 2, gen_random_uuid(), 2, account_id, 'Fixture owner'
+  FROM crossclause.membership WHERE organisation_id = '$other_organisation';" >/dev/null
+test "$(purge "$other_organisation" "$request")" = cancelled
+retired_owner_request=80000000-0000-4000-8000-000000000003
+run_sql "INSERT INTO crossclause.integrity_deletion_request
+  (organisation_id, project_id, contract_id, run_id, snapshot_id, revision, completed_at,
+   policy_version, hold_version, request_id, recorded_by, author_name)
+  SELECT organisation_id, project_id, contract_id, run_id, snapshot_id, revision, updated_at, 2, 0,
+    '$retired_owner_request', requester_id, 'Fixture owner'
+  FROM crossclause.integrity_run WHERE organisation_id = '$other_organisation' AND run_id = '$retry';
+  UPDATE crossclause.membership SET permission_role = 'reader' WHERE organisation_id = '$other_organisation';" >/dev/null
+test "$(purge "$other_organisation" "$retired_owner_request")" = cancelled
+test "$(record_state "$held_record")" = cancelled
+test "$(record_state "$(record_path "$other_organisation" "$request")")" = cancelled
+test "$(run_sql 'SELECT count(*) FROM crossclause.integrity_run')" = 5
+test "$(run_sql "SELECT count(*) FROM crossclause.integrity_run_receipt WHERE organisation_id = '$other_organisation'")" = 2
+test "$(run_sql "SELECT count(*) FROM crossclause.integrity_run WHERE organisation_id = '$organisation' AND run_id = '$retry' AND retry_of IS NULL")" = 1
+test "$(run_sql 'SELECT count(*) FROM crossclause.integrity_deletion_request')" = 5
+
+report() {
+  bash scripts/report-integrity-backup-expiry.sh "$1" "$organisation" "$project" "${2:-$request}" "${@:3}" "${options[@]}"
+}
+archived_after_purge=$(CROSSCLAUSE_BACKUP_RETENTION_DAYS=30 bash scripts/backup-database.sh "$work/after" "${options[@]}")
+test "$(report "$work/after")" = $'status=none\naffected_archives=0\nunknown_archives=0\ninventory_changed=false\nlast_expiry_utc=none'
+cp -R -- "$archived_after_purge" "$work/archives/"
+expected=$'status=scheduled\naffected_archives=2\nunknown_archives=0\ninventory_changed=false\nlast_expiry_utc='"$last_expiry_utc"
+test "$(report "$work/archives")" = "$expected"
+test "$(run_sql 'SELECT count(*) FROM crossclause.integrity_backup_expiry_report')" = 0
+test "$(report "$work/archives" "$request" --publish)" = "$expected"$'\npublication=published'
+report_value="SELECT state || ':' || affected_archives || ':' || extract(epoch FROM last_expiry_at)::bigint
+  FROM crossclause.integrity_backup_expiry_report WHERE organisation_id = '$organisation' AND request_id = '$request'"
+test "$(run_sql "$report_value")" = "dated:2:$last_expiry"
+run_sql "UPDATE crossclause.integrity_backup_expiry_report SET inspected_at = clock_timestamp() + interval '1 minute'
+  WHERE organisation_id = '$organisation' AND request_id = '$request'" >/dev/null
+none=$'status=none\naffected_archives=0\nunknown_archives=0\ninventory_changed=false\nlast_expiry_utc=none'
+test "$(report "$work/after" "$request" --publish)" = "$none"$'\npublication=superseded'
+test "$(run_sql "$report_value")" = "dated:2:$last_expiry"
+run_sql "UPDATE crossclause.integrity_backup_expiry_report SET inspected_at = '2000-01-01Z'
+  WHERE organisation_id = '$organisation' AND request_id = '$request'" >/dev/null
+test "$(report "$work/after" "$request" --publish)" = "$none"$'\npublication=published'
+test "$(run_sql "SELECT state FROM crossclause.integrity_backup_expiry_report WHERE request_id = '$request'")" = none
+
+mv -- "$legacy" "$work/archives/renamed-undated-archive"
+test "$(report "$work/archives")" = $'status=unknown\naffected_archives=3\nunknown_archives=1\ninventory_changed=false\nlast_expiry_utc=unknown'
+mv -- "$work/archives/renamed-undated-archive" "$work/legacy/"
+
+mkdir "$work/archives/.crossclause-installation.incomplete"
+test "$(report "$work/archives")" = $'status=unknown\naffected_archives=2\nunknown_archives=1\ninventory_changed=false\nlast_expiry_utc=unknown'
+rmdir "$work/archives/.crossclause-installation.incomplete"
+
+cp -R -- "$archive" "$work/overdue/"
+overwritten="$work/overdue/${archive##*/}"
+printf '%s\n' 'format=crossclause-backup-retention-1' 'expires_unix=86400' > "$overwritten/retention-info.txt"
+test "$(report "$work/overdue")" = $'status=unknown\naffected_archives=1\nunknown_archives=1\ninventory_changed=false\nlast_expiry_utc=unknown'
+(cd "$overwritten" && sha256sum SHA256SUMS retention-info.txt > RETENTION-SHA256SUMS)
+test "$(report "$work/overdue")" = $'status=overdue\naffected_archives=1\nunknown_archives=0\ninventory_changed=false\nlast_expiry_utc=1970-01-02T00:00:00Z'
+test -f "$overwritten/database.dump"
+
+cp -R -- "$archive" "$work/corrupt/"
+printf '%s\n' 'Synthetic checksum mismatch' >> "$work/corrupt/${archive##*/}/database.dump"
+test "$(report "$work/corrupt")" = $'status=unknown\naffected_archives=0\nunknown_archives=1\ninventory_changed=false\nlast_expiry_utc=unknown'
+
+if report "$work/archives" "$held_request" > "$work/output" 2> "$work/error"; then
+  echo 'Reported archive expiry for a cancelled deletion.' >&2
+  exit 1
+fi
+test ! -s "$work/output"
+grep -Fq 'No completed deletion matches the supplied identifiers.' "$work/error"
+
+expect_recovery_failure() {
+  local message=$1
+  shift
+  : > "$work/recovery-docker.log"
+  if PATH="$work/shims:$PATH" CROSSCLAUSE_FIXTURE_RESTORE_TRACE="$work/recovery-docker.log" \
+    bash scripts/restore-database.sh "$archived_after_purge" "$@" > "$work/output" 2> "$work/error"; then
+    echo 'Recovery accepted a missing deletion from an archive containing completed outcomes.' >&2
+    return 1
+  fi
+  test ! -s "$work/output"
+  grep -Fxq "$message" "$work/error" || { cat "$work/error" >&2; return 1; }
+  grep -Eq '^volume rm [0-9a-f]{64}$' "$work/recovery-docker.log"
+}
+
+expect_recovery_failure 'The archive records completed deletions. Supply the independent deletion journal.' --no-deletion-journal
+printf 'crossclause-retention-deletions-1\n' > "$work/empty.tsv"
+expect_recovery_failure 'The deletion journal omits a completed deletion recorded in the archive.' --replay-deletions "$work/empty.tsv"
+contract=$(run_sql "SELECT contract_id FROM crossclause.integrity_deletion_request
+  WHERE organisation_id = '$organisation' AND request_id = '$request'")
+printf 'crossclause-retention-deletions-1\nintegrity-run\t%s\t%s\t%s\t%s\n' \
+  "$other_organisation" "$project" "$contract" "$run" > "$work/other-organisation.tsv"
+expect_recovery_failure 'The deletion journal omits a completed deletion recorded in the archive.' \
+  --replay-deletions "$work/other-organisation.tsv"
+
+printf '%s\n' 'crossclause-retention-directory-2' > "$work/journal/.format"
+test "$(purge "$organisation" "$request")" = completed
+
+recovered_volume=$(bash scripts/restore-database.sh "$archived_after_purge" --replay-deletions "$work/journal" 2> "$work/restored")
+[[ "$recovered_volume" =~ ^[0-9a-f]{64}$ ]]
+grep -Fxq 'Removed 0 integrity runs while replaying confirmed deletions.' "$work/restored"
+docker volume rm "$recovered_volume" >/dev/null
+recovered_volume=
+
+recovered_volume=$(bash scripts/restore-database.sh "$archive" --replay-deletions "$work/journal" 2> "$work/restored")
+grep -Fxq 'Removed 1 integrity runs while replaying confirmed deletions.' "$work/restored"
+test ! -e "$work/journal/.lock"
+image=$("${compose[@]}" config --images db)
+recovered_db=$(docker create --network none \
+  --mount "type=volume,source=$recovered_volume,target=/var/lib/postgresql" "$image")
+docker start "$recovered_db" >/dev/null
+for ((attempt = 0; attempt < 50; attempt++)); do
+  if docker exec "$recovered_db" pg_isready -h 127.0.0.1 -U postgres -d crossclause >/dev/null 2>&1; then break; fi
+  sleep 0.25
+done
+[[ $attempt -lt 50 ]]
+test "$(docker exec "$recovered_db" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.integrity_run
+  WHERE organisation_id = '$organisation' AND run_id = '$run'")" = 0
+test "$(docker exec "$recovered_db" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.integrity_run
+  WHERE (organisation_id = '$organisation' AND run_id = '$retry' AND retry_of IS NULL)
+    OR (organisation_id = '$other_organisation' AND run_id = '$run')")" = 2

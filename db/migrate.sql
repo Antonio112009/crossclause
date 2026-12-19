@@ -859,4 +859,49 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (93);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 94
+) AS apply_integrity_deletion_requests \gset
+
+\if :apply_integrity_deletion_requests
+  \ir migrations/0094_integrity_deletion_requests.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (94);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 95
+) AS apply_integrity_deletion_outcomes \gset
+
+\if :apply_integrity_deletion_outcomes
+  \ir migrations/0095_integrity_deletion_outcomes.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (95);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 96
+) AS apply_integrity_backup_expiry_reports \gset
+
+\if :apply_integrity_backup_expiry_reports
+  \ir migrations/0096_integrity_backup_expiry_reports.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (96);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 97
+) AS apply_discussion_deletion_requests \gset
+
+\if :apply_discussion_deletion_requests
+  \ir migrations/0097_discussion_deletion_requests.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (97);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 98
+) AS apply_discussion_deletion_outcomes \gset
+
+\if :apply_discussion_deletion_outcomes
+  \ir migrations/0098_discussion_deletion_outcomes.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (98);
+\endif
+
 COMMIT;

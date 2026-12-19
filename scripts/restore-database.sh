@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 set -euo pipefail
 
-if ! [[ "$#" == 1 || ( "$#" == 3 && "$2" == --replay-deletions && -n "$3" ) ]] || [[ ! -d "$1" ]]; then
-  echo "Usage: bash scripts/restore-database.sh COMPLETED_BACKUP_DIRECTORY [--replay-deletions JOURNAL]" >&2
+if [[ ! -d "${1-}" ]] || ! [[ ( "$#" == 2 && "$2" == --no-deletion-journal ) ||
+    ( "$#" == 3 && "$2" == --replay-deletions && -n "$3" ) ]]; then
+  echo "Usage: bash scripts/restore-database.sh COMPLETED_BACKUP_DIRECTORY (--replay-deletions JOURNAL | --no-deletion-journal)" >&2
   exit 2
 fi
 
@@ -16,6 +17,14 @@ volume=
 container=
 staged=false
 replay_work=
+journal_lock=
+release_journal_lock() {
+  if [[ -n "$journal_lock" ]]; then
+    rmdir -- "$journal_lock" || return 1
+    journal_lock=
+  fi
+}
+
 cleanup() {
   local result=$?
   if [[ "$container" =~ ^[0-9a-f]{64}$ ]] && ! docker rm --force "$container" >/dev/null 2>&1; then
@@ -27,6 +36,7 @@ cleanup() {
     result=1
   fi
   if [[ -n "$replay_work" ]]; then rm -rf -- "$replay_work" || result=1; fi
+  release_journal_lock || result=1
   exit "$result"
 }
 trap cleanup EXIT
@@ -74,11 +84,7 @@ fi
   "$version" =~ ^application_version=[0-9A-Za-z][0-9A-Za-z.+-]{0,80}$ ]] ||
   fail "The backup format, timestamp or application version is unsupported."
 
-replay_count=
-if [[ "$#" == 3 ]]; then
-  [[ -f "$3" && ! -L "$3" ]] || fail "The deletion journal must be a regular file."
-  umask 077
-  replay_work=$(mktemp -d)
+read_journal_file() {
   LC_ALL=C awk -F '\t' '
     function uuid(value) {
       return value ~ /^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$/
@@ -89,12 +95,67 @@ if [[ "$#" == 3 ]]; then
       next
     }
     NF == 5 && $1 == "integrity-run" && uuid($2) && uuid($3) && uuid($4) && uuid($5) {
-      print $2 "\t" $3 "\t" $4 "\t" $5
+      print $1 "\t" $2 "\t" $3 "\t" $4 "\t" $5
       next
     }
     { exit 1 }
     END { if (NR == 0) exit 1 }
-  ' < "$3" > "$replay_work/entries.tsv" || fail "The deletion journal format or entries are invalid."
+  ' < "$1"
+}
+
+read_journal_directory() (
+  local journal=$1 record name allow_discussions=false
+  local uuid='[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+  [[ -f "$journal/.format" && ! -L "$journal/.format" ]] || return 1
+  if printf '%s\n' 'crossclause-retention-directory-2' | cmp -s -- "$journal/.format" -; then
+    allow_discussions=true
+  else
+    printf '%s\n' 'crossclause-retention-directory-1' | cmp -s -- "$journal/.format" - || return 1
+  fi
+
+  shopt -s dotglob nullglob
+  for record in "$journal"/*; do
+    name=${record##*/}
+    case "$name" in
+      .format|.lock) continue ;;
+    esac
+    [[ "$name" =~ ^$uuid\.tsv$ && -f "$record" && ! -L "$record" ]] || return 1
+    LC_ALL=C awk -F '\t' -v uuid="^${uuid}$" -v allow_discussions="$allow_discussions" '
+      NR != 1 || NF != 6 || $1 !~ /^(pending|completed|cancelled)$/ ||
+        ($2 != "integrity-run" && !(allow_discussions == "true" && $2 == "clause-discussion")) ||
+        $3 !~ uuid || $4 !~ uuid || $5 !~ uuid || $6 !~ uuid { invalid = 1; exit }
+      { state = $1; entry = $2 "\t" $3 "\t" $4 "\t" $5 "\t" $6 }
+      END {
+        if (invalid || NR != 1) exit 1
+        if (state == "pending") exit 3
+        if (state == "completed") print entry
+      }
+    ' < "$record" || return $?
+  done
+)
+
+replay_requested=false
+if [[ "$2" == --replay-deletions ]]; then
+  replay_requested=true
+  [[ ! -L "$3" ]] || fail "The deletion journal must be a regular file or directory."
+  umask 077
+  replay_work=$(mktemp -d)
+  if [[ -d "$3" ]]; then
+    journal=$(cd -- "$3" && pwd -P) || fail "Could not open the deletion journal directory."
+    mkdir -- "$journal/.lock" 2>/dev/null || fail "Could not lock the deletion journal directory."
+    journal_lock="$journal/.lock"
+    if read_journal_directory "$journal" > "$replay_work/entries.tsv"; then
+      :
+    elif [[ "$?" == 3 ]]; then
+      fail "The deletion journal contains a pending operation. Reconcile it before recovery."
+    else
+      fail "The deletion journal directory format or records are invalid."
+    fi
+  elif [[ -f "$3" ]]; then
+    read_journal_file "$3" > "$replay_work/entries.tsv" || fail "The deletion journal format or entries are invalid."
+  else
+    fail "The deletion journal must be a regular file or directory."
+  fi
 fi
 
 secrets=(CROSSCLAUSE_DB_ADMIN_PASSWORD CROSSCLAUSE_MIGRATOR_PASSWORD CROSSCLAUSE_AUTH_PASSWORD CROSSCLAUSE_APP_PASSWORD)
@@ -138,25 +199,33 @@ migrations=$(docker exec "$container" "${psql[@]}" -Atq -c 'SELECT count(*) FROM
   fail "Could not read the recovered Crossclause migration ledger."
 [[ "$migrations" =~ ^[1-9][0-9]*$ ]] || fail "The recovered Crossclause migration ledger is empty."
 
-if [[ -n "$replay_work" ]]; then
-  replay_count=$(
-    {
-      cat <<'SQL'
-CREATE TEMP TABLE integrity_deletions (
+replay_result=$(
+  {
+    cat <<'SQL'
+CREATE TEMP TABLE retention_deletions (
+  kind text NOT NULL CHECK (kind IN ('integrity-run', 'clause-discussion')),
   organisation_id uuid NOT NULL,
   project_id uuid NOT NULL,
   contract_id uuid NOT NULL,
-  run_id uuid NOT NULL
+  entity_id uuid NOT NULL
 );
-COPY pg_temp.integrity_deletions FROM STDIN;
+COPY pg_temp.retention_deletions FROM STDIN;
 SQL
-      cat "$replay_work/entries.tsv" || exit 1
-      printf '%s\n' '\.'
-      cat "$root/deploy/replay-integrity-deletions.sql"
-    } | docker exec --interactive "$container" "${psql[@]}" --quiet -At --single-transaction --file - 2>/dev/null
-  ) || fail "Could not replay confirmed deletions in the recovery database."
-  [[ "$replay_count" =~ ^[0-9]+$ ]] || fail "The recovery database did not report the replay result."
+    if [[ "$replay_requested" == true ]]; then cat "$replay_work/entries.tsv" || exit 1; fi
+    printf '%s\n' '\.'
+    cat "$root/deploy/replay-retention-deletions.sql"
+  } | docker exec --interactive "$container" "${psql[@]}" --quiet -At --single-transaction \
+    -F $'\t' --file - 2>/dev/null
+) || fail "Could not replay confirmed deletions in the recovery database."
+if [[ "$replay_result" == incomplete-journal ]]; then
+  if [[ "$replay_requested" == false ]]; then
+    fail "The archive records completed deletions. Supply the independent deletion journal."
+  fi
+  fail "The deletion journal omits a completed deletion recorded in the archive."
 fi
+replay_counts=$'^[0-9]+\t[0-9]+$'
+[[ "$replay_result" =~ $replay_counts ]] || fail "The recovery database did not report the replay result."
+IFS=$'\t' read -r removed_runs removed_discussions <<< "$replay_result"
 
 docker stop --time 60 "$container" >/dev/null || fail "Could not stop the recovery database."
 [[ $(docker inspect --format '{{.State.ExitCode}}' "$container") == 0 ]] ||
@@ -165,10 +234,14 @@ docker rm "$container" >/dev/null || fail "Could not remove the temporary recove
 container=
 final_installation_checksums=$(verified_installation_checksums) &&
   [[ "$final_installation_checksums" == "$installation_checksums" ]] || fail "The backup changed during recovery."
+release_journal_lock || fail "Could not release the deletion journal lock."
 printf 'Staged Crossclause %s from %s in %ss.\n' "${version#application_version=}" "${created#created_utc=}" \
   "$((SECONDS - started))" >&2
-if [[ -n "$replay_count" ]]; then
-  printf 'Removed %s integrity runs while replaying confirmed deletions.\n' "$replay_count" >&2
+if [[ "$replay_requested" == true ]]; then
+  printf 'Removed %s integrity runs while replaying confirmed deletions.\n' "$removed_runs" >&2
+  printf 'Discussion removals during replay totalled %s.\n' "$removed_discussions" >&2
+else
+  printf '%s\n' 'The operator declared that the source installation has no deletion journal.' >&2
 fi
 printf '%s\n' "$volume"
 staged=true
