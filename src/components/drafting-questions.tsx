@@ -13,7 +13,7 @@ import { noteLength } from "@/lib/clause-notes"
 import { appendDraftingWording, clauseStart, references, targetClause, targetLabel, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
 import { contractLink } from "@/lib/contract-links"
 import {
-  conditionalPaymentQuestions, draftingDecisionLabels, draftingQuestions, inspectionPeriodQuestion, schedulePrecedenceQuestion,
+  conditionalDraftingQuestions, draftingDecisionLabels, draftingQuestions, inspectionPeriodQuestion, schedulePrecedenceQuestion,
   type DraftingDecision, type DraftingGuidance, type DraftingScheduleEvidence,
 } from "@/lib/drafting-questions"
 
@@ -138,6 +138,7 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
   const { target, deepReview } = question
   const questionText = deepReview ? t(`deepReview.${deepReview}.text`) : question.text
   const reason = deepReview ? t(`deepReview.${deepReview}.reason`) : question.reason
+  const pastReason = question.roleSpecific ? "Recorded under an earlier drafting role." : "Recorded under an earlier payment timing."
   const followUpHref = action && target && !past && (!decision || decision.state === "reopened" ||
     decision.state === "deferred" || decision.needsReview)
     ? `${contractHref}/notes?${new URLSearchParams({ clause: target, question: question.id })}` : undefined
@@ -147,7 +148,7 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
   }) : []
   return <div className="drafting-question" hidden={hidden}>
     <p>{questionText}</p>
-    <p className="drafting-question-reason">{past ? "Recorded under an earlier payment timing." : reason}</p>
+    <p className="drafting-question-reason">{past ? pastReason : reason}</p>
     {target && !past && <Button variant="ghost" size="sm" onClick={() => goToClause(target)}>
       <ArrowDown aria-hidden="true" /> Go to {question.heading}
     </Button>}
@@ -260,7 +261,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
     if (question.deepReview && level !== "Deep Review") return Boolean(decision)
     return decision && decision.state !== "reopened" && (!decision.needsReview || !showOpen)
   })
-  const past = draftingQuestions(conditionalPaymentQuestions.filter(question =>
+  const past = draftingQuestions(conditionalDraftingQuestions.filter(question =>
     decisions.has(question.id) && !guidance.questions.some(current => current.id === question.id)), draft, active)
   const [first, ...others] = open
   const showAll = level === "Thorough" || level === "Deep Review"

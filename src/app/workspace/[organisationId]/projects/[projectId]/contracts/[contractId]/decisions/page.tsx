@@ -7,7 +7,7 @@ import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { contractLink } from "@/lib/contract-links"
-import { conditionalPaymentQuestions, contractDraftingQuestions, deepDraftingQuestions } from "@/lib/drafting-questions"
+import { conditionalDraftingQuestions, contractDraftingQuestions, deepDraftingQuestions } from "@/lib/drafting-questions"
 import { readDraftingDecisionHistory } from "@/server/drafting-decisions"
 import { validUuid } from "@/server/organisations"
 
@@ -52,7 +52,7 @@ export default async function DraftingDecisionHistoryPage({ params, searchParams
   const deep = await getTranslations("draftingDecisions.deepReview")
   const questions = new Map([
     ...contractDraftingQuestions(history.starterId, history.starterVersion),
-    ...conditionalPaymentQuestions,
+    ...conditionalDraftingQuestions,
     ...deepDraftingQuestions,
   ].map(item => [item.id, item.deepReview ? deep(`${item.deepReview}.text`) : item.text]))
   const questionTitle = (id: string) => questions.get(id) ?? t("unknownQuestion", { id })

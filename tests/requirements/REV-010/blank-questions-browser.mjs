@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
+import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { readContract } from "../../../src/server/contracts.ts"
+import { readContract, saveContract } from "../../../src/server/contracts.ts"
+import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { recordDraftingDecision } from "../../../src/server/drafting-decisions.ts"
+import { openOrganisationDraftingQuestions } from "../../../src/server/open-drafting-questions.ts"
+import { readSnapshotIntegrity } from "../../../src/server/snapshot-integrity.ts"
 import { changeOrganisationIsolation } from "../../../src/server/organisation-isolation.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -78,6 +83,66 @@ try {
   await reader.goto(contract)
   await reader.getByRole("heading", { name: "Synthetic untemplated contract", exact: true, level: 1 }).waitFor()
   assert.equal(await reader.locator(".drafting-questions").count(), 0)
+
+  const customerPrompt = "Who must authorise an increase in scope or price before the extra work starts?"
+  const supplierPrompt = "How will you record approval of the revised price and timetable before starting extra work?"
+  const roleDecision = "Confirm change approval with the fictional procurement lead."
+  const initial = await readContract(pool, scope)
+  const [clause] = initial.draft.order
+  initial.draft.clauses[clause].attrs = { title: "Change control" }
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: initial.revision, draft: initial.draft })).status, "saved")
+  const setRole = async role => {
+    await owner.goto(contract + "/settings")
+    const brief = owner.getByRole("region", { name: "Drafting brief", exact: true })
+    await brief.getByLabel("Our party’s role", { exact: true }).fill(role)
+    await button(brief, "Save drafting brief").click()
+    await owner.waitForURL(contract)
+    return readContract(pool, scope)
+  }
+  const pin = ({ revision }, name) => nameContractSnapshot(pool, scope, { id: randomUUID(), revision, name })
+  const openRoleQuestions = async () => (await openOrganisationDraftingQuestions(pool, scope))
+    .find(draft => draft.contractId === contractId).questions.filter(question => question.roleSpecific).map(question => question.text)
+
+  const customer = await setRole("Customer")
+  const earlier = await pin(customer, "Customer terms")
+  await primary.getByText(customerPrompt, { exact: true }).waitFor()
+  await button(primary, "Go to Change control").waitFor()
+  assert.deepEqual(await openRoleQuestions(), [customerPrompt])
+  await primary.getByText("Record a decision", { exact: true }).click()
+  await primary.getByLabel("Answer or reason", { exact: true }).fill(roleDecision)
+  await button(primary, "Defer").click()
+  await questions.getByText("Saved decisions (2)", { exact: true }).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, customer.revision)
+
+  const supplier = await setRole("Исполнитель")
+  const later = await pin(supplier, "Supplier terms")
+  await primary.getByText(supplierPrompt, { exact: true }).waitFor()
+  assert.equal(await primary.getByText(customerPrompt, { exact: true }).count(), 0)
+  assert.deepEqual(await openRoleQuestions(), [supplierPrompt])
+  await questions.getByText("Saved decisions (2)", { exact: true }).click()
+  await questions.getByText("Recorded under an earlier drafting role.", { exact: true }).waitFor()
+  await questions.getByText(roleDecision, { exact: true }).waitFor()
+  const rolePromptsAt = async snapshot => (await readSnapshotIntegrity(pool, scope, snapshot.id)).questionPrompts
+    .filter(question => question.roleSpecific).map(({ text, target }) => ({ text, target }))
+  assert.deepEqual(await rolePromptsAt(earlier), [{ text: customerPrompt, target: clause }])
+  assert.deepEqual(await rolePromptsAt(later), [{ text: supplierPrompt, target: clause }])
+  assert.equal(await recordDraftingDecision(pool, scope, { id: randomUUID(), replaces: null,
+    question: "customer-change-authorisation", revision: supplier.revision, state: "deferred", body: roleDecision }), "unavailable")
+
+  await reader.reload()
+  assert.equal(await reader.getByText(supplierPrompt, { exact: true }).count(), 0)
+  assert.equal(await reader.getByText(roleDecision, { exact: true }).count(), 0)
+  const supplierDownload = owner.waitForEvent("download")
+  await button(owner, "Download DOCX draft").click()
+  const supplierCopy = execFileSync("unzip", ["-p", await (await supplierDownload).path(), "word/document.xml"], { encoding: "utf8" })
+  assert(!supplierCopy.includes(supplierPrompt) && !supplierCopy.includes(roleDecision) && !supplierCopy.includes("Исполнитель"))
+
+  await setRole("Customer and supplier")
+  await primary.getByText(evidenceQuestion, { exact: true }).waitFor()
+  assert.deepEqual(await openRoleQuestions(), [])
+  await owner.goto(contract + "/decisions?question=customer-change-authorisation")
+  await owner.getByText(customerPrompt, { exact: true }).waitFor()
+  await owner.getByText(roleDecision, { exact: true }).waitFor()
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
