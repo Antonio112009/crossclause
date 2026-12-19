@@ -11,15 +11,16 @@ import { buttonVariants } from "@/components/ui/button"
 import { noteReasons } from "@/lib/clause-notes"
 import { contractLink } from "@/lib/contract-links"
 import { findingCategories, findingSeverities, integrityCoverageGaps, integrityRulesVersion } from "@/lib/draft-integrity"
-import { listNotesOnRemovedClauses } from "@/server/contract-notes"
+import { listDiscussionColleagues, listNotesOnRemovedClauses } from "@/server/contract-notes"
 import { listDraftingDecisions } from "@/server/drafting-decisions"
 import { integrityCheck, listIntegrityRuns, type IntegrityRun } from "@/server/integrity-runs"
 import { readSnapshotIntegrity } from "@/server/snapshot-integrity"
 import { validUuid } from "@/server/organisations"
 import { integrityDecisionOutcomes, isIntegrityDecisionOutcome, type IntegrityDecision } from "@/lib/integrity-decisions"
-import { changeIntegrityRun, saveFindingDecision } from "./actions"
+import { changeIntegrityRun, saveFindingAssignment, saveFindingDecision } from "./actions"
 import { IntegrityRunForm } from "./integrity-run-form"
 import { FindingDecisionForm } from "./finding-decision-form"
+import { FindingAssignmentForm } from "./finding-assignment-form"
 
 const entryDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 
@@ -110,14 +111,20 @@ export default async function IntegrityPage({ params, searchParams }: {
   if (!checklist) return <IdentityUnavailable />
   const [report, runs] = checklist
   if (!report) notFound()
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, scheduleCoverage, previous, templateInputs } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, scheduleCoverage, previous, templateInputs, assignments } = report
   const questionPrompts = report.questionPrompts
-  const [questionDecisions, removedNotes, questionText, findingText] = await Promise.all([
+  const [questionDecisions, removedNotes, questionText, assignmentText, colleagues, findingText] = await Promise.all([
     questionPrompts?.length ? listDraftingDecisions(pool, scope, snapshot.revision).catch(() => null) : [],
     listNotesOnRemovedClauses(pool, scope, snapshot.revision).catch(() => null),
-    getTranslations("draftingDecisions"),
+    getTranslations("draftingDecisions"), getTranslations("findingAssignment"),
+    canDecide && findings.length ? listDiscussionColleagues(pool, scope).catch(() => null) : [],
     getTranslations("findingStatus"),
   ])
+  const assignees = colleagues && [{ id: identity.actor.id, name: identity.actor.name }, ...colleagues]
+  const assignmentLabels = {
+    change: assignmentText("change"), label: assignmentText("label"), save: assignmentText("save"),
+    unassigned: assignmentText("unassigned"), removed: assignmentText("removed"),
+  }
   const questionStates = new Map(questionDecisions?.map(item => [item.question, item]))
   const outstanding = questionPrompts?.filter(item => {
     const decision = questionStates.get(item.id)
@@ -293,10 +300,13 @@ export default async function IntegrityPage({ params, searchParams }: {
         </div>
         <button type="submit" className={buttonVariants({ variant: "outline" })}>Filter findings</button>
       </form>}
+      {colleagues === null && <p role="status">{assignmentText("directoryUnavailable")}</p>}
       {visible.length ? <ul className="organisation-list">
         {visible.map(finding => {
           const [current, ...earlier] = decisions.get(finding.id) ?? []
           const previousDecision = previousByFinding.get(finding.id)
+          const assignmentHistory = assignments.get(finding.id) ?? []
+          const currentAssignment = assignmentHistory[0]
           return <li key={finding.id} id={"finding-" + finding.id} className="version-row">
             <div className="organisation-title">
               <strong>{finding.label}</strong>
@@ -304,6 +314,22 @@ export default async function IntegrityPage({ params, searchParams }: {
               <span className="integrity-finding-severity">{findingSeverities[finding.severity]}</span>
               <p>{finding.consequence}</p>
               <p>{finding.next}</p>
+              {currentAssignment && <p>{currentAssignment.assignee === null ? assignmentText("unassigned") :
+                assignmentText("assigned", { name: currentAssignment.assignee })}</p>}
+              {assignmentHistory.length > 0 && <details className="snapshot-signing-form">
+                <summary>{assignmentText("history")}</summary>
+                <ol className="discussion-history">
+                  {assignmentHistory.map(entry => <li key={entry.id}>
+                    {entry.assignee === null ? assignmentText("cleared") : assignmentText("assigned", { name: entry.assignee })}
+                    {" · "}{entry.author} ·{" "}
+                    <time dateTime={entry.recordedAt.toISOString()}>{entryDate.format(entry.recordedAt)} UTC</time>
+                  </li>)}
+                </ol>
+              </details>}
+              {canDecide && assignees && <FindingAssignmentForm key={currentAssignment?.id ?? finding.id}
+                assignees={assignees} assigneeId={currentAssignment?.assigneeId ?? null} labels={assignmentLabels}
+                action={saveFindingAssignment.bind(null, organisationId, projectId, contractId, snapshot.id, finding.id,
+                  randomUUID(), currentAssignment?.id ?? null)} />}
               {current && <ReviewDecision entry={current} />}
               {previousDecision && <details className="snapshot-signing-form">
                 <summary>Earlier decision on unchanged evidence</summary>

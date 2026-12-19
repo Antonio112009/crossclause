@@ -7,7 +7,7 @@ import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
-import { readSnapshotIntegrity, recordIntegrityDecision } from "../../../src/server/snapshot-integrity.ts"
+import { readSnapshotIntegrity, recordIntegrityAssignment, recordIntegrityDecision } from "../../../src/server/snapshot-integrity.ts"
 import { linkSnapshotSchedule, readSnapshotScheduleRegister, unlinkSnapshotSchedule } from "../../../src/server/snapshot-schedules.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -27,6 +27,14 @@ async function draft(page, action, outcome, reason) {
   await finding.getByLabel("Decision", { exact: true }).selectOption(outcome)
   await finding.getByLabel("Reason for this decision", { exact: true }).fill(reason)
   return button(finding, "Save decision")
+}
+
+async function assignment(page, assignee) {
+  const finding = card(page)
+  await finding.getByText("Assign responsibility", { exact: true }).click()
+  const select = finding.getByLabel("Finding assignee", { exact: true })
+  await select.selectOption(assignee)
+  return button(finding, "Save assignment")
 }
 
 try {
@@ -67,7 +75,7 @@ try {
   const initialReason = "The parties still need to agree the introductory wording."
   await (await draft(reviewer, "Record decision", "confirmed", initialReason)).click()
   await card(reviewer).getByText(initialReason, { exact: true }).waitFor()
-  await card(reviewer).getByText(/Fixture reviewer/).waitFor()
+  await card(reviewer).getByText(/^Confirmed · Fixture reviewer/).waitFor()
 
   await stale.click()
   await card(owner).getByRole("alert").getByText(/This finding has changed/).waitFor()
@@ -80,8 +88,33 @@ try {
   assert(actorId)
   const retry = { id: first.id, snapshotId: alias.id, finding: finding.id, replaces: null, outcome: "confirmed", reason: initialReason }
   assert.equal(await recordIntegrityDecision(pool, { ...scope, actorId }, retry), "saved")
+  const editorId = colleagues.find(member => member.email === "editor@example.test")?.id
+  const readerId = colleagues.find(member => member.email === "reader@example.test")?.id
+  assert(editorId && readerId)
+  const reviewerScope = { ...scope, actorId }
+  const assignmentInput = { id: randomUUID(), snapshotId: snapshot.id, finding: finding.id, replaces: null, assigneeId: editorId }
+  assert.equal(await recordIntegrityAssignment(pool, { ...scope, actorId: editorId }, assignmentInput), "unavailable")
+  assert.equal(await recordIntegrityAssignment(pool, { ...scope, actorId: readerId }, assignmentInput), "unavailable")
+  assert.equal(await recordIntegrityAssignment(pool, scope, { ...assignmentInput, assigneeId: readerId }), "unavailable")
+  assert.equal(await recordIntegrityAssignment(pool, scope, { ...assignmentInput, finding: "missing-finding" }), "unavailable")
+
+  await owner.goto(report)
+  const staleAssignment = await assignment(owner, actorId)
+  await reviewer.goto(report)
+  await (await assignment(reviewer, editorId)).click()
+  await card(reviewer).getByText("Assigned to Fixture editor", { exact: true }).waitFor()
+  await staleAssignment.click()
+  await card(owner).getByRole("alert").getByText(/The assignment changed/).waitFor()
+  const [recordedAssignment] = (await readSnapshotIntegrity(pool, scope, alias.id)).assignments.get(finding.id)
+  assert.equal(recordedAssignment.assigneeId, editorId)
+  assert.equal(recordedAssignment.author, "Fixture reviewer")
+  const assignmentRetry = { ...assignmentInput, id: recordedAssignment.id, snapshotId: alias.id }
+  assert.equal(await recordIntegrityAssignment(pool, reviewerScope, assignmentRetry), "saved")
+  assert.equal((await readSnapshotIntegrity(pool, scope, snapshot.id)).assignments.get(finding.id).length, 1)
+  await assert.rejects(pool.query("DELETE FROM crossclause.integrity_finding_assignment"), { code: "42501" })
 
   await owner.goto(contract + "/checks?snapshot=" + alias.id)
+  await card(owner).getByText("Assigned to Fixture editor", { exact: true }).waitFor()
   await card(owner).getByText(initialReason, { exact: true }).waitFor()
   const reopenReason = "The draft owner requested a second look."
   await (await draft(owner, "Change decision", "reopened", reopenReason)).click()
@@ -93,14 +126,15 @@ try {
   const markdown = await downloaded.text()
   assert(markdown.includes(initialReason) && markdown.includes(reopenReason))
   assert(!markdown.includes("Stale separate decision."))
-  const readerId = colleagues.find(member => member.email === "reader@example.test")?.id
-  assert(readerId)
+  assert(markdown.includes("Assigned to Fixture editor · Fixture reviewer"))
   assert.equal(await readSnapshotIntegrity(pool, { ...scope, actorId: readerId }, snapshot.id), null)
   assert.equal(await recordIntegrityDecision(pool, { ...scope, actorId: readerId }, retry), "unavailable")
 
   await editor.goto(report)
   await card(editor).getByText(reopenReason, { exact: true }).waitFor()
   assert.equal(await editor.getByText("Change decision", { exact: true }).count(), 0)
+  await card(editor).getByText("Assigned to Fixture editor", { exact: true }).waitFor()
+  assert.equal(await editor.getByText("Assign responsibility", { exact: true }).count(), 0)
   await owner.goto(report)
   const earlierReason = "The introduction remains open while the parties confirm the commercial details."
   await (await draft(owner, "Change decision", "risk-accepted", earlierReason)).click()
@@ -122,6 +156,7 @@ try {
     report + "#finding-" + finding.id)
   const undecided = await readSnapshotIntegrity(pool, scope, later.id)
   assert.equal(undecided.decisions.size, 0)
+  assert.equal(undecided.assignments.size, 0)
   assert.deepEqual(undecided.previous.map(({ finding, outcome, revision }) => ({ finding, outcome, revision })), [
     { finding: finding.id, outcome: "risk-accepted", revision: 1 },
   ])
@@ -155,10 +190,25 @@ try {
   const changedReport = await readSnapshotIntegrity(pool, scope, changed.id)
   assert.equal(changedReport.decisions.size, 0)
   assert.deepEqual(changedReport.previous, [])
+  await owner.goto(project + "/people")
+  await button(owner, "Remove access for Fixture editor").click()
+  await button(owner, "Remove access for Fixture editor").waitFor({ state: "hidden" })
+  assert.equal(await recordIntegrityAssignment(pool, reviewerScope, assignmentRetry), "saved")
+  await owner.goto(report)
+  await card(owner).getByText("Assigned to Fixture editor", { exact: true }).waitFor()
+  await (await assignment(owner, { label: "Unassigned" })).click()
+  await card(owner).locator(".organisation-title > p").getByText("Unassigned", { exact: true }).waitFor()
+  await card(owner).getByText("Assignment history", { exact: true }).click()
+  await card(owner).getByText(/Assigned to Fixture editor · Fixture reviewer/).waitFor()
+  await card(owner).getByText(/Assignment cleared · Browser Owner/).waitFor()
   assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
   await owner.goto(report)
   await card(owner).getByText(earlierReason, { exact: true }).waitFor()
   assert.equal(await owner.getByText("Change decision", { exact: true }).count(), 0)
+  assert.equal(await owner.getByText("Assign responsibility", { exact: true }).count(), 0)
+  await card(owner).getByText("Assignment history", { exact: true }).click()
+  await card(owner).getByText(/Assigned to Fixture editor · Fixture reviewer/).waitFor()
+  assert.equal(await recordIntegrityAssignment(pool, scope, { ...assignmentInput, id: randomUUID() }), "unavailable")
   assert.equal(await recordIntegrityDecision(pool, scope, { ...retry, id: randomUUID() }), "unavailable")
 } finally {
   await Promise.all([browser.close(), pool.end()])

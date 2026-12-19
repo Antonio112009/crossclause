@@ -103,6 +103,28 @@ async function previousDecisions(pool: Pool, scope: ContractScope, report: Snaps
   }))
 }
 
+export type IntegrityAssignment = {
+  id: string
+  finding: string
+  assigneeId: string | null
+  assignee: string | null
+  author: string
+  recordedAt: Date
+}
+
+function listIntegrityAssignments(pool: Pool, scope: ContractScope, revision: number) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<IntegrityAssignment>(`
+      SELECT assignment_id AS id, finding, assignee_id AS "assigneeId", assignee_name AS assignee,
+        author_name AS author, recorded_at AS "recordedAt"
+      FROM crossclause.integrity_finding_assignment
+      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = $4 AND rules_version = $5
+      ORDER BY position DESC
+    `, [scope.organisationId, scope.projectId, scope.contractId, revision, integrityRulesVersion])
+    return Map.groupBy(rows, assignment => assignment.finding)
+  })
+}
+
 export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, snapshotId: string, { requireExport = false } = {}) {
   const report = await snapshotFindings(pool, scope, snapshotId)
   if (!report || (requireExport && !report.canExport)) return null
@@ -119,7 +141,9 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
   const requiredFields = report.canRun
     ? readRequiredFieldsForContract(pool, scope).catch(() => undefined)
     : null
-  const [history, register, template] = await Promise.all([decisions, linked, requiredFields])
+  const [history, register, template, assignments] = await Promise.all([
+    decisions, linked, requiredFields, listIntegrityAssignments(pool, scope, report.snapshot.revision),
+  ])
   const templateInputs = template && {
     name: template.name,
     version: template.version,
@@ -141,7 +165,7 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
   }
   const previous = register && !schedules.length ? await previousDecisions(pool, scope, report, history).catch(() => []) : []
   const { contract: _contract, ...scopeReport } = report
-  return { ...scopeReport, decisions: history, scheduleCoverage, previous, templateInputs }
+  return { ...scopeReport, decisions: history, scheduleCoverage, previous, templateInputs, assignments }
 }
 
 type DecisionInput = {
@@ -189,12 +213,65 @@ export async function recordIntegrityDecision(pool: Pool, scope: ContractScope, 
   })
 }
 
+type AssignmentInput = { id: string; snapshotId: string; finding: string; replaces: string | null; assigneeId: string | null }
+
+export async function recordIntegrityAssignment(pool: Pool, scope: ContractScope, input: AssignmentInput) {
+  const { id, snapshotId, finding, replaces, assigneeId } = input
+  if (![id, snapshotId].every(validUuid) || !finding || finding.length > 160 ||
+    (replaces !== null && (!validUuid(replaces) || id.toLowerCase() === replaces.toLowerCase())) ||
+    (assigneeId !== null && !validUuid(assigneeId))) return "invalid"
+  const report = await snapshotFindings(pool, scope, snapshotId)
+  if (!report?.canDecide || !report.findings.some(item => item.id === finding)) return "unavailable"
+
+  const { organisationId, projectId, contractId, actorId } = scope
+  const values = [organisationId, projectId, contractId, report.snapshot.revision, integrityRulesVersion,
+    finding, id, replaces, assigneeId, actorId]
+  return withOrganisationWrite(pool, scope, async client => {
+    const assignment = await client.query(`
+      INSERT INTO crossclause.integrity_finding_assignment
+        (organisation_id, project_id, contract_id, revision, rules_version, finding, assignment_id, replaces_id,
+         assignee_id, assignee_name, recorded_by, author_name)
+      SELECT $1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7::uuid, $8::uuid,
+        assignee.account_id, assignee.display_name, actor.account_id, actor.display_name
+      FROM crossclause.account AS actor
+      LEFT JOIN LATERAL (
+        SELECT account_id, display_name FROM crossclause.discussion_colleagues($1, $2) WHERE account_id = $9::uuid
+        UNION ALL
+        SELECT actor.account_id, actor.display_name WHERE actor.account_id = $9::uuid
+      ) AS assignee ON $9::uuid IS NOT NULL
+      WHERE actor.account_id = $10 AND actor.auth_user_id = $10
+        AND crossclause.can_discuss_contract($1, $2, $3) AND crossclause.project_is_active($1, $2)
+        AND EXISTS (
+          SELECT FROM crossclause.membership AS reviewer
+          WHERE reviewer.organisation_id = $1 AND reviewer.account_id = $10 AND reviewer.revoked_at IS NULL
+            AND reviewer.permission_role IN ('owner', 'reviewer')
+        ) AND ($9::uuid IS NULL OR assignee.account_id IS NOT NULL)
+        AND ($8::uuid IS NULL OR EXISTS (
+          SELECT FROM crossclause.integrity_finding_assignment
+          WHERE (organisation_id, project_id, contract_id, revision, rules_version, finding, assignment_id) = ($1, $2, $3, $4, $5, $6, $8)
+        ))
+      ON CONFLICT DO NOTHING
+    `, values)
+    if (assignment.rowCount) return "saved"
+
+    const { rows: [prior] } = await client.query<{ exact: boolean; headMatches: boolean }>(`
+      SELECT coalesce(bool_or(assignment_id = $7 AND replaces_id IS NOT DISTINCT FROM $8::uuid
+        AND assignee_id IS NOT DISTINCT FROM $9::uuid AND recorded_by = $10), false) AS exact,
+        (array_agg(assignment_id ORDER BY position DESC))[1] IS NOT DISTINCT FROM $8::uuid AS "headMatches"
+      FROM crossclause.integrity_finding_assignment
+      WHERE (organisation_id, project_id, contract_id, revision, rules_version, finding) = ($1, $2, $3, $4, $5, $6)
+    `, values)
+    if (prior.exact) return "saved"
+    return prior.headMatches ? "unavailable" : "conflict"
+  })
+}
+
 function markdownText(value: string) {
   return value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/[\\<>\[\]()*_~|&:`]/g, "\\$&")
 }
 
 export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof readSnapshotIntegrity>>>, origin: string) {
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, scheduleCoverage, previous, templateInputs } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, scheduleCoverage, previous, templateInputs, assignments } = report
   const jurisdiction = governingLaw ? markdownText(governingLaw) : "To be selected"
   const evidenceLink = (clause?: typeof findings[number]["clause"]) =>
     new URL(contractLink(contractHref, { revision: snapshot.revision, clause }), origin).href
@@ -256,6 +333,10 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
     ...(previous.length ? ["## Earlier decisions on unchanged findings", "", ...previous.map(item =>
       "- " + integrityDecisionOutcomes[item.outcome] + " · " + markdownText(item.author) + " · " +
       "[Revision " + item.revision + "](" + new URL(item.href, origin).href + ") · " + markdownText(item.reason)), ""] : []),
+    ...(assignments.size ? ["## Finding assignments", "", ...findings.flatMap(finding =>
+      (assignments.get(finding.id) ?? []).map(assignment => "- " + markdownText(finding.heading) + " · " +
+        (assignment.assignee === null ? "Assignment cleared" : "Assigned to " + markdownText(assignment.assignee)) +
+        " · " + markdownText(assignment.author) + " · " + assignment.recordedAt.toISOString())), ""] : []),
     "## Coverage gaps",
     "",
     integrityCoverageGaps,
