@@ -10,7 +10,7 @@ import { setContractFavourite } from "@/server/contract-favourites"
 import { setContractTag } from "@/server/contract-tags"
 import { setClauseReaction } from "@/server/clause-reactions"
 import { createClauseNote, recordClauseActivity, type ClauseActivityInput } from "@/server/contract-notes"
-import { changeContractDraftingBrief, changeContractGoverningLaw, changeContractLetterhead, changeContractReviewDates, contractTitle, contractTitleLimit, createContract, createContractFromProjectTemplate, saveContract } from "@/server/contracts"
+import { changeContractCompanyProfile, changeContractDraftingBrief, changeContractGoverningLaw, changeContractLetterhead, changeContractReviewDates, contractTitle, contractTitleLimit, createContract, createContractFromProjectTemplate, saveContract } from "@/server/contracts"
 import { recordDraftingDecision } from "@/server/drafting-decisions"
 import { validUuid } from "@/server/organisations"
 import { holdReasonLimit, saveProjectHold } from "@/server/project-holds"
@@ -285,6 +285,28 @@ export async function saveContractDraftingBrief(organisationId: string, projectI
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   revalidatePath(href)
   redirect(href)
+}
+
+export async function saveCompanyProfileSelection(organisationId: string, projectId: string, contractId: string,
+  requestId: string, base: number, _previous: string | null, form: FormData) {
+  const t = await getTranslations("contractCompanyProfile")
+  if (![organisationId, projectId, contractId, requestId].every(validUuid)) return t("unavailable")
+  const identity = await writableOrganisationIdentity(organisationId)
+  if (!identity) return t("unavailable")
+  const input = form.get("profileVersion")
+  const version = contractRevisionNumber(input)
+  if (input !== "" && version === null) return t("invalid")
+  const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
+  const result = await changeContractCompanyProfile(identity.runtime.applicationPool, scope, { requestId, base, version })
+    .catch(() => undefined)
+  if (result?.status === "conflict") return t("conflict")
+  if (result?.status === "unavailable") return t("unavailable")
+  if (result?.status !== "saved") return t("failed")
+
+  const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
+  revalidatePath(href)
+  revalidatePath(href + "/settings")
+  redirect(href + "/settings")
 }
 
 export async function saveContractPresentation(organisationId: string, projectId: string, contractId: string,

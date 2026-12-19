@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { Pool } from "pg"
+import type { Pool, PoolClient } from "pg"
 import { companyProfileFields, normaliseCompanyVat, type CompanyProfileDetails } from "../lib/company-profile.ts"
 import { readTextVariableValue } from "../lib/text-variables.ts"
 import type { ContractScope } from "./contracts.ts"
@@ -29,6 +29,33 @@ export function readCompanyProfile(pool: Pool, scope: OrganisationScope, version
   })
 }
 
+const completeProfile = "legal_name <> '' AND registration_country <> '' AND registered_address <> ''"
+
+export type CompanyProfileOption = { version: number; legalName: string }
+
+export function listCompleteCompanyProfiles(pool: Pool, scope: OrganisationScope) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<CompanyProfileOption>(`
+      SELECT version, legal_name AS "legalName" FROM crossclause.company_profile_version
+      WHERE organisation_id = $1 AND ${completeProfile}
+      ORDER BY version DESC
+    `, [scope.organisationId])
+    return rows
+  })
+}
+
+export async function canSelectCompanyProfile(client: PoolClient, scope: OrganisationScope, version: number | null) {
+  const { rowCount } = await client.query(`
+    SELECT FROM crossclause.membership
+    WHERE organisation_id = $1 AND account_id = $2 AND permission_role = 'owner' AND revoked_at IS NULL
+      AND ($3::integer IS NULL OR EXISTS (
+        SELECT FROM crossclause.company_profile_version
+        WHERE organisation_id = $1 AND version = $3 AND ${completeProfile}
+      ))
+  `, [scope.organisationId, scope.actorId, version])
+  return rowCount === 1
+}
+
 const companyNameFields = ["legalName", "tradingName"] as const
 export type CompanyNameOption = { field: typeof companyNameFields[number]; value: string; version: number }
 
@@ -37,13 +64,16 @@ export function listInsertableCompanyNames(pool: Pool, scope: ContractScope) {
     const { rows } = await client.query<{ legalName: string | null; tradingName: string | null; version: number | null }>(`
       SELECT profile.version, profile.legal_name AS "legalName", profile.trading_name AS "tradingName"
       FROM crossclause.contract AS contract
+      JOIN crossclause.contract_revision AS revision USING (organisation_id, project_id, contract_id)
       JOIN crossclause.membership AS owner ON owner.organisation_id = contract.organisation_id
       LEFT JOIN LATERAL (
         SELECT version, legal_name, trading_name FROM crossclause.company_profile_version
         WHERE organisation_id = contract.organisation_id
+          AND (revision.company_profile_version IS NULL OR version = revision.company_profile_version)
         ORDER BY version DESC LIMIT 1
       ) AS profile ON true
       WHERE (contract.organisation_id, contract.project_id, contract.contract_id) = ($1, $2, $3)
+        AND revision.revision = contract.head_revision
         AND owner.account_id = $4 AND owner.permission_role = 'owner' AND owner.revoked_at IS NULL
         AND crossclause.can_edit_project($1, $2)
     `, [scope.organisationId, scope.projectId, scope.contractId, scope.actorId])

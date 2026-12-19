@@ -8,7 +8,7 @@ import { join } from "node:path"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { saveCompanyProfile } from "../../../src/server/company-profile.ts"
-import { createContract, readContract } from "../../../src/server/contracts.ts"
+import { changeContractCompanyProfile, createContract, readContract } from "../../../src/server/contracts.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createProject, readProjectSettings, setProjectArchived } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
@@ -86,7 +86,14 @@ try {
   assert.equal(await canvas.getByText(changed.legalName, { exact: true }).count(), 0)
   const latest = await owner.request.get(options)
   assert.deepEqual((await latest.json())[0], { field: "legalName", value: changed.legalName, version: 2 })
-  const snapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: saved.revision, name: "Company name client copy" })
+  const pinned = await changeContractCompanyProfile(pool, scope, { requestId: randomUUID(), base: saved.revision, version: 1 })
+  assert.equal(pinned.status, "saved")
+  const selected = await owner.request.get(options)
+  assert.deepEqual(await selected.json(), [
+    { field: "legalName", value: details.legalName, version: 1 },
+    { field: "tradingName", value: details.tradingName, version: 1 },
+  ])
+  const snapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: pinned.revision, name: "Company name client copy" })
   assert(snapshot)
   const print = contract + "/versions/" + snapshot.id + "/print"
   const document = await owner.request.get(print + "/content")
