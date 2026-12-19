@@ -60,20 +60,63 @@ export function readProjectSettings(pool: Pool, scope: ProjectScope) {
 }
 
 type ProjectInventory = { contracts: string; revisions: string; snapshots: string; notes: string; checks: string }
+type ProjectDeletionReview = ProjectInventory & {
+  name: string
+  archivedAt: Date | null
+  reviewedAt: Date
+  held: boolean
+  indexedClauses: string
+  exportEvents: string
+  usedTemplateVersions: string
+  linkedClients: string
+  pinnedLetterheadVersions: string
+  pinnedLogos: string
+}
+
+const inventoryColumns = `
+  (SELECT count(*)::text FROM crossclause.contract WHERE organisation_id = $1 AND project_id = $2) AS contracts,
+  (SELECT count(*)::text FROM crossclause.contract_revision WHERE organisation_id = $1 AND project_id = $2) AS revisions,
+  (SELECT count(*)::text FROM crossclause.contract_snapshot WHERE organisation_id = $1 AND project_id = $2) AS snapshots,
+  (SELECT count(*)::text FROM crossclause.clause_note WHERE organisation_id = $1 AND project_id = $2) AS notes,
+  (SELECT count(*)::text FROM crossclause.integrity_run WHERE organisation_id = $1 AND project_id = $2) AS checks`
+
+const inventoryOwnerScope = `
+  FROM crossclause.project AS project
+  JOIN crossclause.membership AS owner USING (organisation_id)
+  WHERE project.organisation_id = $1 AND project.project_id = $2
+    AND owner.account_id = $3 AND owner.permission_role = 'owner' AND owner.revoked_at IS NULL`
 
 export function readProjectInventory(pool: Pool, scope: ProjectScope) {
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<ProjectInventory>(`
-      SELECT
-        (SELECT count(*)::text FROM crossclause.contract WHERE organisation_id = $1 AND project_id = $2) AS contracts,
-        (SELECT count(*)::text FROM crossclause.contract_revision WHERE organisation_id = $1 AND project_id = $2) AS revisions,
-        (SELECT count(*)::text FROM crossclause.contract_snapshot WHERE organisation_id = $1 AND project_id = $2) AS snapshots,
-        (SELECT count(*)::text FROM crossclause.clause_note WHERE organisation_id = $1 AND project_id = $2) AS notes,
-        (SELECT count(*)::text FROM crossclause.integrity_run WHERE organisation_id = $1 AND project_id = $2) AS checks
-      FROM crossclause.project AS project
-      JOIN crossclause.membership AS owner USING (organisation_id)
-      WHERE project.organisation_id = $1 AND project.project_id = $2
-        AND owner.account_id = $3 AND owner.permission_role = 'owner' AND owner.revoked_at IS NULL
+    const { rows } = await client.query<ProjectInventory>(`SELECT ${inventoryColumns} ${inventoryOwnerScope}`,
+      [scope.organisationId, scope.projectId, scope.actorId])
+    return rows[0] ?? null
+  })
+}
+
+export function readProjectDeletionReview(pool: Pool, scope: ProjectScope) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<ProjectDeletionReview>(`
+      SELECT project.name, project.archived_at AS "archivedAt", statement_timestamp() AS "reviewedAt",
+        coalesce((SELECT active FROM crossclause.project_preservation_hold_event
+          WHERE organisation_id = $1 AND project_id = $2 ORDER BY version DESC LIMIT 1), false) AS held,
+        ${inventoryColumns},
+        (SELECT count(*)::text FROM crossclause.contract_clause_search AS indexed
+          JOIN crossclause.contract AS contract
+            ON (contract.organisation_id, contract.project_id, contract.contract_id, contract.head_revision)
+             = (indexed.organisation_id, indexed.project_id, indexed.contract_id, indexed.revision)
+          WHERE indexed.organisation_id = $1 AND indexed.project_id = $2) AS "indexedClauses",
+        (SELECT count(*)::text FROM crossclause.document_export_event
+          WHERE organisation_id = $1 AND project_id = $2) AS "exportEvents",
+        (SELECT count(DISTINCT (project_template_id, project_template_version))::text FROM crossclause.contract
+          WHERE organisation_id = $1 AND project_id = $2 AND project_template_id IS NOT NULL) AS "usedTemplateVersions",
+        (SELECT count(*)::text FROM crossclause.project_client
+          WHERE organisation_id = $1 AND project_id = $2) AS "linkedClients",
+        (SELECT count(DISTINCT (letterhead->>'id', letterhead->>'version'))::text FROM crossclause.contract_revision
+          WHERE organisation_id = $1 AND project_id = $2 AND letterhead IS NOT NULL) AS "pinnedLetterheadVersions",
+        (SELECT count(DISTINCT letterhead->>'logoSha256')::text FROM crossclause.contract_revision
+          WHERE organisation_id = $1 AND project_id = $2 AND letterhead IS NOT NULL) AS "pinnedLogos"
+      ${inventoryOwnerScope}
     `, [scope.organisationId, scope.projectId, scope.actorId])
     return rows[0] ?? null
   })

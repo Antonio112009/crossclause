@@ -93,9 +93,11 @@ In project settings, an organisation owner can set independent retention periods
 
 Show when the archived project reaches its review date and how many discussions and completed checks have reached their configured periods. Measure from archiving, the latest recorded discussion activity, or completion of a check, respectively. Use elapsed days of 24 hours. An active preservation hold suspends the due dates and counts. These settings flag data for review, and deletion still requires explicit confirmation after dependency review.
 
+From project settings, an organisation owner can open a read-only deletion review for an active or archived project. Show current counts for its contract inventory, indexed current clauses, export audit events and project template versions referenced by its contracts. Identify linked organisation client records, distinct letterhead versions and distinct logo assets pinned in its saved revisions. These organisation resources are shared and require separate decisions. Show the archive and preservation hold state from the same database snapshot as the counts. Keep private conversations outside the counts and identify them as a separate review dependency. Require the operator to establish which backups are affected and when the latest affected backup expires. Reject non-owners and unavailable projects. A failed review displays an unavailable state.
+
 **Acceptance.** Archiving is reversible. Purged content disappears from search. Replay deletion records before reopening a restored installation. Show when the last affected backup expires.
 
-**Evidence.** [Project inventory before archive and after restoration](../../tests/requirements/OPS-005/project-inventory.test.mjs) and [owner-only hold history, conflicts and archive handling](../../tests/requirements/OPS-005/holds.test.mjs), and [retention periods, due records and preservation holds](../../tests/requirements/OPS-005/retention-periods.test.mjs).
+**Evidence.** [Project inventory and deletion review before archive and after restoration](../../tests/requirements/OPS-005/project-inventory.test.mjs) and [owner-only hold history, conflicts and archive handling](../../tests/requirements/OPS-005/holds.test.mjs), and [retention periods, due records and preservation holds](../../tests/requirements/OPS-005/retention-periods.test.mjs).
 
 <a id="ops-006"></a>
 ### OPS-006 · M0 · verified · Support comfortable reading

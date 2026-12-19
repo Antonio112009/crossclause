@@ -31,11 +31,12 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
   const settings = await readProjectSettings(pool, scope).catch(() => undefined)
   if (settings === undefined) return <IdentityUnavailable />
   if (!settings) notFound()
-  const [inventory, holds, retention, t, format, { projectRetention }] = await Promise.all([
+  const [inventory, holds, retention, t, format, { projectRetention }, deletionReview] = await Promise.all([
     readProjectInventory(pool, scope).catch(() => undefined),
     listProjectHolds(pool, scope).catch(() => undefined),
     readProjectRetention(pool, scope).catch(() => undefined),
     getTranslations("projectRetention"), getFormatter(), getMessages(),
+    getTranslations("projectDeletionReview"),
   ])
   const currentHold = holds?.[0]
   const displayDate = (date: Date) => format.dateTime(date, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
@@ -69,6 +70,8 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
           <dd className="text-lg font-semibold tabular-nums">{count}</dd>
         </div>)}
       </dl> : <p role="status">The project inventory is unavailable. Reopen settings to try again.</p>}
+      <Link href={`/workspace/${organisationId}/projects/${projectId}/settings/deletion-review`} prefetch={false}
+        className="text-sm font-medium text-primary underline underline-offset-2">{deletionReview("open")}</Link>
     </section>
     <section className="workspace-projects" aria-labelledby="project-hold-title">
       <h2 id="project-hold-title">Preservation hold</h2>
