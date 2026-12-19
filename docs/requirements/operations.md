@@ -87,6 +87,8 @@ Owners set retention by data type and explicitly confirm deletion after reviewin
 
 During isolated database recovery, accept an independently retained journal of confirmed integrity-run deletions. Validate the entire versioned journal before allocating the recovery volume. Each entry identifies the organisation, project, contract and run. Apply the journal in one transaction before returning the staged volume. Remove the matching runs and their notification receipts and detach retry links from surviving runs. Keep other runs, contract revisions, snapshots and audit events. Accept repeated entries and entries for records absent from the archive. A malformed journal or replay failure prevents the recovery volume from being returned.
 
+Accept a versioned deletion journal directory that keeps one record per operation. Replay only completed operations. Ignore cancelled operations and refuse recovery while any operation is pending. Validate the marker, record names and contents, and reject unexpected files before allocating a recovery volume. Hold the journal directory lock throughout staging to exclude a simultaneous change by the deletion operator. Preserve support for the single-file journal.
+
 **Evidence.** [Confirmed integrity-run deletions replayed before recovery](../../tests/requirements/OPS-005/deletion-replay.test.mjs).
 
 In project settings, owners can review counts of contracts, saved revisions, named snapshots, internal notes and stored integrity runs for the selected project. Keep the same inventory available while the project is archived. Show a load failure separately from an empty project. Counts describe the primary database records in these categories. Files, indices and backups require their own verification before a purge.
