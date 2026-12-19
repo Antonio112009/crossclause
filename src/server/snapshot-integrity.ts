@@ -12,13 +12,13 @@ import {
   integrityCoverageGaps, integrityReviewFindings, integrityRulesVersion, integritySnapshotQuery,
   parseIntegrityRulesVersion, type IntegrityRulesVersion,
 } from "../lib/draft-integrity.ts"
-import { contractDraftingQuestions, draftingQuestions } from "../lib/drafting-questions.ts"
 import { draftingBriefFields, draftingBriefFieldState, draftingBriefStateLabels } from "../lib/drafting-brief.ts"
 import { governingLawName } from "../lib/governing-law.ts"
 import { localReviewScope } from "../lib/review-scope.ts"
 import { findStarterVersion } from "../lib/starter-templates.ts"
 import { readContractSnapshot } from "./contract-snapshots.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
+import { snapshotDraftingQuestionPrompts } from "./drafting-decisions.ts"
 import { readOrganisation, validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import { readProject } from "./projects.ts"
 import { readRequiredFieldsForContract, readRequiredOutlineForContract } from "./project-templates.ts"
@@ -46,10 +46,7 @@ async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: st
     governingLaw,
     reviewScope: localReviewScope(governingLaw, contract.reviewDates),
     starter, coveredClauses, rulesVersion, findings: integrityReviewFindings(findings, starter?.missing ?? []),
-    questionPrompts: contract.canEdit ? draftingQuestions(
-      contractDraftingQuestions(contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true }),
-      contract.draft, contract.draft.order[0],
-    ) : null,
+    questionPrompts: snapshotDraftingQuestionPrompts(contract),
   }
 }
 

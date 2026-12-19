@@ -90,6 +90,18 @@
     "wordingChanged": "The clause or answer changed. Close the preview and open it again before inserting.",
     "inspectionPeriodChanged": "The inspection period changed after this decision. Review what happens if the client does not respond.",
     "needsReview": "Review after period change",
+    "review": {
+      "title": "Open and deferred drafting questions",
+      "summary": "Open and deferred drafting questions ({count})",
+      "open": "Open",
+      "deferred": "Deferred",
+      "reopened": "Reopened",
+      "empty": "No open or deferred questions in this revision.",
+      "noPrompts": "No drafting questions are available for this snapshot.",
+      "unavailable": "Could not load question status. Refresh this page to try again.",
+      "clause": "Open clause in revision {revision}",
+      "details": "Open questions in this snapshot’s integrity report"
+    },
     "history": {
       "link": "Decision history",
       "questionLink": "Decision history for {question} (opens in a new tab)",

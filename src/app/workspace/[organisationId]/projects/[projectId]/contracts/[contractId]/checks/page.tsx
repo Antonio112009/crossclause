@@ -17,7 +17,7 @@ import {
   integrityRulesVersion, integritySnapshotQuery, parseIntegrityRulesVersion, supportedIntegrityRulesVersions, type RepeatedClauseNumber,
 } from "@/lib/draft-integrity"
 import { listDiscussionColleagues, listNotesOnRemovedClauses } from "@/server/contract-notes"
-import { listDraftingDecisions } from "@/server/drafting-decisions"
+import { readSnapshotDraftingQuestions } from "@/server/drafting-decisions"
 import { listDraftingScheduleEvidence } from "@/server/drafting-schedule-sources"
 import { integrityCheck, isPendingIntegrityRun, listIntegrityRuns, type IntegrityRun } from "@/server/integrity-runs"
 import { readSnapshotIntegrity } from "@/server/snapshot-integrity"
@@ -132,12 +132,12 @@ export default async function IntegrityPage({ params, searchParams }: {
   const [report, runs] = checklist
   if (!report) notFound()
   const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments } = report
-  const questionPrompts = report.questionPrompts
-  const [questionDecisions, inspectionSources, removedNotes, questionText, assignmentText, colleagues, findingText, outlineText, progressText] = await Promise.all([
-    questionPrompts?.length ? listDraftingDecisions(pool, scope, snapshot.revision).catch(() => null) : [],
-    questionPrompts?.some(question => question.id === inspectionPeriodQuestion)
+  const questionState = readSnapshotDraftingQuestions(pool, scope, snapshot.revision, report.questionPrompts).catch(() => null)
+  const [questions, inspectionSources, removedNotes, questionText, assignmentText, colleagues, findingText, outlineText, progressText] = await Promise.all([
+    questionState,
+    questionState.then(result => result?.outstanding.some(question => question.id === inspectionPeriodQuestion)
       ? listDraftingScheduleEvidence(pool, scope, snapshot.revision, { snapshotId: snapshot.id, includeInspection: true })
-        .then(evidence => evidence.inspectionSources).catch(() => undefined) : undefined,
+        .then(evidence => evidence.inspectionSources).catch(() => undefined) : undefined),
     listNotesOnRemovedClauses(pool, scope, snapshot.revision).catch(() => null),
     getTranslations("draftingDecisions"), getTranslations("findingAssignment"),
     canDecide && findings.length ? listDiscussionColleagues(pool, scope).catch(() => null) : [],
@@ -148,12 +148,6 @@ export default async function IntegrityPage({ params, searchParams }: {
     change: assignmentText("change"), label: assignmentText("label"), save: assignmentText("save"),
     unassigned: assignmentText("unassigned"), removed: assignmentText("removed"),
   }
-  const questionStates = new Map(questionDecisions?.map(item => [item.question, item]))
-  const outstanding = questionPrompts?.filter(item => {
-    const decision = questionStates.get(item.id)
-    return (!item.deepReview || Boolean(decision)) &&
-      (decision?.needsReview || (decision?.state !== "answered" && decision?.state !== "inapplicable"))
-  })
   const watch = new URLSearchParams({ snapshot: snapshot.id })
   for (const run of runs.filter(run => isPendingIntegrityRun(run.status))) {
     watch.append("run", `${run.id}:${run.status}`)
@@ -242,32 +236,25 @@ export default async function IntegrityPage({ params, searchParams }: {
         </li>)}
       </ul>}
     </section>
-    {questionPrompts && <section className="workspace-projects" aria-labelledby="review-questions-title">
-      <h2 id="review-questions-title">Open and deferred drafting questions</h2>
-      {questionDecisions === null ? <p role="status">Could not load question status. Refresh this page to try again.</p>
-        : outstanding?.length ? <ul className="organisation-list">
-          {outstanding.map(question => {
-            const decision = questionStates.get(question.id)
-            const state = decision?.state
-            const status = decision?.needsReview ? questionText("needsReview")
-              : state === "deferred" ? "Deferred" : state === "reopened" ? "Reopened" : "Open"
-            return <li key={question.id} className="version-row">
-              <div className="organisation-title">
-                <strong>{question.deepReview ? questionText(`deepReview.${question.deepReview}.text`) : question.text}</strong>
-                <span>{status} · {question.heading}</span>
-                {decision?.needsReview && <p>{questionText("inspectionPeriodChanged")}</p>}
-                {question.id === inspectionPeriodQuestion && <DraftingScheduleSources sources={inspectionSources} />}
-                {question.id === schedulePrecedenceQuestion && <DraftingScheduleLinks sources={scheduleCoverage.schedules.map(schedule => ({
-                  id: `${schedule.contractId}:${schedule.snapshotId}`, title: schedule.title, snapshot: schedule.name, revision: schedule.revision, href: schedule.href,
-                }))} />}
-              </div>
-              {question.target && <Link href={contractLink(contractHref, { revision: snapshot.revision, clause: question.target })}>
-                Open clause in revision {snapshot.revision}
-              </Link>}
-            </li>
-          })}
-        </ul> : <p className="projects-empty">{questionPrompts.length ? "No open or deferred questions in this revision."
-          : "No drafting questions are available for this snapshot."}</p>}
+    {questions !== undefined && <section className="workspace-projects" aria-labelledby="review-questions-title">
+      <h2 id="review-questions-title">{questionText("review.title")}</h2>
+      {questions === null ? <p role="status">{questionText("review.unavailable")}</p>
+        : questions.outstanding.length ? <ul className="organisation-list">
+          {questions.outstanding.map(question => <li key={question.id} className="version-row">
+            <div className="organisation-title">
+              <strong>{question.deepReview ? questionText(`deepReview.${question.deepReview}.text`) : question.text}</strong>
+              <span>{questionText(question.status === "needsReview" ? "needsReview" : `review.${question.status}`)} · {question.heading}</span>
+              {question.status === "needsReview" && <p>{questionText("inspectionPeriodChanged")}</p>}
+              {question.id === inspectionPeriodQuestion && <DraftingScheduleSources sources={inspectionSources} />}
+              {question.id === schedulePrecedenceQuestion && <DraftingScheduleLinks sources={scheduleCoverage.schedules.map(schedule => ({
+                id: `${schedule.contractId}:${schedule.snapshotId}`, title: schedule.title, snapshot: schedule.name, revision: schedule.revision, href: schedule.href,
+              }))} />}
+            </div>
+            {question.target && <Link href={contractLink(contractHref, { revision: snapshot.revision, clause: question.target })}>
+              {questionText("review.clause", { revision: snapshot.revision })}
+            </Link>}
+          </li>)}
+        </ul> : <p className="projects-empty">{questionText(questions.hasPrompts ? "review.empty" : "review.noPrompts")}</p>}
     </section>}
     {(removedNotes === null || removedNotes.length > 0) && <section className="workspace-projects" aria-labelledby="removed-review-notes-title">
       <h2 id="removed-review-notes-title">Notes on clauses missing from this revision</h2>
