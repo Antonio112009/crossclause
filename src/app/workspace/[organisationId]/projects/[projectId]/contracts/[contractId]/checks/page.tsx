@@ -29,6 +29,8 @@ import { IntegrityRunProgress } from "./integrity-run-progress"
 import { FindingDecisionForm } from "./finding-decision-form"
 import { FindingAssignmentForm } from "./finding-assignment-form"
 
+const responsibilityFilters = ["mine", "assigned", "unassigned"] as const
+
 const entryDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 
 const savedCheckLabels = { clauses: "Clause integrity", starter: "Starter structure" } as const
@@ -110,17 +112,19 @@ function ReviewDecision({ entry }: { entry: IntegrityDecision }) {
 
 export default async function IntegrityPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
-  searchParams: Promise<{ snapshot?: string | string[]; type?: string | string[]; severity?: string | string[]; decision?: string | string[]; rules?: string | string[] }>
+  searchParams: Promise<{ snapshot?: string | string[]; type?: string | string[]; severity?: string | string[]; decision?: string | string[]; responsibility?: string | string[]; rules?: string | string[] }>
 }) {
   const { organisationId, projectId, contractId } = await params
-  const { snapshot: snapshotId, type, severity, decision, rules } = await searchParams
+  const { snapshot: snapshotId, type, severity, decision, responsibility, rules } = await searchParams
   const rulesVersion = parseIntegrityRulesVersion(rules)
   if (rulesVersion === null || typeof snapshotId !== "string" || ![organisationId, projectId, contractId, snapshotId].every(validUuid)) notFound()
 
   if ((type !== undefined && (typeof type !== "string" || (type && !Object.hasOwn(findingCategories, type)))) ||
     (severity !== undefined && (typeof severity !== "string" || (severity && !Object.hasOwn(findingSeverities, severity)))) ||
     (decision !== undefined && decision !== "" && decision !== "open" &&
-      (!isIntegrityDecisionOutcome(decision) || decision === "reopened"))) notFound()
+      (!isIntegrityDecisionOutcome(decision) || decision === "reopened")) ||
+    (responsibility !== undefined && responsibility !== "" &&
+      !responsibilityFilters.some(filter => filter === responsibility))) notFound()
   const identity = await workspaceIdentity(organisationId)
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
@@ -159,7 +163,11 @@ export default async function IntegrityPage({ params, searchParams }: {
   const visible = findings.filter(finding => {
     const latest = decisions.get(finding.id)?.[0]?.outcome
     const status = !latest || latest === "reopened" ? "open" : latest
-    return (!type || finding.kind === type) && (!severity || finding.severity === severity) && (!decision || status === decision)
+    const assignee = assignments.get(finding.id)?.[0]?.assigneeId ?? null
+    const matchesResponsibility = !responsibility || (responsibility === "mine" && assignee === scope.actorId) ||
+      (responsibility === "assigned" && assignee !== null) || (responsibility === "unassigned" && assignee === null)
+    return (!type || finding.kind === type) && (!severity || finding.severity === severity) &&
+      (!decision || status === decision) && matchesResponsibility
   })
 
   return <IdentityShell wide actions={<SignOutButton />}>
@@ -288,6 +296,7 @@ export default async function IntegrityPage({ params, searchParams }: {
           {type && <input type="hidden" name="type" value={type} />}
           {severity && <input type="hidden" name="severity" value={severity} />}
           {decision && <input type="hidden" name="decision" value={decision} />}
+          {responsibility && <input type="hidden" name="responsibility" value={responsibility} />}
           <button type="submit" className={buttonVariants({ variant: "outline" })}>Refresh run status</button>
         </form>
         <ol className="organisation-list">
@@ -356,6 +365,13 @@ export default async function IntegrityPage({ params, searchParams }: {
             <option value="open">{findingText("open")}</option>
             {Object.keys(integrityDecisionOutcomes).filter(id => id !== "reopened").map(id =>
               <option key={id} value={id}>{findingText(id)}</option>)}
+          </select>
+        </div>
+        <div className="identity-input">
+          <label htmlFor="integrity-responsibility">{findingText("responsibility.label")}</label>
+          <select id="integrity-responsibility" name="responsibility" defaultValue={responsibility ?? ""}>
+            <option value="">{findingText("responsibility.all")}</option>
+            {responsibilityFilters.map(filter => <option key={filter} value={filter}>{findingText(`responsibility.${filter}`)}</option>)}
           </select>
         </div>
         <button type="submit" className={buttonVariants({ variant: "outline" })}>Filter findings</button>
