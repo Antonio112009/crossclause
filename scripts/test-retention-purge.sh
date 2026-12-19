@@ -275,6 +275,9 @@ printf 'crossclause-retention-deletions-1\nintegrity-run\t%s\t%s\t%s\t%s\n' \
 expect_recovery_failure 'The deletion journal omits a completed deletion recorded in the archive.' \
   --replay-deletions "$work/other-organisation.tsv"
 
+printf '%s\n' 'crossclause-retention-directory-2' > "$work/journal/.format"
+test "$(purge "$organisation" "$request")" = completed
+
 recovered_volume=$(bash scripts/restore-database.sh "$archived_after_purge" --replay-deletions "$work/journal" 2> "$work/restored")
 [[ "$recovered_volume" =~ ^[0-9a-f]{64}$ ]]
 grep -Fxq 'Removed 0 integrity runs while replaying confirmed deletions.' "$work/restored"

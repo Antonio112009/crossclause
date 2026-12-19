@@ -63,6 +63,9 @@ make_archive() {
   (cd -- "$archive" && sha256sum database.dump backup-info.txt > SHA256SUMS)
 }
 
+# Reproduce the archive schema before discussion outcomes were introduced.
+docker exec "$source_db" "${psql[@]}" -c 'DROP TABLE crossclause.discussion_deletion_outcome;
+  DELETE FROM crossclause.schema_migration WHERE version = 98;' >/dev/null
 make_archive "$source_db" "$work/before"
 for setting in CROSSCLAUSE_DB_ADMIN_PASSWORD CROSSCLAUSE_MIGRATOR_PASSWORD CROSSCLAUSE_AUTH_PASSWORD CROSSCLAUSE_APP_PASSWORD; do
   value=$(openssl rand -hex 32)
@@ -167,7 +170,8 @@ start_recovery() {
   test ! -e "$journal/.lock"
   [[ "$volume" =~ ^[0-9a-f]{64}$ ]]
   restored_db=$(docker create --network none \
-    --mount "type=volume,source=$volume,target=/var/lib/postgresql" "$image")
+    --mount "type=volume,source=$volume,target=/var/lib/postgresql" \
+    --mount "type=bind,source=$root/db,target=/crossclause-db,readonly" "$image")
   docker start "$restored_db" >/dev/null
   wait_for_database "$restored_db"
 }
@@ -187,12 +191,70 @@ test "$(run_sql "$restored_db" "SELECT count(*) FROM crossclause.integrity_run_r
 test "$(run_sql "$restored_db" 'SELECT count(*) FROM crossclause.contract_snapshot')" = 2
 test "$(run_sql "$restored_db" 'SELECT count(*) FROM crossclause.contract_revision')" = 2
 test "$(run_sql "$source_db" 'SELECT count(*) FROM crossclause.integrity_run')" = 6
+test "$(run_sql "$restored_db" 'SELECT count(*) FROM crossclause.clause_note')" = 4
+release_recovery
 
+discussion=$retry
+discussion_operation=70000000-0000-4000-8000-000000000004
+discussion_duplicate=70000000-0000-4000-8000-000000000005
+discussion_record() {
+  printf '%s\tclause-discussion\t%s\t%s\t%s\t%s\n' "$1" "$organisation" "$project" "$contract" "$2"
+}
+discussion_record completed "$discussion" > "$journal/$discussion_operation.tsv"
+expect_early_failure 'The deletion journal directory format or records are invalid.'
+printf '%s\n' 'crossclause-retention-directory-2' > "$journal/.format"
+discussion_record pending "$discussion" > "$journal/$discussion_operation.tsv"
+expect_early_failure 'The deletion journal contains a pending operation. Reconcile it before recovery.'
+test ! -e "$journal/.lock"
+discussion_record completed "$discussion" > "$journal/$discussion_operation.tsv"
+discussion_record completed "$discussion" > "$journal/$discussion_duplicate.tsv"
+
+start_recovery "$work/before" "$journal"
+grep -Fxq 'Removed 2 integrity runs while replaying confirmed deletions.' "$work/restore-log"
+grep -Fxq 'Discussion removals during replay totalled 1.' "$work/restore-log"
+test "$(run_sql "$restored_db" "SELECT count(*) FROM crossclause.integrity_run WHERE organisation_id = '$organisation' AND run_id = '$discussion'")" = 1
+for table in clause_note clause_note_activity clause_note_reaction clause_reply_receipt; do
+  test "$(run_sql "$restored_db" "SELECT count(*) FROM crossclause.$table WHERE organisation_id = '$organisation' AND note_id = '$discussion'")" = 0
+  test "$(run_sql "$restored_db" "SELECT count(*) FROM crossclause.$table WHERE organisation_id <> '$organisation' AND note_id = '$discussion'")" = 1
+  test "$(run_sql "$restored_db" "SELECT count(*) FROM crossclause.$table WHERE organisation_id = '$organisation' AND note_id = '$erased'")" = 1
+  test "$(run_sql "$source_db" "SELECT count(*) FROM crossclause.$table")" = 4
+done
+test "$(run_sql "$restored_db" 'SELECT count(*) FROM crossclause.contract_revision')" = 2
+test "$(run_sql "$restored_db" 'SELECT count(*) FROM crossclause.contract_snapshot')" = 2
+
+docker exec "$restored_db" psql -X -v ON_ERROR_STOP=1 -d crossclause -U crossclause_migrator \
+  -f /crossclause-db/migrate.sql >/dev/null
+run_sql "$restored_db" "
+  INSERT INTO crossclause.discussion_deletion_request
+    (organisation_id, project_id, contract_id, note_id, anchor_revision, policy_version, hold_version,
+      activity_position, reaction_count, request_id, recorded_by, author_name)
+  SELECT '$organisation', '$project', '$contract', note_id, 1, 1, 0, 1, 1, request_id,
+    (SELECT created_by FROM crossclause.contract
+     WHERE (organisation_id, project_id, contract_id) = ('$organisation', '$project', '$contract')), 'Fixture owner'
+  FROM (VALUES
+    ('$discussion'::uuid, '$discussion_operation'::uuid), ('$erased'::uuid, '$discussion_duplicate'::uuid)
+  ) AS seed(note_id, request_id);
+  INSERT INTO crossclause.discussion_deletion_outcome (organisation_id, project_id, request_id, decision)
+  VALUES ('$organisation', '$project', '$discussion_operation', 'completed'),
+    ('$organisation', '$project', '$discussion_duplicate', 'cancelled');" >/dev/null
 make_archive "$restored_db" "$work/after"
 release_recovery
-start_recovery "$work/after" "$work/confirmed.tsv"
+
+cp -- "$work/confirmed.tsv" "$work/only-runs.tsv"
+printf 'integrity-run\t%s\t%s\t%s\t%s\n' "$organisation" "$project" "$contract" "$discussion" >> "$work/only-runs.tsv"
+expect_failure "$work/after" "$work/only-runs.tsv" 'The deletion journal omits a completed deletion recorded in the archive.'
+if bash scripts/restore-database.sh "$work/after" --no-deletion-journal > "$work/denied-volume" 2> "$work/denied-log"; then
+  echo 'An archive recording a completed discussion deletion was staged without its journal.' >&2
+  exit 1
+fi
+test ! -s "$work/denied-volume"
+grep -Fxq 'The archive records completed deletions. Supply the independent deletion journal.' "$work/denied-log"
+start_recovery "$work/after" "$journal"
 grep -Fxq 'Removed 0 integrity runs while replaying confirmed deletions.' "$work/restore-log"
+grep -Fxq 'Discussion removals during replay totalled 0.' "$work/restore-log"
 test "$(run_sql "$restored_db" 'SELECT count(*) FROM crossclause.integrity_run')" = 4
+test "$(run_sql "$restored_db" 'SELECT count(*) FROM crossclause.discussion_deletion_request')" = 2
+test "$(run_sql "$restored_db" 'SELECT count(*) FROM crossclause.discussion_deletion_outcome')" = 2
 release_recovery
 
 run_sql "$source_db" "
@@ -204,6 +266,15 @@ run_sql "$source_db" "
 make_archive "$source_db" "$work/conflicting"
 expect_failure "$work/conflicting" "$journal" 'Could not replay confirmed deletions in the recovery database.'
 
+run_sql "$source_db" "
+  DROP TABLE public.recovery_fixture_dependency;
+  CREATE TABLE public.recovery_fixture_discussion_dependency (
+    organisation_id uuid, project_id uuid, contract_id uuid, note_id uuid,
+    FOREIGN KEY (organisation_id, project_id, contract_id, note_id) REFERENCES crossclause.clause_note
+  );
+  INSERT INTO public.recovery_fixture_discussion_dependency VALUES ('$organisation', '$project', '$contract', '$discussion');" >/dev/null
+make_archive "$source_db" "$work/discussion-conflict"
+expect_failure "$work/discussion-conflict" "$journal" 'Could not replay confirmed deletions in the recovery database.'
 test ! -e "$journal/.lock"
 
-echo 'OPS-005 confirmed run deletions replayed before recovery and retained the other organisation and surviving retries.'
+echo 'OPS-005 replayed scoped integrity-run and discussion deletions together and kept other organisations and audit records.'

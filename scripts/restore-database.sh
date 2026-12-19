@@ -95,7 +95,7 @@ read_journal_file() {
       next
     }
     NF == 5 && $1 == "integrity-run" && uuid($2) && uuid($3) && uuid($4) && uuid($5) {
-      print $2 "\t" $3 "\t" $4 "\t" $5
+      print $1 "\t" $2 "\t" $3 "\t" $4 "\t" $5
       next
     }
     { exit 1 }
@@ -104,10 +104,14 @@ read_journal_file() {
 }
 
 read_journal_directory() (
-  local journal=$1 record name
+  local journal=$1 record name allow_discussions=false
   local uuid='[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'
   [[ -f "$journal/.format" && ! -L "$journal/.format" ]] || return 1
-  printf '%s\n' 'crossclause-retention-directory-1' | cmp -s -- "$journal/.format" - || return 1
+  if printf '%s\n' 'crossclause-retention-directory-2' | cmp -s -- "$journal/.format" -; then
+    allow_discussions=true
+  else
+    printf '%s\n' 'crossclause-retention-directory-1' | cmp -s -- "$journal/.format" - || return 1
+  fi
 
   shopt -s dotglob nullglob
   for record in "$journal"/*; do
@@ -116,10 +120,11 @@ read_journal_directory() (
       .format|.lock) continue ;;
     esac
     [[ "$name" =~ ^$uuid\.tsv$ && -f "$record" && ! -L "$record" ]] || return 1
-    LC_ALL=C awk -F '\t' -v uuid="^${uuid}$" '
-      NR != 1 || NF != 6 || $1 !~ /^(pending|completed|cancelled)$/ || $2 != "integrity-run" ||
+    LC_ALL=C awk -F '\t' -v uuid="^${uuid}$" -v allow_discussions="$allow_discussions" '
+      NR != 1 || NF != 6 || $1 !~ /^(pending|completed|cancelled)$/ ||
+        ($2 != "integrity-run" && !(allow_discussions == "true" && $2 == "clause-discussion")) ||
         $3 !~ uuid || $4 !~ uuid || $5 !~ uuid || $6 !~ uuid { invalid = 1; exit }
-      { state = $1; entry = $3 "\t" $4 "\t" $5 "\t" $6 }
+      { state = $1; entry = $2 "\t" $3 "\t" $4 "\t" $5 "\t" $6 }
       END {
         if (invalid || NR != 1) exit 1
         if (state == "pending") exit 3
@@ -194,30 +199,33 @@ migrations=$(docker exec "$container" "${psql[@]}" -Atq -c 'SELECT count(*) FROM
   fail "Could not read the recovered Crossclause migration ledger."
 [[ "$migrations" =~ ^[1-9][0-9]*$ ]] || fail "The recovered Crossclause migration ledger is empty."
 
-replay_count=$(
+replay_result=$(
   {
     cat <<'SQL'
-CREATE TEMP TABLE integrity_deletions (
+CREATE TEMP TABLE retention_deletions (
+  kind text NOT NULL CHECK (kind IN ('integrity-run', 'clause-discussion')),
   organisation_id uuid NOT NULL,
   project_id uuid NOT NULL,
   contract_id uuid NOT NULL,
-  run_id uuid NOT NULL
+  entity_id uuid NOT NULL
 );
-COPY pg_temp.integrity_deletions FROM STDIN;
+COPY pg_temp.retention_deletions FROM STDIN;
 SQL
     if [[ "$replay_requested" == true ]]; then cat "$replay_work/entries.tsv" || exit 1; fi
     printf '%s\n' '\.'
-    cat "$root/deploy/replay-integrity-deletions.sql"
+    cat "$root/deploy/replay-retention-deletions.sql"
   } | docker exec --interactive "$container" "${psql[@]}" --quiet -At --single-transaction \
-    --set="replay_requested=$replay_requested" --file - 2>/dev/null
+    -F $'\t' --file - 2>/dev/null
 ) || fail "Could not replay confirmed deletions in the recovery database."
-if [[ "$replay_count" == incomplete-journal ]]; then
+if [[ "$replay_result" == incomplete-journal ]]; then
   if [[ "$replay_requested" == false ]]; then
     fail "The archive records completed deletions. Supply the independent deletion journal."
   fi
   fail "The deletion journal omits a completed deletion recorded in the archive."
 fi
-[[ "$replay_count" =~ ^[0-9]+$ ]] || fail "The recovery database did not report the replay result."
+replay_counts=$'^[0-9]+\t[0-9]+$'
+[[ "$replay_result" =~ $replay_counts ]] || fail "The recovery database did not report the replay result."
+IFS=$'\t' read -r removed_runs removed_discussions <<< "$replay_result"
 
 docker stop --time 60 "$container" >/dev/null || fail "Could not stop the recovery database."
 [[ $(docker inspect --format '{{.State.ExitCode}}' "$container") == 0 ]] ||
@@ -230,7 +238,8 @@ release_journal_lock || fail "Could not release the deletion journal lock."
 printf 'Staged Crossclause %s from %s in %ss.\n' "${version#application_version=}" "${created#created_utc=}" \
   "$((SECONDS - started))" >&2
 if [[ "$replay_requested" == true ]]; then
-  printf 'Removed %s integrity runs while replaying confirmed deletions.\n' "$replay_count" >&2
+  printf 'Removed %s integrity runs while replaying confirmed deletions.\n' "$removed_runs" >&2
+  printf 'Discussion removals during replay totalled %s.\n' "$removed_discussions" >&2
 else
   printf '%s\n' 'The operator declared that the source installation has no deletion journal.' >&2
 fi

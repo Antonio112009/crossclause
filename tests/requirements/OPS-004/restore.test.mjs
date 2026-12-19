@@ -44,10 +44,10 @@ case "$1 $2" in
       if [[ "$CROSSCLAUSE_RESTORE_TEST_MODE" == 'missing-companions' ]]; then
         rm -- "$CROSSCLAUSE_RESTORE_TEST_ARCHIVE/installation.env" "$CROSSCLAUSE_RESTORE_TEST_ARCHIVE/installation-info.txt" "$CROSSCLAUSE_RESTORE_TEST_ARCHIVE/INSTALLATION-SHA256SUMS"
       fi
-    elif [[ "$*" == *" --set=replay_requested=false "* ]]; then
+    elif [[ "$*" == *" psql "* && "$*" == *" --single-transaction "* ]]; then
       program=$(cat)
       [[ "$program" == *'AS journal_incomplete'* ]]
-      echo 0
+      printf '0\\t0\\n'
     else
       cat >/dev/null
     fi ;;
