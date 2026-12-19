@@ -44,6 +44,10 @@ case "$1 $2" in
       if [[ "$CROSSCLAUSE_RESTORE_TEST_MODE" == 'missing-companions' ]]; then
         rm -- "$CROSSCLAUSE_RESTORE_TEST_ARCHIVE/installation.env" "$CROSSCLAUSE_RESTORE_TEST_ARCHIVE/installation-info.txt" "$CROSSCLAUSE_RESTORE_TEST_ARCHIVE/INSTALLATION-SHA256SUMS"
       fi
+    elif [[ "$*" == *" --set=replay_requested=false "* ]]; then
+      program=$(cat)
+      [[ "$program" == *'AS journal_incomplete'* ]]
+      echo 0
     else
       cat >/dev/null
     fi ;;
@@ -66,7 +70,7 @@ esac
   return {
     backup,
     actions: () => readFile(log, "utf8"),
-    restore: (mode = "ok", secrets = {}) => run("bash", ["scripts/restore-database.sh", backup], {
+    restore: (mode = "ok", secrets = {}, choice = ["--no-deletion-journal"]) => run("bash", ["scripts/restore-database.sh", backup, ...choice], {
       env: {
         ...process.env,
         PATH: root + delimiter + process.env.PATH,
@@ -88,6 +92,7 @@ test("OPS-004 stages an isolated volume and publishes its name after a clean dat
   const { stdout, stderr } = await restore()
   assert.equal(stdout.trim(), volume)
   assert.match(stderr, /^Staged Crossclause 0\.1\.0-alpha\.1 from 20261218T220000Z in \d+s\.$/m)
+  assert.match(stderr, /^The operator declared that the source installation has no deletion journal\.$/m)
   const calls = (await actions()).trim().split("\n")
   assert.equal(calls[1], "volume create --driver local --label com.crossclause.purpose=recovery")
   assert(calls[2].startsWith("create --network none "))
@@ -101,8 +106,11 @@ test("OPS-004 stages an isolated volume and publishes its name after a clean dat
   assert(!calls.some(line => line.includes("1".repeat(64))))
 })
 
-test("OPS-004 rejects missing secrets and a tampered archive before allocating anything", async t => {
+test("OPS-004 rejects missing recovery decisions, secrets and a tampered archive before allocating anything", async t => {
   const { backup, restore, actions } = await fixture(t)
+  for (const choice of [[], ["--replay-deletions"], ["--no-deletion-journal", "--replay-deletions", "journal.tsv"]]) {
+    await assert.rejects(restore("ok", {}, choice), error => error.code === 2 && error.stdout === "" && /Usage:/.test(error.stderr))
+  }
   await assert.rejects(restore("ok", { CROSSCLAUSE_APP_PASSWORD: "" }), /Set CROSSCLAUSE_APP_PASSWORD/)
   await writeFile(join(backup, "database.dump"), "changed archive\n")
   await assert.rejects(restore(), /The backup checksums do not match/)

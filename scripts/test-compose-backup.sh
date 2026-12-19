@@ -89,7 +89,7 @@ for name in CROSSCLAUSE_DB_ADMIN_PASSWORD CROSSCLAUSE_MIGRATOR_PASSWORD CROSSCLA
   export "$name=$secret"
 done
 unset secret
-recovery_volume=$(bash scripts/restore-database.sh "$archive")
+recovery_volume=$(bash scripts/restore-database.sh "$archive" --no-deletion-journal)
 [[ "$recovery_volume" =~ ^[0-9a-f]{64}$ ]]
 database_seconds=$((SECONDS - restore_started))
 export CROSSCLAUSE_RECOVERY_VOLUME="$recovery_volume"

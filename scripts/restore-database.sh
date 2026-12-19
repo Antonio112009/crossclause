@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 set -euo pipefail
 
-if ! [[ "$#" == 1 || ( "$#" == 3 && "$2" == --replay-deletions && -n "$3" ) ]] || [[ ! -d "$1" ]]; then
-  echo "Usage: bash scripts/restore-database.sh COMPLETED_BACKUP_DIRECTORY [--replay-deletions JOURNAL]" >&2
+if [[ ! -d "${1-}" ]] || ! [[ ( "$#" == 2 && "$2" == --no-deletion-journal ) ||
+    ( "$#" == 3 && "$2" == --replay-deletions && -n "$3" ) ]]; then
+  echo "Usage: bash scripts/restore-database.sh COMPLETED_BACKUP_DIRECTORY (--replay-deletions JOURNAL | --no-deletion-journal)" >&2
   exit 2
 fi
 
@@ -128,8 +129,9 @@ read_journal_directory() (
   done
 )
 
-replay_count=
-if [[ "$#" == 3 ]]; then
+replay_requested=false
+if [[ "$2" == --replay-deletions ]]; then
+  replay_requested=true
   [[ ! -L "$3" ]] || fail "The deletion journal must be a regular file or directory."
   umask 077
   replay_work=$(mktemp -d)
@@ -192,10 +194,9 @@ migrations=$(docker exec "$container" "${psql[@]}" -Atq -c 'SELECT count(*) FROM
   fail "Could not read the recovered Crossclause migration ledger."
 [[ "$migrations" =~ ^[1-9][0-9]*$ ]] || fail "The recovered Crossclause migration ledger is empty."
 
-if [[ -n "$replay_work" ]]; then
-  replay_count=$(
-    {
-      cat <<'SQL'
+replay_count=$(
+  {
+    cat <<'SQL'
 CREATE TEMP TABLE integrity_deletions (
   organisation_id uuid NOT NULL,
   project_id uuid NOT NULL,
@@ -204,13 +205,19 @@ CREATE TEMP TABLE integrity_deletions (
 );
 COPY pg_temp.integrity_deletions FROM STDIN;
 SQL
-      cat "$replay_work/entries.tsv" || exit 1
-      printf '%s\n' '\.'
-      cat "$root/deploy/replay-integrity-deletions.sql"
-    } | docker exec --interactive "$container" "${psql[@]}" --quiet -At --single-transaction --file - 2>/dev/null
-  ) || fail "Could not replay confirmed deletions in the recovery database."
-  [[ "$replay_count" =~ ^[0-9]+$ ]] || fail "The recovery database did not report the replay result."
+    if [[ "$replay_requested" == true ]]; then cat "$replay_work/entries.tsv" || exit 1; fi
+    printf '%s\n' '\.'
+    cat "$root/deploy/replay-integrity-deletions.sql"
+  } | docker exec --interactive "$container" "${psql[@]}" --quiet -At --single-transaction \
+    --set="replay_requested=$replay_requested" --file - 2>/dev/null
+) || fail "Could not replay confirmed deletions in the recovery database."
+if [[ "$replay_count" == incomplete-journal ]]; then
+  if [[ "$replay_requested" == false ]]; then
+    fail "The archive records completed deletions. Supply the independent deletion journal."
+  fi
+  fail "The deletion journal omits a completed deletion recorded in the archive."
 fi
+[[ "$replay_count" =~ ^[0-9]+$ ]] || fail "The recovery database did not report the replay result."
 
 docker stop --time 60 "$container" >/dev/null || fail "Could not stop the recovery database."
 [[ $(docker inspect --format '{{.State.ExitCode}}' "$container") == 0 ]] ||
@@ -222,8 +229,10 @@ final_installation_checksums=$(verified_installation_checksums) &&
 release_journal_lock || fail "Could not release the deletion journal lock."
 printf 'Staged Crossclause %s from %s in %ss.\n' "${version#application_version=}" "${created#created_utc=}" \
   "$((SECONDS - started))" >&2
-if [[ -n "$replay_count" ]]; then
+if [[ "$replay_requested" == true ]]; then
   printf 'Removed %s integrity runs while replaying confirmed deletions.\n' "$replay_count" >&2
+else
+  printf '%s\n' 'The operator declared that the source installation has no deletion journal.' >&2
 fi
 printf '%s\n' "$volume"
 staged=true

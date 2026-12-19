@@ -91,6 +91,7 @@ STUB
 cat > "$work/shims/docker" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ -n "${CROSSCLAUSE_FIXTURE_RESTORE_TRACE:-}" ]]; then printf '%s\n' "$*" >> "$CROSSCLAUSE_FIXTURE_RESTORE_TRACE"; fi
 if [[ ${CROSSCLAUSE_FIXTURE_LOSE_RESULT:-0} != 1 || " $* " != *' --file=- '* ]]; then
   exec "$CROSSCLAUSE_FIXTURE_DOCKER" "$@"
 fi
@@ -249,6 +250,36 @@ if report "$work/archives" "$held_request" > "$work/output" 2> "$work/error"; th
 fi
 test ! -s "$work/output"
 grep -Fq 'No completed deletion matches the supplied identifiers.' "$work/error"
+
+expect_recovery_failure() {
+  local message=$1
+  shift
+  : > "$work/recovery-docker.log"
+  if PATH="$work/shims:$PATH" CROSSCLAUSE_FIXTURE_RESTORE_TRACE="$work/recovery-docker.log" \
+    bash scripts/restore-database.sh "$archived_after_purge" "$@" > "$work/output" 2> "$work/error"; then
+    echo 'Recovery accepted a missing deletion from an archive containing completed outcomes.' >&2
+    return 1
+  fi
+  test ! -s "$work/output"
+  grep -Fxq "$message" "$work/error" || { cat "$work/error" >&2; return 1; }
+  grep -Eq '^volume rm [0-9a-f]{64}$' "$work/recovery-docker.log"
+}
+
+expect_recovery_failure 'The archive records completed deletions. Supply the independent deletion journal.' --no-deletion-journal
+printf 'crossclause-retention-deletions-1\n' > "$work/empty.tsv"
+expect_recovery_failure 'The deletion journal omits a completed deletion recorded in the archive.' --replay-deletions "$work/empty.tsv"
+contract=$(run_sql "SELECT contract_id FROM crossclause.integrity_deletion_request
+  WHERE organisation_id = '$organisation' AND request_id = '$request'")
+printf 'crossclause-retention-deletions-1\nintegrity-run\t%s\t%s\t%s\t%s\n' \
+  "$other_organisation" "$project" "$contract" "$run" > "$work/other-organisation.tsv"
+expect_recovery_failure 'The deletion journal omits a completed deletion recorded in the archive.' \
+  --replay-deletions "$work/other-organisation.tsv"
+
+recovered_volume=$(bash scripts/restore-database.sh "$archived_after_purge" --replay-deletions "$work/journal" 2> "$work/restored")
+[[ "$recovered_volume" =~ ^[0-9a-f]{64}$ ]]
+grep -Fxq 'Removed 0 integrity runs while replaying confirmed deletions.' "$work/restored"
+docker volume rm "$recovered_volume" >/dev/null
+recovered_volume=
 
 recovered_volume=$(bash scripts/restore-database.sh "$archive" --replay-deletions "$work/journal" 2> "$work/restored")
 grep -Fxq 'Removed 1 integrity runs while replaying confirmed deletions.' "$work/restored"
