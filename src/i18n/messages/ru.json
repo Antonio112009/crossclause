@@ -758,6 +758,7 @@
       "registrationCountry": "Страна регистрации",
       "registrationNumber": "Регистрационный номер компании",
       "vatNumber": "Регистрационный номер VAT",
+      "registeredAddress": "Юридический адрес",
       "option": "{field} · {value} · Версия профиля {version}"
     },
     "title": "Вставить текстовую переменную",

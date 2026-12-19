@@ -758,6 +758,7 @@
       "registrationCountry": "Country of registration",
       "registrationNumber": "Company registration number",
       "vatNumber": "VAT registration number",
+      "registeredAddress": "Registered address",
       "option": "{field} · {value} · Profile version {version}"
     },
     "title": "Insert text variable",
