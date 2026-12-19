@@ -82,7 +82,7 @@ try {
   assert.equal(runs.length, 3)
   assert.deepEqual(runs.find(run => run.id === retry).result.findings.map(finding => finding.kind), ["empty-clause"])
   const latestRun = runs.find(run => run.id === current)
-  assert.deepEqual([latestRun.rulesVersion, latestRun.executorVersion], [3, 3])
+  assert.deepEqual([latestRun.rulesVersion, latestRun.executorVersion], [4, 4])
   assert.deepEqual(latestRun.result.findings.find(finding => finding.kind === "unfilled-field").fields, ["Price"])
 
   const checkPath = contract + "/checks?snapshot=" + snapshot.id
@@ -98,7 +98,7 @@ try {
   const currentMarkdown = await page.request.get(checkPath.replace("/checks?", "/checks/report?"))
   assert.equal(currentMarkdown.status(), 200)
   const markdown = await currentMarkdown.text()
-  assert(markdown.includes("- Integrity rules version: 3"))
+  assert(markdown.includes("- Integrity rules version: 4"))
   assert(markdown.includes(origin + clausePath))
   assert(markdown.includes("Unfilled fields: Price"))
   await page.getByRole("link", { name: "Open rules version 2", exact: true }).click()

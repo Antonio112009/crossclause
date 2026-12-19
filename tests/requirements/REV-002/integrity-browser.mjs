@@ -23,7 +23,7 @@ async function openReport(page, contract, revision, name) {
   await button(page, "Save snapshot").click()
   await check(page, name).click()
   await page.getByRole("heading", { name: "Integrity check", exact: true }).waitFor()
-  await page.getByText(`Synthetic integrity agreement · ${name} · Revision ${revision} · Rules version 3`, { exact: true }).waitFor()
+  await page.getByText(`Synthetic integrity agreement · ${name} · Revision ${revision} · Rules version 4`, { exact: true }).waitFor()
   return page.url()
 }
 
@@ -58,7 +58,7 @@ try {
   incomplete.clauses.payment.content = [{ type: "paragraph" }]
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft: incomplete })).status, "saved")
   const report = await openReport(owner, contract, 2, "Needs clarification")
-  await coverage(owner).getByText("5 clauses checked for empty bodies, unresolved internal references and unfilled drafting fields.", { exact: true }).waitFor()
+  await coverage(owner).getByText("5 clauses checked for empty bodies, unresolved internal references, unfilled drafting fields and repeated clause numbers.", { exact: true }).waitFor()
   await coverage(owner).getByText(/Coverage gaps include schedule contents/).waitFor()
   await coverage(owner).getByText("Starter structure is unavailable for this snapshot.", { exact: true }).waitFor()
   const noSchedules = "No schedules are linked to this snapshot."
@@ -126,7 +126,7 @@ try {
   await sections.getByRole("link", { name: "1. Definitions", exact: true }).waitFor()
   assert.equal(await sections.getByRole("listitem").filter({ hasText: "Checked 1 clause · 0 findings" }).count(), 6)
   await coverage(owner).getByText(noSchedules, { exact: true }).waitFor()
-  await findings(owner).getByText("All checked clauses contain content, all internal references resolve and no drafting markers remain.", { exact: true }).waitFor()
+  await findings(owner).getByText("All checked clauses contain content, internal references resolve and no drafting markers or repeated clause numbers were found.", { exact: true }).waitFor()
   await owner.goto(report)
   await linkedSchedule.waitFor()
   assert(await unlinkSnapshotSchedule(pool, source, register.links[0].linkId))

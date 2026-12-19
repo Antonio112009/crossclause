@@ -36,3 +36,26 @@ test("REV-002 a saved revision reports section findings and uncovered linked sch
 
 test("REV-002 private template input coverage is pinned, available after withdrawal and omitted for reviewers", () =>
   runBrowserFixture("tests/requirements/REV-002/required-inputs-browser.mjs"))
+
+test("REV-002 repeated heading labels group explicit and generated numbers without matching prose or an equivalent label", () => {
+  const draft = structuredClone(readDraft(null))
+  draft.clauses.services.attrs = { title: "2. Scope" }
+  draft.clauses.acceptance.attrs = { title: "2.1 Delivery", parent: "services" }
+  draft.clauses.payment.attrs = { title: "Clause 2.1 Price" }
+  draft.clauses.confidentiality.attrs = { title: "2.1 Confidentiality" }
+  draft.clauses.termination.attrs = { title: "2 business days to withdraw" }
+  draft.clauses.definitions.content[0].content.push({ type: "text", text: "Clause 2.1 is described here." })
+  const duplicates = (version) => checkDraftIntegrity(draft, version).findings.filter(finding => finding.kind === "repeated-number")
+  assert.deepEqual(duplicates(2), [])
+  assert.deepEqual(duplicates(3), [])
+  assert.deepEqual(duplicates(4), [{
+    kind: "repeated-number", clause: "payment", heading: "3. Clause 2.1 Price", count: 2,
+    numbering: { number: "2.1", others: [
+      { clause: "acceptance", heading: "2.1. 2.1 Delivery" },
+      { clause: "confidentiality", heading: "4. 2.1 Confidentiality" },
+    ] },
+  }])
+})
+
+test("REV-002 links repeated numbers in the editor, saved and queued reports, while legacy runs retain their findings", () =>
+  runBrowserFixture("tests/requirements/REV-002/repeated-numbers-browser.mjs"))

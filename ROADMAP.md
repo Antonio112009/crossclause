@@ -80,11 +80,11 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**39 of 135 requirements verified.**
+**40 of 135 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 39 / 60 | 21 |
+| M0 | 40 / 60 | 20 |
 | M1 | 0 / 71 | 71 |
 | M2 | 0 / 4 | 4 |
 
@@ -166,7 +166,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · F · Local review and search — 7/13</summary>
+<summary>M0 · F · Local review and search — 8/13</summary>
 
 - [x] [DOC-005](docs/requirements/drafting.md#doc-005) Approve a revision · `verified` · `passed`
 - [x] [DOC-015](docs/requirements/drafting.md#doc-015) Record external signing · `verified` · `passed`
@@ -177,7 +177,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [LNK-009](docs/requirements/connections.md#lnk-009) Search the workspace · `draft` · `partial`
 - [x] [OPS-007](docs/requirements/operations.md#ops-007) Measure performance · `verified` · `passed`
 - [x] [REV-001](docs/requirements/review.md#rev-001) Run checks · `verified` · `passed`
-- [ ] [REV-002](docs/requirements/review.md#rev-002) Check integrity · `draft` · `partial`
+- [x] [REV-002](docs/requirements/review.md#rev-002) Check integrity · `verified` · `passed`
 - [ ] [REV-003](docs/requirements/review.md#rev-003) Triage findings · `draft` · `partial`
 - [ ] [REV-010](docs/requirements/review.md#rev-010) Ask proactive drafting questions · `draft` · `partial`
 - [ ] [REV-011](docs/requirements/review.md#rev-011) Turn answers into decisions · `draft` · `partial`

@@ -68,9 +68,15 @@ export function SavedDraftCheck({ saved, starter, href, unsaved, hidden }: {
           <div>
             <strong>{finding.kind === "broken-reference" ? t("brokenReference", { count: finding.count })
               : finding.kind === "unfilled-field" ? t("unfilledField", { count: finding.count })
+              : finding.kind === "repeated-number" ? t("repeatedNumber", { number: finding.numbering.number })
               : t(finding.kind === "empty-clause" ? "emptyClause" : "missingSection")}</strong>
             <span>{finding.heading}</span>
             {finding.kind === "unfilled-field" && <span>{finding.fields.join(", ")}</span>}
+            {finding.kind === "repeated-number" && <ul aria-label={t("relatedHeadings", { number: finding.numbering.number })}>
+              {finding.numbering.others.map(item => <li key={item.clause}>
+                <a href={contractLink(href, { revision: result.checked.revision, clause: item.clause })}>{item.heading}</a>
+              </li>)}
+            </ul>}
             {finding.clause && affected?.has(finding.clause) && <span className="font-semibold">{t("relatedEdit")}</span>}
           </div>
           <a href={contractLink(href, { revision: result.checked.revision, clause: finding.clause })}

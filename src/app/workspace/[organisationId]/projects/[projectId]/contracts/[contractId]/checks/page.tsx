@@ -14,7 +14,7 @@ import { contractLink } from "@/lib/contract-links"
 import { inspectionPeriodQuestion, schedulePrecedenceQuestion } from "@/lib/drafting-questions"
 import {
   findingCategories, findingSeverities, integrityClauseChecks, integrityCleanResult, integrityCoverageGaps,
-  integrityRulesVersion, integritySnapshotQuery, parseIntegrityRulesVersion, supportedIntegrityRulesVersions,
+  integrityRulesVersion, integritySnapshotQuery, parseIntegrityRulesVersion, supportedIntegrityRulesVersions, type RepeatedClauseNumber,
 } from "@/lib/draft-integrity"
 import { listDiscussionColleagues, listNotesOnRemovedClauses } from "@/server/contract-notes"
 import { listDraftingDecisions } from "@/server/drafting-decisions"
@@ -46,6 +46,15 @@ function savedCheckOutcome(run: IntegrityRun, check: SavedCheck) {
   if (check === "clauses") return typeof run.result?.checkedClauses === "number" ? "Completed" : "Result unavailable"
   if (run.result?.starter === "checked") return "Completed"
   return run.result?.starterGap ? starterCoverageGaps[run.result.starterGap] : "Starter result unavailable"
+}
+
+function RepeatedNumberEvidence({ numbering, href, revision }: { numbering: RepeatedClauseNumber; href: string; revision: number }) {
+  return <div>
+    <p>Other headings using {numbering.number}</p>
+    <ul className="list-disc ps-5">{numbering.others.map(item => <li key={item.clause}>
+      <Link href={contractLink(href, { revision, clause: item.clause })}>{item.heading}</Link>
+    </li>)}</ul>
+  </div>
 }
 
 function SavedScheduleChecks({ run, contractHref }: { run: IntegrityRun; contractHref: string }) {
@@ -81,6 +90,7 @@ function SavedScheduleChecks({ run, contractHref }: { run: IntegrityRun; contrac
                   {finding.label} · {finding.heading}
                 </Link>
                 {finding.fields?.length ? <p>{finding.fields.join(", ")}</p> : null}
+                {finding.numbering && <RepeatedNumberEvidence numbering={finding.numbering} href={input.href} revision={input.revision} />}
               </li>)}
             </ul>}
           </>}
@@ -317,6 +327,7 @@ export default async function IntegrityPage({ params, searchParams }: {
                       {finding.label} · {finding.heading}
                     </Link>
                     {finding.kind === "unfilled-field" && <p>{finding.fields.join(", ")}</p>}
+                    {finding.kind === "repeated-number" && <RepeatedNumberEvidence numbering={finding.numbering} href={contractHref} revision={run.revision} />}
                     <p>{finding.consequence}</p>
                   </li>)}
                 </ul>}
@@ -340,7 +351,7 @@ export default async function IntegrityPage({ params, searchParams }: {
           <label htmlFor="integrity-type">Finding type</label>
           <select id="integrity-type" name="type" defaultValue={type ?? ""}>
             <option value="">All types</option>
-            {Object.entries(findingCategories).filter(([id]) => rulesVersion >= 3 || id !== "unfilled-field")
+            {Object.entries(findingCategories).filter(([id]) => (id !== "unfilled-field" || rulesVersion >= 3) && (id !== "repeated-number" || rulesVersion >= 4))
               .map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </select>
         </div>
@@ -375,6 +386,7 @@ export default async function IntegrityPage({ params, searchParams }: {
               <span>{finding.heading}</span>
               <span className="integrity-finding-severity">{findingSeverities[finding.severity]}</span>
               {finding.kind === "unfilled-field" && <p>{finding.fields.join(", ")}</p>}
+              {finding.kind === "repeated-number" && <RepeatedNumberEvidence numbering={finding.numbering} href={contractHref} revision={snapshot.revision} />}
               <p>{finding.consequence}</p>
               <p>{finding.next}</p>
               {currentAssignment && <p>{currentAssignment.assignee === null ? assignmentText("unassigned") :

@@ -427,7 +427,7 @@
     "revision": "Revision {revision} · Rules version {version}",
     "newRevision": "Revision {revision} is available to check.",
     "unsaved": "The editor has unsaved changes.",
-    "coverage": "{count, plural, one {# clause} other {# clauses}} checked for empty bodies, unresolved references and unfilled drafting fields.",
+    "coverage": "{count, plural, one {# clause} other {# clauses}} checked for empty bodies, unresolved references, unfilled drafting fields and repeated clause numbers.",
     "scope": "Review scope",
     "law": "Governing law",
     "lawPending": "To be selected",
@@ -457,6 +457,8 @@
     "findingLink": "Open {heading} in revision {revision}",
     "openClause": "Open clause",
     "openRevision": "Open revision",
+    "repeatedNumber": "Repeated clause number {number}",
+    "relatedHeadings": "Other headings using {number}",
     "noFindings": "No structural findings in the checked clauses."
   },
   "editorInspector": {

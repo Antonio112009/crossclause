@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto"
 import type { Pool } from "pg"
 import {
   checkDraftIntegrity, checkStarterSections, integrityReviewFindings, integrityRulesVersion,
-  integrityScheduleLimit, parseIntegrityRulesVersion, type IntegrityRulesVersion,
+  integrityScheduleLimit, parseIntegrityRulesVersion, type IntegrityRulesVersion, type RepeatedClauseNumber,
 } from "../lib/draft-integrity.ts"
 import { findStarterVersion } from "../lib/starter-templates.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
@@ -15,10 +15,10 @@ export const integrityRunHistoryLimit = 20
 export function isPendingIntegrityRun(status: string): status is "queued" | "running" {
   return status === "queued" || status === "running"
 }
-const legacyRulesVersion = 2
-const legacyExecutors = [1, 2]
-const integrityExecutorVersion = 3
-const supportedExecutors = [...legacyExecutors, integrityExecutorVersion]
+// Index each rule version by the executor version that originally ran it.
+const rulesByExecutor = [2, 2, 3, 4] as const satisfies readonly IntegrityRulesVersion[]
+const integrityExecutorVersion = rulesByExecutor.length
+const supportedExecutors = rulesByExecutor.map((_rules, index) => index + 1)
 const storedScheduleFindingLimit = 25
 
 type ScheduleInput = {
@@ -33,7 +33,7 @@ type ScheduleInput = {
 type ScheduleResult = { linkId: string } & (
   | { status: "unavailable" | "failed" }
   | { status: "completed"; checkedClauses: number; findingCount: number
-      findings: (Pick<ReturnType<typeof integrityReviewFindings>[number], "id" | "label" | "heading" | "clause"> & { fields?: string[] })[] }
+      findings: (Pick<ReturnType<typeof integrityReviewFindings>[number], "id" | "label" | "heading" | "clause"> & { fields?: string[]; numbering?: RepeatedClauseNumber })[] }
 )
 
 const scheduleInputsSql = `
@@ -88,15 +88,15 @@ export function listIntegrityRuns(pool: Pool, scope: ContractScope, snapshotId: 
           WHERE (source.organisation_id, source.project_id, source.contract_id, source.run_id)
             = (job.organisation_id, job.project_id, job.contract_id, job.retry_of) AND source.status = 'completed'
         ) AS "retryOfSchedules",
-        ((rules_version = $6 AND executor_version = $7) OR (rules_version = $8 AND executor_version = ANY($9::integer[])))
+        coalesce(rules_version = ($6::integer[])[executor_version], false)
           AND EXISTS (SELECT FROM crossclause.integrity_retry_scope(job.status, job.checks, job.schedule_links, job.result)) AS retryable,
         requested_at AS "requestedAt", updated_at AS "updatedAt", requester_id = $5 AS "requestedByMe",
         coalesce((SELECT jsonb_agg(input ORDER BY input.title, input.revision, input."linkId")
           FROM (${scheduleInputsSql}) AS input), '[]'::jsonb) AS "scheduleInputs"
       FROM crossclause.integrity_run AS job
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND snapshot_id = $4
-      ORDER BY requested_at DESC, run_id DESC LIMIT $10
-    `, [scope.organisationId, scope.projectId, scope.contractId, snapshotId, scope.actorId, integrityRulesVersion, integrityExecutorVersion, legacyRulesVersion, legacyExecutors, integrityRunHistoryLimit])
+      ORDER BY requested_at DESC, run_id DESC LIMIT $7
+    `, [scope.organisationId, scope.projectId, scope.contractId, snapshotId, scope.actorId, rulesByExecutor, integrityRunHistoryLimit])
     return rows
   })
 }
@@ -150,7 +150,7 @@ export function enqueueIntegrityRun(pool: Pool, scope: ContractScope, snapshotId
 export function retryIntegrityRun(pool: Pool, scope: ContractScope, snapshotId: string, previousId: string, runId: string) {
   if (![snapshotId, previousId, runId].every(validUuid) || previousId.toLowerCase() === runId.toLowerCase()) return null
   const values = [scope.organisationId, scope.projectId, scope.contractId, snapshotId, previousId, runId,
-    scope.actorId, integrityRulesVersion, integrityExecutorVersion, legacyRulesVersion, legacyExecutors]
+    scope.actorId, rulesByExecutor]
   return withOrganisationWrite(pool, scope, async client => {
     const result = await client.query(`
       INSERT INTO crossclause.integrity_run
@@ -161,8 +161,7 @@ export function retryIntegrityRun(pool: Pool, scope: ContractScope, snapshotId: 
       FROM crossclause.integrity_run AS source
       CROSS JOIN LATERAL crossclause.integrity_retry_scope(source.status, source.checks, source.schedule_links, source.result) AS retry
       WHERE (source.organisation_id, source.project_id, source.contract_id, source.snapshot_id, source.run_id) = ($1, $2, $3, $4, $5)
-        AND ((source.rules_version = $8 AND source.executor_version = $9)
-          OR (source.rules_version = $10 AND source.executor_version = ANY($11::integer[])))
+        AND source.rules_version = ($8::integer[])[source.executor_version]
         AND crossclause.can_edit_project($1, $2)
       ON CONFLICT DO NOTHING
     `, values)
@@ -221,6 +220,7 @@ async function checkRunSchedules(pool: Pool, job: ClaimedRun, rulesVersion: Inte
         findings: integrityReviewFindings(findings, []).map(finding => ({
           id: finding.id, label: finding.label, heading: finding.heading, clause: finding.clause,
           ...(finding.kind === "unfilled-field" && { fields: finding.fields }),
+          ...(finding.kind === "repeated-number" && { numbering: finding.numbering }),
         })),
       })
     } catch {
