@@ -4,14 +4,15 @@
 import { useActionState, useId, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { draftingBriefFields } from "@/lib/drafting-brief"
-import { parseProjectTemplateHeadings, projectTemplateHeadingLimit, projectTemplateHeadingRows, projectTemplateNameLimit, projectTemplateOutlineLimit,
-  projectTemplateOutlineText, projectTemplatePurposeLimit, type ProjectTemplateHeadings, type ProjectTemplateOutline } from "@/lib/project-template-outlines"
+import { parseProjectTemplateHeadings, projectTemplateDraftingFields, projectTemplateHeadingLimit, projectTemplateHeadingRows, projectTemplateNameLimit, projectTemplateOutlineLimit,
+  projectTemplateOutlineText, projectTemplatePurposeLimit, type ProjectTemplateDraftingField, type ProjectTemplateHeadings, type ProjectTemplateOutline } from "@/lib/project-template-outlines"
 
-export function TemplateOutlineForm({ action, sourceOutline, initial, indentation, requiredSectionLabels, submitLabel = "Save template outline" }: {
+export function TemplateOutlineForm({ action, sourceOutline, initial, indentation, requiredSectionLabels, draftingDefaultLabels, submitLabel = "Save template outline" }: {
   sourceOutline?: ProjectTemplateHeadings
   initial?: ProjectTemplateOutline
   indentation: string
   requiredSectionLabels: { title: string; instruction: string }
+  draftingDefaultLabels: Record<ProjectTemplateDraftingField, string>
   submitLabel?: string
   action: (_previous: string | null, form: FormData) => Promise<string | null>
 }) {
@@ -19,6 +20,7 @@ export function TemplateOutlineForm({ action, sourceOutline, initial, indentatio
   const formId = useId()
   const [name, setName] = useState(initial?.name ?? "")
   const [purpose, setPurpose] = useState(initial?.purpose ?? "")
+  const [draftingDefaults, setDraftingDefaults] = useState(initial?.draftingDefaults ?? {})
   const largeOutline = sourceOutline && sourceOutline.headings.length > projectTemplateHeadingLimit
   const proposed = initial ?? (largeOutline ? undefined : sourceOutline)
   const [headings, setHeadings] = useState(() => proposed ? projectTemplateOutlineText(proposed) : "")
@@ -53,6 +55,14 @@ export function TemplateOutlineForm({ action, sourceOutline, initial, indentatio
         <textarea id={formId + "-purpose"} name="purpose" value={purpose} onChange={event => setPurpose(event.target.value)}
           rows={2} maxLength={projectTemplatePurposeLimit} />
       </div>
+      {projectTemplateDraftingFields.map(({ name: field, limit }) => <div key={field} className="identity-input">
+        <label htmlFor={formId + "-" + field}>{draftingDefaultLabels[field]}</label>
+        <input id={formId + "-" + field} name={field} value={draftingDefaults[field] ?? ""} maxLength={limit}
+          onChange={event => {
+            const value = event.target.value
+            setDraftingDefaults(previous => ({ ...previous, [field]: value }))
+          }} />
+      </div>)}
       {largeOutline && sourceOutline && <div className="outline-source-choices" role="group" aria-labelledby={formId + "-source-title"}>
         <p id={formId + "-source-title"}>Choose up to {projectTemplateHeadingLimit} saved headings</p>
         <ul>{projectTemplateHeadingRows(sourceOutline).map(({ heading, depth, number }, index) => {

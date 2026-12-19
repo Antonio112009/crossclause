@@ -24,7 +24,7 @@ import { noteText, validNoteReaction, validNoteReason, type ClauseNoteRange } fr
 import { contractRevisionNumber } from "@/lib/contract-links"
 import { isDraftingDecisionState } from "@/lib/drafting-questions"
 import { findStarterTemplate } from "@/lib/starter-templates"
-import { parseProjectTemplateOutline } from "@/lib/project-template-outlines"
+import { parseProjectTemplateOutlineForm } from "@/lib/project-template-outlines"
 import { createProjectTemplate, setProjectTemplateAvailability } from "@/server/project-templates"
 import { parseGoverningLaw } from "@/lib/governing-law"
 import { projectFoldersHref } from "@/lib/project-folders"
@@ -177,8 +177,7 @@ export async function saveProjectTemplate(organisationId: string, projectId: str
   if (![organisationId, projectId, templateId].every(validUuid)) return "This project is unavailable."
   const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
-  const template = parseProjectTemplateOutline(form.get("name"), form.get("purpose"), form.get("headings"),
-    form.getAll("requiredField"), form.getAll("requiredSection"))
+  const template = parseProjectTemplateOutlineForm(form)
   if (!template) return (await getTranslations("projectTemplateVersion"))("invalidOutline")
   const saved = await createProjectTemplate(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,

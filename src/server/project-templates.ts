@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool, PoolClient } from "pg"
-import { validateProjectTemplateOutline, type ProjectTemplateOutline, type RequiredProjectOutline } from "../lib/project-template-outlines.ts"
+import { projectTemplateDraftingFields, validateProjectTemplateOutline, type ProjectTemplateOutline, type RequiredProjectOutline } from "../lib/project-template-outlines.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import type { ProjectScope } from "./projects.ts"
 import type { ContractScope } from "./contracts.ts"
@@ -11,7 +11,7 @@ export type ProjectTemplate = ProjectTemplateOutline & TemplateVersion & { avail
 const selectedVersions = `
   SELECT template.organisation_id, template.project_id, template.template_id AS id,
     template.version, template.name, template.purpose, template.headings, template.heading_depths AS "headingDepths",
-    template.required_fields AS "requiredFields", template.required_sections AS "requiredSections",
+    template.required_fields AS "requiredFields", template.required_sections AS "requiredSections", template.drafting_defaults AS "draftingDefaults",
     coalesce(availability.availability_version, 0) AS "availabilityVersion",
     coalesce(availability.withdrawn, false) AS withdrawn
   FROM crossclause.project_template AS template
@@ -48,7 +48,7 @@ export function readRequiredOutlineForContract(pool: Pool, scope: ContractScope)
 export function listProjectTemplates(pool: Pool, scope: ProjectScope, includeWithdrawn = false) {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<ProjectTemplate & { latestVersion: number }>(`
-      SELECT id, version, name, purpose, headings, "headingDepths", "requiredFields", "requiredSections", "availabilityVersion", withdrawn, "latestVersion"
+      SELECT id, version, name, purpose, headings, "headingDepths", "requiredFields", "requiredSections", "draftingDefaults", "availabilityVersion", withdrawn, "latestVersion"
       FROM (
         SELECT template.*, max(version) OVER (PARTITION BY id) AS "latestVersion"
         FROM (${selectedVersions}) AS template
@@ -63,7 +63,7 @@ export function listProjectTemplates(pool: Pool, scope: ProjectScope, includeWit
 
 async function readProjectTemplate(client: PoolClient, scope: ProjectScope, source: TemplateVersion) {
   const { rows } = await client.query<ProjectTemplate>(`
-    SELECT id, version, name, purpose, headings, "headingDepths", "requiredFields", "requiredSections", "availabilityVersion", withdrawn
+    SELECT id, version, name, purpose, headings, "headingDepths", "requiredFields", "requiredSections", "draftingDefaults", "availabilityVersion", withdrawn
     FROM (${selectedVersions}) AS template
     WHERE organisation_id = $1 AND project_id = $2 AND id = $3 AND version = $4
   `, [scope.organisationId, scope.projectId, source.id, source.version])
@@ -118,24 +118,25 @@ function sameOutline(left: ProjectTemplateOutline, right: ProjectTemplateOutline
     left.headings.length === right.headings.length && left.headings.every((heading, index) =>
       heading === right.headings[index] && (left.headingDepths?.[index] ?? 0) === (right.headingDepths?.[index] ?? 0)) &&
     left.requiredFields.length === right.requiredFields.length && left.requiredFields.every((name, index) => name === right.requiredFields[index]) &&
-    JSON.stringify(left.requiredSections ?? []) === JSON.stringify(right.requiredSections ?? [])
+    JSON.stringify(left.requiredSections ?? []) === JSON.stringify(right.requiredSections ?? []) &&
+    projectTemplateDraftingFields.every(({ name }) => left.draftingDefaults?.[name] === right.draftingDefaults?.[name])
 }
 
 export function createProjectTemplate(pool: Pool, scope: ProjectScope, id: string,
   input: Omit<ProjectTemplateOutline, "requiredFields"> & { requiredFields?: ProjectTemplateOutline["requiredFields"] }) {
   const template = validateProjectTemplateOutline(input)
   if (!validUuid(id) || !template) return Promise.resolve(null)
-  const { name, purpose, headings, requiredFields, headingDepths, requiredSections = [] } = template
+  const { name, purpose, headings, requiredFields, headingDepths, requiredSections = [], draftingDefaults = {} } = template
   return withOrganisationWrite(pool, scope, async client => {
     const { rows } = await client.query<ProjectTemplate>(`
       INSERT INTO crossclause.project_template (organisation_id, project_id, template_id, version, name, purpose, headings, required_fields,
-        created_by, heading_depths, required_sections)
-      SELECT $1::uuid, $2::uuid, $3::uuid, 1, $4, $5, $6, $7, $8, $9, $10
+        created_by, heading_depths, required_sections, drafting_defaults)
+      SELECT $1::uuid, $2::uuid, $3::uuid, 1, $4, $5, $6, $7, $8, $9, $10, $11
       WHERE crossclause.can_edit_project($1, $2)
       ON CONFLICT (organisation_id, project_id, template_id, version) DO NOTHING
       RETURNING template_id AS id, version, name, purpose, headings, heading_depths AS "headingDepths", required_fields AS "requiredFields",
-        required_sections AS "requiredSections", 0 AS "availabilityVersion", false AS withdrawn
-    `, [scope.organisationId, scope.projectId, id, name, purpose, headings, requiredFields, scope.actorId, headingDepths ?? null, requiredSections])
+        required_sections AS "requiredSections", drafting_defaults AS "draftingDefaults", 0 AS "availabilityVersion", false AS withdrawn
+    `, [scope.organisationId, scope.projectId, id, name, purpose, headings, requiredFields, scope.actorId, headingDepths ?? null, requiredSections, draftingDefaults])
     if (rows[0]) return rows[0]
 
     const previous = await readProjectTemplate(client, scope, { id, version: 1 })
@@ -157,7 +158,7 @@ export function publishProjectTemplateVersion(pool: Pool, scope: ProjectScope, s
     const version = source.version + 1
     const { rows: [retry] } = await client.query<ProjectTemplateOutline & { version: number; author: string }>(`
       SELECT version, name, purpose, headings, heading_depths AS "headingDepths", required_fields AS "requiredFields",
-        required_sections AS "requiredSections", created_by AS author
+        required_sections AS "requiredSections", drafting_defaults AS "draftingDefaults", created_by AS author
       FROM crossclause.project_template
       WHERE (organisation_id, project_id, template_id, publication_request_id) = ($1, $2, $3, $4)
     `, [...key, requestId])
@@ -167,11 +168,12 @@ export function publishProjectTemplateVersion(pool: Pool, scope: ProjectScope, s
 
     const written = await client.query(`
       INSERT INTO crossclause.project_template (organisation_id, project_id, template_id, version, name, purpose, headings,
-        required_fields, created_by, publication_request_id, heading_depths, required_sections)
-      SELECT $1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, $9, $10, $11, $12
+        required_fields, created_by, publication_request_id, heading_depths, required_sections, drafting_defaults)
+      SELECT $1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
       WHERE crossclause.can_edit_project($1, $2)
       ON CONFLICT DO NOTHING
-    `, [...key, version, outline.name, outline.purpose, outline.headings, outline.requiredFields, scope.actorId, requestId, outline.headingDepths ?? null, outline.requiredSections ?? []])
+    `, [...key, version, outline.name, outline.purpose, outline.headings, outline.requiredFields, scope.actorId, requestId, outline.headingDepths ?? null,
+      outline.requiredSections ?? [], outline.draftingDefaults ?? {}])
     return written.rowCount === 1 ? version : "conflict"
   })
 }

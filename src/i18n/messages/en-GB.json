@@ -211,6 +211,9 @@
     "unavailable": "Required outline sections are unavailable. Reopen this report to check."
   },
   "projectTemplateVersion": {
+    "draftingDefaults": "Drafting defaults",
+    "transactionType": "Default transaction type",
+    "ourRole": "Default role for our party",
     "version": "Version {number}",
     "edit": "Edit as a new version",
     "publish": "Publish new version",
