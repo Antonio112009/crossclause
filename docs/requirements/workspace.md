@@ -113,7 +113,7 @@ Give each legal entity its own profile and permissions. Both owners confirm the 
 **Acceptance.** Reject cycles. Parent membership alone grants no subsidiary documents or private profile. Isolation hides cross-organisation relationships.
 
 <a id="org-009"></a>
-### ORG-009 · M0 · draft · Reuse client records
+### ORG-009 · M0 · verified · Reuse client records
 
 Clients exist independently of projects. Link each client to multiple projects and vice versa, showing only permitted links. With [sharing enabled](#org-006), transfer selected fields without retyping. Keep descriptions and versions local. Matching names or registration numbers never create automatic links.
 
@@ -125,9 +125,13 @@ In the owner’s client directory, list each client’s accessible linked projec
 
 An owner can rename a client from the organisation directory. Keep the client identifier and project links, and show the current name in the directory, project lists and search. Record the previous name, new name, actor and time in the owner’s client name history. Reject a save based on an older name version and replay an identical request without appending another entry. A save of the unchanged current name leaves the record intact.
 
-**Acceptance.** Independently created records remain separate. Preview fields before transfer. Exclude history, assessments and notes. Updates in one company cannot overwrite another’s record.
+From a client in the directory, an owner can choose another organisation they currently own and preview copying its name. Require sharing and a valid session at both ends. Show the originating organisation, the destination and the exact name before confirmation. Copy only the name into a new independent directory record. Leave project links, name history, assessments and notes in the originating organisation. The new record can be renamed and linked in the destination independently, even when its name matches another client there.
 
-**Evidence.** [Project linking, removal, search and cross-organisation access](../../tests/requirements/ORG-009/clients.test.mjs).
+Recheck both organisations’ ownership, session policies and sharing versions and the originating name version when confirming. Reject a stale preview without creating a record. In the same transaction record the destination client, originating organisation and client identifiers, authorised versions, acting owner, UTC time and request identifier. Show the actor and time on the destination record without exposing its originating history or creating a live reference. An exact accepted retry under the same sharing policy returns the existing destination client. Turning isolation on blocks further copying and leaves the independent record available under its own permissions.
+
+**Acceptance.** Independently created records remain separate. Preview the name before transfer. Copy it to another owned organisation and verify the new record has no old links or history. Rename either copy independently. Reject an outdated name, isolation or session under either organisation and retries with a changed request. Verify the destination attribution and one committed record after a concurrent retry.
+
+**Evidence.** [Directory links, search, attribution and authorised independent name copies](../../tests/requirements/ORG-009/clients.test.mjs).
 
 <a id="org-010"></a>
 ### ORG-010 · M1 · draft · Build an evidence-based client profile
