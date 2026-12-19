@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, duplicateContractSnapshot, listContracts, readContract, saveContract, snapshotCopyId } from "../../../src/server/contracts.ts"
 import { linkSnapshotSchedule, listSchedulesOmittedFromCopy, readSnapshotScheduleRegister } from "../../../src/server/snapshot-schedules.ts"
+import { readCopySubstitutions } from "../../../src/server/copy-substitutions.ts"
 import { createOrganisation } from "../../../src/server/organisations.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, readProjectSettings, setProjectArchived } from "../../../src/server/projects.ts"
@@ -43,12 +45,17 @@ try {
   const draft = structuredClone(initial.draft)
   const [first, second] = draft.order
   const field = { id: randomUUID(), name: "Delivery contact", value: "Sample Duty Officer" }
+  const price = { id: randomUUID(), name: "Monthly fee", value: "500 GBP" }
   const literal = "Literal Sample Duty Officer still applies."
   draft.clauses[first].content[0].content = [
     { type: "textVariable", attrs: { ...field } }, { type: "text", text: " " + literal + " " },
     { type: "reference", attrs: { target: second } },
   ]
-  draft.clauses[second].content[0].content = [{ type: "textVariable", attrs: { ...field } }]
+  draft.clauses[second].content[0].content = [
+    { type: "textVariable", attrs: { ...field } },
+    { type: "text", text: " costs " },
+    { type: "textVariable", attrs: { ...price } },
+  ]
   const saved = await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })
   assert.equal(saved.status, "saved")
   const snapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Reusable version" })
@@ -140,6 +147,7 @@ try {
   assert.notEqual(copyId, scope.contractId)
   assert.equal(await readContract(pool, { ...scope, contractId: copyId }), null)
   const copyScope = { ...destination, contractId: copyId }
+  const copyUrl = page.url()
   const copy = await readContract(pool, copyScope)
   assert.equal(copy.title, "Independent field copy")
   assert.equal(copy.revision, 1)
@@ -160,6 +168,72 @@ try {
   await page.getByTestId("canvas").getByText(replacement, { exact: true }).first().waitFor()
   assert.equal(await page.getByTestId("canvas").getByText(replacement, { exact: true }).count(), 2)
 
+  assert.deepEqual(await readCopySubstitutions(pool, copyScope), [price])
+  assert.deepEqual(await readCopySubstitutions(pool, { ...copyScope, actorId: colleague.id }), [])
+  assert.deepEqual(await readCopySubstitutions(pool, scope), [])
+
+  const warnings = parent => parent.getByRole("region", { name: "Unconfirmed substitutions", exact: true })
+  const checkWarning = async parent => {
+    const list = warnings(parent)
+    await list.getByText(price.name, { exact: true }).waitFor()
+    await list.getByText(price.value, { exact: false }).waitFor()
+    assert.equal(await list.getByText(field.name, { exact: true }).count(), 0)
+  }
+  const docx = button(page, "Download DOCX draft")
+  const reviewDialog = page.getByRole("dialog", { name: "Review substitutions before downloading", exact: true })
+  const downloads = []
+  page.on("download", download => downloads.push(download))
+  await docx.click()
+  await checkWarning(reviewDialog)
+  await button(reviewDialog, "Back to the draft").click()
+  await reviewDialog.waitFor({ state: "hidden" })
+  await docx.focus()
+  await docx.press("Enter")
+  await checkWarning(reviewDialog)
+  assert.equal(downloads.length, 0)
+  const pending = page.waitForEvent("download")
+  await button(reviewDialog, "Download with these values").click()
+  const file = await pending
+  const documentXml = execFileSync("unzip", ["-p", await file.path(), "word/document.xml"], { encoding: "utf8" })
+  assert(documentXml.includes(price.value))
+  assert(!documentXml.includes("Unconfirmed substitutions"))
+
+  const preview = page.getByRole("dialog", { name: "Client preview", exact: true })
+  await button(page, "Preview saved contract").click()
+  await checkWarning(preview)
+  const rendered = preview.frameLocator('iframe[title="Saved client document"]')
+  await rendered.getByText(price.value, { exact: false }).first().waitFor()
+  assert.equal(await rendered.getByText("Unconfirmed substitutions", { exact: true }).count(), 0)
+  await button(preview, "Close client preview").click()
+
+  const printUrl = copyUrl + "/versions/" + copiedSnapshot.id + "/print"
+  await page.goto(printUrl)
+  await checkWarning(page)
+  const printed = page.frameLocator('iframe[title="Printable contract"]')
+  await printed.getByText(price.value, { exact: false }).first().waitFor()
+  assert.equal(await printed.getByText("Unconfirmed substitutions", { exact: true }).count(), 0)
+  await page.getByRole("link", { name: "Download Word draft", exact: true }).waitFor()
+
+  const revised = structuredClone(copy.draft)
+  const revisedPrice = "750 GBP"
+  revised.clauses[newSecond].content[0].content[2].attrs.value = revisedPrice
+  assert.equal((await saveContract(pool, copyScope, { requestId: randomUUID(), base: 1, draft: revised })).status, "saved")
+  const revisedSnapshot = await nameContractSnapshot(pool, copyScope, { id: randomUUID(), revision: 2, name: "Updated price" })
+  assert(revisedSnapshot)
+  await page.goto(copyUrl + "/versions/" + revisedSnapshot.id + "/print")
+  await printed.getByText(revisedPrice, { exact: false }).first().waitFor()
+  assert.equal(await warnings(page).count(), 0)
+  await page.goto(printUrl)
+  await checkWarning(page)
+
+  await page.goto(copyUrl)
+  const next = page.waitForEvent("download")
+  await docx.click()
+  const updatedXml = execFileSync("unzip", ["-p", await (await next).path(), "word/document.xml"], { encoding: "utf8" })
+  assert(updatedXml.includes(revisedPrice))
+  assert.equal(await reviewDialog.count(), 0)
+  assert.equal((await readContract(pool, scope, snapshot.revision)).revision, 2)
+
   const repeated = { snapshotId: snapshot.id, copyId: randomUUID(), title: "Retry-safe project copy", destinationProjectId: destination.projectId }
   const [submitted, retried] = await Promise.all([
     duplicateContractSnapshot(pool, scope, repeated), duplicateContractSnapshot(pool, scope, repeated),
@@ -176,6 +250,8 @@ try {
   const localCopy = await readContract(pool, { ...scope, contractId: new URL(page.url()).pathname.split("/").at(-1) })
   assert.equal(localCopy?.title, "Quick copy in the source project")
   assert.equal(localCopy?.revision, 1)
+  const quickScope = { ...scope, contractId: localCopy.id }
+  assert.deepEqual(await readCopySubstitutions(pool, quickScope), [field, price])
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

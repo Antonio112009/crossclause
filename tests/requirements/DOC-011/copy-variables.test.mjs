@@ -2,5 +2,5 @@
 import test from "node:test"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
-test("DOC-011 a snapshot copy checks the destination and preserves literals, references and the source revision", () =>
+test("DOC-011 a snapshot copy checks destination access and exposes unconfirmed values in the export controls for the selected content", () =>
   runBrowserFixture("tests/requirements/DOC-011/copy-variables-browser.mjs"))

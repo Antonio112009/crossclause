@@ -58,6 +58,12 @@ export function draftTextVariables(draft: OrderedDraft) {
   return fields
 }
 
+export function pendingCopySubstitutions(draft: OrderedDraft, carried: readonly TextVariable[]) {
+  if (!carried.length) return []
+  const baseline = new Map(carried.map(field => [field.id, field.value]))
+  return [...draftTextVariables(draft).values()].filter(field => baseline.get(field.id) === field.value)
+}
+
 export function applyVariableValues(draft: OrderedDraft, fields: ReadonlyMap<string, TextVariable>) {
   if (!fields.size) return draft
   function update(node: JSONContent): JSONContent {

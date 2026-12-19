@@ -6,16 +6,18 @@ import { ExternalLink, Eye, Printer, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { usePdfPages } from "@/components/use-pdf-pages"
-import type { ClauseId } from "@/lib/contract"
+import { CopySubstitutionList } from "@/components/copy-substitution-list"
+import type { ClauseId, OrderedDraft } from "@/lib/contract"
+import { pendingCopySubstitutions, type TextVariable } from "@/lib/text-variables"
 import { letterheadPaper, letterheadTypefaces, plainLetterhead, type RevisionLetterhead } from "@/lib/letterheads"
 import { printClauseAnchor } from "@/lib/print-document"
 
 type PreviewLayout = Pick<RevisionLetterhead, "name" | "version" | "paper" | "typeface"> | null
-type Preview = { revision: number; clause?: ClauseId; letterhead: PreviewLayout; attempt: number }
+type Preview = { revision: number; clause?: ClauseId; letterhead: PreviewLayout; attempt: number; substitutions: TextVariable[] }
 
-export function ContractPreview({ href, revision, clause, letterhead, unsaved, paginated, triggerRef }: {
+export function ContractPreview({ href, revision, clause, letterhead, unsaved, paginated, triggerRef, savedDraft, copySubstitutions }: {
   href: string; revision: number; clause?: ClauseId; letterhead: PreviewLayout; unsaved: boolean; paginated?: boolean
-  triggerRef?: Ref<HTMLButtonElement>
+  triggerRef?: Ref<HTMLButtonElement>; savedDraft: OrderedDraft; copySubstitutions?: TextVariable[]
 }) {
   const t = useTranslations("clientPreview")
   const heading = useId()
@@ -30,7 +32,8 @@ export function ContractPreview({ href, revision, clause, letterhead, unsaved, p
   function load() {
     clear()
     setStatus("loading")
-    setPreview(current => ({ revision, clause, letterhead, attempt: (current?.attempt ?? 0) + 1 }))
+    const substitutions = pendingCopySubstitutions(savedDraft, copySubstitutions ?? [])
+    setPreview(current => ({ revision, clause, letterhead, substitutions, attempt: (current?.attempt ?? 0) + 1 }))
   }
 
   function loaded() {
@@ -66,6 +69,7 @@ export function ContractPreview({ href, revision, clause, letterhead, unsaved, p
           {preview && status === "ready" && <p>
             {layout ? t("letterhead", { name: layout.name, version: layout.version, paper }) : t("plainLayout", { paper })}
           </p>}
+          {preview && <CopySubstitutionList fields={preview.substitutions} />}
         </div>
         <div className="version-actions">
           {status === "ready" && !pdfUrl && newTabHref && <a className={buttonVariants({ variant: "outline", size: "sm" })}
