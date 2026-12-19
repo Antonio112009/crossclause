@@ -27,6 +27,8 @@ export async function GET() {
       applicationPool.query("SELECT FROM crossclause.integrity_deletion_request LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.discussion_deletion_candidate LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.discussion_deletion_request LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.discussion_deletion_outcome LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.discussion_backup_expiry_report LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.integrity_deletion_outcome LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.integrity_backup_expiry_report LIMIT 0"),
       applicationPool.query(`

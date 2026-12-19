@@ -87,43 +87,4 @@ export function requestIntegrityDeletion(pool: Pool, scope: ProjectScope, select
   })
 }
 
-type CompletedIntegrityDeletion = {
-  requestId: string
-  contractTitle: string | null
-  completedAt: Date
-  inspectedAt: Date | null
-  state: "dated" | "none" | "unknown" | null
-  affectedArchives: number | null
-  lastExpiryAt: Date | null
-}
-
-export function listCompletedIntegrityDeletions(pool: Pool, scope: ProjectScope, before: string | null) {
-  return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<CompletedIntegrityDeletion | { requestId: null }>(`
-      SELECT item.*
-      FROM crossclause.project AS project
-      JOIN crossclause.membership AS owner USING (organisation_id)
-      LEFT JOIN LATERAL (
-        SELECT outcome.request_id AS "requestId", contract.title AS "contractTitle", outcome.recorded_at AS "completedAt",
-          report.inspected_at AS "inspectedAt", report.state, report.affected_archives AS "affectedArchives",
-          report.last_expiry_at AS "lastExpiryAt"
-        FROM crossclause.integrity_deletion_outcome AS outcome
-        JOIN crossclause.integrity_deletion_request AS request USING (organisation_id, project_id, request_id)
-        LEFT JOIN crossclause.contract AS contract USING (organisation_id, project_id, contract_id)
-        LEFT JOIN crossclause.integrity_backup_expiry_report AS report USING (organisation_id, project_id, request_id)
-        WHERE (outcome.organisation_id, outcome.project_id) = (project.organisation_id, project.project_id)
-          AND outcome.decision = 'completed' AND ($4::uuid IS NULL OR (outcome.recorded_at, outcome.request_id) < (
-            SELECT anchor.recorded_at, anchor.request_id FROM crossclause.integrity_deletion_outcome AS anchor
-            WHERE (anchor.organisation_id, anchor.project_id, anchor.request_id) = (project.organisation_id, project.project_id, $4)
-              AND anchor.decision = 'completed'
-          ))
-        ORDER BY outcome.recorded_at DESC, outcome.request_id DESC LIMIT $5
-      ) AS item ON true
-      WHERE (project.organisation_id, project.project_id, owner.account_id) = ($1, $2, $3)
-        AND owner.permission_role = 'owner' AND owner.revoked_at IS NULL
-    `, [scope.organisationId, scope.projectId, scope.actorId, before, reviewPageSize + 1])
-    if (rows.length === 0) return null
-    const completed = rows.filter((item): item is CompletedIntegrityDeletion => item.requestId !== null).slice(0, reviewPageSize)
-    return { completed, next: rows.length > reviewPageSize ? completed.at(-1)?.requestId ?? null : null }
-  })
-}
+export { listCompletedIntegrityDeletions } from "./retention-deletion-history.ts"
