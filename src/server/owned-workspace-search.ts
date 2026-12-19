@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
-import type { OwnedSearchState } from "../lib/owned-workspace-search.ts"
+import type { OwnedSearchAccess, OwnedSearchState } from "../lib/owned-workspace-search.ts"
 import type { WorkspaceSearchQuery } from "../lib/workspace-search.ts"
 import { listOrganisations, type OrganisationScope } from "./organisations.ts"
 import { readOrganisationIsolation } from "./organisation-isolation.ts"
@@ -21,6 +21,14 @@ export async function listOwnedSearchOrganisations(pool: Pool, scope: Organisati
   const organisations = await sharedOwners(pool, scope, factorConfirmed)
   return organisations.some(organisation => organisation.id === scope.organisationId)
     ? organisations.map(({ id, name }) => ({ id, name })) : null
+}
+
+export async function recheckOwnedSearchAccess(pool: Pool, scope: OrganisationScope, access: OwnedSearchAccess,
+  factorConfirmed: boolean) {
+  const versions = new Map(access.sources.map(source => [source.id, source.version]))
+  const current = await sharedOwners(pool, scope, factorConfirmed, new Set(versions.keys()))
+  if (current.find(organisation => organisation.id === scope.organisationId)?.version !== access.originVersion) return null
+  return current.filter(organisation => versions.get(organisation.id) === organisation.version).map(organisation => organisation.id)
 }
 
 export async function searchOwnedOrganisations(pool: Pool, scope: OrganisationScope, selected: ReadonlySet<string>,
@@ -44,9 +52,20 @@ export async function searchOwnedOrganisations(pool: Pool, scope: OrganisationSc
     const verified = current.get(organisation.id)
     if (!hits || !verified || verified.version !== organisation.version) return []
     return [{
-      organisationId: verified.id, name: verified.name,
-      hits: hits.filter(hit => hit.kind === "project" || hit.kind === "contract" || hit.kind === "clause"),
+      version: verified.version,
+      group: {
+        organisationId: verified.id, name: verified.name,
+        hits: hits.filter(hit => hit.kind === "project" || hit.kind === "contract" || hit.kind === "clause"),
+      },
     }]
   })
-  return groups.length ? { groups, omitted: groups.length !== selected.size } : { issue: "unavailable" }
+  if (!groups.length) return { issue: "unavailable" }
+  return {
+    groups: groups.map(({ group }) => group),
+    omitted: groups.length !== selected.size,
+    access: {
+      originVersion: starting.version,
+      sources: groups.map(({ group, version }) => ({ id: group.organisationId, version })),
+    },
+  }
 }

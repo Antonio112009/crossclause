@@ -10,7 +10,7 @@ import { createOrganisation } from "../../../src/server/organisations.ts"
 import { changeOrganisationIsolation, readOrganisationIsolation } from "../../../src/server/organisation-isolation.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
-import { searchOwnedOrganisations } from "../../../src/server/owned-workspace-search.ts"
+import { recheckOwnedSearchAccess, searchOwnedOrganisations } from "../../../src/server/owned-workspace-search.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { createInvitationLink, registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -107,6 +107,10 @@ try {
   const selected = new Set([first.organisationId, second.organisationId])
   const query = parseWorkspaceSearch("sharedtrial")
   assert(query)
+  const initial = await searchOwnedOrganisations(pool, first, selected, query, true, async () => true)
+  assert(initial.access)
+  assert.deepEqual(new Set(await recheckOwnedSearchAccess(pool, first, initial.access, true)), selected)
+  const check = owner.waitForResponse(item => item.request().method() === "POST" && item.url() === base + "/search/organisations")
   const changed = await searchOwnedOrganisations(pool, first, selected, query, true, async () => {
     await share(second, false)
     return true
@@ -114,6 +118,14 @@ try {
   assert.deepEqual(changed.groups.map(group => group.organisationId), [first.organisationId])
   assert.equal(changed.omitted, true)
   assert(!JSON.stringify(changed).includes(beta.title))
+  assert.deepEqual(await recheckOwnedSearchAccess(pool, first, initial.access, true), [first.organisationId])
+  const periodicResponse = await check
+  assert.equal(periodicResponse.status(), 200)
+  assert(!periodicResponse.request().postData()?.includes("sharedtrial"))
+  await source.waitFor({ state: "hidden", timeout: 15_000 })
+  await owner.getByRole("region", { name: "Browser Fixture Studio", exact: true })
+    .getByRole("link", { name: /Sharedtrial primary agreement/ }).waitFor()
+  await owner.getByText("Some selected organisations are no longer available for this search.", { exact: true }).waitFor()
 
   assert.equal(await owner.getByLabel("Words or quoted phrase", { exact: true }).inputValue(), "sharedtrial")
   assert.equal(await checkbox("Second owner workspace").isChecked(), true)
@@ -124,14 +136,26 @@ try {
   await owner.getByText("Some selected organisations are no longer available for this search.", { exact: true }).waitFor()
   await source.waitFor({ state: "hidden" })
   await share(second, true)
+  assert.deepEqual(await recheckOwnedSearchAccess(pool, first, initial.access, true), [first.organisationId])
   await owner.evaluate(() => window.dispatchEvent(new Event("focus")))
+  await betaContract.waitFor()
+  const searchUrl = base + "/search/organisations"
+  const unavailable = owner.getByRole("alert").filter({ hasText: "This combined search is unavailable." })
+  const blockChecks = route => route.request().method() === "POST" ? route.abort() : route.continue()
+  await owner.route(searchUrl, blockChecks)
+  await unavailable.waitFor({ timeout: 15_000 })
+  assert.equal(await owner.getByRole("link", { name: /Sharedtrial (primary|secondary) agreement/ }).count(), 0)
+  await owner.unroute(searchUrl, blockChecks)
+  await owner.getByRole("button", { name: "Search", exact: true }).click()
   await betaContract.waitFor()
   const originChanged = await searchOwnedOrganisations(pool, first, selected, query, true, async () => {
     await share(first, false)
     return true
   })
   assert.deepEqual(originChanged, { issue: "unavailable" })
-  assert.equal((await owner.request.get(base + "/search/organisations")).status(), 404)
+  await unavailable.waitFor({ timeout: 15_000 })
+  assert.equal(await owner.getByRole("link", { name: /Sharedtrial (primary|secondary) agreement/ }).count(), 0)
+  assert.equal((await owner.request.get(searchUrl)).status(), 404)
   assert.equal((await owner.request.get(alpha.projectUrl)).status(), 200)
 } finally {
   await Promise.all([browser.close(), pool.end()])
