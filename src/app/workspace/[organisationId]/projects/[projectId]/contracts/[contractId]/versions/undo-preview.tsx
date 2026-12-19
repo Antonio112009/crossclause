@@ -21,7 +21,8 @@ function IntegrityImpact({ current, proposed, starter }: {
       {introduced.map(item => <li key={item.id}>New finding · {item.label} · {item.heading}</li>)}
       {cleared.map(item => <li key={item.id}>Cleared finding · {item.label} · {item.heading}</li>)}
       {changed.map(item => <li key={item.after.id}>{item.after.kind === "unfilled-field"
-        ? "Would change unfilled drafting fields" : "Would change unresolved destinations"} · {item.after.heading}
+        ? "Would change unfilled drafting fields" : item.after.kind === "repeated-number"
+          ? "Would change repeated clause numbers" : "Would change unresolved destinations"} · {item.after.heading}
         {" · "}{item.before.count} before, {item.after.count} proposed</li>)}
     </ul> : <p>No structural findings would change.</p>}
   </section>

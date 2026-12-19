@@ -103,10 +103,16 @@ async function previousDecisions(pool: Pool, scope: ContractScope, report: Snaps
   const historic = checkDraftIntegrity(before.draft, report.rulesVersion)
   const beforeOutline = clauseOutline(before.draft)
   const afterOutline = clauseOutline(after.draft)
-  const previousFindingIds = new Set(historic.findings.map(finding => `${finding.clause}:${finding.kind}`))
+  const previousFindings = new Map(historic.findings.map(finding => [`${finding.clause}:${finding.kind}`, finding]))
   const affected = clausesAffectedByEdits(before.draft, after.draft)
-  const unchanged = new Set(undecided.flatMap(finding => finding.clause && !affected.has(finding.clause) &&
-    previousFindingIds.has(finding.id) && beforeOutline.get(finding.clause)?.number === afterOutline.get(finding.clause)?.number ? [finding.id] : []))
+  const unchanged = new Set(undecided.flatMap(finding => {
+    const earlier = previousFindings.get(finding.id)
+    if (!finding.clause || !earlier || affected.has(finding.clause) ||
+      beforeOutline.get(finding.clause)?.number !== afterOutline.get(finding.clause)?.number) return []
+    if (finding.kind === "repeated-number" && (earlier.kind !== "repeated-number" ||
+      !isDeepStrictEqual(earlier.numbering, finding.numbering) || finding.numbering.others.some(item => affected.has(item.clause)))) return []
+    return [finding.id]
+  }))
   const search = integritySnapshotQuery(previousSnapshot.id, report.rulesVersion)
   return earlier.closed.filter(item => unchanged.has(item.finding)).map(item => ({
     ...item, revision, href: `${report.contractHref}/checks?${search}#finding-${item.finding}`,
@@ -376,6 +382,8 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
         : "- " + finding.label + " · " + markdownText(finding.heading) + " · [Saved revision](" + evidenceLink() + ")",
       "  - " + findingSeverities[finding.severity] + " · " + finding.consequence,
       ...(finding.kind === "unfilled-field" ? ["  - Unfilled fields: " + finding.fields.map(markdownText).join(", ")] : []),
+      ...(finding.kind === "repeated-number" ? ["  - Other headings using " + finding.numbering.number + ":",
+        ...finding.numbering.others.map(item => `    - [${markdownText(item.heading)}](${evidenceLink(item.clause)})`)] : []),
       "  - " + finding.next,
     ]) : [integrityCleanResult(report.rulesVersion)]),
     "",

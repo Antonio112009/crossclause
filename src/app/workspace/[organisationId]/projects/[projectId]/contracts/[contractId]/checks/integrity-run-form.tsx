@@ -20,7 +20,7 @@ export function IntegrityRunForm({ action, operation, schedules }: {
     {queue && <fieldset className="space-y-2" disabled={pending}>
       <legend className="sr-only">Checks to run</legend>
       <label className="flex items-center gap-2"><input type="checkbox" name="clauses" defaultChecked />
-        Empty clauses, unresolved references and unfilled drafting fields</label>
+        Empty clauses, unresolved references, unfilled fields and repeated numbers</label>
       <label className="flex items-center gap-2"><input type="checkbox" name="starter" defaultChecked />
         Missing starter sections</label>
     </fieldset>}

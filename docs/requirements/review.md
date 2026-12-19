@@ -32,11 +32,13 @@ When a completed run contains failed schedule checks, an editor can retry those 
 **Evidence.** [Saved run scope, schedule revisions, independent outcomes, cancellation and retry](../../tests/requirements/REV-001/queue.test.mjs), [checks of the last confirmed draft](../../tests/requirements/REV-001/saved-draft-check.test.mjs) and [PostgreSQL lease recovery and scoped access](../../tests/requirements/ORG-004/postgres-access.test.mjs).
 
 <a id="rev-002"></a>
-### REV-002 · M0 · draft · Check integrity
+### REV-002 · M0 · verified · Check integrity
 
 Without a model detect broken references, blank fields, repeated numbers and missing sections required by the template. Report coverage by section and schedule.
 
 An editor can open an integrity report for a named snapshot. Show its saved revision, the rule version and the number of clauses covered. List empty bodies separately from unresolved internal references. Count repeated references to the same absent target once per clause. Link each finding to the affected clause in the saved revision. Identify the coverage of the available rules in the report.
+
+From rules version 4, check a numeric clause label typed at the start of a heading against both generated clause numbers and labels typed into other headings in the same revision. Recognise explicit clause prefixes, numbers followed by heading punctuation and dotted subclause labels. Ignore numbers in body text and a label that only repeats its own generated number. Report each repeated label once at the first heading that uses it for a different clause, and link to the other headings in the same saved revision. Run the same check in the editor, saved structural runs and selected schedules. Keep the finding and its links in the internal Markdown report. Retain the findings and decisions recorded under versions 2 and 3.
 
 For a named snapshot, list structural coverage by its top-level sections in saved order. Count each section heading and its nested clauses once. Show the total checked and the number of clause findings for each section, including sections with no findings. Link each heading to the same saved revision. Keep starter omissions and linked schedule coverage in their dedicated lists. Use the same section counts and links in the internal Markdown report. Finding filters and later edits leave the saved section coverage unchanged.
 
@@ -50,9 +52,9 @@ For a named snapshot created from a project template with required headings, lis
 
 Detect an explicit unfilled drafting field written as `[[Price]]` in the body of a saved clause. A label starts with a letter or digit and may contain spaces and ordinary label punctuation. Match across formatting changes within one paragraph, including table cells and lists. Group repeating labels in that clause into one finding and identify the labels and saved clause. Ordinary brackets and empty signing lines remain outside this check. Show the finding in the editor, saved structural runs and the snapshot report, including its Markdown copy. Require the editor to fill or remove the marker before internal approval. In a version 3 schedule result, identify the unfilled labels and the exact schedule revision. Preserve version 2 results and their recorded coverage.
 
-**Acceptance.** Show a missing price and reference to absent clause 9 separately. Flag an omitted schedule as a coverage gap. Count nested clause findings under their saved section and open that section from the report and its Markdown copy.
+**Acceptance.** Show a missing price and reference to absent clause 9 separately. Flag an omitted schedule as a coverage gap. Count nested clause findings under their saved section and open that section from the report and its Markdown copy. Find a pasted heading number that collides with a generated number and another pasted heading. Open both matching headings in the same revision. Correct the copied labels and verify the outcome changes only for the new revision.
 
-**Evidence.** [Section coverage, fixed clause links and linked schedule gaps](../../tests/requirements/REV-002/integrity.test.mjs), [unfilled drafting fields, report history and queued rules compatibility](../../tests/requirements/REV-002/drafting-fields.test.mjs) and [required outline sections across saved revisions](../../tests/requirements/REV-002/required-outline.test.mjs).
+**Evidence.** [Section coverage, repeated numbers, fixed clause links and linked schedule gaps](../../tests/requirements/REV-002/integrity.test.mjs), [unfilled drafting fields, report history and queued rules compatibility](../../tests/requirements/REV-002/drafting-fields.test.mjs) and [required outline sections across saved revisions](../../tests/requirements/REV-002/required-outline.test.mjs).
 
 <a id="rev-003"></a>
 ### REV-003 · M0 · draft · Triage findings

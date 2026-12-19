@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { JSONContent } from "@tiptap/core"
-import { clauseOutline } from "./clause-hierarchy.ts"
+import { clauseOutline, type ClauseOutline } from "./clause-hierarchy.ts"
 import { contractParagraphs, references, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "./contract.ts"
 
 import type { StarterTemplate } from "./starter-templates.ts"
 
-export const integrityRulesVersion = 3
+export const integrityRulesVersion = 4
 export const integrityScheduleLimit = 10
-export const supportedIntegrityRulesVersions = [2, integrityRulesVersion] as const
+export const supportedIntegrityRulesVersions = [2, 3, integrityRulesVersion] as const
 export type IntegrityRulesVersion = typeof supportedIntegrityRulesVersions[number]
 
 export function parseIntegrityRulesVersion(value?: unknown): IntegrityRulesVersion | null {
@@ -15,20 +15,25 @@ export function parseIntegrityRulesVersion(value?: unknown): IntegrityRulesVersi
   return supportedIntegrityRulesVersions.find(version => value === version || value === String(version)) ?? null
 }
 
+export type RepeatedClauseNumber = { number: string; others: { clause: ClauseId; heading: string }[] }
+
 type IntegrityFinding = {
   clause: ClauseId
   heading: string
 } & ({ kind: "empty-clause" } | { kind: "broken-reference"; count: number; missing: ClauseId[] } |
-  { kind: "unfilled-field"; count: number; fields: string[] })
+  { kind: "unfilled-field"; count: number; fields: string[] } |
+  { kind: "repeated-number"; count: number; numbering: RepeatedClauseNumber })
 
 export const integrityCoverageGaps = "Coverage gaps include schedule contents and structured fields."
 
 export function integrityClauseChecks(version: IntegrityRulesVersion) {
+  if (version >= 4) return "empty bodies, unresolved internal references, unfilled drafting fields and repeated clause numbers"
   return version >= 3 ? "empty bodies, unresolved internal references and unfilled drafting fields"
     : "empty bodies and unresolved internal references"
 }
 
 export function integrityCleanResult(version: IntegrityRulesVersion) {
+  if (version >= 4) return "All checked clauses contain content, internal references resolve and no drafting markers or repeated clause numbers were found."
   return version >= 3 ? "All checked clauses contain content, all internal references resolve and no drafting markers remain."
     : "All checked clauses contain content and all internal references resolve."
 }
@@ -41,6 +46,7 @@ export function integritySnapshotQuery(snapshot: string, version: IntegrityRules
 
 export function integrityFindingLabel(finding: IntegrityFinding) {
   if (finding.kind === "empty-clause") return "Empty clause"
+  if (finding.kind === "repeated-number") return `Repeated clause number ${finding.numbering.number}`
   if (finding.kind === "unfilled-field") return finding.count === 1 ? "Unfilled drafting field" : finding.count + " unfilled drafting fields"
   return finding.count + " unresolved internal " + (finding.count === 1 ? "reference" : "references")
 }
@@ -59,10 +65,43 @@ function unfilledFields(paragraphs: JSONContent[]) {
   return [...fields.values()]
 }
 
+function explicitHeadingNumber(heading: string) {
+  const named = /^(?:clause|пункт)\s+([1-9]\d*(?:\.[1-9]\d*)*)[.):]?(?=\s|$)/iu.exec(heading)
+  const punctuated = /^([1-9]\d*(?:\.[1-9]\d*)*)[.):](?=\s|$)/u.exec(heading)
+  const dotted = /^([1-9]\d*(?:\.[1-9]\d*)+)(?=\s|$)/u.exec(heading)
+  return (named ?? punctuated ?? dotted)?.[1]
+}
+
+function repeatedHeadingNumbers(draft: OrderedDraft, outline: ClauseOutline) {
+  const generated = new Map(Array.from(outline.values(), entry => [String(entry.number), entry.id]))
+  const entered = new Map<string, ClauseId[]>()
+  for (const { id } of outline.values()) {
+    const number = explicitHeadingNumber(targetTitle(id, draft.clauses))
+    if (!number) continue
+    const group = entered.get(number)
+    if (group) group.push(id)
+    else entered.set(number, [id])
+  }
+  const repeated = new Map<ClauseId, RepeatedClauseNumber>()
+  for (const [number, clauses] of entered) {
+    const automatic = generated.get(number)
+    const matching = new Set(clauses)
+    if (automatic) matching.add(automatic)
+    if (matching.size < 2) continue
+    const first = clauses.find(clause => clause !== automatic)!
+    matching.delete(first)
+    const others = Array.from(matching, clause => ({ clause, heading: `${outline.get(clause)!.number}. ${targetTitle(clause, draft.clauses)}` }))
+    repeated.set(first, { number, others })
+  }
+  return repeated
+}
+
 export function checkDraftIntegrity(draft: OrderedDraft, rulesVersion: IntegrityRulesVersion = integrityRulesVersion) {
   const findings: IntegrityFinding[] = []
   const present = new Set(draft.order)
-  for (const { id: clause, number } of clauseOutline(draft).values()) {
+  const outline = clauseOutline(draft)
+  const numbered = rulesVersion >= 4 ? repeatedHeadingNumbers(draft, outline) : undefined
+  for (const { id: clause, number } of outline.values()) {
     const body = draft.clauses[clause]
     const heading = `${number}. ${targetTitle(clause, draft.clauses)}`
     const paragraphs = contractParagraphs(body)
@@ -78,6 +117,8 @@ export function checkDraftIntegrity(draft: OrderedDraft, rulesVersion: Integrity
       const fields = unfilledFields(paragraphs)
       if (fields.length) findings.push({ kind: "unfilled-field", clause, heading, count: fields.length, fields })
     }
+    const numbering = numbered?.get(clause)
+    if (numbering) findings.push({ kind: "repeated-number", clause, heading, count: numbering.others.length, numbering })
   }
   return { coveredClauses: draft.order.length, findings }
 }
@@ -101,6 +142,7 @@ export const findingCategories = {
   "empty-clause": "Empty clause",
   "missing-section": "Missing starter section",
   "unfilled-field": "Unfilled drafting field",
+  "repeated-number": "Repeated clause number",
 } as const
 
 export const findingSeverities = {
@@ -124,6 +166,11 @@ const findingGuidance: Record<FindingCategory, { severity: keyof typeof findingS
     severity: "action",
     consequence: "The saved wording still contains a drafting marker and the reader cannot tell what value belongs there.",
     next: "Replace the marker with the agreed value or remove it if the clause no longer needs it.",
+  },
+  "repeated-number": {
+    severity: "review",
+    consequence: "More than one heading claims the same clause number. A reader may follow the wrong heading.",
+    next: "Remove the pasted number or revise the headings so each number identifies one clause.",
   },
   "missing-section": {
     severity: "review",
@@ -159,7 +206,7 @@ export function compareIntegrityFindings(current: OrderedDraft, proposed: Ordere
   const next = new Set(after.map(finding => finding.id))
   const introduced = after.filter(finding => !previous.has(finding.id))
   const cleared = before.filter(finding => !next.has(finding.id))
-  type Measurable = Extract<typeof after[number], { kind: "broken-reference" | "unfilled-field" }>
+  type Measurable = Extract<typeof after[number], { kind: "broken-reference" | "unfilled-field" | "repeated-number" }>
   const changed: { before: Measurable; after: Measurable }[] = []
   for (const finding of after) {
     const original = previous.get(finding.id)
@@ -171,6 +218,12 @@ export function compareIntegrityFindings(current: OrderedDraft, proposed: Ordere
       (finding.count !== original.count || finding.fields.some((field, index) => field !== original.fields[index]))) {
       changed.push({ before: original, after: finding })
     }
+    if (finding.kind === "repeated-number" && original?.kind === "repeated-number" &&
+      (finding.numbering.number !== original.numbering.number || finding.count !== original.count ||
+        finding.numbering.others.some((item, index) => {
+          const before = original.numbering.others[index]
+          return item.clause !== before.clause || item.heading !== before.heading
+        }))) changed.push({ before: original, after: finding })
   }
   return { introduced, cleared, changed }
 }

@@ -37,7 +37,7 @@ try {
   await button(runs, "Queue selected checks").click()
   await runs.getByText("queued", { exact: true }).waitFor()
   const first = runs.locator("li[id^='check-run-']").first()
-  await first.getByText(/Revision 1 · Rules version \d+ · Executor version 3 · Parameter version 1/).waitFor()
+  await first.getByText(/Revision 1 · Rules version \d+ · Executor version 4 · Parameter version 1/).waitFor()
   await first.getByText("Waiting for worker", { exact: true }).waitFor()
   await first.getByText("Not selected", { exact: true }).waitFor()
   const runId = (await first.getAttribute("id")).slice("check-run-".length)
@@ -88,7 +88,7 @@ try {
   await first.locator("dd").getByText("Completed", { exact: true }).waitFor()
   await first.getByText("Not selected", { exact: true }).waitFor()
 
-  await runs.getByRole("checkbox", { name: "Empty clauses, unresolved references and unfilled drafting fields", exact: true }).uncheck()
+  await runs.getByRole("checkbox", { name: "Empty clauses, unresolved references, unfilled fields and repeated numbers", exact: true }).uncheck()
   await button(runs, "Queue selected checks").click()
   await button(runs, "Cancel run").click()
   await runs.getByText("cancelled", { exact: true }).waitFor()
@@ -97,7 +97,7 @@ try {
   await button(runs, "Queue selected checks").click()
   await runs.getByText("queued", { exact: true }).waitFor()
   const lease = randomUUID()
-  assert.equal((await pool.query("SELECT run_id FROM crossclause.claim_integrity_run($1, 3)", [lease])).rowCount, 1)
+  assert.equal((await pool.query("SELECT run_id FROM crossclause.claim_integrity_run($1, 4)", [lease])).rowCount, 1)
   await first.getByText("Run in progress", { exact: true }).first().waitFor()
   assert.equal((await pool.query("SELECT crossclause.finish_integrity_run($1, 'failed', NULL) AS result", [lease])).rows[0].result, true)
   await button(runs, "Retry failed run").click()
@@ -111,11 +111,11 @@ try {
   await runs.getByText("failed", { exact: true }).waitFor()
   assert.equal(await button(runs, "Retry failed run").count(), 0)
 
-  await runs.getByRole("checkbox", { name: "Empty clauses, unresolved references and unfilled drafting fields", exact: true }).uncheck()
+  await runs.getByRole("checkbox", { name: "Empty clauses, unresolved references, unfilled fields and repeated numbers", exact: true }).uncheck()
   await button(runs, "Queue selected checks").click()
   await first.getByText("queued", { exact: true }).waitFor()
   const olderLease = randomUUID()
-  assert.equal((await pool.query("SELECT run_id FROM crossclause.claim_integrity_run($1, 3)", [olderLease])).rowCount, 1)
+  assert.equal((await pool.query("SELECT run_id FROM crossclause.claim_integrity_run($1, 4)", [olderLease])).rowCount, 1)
   const olderResult = { checkedClauses: null, starter: "unavailable", findings: [] }
   assert.equal((await pool.query("SELECT crossclause.finish_integrity_run($1, 'completed', $2::jsonb) AS result",
     [olderLease, JSON.stringify(olderResult)])).rows[0].result, true)
