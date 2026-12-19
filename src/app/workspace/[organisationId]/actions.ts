@@ -7,6 +7,7 @@ import { getTranslations } from "next-intl/server"
 import { writableOrganisationIdentity } from "@/app/_identity"
 import { isUkCompanyCountry, readCompanyProfileForm } from "@/lib/company-profile"
 import { saveCompanyProfile } from "@/server/company-profile"
+import { copyClientName, type ClientNameCopy } from "@/server/client-name-copies"
 import { changeOrganisationIsolation } from "@/server/organisation-isolation"
 import { createOrganisationClient, linkProjectClient, renameOrganisationClient, unlinkProjectClient } from "@/server/clients"
 import { organisationName, organisationNameLimit, validUuid } from "@/server/organisations"
@@ -135,6 +136,22 @@ export async function saveOrganisationClientName(organisationId: string, clientI
   const directory = `/workspace/${organisationId}/clients`
   revalidatePath(directory)
   redirect(`${directory}#client-${clientId}`)
+}
+
+export async function confirmClientNameCopy(organisationId: string, input: ClientNameCopy, _previous: string | null) {
+  const t = await getTranslations("clientDirectory.copy")
+  if (!validUuid(organisationId)) return t("unavailable")
+  const identity = await writableOrganisationIdentity(organisationId)
+  if (!identity) return t("unavailable")
+  const result = await copyClientName(identity.runtime.applicationPool, {
+    organisationId, actorId: identity.actor.id,
+  }, input, identity.factorConfirmed).catch(() => undefined)
+  if (result === "unavailable") return t("unavailable")
+  if (result === "stale") return t("stale")
+  if (result !== "saved") return t("failed")
+  const destination = `/workspace/${input.destinationId}/clients`
+  revalidatePath(destination)
+  redirect(`${destination}#client-${input.requestId}`)
 }
 
 export async function addClientLink(organisationId: string, projectId: string, requestId: string, _previous: string | null, form: FormData) {

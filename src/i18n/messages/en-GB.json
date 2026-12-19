@@ -879,7 +879,25 @@
     "linkedProjects": "Linked projects",
     "archived": "Archived",
     "emptyProjects": "No linked projects.",
-    "empty": "No client records yet."
+    "empty": "No client records yet.",
+    "copy": {
+      "title": "Copy client name",
+      "link": "Copy client name",
+      "linkLabel": "Copy the name of {name}",
+      "source": "From organisation",
+      "destination": "Destination organisation",
+      "choose": "Choose an organisation",
+      "preview": "Preview copy",
+      "confirm": "Copy name",
+      "pending": "Copying…",
+      "different": "Choose another destination",
+      "independent": "This creates a separate client record with only this name.",
+      "none": "There is no other organisation you own with sharing enabled for this session.",
+      "unavailable": "This copy is unavailable. Check sharing and access in both organisations.",
+      "stale": "The preview has changed. Open a fresh preview before copying.",
+      "failed": "Could not copy the name. Try again.",
+      "attribution": "Name copied by {actor}"
+    }
   },
   "integrityProgress": {
     "watching": "Run status updates while this report is open.",

@@ -16,6 +16,7 @@ export async function GET() {
       applicationPool.query("SELECT FROM crossclause.organisation_member_restoration LIMIT 0"),
       applicationPool.query("SELECT name_version FROM crossclause.organisation_client LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.organisation_client_name_change LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.client_name_copy LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.document_conversation LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.document_conversation_turn LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.project LIMIT 0"),
