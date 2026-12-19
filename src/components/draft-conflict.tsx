@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useRef, useState } from "react"
 import { X } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
@@ -16,6 +17,7 @@ export function DraftConflict({ base, mine, saved, revision, apply }: {
   revision: number
   apply: (draft: OrderedDraft) => void
 }) {
+  const t = useTranslations("draftConflict")
   const dialog = useRef<HTMLDialogElement>(null)
   const [clauses, setClauses] = useState<Partial<Record<ClauseId, DraftSide>>>({})
   const [order, setOrder] = useState<DraftSide>()
@@ -65,20 +67,30 @@ export function DraftConflict({ base, mine, saved, revision, apply }: {
             </div>)}
           </div>
         </fieldset>)}
-        {plan.conflicts.map(id => <fieldset key={id} className="draft-conflict-field">
-          <legend>{targetTitle(id, { ...base.clauses, ...saved.clauses, ...mine.clauses })}</legend>
-          <div className="draft-conflict-choices">
-            {sides.map(side => {
-              const { clauses: content, order: sequence } = alternatives[side]
-              const body = plan.variants[id]?.[side] ?? content[id]
-              return <div key={side} className="draft-conflict-choice" data-chosen={clauses[id] === side}>
-                <label><input type="radio" name={id} checked={clauses[id] === side}
-                  onChange={() => setClauses(previous => ({ ...previous, [id]: side }))} />{labels[side]}</label>
-                {body ? <InspectorPassage order={sequence} body={body} /> : <p className="passage">Clause removed.</p>}
-              </div>
-            })}
-          </div>
-        </fieldset>)}
+        {plan.conflicts.map(id => {
+          const members = plan.mergeGroups.get(id)
+          const heading = targetTitle(id, { ...base.clauses, ...saved.clauses, ...mine.clauses })
+          return <fieldset key={id} className="draft-conflict-field">
+            <legend>{members ? t("merged", { title: heading }) : heading}</legend>
+            {members && <p>{t("chooseTogether")}</p>}
+            <div className="draft-conflict-choices">
+              {sides.map(side => {
+                const { clauses: content, order: sequence } = alternatives[side]
+                return <div key={side} className="draft-conflict-choice" data-chosen={clauses[id] === side}>
+                  <label><input type="radio" name={id} checked={clauses[id] === side}
+                    onChange={() => setClauses(previous => ({ ...previous, [id]: side }))} />{labels[side]}</label>
+                  {(members ?? [id]).map(member => {
+                    const body = members ? content[member] : plan.variants[member]?.[side] ?? content[member]
+                    return <div key={member}>
+                      {members && <h4 className="mt-3 font-semibold">{targetTitle(member, body ? content : base.clauses)}</h4>}
+                      {body ? <InspectorPassage order={sequence} body={body} /> : <p className="passage">{t("removed")}</p>}
+                    </div>
+                  })}
+                </div>
+              })}
+            </div>
+          </fieldset>
+        })}
         {!plan.draft && !plan.conflicts.some(id => !clauses[id]) && (!plan.orderConflict || order) &&
           !plan.variableConflicts.some(field => !variables[field.id]) &&
           <p role="status">These changes remove every clause. Keep a clause or close the comparison and add one.</p>}

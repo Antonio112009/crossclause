@@ -328,6 +328,11 @@
     "refresh": "Refresh preview",
     "frame": "Saved client document"
   },
+  "draftConflict": {
+    "merged": "Merged clauses · {title}",
+    "chooseTogether": "Choose the wording and structure of these clauses together.",
+    "removed": "Clause removed."
+  },
   "draftPages": {
     "switch": "Document navigation",
     "navigation": "Document pages",

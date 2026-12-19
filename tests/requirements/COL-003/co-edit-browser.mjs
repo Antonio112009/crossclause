@@ -4,7 +4,8 @@ import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { createClauseNote, listContractNotes } from "../../../src/server/contract-notes.ts"
-import { listContractRevisions, readContract } from "../../../src/server/contracts.ts"
+import { addClause } from "../../../src/lib/contract.ts"
+import { createContract, listContractRevisions, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -34,6 +35,18 @@ async function change(page, text) {
   })
   await page.keyboard.insertText(text)
   await passage(page, text)
+}
+
+async function appendToClause(page, clause, text, block = false) {
+  await page.bringToFront()
+  const tail = page.getByTestId("canvas").locator(`[data-clause="${clause}"] .clause-body p`).last()
+  await tail.evaluate(node => {
+    const editor = node.closest(".tiptap").editor
+    editor.view.focus()
+    editor.commands.setTextSelection(editor.view.posAtDOM(node, node.childNodes.length))
+  })
+  if (block) await page.keyboard.press("Enter")
+  await page.keyboard.insertText(text)
 }
 
 const browser = await chromium.launch()
@@ -127,6 +140,57 @@ try {
   await change(owner, final)
   await saved(owner)
   await passage(editor, final)
+
+  const mergeScope = { ...scope, contractId: randomUUID() }
+  assert(await createContract(pool, mergeScope, "Fictional concurrent merge"))
+  const mergeBase = await readContract(pool, mergeScope)
+  const [delivery] = mergeBase.draft.order
+  const inspection = `clause-${randomUUID()}`
+  const notice = `clause-${randomUUID()}`
+  const structure = addClause(addClause(mergeBase.draft, delivery, inspection, "Inspection window"), inspection, notice, "Notice")
+  structure.clauses[delivery].attrs = { title: "Delivery" }
+  const wording = new Map([[delivery, "Supply the goods."], [inspection, "Agree an inspection date."], [notice, "Give written notice."]])
+  for (const [id, text] of wording) structure.clauses[id].content = [{ type: "paragraph", content: [{ type: "text", text }] }]
+  assert.equal((await saveContract(pool, mergeScope, { requestId: randomUUID(), base: 1, draft: structure })).status, "saved")
+  const mergeHref = project + "/contracts/" + mergeScope.contractId
+  await Promise.all([owner.goto(mergeHref), editor.goto(mergeHref)])
+  const editorCanvas = editor.getByTestId("canvas")
+  await editor.context().setOffline(true)
+  await editorCanvas.getByText(wording.get(delivery), { exact: true }).click()
+  await button(editor, "Merge with next clause").click()
+  const mergeDialog = editor.getByRole("dialog", { name: "Merge with next clause", exact: true })
+  await button(mergeDialog, "Merge clauses").click()
+  await editorCanvas.locator(`[data-clause="${inspection}"]`).waitFor({ state: "detached" })
+  await appendToClause(editor, notice, " Give five days to reply.")
+  await editorCanvas.getByText("Give written notice. Give five days to reply.", { exact: true }).waitFor()
+  await retry(editor)
+
+  await appendToClause(owner, delivery, "Keep the delivery receipt.", true)
+  await owner.getByTestId("canvas").getByText("Keep the delivery receipt.", { exact: true }).waitFor()
+  await saved(owner)
+  await editor.context().setOffline(false)
+  await editor.getByRole("alert").filter({ hasText: /^A newer revision exists/ }).waitFor()
+  await button(editor, "Compare changes").click()
+  const mergeConflict = editor.getByRole("dialog", { name: "Compare draft changes" })
+  const group = mergeConflict.getByRole("group", { name: "Merged clauses · Delivery", exact: true })
+  await group.getByText("Inspection window", { exact: true }).first().waitFor()
+  assert.equal(await group.getByRole("radio").count(), 2)
+  assert.equal(await button(mergeConflict, "Apply resolution").isEnabled(), false)
+  await group.getByRole("radio", { name: "Saved version", exact: true }).check()
+  await button(mergeConflict, "Apply resolution").click()
+  await editorCanvas.locator(`[data-clause="${inspection}"]`).getByText("Agree an inspection date.", { exact: true }).waitFor()
+  await saved(editor)
+  const resolved = await readContract(pool, mergeScope)
+  const amendedNotice = "Give written notice. Give five days to reply."
+  assert.equal(resolved.draft.clauses[notice].content[0].content[0].text, amendedNotice)
+  await owner.waitForFunction(({ id, text }) => {
+    const paragraph = document.querySelector(`[data-clause="${id}"] .clause-body p`)?.cloneNode(true)
+    paragraph?.querySelectorAll(".draft-caret").forEach(marker => marker.remove())
+    return paragraph?.textContent === text
+  }, { id: notice, text: amendedNotice })
+  assert.deepEqual(resolved.draft.order, [delivery, inspection, notice])
+  assert.equal(resolved.draft.clauses[delivery].attrs.origins, undefined)
+  assert.equal(resolved.draft.clauses[delivery].content[1].content[0].text, "Keep the delivery receipt.")
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

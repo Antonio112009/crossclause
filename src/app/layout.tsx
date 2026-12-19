@@ -12,10 +12,10 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [messages, locale] = await Promise.all([getMessages(), getLocale()])
-  const { clientPreview, documentChat, draftCheck, draftPages, draftingDecisions, editorAppearance, editorInspector, insertion, organisationSwitch, outlineClause, palette, password, splitClause, textVariables } = messages
+  const { clientPreview, documentChat, draftCheck, draftConflict, draftPages, draftingDecisions, editorAppearance, editorInspector, insertion, organisationSwitch, outlineClause, palette, password, splitClause, textVariables } = messages
   return <html lang={locale}><body>
     <NextIntlClientProvider locale={locale}
-      messages={{ clientPreview, documentChat, draftCheck, draftPages, draftingDecisions, editorAppearance, editorInspector, insertion, organisationSwitch, outlineClause, palette, password, splitClause, textVariables }}>
+      messages={{ clientPreview, documentChat, draftCheck, draftConflict, draftPages, draftingDecisions, editorAppearance, editorInspector, insertion, organisationSwitch, outlineClause, palette, password, splitClause, textVariables }}>
       <RecheckWorkspaceHistory />
       {children}
     </NextIntlClientProvider>
