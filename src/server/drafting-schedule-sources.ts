@@ -2,12 +2,14 @@
 import type { Pool } from "pg"
 import { readDraft } from "../lib/contract.ts"
 import { contractLink } from "../lib/contract-links.ts"
-import type { InspectionScheduleSource } from "../lib/drafting-questions.ts"
+import type { DraftingScheduleEvidence, DraftingScheduleSource, InspectionScheduleSource } from "../lib/drafting-questions.ts"
 import { draftTextVariables } from "../lib/text-variables.ts"
 import type { ContractScope } from "./contracts.ts"
 import { withOrganisationRead } from "./organisations.ts"
 
-export function listInspectionScheduleSources(pool: Pool, scope: ContractScope, agreementRevision: number, snapshotId?: string) {
+export function listDraftingScheduleEvidence(pool: Pool, scope: ContractScope, agreementRevision: number,
+  { snapshotId, includeInspection = false }: { snapshotId?: string; includeInspection?: boolean } = {},
+): Promise<DraftingScheduleEvidence> {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<{
       contractId: string; snapshotId: string; title: string; snapshot: string; revision: number; draft: unknown
@@ -24,7 +26,7 @@ export function listInspectionScheduleSources(pool: Pool, scope: ContractScope, 
           AND link.removed_at IS NULL
       )
       SELECT schedule.contract_id AS "contractId", schedule.snapshot_id AS "snapshotId",
-        contract.title, schedule.name AS snapshot, schedule.revision, saved.draft
+        contract.title, schedule.name AS snapshot, schedule.revision, CASE WHEN $6::boolean THEN saved.draft END AS draft
       FROM linked_schedules AS link
       JOIN crossclause.contract_snapshot AS schedule
         ON (schedule.organisation_id, schedule.project_id, schedule.contract_id, schedule.snapshot_id)
@@ -32,10 +34,18 @@ export function listInspectionScheduleSources(pool: Pool, scope: ContractScope, 
       JOIN crossclause.contract AS contract USING (organisation_id, project_id, contract_id)
       JOIN crossclause.contract_revision AS saved USING (organisation_id, project_id, contract_id, revision)
       ORDER BY contract.title, schedule.name, schedule.revision, schedule.snapshot_id
-    `, [scope.organisationId, scope.projectId, scope.contractId, agreementRevision, snapshotId ?? null])
+    `, [scope.organisationId, scope.projectId, scope.contractId, agreementRevision, snapshotId ?? null, includeInspection])
 
-    const sources: InspectionScheduleSource[] = []
+    const schedules: DraftingScheduleSource[] = []
+    const inspectionSources: InspectionScheduleSource[] = []
     for (const schedule of rows) {
+      const scheduleHref = `/workspace/${scope.organisationId}/projects/${scope.projectId}/contracts/${schedule.contractId}`
+      const saved = {
+        id: `${schedule.contractId}:${schedule.snapshotId}`, title: schedule.title, snapshot: schedule.snapshot, revision: schedule.revision,
+        href: contractLink(scheduleHref, { revision: schedule.revision }),
+      }
+      schedules.push(saved)
+      if (!includeInspection) continue
       const draft = readDraft(JSON.stringify(schedule.draft))
       const seen = new Set<string>()
       for (const clause of draft.order) {
@@ -43,15 +53,13 @@ export function listInspectionScheduleSources(pool: Pool, scope: ContractScope, 
         for (const field of fields.values()) {
           if (field.name.toLowerCase() !== "inspection period" || seen.has(field.id)) continue
           seen.add(field.id)
-          const href = "/workspace/" + scope.organisationId + "/projects/" + scope.projectId + "/contracts/" + schedule.contractId
-          sources.push({
-            id: [schedule.contractId, schedule.snapshotId, field.id].join(":"),
-            title: schedule.title, snapshot: schedule.snapshot, revision: schedule.revision, value: field.value,
-            href: contractLink(href, { revision: schedule.revision, clause }),
+          inspectionSources.push({
+            ...saved, id: `${saved.id}:${field.id}`, value: field.value,
+            href: contractLink(scheduleHref, { revision: schedule.revision, clause }),
           })
         }
       }
     }
-    return sources
+    return { agreementRevision, schedules, inspectionSources }
   })
 }

@@ -7,7 +7,7 @@ import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { contractLink } from "@/lib/contract-links"
-import { conditionalPaymentQuestions, contractDraftingQuestions } from "@/lib/drafting-questions"
+import { conditionalPaymentQuestions, contractDraftingQuestions, deepDraftingQuestions } from "@/lib/drafting-questions"
 import { readDraftingDecisionHistory } from "@/server/drafting-decisions"
 import { validUuid } from "@/server/organisations"
 
@@ -49,10 +49,12 @@ export default async function DraftingDecisionHistoryPage({ params, searchParams
     olderSearch.set("before", history.older.id)
     olderSearch.set("beforeQuestion", history.older.question)
   }
+  const deep = await getTranslations("draftingDecisions.deepReview")
   const questions = new Map([
     ...contractDraftingQuestions(history.starterId, history.starterVersion),
     ...conditionalPaymentQuestions,
-  ].map(item => [item.id, item.text]))
+    ...deepDraftingQuestions,
+  ].map(item => [item.id, item.deepReview ? deep(`${item.deepReview}.text`) : item.text]))
   const questionTitle = (id: string) => questions.get(id) ?? t("unknownQuestion", { id })
 
   return <IdentityShell wide language={language} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>

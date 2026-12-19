@@ -49,5 +49,5 @@ test("REV-010 an unanswered material question from the active clause leads after
 test("REV-010 the working editor surfaces the current starter question without taking focus in Chromium", () =>
   runBrowserFixture("tests/requirements/REV-010/questions-browser.mjs"))
 
-test("REV-010 inspection sources respect the agreement snapshot, linked schedule revision and project role", () =>
+test("REV-010 Deep Review and inspection evidence stay attached to authorised saved schedules and decisions", () =>
   runBrowserFixture("tests/requirements/REV-010/schedule-sources-browser.mjs"))

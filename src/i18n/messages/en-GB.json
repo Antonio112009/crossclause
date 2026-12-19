@@ -48,6 +48,21 @@
     "failed": "Could not save this assignment. Try again."
   },
   "draftingDecisions": {
+    "deepReview": {
+      "label": "Deep Review",
+      "sources": "Related schedule revisions",
+      "source": "{title} · {snapshot} · revision {revision}",
+      "precedence": {
+        "text": "What should happen if the agreement and a schedule give different instructions?",
+        "reason": "Agree which provision takes priority and how to record any intended exception."
+      },
+      "support": {
+        "text": "Who will handle problems found after the work is accepted?",
+        "reason": "Agree how to report a problem, who responds and when support ends."
+      },
+      "noSources": "No schedules are linked to a snapshot of this saved revision.",
+      "refresh": "Refresh schedule links"
+    },
     "inspectionSources": {
       "title": "Inspection period in linked schedules",
       "different": "The linked schedules give different values. Confirm which one applies.",

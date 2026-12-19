@@ -33,17 +33,33 @@ const prepaidExitQuestion: StarterQuestion = {
   reason: "Agree how to charge for completed work and what happens to any remaining prepaid balance.",
 }
 
-export const conditionalPaymentQuestions = [...acceptancePaymentQuestions, prepaidExitQuestion]
+type DraftingQuestion = StarterQuestion & { deepReview?: "precedence" | "support" }
+
+export const conditionalPaymentQuestions: readonly DraftingQuestion[] = [...acceptancePaymentQuestions, prepaidExitQuestion]
+
+export const schedulePrecedenceQuestion = "deep-schedule-precedence"
+
+export const deepDraftingQuestions: readonly DraftingQuestion[] = [
+  { id: schedulePrecedenceQuestion, deepReview: "precedence", clause: "Order of precedence",
+    otherClauseTitles: ["Precedence", "Schedules", "Interpretation"],
+    text: "What should happen if the agreement and a schedule give different instructions?",
+    reason: "Agree which provision takes priority and how to record any intended exception." },
+  { id: "deep-post-delivery-support", deepReview: "support", clause: "Support",
+    otherClauseTitles: ["Post-delivery support", "Service levels", "Handover", "Maintenance and support"],
+    text: "Who will handle problems found after the work is accepted?",
+    reason: "Agree how to report a problem, who responds and when support ends." },
+]
 
 export function contractDraftingQuestions(
   starterId: string | null, starterVersion: number | null, paymentTiming?: string | null,
-): readonly StarterQuestion[] {
+  { deepReview = false } = {},
+): readonly DraftingQuestion[] {
   const base = starterId === null && starterVersion === null
     ? generalDraftingQuestions
     : findStarterVersion(starterId, starterVersion)?.questions ?? []
-  if (paymentTiming === "after-acceptance") return [...acceptancePaymentQuestions, ...base]
-  if (paymentTiming === "full-prepayment") return [prepaidExitQuestion, ...base]
-  return base
+  const paymentQuestions = paymentTiming === "after-acceptance" ? acceptancePaymentQuestions
+    : paymentTiming === "full-prepayment" ? [prepaidExitQuestion] : []
+  return [...paymentQuestions, ...base, ...(deepReview ? deepDraftingQuestions : [])]
 }
 
 export const draftingDecisionLabels = {
@@ -66,20 +82,27 @@ export type DraftingDecision = {
   needsReview: boolean
 }
 
-export type InspectionScheduleSource = {
+export type DraftingScheduleSource = {
   id: string
   title: string
   snapshot: string
   revision: number
-  value: string
   href: string
+}
+
+export type InspectionScheduleSource = DraftingScheduleSource & { value: string }
+
+export type DraftingScheduleEvidence = {
+  agreementRevision: number
+  schedules: DraftingScheduleSource[]
+  inspectionSources: InspectionScheduleSource[]
 }
 
 export type DraftingGuidance = {
   preferenceKey: string
-  questions: readonly StarterQuestion[]
+  questions: readonly DraftingQuestion[]
   decisions: readonly DraftingDecision[]
-  inspectionSources?: { agreementRevision: number; sources: InspectionScheduleSource[] }
+  scheduleEvidence?: DraftingScheduleEvidence
   actions?: Record<string, (previous: string | null, form: FormData) => Promise<string | null>>
 }
 
@@ -87,7 +110,7 @@ export function isDraftingDecisionState(value: unknown): value is DraftingDecisi
   return typeof value === "string" && Object.hasOwn(draftingDecisionLabels, value)
 }
 
-export function draftingQuestions(questions: readonly StarterQuestion[], draft: OrderedDraft, active: ClauseId) {
+export function draftingQuestions(questions: readonly DraftingQuestion[], draft: OrderedDraft, active: ClauseId) {
   const ranked = questions.map(question => {
     const matches = draft.order.filter(clause => {
       const initialTitle = draft.clauses[clause].attrs?.originalTitle ?? targetTitle(clause, draft.clauses)
