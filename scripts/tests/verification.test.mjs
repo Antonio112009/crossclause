@@ -176,6 +176,54 @@ test('parallel verification requires the production build and publishes every ou
   assert.deepEqual(blocked,['ABC-002'])
 })
 
+test('a local cycle builds once, verifies the bundle and preserves evidence after a failed build',
+  {skip: process.platform === 'win32'}, t => {
+  const {cwd, put, suite} = fixture(t)
+  const fakeBin = join(cwd,'bin')
+  mkdirSync(fakeBin)
+  put('package.json','{}')
+  const builder = [
+    '#!/usr/bin/env node',
+    "const {appendFileSync, mkdirSync, writeFileSync} = require('node:fs')",
+    "appendFileSync('builds',process.argv.slice(2).join(' ')+'\\n')",
+    "if (process.env.CROSSCLAUSE_TEST_BUILD_FAIL === '1') process.exit(1)",
+    "mkdirSync('.next',{recursive:true})",
+    "writeFileSync('.next/BUILD_ID','local-build')",
+  ].join('\n')
+  writeFileSync(join(fakeBin,'pnpm'),builder,{mode:0o755})
+  suite([
+    "import assert from 'node:assert/strict'",
+    "import {appendFileSync} from 'node:fs'",
+    "test('ABC-001 receives the exact build ID',()=>{",
+    "  assert.equal(process.env.CROSSCLAUSE_EXPECTED_BUILD_ID,'local-build')",
+    "  appendFileSync('runs','suite\\n')",
+    "})",
+  ].join('\n'))
+
+  const run = (expected, overrides = {}) => {
+    const result = spawnSync(process.execPath,['scripts/verify-cycle.mjs'],{cwd,encoding:'utf8',env:{
+      ...process.env, PATH:fakeBin+':'+process.env.PATH, CROSSCLAUSE_VERIFY_WORKERS:'2',
+      CROSSCLAUSE_EXPECTED_BUILD_ID:'', CROSSCLAUSE_BROWSER_BUILD_WEBPACK:'1',
+      CROSSCLAUSE_TEST_BUILD_FAIL:'0', ...overrides,
+    }})
+    assert.equal(result.status,expected,result.stdout+result.stderr)
+    return result
+  }
+
+  run(0)
+  assert.equal(readFileSync(join(cwd,'builds'),'utf8'),'build --webpack\n')
+  run(0,{CROSSCLAUSE_EXPECTED_BUILD_ID:'local-build'})
+  assert.equal(readFileSync(join(cwd,'builds'),'utf8'),'build --webpack\n')
+  const latest = join(cwd,'.verification/latest.json')
+  const previous = readFileSync(latest,'utf8')
+  assert.match(run(2,{CROSSCLAUSE_EXPECTED_BUILD_ID:'foreign-build',CROSSCLAUSE_VERIFY_WORKERS:'1'}).stderr,
+    /requires a matching production build ID/)
+  assert.match(run(2,{CROSSCLAUSE_TEST_BUILD_FAIL:'1'}).stderr,/production build failed before the requirement suites ran/)
+  assert.equal(readFileSync(join(cwd,'runs'),'utf8'),'suite\nsuite\n')
+  assert.equal(readFileSync(latest,'utf8'),previous)
+  assert.equal(existsSync(join(cwd,'.verification/cycle.lock')),false)
+})
+
 test('isolated verification groups combine one exact observation per requirement', t => {
   const {cwd, put, suite} = fixture(t)
   put('docs/requirements/one.md', '<a id="abc-001"></a>\n### ABC-001 · M0 · draft · First\n\n**Acceptance.** Test\n\n' +
@@ -240,6 +288,51 @@ test('an interrupted cycle terminates its suite and keeps the previous report', 
     assert(existsSync(join(cwd,'suite-ready')))
     cycle.kill('SIGTERM')
     assert.deepEqual(await closed,[143,null])
+    assert.equal(readFileSync(report,'utf8'),original)
+    assert.equal(readdirSync(join(cwd,'.verification/history')).length,1)
+    assert.equal(existsSync(join(cwd,'.verification/cycle.lock')),false)
+  } finally {
+    if(cycle.exitCode===null && cycle.signalCode===null) {
+      cycle.kill('SIGTERM')
+      await closed
+    }
+  }
+})
+
+test('cancelling during the local build stops its child and retains the previous report', {
+  timeout: 12000,
+  skip: process.platform === 'win32',
+}, async t => {
+  const {cwd,put,run}=fixture(t)
+  run()
+  const report=join(cwd,'.verification/latest.json')
+  const original=readFileSync(report,'utf8')
+  const fakeBin=join(cwd,'bin')
+  mkdirSync(fakeBin)
+  put('package.json','{}')
+  const worker=[
+    "const {writeFileSync}=require('node:fs')",
+    "process.on('SIGTERM',()=>{writeFileSync('build-stopped','stopped');process.exit()})",
+    "writeFileSync('build-ready','ready')",
+    'setInterval(()=>{},1000)',
+  ].join('\n')
+  const builder=[
+    '#!/usr/bin/env node',
+    "const {spawn}=require('node:child_process')",
+    'spawn(process.execPath,["-e",'+JSON.stringify(worker)+'],{stdio:"ignore"})',
+    'setInterval(()=>{},1000)',
+  ].join('\n')
+  writeFileSync(join(fakeBin,'pnpm'),builder,{mode:0o755})
+  const cycle=spawn(process.execPath,['scripts/verify-cycle.mjs'],{cwd,stdio:'ignore',env:{
+    ...process.env, PATH:fakeBin+':'+process.env.PATH, CROSSCLAUSE_VERIFY_WORKERS:'1', CROSSCLAUSE_EXPECTED_BUILD_ID:'',
+  }})
+  const closed=once(cycle,'close')
+  try {
+    for(let attempt=0;attempt<100&&!existsSync(join(cwd,'build-ready'));attempt++) await wait(50)
+    assert(existsSync(join(cwd,'build-ready')))
+    cycle.kill('SIGTERM')
+    assert.deepEqual(await closed,[143,null])
+    assert.equal(readFileSync(join(cwd,'build-stopped'),'utf8'),'stopped')
     assert.equal(readFileSync(report,'utf8'),original)
     assert.equal(readdirSync(join(cwd,'.verification/history')).length,1)
     assert.equal(existsSync(join(cwd,'.verification/cycle.lock')),false)

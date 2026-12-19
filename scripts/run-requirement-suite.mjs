@@ -30,10 +30,10 @@ async function stopSuite(child, cleanupTime) {
   signalGroup(child.pid, 'SIGKILL')
 }
 
-export function runRequirementSuite(args, {cwd, env, timeout, signal, cleanupTime = 5000}) {
+export function runRequirementSuite(args, {cwd, env, timeout, signal, executable = process.execPath, cleanupTime = 5000}) {
   if (signal?.aborted) return Promise.resolve({stdout: '', stderr: '', reason: 'EINTR'})
   return new Promise(resolve => {
-    const child = spawn(process.execPath, args, {
+    const child = spawn(executable, args, {
       cwd, env, detached: groupSupported, stdio: ['ignore', 'pipe', 'pipe'],
     })
     let reason

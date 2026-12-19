@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { refreshProgress } from './public-progress.mjs'
-import { spawn } from 'node:child_process'
-import { once } from 'node:events'
 import { createHash, randomUUID } from 'node:crypto'
 import { runRequirementSuite } from './run-requirement-suite.mjs'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -24,7 +22,7 @@ function requireProductionBuild() {
   const expected = process.env.CROSSCLAUSE_EXPECTED_BUILD_ID
   const actual = join(root, '.next', 'BUILD_ID')
   if (!expected || !existsSync(actual) || read(actual) !== expected) {
-    throw Error('Grouped or parallel verification requires a matching production build ID.')
+    throw Error('Verification requires a matching production build ID.')
   }
 }
 
@@ -33,19 +31,22 @@ function requireProductionBuild() {
 async function prepareProductionBuild() {
   if (process.env.CROSSCLAUSE_EXPECTED_BUILD_ID || !existsSync(join(root, 'package.json'))) return
   const flags = process.env.CROSSCLAUSE_BROWSER_BUILD_WEBPACK === '1' ? ['build', '--webpack'] : ['build']
-  const build = spawn('pnpm', flags, {cwd:root, stdio:['ignore', 2, 2], signal:cancellation.signal,
-    env:{...process.env, NEXT_TELEMETRY_DISABLED:'1'}})
-  const [code] = await once(build, 'exit')
-  if (code !== 0) throw Error('The production build failed before the requirement suites ran.')
-  process.env.CROSSCLAUSE_EXPECTED_BUILD_ID = read(join(root, '.next', 'BUILD_ID'))
+  const build = await runRequirementSuite(flags, {
+    cwd: root, executable: 'pnpm', signal: cancellation.signal, timeout: 360_000,
+    env: {...process.env, NEXT_TELEMETRY_DISABLED: '1'},
+  })
+  process.stderr.write(build.stdout + build.stderr)
+  if (build.reason) throw Error('The production build failed before the requirement suites ran (' + build.reason + ').')
+  const buildFile = join(root, '.next', 'BUILD_ID')
+  const buildId = existsSync(buildFile) && read(buildFile)
+  if (!buildId) throw Error('The production build did not provide a build ID.')
+  process.env.CROSSCLAUSE_EXPECTED_BUILD_ID = buildId
 }
 
 function suiteWorkers() {
   const value = process.env.CROSSCLAUSE_VERIFY_WORKERS ?? '1'
   if (!/^[1-4]$/.test(value)) throw Error('CROSSCLAUSE_VERIFY_WORKERS must be between 1 and 4.')
-  const workers = Number(value)
-  if (workers > 1) requireProductionBuild()
-  return workers
+  return Number(value)
 }
 
 function suiteFiles(row) {
@@ -251,7 +252,10 @@ async function main() {
   const lock = join(output,'cycle.lock')
   writeFileSync(lock,String(process.pid),{flag:'wx'})
   try {
-    if (!groups) await prepareProductionBuild()
+    if (!groups) {
+      await prepareProductionBuild()
+      if (workers > 1 || process.env.CROSSCLAUSE_EXPECTED_BUILD_ID) requireProductionBuild()
+    }
     await run(rows, gate, workers, groups)
   } finally { unlinkSync(lock) }
 }
