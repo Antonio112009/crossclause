@@ -802,6 +802,9 @@
   },
   "deletionHistory": {
     "discussionTitle": "Completed discussion deletions",
+    "projectTitle": "Completed project deletions",
+    "projectBack": "Back to organisation",
+    "projectReference": "Project {id}",
     "back": "Back to deletion review",
     "title": "Completed check deletions",
     "scope": "Backup reports cover the directory inspected at the recorded time.",

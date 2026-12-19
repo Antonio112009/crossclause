@@ -4,6 +4,7 @@ set -euo pipefail
 
 kind=$1
 shift
+project_scan=false
 case "$kind" in
   integrity-run)
     command_name=report-integrity-backup-expiry.sh
@@ -20,6 +21,15 @@ case "$kind" in
     archive_table=clause_note
     entity_column=note_id
     report_table=discussion_backup_expiry_report
+    ;;
+  archived-project)
+    command_name=report-project-backup-expiry.sh
+    request_table=project_deletion_request
+    outcome_table=project_deletion_operation
+    archive_table=project
+    entity_column=created_at
+    report_table=project_backup_expiry_report
+    project_scan=true
     ;;
   *) exit 2 ;;
 esac
@@ -44,19 +54,46 @@ shift 4
 publish=false
 if [[ "${1:-}" == --publish ]]; then publish=true; shift; fi
 compose=(docker compose --project-directory "$root" --file "$root/compose.yaml" "$@")
+postgres=(psql -X --no-password -qAt -F $'\t' -U postgres -d crossclause --set=ON_ERROR_STOP=1)
 
-selection=$("${compose[@]}" exec -T db psql -X --no-password -qAt -F $'\t' -U postgres -d crossclause \
-  --set=ON_ERROR_STOP=1 --set="organisation=$organisation" --set="project=$project" --set="request=$request" \
+selection=$("${compose[@]}" exec -T db "${postgres[@]}" \
+  --set="project_scan=$project_scan" --set="organisation=$organisation" --set="project=$project" --set="request=$request" \
   --set="request_table=$request_table" --set="outcome_table=$outcome_table" --set="entity_column=$entity_column" --file=- 2>/dev/null <<'SQL'
+\if :project_scan
+SELECT to_char(source_created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), statement_timestamp()
+FROM crossclause.project_deletion_operation
+WHERE (organisation_id, project_id, request_id) = (:'organisation'::uuid, :'project'::uuid, :'request'::uuid)
+  AND decision = 'completed';
+\else
 SELECT request.contract_id, request.:"entity_column", statement_timestamp()
 FROM crossclause.:"request_table" AS request
 JOIN crossclause.:"outcome_table" AS outcome USING (organisation_id, project_id, request_id)
 WHERE (request.organisation_id, request.project_id, request.request_id) = (:'organisation'::uuid, :'project'::uuid, :'request'::uuid)
   AND outcome.decision = 'completed';
+\endif
 SQL
 ) || fail "Could not read the deletion outcome in the selected installation."
-IFS=$'\t' read -r contract entity inspected_at extra <<< "$selection"
-[[ "$contract" =~ ^$uuid$ && "$entity" =~ ^$uuid$ && -n "$inspected_at" && -z "$extra" ]] || fail "No completed deletion matches the supplied identifiers."
+contract=
+entity=
+if [[ "$project_scan" == true ]]; then
+  IFS=$'\t' read -r source_created_at inspected_at extra <<< "$selection"
+  source_time='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}Z'
+  [[ "$source_created_at" =~ ^$source_time$ ]] || fail "No completed deletion matches the supplied identifiers."
+else
+  IFS=$'\t' read -r contract entity inspected_at extra <<< "$selection"
+  [[ "$contract" =~ ^$uuid$ && "$entity" =~ ^$uuid$ ]] || fail "No completed deletion matches the supplied identifiers."
+fi
+[[ -n "$inspected_at" && -z "$extra" ]] || fail "No completed deletion matches the supplied identifiers."
+
+match_project_creation() {
+  local archived_creation=$1
+  local archive_time='[0-9]{4}-[0-9]{2}-[0-9]{2}[ ][0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?[+-][0-9]{2}(:[0-9]{2}(:[0-9]{2})?)?'
+  [[ "$archived_creation" =~ ^$archive_time$ ]] || return 1
+  "${compose[@]}" exec -T db "${postgres[@]}" \
+    --set="archived_creation=$archived_creation" --set="source_created_at=$source_created_at" --file=- 2>/dev/null <<'SQL'
+SELECT CASE WHEN :'archived_creation'::timestamptz = :'source_created_at'::timestamptz THEN 'present' ELSE 'absent' END;
+SQL
+}
 
 inspect_archive() (
   local file checksums presence expiry
@@ -69,7 +106,7 @@ inspect_archive() (
   presence=$(
     "${compose[@]}" exec -T db pg_restore --data-only --schema=crossclause --table="$archive_table" --file=- < database.dump |
     LC_ALL=C awk -F '\t' -v organisation="$organisation" -v project="$project" -v contract="$contract" \
-      -v entity="$entity" -v field="$entity_column" -v prefix="COPY crossclause.$archive_table (" '
+      -v entity="$entity" -v field="$entity_column" -v project_scan="$project_scan" -v prefix="COPY crossclause.$archive_table (" '
       index($0, prefix) == 1 && /[)] FROM stdin;$/ && !in_copy {
         if (++sections != 1) { invalid = 1; exit }
         header = substr($0, length(prefix) + 1)
@@ -80,22 +117,32 @@ inspect_archive() (
         project_column = index_by_name["project_id"]
         contract_column = index_by_name["contract_id"]
         entity_column = index_by_name[field]
-        if (!(org_column && project_column && contract_column && entity_column)) { invalid = 1; exit }
+        if (!(org_column && project_column && entity_column) || (project_scan != "true" && !contract_column)) {
+          invalid = 1; exit
+        }
         in_copy = 1
         next
       }
       in_copy && $0 == "\\." { in_copy = 0; closed = 1; next }
       in_copy {
         if (NF != count) { invalid = 1; exit }
-        if ($org_column == organisation && $project_column == project && $contract_column == contract && $entity_column == entity)
+        if ($org_column != organisation || $project_column != project) next
+        if (project_scan == "true") {
+          if (matched++) { invalid = 1; exit }
+          creation = $entity_column
+        } else if ($contract_column == contract && $entity_column == entity) {
           matched = 1
+        }
       }
       END {
         if (invalid || !closed || in_copy) exit 1
-        print matched ? "present" : "absent"
+        print matched ? (project_scan == "true" ? creation : "present") : "absent"
       }
     '
   ) || return 1
+  if [[ "$project_scan" == true && "$presence" != absent ]]; then
+    presence=$(match_project_creation "$presence") || return 1
+  fi
   expiry=
   if [[ "$presence" == present ]]; then
     expiry=$(read_expiry "$PWD") || expiry=unknown
@@ -184,8 +231,8 @@ if [[ "$publish" == true ]]; then
     report_state=dated
     expiry_seconds=$latest
   fi
-  publication=$("${compose[@]}" exec -T db psql -X --no-password -qAt -U postgres -d crossclause \
-    --set=ON_ERROR_STOP=1 --set="organisation=$organisation" --set="project=$project" --set="request=$request" \
+  publication=$("${compose[@]}" exec -T db "${postgres[@]}" \
+    --set="organisation=$organisation" --set="project=$project" --set="request=$request" \
     --set="inspected_at=$inspected_at" --set="report_state=$report_state" --set="affected=$affected" --set="unknown=$unknown" \
     --set="inventory_changed=$inventory_changed" --set="expiry_seconds=$expiry_seconds" \
     --set="outcome_table=$outcome_table" --set="report_table=$report_table" --file=- 2>/dev/null <<'SQL'

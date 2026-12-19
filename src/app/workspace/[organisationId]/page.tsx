@@ -37,7 +37,10 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
   if (!identity) return <IdentityUnavailable />
   if (!validUuid(organisationId)) notFound()
 
-  const [locale, t, home, security] = await Promise.all([getLocale(), getTranslations("organisation"), getTranslations("home"), getTranslations("organisationSecurity")])
+  const [locale, t, home, security, deletionHistory] = await Promise.all([
+    getLocale(), getTranslations("organisation"), getTranslations("home"), getTranslations("organisationSecurity"),
+    getTranslations("deletionHistory"),
+  ])
   const pool = identity.runtime.applicationPool
   const scope = { actorId: identity.actor.id, organisationId }
   const organisation = await readOrganisation(pool, scope).catch(() => undefined)
@@ -94,6 +97,8 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
         label={t("projectName")} createLabel={t("createProject")} pendingLabel={home("creating")} nameLimit={projectNameLimit} />}
       {projects.length ? <ProjectLinks organisationId={organisationId} projects={projects} />
         : <p className="projects-empty">{t("noProjects")}</p>}
+      {organisation.role === "owner" && <Link href={`/workspace/${organisationId}/project-deletions`}
+        className="text-sm font-medium text-primary underline underline-offset-2" prefetch={false}>{deletionHistory("projectTitle")}</Link>}
     </section>
     {archivedProjects.length > 0 && <details className="workspace-projects">
       <summary>{t("archives")}</summary>

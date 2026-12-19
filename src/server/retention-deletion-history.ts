@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
-import { withOrganisationRead } from "./organisations.ts"
+import { withOrganisationRead, type OrganisationScope } from "./organisations.ts"
 import type { ProjectScope } from "./projects.ts"
 
 const tables = {
@@ -20,14 +20,46 @@ export type RetentionResource = keyof typeof tables
 
 const reviewPageSize = 25
 
-type CompletedRetentionDeletion = {
+export type RetentionExpiryReport = {
   requestId: string
-  contractTitle: string | null
   completedAt: Date
   inspectedAt: Date | null
   state: "dated" | "none" | "unknown" | null
   affectedArchives: number | null
   lastExpiryAt: Date | null
+}
+
+type CompletedRetentionDeletion = RetentionExpiryReport & { contractTitle: string | null }
+type CompletedProjectDeletion = RetentionExpiryReport & { operationId: string; projectId: string }
+
+export function listCompletedProjectDeletions(pool: Pool, scope: OrganisationScope, before: string | null) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<CompletedProjectDeletion | { operationId: null }>(`
+      SELECT item.*
+      FROM crossclause.membership AS owner
+      LEFT JOIN LATERAL (
+        SELECT operation.operation_id AS "operationId", operation.project_id AS "projectId",
+          operation.request_id AS "requestId", operation.decided_at AS "completedAt",
+          report.inspected_at AS "inspectedAt", report.state, report.affected_archives AS "affectedArchives",
+          report.last_expiry_at AS "lastExpiryAt"
+        FROM crossclause.project_deletion_operation AS operation
+        LEFT JOIN crossclause.project_backup_expiry_report AS report USING (organisation_id, project_id, request_id)
+        WHERE operation.organisation_id = owner.organisation_id AND operation.decision = 'completed'
+          AND ($3::uuid IS NULL OR (operation.decided_at, operation.operation_id) < (
+            SELECT anchor.decided_at, anchor.operation_id FROM crossclause.project_deletion_operation AS anchor
+            WHERE anchor.organisation_id = owner.organisation_id AND anchor.operation_id = $3
+              AND anchor.decision = 'completed'
+          ))
+        ORDER BY operation.decided_at DESC, operation.operation_id DESC LIMIT $4
+      ) AS item ON true
+      WHERE (owner.organisation_id, owner.account_id) = ($1, $2)
+        AND owner.permission_role = 'owner' AND owner.revoked_at IS NULL
+      ORDER BY item."completedAt" DESC, item."operationId" DESC
+    `, [scope.organisationId, scope.actorId, before, reviewPageSize + 1])
+    if (rows.length === 0) return null
+    const completed = rows.filter((item): item is CompletedProjectDeletion => item.operationId !== null).slice(0, reviewPageSize)
+    return { completed, next: rows.length > reviewPageSize ? completed.at(-1)?.operationId ?? null : null }
+  })
 }
 
 export function listCompletedRetentionDeletions(pool: Pool, scope: ProjectScope, resource: RetentionResource, before: string | null) {
