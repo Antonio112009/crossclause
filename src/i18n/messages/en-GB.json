@@ -1056,7 +1056,14 @@
     "confirmed": "Confirmed",
     "dismissed": "Dismissed",
     "risk-accepted": "Risk accepted",
-    "referred": "Referred for review"
+    "referred": "Referred for review",
+    "responsibility": {
+      "label": "Responsibility",
+      "all": "All findings",
+      "mine": "Assigned to me",
+      "assigned": "Assigned",
+      "unassigned": "Unassigned"
+    }
   },
   "notificationInbox": {
     "switchOrganisation": "Switch organisation",
