@@ -16,6 +16,7 @@ const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DA
 const browser = await chromium.launch()
 const button = (parent, name) => parent.getByRole("button", { name, exact: true })
 let allowRender = false
+let includeOutline = true
 let requests = 0
 
 const renderer = createServer(async (request, response) => {
@@ -29,7 +30,7 @@ const renderer = createServer(async (request, response) => {
   const print = await browser.newPage({ javaScriptEnabled: false })
   try {
     await print.setContent(Buffer.concat(chunks).toString("utf8"))
-    const pdf = await print.pdf({ preferCSSPageSize: true, printBackground: true, tagged: true, outline: true })
+    const pdf = await print.pdf({ preferCSSPageSize: true, printBackground: true, tagged: true, outline: includeOutline })
     response.writeHead(200, { "content-type": "application/pdf", "content-length": pdf.length }).end(pdf)
   } catch {
     response.writeHead(503).end()
@@ -62,7 +63,7 @@ try {
   draft.order = [first, middle, last]
   draft.clauses = Object.fromEntries(draft.order.map((id, index) => {
     const title = index === 2 ? "Invoice milestones" : "Delivery provisions"
-    return [id, { ...draft.clauses[id], attrs: { id, title } }]
+    return [id, { ...draft.clauses[id], attrs: { id, title, ...(index === 1 && { parent: first }) } }]
   }))
   const wording = "The parties will record the sequence of milestones and confirm the delivery details. "
   draft.clauses[first].content = Array.from({ length: 10 }, () => ({
@@ -98,7 +99,15 @@ try {
   assert.match(originalPage, /^Page [2-9]\d*$/)
   assert.equal(requests, 2)
 
+  const pages = rail.getByRole("button", { name: /^Page \d+$/ })
+  const totalPages = await pages.count()
   await currentPage().focus()
+  await owner.keyboard.press("End")
+  assert.equal(await button(rail, "Page " + totalPages).evaluate(element => element === document.activeElement), true)
+  await owner.keyboard.press("ArrowUp")
+  assert.equal(await button(rail, "Page " + (totalPages - 1)).evaluate(element => element === document.activeElement), true)
+  await owner.keyboard.press("ArrowDown")
+  assert.equal(await button(rail, "Page " + totalPages).evaluate(element => element === document.activeElement), true)
   await owner.keyboard.press("Home")
   assert.equal(await button(rail, "Page 1").evaluate(element => element === document.activeElement), true)
   assert.equal(await currentPage().getAttribute("aria-label"), originalPage)
@@ -107,6 +116,13 @@ try {
   assert.equal(await currentPage().getAttribute("aria-label"), "Page 1")
   await button(rail, "Outline").click()
   await currentClause().getByText("Delivery provisions", { exact: true }).waitFor()
+  const child = outline.getByRole("button", { name: "1.1 Delivery provisions", exact: true })
+  await child.click()
+  await owner.getByTestId("canvas").getByRole("heading", { name: "1.1. Delivery provisions", exact: true }).waitFor()
+  await button(outline, "Pages").click()
+  assert.match(await currentPage().getAttribute("aria-label"), /^Page [2-9]\d*$/)
+  await button(rail, "Outline").click()
+  assert.equal(await child.getAttribute("aria-current"), "location")
   await outline.getByRole("button", { name: /Invoice milestones$/ }).click()
   await button(outline, "Pages").click()
   assert.equal(await currentPage().getAttribute("aria-label"), originalPage)
@@ -114,7 +130,6 @@ try {
 
   await button(rail, "Outline").click()
   const move = button(outline, "Move selected clause up")
-  await move.click()
   await move.click()
   await currentClause().getByText("Invoice milestones", { exact: true }).waitFor()
   assert.equal(await move.isDisabled(), true)
@@ -125,7 +140,15 @@ try {
   await currentPage().locator("canvas[data-rendered='true']").waitFor()
   assert.equal(await currentPage().getAttribute("aria-label"), "Page 1")
   assert.equal(requests, 3)
-  assert.equal((await readContract(pool, scope)).draft.order[0], last)
+  const reordered = await readContract(pool, scope)
+  assert.deepEqual(reordered.draft.order, [last, first, middle])
+  assert.equal(reordered.draft.clauses[middle].attrs.parent, first)
+  await button(rail, "Outline").click()
+  const renumbered = outline.getByRole("button", { name: "2.1 Delivery provisions", exact: true })
+  await renumbered.click()
+  await button(outline, "Pages").click()
+  assert.match(await currentPage().getAttribute("aria-label"), /^Page [2-9]\d*$/)
+  assert.equal(requests, 3)
 
   await owner.setViewportSize({ width: 640, height: 900 })
   await rail.waitFor({ state: "hidden" })
@@ -134,6 +157,34 @@ try {
   await button(rail, "Page 1").tap()
   await rail.waitFor({ state: "hidden" })
   await owner.waitForFunction(() => document.activeElement?.classList.contains("tiptap"))
+
+  await owner.setViewportSize({ width: 1440, height: 900 })
+  await rail.waitFor()
+  const resumeSave = Promise.withResolvers()
+  await owner.route(contract, async route => {
+    if (route.request().method() === "POST") await resumeSave.promise
+    await route.continue()
+  })
+  try {
+    await owner.keyboard.insertText("Revised invoice milestone. ")
+    await rail.getByText("Thumbnails show saved text. Save your edits to update the layout.", { exact: true }).waitFor()
+    await rail.getByText("Saved revision 3", { exact: true }).waitFor()
+    assert.equal(requests, 3)
+    assert.equal((await readContract(pool, scope)).revision, 3)
+  } finally {
+    resumeSave.resolve()
+  }
+  await rail.getByText("A newer revision is available.", { exact: true }).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, 4)
+  const beforeUnavailableJump = await position()
+  includeOutline = false
+  await button(rail, "Refresh thumbnails").click()
+  await rail.getByText("Clause jumps are unavailable for these pages.", { exact: true }).waitFor()
+  const pageWithoutJump = button(rail, "Page 1, clause jump unavailable")
+  await pageWithoutJump.locator("canvas[data-rendered='true']").waitFor()
+  await pageWithoutJump.click()
+  assert.deepEqual(await position(), beforeUnavailableJump)
+  assert.equal(requests, 4)
 } finally {
   await Promise.all([new Promise(resolve => renderer.close(resolve)), browser.close(), pool.end()])
 }

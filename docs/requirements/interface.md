@@ -88,7 +88,7 @@ When browser Back or Forward returns to Home, request it again before showing ca
 **Evidence.** [Current activity, project scope and browser history](../../tests/requirements/UX-005/activity.test.mjs), [open drafting questions](../../tests/requirements/UX-005/open-questions.test.mjs), [clause flags](../../tests/requirements/DOC-013/open-flags.test.mjs), [reviewer access](../../tests/requirements/DOC-005/review-request.test.mjs) and [distinct agreements and unavailable review counts](../../tests/requirements/UX-005/review-queue.test.mjs).
 
 <a id="ux-006"></a>
-### UX-006 · M0 · draft · Navigate the editor from the left
+### UX-006 · M0 · verified · Navigate the editor from the left
 
 Keep the document central. Switch the collapsible left panel between page thumbnails and a hierarchical outline. Highlight the current page or clause and support two-way navigation by keyboard, mouse and touch. Selecting an outline row brings the clause into view and places the caret at the start of its text in editing mode. Moving the caret into a different clause updates the selected row. Provide a separate route to projects without losing the document. Use current pagination for thumbnails and flag pending layout updates.
 
@@ -102,7 +102,7 @@ Render the thumbnail images from that exact PDF. Selecting a page opens its firs
 
 **Acceptance.** Select a page, switch to the outline, move a heading and return to thumbnails. Both views follow the same clause even after repagination. Collapsing the panel preserves selection and reading position. Activate the final outline row by keyboard and type in the selected clause immediately.
 
-**Evidence.** [Keyboard traversal, desktop outline and narrow-screen touch](../../tests/requirements/UX-006/outline.test.mjs) and [saved PDF thumbnails, stable clause targets and repagination](../../tests/requirements/UX-006/page-thumbnails.test.mjs).
+**Evidence.** [Keyboard traversal, reading position, touch navigation and return from the project](../../tests/requirements/UX-006/outline.test.mjs) and [saved PDF thumbnails, nested clause targets, pending edits and unavailable jumps](../../tests/requirements/UX-006/page-thumbnails.test.mjs).
 
 <a id="ux-007"></a>
 ### UX-007 · M0 · verified · Inspect references alongside work in progress
