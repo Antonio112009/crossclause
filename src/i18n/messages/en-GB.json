@@ -744,6 +744,28 @@
     "reopen": "Reopen the variable form to use the current document.",
     "labelHelp": "The text value appears in the client copy."
   },
+  "integrityDeletion": {
+    "open": "Review checks due for deletion",
+    "back": "Back to project settings",
+    "title": "Deletion requests for completed checks",
+    "help": "Review each run before confirming a deletion request. The operator completes the request after preserving the recovery journal.",
+    "held": "A preservation hold blocks new deletion requests.",
+    "empty": "No completed checks are due under the current retention policy.",
+    "loadFailed": "The check review is unavailable. Reopen it from project settings to try again.",
+    "snapshot": "{name} · Revision {revision}",
+    "completedAt": "Completed",
+    "retries": "{count, plural, one {# retry references this run} other {# retries reference this run}}",
+    "recorded": "Request recorded by {author}",
+    "confirm": "I reviewed this check and confirm its deletion request.",
+    "submit": "Record deletion request",
+    "saving": "Recording…",
+    "pages": "Pages of due checks",
+    "firstPage": "First page",
+    "nextPage": "Next page",
+    "confirmationRequired": "Confirm the deletion request before submitting.",
+    "unavailable": "This check is no longer available for confirmation. Reopen the review.",
+    "failed": "Could not record the deletion request. Try again."
+  },
   "projectRetention": {
     "title": "Retention periods",
     "help": "Enter days until review. Leave a field blank to keep that data indefinitely. Review is required before deletion.",
