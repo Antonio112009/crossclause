@@ -70,9 +70,13 @@ docker exec "$source_db" "${psql[@]}" -c 'DROP TABLE crossclause.discussion_back
   DROP FUNCTION crossclause.complete_discussion_deletion(uuid, uuid, uuid);
   ALTER TABLE crossclause.discussion_deletion_request DROP COLUMN operation_id;
   DROP TABLE crossclause.discussion_deletion_outcome;
+  DROP FUNCTION crossclause.complete_project_deletion(uuid, uuid, uuid);
+  DROP FUNCTION crossclause.register_project_deletion(uuid, uuid, uuid);
+  DROP FUNCTION crossclause.purge_project_data(uuid, uuid, timestamptz);
+  DROP TABLE crossclause.project_deletion_operation;
   DROP TABLE crossclause.project_deletion_request;
   DROP VIEW crossclause.project_deletion_review, crossclause.project_retention_inventory;
-  DELETE FROM crossclause.schema_migration WHERE version IN (98, 99, 100, 101);' >/dev/null
+  DELETE FROM crossclause.schema_migration WHERE version IN (98, 99, 100, 101, 102);' >/dev/null
 make_archive "$source_db" "$work/before"
 for setting in CROSSCLAUSE_DB_ADMIN_PASSWORD CROSSCLAUSE_MIGRATOR_PASSWORD CROSSCLAUSE_AUTH_PASSWORD CROSSCLAUSE_APP_PASSWORD; do
   value=$(openssl rand -hex 32)
@@ -284,4 +288,19 @@ make_archive "$source_db" "$work/discussion-conflict"
 expect_failure "$work/discussion-conflict" "$journal" 'Could not replay confirmed deletions in the recovery database.'
 test ! -e "$journal/.lock"
 
-echo 'OPS-005 replayed scoped integrity-run and discussion deletions together and kept other organisations and audit records.'
+project_operation=70000000-0000-4000-8000-000000000006
+created=$(run_sql "$source_db" "SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')
+  FROM crossclause.project WHERE (organisation_id, project_id) = ('$organisation', '$project')")
+printf 'completed\tarchived-project\t%s\t%s\t%s\n' "$organisation" "$project" "$created" > "$journal/$project_operation.tsv"
+expect_early_failure 'The deletion journal directory format or records are invalid.'
+printf '%s\n' 'crossclause-retention-directory-3' > "$journal/.format"
+start_recovery "$work/before" "$journal"
+grep -Fxq 'Project removals during replay totalled 1.' "$work/restore-log"
+test "$(run_sql "$restored_db" "SELECT count(*) FROM crossclause.project WHERE project_id = '$project' AND organisation_id <> '$organisation'")" = 1
+test "$(run_sql "$restored_db" "SELECT count(*) FROM crossclause.project WHERE project_id = '$project' AND organisation_id = '$organisation'")" = 0
+test "$(run_sql "$restored_db" "SELECT to_regclass('crossclause.project_deletion_operation') IS NULL
+  AND to_regprocedure('crossclause.purge_project_data(uuid,uuid,timestamptz)') IS NULL")" = t
+test "$(run_sql "$source_db" 'SELECT count(*) FROM crossclause.project')" = 2
+release_recovery
+
+echo 'OPS-005 replayed scoped integrity-run, discussion and project deletions and preserved other organisations.'
