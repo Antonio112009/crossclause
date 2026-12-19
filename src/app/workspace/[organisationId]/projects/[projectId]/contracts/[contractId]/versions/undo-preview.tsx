@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { clauseOutline } from "@/lib/clause-hierarchy"
 import { excerpt, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 import { compareIntegrityFindings } from "@/lib/draft-integrity"
 import type { StarterTemplate } from "@/lib/starter-templates"
@@ -7,7 +8,7 @@ import { ApplyUndoForm } from "./apply-undo-form"
 
 function ClauseText({ draft, clause }: { draft: OrderedDraft; clause: ClauseId }) {
   const body = draft.clauses[clause]
-  return <p>{body ? excerpt(body, draft.order) || "Empty clause" : "Clause absent"}</p>
+  return <p>{body ? excerpt(body, clauseOutline(draft)) || "Empty clause" : "Clause absent"}</p>
 }
 
 function IntegrityImpact({ current, proposed, starter }: {

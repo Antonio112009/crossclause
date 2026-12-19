@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
+import { clauseOutline } from "@/lib/clause-hierarchy"
 import { discussionReplyAnchor, noteReasons } from "@/lib/clause-notes"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { isClauseId, readClauseNoteSelection, targetTitle, type OrderedDraft } from "@/lib/contract"
@@ -146,7 +147,7 @@ export default async function ContractNotesPage({ params, searchParams }: {
       action={addClauseNote.bind(null, organisationId, projectId, contractId, requestId, anchor?.revision ?? revision,
         anchor && { clause: anchor.clause, range: anchor.range })}
       clauses={anchor ? [{ id: anchor.clause, label: anchorLabel ?? "" }] :
-        draft.order.flatMap((id, index) => !followUp || id === followUp.target ? [{ id, label: `${index + 1}. ${targetTitle(id, draft.clauses)}` }] : [])}
+        [...clauseOutline(draft).values()].flatMap(({ id, number }) => !followUp || id === followUp.target ? [{ id, label: `${number}. ${targetTitle(id, draft.clauses)}` }] : [])}
       selected={anchor?.clause ?? selected} wording={anchor?.quote} followUp={followUp?.text}
     />}
     <section className="workspace-projects" aria-labelledby="clause-notes-title">

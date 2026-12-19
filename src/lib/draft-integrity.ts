@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { JSONContent } from "@tiptap/core"
+import { clauseOutline } from "./clause-hierarchy.ts"
 import { contractParagraphs, references, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "./contract.ts"
 
 import type { StarterTemplate } from "./starter-templates.ts"
@@ -61,9 +62,9 @@ function unfilledFields(paragraphs: JSONContent[]) {
 export function checkDraftIntegrity(draft: OrderedDraft, rulesVersion: IntegrityRulesVersion = integrityRulesVersion) {
   const findings: IntegrityFinding[] = []
   const present = new Set(draft.order)
-  for (const [index, clause] of draft.order.entries()) {
+  for (const { id: clause, number } of clauseOutline(draft).values()) {
     const body = draft.clauses[clause]
-    const heading = `${index + 1}. ${targetTitle(clause, draft.clauses)}`
+    const heading = `${number}. ${targetTitle(clause, draft.clauses)}`
     const paragraphs = contractParagraphs(body)
     const hasContent = paragraphs.some(paragraph => paragraph.content?.some(inline =>
       inline.type === "reference" || inline.type === "textVariable" || (inline.type === "text" && inline.text?.trim()),

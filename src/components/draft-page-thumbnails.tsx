@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
+import { clauseOutline } from "@/lib/clause-hierarchy"
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { useTranslations } from "next-intl"
 import type { PDFDocumentProxy, PDFWorker, RenderTask } from "pdfjs-dist"
@@ -139,8 +140,8 @@ export function DraftPageThumbnails({ href, revision, saved, active, available, 
       const loader = engine.getDocument({ data: bytes, worker: pdfWorker, useWasm: false, disableWorkerRendering: true })
       document = loader
       const pdf = await loader.promise
-      const headings = request.saved.order.map((clause, index) => ({
-        clause, title: (index + 1) + ". " + targetTitle(clause, request.saved.clauses),
+      const headings = [...clauseOutline(request.saved).values()].map(({ id: clause, number }) => ({
+        clause, title: `${number}. ${targetTitle(clause, request.saved.clauses)}`,
       }))
       const destinations = await outlineDestinations(pdf).catch(() => [])
       if (abort.signal.aborted) return

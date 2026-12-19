@@ -111,6 +111,8 @@ button:not([disabled]) { cursor: pointer; }
 
 .outline-items { display: grid; gap: 4px; padding: 13px 10px; }
 .outline-item { text-align: left; display: grid; grid-template-columns: 21px 1fr; align-items: center; gap: 6px; min-height: 41px; border-radius: 7px; padding: 7px 8px; color: #33475f; font-size: 12px; }
+.outline-item[data-clause-depth] { grid-template-columns: fit-content(7rem) minmax(0, 1fr); }
+.outline-item[data-clause-depth] span:first-child { min-width: 21px; overflow-wrap: anywhere; }
 .outline-item span:first-child { color: #576d8a; font-size: 11px; font-variant-numeric: tabular-nums; }
 .outline-item:hover { background: #f3f6fb; }
 .outline-item[aria-current] { background: #eaf1ff; color: #184588; font-weight: 680; }

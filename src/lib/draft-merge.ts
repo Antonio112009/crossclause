@@ -2,6 +2,7 @@
 import type { JSONContent } from "@tiptap/core"
 import type { ClauseId, Draft, OrderedDraft } from "./contract.ts"
 import { conflictingClauseMerges } from "./clause-merge-conflicts.ts"
+import { applyChosenClauseParents, orderClauseBranches } from "./clause-hierarchy.ts"
 import { mergeClause } from "./clause-merge.ts"
 import { applyVariableValues, draftTextVariables, sameTextVariable, type TextVariable } from "./text-variables.ts"
 
@@ -104,6 +105,17 @@ export function reconcileDraft(previous: OrderedDraft, local: OrderedDraft, remo
     }
   }
   const chooseMine = orderConflict ? choices.order === "mine" : mineMoved
-  const order = chooseMine ? completeOrder(mine.order, saved.order, clauses) : completeOrder(saved.order, mine.order, clauses)
-  return { ...comparison, draft: order.length ? { order, clauses } : undefined }
+  const preferred = chooseMine ? mine : saved
+  const secondary = chooseMine ? saved : mine
+  const sequence = completeOrder(preferred.order, secondary.order, clauses)
+  const order = orderClauseBranches(sequence, clauses)
+  if (order) return { ...comparison, draft: order.length ? { order, clauses } : undefined }
+
+  const structuralConflict = { ...comparison, orderConflict: true }
+  if (!choices.order) return { ...structuralConflict, draft: undefined }
+  const chosen = choices.order === "mine" ? mine : saved
+  const other = choices.order === "mine" ? saved : mine
+  applyChosenClauseParents(sequence, clauses, chosen)
+  const repaired = orderClauseBranches(completeOrder(chosen.order, other.order, clauses), clauses)
+  return { ...structuralConflict, draft: repaired?.length ? { order: repaired, clauses } : undefined }
 }

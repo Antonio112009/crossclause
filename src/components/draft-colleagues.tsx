@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { ClauseNumber } from "@/lib/clause-hierarchy"
 import { UsersRound } from "lucide-react"
 import type { DraftParticipant } from "@/lib/draft-save"
 
 export function DraftColleagues({ people, locations, showCursors, setShowCursors }: {
   people: DraftParticipant[]
-  locations: ReadonlyMap<string, number>
+  locations: ReadonlyMap<string, ClauseNumber>
   showCursors: boolean
   setShowCursors: (value: boolean) => void
 }) {

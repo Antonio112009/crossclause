@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { ClauseNumber } from "@/lib/clause-hierarchy"
 import { Extension, type Editor } from "@tiptap/core"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import type { DraftCursor, DraftParticipant } from "@/lib/draft-save"
 
-export type VisibleCursor = { participant: DraftParticipant; cursor: DraftCursor; clause: number }
+export type VisibleCursor = { participant: DraftParticipant; cursor: DraftCursor; clause: ClauseNumber }
 const key = new PluginKey<DecorationSet>("draftCursors")
 
 function caret(name: string) {

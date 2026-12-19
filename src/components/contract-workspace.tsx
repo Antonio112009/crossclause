@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
+import { clauseOutline } from "@/lib/clause-hierarchy"
 import {
   useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent, type SyntheticEvent,
 } from "react"
@@ -8,7 +9,7 @@ import { useTranslations } from "next-intl"
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, Download, FileText,
-  Italic, Link2, ListTree, Moon, PanelRight, Pencil, Plus, Printer, Redo2, Sun, Undo2, X,
+  IndentDecrease, IndentIncrease, Italic, Link2, ListTree, Moon, PanelRight, Pencil, Plus, Printer, Redo2, Sun, Undo2, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
@@ -49,7 +50,7 @@ import { pendingCopySubstitutions, type TextVariable } from "@/lib/text-variable
 import type { StoredDraft } from "@/lib/draft-save"
 import {
   addClauseInEditor, clauseAt, clauseTitleLimit, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
-  initialOrder, moveClauseInEditor, readDraft, referenceRelationshipLabels, referenceRelationships, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
+  changeClauseDepthInEditor, initialOrder, moveClauseInEditor, readDraft, referenceRelationshipLabels, referenceRelationships, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
   isClauseId, type ClauseId, type OrderedDraft, type Target,
 } from "@/lib/contract"
 
@@ -164,6 +165,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const mergeTrigger = useRef<HTMLButtonElement>(null)
   const previewTrigger = useRef<HTMLButtonElement>(null)
   const [draft, setDraft] = useState(initial)
+  const outline = useMemo(() => clauseOutline(draft), [draft])
   const initialCanWrite = stored?.canEdit ?? true
   const [reading, setReading] = useState(false)
   const [structure, setStructure] = useState(false)
@@ -385,10 +387,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       const head = document.resolve(cursor.head)
       if (!head.parent.inlineContent || !document.resolve(cursor.anchor).parent.inlineContent) return []
       const id = clauseAt(head)
-      const clause = id ? draft.order.indexOf(id) + 1 : 0
+      const clause = id ? outline.get(id)?.number : undefined
       return clause ? [{ participant, cursor, clause }] : []
     })
-  }, [draft, editor, live.colleagues, remote.confirmed.revision, remote.status])
+  }, [outline, editor, live.colleagues, remote.confirmed.revision, remote.status])
 
   useEffect(() => {
     if (editor) showDraftCursors(editor, showCursors ? positions : [])
@@ -695,8 +697,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     buttons[Math.max(0, Math.min(next, buttons.length - 1))]?.focus()
   }
 
-  function reorder(direction: -1 | 1) {
-    if (!editor || !moveClauseInEditor(editor, active, direction)) return
+  function reorder(direction: -1 | 1, changeDepth = false) {
+    const organise = changeDepth ? changeClauseDepthInEditor : moveClauseInEditor
+    if (!editor || !organise(editor, active, direction)) return
     if (source.current) delete source.current.dataset.inspecting
     source.current = null
     setTrail([])
@@ -708,8 +711,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     scrollToClause(editor, canvas.current, active)
   }
 
-  function moveInStructure(id: ClauseId, direction: -1 | 1) {
-    if (!canWrite || !editor || !moveClauseInEditor(editor, id, direction)) return
+  function moveInStructure(id: ClauseId, direction: -1 | 1, changeDepth = false) {
+    const organise = changeDepth ? changeClauseDepthInEditor : moveClauseInEditor
+    if (!canWrite || !editor || !organise(editor, id, direction)) return
     if (source.current) delete source.current.dataset.inspecting
     source.current = null
     setTrail([])
@@ -816,6 +820,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     clause: remote.confirmed.draft.order.includes(active) ? active : undefined,
   }) : undefined
   const activeIndex = draft.order.indexOf(active)
+  const activePlacement = outline.get(active)
   const outlineTabStop = outlineFocus && draft.clauses[outlineFocus] ? outlineFocus : draft.order[Math.max(activeIndex, 0)]
   const hintedBody = hint ? draft.clauses[targetClause(hint.target)] : undefined
   const localLabel = { ready: "Local draft", saved: "Saved locally", failed: "Could not save", recover: "Sample loaded" }[saveState]
@@ -1014,11 +1019,12 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           <div className="outline-items" onKeyDown={navigateOutline} onBlur={event => {
             if (!event.currentTarget.contains(event.relatedTarget)) setOutlineFocus(null)
           }}>
-            {draft.order.map((id, index) => <button key={id} type="button" className="outline-item"
+            {[...outline.values()].map(({ id, number, depth }) => <button key={id} type="button" className="outline-item"
+              data-clause-depth={depth || undefined} style={depth ? { marginInlineStart: Math.min(depth, 4) * 7 } : undefined}
               tabIndex={outlineTabStop === id ? 0 : -1}
               aria-current={active === id ? "location" : undefined}
               onFocus={() => setOutlineFocus(id)} onClick={() => selectClause(id)}>
-              <span>{String(index + 1).padStart(2, "0")}</span><span>{targetTitle(id, draft.clauses)}</span>
+              <span>{String(number).padStart(2, "0")}</span><span>{targetTitle(id, draft.clauses)}</span>
             </button>)}
           </div>
           {clauseForm && <form className="outline-add" key={clauseForm.cursor ? clauseForm.kind + "-at-cursor" : clauseForm.kind} hidden={!editable} onSubmit={submitClauseTitle}>
@@ -1035,10 +1041,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           <div className="outline-footer">
             <span className="outline-count"><FileText size={15} />{draft.order.length} clauses</span>
             {editable && <div className="outline-move" aria-label="Move the selected clause">
-              <Button size="icon-sm" variant="ghost" disabled={!editor || activeIndex <= 0}
+              <Button size="icon-sm" variant="ghost" disabled={!editor || !activePlacement?.previous}
                 aria-label="Move selected clause up" title="Move selected clause up" onClick={() => reorder(-1)}><ArrowUp /></Button>
-              <Button size="icon-sm" variant="ghost" disabled={!editor || activeIndex >= draft.order.length - 1}
+              <Button size="icon-sm" variant="ghost" disabled={!editor || !activePlacement?.next}
                 aria-label="Move selected clause down" title="Move selected clause down" onClick={() => reorder(1)}><ArrowDown /></Button>
+              <Button size="icon-sm" variant="ghost" disabled={!editor || !activePlacement?.parent}
+                aria-label={t("promote")} title={t("promote")} onClick={() => reorder(-1, true)}><IndentDecrease aria-hidden="true" /></Button>
+              <Button size="icon-sm" variant="ghost" disabled={!editor || !activePlacement?.previous}
+                aria-label={t("nest")} title={t("nest")} onClick={() => reorder(1, true)}><IndentIncrease aria-hidden="true" /></Button>
               <RemoveClauseControl clause={active} disabled={!editor || draft.order.length <= 1} editor={editor} selectClause={selectClause} />
             </div>}
           </div>
@@ -1166,10 +1176,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               ? footnote.text : "This footnote changed. Open its marker again."}</p>
           </> : viewed ? <>
             {trail.length > 1 && <Button className="-ml-2 mb-4" variant="ghost" size="sm" onClick={back}><ArrowLeft />Back</Button>}
-            <p className="eyebrow">{targetLabel(viewed, draft.order)}</p>
+            <p className="eyebrow">{targetLabel(viewed, outline)}</p>
             <h3 ref={heading} tabIndex={-1}>{targetTitle(viewed, draft.clauses)}</h3>
             {contextBody ? <>
-              <InspectorPassage body={contextBody} order={draft.order} open={openTarget} />
+              <InspectorPassage body={contextBody} order={outline} open={openTarget} />
               <Button variant="outline" onClick={() => selectClause(context)}><ArrowDown />Go to clause</Button>
             </> : <p className="passage">The linked clause was removed.</p>}
             {editable && editor && documentReference && trail.length === 1 && <ClauseLinkDialog editor={editor} draft={draft}
@@ -1188,7 +1198,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               {related.length === 0 && <p className="empty-links">No outgoing references.</p>}
               {related.map(([target, relationships]) => <button key={target} type="button" className="reference-card" data-target={target}
                 onClick={event => openTarget(target, event.currentTarget)}>
-                <span className="reference-card-label">{targetLabel(target, draft.order)}</span>
+                <span className="reference-card-label">{targetLabel(target, outline)}</span>
                 <span className="reference-card-title">{targetTitle(target, draft.clauses)}<ArrowRight size={16} /></span>
                 {[...relationships].some(type => type !== "cross-reference") && <span className="reference-card-label">
                   {[...relationships].map(type => referenceRelationshipLabels[type]).join(" · ")}
@@ -1199,7 +1209,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               <h4>Possible references from the wording</h4>
               {possibleTargets.map(target => <button key={target} type="button" className="reference-card" data-target={target}
                 onClick={event => openTarget(target, event.currentTarget)}>
-                <span className="reference-card-label">{targetLabel(target, draft.order)}</span>
+                <span className="reference-card-label">{targetLabel(target, outline)}</span>
                 <span className="reference-card-title">{targetTitle(target, draft.clauses)}<ArrowRight size={16} aria-hidden="true" /></span>
               </button>)}
             </section>}
@@ -1212,8 +1222,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       </aside>
     </div>
     {hint && hint.target !== trail[0] && <div className="reference-hint" style={{ [hint.above ? "bottom" : "top"]: hint.edge, left: hint.left }} aria-hidden="true">
-      <span className="reference-hint-label">{targetLabel(hint.target, draft.order)}</span>
-      <strong>{targetTitle(hint.target, draft.clauses)}</strong><p>{hintedBody ? excerpt(hintedBody, draft.order) : "The linked clause was removed."}</p>
+      <span className="reference-hint-label">{targetLabel(hint.target, outline)}</span>
+      <strong>{targetTitle(hint.target, draft.clauses)}</strong><p>{hintedBody ? excerpt(hintedBody, outline) : "The linked clause was removed."}</p>
     </div>}
   </div>
 }

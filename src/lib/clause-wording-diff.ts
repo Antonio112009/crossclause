@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { JSONContent } from "@tiptap/core"
 import { diffWordsWithSpace } from "diff"
-import { contractParagraphs, type ClauseId } from "./contract.ts"
+import type { ClauseNumbering } from "./clause-hierarchy.ts"
+import { contractParagraphs } from "./contract.ts"
 import { passageInlineText } from "./passage-inline-text.ts"
 
-type PassageSource = { body: JSONContent; order: readonly ClauseId[] }
+type PassageSource = { body: JSONContent; order: ClauseNumbering }
 export type PassageRange = { start: number; end: number }
 type InlineRange = PassageRange & { node: JSONContent }
 export type PassageHighlights = ReadonlyMap<JSONContent, readonly PassageRange[]>

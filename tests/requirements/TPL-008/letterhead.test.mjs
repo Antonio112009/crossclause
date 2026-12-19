@@ -28,7 +28,7 @@ test("TPL-008 letterhead values are bounded and enter client markup as literal t
   const rendered = renderPrintDocument({ title: "Test", supplier: "", client: "", clauses: [] }, parsed)
   assert.match(rendered, /size: 215\.9mm 279\.4mm; margin: 27mm/)
   assert.match(rendered, /Arial, "Liberation Sans", sans-serif/)
-  assert.match(rendered, /h1, h2 \{ color: #1e4f71; \}/)
+  assert.match(rendered, /h1, h2, h3, h4, h5, h6 \{ color: #1e4f71; \}/)
   assert.match(rendered, /Company &lt;Sales&gt; &amp; partners/)
   assert.match(rendered, /Company &lt;\/style&gt; &amp; &quot;partners&quot;/)
   assert.equal((rendered.match(/<\/style>/g) ?? []).length, 1)

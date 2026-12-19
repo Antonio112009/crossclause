@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { clauseOutline } from "@/lib/clause-hierarchy"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { targetTitle } from "@/lib/contract"
 import { contractComparisonHref, readContractTab } from "@/lib/contract-tabs"
@@ -41,9 +42,9 @@ export default async function ContractComparisonPage({ params, searchParams }: {
         <p>{source.project} · Revision {source.revision}</p>
         <p>{source.law ? `Governing law · ${source.law}` : "Governing law to be selected"}</p>
         <a className="stored-project-link" href={source.href}>Open source revision</a>
-        {source.draft.order.map((id, index) => <section className="mt-5" key={id}>
-          <h3 className="text-base font-semibold">{index + 1}. {targetTitle(id, source.draft.clauses)}</h3>
-          <InspectorPassage body={source.draft.clauses[id]} order={source.draft.order} />
+        {[...clauseOutline(source.draft).values()].map(({ id, number }) => <section className="mt-5" key={id}>
+          <h3 className="text-base font-semibold">{number}. {targetTitle(id, source.draft.clauses)}</h3>
+          <InspectorPassage body={source.draft.clauses[id]} order={clauseOutline(source.draft)} />
         </section>)}
       </section>)}
     </div></RecheckOnRestore>

@@ -86,9 +86,9 @@ function printStyle(style: LetterheadStyle) {
   .client-logo[data-alignment="centre"] { margin-inline: auto; }
   .client-logo[data-alignment="right"] { margin-inline: auto 0; }
   .letterhead-line { color: ${style.colour}; font-weight: bold; margin-block-end: 8pt; }
-  h1, h2 { color: ${style.colour}; }
+  h1, h2, h3, h4, h5, h6 { color: ${style.colour}; }
   h1 { font-size: 30pt; line-height: 1.16; margin: 6pt 0; }
-  h2 { font-size: 13pt; margin-block: 14pt 4pt; break-after: avoid; }
+  h2, h3, h4, h5, h6 { font-size: 13pt; margin-block: 14pt 4pt; break-after: avoid; }
   p { margin-block: 0 7pt; orphans: 3; widows: 3; }
   ul, ol { padding-inline-start: 18pt; }
   table { border-collapse: collapse; table-layout: fixed; inline-size: 100%; margin-block: 8pt 12pt; }
@@ -122,11 +122,12 @@ export function renderPrintDocument(draft: ClientDraft, style: Readonly<Letterhe
   const footnotes: string[] = []
   const clauses = draft.clauses.map(clause => {
     const body = clause.blocks.map(block => printBlock(block, footnotes)).join("")
-    return `<section id="${escapeHtml(printClauseAnchor(clause.id))}"><h2>${escapeHtml(clause.heading)}</h2>${body}</section>`
+    const heading = `h${Math.min(2 + (clause.depth ?? 0), 6)}`
+    return `<section id="${escapeHtml(printClauseAnchor(clause.id))}"><${heading}>${escapeHtml(clause.heading)}</${heading}>${body}</section>`
   }).join("\n")
   const contents = style.contents && draft.clauses.length ? `<nav class="client-contents" aria-labelledby="contents-title">
 <h2 id="contents-title">Contents</h2><ul>${draft.clauses.map(clause =>
-    `<li><a href="#${escapeHtml(printClauseAnchor(clause.id))}">${escapeHtml(clause.heading)}</a></li>`).join("")}</ul></nav>` : ""
+    `<li${clause.depth ? ` style="margin-inline-start:${Math.min(clause.depth, 6) * 8}pt"` : ""}><a href="#${escapeHtml(printClauseAnchor(clause.id))}">${escapeHtml(clause.heading)}</a></li>`).join("")}</ul></nav>` : ""
   const notes = footnotes.map((text, index) => `<li id="footnote-${index + 1}">${escapeHtml(text)}</li>`).join("\n")
   const parties = [draft.supplier, draft.client].filter(Boolean).map(escapeHtml).join(" and ")
   const title = escapeHtml(draft.title)

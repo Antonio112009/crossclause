@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
+import { clauseOutline } from "@/lib/clause-hierarchy"
 import { useId, useRef, useState, type FormEvent } from "react"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import type { Editor } from "@tiptap/react"
@@ -66,7 +67,7 @@ export function RemoveClauseControl({ clause, disabled, editor, selectClause }: 
         <p>Removing <strong>{targetTitle(removal.clause, removal.draft.clauses)}</strong> affects these clauses.</p>
         <ul className="list-disc space-y-2 pl-5">
           {removal.impact.map(({ clause: id, via }) => <li key={id}>
-            <strong>{targetLabel(id, removal.draft.order)} · {targetTitle(id, removal.draft.clauses)}</strong>
+            <strong>{targetLabel(id, clauseOutline(removal.draft))} · {targetTitle(id, removal.draft.clauses)}</strong>
             <p>{via.length ? `Via ${via.map(link => targetTitle(link, removal.draft.clauses)).join(" → ")}`
               : "Direct reference will remain unresolved"}</p>
           </li>)}

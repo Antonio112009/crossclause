@@ -9,6 +9,7 @@ const snapshotPrint = "src/app/workspace/[organisationId]/projects/[projectId]/c
 const inputs = [
   "pnpm-lock.yaml",
   "scripts/run-pdf-renderer.mjs",
+  "src/lib/clause-hierarchy.ts",
   "src/lib/contract.ts",
   "src/lib/docx.ts",
   "src/lib/letterheads.ts",

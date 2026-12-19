@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
+import { clauseOutline } from "@/lib/clause-hierarchy"
 import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from "react"
 import type { JSONContent } from "@tiptap/core"
 import type { Editor } from "@tiptap/react"
@@ -105,7 +106,7 @@ export function ClauseLinkDialog({ editor, draft, triggerRef, editing }: {
   const wording = selection?.wording
   const label = editing ? "Edit this reference" : "Insert clause reference"
   const destination = selection?.target ? targetClause(selection.target) : null
-  const destinations = selection ? draft.order.map(clause => ({ clause, title: targetTitle(clause, draft.clauses) })) : []
+  const destinations = selection ? [...clauseOutline(draft).values()].map(({ id: clause, number }) => ({ clause, number, title: targetTitle(clause, draft.clauses) })) : []
   const repeatedHeading = new Set(destinations.map(({ title }) => title.toLocaleLowerCase("en-GB"))).size < destinations.length
   return <>
     {editing ? <Button type="button" size="sm" variant="outline" aria-haspopup="dialog" onClick={show}>{label}</Button>
@@ -129,7 +130,7 @@ export function ClauseLinkDialog({ editor, draft, triggerRef, editing }: {
             <select id={`${id}-target`} name="target" defaultValue={destination && draft.order.includes(destination) ? destination : ""}
               aria-describedby={repeatedHeading ? `${id}-duplicate` : undefined} required autoFocus>
               <option value="" disabled>Choose a clause</option>
-              {destinations.map(({ clause, title }, index) => <option key={clause} value={clause}>{index + 1}. {title}</option>)}
+              {destinations.map(({ clause, number, title }) => <option key={clause} value={clause}>{number}. {title}</option>)}
             </select>
             {repeatedHeading && <p id={`${id}-duplicate`}>Use clause numbers to distinguish clauses with the same heading.</p>}
           </div>
