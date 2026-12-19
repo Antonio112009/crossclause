@@ -48,6 +48,11 @@
     "failed": "Could not save this assignment. Try again."
   },
   "draftingDecisions": {
+    "inspectionSources": {
+      "title": "Inspection period in linked schedules",
+      "different": "The linked schedules give different values. Confirm which one applies.",
+      "source": "{value} · {title} · {snapshot} · revision {revision}"
+    },
     "prepareFollowUp": "Prepare follow-up flag",
     "followUpUnavailable": "The saved question is unavailable for this clause. Reopen it from the contract.",
     "interview": {

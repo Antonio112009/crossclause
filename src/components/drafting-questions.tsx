@@ -5,11 +5,15 @@ import { useActionState, useEffect, useId, useRef, useState, type FormEvent } fr
 import type { Editor } from "@tiptap/react"
 import { useTranslations } from "next-intl"
 import { ArrowDown, X } from "lucide-react"
+import { DraftingScheduleSources } from "@/components/drafting-schedule-sources"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { noteLength } from "@/lib/clause-notes"
 import { appendDraftingWording, clauseStart, references, targetClause, targetLabel, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
 import { contractLink } from "@/lib/contract-links"
-import { conditionalPaymentQuestions, draftingDecisionLabels, draftingQuestions, type DraftingDecision, type DraftingGuidance } from "@/lib/drafting-questions"
+import {
+  conditionalPaymentQuestions, draftingDecisionLabels, draftingQuestions, inspectionPeriodQuestion,
+  type DraftingDecision, type DraftingGuidance, type InspectionScheduleSource,
+} from "@/lib/drafting-questions"
 
 type Question = ReturnType<typeof draftingQuestions>[number]
 type DecisionAction = NonNullable<DraftingGuidance["actions"]>[string]
@@ -113,7 +117,7 @@ function DraftingAnswerWording({ editor, target, heading, decision }: {
   </>
 }
 
-function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past, editor }: {
+function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past, editor, inspectionSources }: {
   question: Question
   editor: Editor | null
   draft: OrderedDraft
@@ -122,6 +126,7 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
   past?: boolean
   decision?: DraftingDecision
   action?: DecisionAction
+  inspectionSources?: InspectionScheduleSource[]
   revision: number
   contractHref: string
   goToClause: (clause: ClauseId) => void
@@ -151,6 +156,7 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
         </Button>
       </li>)}
     </ul>}
+    {!past && question.id === inspectionPeriodQuestion && <DraftingScheduleSources sources={inspectionSources} />}
     {decision?.needsReview && !past && <p className="drafting-question-reason">{t("inspectionPeriodChanged")}</p>}
     {decision && <div className="drafting-decision">
       <p><strong>{draftingDecisionLabels[decision.state]}</strong> · {decision.author}</p>
@@ -246,6 +252,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   const card = (question: Question, { hidden, past }: { hidden?: boolean; past?: boolean } = {}) => (
     <QuestionCard key={question.id} question={question} draft={draft} hidden={hidden} inspect={inspect} past={past}
       decision={decisions.get(question.id)} action={guidance.actions?.[question.id]}
+      inspectionSources={guidance.inspectionSources?.agreementRevision === revision ? guidance.inspectionSources.sources : undefined}
       revision={revision} contractHref={contractHref} goToClause={goToClause} editor={editor} />
   )
   if (!ranked.length && !past.length) return null

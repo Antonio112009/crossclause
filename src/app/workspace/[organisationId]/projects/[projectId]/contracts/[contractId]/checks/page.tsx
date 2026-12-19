@@ -5,17 +5,20 @@ import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
+import { DraftingScheduleSources } from "@/components/drafting-schedule-sources"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { buttonVariants } from "@/components/ui/button"
 import { noteReasons } from "@/lib/clause-notes"
 import { contractLink } from "@/lib/contract-links"
+import { inspectionPeriodQuestion } from "@/lib/drafting-questions"
 import {
   findingCategories, findingSeverities, integrityClauseChecks, integrityCleanResult, integrityCoverageGaps,
   integrityRulesVersion, integritySnapshotQuery, parseIntegrityRulesVersion, supportedIntegrityRulesVersions,
 } from "@/lib/draft-integrity"
 import { listDiscussionColleagues, listNotesOnRemovedClauses } from "@/server/contract-notes"
 import { listDraftingDecisions } from "@/server/drafting-decisions"
+import { listInspectionScheduleSources } from "@/server/drafting-schedule-sources"
 import { integrityCheck, listIntegrityRuns, type IntegrityRun } from "@/server/integrity-runs"
 import { readSnapshotIntegrity } from "@/server/snapshot-integrity"
 import { validUuid } from "@/server/organisations"
@@ -119,8 +122,10 @@ export default async function IntegrityPage({ params, searchParams }: {
   if (!report) notFound()
   const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, scheduleCoverage, previous, templateInputs, assignments } = report
   const questionPrompts = report.questionPrompts
-  const [questionDecisions, removedNotes, questionText, assignmentText, colleagues, findingText] = await Promise.all([
+  const [questionDecisions, inspectionSources, removedNotes, questionText, assignmentText, colleagues, findingText] = await Promise.all([
     questionPrompts?.length ? listDraftingDecisions(pool, scope, snapshot.revision).catch(() => null) : [],
+    questionPrompts?.some(question => question.id === inspectionPeriodQuestion)
+      ? listInspectionScheduleSources(pool, scope, snapshot.revision, snapshot.id).catch(() => undefined) : undefined,
     listNotesOnRemovedClauses(pool, scope, snapshot.revision).catch(() => null),
     getTranslations("draftingDecisions"), getTranslations("findingAssignment"),
     canDecide && findings.length ? listDiscussionColleagues(pool, scope).catch(() => null) : [],
@@ -204,6 +209,7 @@ export default async function IntegrityPage({ params, searchParams }: {
                 <strong>{question.text}</strong>
                 <span>{status} · {question.heading}</span>
                 {decision?.needsReview && <p>{questionText("inspectionPeriodChanged")}</p>}
+                {question.id === inspectionPeriodQuestion && <DraftingScheduleSources sources={inspectionSources} />}
               </div>
               {question.target && <Link href={contractLink(contractHref, { revision: snapshot.revision, clause: question.target })}>
                 Open clause in revision {snapshot.revision}
