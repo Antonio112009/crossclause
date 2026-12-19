@@ -4,6 +4,7 @@ import { validLogoSha256 } from "./letterhead-logo.ts"
 export const letterheadNameLimit = 120
 export const letterheadHeadingLimit = 120
 export const letterheadMarginLineLimit = 64
+export const letterheadPrintMarginFontSize = 8
 export const letterheadBodySize = { min: 10, max: 14, default: 11.5, step: 0.5 } as const
 export const letterheadListIndent = { choices: [12, 18, 24], default: 18 } as const
 export const letterheadFootnoteSizes = [8, 8.5, 9, 9.5, 10, 10.5, 11, 11.5, 12] as const
@@ -41,6 +42,11 @@ export type LetterheadStyle = {
   bodyFontSize?: number
   listIndent?: number
   footnoteFontSize?: number
+}
+
+export function letterheadPrintMarginWidths({ paper, margin }: Pick<LetterheadStyle, "paper" | "margin">) {
+  const runningHeader = letterheadPaper[paper].width - 2 * margin
+  return { runningHeader, footer: runningHeader - 25 }
 }
 
 export function resolveLetterheadLogoAlignment(style: LetterheadStyle) {

@@ -44,7 +44,7 @@ export default async function OrganisationLetterheads({ params, searchParams }: 
   const saved = version === undefined ? latest : versions.find(item => item.version === Number(version))
   if (requested && !saved) notFound()
 
-  const [logo, t, format, { letterheadDesigner }, home] = await Promise.all([
+  const [logo, t, format, { letterheadDesigner, marginWarnings }, home] = await Promise.all([
     resolveClientLogo(pool, scope, saved?.logoSha256).catch(() => null),
     getTranslations("letterheadDesigner"), getFormatter(), getMessages(), getTranslations("home"),
   ])
@@ -78,7 +78,7 @@ export default async function OrganisationLetterheads({ params, searchParams }: 
         </Link>)}
       </nav>}
     </section>}
-    <NextIntlClientProvider messages={{ letterheadDesigner }}>
+    <NextIntlClientProvider messages={{ letterheadDesigner, marginWarnings }}>
       <LetterheadDesigner key={(saved?.id ?? "new") + ":" + (saved?.version ?? 0)}
         initial={saved ?? { ...plainLetterhead, name: "" }} editing={Boolean(saved)} action={save}
         initialLogo={logo && letterheadLogoDataUrl(logo)} />

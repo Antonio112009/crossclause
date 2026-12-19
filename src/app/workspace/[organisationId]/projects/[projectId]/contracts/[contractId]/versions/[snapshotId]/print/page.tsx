@@ -8,8 +8,10 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { SnapshotPdfDownload } from "@/components/snapshot-pdf-download"
 import { CopySubstitutionList } from "@/components/copy-substitution-list"
+import { LetterheadMarginWarnings } from "@/components/letterhead-margin-warnings"
 import { SnapshotPrintFrame } from "@/components/snapshot-print-frame"
 import { validUuid } from "@/server/organisations"
+import { letterheadTypefaces, plainLetterhead } from "@/lib/letterheads"
 import { pendingCopySubstitutions } from "@/lib/text-variables"
 import { readClientSnapshot } from "@/server/client-snapshot"
 import { readCopySubstitutions } from "@/server/copy-substitutions"
@@ -45,6 +47,8 @@ export default async function SnapshotPrintPage({ params }: {
       <h1>{text("namedTitle")}</h1>
       <p>{source.draft.title} · {source.snapshot.name} · {text("namedRevision", { revision: source.snapshot.revision })}</p>
       <CopySubstitutionList fields={substitutions} />
+      <p>{text("wordPagination", { font: letterheadTypefaces[source.letterhead?.typeface ?? plainLetterhead.typeface].word })}</p>
+      {source.letterhead && <LetterheadMarginWarnings style={source.letterhead} />}
       <div className="flex flex-wrap gap-2">
         <a href={`${versions}/${snapshotId}/print/word`}
           className={buttonVariants({ variant: "outline", className: "mt-3" })}>{text("wordDownload")}</a>

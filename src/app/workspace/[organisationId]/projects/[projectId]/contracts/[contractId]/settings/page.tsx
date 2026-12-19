@@ -35,7 +35,7 @@ export default async function ContractSettingsPage({ params }: {
   const contract = await readContract(pool, scope).catch(() => undefined)
   if (contract === undefined) return <IdentityUnavailable />
   if (!contract?.canEdit) notFound()
-  const [letterheads, clients, companyProfiles, companyText, { contractLetterhead }] = await Promise.all([
+  const [letterheads, clients, companyProfiles, companyText, { contractLetterhead, marginWarnings }] = await Promise.all([
     listProjectLetterheads(pool, scope).catch(() => undefined),
     listProjectClients(pool, scope).catch(() => null),
     readOrganisation(pool, scope)
@@ -80,7 +80,7 @@ export default async function ContractSettingsPage({ params }: {
     </section>
     <section className="workspace-projects" aria-labelledby="contract-layout-title">
       <h2 id="contract-layout-title">Client layout</h2>
-      {letterheads ? <NextIntlClientProvider messages={{ contractLetterhead }}>
+      {letterheads ? <NextIntlClientProvider messages={{ contractLetterhead, marginWarnings }}>
         <LetterheadForm key={contract.revision}
           selected={contract.letterhead} letterheads={letterheads} previewHref={href + "/preview"} revision={contract.revision}
           action={saveContractPresentation.bind(null, organisationId, projectId, contractId, randomUUID(), contract.revision)} />

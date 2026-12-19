@@ -799,6 +799,11 @@ button:not([disabled]) { cursor: pointer; }
 .letterhead-controls fieldset { display: grid; gap: 12px; }
 .letterhead-controls legend { font-weight: 700; margin-bottom: 12px; }
 .letterhead-controls input[type="color"] { min-height: 38px; width: 100%; }
+.letterhead-margin-warnings ul {
+  margin: .5rem .75rem; padding: .5rem .75rem; border-inline-start: 3px solid #865000;
+  border-radius: 4px; background: #fff3cc; color: #674910; font-size: 13px;
+}
+.letterhead-margin-warnings li + li { margin-block-start: .25rem; }
 .letterhead-sample { min-width: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--background); }
 .letterhead-sample header, .letterhead-sample > p { padding: .75rem; }
 .letterhead-sample h2 { font-weight: 700; }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ClauseId, ClientBlock, ClientDraft, ClientInline } from "./contract.ts"
 
-import { letterheadBodySize, letterheadPaper, letterheadTypefaces, letterheadWatermarkColour, letterheadWatermarks, plainLetterhead, resolveLetterheadLogoAlignment, type LetterheadStyle } from "./letterheads.ts"
+import { letterheadBodySize, letterheadPaper, letterheadPrintMarginFontSize, letterheadPrintMarginWidths, letterheadTypefaces, letterheadWatermarkColour, letterheadWatermarks, plainLetterhead, resolveLetterheadLogoAlignment, type LetterheadStyle } from "./letterheads.ts"
 
 const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as const
 const marks = { bold: "strong", italic: "em", strike: "s", underline: "u", code: "code" } as const
@@ -60,11 +60,12 @@ function printStyle(style: LetterheadStyle) {
   const { width, height } = letterheadPaper[style.paper]
   const margin = style.margin + "mm"
   const font = letterheadTypefaces[style.typeface].css
+  const available = letterheadPrintMarginWidths(style)
   const footer = style.footer
-    ? `@bottom-left { content: ${cssString(style.footer)}; width: ${width - style.margin * 2 - 25}mm; overflow-wrap: anywhere; font: 8pt ${font}; }`
+    ? `@bottom-left { content: ${cssString(style.footer)}; width: ${available.footer}mm; overflow-wrap: anywhere; font: ${letterheadPrintMarginFontSize}pt ${font}; }`
     : ""
   const runningHeader = style.runningHeader
-    ? `@top-left { content: ${cssString(style.runningHeader)}; width: ${width - style.margin * 2}mm; overflow-wrap: anywhere; color: ${style.colour}; font: 8pt ${font}; }`
+    ? `@top-left { content: ${cssString(style.runningHeader)}; width: ${available.runningHeader}mm; overflow-wrap: anywhere; color: ${style.colour}; font: ${letterheadPrintMarginFontSize}pt ${font}; }`
     : ""
   return `
   @page { size: ${width}mm ${height}mm; margin: ${margin}; @bottom-right { content: counter(page) " / " counter(pages); font: 9pt system-ui; } ${footer} ${runningHeader} }
