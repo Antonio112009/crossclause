@@ -117,6 +117,7 @@ export default async function ContractPage({ params, searchParams }: {
     variableSources: canEdit ? {
       snapshotLabels: contractHref + "/versions/labels",
       companyDetails: organisation.role === "owner" ? contractHref + "/settings/company-names?include=details" : undefined,
+      companyPaymentTerms: organisation.role === "owner" ? contractHref + "/settings/company-names?include=payment" : undefined,
       partyNames: contractHref + "/settings/party-names",
       transactionTerms: contractHref + "/settings/transaction-terms",
     } : undefined,
