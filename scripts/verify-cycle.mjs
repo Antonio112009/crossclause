@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { refreshProgress } from './public-progress.mjs'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { createHash, randomUUID } from 'node:crypto'
 import { runRequirementSuite } from './run-requirement-suite.mjs'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -24,6 +26,18 @@ function requireProductionBuild() {
   if (!expected || !existsSync(actual) || read(actual) !== expected) {
     throw Error('Grouped or parallel verification requires a matching production build ID.')
   }
+}
+
+// Browser fixtures build the application themselves unless a matching bundle is named. Build it once for the
+// whole local cycle so that suites with several fixtures, such as OPS-005, stay within their time limit.
+async function prepareProductionBuild() {
+  if (process.env.CROSSCLAUSE_EXPECTED_BUILD_ID || !existsSync(join(root, 'package.json'))) return
+  const flags = process.env.CROSSCLAUSE_BROWSER_BUILD_WEBPACK === '1' ? ['build', '--webpack'] : ['build']
+  const build = spawn('pnpm', flags, {cwd:root, stdio:['ignore', 2, 2], signal:cancellation.signal,
+    env:{...process.env, NEXT_TELEMETRY_DISABLED:'1'}})
+  const [code] = await once(build, 'exit')
+  if (code !== 0) throw Error('The production build failed before the requirement suites ran.')
+  process.env.CROSSCLAUSE_EXPECTED_BUILD_ID = read(join(root, '.next', 'BUILD_ID'))
 }
 
 function suiteWorkers() {
@@ -236,7 +250,10 @@ async function main() {
   mkdirSync(history,{recursive:true})
   const lock = join(output,'cycle.lock')
   writeFileSync(lock,String(process.pid),{flag:'wx'})
-  try { await run(rows, gate, workers, groups) } finally { unlinkSync(lock) }
+  try {
+    if (!groups) await prepareProductionBuild()
+    await run(rows, gate, workers, groups)
+  } finally { unlinkSync(lock) }
 }
 process.on('SIGINT', interrupt)
 process.on('SIGTERM', interrupt)
