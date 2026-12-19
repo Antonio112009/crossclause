@@ -12,7 +12,7 @@ import { clauseOutline } from "@/lib/clause-hierarchy"
 import { targetTitle } from "@/lib/contract"
 import { contractRevisionNumber } from "@/lib/contract-links"
 import { draftingBriefFields } from "@/lib/drafting-brief"
-import { projectTemplateHeadingRows, type ProjectTemplateHeadings } from "@/lib/project-template-outlines"
+import { projectTemplateDraftingFields, projectTemplateHeadingRows, type ProjectTemplateHeadings } from "@/lib/project-template-outlines"
 import { readContractSnapshot } from "@/server/contract-snapshots"
 import { contractTitleLimit, readContract } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -76,6 +76,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
   const save = saveProjectTemplate.bind(null, organisationId, projectId, formId)
   const t = await getTranslations("projectTemplateVersion")
   const requiredSectionLabels = { title: t("requiredSections"), instruction: t("requiredSectionInstruction") }
+  const draftingDefaultLabels = { transactionType: t("transactionType"), ourRole: t("ourRole") }
   if (source) return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={library} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> Project templates
@@ -83,7 +84,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
     <header className="workspace-intro"><h1>Create an outline from a snapshot</h1>
       <p>{source.name} · Revision {source.revision}</p>
     </header>
-    <TemplateOutlineForm key={source.id} action={save} sourceOutline={source} indentation={t("indentation")} requiredSectionLabels={requiredSectionLabels} />
+    <TemplateOutlineForm key={source.id} action={save} sourceOutline={source} indentation={t("indentation")} requiredSectionLabels={requiredSectionLabels} draftingDefaultLabels={draftingDefaultLabels} />
   </IdentityShell>
   const nested = selected?.headingDepths?.some(depth => depth > 0)
   return <IdentityShell wide actions={<SignOutButton />}>
@@ -103,6 +104,14 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
       <section className="template-preview" aria-labelledby="selected-project-template">
         <header><h2 id="selected-project-template">{selected.name}</h2><p>{t("version", { number: selected.version })}</p></header>
         {selected.purpose && <p>{selected.purpose}</p>}
+        {selected.draftingDefaults && Object.keys(selected.draftingDefaults).length > 0 &&
+          <section aria-labelledby="project-template-defaults">
+            <h3 id="project-template-defaults">{t("draftingDefaults")}</h3>
+            <dl>{projectTemplateDraftingFields.map(({ name }) => {
+              const value = selected.draftingDefaults?.[name]
+              return value && <div key={name}><dt>{draftingDefaultLabels[name]}</dt><dd>{value}</dd></div>
+            })}</dl>
+          </section>}
         <section aria-labelledby="project-template-outline"><h3 id="project-template-outline">Clause outline</h3>
           <ol className={nested ? "template-numbered-outline" : undefined} role="list">
             {projectTemplateHeadingRows(selected).map(({ heading, depth, number }, index) =>
@@ -124,7 +133,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
         {!selected.withdrawn && selected.latestVersion === selected.version && <details className="workspace-projects">
           <summary>{t("edit")}</summary>
           <TemplateOutlineForm key={selected.id + ":" + selected.version + ":" + selected.availabilityVersion}
-            initial={selected} indentation={t("indentation")} requiredSectionLabels={requiredSectionLabels} submitLabel={t("publish")} action={publishProjectOutline.bind(null, organisationId, projectId,
+            initial={selected} indentation={t("indentation")} requiredSectionLabels={requiredSectionLabels} draftingDefaultLabels={draftingDefaultLabels} submitLabel={t("publish")} action={publishProjectOutline.bind(null, organisationId, projectId,
               selected.id, selected.version, selected.availabilityVersion, randomUUID())} />
         </details>}
         {canManage && <TemplateAvailabilityForm key={`${selected.id}:${selected.version}:${selected.availabilityVersion}`}
@@ -143,7 +152,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
     </section>}
     <details className="workspace-projects">
       <summary>Create a template outline</summary>
-      <TemplateOutlineForm key={formId} action={save} indentation={t("indentation")} requiredSectionLabels={requiredSectionLabels} />
+      <TemplateOutlineForm key={formId} action={save} indentation={t("indentation")} requiredSectionLabels={requiredSectionLabels} draftingDefaultLabels={draftingDefaultLabels} />
     </details>
   </IdentityShell>
 }

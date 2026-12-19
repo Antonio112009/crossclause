@@ -306,9 +306,10 @@ async function persistNewContract(client: PoolClient, scope: ContractScope, titl
     await client.query(`
       INSERT INTO crossclause.contract_revision
         (organisation_id, project_id, contract_id, revision, request_id, created_by, draft,
-          governing_law_code, governing_law_custom_name, letterhead, copy_review_variables)
-      VALUES ($1, $2, $3, 1, $4, $5, $6, $7, $8, $9, $10)
-    `, [organisationId, projectId, contractId, requestId, actorId, draft, ...lawValues, copy?.letterhead ?? null, reviewVariables])
+          governing_law_code, governing_law_custom_name, letterhead, copy_review_variables, drafting_brief)
+      VALUES ($1, $2, $3, 1, $4, $5, $6, $7, $8, $9, $10, $11)
+    `, [organisationId, projectId, contractId, requestId, actorId, draft, ...lawValues, copy?.letterhead ?? null,
+      reviewVariables, projectTemplate?.draftingDefaults ?? {}])
     return result.rows[0]
   }
 

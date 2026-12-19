@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { writableOrganisationIdentity } from "@/app/_identity"
-import { parseProjectTemplateOutline } from "@/lib/project-template-outlines"
+import { parseProjectTemplateOutlineForm } from "@/lib/project-template-outlines"
 import { validUuid } from "@/server/organisations"
 import { publishProjectTemplateVersion } from "@/server/project-templates"
 
@@ -15,8 +15,7 @@ export async function publishProjectOutline(organisationId: string, projectId: s
   if (![organisationId, projectId, templateId, requestId].every(validUuid)) return t("unavailable")
   const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return t("unverified")
-  const outline = parseProjectTemplateOutline(form.get("name"), form.get("purpose"), form.get("headings"),
-    form.getAll("requiredField"), form.getAll("requiredSection"))
+  const outline = parseProjectTemplateOutlineForm(form)
   if (!outline) return t("invalidOutline")
   const result = await publishProjectTemplateVersion(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,
