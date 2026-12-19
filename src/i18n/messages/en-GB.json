@@ -54,7 +54,28 @@
     "invalidWording": "Enter wording that can be used in the contract.",
     "wordingChanged": "The clause or answer changed. Close the preview and open it again before inserting.",
     "inspectionPeriodChanged": "The inspection period changed after this decision. Review what happens if the client does not respond.",
-    "needsReview": "Review after period change"
+    "needsReview": "Review after period change",
+    "history": {
+      "link": "Decision history",
+      "questionLink": "Decision history for {question} (opens in a new tab)",
+      "title": "Drafting decision history",
+      "back": "Back to version history",
+      "allQuestions": "History across all questions",
+      "entries": "Recorded decisions",
+      "unknownQuestion": "Question {id}",
+      "empty": "No recorded decisions here yet.",
+      "recordedClause": "Open recorded clause in revision {revision}",
+      "recordedRevision": "Open recorded revision {revision}",
+      "pagination": "Decision history pages",
+      "older": "Older decisions",
+      "newest": "Newest decisions",
+      "states": {
+        "answered": "Answered",
+        "deferred": "Deferred",
+        "inapplicable": "Inapplicable",
+        "reopened": "Reopened"
+      }
+    }
   },
   "language": {
     "label": "Interface language",

@@ -94,3 +94,54 @@ export async function recordDraftingDecision(pool: Pool, scope: ContractScope, i
     return prior.rowCount ? "saved" : "conflict"
   })
 }
+
+type DecisionCursor = { question: string; id: string }
+type DecisionHistoryFilter = { question?: string; before?: DecisionCursor }
+
+export function readDraftingDecisionHistory(pool: Pool, scope: ContractScope, filter: DecisionHistoryFilter) {
+  const pageSize = 20
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<{
+      title: string
+      starterId: string | null
+      starterVersion: number | null
+      event: Omit<DraftingDecision, "needsReview"> | null
+    }>(`
+      WITH visible_contract AS (
+        SELECT organisation_id, project_id, contract_id, title, starter_template_id, starter_template_version
+        FROM crossclause.contract
+        WHERE (organisation_id, project_id, contract_id) = ($1, $2, $3)
+          AND crossclause.has_project_editor_grant(organisation_id, project_id)
+      ), cursor AS (
+        SELECT decision.position FROM crossclause.drafting_question_decision AS decision
+        JOIN visible_contract USING (organisation_id, project_id, contract_id)
+        WHERE decision.question_key = $5::text AND decision.decision_id = $6::uuid
+          AND ($4::text IS NULL OR decision.question_key = $4)
+      )
+      SELECT contract.title, contract.starter_template_id AS "starterId",
+        contract.starter_template_version AS "starterVersion", to_jsonb(entry) - 'position' AS event
+      FROM visible_contract AS contract
+      LEFT JOIN LATERAL (
+        SELECT decision_id AS id, question_key AS question, state, revision, clause_id AS clause, body,
+          author_name AS author, recorded_at AS "recordedAt", position
+        FROM crossclause.drafting_question_decision
+        WHERE (organisation_id, project_id, contract_id) =
+          (contract.organisation_id, contract.project_id, contract.contract_id)
+          AND ($4::text IS NULL OR question_key = $4)
+          AND ($6::uuid IS NULL OR position < (SELECT position FROM cursor))
+        ORDER BY position DESC LIMIT $7
+      ) AS entry ON TRUE
+      WHERE $6::uuid IS NULL OR EXISTS (SELECT FROM cursor)
+      ORDER BY entry.position DESC
+    `, [scope.organisationId, scope.projectId, scope.contractId, filter.question ?? null,
+      filter.before?.question ?? null, filter.before?.id ?? null, pageSize + 1])
+    const head = rows[0]
+    if (!head) return null
+    const entries = rows.slice(0, pageSize).flatMap(({ event }) => event ? [event] : [])
+    const last = entries.at(-1)
+    return {
+      title: head.title, starterId: head.starterId, starterVersion: head.starterVersion, entries,
+      older: rows.length > pageSize && last ? { question: last.question, id: last.id } : undefined,
+    }
+  })
+}

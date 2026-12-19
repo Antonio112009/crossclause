@@ -156,9 +156,15 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
       <p><strong>{draftingDecisionLabels[decision.state]}</strong> · {decision.author}</p>
       <time dateTime={decision.recordedAt}>{decisionTime.format(new Date(decision.recordedAt))} UTC</time>
       {decision.body && <p className="clause-note-body">{decision.body}</p>}
-      <a className="stored-project-link" href={contractLink(contractHref, {
-        revision: decision.revision, clause: decision.clause ?? undefined,
-      })}>Open recorded revision {decision.revision}</a>
+      <div className="flex flex-wrap gap-x-3">
+        <a className="stored-project-link" href={contractLink(contractHref, {
+          revision: decision.revision, clause: decision.clause ?? undefined,
+        })}>Open recorded revision {decision.revision}</a>
+        <a className="stored-project-link" href={contractHref + "/decisions?" + new URLSearchParams({ question: question.id })}
+          target="_blank" rel="noopener" aria-label={t("history.questionLink", { question: question.text })}>
+          {t("history.link")}
+        </a>
+      </div>
       {editor && action && target && !past && !decision.needsReview && decision.state === "answered" && decision.body &&
         <DraftingAnswerWording editor={editor} target={target} heading={question.heading} decision={decision} />}
     </div>}
