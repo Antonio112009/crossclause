@@ -188,6 +188,8 @@
     "on": "On",
     "off": "Off",
     "keepIsolated": "Keep this organisation isolated",
+    "isolationHelp": "Isolation blocks search and copying between organisations. Recipients retain existing independent copies. Your device manages anything copied to the system clipboard.",
+    "isolationHistory": "Isolation history",
     "saveIsolation": "Save isolation setting",
     "saving": "Saving…",
     "projects": "Projects",
@@ -605,7 +607,17 @@
     "setUp": "Set up two-factor authentication",
     "invalid": "Choose a valid authentication requirement.",
     "unavailable": "These security settings are unavailable.",
-    "reopen": "Reopen security settings to review the latest requirement."
+    "reopen": "Reopen security settings to review the latest requirement.",
+    "isolationHistory": "Isolation history",
+    "isolationHistoryEmpty": "No isolation changes in this part of the history.",
+    "isolationHistoryUnavailable": "Could not load isolation history. Reload this page to try again.",
+    "isolationTurnedOff": "Isolation changed from on to off",
+    "isolationTurnedOn": "Isolation changed from off to on",
+    "isolationVersion": "Setting version {version}",
+    "isolationEventDetails": "Event details",
+    "isolationAuthorId": "Acting account ID",
+    "isolationLatest": "Latest isolation changes",
+    "isolationEarlier": "Earlier isolation changes"
   },
   "snapshotCopy": {
     "reviewOptions": "Review copy options",
