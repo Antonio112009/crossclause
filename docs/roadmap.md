@@ -17,21 +17,21 @@ Use the dependency column to schedule independent work. A package can develop ag
 | Package | Depends on | Owned IDs | Exit demonstration |
 | --- | --- | --- | --- |
 | A · Installation and identity | Shared contracts | OPS-001–005, ORG-001–004, ORG-006 | Clean self-hosted start, denied access, audit and isolated restore |
-| B · Workspace | A | ORG-007, ORG-009, ORG-011–012, UX-001, UX-003–005, UX-010, OPS-006 | Keyboard and touch navigation, profile and folder separation |
-| C · Document core | A, editor decision | DOC-001–004, DOC-010–012, DOC-014, DOC-017, UX-006–008, UX-012, LAW-001 | Stable identity across edits, snapshot, undo and view changes |
+| B · Workspace | A | ORG-007, ORG-009, ORG-011–012, UX-001, UX-003–005, UX-010, UX-015, OPS-006 | Keyboard and touch navigation, profile and folder separation |
+| C · Document core | A, editor decision | DOC-001–004, DOC-010–012, DOC-014, DOC-017, UX-006–008, UX-012, UX-014, LAW-001 | Stable identity across edits, snapshot, undo and view changes |
 | D · Collaboration | B, C | COL-001–005, DOC-013 | Two editors and one reader complete [Q](acceptance.md#q) |
 | E · Templates and rendering | C | TPL-001–002, TPL-004, TPL-007–008, DOC-006, DOC-009 | Reproducible client copies per [R](acceptance.md#r) |
-| F · Local review and search | C | LNK-001–003, LNK-007, LNK-009, REV-001–003, REV-010–011, DOC-005, DOC-015, OPS-007 | Complete [A](acceptance.md#a) with D and E. Benchmark and restore |
+| F · Local review and search | C | LNK-001–003, LNK-007, LNK-009–010, REV-001–003, REV-010–011, DOC-005, DOC-015, OPS-007 | Complete [A](acceptance.md#a) with D and E. Benchmark and restore |
 
 **M0 gate.** Complete A–F. Exercise the local portions of [O](acceptance.md#o) with synthetic panel content, then Q and R. Commands requiring later modules stay unavailable. No model or cloud dependency may block the first contract. Run the M0 gate.
 
 | Package | Depends on | Owned IDs | Exit demonstration |
 | --- | --- | --- | --- |
-| G · Data boundaries and profiles | M0 | OPS-008–009, ORG-005, ORG-008, ORG-010, LNK-004, LNK-008, API-010 | Client evidence, safe transfer and withdrawal |
-| H · Model services | M0, G processing policy | MDL-001–004, AST-001, AST-003, AST-005–007, API-009 | Metered, scoped chat with attribution and reversal |
+| G · Data boundaries and profiles | M0 | OPS-008–009, ORG-005, ORG-008, ORG-010, LNK-004, LNK-008, UX-017, API-010 | Client evidence, safe transfer and withdrawal |
+| H · Model services | M0, G processing policy | MDL-001–004, AST-001, AST-003, AST-005–007, UX-016, API-009 | Metered, scoped chat with attribution and reversal |
 | I · Legal evidence | G | LAW-002–005, LAW-007–011 | Local source changes and impact in [L](acceptance.md#l) |
 | J · Import and adaptive drafting | G, H | DOC-007, TPL-003, TPL-005–006, AST-002 | Interview and untrusted import with visible losses |
-| K · Contextual review | H, I, J | REV-004–009, REV-017–019, AST-004, LNK-005, UX-002, UX-009, UX-011, UX-013 | Cited findings, contextual actions and bilingual review |
+| K · Contextual review | H, I, J | REV-004–009, REV-017–019, AST-004, LNK-005, LNK-011–013, UX-002, UX-009, UX-011, UX-013 | Cited findings, contextual actions and bilingual review |
 | L · Scenarios | K | REV-012–016, SIM-001–006 | Replays with evidence, partial failure and bounded costs |
 | M · Negotiations | J, K | NEG-001–003, DOC-016 | Reconcile returned changes and reconstruct dated terms |
 | N · External tools | G, H | API-001–006, API-008, API-011–012 | Integrate each tool after its domain package. Prove restricted grants and revocation |
