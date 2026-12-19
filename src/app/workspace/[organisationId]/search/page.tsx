@@ -35,7 +35,7 @@ export default async function SearchPage({ params, searchParams }: {
   const project = active.find(item => item.id === requested)
   if (requested !== undefined && !project) notFound()
 
-  const [locale, t, { workspaceSearch }, home] = await Promise.all([
+  const [locale, t, { workspaceSearch, editorInspector }, home] = await Promise.all([
     getLocale(), getTranslations("workspaceSearch"), getMessages(), getTranslations("home"),
   ])
   return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
@@ -47,7 +47,7 @@ export default async function SearchPage({ params, searchParams }: {
       {organisation.role === "owner" && !organisation.isolated && !project &&
         <Link className="workspace-back" href={`/workspace/${organisationId}/search/organisations`}>{t("acrossOrganisations")}</Link>}
     </header>
-    <NextIntlClientProvider messages={{ workspaceSearch }}>
+    <NextIntlClientProvider messages={{ workspaceSearch, editorInspector: { noteReasons: editorInspector.noteReasons } }}>
       <WorkspaceSearch organisationId={organisationId} projects={projects} project={project?.id}
         starters={starterTemplates.map(({ id, title }) => ({ id, title }))} canFilterReview={organisation.role !== "reader"}
         canFilterRole={organisation.role === "owner" || organisation.role === "editor"} action={searchOrganisation.bind(null, organisationId)} />

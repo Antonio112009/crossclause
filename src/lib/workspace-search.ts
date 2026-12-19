@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { parseCalendarDate } from "./calendar-date.ts"
 import { parseDraftingBrief } from "./drafting-brief.ts"
+import type { NoteReason } from "./clause-notes.ts"
 import { contractTagLabel } from "./contract-tags.ts"
 import type { ClauseId } from "./contract.ts"
 import { parseGoverningLaw, type GoverningLaw } from "./governing-law.ts"
@@ -8,7 +9,7 @@ import { findStarterTemplate } from "./starter-templates.ts"
 
 export const searchQueryLimit = 160
 export const searchResultLimit = 20
-export const searchKinds = ["project", "client", "folder", "template", "contract", "snapshot", "clause", "note", "reply", "decision"] as const
+export const searchKinds = ["project", "client", "folder", "template", "contract", "snapshot", "clause", "note", "question", "reply", "decision"] as const
 
 export type WorkspaceSearchLaw = GoverningLaw | "unset"
 
@@ -69,6 +70,7 @@ export type WorkspaceSearchHit = {
   revision: number | null
   clause: ClauseId | null
   noteId: string | null
+  question?: { reason: Exclude<NoteReason, "note">; resolved: boolean }
   replyId?: string
   decision?: { id: string; question: string }
   snapshotId?: string

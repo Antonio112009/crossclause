@@ -1210,6 +1210,7 @@
       "snapshot": "Named versions",
       "clause": "Clauses",
       "note": "Internal notes",
+      "question": "Clause questions",
       "reply": "Discussion replies",
       "decision": "Drafting decisions"
     },
@@ -1220,6 +1221,8 @@
     "revision": "Revision {number}",
     "reply": "Discussion reply",
     "decision": "Drafting decision",
+    "questionOpen": "Open",
+    "questionResolved": "Resolved",
     "templateVersion": "Version {number}",
     "displayRole": "Our role · {role}",
     "compare": "Compare",

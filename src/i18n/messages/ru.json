@@ -1210,6 +1210,7 @@
       "snapshot": "Именованные версии",
       "clause": "Пункты договора",
       "note": "Внутренние заметки",
+      "question": "Вопросы к пунктам",
       "reply": "Ответы в обсуждениях",
       "decision": "Решения по вопросам договора"
     },
@@ -1220,6 +1221,8 @@
     "revision": "Редакция {number}",
     "reply": "Ответ в обсуждении",
     "decision": "Решение по вопросу договора",
+    "questionOpen": "Открыт",
+    "questionResolved": "Решён",
     "templateVersion": "Версия {number}",
     "displayRole": "Наша роль · {role}",
     "compare": "Сравнить",
