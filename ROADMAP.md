@@ -80,12 +80,12 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**42 of 135 requirements verified.**
+**42 of 143 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 42 / 60 | 18 |
-| M1 | 0 / 71 | 71 |
+| M0 | 42 / 63 | 21 |
+| M1 | 0 / 76 | 76 |
 | M2 | 0 / 4 | 4 |
 
 <details>
@@ -105,7 +105,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · B · Workspace — 9/10</summary>
+<summary>M0 · B · Workspace — 9/11</summary>
 
 - [x] [OPS-006](docs/requirements/operations.md#ops-006) Support comfortable reading · `verified` · `passed`
 - [ ] [ORG-007](docs/requirements/workspace.md#org-007) Maintain company details · `draft` · `partial`
@@ -117,11 +117,12 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [x] [UX-004](docs/requirements/interface.md#ux-004) Use shortcuts and the command palette · `verified` · `passed`
 - [x] [UX-005](docs/requirements/interface.md#ux-005) Start on a personal Home page · `verified` · `passed`
 - [x] [UX-010](docs/requirements/interface.md#ux-010) Keep the contract visually prominent · `verified` · `passed`
+- [ ] [UX-015](docs/requirements/interface.md#ux-015) Choose the sheet appearance while editing · `draft` · `untested`
 
 </details>
 
 <details>
-<summary>M0 · C · Document core — 11/14</summary>
+<summary>M0 · C · Document core — 11/15</summary>
 
 - [ ] [DOC-001](docs/requirements/drafting.md#doc-001) Start a draft · `draft` · `partial`
 - [x] [DOC-002](docs/requirements/drafting.md#doc-002) Edit structure · `verified` · `passed`
@@ -137,6 +138,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [x] [UX-007](docs/requirements/interface.md#ux-007) Inspect references alongside work in progress · `verified` · `passed`
 - [x] [UX-008](docs/requirements/interface.md#ux-008) Choose how to start a contract · `verified` · `passed`
 - [x] [UX-012](docs/requirements/interface.md#ux-012) Insert structured content with slash commands · `verified` · `passed`
+- [ ] [UX-014](docs/requirements/interface.md#ux-014) Work from one editor toolbar, menus and a status bar · `draft` · `untested`
 
 </details>
 
@@ -166,7 +168,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · F · Local review and search — 9/13</summary>
+<summary>M0 · F · Local review and search — 9/14</summary>
 
 - [x] [DOC-005](docs/requirements/drafting.md#doc-005) Approve a revision · `verified` · `passed`
 - [x] [DOC-015](docs/requirements/drafting.md#doc-015) Record external signing · `verified` · `passed`
@@ -175,6 +177,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [x] [LNK-003](docs/requirements/connections.md#lnk-003) Find comparable clauses · `verified` · `passed`
 - [x] [LNK-007](docs/requirements/connections.md#lnk-007) Inspect references without losing position · `verified` · `passed`
 - [ ] [LNK-009](docs/requirements/connections.md#lnk-009) Search the workspace · `draft` · `partial`
+- [ ] [LNK-010](docs/requirements/connections.md#lnk-010) Review the impact before moving a clause · `draft` · `untested`
 - [x] [OPS-007](docs/requirements/operations.md#ops-007) Measure performance · `verified` · `passed`
 - [x] [REV-001](docs/requirements/review.md#rev-001) Run checks · `verified` · `passed`
 - [x] [REV-002](docs/requirements/review.md#rev-002) Check integrity · `verified` · `passed`
@@ -185,7 +188,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M1 · G · Data boundaries and profiles — 0/8</summary>
+<summary>M1 · G · Data boundaries and profiles — 0/9</summary>
 
 - [ ] [API-010](docs/requirements/integrations.md#api-010) Populate Companies House details · `draft` · `untested`
 - [ ] [LNK-004](docs/requirements/connections.md#lnk-004) Curate reusable wording · `draft` · `untested`
@@ -195,11 +198,12 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [ORG-005](docs/requirements/workspace.md#org-005) Describe the parties · `draft` · `untested`
 - [ ] [ORG-008](docs/requirements/workspace.md#org-008) Link parent companies and subsidiaries · `draft` · `untested`
 - [ ] [ORG-010](docs/requirements/workspace.md#org-010) Build an evidence-based client profile · `draft` · `untested`
+- [ ] [UX-017](docs/requirements/interface.md#ux-017) Keep several projects open in parallel tabs · `draft` · `untested`
 
 </details>
 
 <details>
-<summary>M1 · H · Model services — 0/10</summary>
+<summary>M1 · H · Model services — 0/11</summary>
 
 - [ ] [API-009](docs/requirements/integrations.md#api-009) Share agent activity between the app and MCP · `draft` · `untested`
 - [ ] [AST-001](docs/requirements/assistant.md#ast-001) Ask, suggest and draft within any session · `draft` · `untested`
@@ -211,6 +215,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [MDL-002](docs/requirements/models.md#mdl-002) Select default and task-specific models · `draft` · `untested`
 - [ ] [MDL-003](docs/requirements/models.md#mdl-003) Estimate and limit spending · `draft` · `untested`
 - [ ] [MDL-004](docs/requirements/models.md#mdl-004) Inspect consumption · `draft` · `untested`
+- [ ] [UX-016](docs/requirements/interface.md#ux-016) Switch the right panel between clause tools and chat · `draft` · `untested`
 
 </details>
 
@@ -241,10 +246,13 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M1 · K · Contextual review — 0/15</summary>
+<summary>M1 · K · Contextual review — 0/18</summary>
 
 - [ ] [AST-004](docs/requirements/assistant.md#ast-004) Resolve contradictions on instruction · `draft` · `untested`
 - [ ] [LNK-005](docs/requirements/connections.md#lnk-005) Explore the link map · `draft` · `untested`
+- [ ] [LNK-011](docs/requirements/connections.md#lnk-011) Track references between contracts · `draft` · `untested`
+- [ ] [LNK-012](docs/requirements/connections.md#lnk-012) Explore reference chains on a link map · `draft` · `untested`
+- [ ] [LNK-013](docs/requirements/connections.md#lnk-013) Mark wording that depends on another clause · `draft` · `untested`
 - [ ] [REV-004](docs/requirements/review.md#rev-004) Compare obligations · `draft` · `untested`
 - [ ] [REV-005](docs/requirements/review.md#rev-005) Assess completeness · `draft` · `untested`
 - [ ] [REV-006](docs/requirements/review.md#rev-006) Review independently · `draft` · `untested`
