@@ -2,6 +2,7 @@
 import { createHash, randomUUID } from "node:crypto"
 import type { Pool, PoolClient } from "pg"
 import { applyVariableValues, draftTextVariables, readTextVariable, type TextVariable } from "../lib/text-variables.ts"
+import { clauseWithParent } from "../lib/clause-hierarchy.ts"
 import { readDraft, remapDraftAnchors, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
 import { parseDraftingBrief, type DraftingBrief } from "../lib/drafting-brief.ts"
 import { governingLawName, parseGoverningLaw, type GoverningLaw } from "../lib/governing-law.ts"
@@ -42,10 +43,14 @@ export function contractTitle(value: unknown) {
   return title && title.length <= contractTitleLimit && !title.includes("\0") ? title : null
 }
 
-function initialDraft(headings: readonly string[]) {
-  const clauses = headings.map(title => {
+function initialDraft(headings: readonly string[], headingDepths?: readonly number[] | null) {
+  const ancestors: ClauseId[] = []
+  const clauses = headings.map((title, index) => {
     const id: ClauseId = `clause-${randomUUID()}`
-    return [id, { type: "doc", attrs: { title }, content: [{ type: "paragraph" }] }] as const
+    const depth = headingDepths?.[index] ?? 0
+    const parent = depth ? ancestors[depth - 1] : null
+    ancestors[depth] = id
+    return [id, clauseWithParent({ type: "doc", attrs: { title }, content: [{ type: "paragraph" }] }, parent)] as const
   })
   return {
     version: 3,
@@ -295,7 +300,7 @@ async function persistNewContract(client: PoolClient, scope: ContractScope, titl
     RETURNING contract_id AS id, title
   `, [...keys, projectTemplate?.withdrawn ?? false, sourceProjectId])
   if (result.rows[0]) {
-    const draft = copy?.draft ?? initialDraft(starter?.clauses ?? projectTemplate?.headings ?? ["Introduction"])
+    const draft = copy?.draft ?? initialDraft(starter?.clauses ?? projectTemplate?.headings ?? ["Introduction"], projectTemplate?.headingDepths)
     await client.query(`
       INSERT INTO crossclause.contract_revision
         (organisation_id, project_id, contract_id, revision, request_id, created_by, draft,

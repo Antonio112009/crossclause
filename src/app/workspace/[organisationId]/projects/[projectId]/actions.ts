@@ -178,7 +178,7 @@ export async function saveProjectTemplate(organisationId: string, projectId: str
   const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
   const template = parseProjectTemplateOutline(form.get("name"), form.get("purpose"), form.get("headings"), form.getAll("requiredField"))
-  if (!template) return "Enter a template name and one to forty clause headings. Choose inputs from the available brief fields."
+  if (!template) return (await getTranslations("projectTemplateVersion"))("invalidOutline")
   const saved = await createProjectTemplate(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,
   }, templateId, template).catch(() => undefined)

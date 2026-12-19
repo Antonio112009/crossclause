@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
 import test from "node:test"
-import { parseProjectTemplateOutline } from "../../../src/lib/project-template-outlines.ts"
+import { parseProjectTemplateOutline, projectTemplateHeadingRows, projectTemplateOutlineText, validateProjectTemplateOutline } from "../../../src/lib/project-template-outlines.ts"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
 test("TPL-001 reusable outlines validate headings and normalise required brief fields", () => {
@@ -15,6 +15,21 @@ test("TPL-001 reusable outlines validate headings and normalise required brief f
   assert.equal(parseProjectTemplateOutline("Delivery", "", "a".repeat(97)), null)
   assert.equal(parseProjectTemplateOutline("Delivery", "", Array(41).fill("Heading").join("\n")), null)
   assert.equal(parseProjectTemplateOutline("Delivery", "", Array(40).fill("a".repeat(96)).join("\r\n")).headings.length, 40)
+})
+
+test("TPL-001 selected snapshot headings retain their nearest included ancestor", () => {
+  const full = "Scope\n  Exceptions\n    Holiday cover\n  Services\nPayment\n  Fees"
+  const outline = parseProjectTemplateOutline("Delivery", "", full)
+  assert.deepEqual(outline.headingDepths, [0, 1, 2, 1, 0, 1])
+  assert.deepEqual(projectTemplateHeadingRows(outline).map(row => row.number), ["1", "1.1", "1.1.1", "1.2", "2", "2.1"])
+  assert.equal(projectTemplateOutlineText(outline), full)
+  assert.equal(projectTemplateOutlineText(outline, [0, 2, 3, 5]), "Scope\n  Holiday cover\n  Services\nFees")
+  assert.equal(projectTemplateOutlineText(outline, [1, 2, 4]), "Exceptions\n  Holiday cover\nPayment")
+  assert.equal(parseProjectTemplateOutline("Delivery", "", "    Holiday cover"), null)
+  assert.equal(parseProjectTemplateOutline("Delivery", "", "Scope\n    Holiday cover"), null)
+  assert.equal(parseProjectTemplateOutline("Delivery", "", "Scope\n   Holiday cover"), null)
+  assert.equal(validateProjectTemplateOutline({ ...outline, headingDepths: [0] }), null)
+  assert.deepEqual(validateProjectTemplateOutline(outline), outline)
 })
 
 test("TPL-001 an editable project outline creates independent drafts with fixed provenance", () =>

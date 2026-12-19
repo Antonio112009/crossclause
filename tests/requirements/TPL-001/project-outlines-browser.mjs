@@ -107,7 +107,8 @@ try {
   for (let index = 4; index <= 41; index++) {
     const clause = `clause-${randomUUID()}`
     longer.order.push(clause)
-    longer.clauses[clause] = { type: "doc", attrs: { title: "Optional section " + index }, content: [{ type: "paragraph" }] }
+    longer.clauses[clause] = { type: "doc", attrs: { title: "Optional section " + index,
+      ...(index >= 40 && { parent: longer.order.at(-2) }) }, content: [{ type: "paragraph" }] }
   }
   assert.equal((await saveContract(pool, ownerScope, { requestId: randomUUID(), base: 1, draft: longer })).status, "saved")
   const marked = await changeContractDraftingBrief(pool, ownerScope, {
@@ -138,16 +139,53 @@ try {
   assert.equal(await owner.getByRole("checkbox", { name: "Other party", exact: true }).isChecked(), false)
   assert.equal(await owner.getByRole("checkbox", { name: "Currency", exact: true }).isChecked(), false)
   assert.equal(await input.inputValue(), "")
-  await owner.getByRole("checkbox", { name: "41. Optional section 41", exact: true }).check()
+  await owner.getByRole("checkbox", { name: "39.1.1. Optional section 41", exact: true }).check()
+  await owner.getByRole("checkbox", { name: "39. Optional section 39", exact: true }).check()
   await owner.getByRole("checkbox", { name: "1. Service scope", exact: true }).check()
   await owner.getByRole("button", { name: "Use selected headings", exact: true }).click()
-  assert.equal(await input.inputValue(), "Service scope\nOptional section 41")
-  await input.fill("General scope\nOptional section 41")
-  await owner.getByLabel("Template name", { exact: true }).fill("Selected project outline")
-  await owner.getByRole("button", { name: "Save template outline", exact: true }).click()
-  await owner.getByRole("heading", { name: "Selected project outline", exact: true }).waitFor()
-  assert.deepEqual(await owner.locator(".template-preview ol > li").allTextContents(), ["General scope", "Optional section 41"])
+  assert.equal(await input.inputValue(), "Service scope\nOptional section 39\n  Optional section 41")
+  const templateName = "Selected project outline"
+  await owner.getByLabel("Template name", { exact: true }).fill(templateName)
+  const saveOutline = owner.getByRole("button", { name: "Save template outline", exact: true })
+  const invalidOutline = "General scope\nOptional section 39\n    Optional section 41"
+  await input.fill(invalidOutline)
+  await saveOutline.click()
+  await owner.getByRole("alert").getByText(/without skipping a level/).waitFor()
+  assert.equal(await input.inputValue(), invalidOutline)
+  const editedOutline = "General scope\nOptional section 39\n  Optional section 41"
+  await input.fill(editedOutline)
+  await saveOutline.click()
+  await owner.getByRole("heading", { name: templateName, exact: true }).waitFor()
+  assert.deepEqual(await owner.locator(".template-preview ol > li").allTextContents(),
+    ["1. General scope", "2. Optional section 39", "2.1. Optional section 41"])
   assert.equal(await previewInputs(owner).count(), 0)
+  const nestedVersion = owner.url()
+  const nestedTemplate = new URL(nestedVersion).searchParams.get("template")
+  const nestedInput = { name: templateName, purpose: "", headings: ["General scope", "Optional section 39", "Optional section 41"],
+    headingDepths: [0, 0, 1] }
+  assert.equal((await createProjectTemplate(pool, scope, nestedTemplate, nestedInput)).version, 1)
+  assert.equal(await createProjectTemplate(pool, scope, nestedTemplate, { ...nestedInput, headingDepths: [0, 0, 0] }), null)
+
+  await owner.getByLabel("Contract title", { exact: true }).fill("Contract from nested template")
+  await owner.getByRole("button", { name: "Create from this outline", exact: true }).click()
+  await owner.waitForURL(/\/contracts\/[a-f0-9-]+$/)
+  const nestedScope = { ...scope, contractId: new URL(owner.url()).pathname.split("/").at(-1) }
+  const nested = await readContract(pool, nestedScope)
+  const children = nested.draft.order
+  assert.deepEqual(nested.draftingBrief, {})
+  assert(children.every(key => !longer.order.includes(key) && !nested.draft.clauses[key].content[0].content?.length))
+  assert.equal(nested.draft.clauses[children[2]].attrs.parent, children[1])
+  await owner.getByTestId("canvas").getByRole("heading", { name: "2.1. Optional section 41", exact: true }).waitFor()
+  await owner.goto(nestedVersion)
+  await owner.getByText("Edit as a new version", { exact: true }).click()
+  const publicationInput = owner.locator(".template-preview").getByRole("textbox", { name: "Clause headings, one per line", exact: true })
+  assert.equal(await publicationInput.inputValue(), editedOutline)
+  await publicationInput.fill("General scope\n  Optional section 39\n    Optional section 41")
+  await owner.getByRole("button", { name: "Publish new version", exact: true }).click()
+  await owner.waitForURL(/version=2$/)
+  assert.deepEqual(await owner.locator(".template-preview ol > li").allTextContents(),
+    ["1. General scope", "1.1. Optional section 39", "1.1.1. Optional section 41"])
+  assert.deepEqual((await readContract(pool, nestedScope)).draft, nested.draft)
 
   assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
   assert.equal((await editor.request.get(library)).status(), 404)

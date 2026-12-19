@@ -207,7 +207,8 @@
     "edit": "Edit as a new version",
     "publish": "Publish new version",
     "unverified": "Could not verify this request.",
-    "invalidOutline": "Enter a template name and one to forty clause headings. Choose inputs from the available brief fields.",
+    "indentation": "Use two leading spaces per subclause level.",
+    "invalidOutline": "Enter a template name and one to forty headings. Start at the top level and use two spaces per subclause level without skipping a level.",
     "conflict": "The template or its availability changed. Reopen the latest version before publishing.",
     "unavailable": "Could not publish this template version. Check that you can edit the project."
   },
