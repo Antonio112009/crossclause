@@ -90,26 +90,30 @@ try {
   const initial = await readContract(pool, scope)
   const [clause] = initial.draft.order
   const heading = "Порядок изменений"
-  await owner.goto(contract)
-  const outline = owner.getByRole("navigation", { name: "Document outline", exact: true })
-  await button(outline, "Rename selected clause").click()
-  await outline.getByLabel("Clause title", { exact: true }).fill(heading)
-  const rename = owner.waitForResponse(item => item.request().method() === "POST" && item.url() === contract)
-  await button(outline, "Save title").click()
-  assert((await rename).ok())
-  await owner.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
-  const renamed = await readContract(pool, scope)
+  const renameClause = async title => {
+    await owner.goto(contract)
+    const outline = owner.getByRole("navigation", { name: "Document outline", exact: true })
+    await button(outline, "Rename selected clause").click()
+    await outline.getByLabel("Clause title", { exact: true }).fill(title)
+    const rename = owner.waitForResponse(item => item.request().method() === "POST" && item.url() === contract)
+    await button(outline, "Save title").click()
+    assert((await rename).ok())
+    await owner.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
+    return readContract(pool, scope)
+  }
+  const renamed = await renameClause(heading)
   assert.equal(renamed.revision, initial.revision + 1)
   assert.equal(renamed.draft.clauses[clause].attrs.title, heading)
   assert(renamed.draft.clauses[clause].attrs.originalTitle)
-  const setRole = async role => {
+  const setBrief = async edit => {
     await owner.goto(contract + "/settings")
     const brief = owner.getByRole("region", { name: "Drafting brief", exact: true })
-    await brief.getByLabel("Our party’s role", { exact: true }).fill(role)
+    await edit(brief)
     await button(brief, "Save drafting brief").click()
     await owner.waitForURL(contract)
     return readContract(pool, scope)
   }
+  const setRole = role => setBrief(brief => brief.getByLabel("Our party’s role", { exact: true }).fill(role))
   const pin = ({ revision }, name) => nameContractSnapshot(pool, scope, { id: randomUUID(), revision, name })
   const openRoleQuestions = async () => (await openOrganisationDraftingQuestions(pool, scope))
     .find(draft => draft.contractId === contractId).questions.filter(question => question.roleSpecific).map(question => question.text)
@@ -154,6 +158,59 @@ try {
   await owner.goto(contract + "/decisions?question=customer-change-authorisation")
   await owner.getByText(customerPrompt, { exact: true }).waitFor()
   await owner.getByText(roleDecision, { exact: true }).waitFor()
+
+  const feesHeading = "Стоимость и порядок оплаты"
+  const amount = "400 per completed batch"
+  const currencyPrompt = "Which currency will the parties use for payment?"
+  const basisPrompt = "What amount will the parties pay, or how will they calculate it?"
+  const currencyDecision = "Confirm the currency with the fictional finance contact."
+  const queuePath = `${origin}/workspace/${organisationId}/questions`
+  const openPaymentQuestions = async () => (await openOrganisationDraftingQuestions(pool, scope))
+    .find(draft => draft.contractId === contractId)?.questions.filter(question => question.paymentPreparation).map(question => question.text) ?? []
+  const paymentPromptsAt = async snapshot => (await readSnapshotIntegrity(pool, scope, snapshot.id)).questionPrompts
+    .filter(question => question.paymentPreparation).map(({ text, target }) => ({ text, target }))
+
+  await renameClause(feesHeading)
+  const amountOnly = await setBrief(async brief => {
+    await brief.getByLabel("When payment is due", { exact: true }).selectOption("other")
+    await brief.getByLabel("Payment amounts or basis", { exact: true }).fill(amount)
+  })
+  const pendingCurrency = await pin(amountOnly, "Payment basis only")
+  await primary.getByText(currencyPrompt, { exact: true }).waitFor()
+  await button(primary, "Go to " + feesHeading).waitFor()
+  assert.deepEqual(await openPaymentQuestions(), [currencyPrompt])
+  await owner.goto(queuePath)
+  await owner.getByText(currencyPrompt, { exact: true }).waitFor()
+  assert.equal(await owner.getByText(amount, { exact: false }).count(), 0)
+
+  await owner.goto(contract)
+  await primary.getByText("Record a decision", { exact: true }).click()
+  await primary.getByLabel("Answer or reason", { exact: true }).fill(currencyDecision)
+  await button(primary, "Defer").click()
+  await questions.getByText("Saved decisions (3)", { exact: true }).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, amountOnly.revision)
+
+  const completeTerms = await setBrief(brief => brief.getByLabel("Currency", { exact: true }).fill("GBP"))
+  const completed = await pin(completeTerms, "Payment details confirmed")
+  assert.deepEqual(await openPaymentQuestions(), [])
+  assert.deepEqual(await paymentPromptsAt(pendingCurrency), [{ text: currencyPrompt, target: clause }])
+  assert.deepEqual(await paymentPromptsAt(completed), [])
+  await questions.getByText("Saved decisions (3)", { exact: true }).click()
+  await questions.getByText("Recorded under earlier payment details.", { exact: true }).waitFor()
+  await questions.getByText(currencyDecision, { exact: true }).waitFor()
+  await owner.goto(contract + "/decisions?question=payment-preparation-currency")
+  await owner.getByText(currencyPrompt, { exact: true }).waitFor()
+  await owner.getByText(currencyDecision, { exact: true }).waitFor()
+
+  await setBrief(brief => brief.getByLabel("Payment amounts or basis", { exact: true }).fill(""))
+  await primary.getByText(basisPrompt, { exact: true }).waitFor()
+  assert.deepEqual(await openPaymentQuestions(), [basisPrompt])
+  await setBrief(brief => brief.getByLabel("Mark Payment amounts or basis as not applicable", { exact: true }).check())
+  await primary.getByText(evidenceQuestion, { exact: true }).waitFor()
+  assert.deepEqual(await openPaymentQuestions(), [])
+  await reader.goto(queuePath)
+  assert.equal(await reader.getByText(basisPrompt, { exact: true }).count(), 0)
+  assert.equal(await reader.getByText(currencyDecision, { exact: true }).count(), 0)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

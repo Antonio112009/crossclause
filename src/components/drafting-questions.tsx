@@ -13,7 +13,7 @@ import { noteLength } from "@/lib/clause-notes"
 import { appendDraftingWording, clauseStart, references, targetClause, targetLabel, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
 import { contractLink } from "@/lib/contract-links"
 import {
-  conditionalDraftingQuestions, draftingDecisionLabels, draftingQuestions, inspectionPeriodQuestion, schedulePrecedenceQuestion,
+  conditionalDraftingQuestions, draftingDecisionLabels, draftingQuestionCopy, draftingQuestions, inspectionPeriodQuestion, schedulePrecedenceQuestion,
   type DraftingDecision, type DraftingGuidance, type DraftingScheduleEvidence,
 } from "@/lib/drafting-questions"
 
@@ -136,9 +136,10 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
 }) {
   const t = useTranslations("draftingDecisions")
   const { target, deepReview } = question
-  const questionText = deepReview ? t(`deepReview.${deepReview}.text`) : question.text
-  const reason = deepReview ? t(`deepReview.${deepReview}.reason`) : question.reason
-  const pastReason = question.roleSpecific ? "Recorded under an earlier drafting role." : "Recorded under an earlier payment timing."
+  const questionText = draftingQuestionCopy(question, "text", t)
+  const reason = draftingQuestionCopy(question, "reason", t)
+  const pastReason = question.paymentPreparation ? t("paymentPreparation.earlier")
+    : question.roleSpecific ? "Recorded under an earlier drafting role." : "Recorded under an earlier payment timing."
   const followUpHref = action && target && !past && (!decision || decision.state === "reopened" ||
     decision.state === "deferred" || decision.needsReview)
     ? `${contractHref}/notes?${new URLSearchParams({ clause: target, question: question.id })}` : undefined
@@ -201,7 +202,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   inspect: (target: Target, origin: HTMLElement) => void
 }) {
   const t = useTranslations("draftingDecisions.interview")
-  const deep = useTranslations("draftingDecisions.deepReview")
+  const questionText = useTranslations("draftingDecisions")
   const router = useRouter()
   const [interview, setInterview] = useState<{ anchor: ClauseId; scope: "draft" | "clause" } | null>(null)
   const interviewControl = useRef<HTMLButtonElement>(null)
@@ -286,7 +287,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
       <div className="drafting-question-settings">
         <label htmlFor={levelField}>Guidance level</label>
         <select ref={levelControl} id={levelField} value={level} onChange={event => changeLevel(event.currentTarget.value)}>
-          {levels.map(value => <option key={value} value={value}>{value === "Deep Review" ? deep("label") : value}</option>)}
+          {levels.map(value => <option key={value} value={value}>{value === "Deep Review" ? questionText("deepReview.label") : value}</option>)}
         </select>
       </div>
       {guidance.actions && unanswered.length > 0 && <div className="drafting-decision-actions">
@@ -306,7 +307,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
     {interview && others.length > 0 && <details className="drafting-questions-more">
       <summary>{t("upcoming", { count: others.length })}</summary>
       <ol>{others.map(question => <li key={question.id}>{
-        question.deepReview ? deep(`${question.deepReview}.text`) : question.text
+        draftingQuestionCopy(question, "text", questionText)
       }</li>)}</ol>
     </details>}
     {!interview && others.length > 0 && <details className="drafting-questions-more" hidden={!showOpen} open={showAll || moreOpen}
