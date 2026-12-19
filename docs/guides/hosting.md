@@ -269,6 +269,13 @@ To connect the alert to host monitoring, install an executable local handler at 
 
 ### Upgrade rehearsal
 
-Pause writes and queue processing for a consistent backup. Take an installation backup and save the separate host configuration and keys. Restore to an isolated host to verify. Review schema changes and rehearse migrations on a copy before upgrading. Afterwards test permissions, saving, search and export.
+Create a separate pre-upgrade directory on mounted, protected backup storage. Stop the web service and integrity worker, keeping PostgreSQL running. Use the same Compose project and environment as the deployed installation.
+
+```sh
+docker compose stop web integrity-worker
+bash scripts/backup-installation.sh /mnt/crossclause-backups/pre-upgrade
+```
+
+Keep the host configuration and keys on their separate protected storage. Restore the archive to an isolated Compose project and compare the recovered image identifiers against `installation-info.txt`. Review schema changes and rehearse migrations on a copy before upgrading. Afterwards test permissions, saving, search and export.
 
 On failure stop writes. Revert images if the old version supports the schema. Otherwise restore the entire pre-migration set to separate volumes, replay deletions, verify hashes and permissions, then switch the proxy. Retain original volumes until verified. Record recovery time and potential data loss window.

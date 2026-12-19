@@ -13,8 +13,11 @@ fi
 fixture=$1
 project=$2
 compose=(docker compose --env-file "$fixture" --project-name "$project" --file compose.yaml)
+if [[ "$export_count" -eq 3 ]]; then compose+=(--file compose.pdf.yaml); fi
 source_web=$("${compose[@]}" ps -q web)
-test -n "$source_web"
+source_worker=$("${compose[@]}" ps -q integrity-worker)
+source_database=$("${compose[@]}" ps -q db)
+test -n "$source_web" && test -n "$source_worker" && test -n "$source_database" || exit 1
 umask 077
 work=$(mktemp -d)
 fixture_directory=$(dirname -- "$fixture")
@@ -55,20 +58,33 @@ fixture_hash=$(node --input-type=module -e 'import { hashPassword } from "better
   -v fixture_password_hash="$fixture_hash" < db/test/compose-recovery-outsider.sql
 unset fixture_hash
 
-archive=$(bash scripts/backup-installation.sh "$work" --env-file "$fixture" --project-name "$project")
-(cd -- "$archive" && sha256sum --check SHA256SUMS && sha256sum --check INSTALLATION-SHA256SUMS)
+mkdir -- "$work/running" "$work/pre-upgrade"
+running_archive=$(bash scripts/backup-installation.sh "$work/running" --env-file "$fixture" --project-name "$project")
+(cd -- "$running_archive" && sha256sum --check SHA256SUMS && sha256sum --check INSTALLATION-SHA256SUMS) || exit 1
+binding=$("${compose[@]}" port web 3000)
+test -n "$binding" && grep -Fxq -- "CROSSCLAUSE_WEB_PORT=${binding##*:}" "$running_archive/installation.env" || exit 1
+
+"${compose[@]}" stop web integrity-worker || exit 1
+for container in "$source_web" "$source_worker"; do
+  test "$(docker container inspect --format '{{.State.Running}}' "$container")" = false || exit 1
+done
+test "$(docker container inspect --format '{{.State.Running}}' "$source_database")" = true || exit 1
+archive=$(bash scripts/backup-installation.sh "$work/pre-upgrade" --env-file "$fixture" --project-name "$project")
+(cd -- "$archive" && sha256sum --check SHA256SUMS && sha256sum --check INSTALLATION-SHA256SUMS) || exit 1
+cmp -- "$running_archive/installation-info.txt" "$archive/installation-info.txt" || exit 1
+diff -u <(sed '/^CROSSCLAUSE_WEB_PORT=/d' "$running_archive/installation.env") \
+  <(sed '/^CROSSCLAUSE_WEB_PORT=/d' "$archive/installation.env") || exit 1
+
 expect_setting() {
   local name=$1 expected=$2 file=$3
   if grep -Fxq -- "$name=$expected" "$archive/$file"; then return 0; fi
   printf 'The installation backup did not record the expected %s in %s.\n' "$name" "$file" >&2
   return 1
 }
-for setting in CROSSCLAUSE_IMAGE CROSSCLAUSE_ORIGIN; do
+for setting in CROSSCLAUSE_IMAGE CROSSCLAUSE_ORIGIN CROSSCLAUSE_WEB_PORT; do
   expected=$(sed -n "s/^${setting}=//p" "$fixture")
-  expect_setting "$setting" "$expected" installation.env
+  test -n "$expected" && expect_setting "$setting" "$expected" installation.env || exit 1
 done
-binding=$("${compose[@]}" port web 3000)
-expect_setting CROSSCLAUSE_WEB_PORT "${binding##*:}" installation.env
 expect_setting CROSSCLAUSE_LOCAL_CHAT "${CROSSCLAUSE_LOCAL_CHAT:-0}" installation.env
 expect_setting compose_project "$project" installation-info.txt
 expect_setting companies_house false installation-info.txt
@@ -83,6 +99,19 @@ if grep -Eq '^CROSSCLAUSE_.*(PASSWORD|SECRET|API_KEY)=' "$archive/installation.e
   echo "Installation settings unexpectedly contain a secret field." >&2
   exit 1
 fi
+
+expect_image() {
+  local name=$1 container=$2 image
+  test -n "$container" || return 1
+  image=$(docker container inspect --format '{{.Image}}' "$container") || return 1
+  expect_setting "${name}_image_id" "$image" installation-info.txt
+}
+expect_image web "$source_web" || exit 1
+expect_image database "$source_database" || exit 1
+if [[ "$pdf_overlay" == true ]]; then
+  expect_image pdf "$("${compose[@]}" ps -q pdf-renderer)" || exit 1
+fi
+echo 'OPS-004 backed up the paused installation with its configured web binding and source image identifiers.'
 
 restore_started=$SECONDS
 for name in CROSSCLAUSE_DB_ADMIN_PASSWORD CROSSCLAUSE_MIGRATOR_PASSWORD CROSSCLAUSE_AUTH_PASSWORD CROSSCLAUSE_APP_PASSWORD; do
@@ -121,8 +150,14 @@ recovery_started=true
 "${recovery[@]}" port web 3000 > "$work/recovery.upstream"
 test "$(curl --cacert "$certificate" -fsS -o /dev/null -w '%{http_code}:%{size_download}' "$origin/api/ready")" = '204:0'
 restored=$("${recovery[@]}" ps -q db)
-test -n "$restored"
-test "$restored" != "$("${compose[@]}" ps -q db)"
+recovered_web=$("${recovery[@]}" ps -q web)
+test "$restored" != "$source_database" && test "$recovered_web" != "$source_web" || exit 1
+expect_image web "$recovered_web" || exit 1
+expect_image database "$restored" || exit 1
+if [[ "$recovered_pdf" -eq 1 ]]; then
+  expect_image pdf "$("${recovery[@]}" ps -q pdf-renderer)" || exit 1
+fi
+echo 'OPS-004 the recovered Compose services matched the recorded source image identifiers.'
 test "$(docker container inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql"}}{{.Name}}{{end}}{{end}}' "$restored")" = "$recovery_volume"
 test -z "$(docker container inspect --format '{{range .HostConfig.PortBindings}}{{println .}}{{end}}' "$restored")"
 unscoped=$(PGPASSWORD=$CROSSCLAUSE_APP_PASSWORD docker exec --env PGPASSWORD "$restored" \
@@ -200,6 +235,6 @@ grep -Fxq "owner-visible-exports=$((2 * export_count))" <<< "$reopened_state"
 grep -Fxq "owner-preview-exports=$((2 * recovered_pdf))" <<< "$reopened_state"
 grep -Fxq 'outsider-visible-exports=0' <<< "$reopened_state"
 
-test "$("${compose[@]}" ps -q web)" = "$source_web"
-test "$("${recovery[@]}" ps -q web)" != "$source_web"
+test "$("${compose[@]}" ps --all -q web)" = "$source_web" || exit 1
+test "$(docker container inspect --format '{{.State.Running}}' "$source_web")" = false || exit 1
 echo "OPS-004 staging the database took ${database_seconds}s. The recovery workspace reopened the fixed revision and preserved access boundaries in $((SECONDS - restore_started))s."
