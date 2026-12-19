@@ -37,25 +37,33 @@ try {
   assert(await createContract(pool, scope, "Synthetic company variable agreement"))
   const project = workspace + "/projects/" + scope.projectId
   const contract = project + "/contracts/" + scope.contractId
-  const options = contract + "/settings/company-names"
+  const namesOnly = contract + "/settings/company-names"
+  const options = namesOnly + "?include=registration"
   const empty = await owner.request.get(options)
   assert.equal(empty.status(), 200)
   assert.deepEqual(await empty.json(), [])
-  assert.equal((await owner.request.get(project + "/contracts/" + randomUUID() + "/settings/company-names")).status(), 404)
+  assert.equal((await owner.request.get(project + "/contracts/" + randomUUID() + "/settings/company-names?include=registration")).status(), 404)
 
   const details = {
     legalName: "Fictional Studio Limited", tradingName: "Sample Design", registrationCountry: "United Kingdom",
-    registrationNumber: "00000000", taxIdentifier: "Private tax identifier fixture",
+    registrationNumber: "01234567", vatNumber: "GB123456789", taxIdentifier: "Private tax identifier fixture",
     registeredAddress: "Private address fixture", paymentTerms: "Private payment terms fixture",
   }
   assert.equal(await saveCompanyProfile(pool, scope, { base: 0, requestId: randomUUID(), details }), "saved")
   const available = await owner.request.get(options)
   assert.equal(available.status(), 200)
   assert.match(available.headers()["cache-control"], /no-store/)
-  assert.deepEqual(await available.json(), [
+  const names = [
     { field: "legalName", value: details.legalName, version: 1 },
     { field: "tradingName", value: details.tradingName, version: 1 },
-  ])
+  ]
+  const companyFields = [...names,
+    { field: "registrationCountry", value: details.registrationCountry, version: 1 },
+    { field: "registrationNumber", value: details.registrationNumber, version: 1 },
+    { field: "vatNumber", value: details.vatNumber, version: 1 },
+  ]
+  assert.deepEqual(await available.json(), companyFields)
+  assert.deepEqual(await (await owner.request.get(namesOnly)).json(), names)
 
   await owner.goto(contract)
   const canvas = owner.getByTestId("canvas")
@@ -63,13 +71,13 @@ try {
   await button(owner, "Insert text variable").click()
   const dialog = owner.getByRole("dialog", { name: "Insert text variable", exact: true })
   await dialog.getByLabel("Variable name", { exact: true }).fill("Our legal name")
-  const load = button(dialog, "Load company names")
-  await owner.route(options, async route => route.fulfill({ status: 503 }), { times: 1 })
+  const load = button(dialog, "Load company details")
+  await owner.route(url => url.href === options, async route => route.fulfill({ status: 503 }), { times: 1 })
   await load.click()
-  await dialog.getByRole("alert").getByText(/Could not load company names/).waitFor()
+  await dialog.getByRole("alert").getByText(/Could not load company details/).waitFor()
   assert(await dialog.getByLabel("Text value", { exact: true }).isEditable())
   await load.click()
-  const chooser = dialog.getByLabel("Company profile name", { exact: true })
+  const chooser = dialog.getByLabel("Company profile field", { exact: true })
   await chooser.selectOption({ label: `Legal name · ${details.legalName} · Profile version 1` })
   assert.equal(await dialog.getByLabel("Text value", { exact: true }).inputValue(), details.legalName)
   assert.equal((await readContract(pool, scope)).revision, 1)
@@ -79,35 +87,65 @@ try {
   const saved = await readContract(pool, scope)
   assert.equal(saved.revision, 2)
 
-  const changed = { ...details, legalName: "Fictional Studio Holdings Limited" }
+  const changed = { ...details, legalName: "Fictional Studio Holdings Limited", registrationNumber: "07654321", vatNumber: "" }
   assert.equal(await saveCompanyProfile(pool, scope, { base: 1, requestId: randomUUID(), details: changed }), "saved")
   await owner.reload()
   await canvas.getByText(details.legalName, { exact: true }).waitFor()
   assert.equal(await canvas.getByText(changed.legalName, { exact: true }).count(), 0)
   const latest = await owner.request.get(options)
-  assert.deepEqual((await latest.json())[0], { field: "legalName", value: changed.legalName, version: 2 })
+  const latestFields = await latest.json()
+  assert.deepEqual(latestFields[0], { field: "legalName", value: changed.legalName, version: 2 })
+  assert.deepEqual(latestFields.find(field => field.field === "registrationNumber"),
+    { field: "registrationNumber", value: changed.registrationNumber, version: 2 })
+  assert(!latestFields.some(field => field.field === "vatNumber"))
   const pinned = await changeContractCompanyProfile(pool, scope, { requestId: randomUUID(), base: saved.revision, version: 1 })
   assert.equal(pinned.status, "saved")
   const selected = await owner.request.get(options)
-  assert.deepEqual(await selected.json(), [
-    { field: "legalName", value: details.legalName, version: 1 },
-    { field: "tradingName", value: details.tradingName, version: 1 },
-  ])
-  const snapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: pinned.revision, name: "Company name client copy" })
+  assert.deepEqual(await selected.json(), companyFields)
+  const beforeNumber = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: pinned.revision, name: "Before selecting registration" })
+  assert(beforeNumber)
+  await owner.reload()
+  await canvas.locator(".tiptap p").first().click()
+  await owner.keyboard.press("End")
+  await button(owner, "Insert text variable").click()
+  await dialog.getByLabel("Variable name", { exact: true }).fill("Our company registration number")
+  await load.click()
+  await chooser.selectOption({ label: `VAT registration number · ${details.vatNumber} · Profile version 1` })
+  assert.equal(await dialog.getByLabel("Text value", { exact: true }).inputValue(), details.vatNumber)
+  await chooser.selectOption({ label: `Company registration number · ${details.registrationNumber} · Profile version 1` })
+  assert.equal(await dialog.getByLabel("Text value", { exact: true }).inputValue(), details.registrationNumber)
+  assert.equal((await readContract(pool, scope)).revision, pinned.revision)
+  await button(dialog, "Insert variable").click()
+  await canvas.getByText(details.registrationNumber, { exact: true }).waitFor()
+  await owner.getByRole("status").filter({ hasText: /^Saved.*UTC/ }).waitFor()
+  const registered = await readContract(pool, scope)
+  assert.equal(registered.revision, pinned.revision + 1)
+
+  const furtherChange = { ...changed, registrationNumber: "08123456" }
+  assert.equal(await saveCompanyProfile(pool, scope, { base: 2, requestId: randomUUID(), details: furtherChange }), "saved")
+  await owner.reload()
+  await canvas.getByText(details.registrationNumber, { exact: true }).waitFor()
+  assert.equal(await canvas.getByText(furtherChange.registrationNumber, { exact: true }).count(), 0)
+  const snapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: registered.revision, name: "Company details client copy" })
   assert(snapshot)
+  const oldPrint = await owner.request.get(contract + "/versions/" + beforeNumber.id + "/print/content")
+  assert.equal(oldPrint.status(), 200)
+  assert.doesNotMatch(await oldPrint.text(), /01234567/)
   const print = contract + "/versions/" + snapshot.id + "/print"
   const document = await owner.request.get(print + "/content")
   assert.equal(document.status(), 200)
   const html = await document.text()
   assert.match(html, /Fictional Studio Limited/)
-  assert.doesNotMatch(html, /Fictional Studio Holdings|Private address fixture|Private tax identifier fixture|Our legal name/)
+  assert.match(html, /01234567/)
+  assert.doesNotMatch(html, /07654321|08123456|GB123456789|Fictional Studio Holdings|Private address fixture|Private tax identifier fixture|Private payment terms fixture|Our legal name/)
   await owner.goto(print)
   const [download] = await Promise.all([owner.waitForEvent("download"), owner.getByRole("link", { name: "Download Word draft", exact: true }).click()])
   const word = join(files, "company-name.docx")
   await download.saveAs(word)
   const xml = execFileSync("unzip", ["-p", word, "word/document.xml"], { encoding: "utf8" })
   assert.match(xml, /Fictional Studio Limited/)
-  assert.doesNotMatch(xml, /Fictional Studio Holdings|Private address fixture|Private tax identifier fixture|Our legal name/)
+  assert.match(xml, /01234567/)
+  assert.doesNotMatch(xml, /07654321|08123456|GB123456789|Fictional Studio Holdings|Private address fixture|Private tax identifier fixture|Private payment terms fixture|Our legal name/)
 
   await owner.goto(project + "/people")
   const invited = { name: "Synthetic Editor", email: "profile-name-editor@example.test", role: "editor", password }
@@ -121,7 +159,22 @@ try {
   await button(editor, "Insert text variable").click()
   const editorDialog = editor.getByRole("dialog", { name: "Insert text variable", exact: true })
   await editorDialog.getByLabel("Variable name", { exact: true }).waitFor()
-  assert.equal(await button(editorDialog, "Load company names").count(), 0)
+  assert.equal(await button(editorDialog, "Load company details").count(), 0)
+  await owner.goto(origin + "/workspace")
+  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
+  await button(owner, "Apply language").click()
+  await owner.getByLabel("Язык интерфейса", { exact: true }).waitFor()
+  await owner.goto(contract)
+  await canvas.locator(".tiptap p").first().click()
+  await owner.keyboard.press("End")
+  await button(owner, "Вставить текстовую переменную").click()
+  const translated = owner.getByRole("dialog", { name: "Вставить текстовую переменную", exact: true })
+  await button(translated, "Загрузить данные компании").click()
+  await translated.getByLabel("Поле профиля компании", { exact: true }).getByRole("option", {
+    name: `Регистрационный номер компании · ${details.registrationNumber} · Версия профиля 1`, exact: true,
+  }).waitFor({ state: "attached" })
+  assert.equal((await readContract(pool, scope)).revision, registered.revision)
+
   const settings = await readProjectSettings(pool, scope)
   assert.equal(await setProjectArchived(pool, scope, settings.version, true), "saved")
   assert.equal((await owner.request.get(options)).status(), 404)

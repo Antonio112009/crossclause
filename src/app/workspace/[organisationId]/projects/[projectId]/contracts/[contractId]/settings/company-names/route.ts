@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { workspaceIdentity } from "@/app/_identity"
 import { validUuid } from "@/server/organisations"
-import { listInsertableCompanyNames } from "@/server/company-profile"
+import { listInsertableCompanyDetails } from "@/server/company-profile"
 
 const headers = { "cache-control": "private, no-store" }
 
-export async function GET(_request: Request, { params }: {
+export async function GET(request: Request, { params }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
 }) {
   const { organisationId, projectId, contractId } = await params
@@ -14,9 +14,10 @@ export async function GET(_request: Request, { params }: {
   if (!identity) return new Response(null, { status: 503, headers })
 
   try {
-    const options = await listInsertableCompanyNames(identity.runtime.applicationPool, {
+    const includeRegistration = new URL(request.url).searchParams.get("include") === "registration"
+    const options = await listInsertableCompanyDetails(identity.runtime.applicationPool, {
       organisationId, projectId, contractId, actorId: identity.actor.id,
-    })
+    }, includeRegistration)
     return options ? Response.json(options, { headers }) : new Response(null, { status: 404, headers })
   } catch {
     return new Response(null, { status: 503, headers })

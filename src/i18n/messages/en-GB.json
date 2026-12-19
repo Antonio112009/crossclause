@@ -674,15 +674,18 @@
       "choose": "Choose a label to copy",
       "option": "Revision {revision} · {label}"
     },
-    "companyNames": {
-      "load": "Load company names",
-      "loading": "Loading company names…",
-      "failed": "Could not load company names. Try again or enter a value manually.",
-      "empty": "No company name is available to insert.",
-      "source": "Company profile name",
-      "choose": "Choose a company name",
+    "companyDetails": {
+      "load": "Load company details",
+      "loading": "Loading company details…",
+      "failed": "Could not load company details. Try again or enter a value manually.",
+      "empty": "There are no company details to insert.",
+      "source": "Company profile field",
+      "choose": "Choose a company detail",
       "legalName": "Legal name",
       "tradingName": "Trading name",
+      "registrationCountry": "Country of registration",
+      "registrationNumber": "Company registration number",
+      "vatNumber": "VAT registration number",
       "option": "{field} · {value} · Profile version {version}"
     },
     "title": "Insert text variable",

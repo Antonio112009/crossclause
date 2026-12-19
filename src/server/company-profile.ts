@@ -57,17 +57,21 @@ export async function canSelectCompanyProfile(client: PoolClient, scope: Organis
 }
 
 const companyNameFields = ["legalName", "tradingName"] as const
-export type CompanyNameOption = { field: typeof companyNameFields[number]; value: string; version: number }
+const companyRegistrationFields = ["registrationCountry", "registrationNumber", "vatNumber"] as const
+const companyVariableFields = [...companyNameFields, ...companyRegistrationFields] as const
+export type CompanyVariableOption = { field: typeof companyVariableFields[number]; value: string; version: number }
 
-export function listInsertableCompanyNames(pool: Pool, scope: ContractScope) {
+export function listInsertableCompanyDetails(pool: Pool, scope: ContractScope, includeRegistration = false) {
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<{ legalName: string | null; tradingName: string | null; version: number | null }>(`
-      SELECT profile.version, profile.legal_name AS "legalName", profile.trading_name AS "tradingName"
+    const { rows } = await client.query<Record<CompanyVariableOption["field"], string | null> & { version: number | null }>(`
+      SELECT profile.version, profile.legal_name AS "legalName", profile.trading_name AS "tradingName",
+        profile.registration_country AS "registrationCountry", profile.registration_number AS "registrationNumber", profile.vat_number AS "vatNumber"
       FROM crossclause.contract AS contract
       JOIN crossclause.contract_revision AS revision USING (organisation_id, project_id, contract_id)
       JOIN crossclause.membership AS owner ON owner.organisation_id = contract.organisation_id
       LEFT JOIN LATERAL (
-        SELECT version, legal_name, trading_name FROM crossclause.company_profile_version
+        SELECT version, legal_name, trading_name, registration_country, registration_number, vat_number
+        FROM crossclause.company_profile_version
         WHERE organisation_id = contract.organisation_id
           AND (revision.company_profile_version IS NULL OR version = revision.company_profile_version)
         ORDER BY version DESC LIMIT 1
@@ -81,7 +85,8 @@ export function listInsertableCompanyNames(pool: Pool, scope: ContractScope) {
     if (!profile) return null
     const { version } = profile
     if (version === null) return []
-    return companyNameFields.flatMap<CompanyNameOption>(field => {
+    const fields = includeRegistration ? companyVariableFields : companyNameFields
+    return fields.flatMap<CompanyVariableOption>(field => {
       const value = readTextVariableValue(profile[field])
       return value ? [{ field, value, version }] : []
     })
