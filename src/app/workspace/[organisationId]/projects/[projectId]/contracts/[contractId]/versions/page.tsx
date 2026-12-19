@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { draftingQuestionCopy } from "@/lib/drafting-questions"
 import { randomUUID } from "node:crypto"
 import { diffWordsWithSpace, type ChangeObject } from "diff"
 import Link from "next/link"
@@ -296,7 +297,7 @@ export default async function VersionsPage({ params, searchParams }: {
                       <summary>{questionText("review.summary", { count: questions.outstanding.length })}</summary>
                       <ul className="discussion-history">
                         {questions.outstanding.map(question => <li key={question.id}>
-                          <p><strong>{question.deepReview ? questionText(`deepReview.${question.deepReview}.text`) : question.text}</strong></p>
+                          <p><strong>{draftingQuestionCopy(question, "text", questionText)}</strong></p>
                           <p>{questionText(question.status === "needsReview" ? "needsReview" : `review.${question.status}`)} · {question.heading}</p>
                         </li>)}
                       </ul>

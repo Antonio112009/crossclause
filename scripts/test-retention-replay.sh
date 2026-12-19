@@ -70,7 +70,9 @@ docker exec "$source_db" "${psql[@]}" -c 'DROP TABLE crossclause.discussion_back
   DROP FUNCTION crossclause.complete_discussion_deletion(uuid, uuid, uuid);
   ALTER TABLE crossclause.discussion_deletion_request DROP COLUMN operation_id;
   DROP TABLE crossclause.discussion_deletion_outcome;
-  DELETE FROM crossclause.schema_migration WHERE version IN (98, 99, 100);' >/dev/null
+  DROP TABLE crossclause.project_deletion_request;
+  DROP VIEW crossclause.project_deletion_review, crossclause.project_retention_inventory;
+  DELETE FROM crossclause.schema_migration WHERE version IN (98, 99, 100, 101);' >/dev/null
 make_archive "$source_db" "$work/before"
 for setting in CROSSCLAUSE_DB_ADMIN_PASSWORD CROSSCLAUSE_MIGRATOR_PASSWORD CROSSCLAUSE_AUTH_PASSWORD CROSSCLAUSE_APP_PASSWORD; do
   value=$(openssl rand -hex 32)

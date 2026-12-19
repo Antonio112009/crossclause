@@ -14,10 +14,11 @@ export async function GET(request: Request, { params }: {
   if (!identity) return new Response(null, { status: 503, headers })
 
   try {
-    const includeRegistration = new URL(request.url).searchParams.get("include") === "registration"
+    const include = new URL(request.url).searchParams.get("include")
+    const selection = include === "registration" || include === "details" ? include : "names"
     const options = await listInsertableCompanyDetails(identity.runtime.applicationPool, {
       organisationId, projectId, contractId, actorId: identity.actor.id,
-    }, includeRegistration)
+    }, selection)
     return options ? Response.json(options, { headers }) : new Response(null, { status: 404, headers })
   } catch {
     return new Response(null, { status: 503, headers })

@@ -2,5 +2,5 @@
 import test from "node:test"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
-test("OPS-005 an owner can review project deletion dependencies across archive and restoration", () =>
+test("OPS-005 an owner can review project dependencies and confirm an exact due archive", () =>
   runBrowserFixture("tests/requirements/OPS-005/project-inventory-browser.mjs"))

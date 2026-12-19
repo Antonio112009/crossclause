@@ -48,6 +48,17 @@
     "failed": "Could not save this assignment. Try again."
   },
   "draftingDecisions": {
+    "paymentPreparation": {
+      "earlier": "Recorded under earlier payment details.",
+      "basis": {
+        "text": "What amount will the parties pay, or how will they calculate it?",
+        "reason": "Confirm a fixed fee, a rate or another basis so both parties can identify the amount due."
+      },
+      "currency": {
+        "text": "Which currency will the parties use for payment?",
+        "reason": "Confirm the currency so both parties can interpret the agreed amounts and invoice on the same basis."
+      }
+    },
     "deepReview": {
       "label": "Deep Review",
       "sources": "Related schedule revisions",
@@ -611,11 +622,18 @@
     "isolationHistory": "Isolation history",
     "isolationHistoryEmpty": "No isolation changes in this part of the history.",
     "isolationHistoryUnavailable": "Could not load isolation history. Reload this page to try again.",
+    "twoFactorHistory": "Two-factor policy history",
+    "twoFactorHistoryEmpty": "No two-factor policy changes in this part of the history.",
+    "twoFactorHistoryUnavailable": "Could not load two-factor policy history. Reload this page to try again.",
+    "twoFactorTurnedOn": "Password access allowed → Two-factor required",
+    "twoFactorTurnedOff": "Two-factor required → Password access allowed",
+    "twoFactorLatest": "Latest two-factor policy changes",
+    "twoFactorEarlier": "Earlier two-factor policy changes",
     "isolationTurnedOff": "Isolation changed from on to off",
     "isolationTurnedOn": "Isolation changed from off to on",
-    "isolationVersion": "Setting version {version}",
-    "isolationEventDetails": "Event details",
-    "isolationAuthorId": "Acting account ID",
+    "historyVersion": "Setting version {version}",
+    "historyEventDetails": "Event details",
+    "historyAuthorId": "Acting account ID",
     "isolationLatest": "Latest isolation changes",
     "isolationEarlier": "Earlier isolation changes"
   },
@@ -740,6 +758,7 @@
       "registrationCountry": "Country of registration",
       "registrationNumber": "Company registration number",
       "vatNumber": "VAT registration number",
+      "registeredAddress": "Registered address",
       "option": "{field} · {value} · Profile version {version}"
     },
     "title": "Insert text variable",
@@ -880,6 +899,18 @@
     "separateChecks": "Separate checks",
     "privateConversations": "Private conversations require separate handling without revealing members’ conversations.",
     "backups": "The operator must confirm which backups are affected and when the last affected backup expires.",
+    "scheduledAt": "Review opens",
+    "dueAt": "Review due since",
+    "unscheduled": "No archive review scheduled.",
+    "requestTitle": "Project deletion request",
+    "requestHelp": "Record your confirmation for the operator. The project remains archived and available for review.",
+    "confirm": "I reviewed the listed dependencies and confirm this request.",
+    "recordRequest": "Record deletion request",
+    "recording": "Recording…",
+    "recorded": "Deletion request recorded.",
+    "confirmationRequired": "Confirm that you reviewed the project dependencies.",
+    "reviewChanged": "This review is no longer current. Reopen it before confirming.",
+    "confirmationFailed": "Could not record the deletion request. Try again.",
     "unavailable": "The deletion review is unavailable. Reopen it from project settings to try again."
   },
   "contractLetterhead": {
@@ -1179,6 +1210,7 @@
       "snapshot": "Named versions",
       "clause": "Clauses",
       "note": "Internal notes",
+      "question": "Clause questions",
       "reply": "Discussion replies",
       "decision": "Drafting decisions"
     },
@@ -1189,6 +1221,8 @@
     "revision": "Revision {number}",
     "reply": "Discussion reply",
     "decision": "Drafting decision",
+    "questionOpen": "Open",
+    "questionResolved": "Resolved",
     "templateVersion": "Version {number}",
     "displayRole": "Our role · {role}",
     "compare": "Compare",

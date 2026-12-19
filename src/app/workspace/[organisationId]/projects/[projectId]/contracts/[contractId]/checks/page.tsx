@@ -11,7 +11,7 @@ import { SignOutButton } from "@/components/identity-forms"
 import { buttonVariants } from "@/components/ui/button"
 import { noteReasons } from "@/lib/clause-notes"
 import { contractLink } from "@/lib/contract-links"
-import { inspectionPeriodQuestion, schedulePrecedenceQuestion } from "@/lib/drafting-questions"
+import { draftingQuestionCopy, inspectionPeriodQuestion, schedulePrecedenceQuestion } from "@/lib/drafting-questions"
 import {
   findingCategories, findingSeverities, integrityClauseChecks, integrityCleanResult, integrityCoverageGaps,
   integrityRulesVersion, integritySnapshotQuery, parseIntegrityRulesVersion, supportedIntegrityRulesVersions, type RepeatedClauseNumber,
@@ -242,7 +242,7 @@ export default async function IntegrityPage({ params, searchParams }: {
         : questions.outstanding.length ? <ul className="organisation-list">
           {questions.outstanding.map(question => <li key={question.id} className="version-row">
             <div className="organisation-title">
-              <strong>{question.deepReview ? questionText(`deepReview.${question.deepReview}.text`) : question.text}</strong>
+              <strong>{draftingQuestionCopy(question, "text", questionText)}</strong>
               <span>{questionText(question.status === "needsReview" ? "needsReview" : `review.${question.status}`)} · {question.heading}</span>
               {question.status === "needsReview" && <p>{questionText("inspectionPeriodChanged")}</p>}
               {question.id === inspectionPeriodQuestion && <DraftingScheduleSources sources={inspectionSources} />}
