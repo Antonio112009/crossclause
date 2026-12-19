@@ -27,6 +27,7 @@ fixture="$temporary/compose.env"
 key="$temporary/proxy.key"
 certificate="$temporary/proxy.crt"
 proxy_port="$temporary/proxy.port"
+owner_recovery_code="$temporary/owner-recovery-code"
 upstream_address="$temporary/upstream.address"
 resource_limits="$temporary/limits.yaml"
 compose=(docker compose --env-file "$fixture" --project-name "$project" --file compose.yaml)
@@ -49,7 +50,7 @@ clean_up() {
   fi
   if [[ -s "$fixture" ]]; then "${compose[@]}" down --volumes --remove-orphans; fi
   if [[ -n "$pdf_image" ]]; then docker image rm "$pdf_image" >/dev/null 2>&1 || true; fi
-  rm -f "$fixture" "$key" "$certificate" "$proxy_port" "$upstream_address" "$resource_limits"
+  rm -f "$fixture" "$key" "$certificate" "$proxy_port" "$upstream_address" "$resource_limits" "$owner_recovery_code"
   rmdir "$temporary"
 }
 proxy_pid=""
@@ -195,6 +196,7 @@ assert(response.headers.getSetCookie().some(cookie => /;\s*httponly(?:;|$)/i.tes
 JS
 "${compose[@]}" run --rm -T --no-deps migrate
 CROSSCLAUSE_URL="$origin" CROSSCLAUSE_SMOKE_PDF="$pdf_image" CROSSCLAUSE_SMOKE_UPSTREAM="$upstream_address" \
+  CROSSCLAUSE_SMOKE_RECOVERY_CODE_FILE="$owner_recovery_code" \
   node tests/browser/compose-restart.mjs "${compose[@]}"
 if printf '%s\n' "$CROSSCLAUSE_FIXTURE_PASSWORD" | "${compose[@]}" run --rm -T --no-deps owner provision-owner \
   second-owner@example.test "Synthetic Second Owner" "Unexpected Organisation"; then

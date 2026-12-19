@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+volumes:
+  database:
+    external: true
+    name: ${CROSSCLAUSE_RECOVERY_VOLUME:?Set the staged recovery volume}

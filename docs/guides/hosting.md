@@ -161,18 +161,11 @@ CROSSCLAUSE_RECOVERY_VOLUME=$(bash scripts/restore-database.sh /mnt/crossclause-
 
 The command verifies both checksums and restores into a newly allocated local Docker volume in a temporary container with only loopback networking. It prints the volume name on standard output and reports the archive version and elapsed recovery time on standard error. Keep the staged volume on protected storage and save its name with the recovery record. [Docker's isolated network driver](https://docs.docker.com/engine/network/drivers/none/).
 
-Use a separate Compose project and a private recovery environment file. For an installation backup, start the recovery environment from `installation.env` and use `installation-info.txt` to select the same application image and optional overlay files. Supply the four recovery database passwords and the original authentication secret from protected storage. For a database-only backup, assemble these settings from the separately saved configuration. Choose an unused loopback web port and the corresponding test origin. Save this override as `recovery-volume.yaml` to attach the staged volume to that recovery project.
-
-```yaml
-volumes:
-  database:
-    external: true
-    name: ${CROSSCLAUSE_RECOVERY_VOLUME:?Set the staged recovery volume}
-```
+Use a separate Compose project and a private recovery environment file. For an installation backup, start the recovery environment from `installation.env` and use `installation-info.txt` to select the same application image and optional overlay files. Supply the four recovery database passwords and the original authentication secret from protected storage. For a database-only backup, assemble these settings from the separately saved configuration. Choose an unused loopback web port and the corresponding test origin. Use the supplied `compose.recovery.yaml` override to attach the staged volume. The volume is declared external to the Compose project. [Compose external volumes](https://docs.docker.com/reference/compose-file/volumes/#external).
 
 ```sh
 docker compose --env-file .env.recovery --project-name crossclause-recovery \
-  --file compose.yaml --file recovery-volume.yaml up -d
+  --file compose.yaml --file compose.recovery.yaml up -d
 ```
 
 Verify accounts and project access, revisions, attachments and exports before any cutover. For a rehearsal, stop the recovery Compose project and remove the named recovery volume once you finish checking it.
