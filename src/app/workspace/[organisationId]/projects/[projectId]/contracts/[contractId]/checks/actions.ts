@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { writableOrganisationIdentity } from "@/app/_identity"
+import { integrityScheduleLimit } from "@/lib/draft-integrity"
 import { validUuid } from "@/server/organisations"
 import { cancelIntegrityRun, enqueueIntegrityRun, integrityCheck, retryIntegrityRun } from "@/server/integrity-runs"
 import { recordIntegrityDecision } from "@/server/snapshot-integrity"
@@ -35,14 +36,20 @@ export async function changeIntegrityRun(organisationId: string, projectId: stri
   const pool = identity.runtime.applicationPool
   const checks = (form.get("clauses") === "on" ? integrityCheck.clauses : 0) |
     (form.get("starter") === "on" ? integrityCheck.starter : 0)
-  if (command === "queue" && !checks) return "Select at least one check."
+  const scheduled = command === "queue" ? form.getAll("schedule") : []
+  const scheduleLinks = scheduled.filter((item): item is string => typeof item === "string" && validUuid(item))
+  if (scheduleLinks.length !== scheduled.length || scheduleLinks.length > integrityScheduleLimit) {
+    return "Select up to " + integrityScheduleLimit + " available linked schedules."
+  }
+  if (command === "queue" && !checks && !scheduleLinks.length) return "Select at least one check."
   const operations = {
-    queue: () => enqueueIntegrityRun(pool, scope, snapshotId, runId, checks),
+    queue: () => enqueueIntegrityRun(pool, scope, snapshotId, runId, checks, scheduleLinks),
     cancel: () => cancelIntegrityRun(pool, scope, snapshotId, runId),
     retry: () => retryIntegrityRun(pool, scope, snapshotId, runId, randomUUID()),
   }
   const unavailable = {
-    queue: "This snapshot requires edit access to an active project.",
+    queue: scheduleLinks.length ? "The schedule selection is no longer available. Reopen this report to review the current links."
+      : "This snapshot requires edit access to an active project.",
     cancel: "This run can no longer be cancelled.",
     retry: "This run can no longer be retried. You can queue new checks on a supported snapshot.",
   }

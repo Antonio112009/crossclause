@@ -4,6 +4,7 @@ import { contractParagraphs, references, targetClause, targetTitle, type ClauseI
 import type { StarterTemplate } from "./starter-templates.ts"
 
 export const integrityRulesVersion = 2
+export const integrityScheduleLimit = 10
 
 type IntegrityFinding = {
   clause: ClauseId

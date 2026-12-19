@@ -19,9 +19,11 @@ From the working editor, an editor can run the structural check on the last conf
 
 On a saved structural run, show the recorded rules and executor versions and the outcome for each check group. Distinguish checks that were not selected, checks waiting or in progress, failed or cancelled runs, and completed checks. When the starter check was selected, distinguish a draft with no bundled starter from a recorded starter version that cannot be loaded. Earlier runs with an unavailable starter result retain that outcome without inferring the cause. Successful clause checks remain visible when starter coverage is missing.
 
+In the saved structural check form, let editors select up to ten schedules directly linked to the exact agreement snapshot. Show each available schedule's named snapshot and saved revision. A schedule-only run is allowed. Check each selected schedule for empty clauses and unresolved references in its own saved revision. Freeze the selected associations when submitting the run, and reject a selection whose link was already removed. Later changes to the register or to a working draft leave the stored inputs unchanged. Show separate outcome, coverage and exact revision links for each schedule. Count every finding and keep up to twenty-five finding links per schedule in the run. A schedule that is unavailable or fails leaves other successful results visible. Recheck the requester's project access while reading inputs and before publishing the run. A retry preserves the recorded scope, including schedules removed from the current register. Keep results from these runs separate from the agreement's review and approval findings.
+
 **Acceptance.** Edits during analysis leave inputs fixed. Show partial failure alongside successes. Retries do not duplicate findings.
 
-**Evidence.** [Saved run scope, cancellation and retry](../../tests/requirements/REV-001/queue.test.mjs) and [checks of the last confirmed draft](../../tests/requirements/REV-001/saved-draft-check.test.mjs).
+**Evidence.** [Saved run scope, schedule revisions, independent outcomes, cancellation and retry](../../tests/requirements/REV-001/queue.test.mjs) and [checks of the last confirmed draft](../../tests/requirements/REV-001/saved-draft-check.test.mjs).
 
 <a id="rev-002"></a>
 ### REV-002 · M0 · draft · Check integrity

@@ -1,19 +1,53 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from "node:crypto"
 import type { Pool } from "pg"
-import { checkDraftIntegrity, checkStarterSections, integrityReviewFindings, integrityRulesVersion } from "../lib/draft-integrity.ts"
+import { checkDraftIntegrity, checkStarterSections, integrityReviewFindings, integrityRulesVersion, integrityScheduleLimit } from "../lib/draft-integrity.ts"
 import { findStarterVersion } from "../lib/starter-templates.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 
 export const integrityCheck = { clauses: 1, starter: 2 } as const
-const integrityExecutorVersion = 1
+const agreementExecutor = 1
+const scheduleExecutor = 2
+const supportedExecutors = [agreementExecutor, scheduleExecutor]
+const storedScheduleFindingLimit = 25
+
+type ScheduleInput = {
+  linkId: string
+  contractId: string | null
+  snapshotId: string | null
+  revision: number | null
+  title: string | null
+  name: string | null
+}
+
+type ScheduleResult = { linkId: string } & (
+  | { status: "unavailable" | "failed" }
+  | { status: "completed"; checkedClauses: number; findingCount: number
+      findings: Pick<ReturnType<typeof integrityReviewFindings>[number], "id" | "label" | "heading" | "clause">[] }
+)
+
+const scheduleInputsSql = `
+  SELECT selected.id AS "linkId", target.contract_id AS "contractId", target.snapshot_id AS "snapshotId",
+    target.revision, contract.title, target.name
+  FROM unnest(job.schedule_links) AS selected(id)
+  LEFT JOIN crossclause.snapshot_schedule_link AS link
+    ON (link.organisation_id, link.project_id, link.agreement_contract_id, link.agreement_snapshot_id, link.link_id)
+      = (job.organisation_id, job.project_id, job.contract_id, job.snapshot_id, selected.id)
+  LEFT JOIN crossclause.contract_snapshot AS target
+    ON (target.organisation_id, target.project_id, target.contract_id, target.snapshot_id)
+      = (link.organisation_id, link.project_id, link.schedule_contract_id, link.schedule_snapshot_id)
+  LEFT JOIN crossclause.contract
+    ON (contract.organisation_id, contract.project_id, contract.contract_id)
+      = (target.organisation_id, target.project_id, target.contract_id)
+`
 
 type RunResult = {
   checkedClauses: number | null
   starter: "checked" | "unavailable" | null
   starterGap?: "no-starter" | "version-unavailable"
   findings: ReturnType<typeof integrityReviewFindings>
+  schedules?: ScheduleResult[]
 }
 
 export type IntegrityRun = {
@@ -26,6 +60,7 @@ export type IntegrityRun = {
   retryOf: string | null
   retryable: boolean
   result: RunResult | null
+  scheduleInputs: ScheduleInput[]
   requestedAt: Date
   updatedAt: Date
   requestedByMe: boolean
@@ -37,35 +72,48 @@ export function listIntegrityRuns(pool: Pool, scope: ContractScope, snapshotId: 
       SELECT run_id AS id, checks, status, revision, rules_version AS "rulesVersion",
         executor_version AS "executorVersion", result,
         retry_of AS "retryOf",
-        status = 'failed' AND rules_version = $6 AND executor_version = $7 AS retryable,
-        requested_at AS "requestedAt", updated_at AS "updatedAt", requester_id = $5 AS "requestedByMe"
-      FROM crossclause.integrity_run
+        status = 'failed' AND rules_version = $6 AND executor_version = ANY($7::integer[]) AS retryable,
+        requested_at AS "requestedAt", updated_at AS "updatedAt", requester_id = $5 AS "requestedByMe",
+        coalesce((SELECT jsonb_agg(input ORDER BY input.title, input.revision, input."linkId")
+          FROM (${scheduleInputsSql}) AS input), '[]'::jsonb) AS "scheduleInputs"
+      FROM crossclause.integrity_run AS job
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND snapshot_id = $4
       ORDER BY requested_at DESC, run_id DESC LIMIT 20
-    `, [scope.organisationId, scope.projectId, scope.contractId, snapshotId, scope.actorId, integrityRulesVersion, integrityExecutorVersion])
+    `, [scope.organisationId, scope.projectId, scope.contractId, snapshotId, scope.actorId, integrityRulesVersion, supportedExecutors])
     return rows
   })
 }
 
-export function enqueueIntegrityRun(pool: Pool, scope: ContractScope, snapshotId: string, runId: string, checks: number) {
-  if (![snapshotId, runId].every(validUuid) || !Number.isInteger(checks) || checks < 1 || checks > 3) return null
-  const values = [scope.organisationId, scope.projectId, scope.contractId, snapshotId, runId, scope.actorId, checks]
+export function enqueueIntegrityRun(pool: Pool, scope: ContractScope, snapshotId: string, runId: string,
+  checks: number, selectedSchedules: readonly string[] = []) {
+  if (![snapshotId, runId, ...selectedSchedules].every(validUuid) || !Number.isInteger(checks) ||
+    checks < 0 || checks > 3 || (!checks && !selectedSchedules.length) || selectedSchedules.length > integrityScheduleLimit) return null
+  const scheduleLinks = [...new Set(selectedSchedules.map(id => id.toLowerCase()))].sort()
+  const executor = scheduleLinks.length ? scheduleExecutor : agreementExecutor
+  const key = [scope.organisationId, scope.projectId, scope.contractId, snapshotId, runId, scope.actorId, checks]
   return withOrganisationWrite(pool, scope, async client => {
     const result = await client.query(`
       INSERT INTO crossclause.integrity_run
-        (organisation_id, project_id, contract_id, snapshot_id, run_id, revision, requester_id, rules_version, executor_version, checks)
-      SELECT organisation_id, project_id, contract_id, snapshot_id, $5, revision, $6, $8, $9, $7
+        (organisation_id, project_id, contract_id, snapshot_id, run_id, revision, requester_id, rules_version,
+         executor_version, checks, schedule_links)
+      SELECT organisation_id, project_id, contract_id, snapshot_id, $5, revision, $6, $8, $9, $7, $10
       FROM crossclause.contract_snapshot
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND snapshot_id = $4
         AND crossclause.can_edit_project($1, $2)
+        AND $10::uuid[] = ARRAY(
+          SELECT link_id FROM crossclause.snapshot_schedule_link
+          WHERE (organisation_id, project_id, agreement_contract_id, agreement_snapshot_id) = ($1, $2, $3, $4)
+            AND removed_at IS NULL AND link_id = ANY($10::uuid[])
+          ORDER BY link_id
+        )
       ON CONFLICT DO NOTHING
-    `, [...values, integrityRulesVersion, integrityExecutorVersion])
+    `, [...key, integrityRulesVersion, executor, scheduleLinks])
     if (result.rowCount) return true
     const prior = await client.query(`
       SELECT FROM crossclause.integrity_run
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND snapshot_id = $4 AND run_id = $5
-        AND requester_id = $6 AND checks = $7 AND crossclause.can_edit_project($1, $2)
-    `, values)
+        AND requester_id = $6 AND checks = $7 AND schedule_links = $8::uuid[] AND crossclause.can_edit_project($1, $2)
+    `, [...key, scheduleLinks])
     return Boolean(prior.rowCount)
   })
 }
@@ -73,17 +121,18 @@ export function enqueueIntegrityRun(pool: Pool, scope: ContractScope, snapshotId
 export function retryIntegrityRun(pool: Pool, scope: ContractScope, snapshotId: string, previousId: string, runId: string) {
   if (![snapshotId, previousId, runId].every(validUuid) || previousId.toLowerCase() === runId.toLowerCase()) return null
   const values = [scope.organisationId, scope.projectId, scope.contractId, snapshotId, previousId, runId,
-    scope.actorId, integrityRulesVersion, integrityExecutorVersion]
+    scope.actorId, integrityRulesVersion, supportedExecutors]
   return withOrganisationWrite(pool, scope, async client => {
     const result = await client.query(`
       INSERT INTO crossclause.integrity_run
         (organisation_id, project_id, contract_id, snapshot_id, run_id, revision, requester_id,
-         rules_version, executor_version, checks, retry_of)
+         rules_version, executor_version, checks, retry_of, schedule_links)
       SELECT organisation_id, project_id, contract_id, snapshot_id, $6, revision, $7,
-        rules_version, executor_version, checks, run_id
+        rules_version, executor_version, checks, run_id, schedule_links
       FROM crossclause.integrity_run
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND snapshot_id = $4 AND run_id = $5
-        AND status = 'failed' AND rules_version = $8 AND executor_version = $9 AND crossclause.can_edit_project($1, $2)
+        AND status = 'failed' AND rules_version = $8 AND executor_version = ANY($9::integer[])
+        AND crossclause.can_edit_project($1, $2)
       ON CONFLICT DO NOTHING
     `, values)
     if (result.rowCount) return true
@@ -109,15 +158,49 @@ export function cancelIntegrityRun(pool: Pool, scope: ContractScope, snapshotId:
   })
 }
 
-type ClaimedRun = ContractScope & { revision: number; rulesVersion: number; checks: number }
+type ClaimedRun = ContractScope & { revision: number; rulesVersion: number; checks: number; runId: string }
+
+async function checkRunSchedules(pool: Pool, job: ClaimedRun): Promise<ScheduleResult[]> {
+  const inputs = await withOrganisationRead(pool, job, async client => {
+    const { rows } = await client.query<ScheduleInput>(`
+      SELECT input.*
+      FROM crossclause.integrity_run AS job
+      CROSS JOIN LATERAL (${scheduleInputsSql}) AS input
+      WHERE (job.organisation_id, job.project_id, job.contract_id, job.run_id) = ($1, $2, $3, $4)
+        AND crossclause.can_edit_project(job.organisation_id, job.project_id)
+    `, [job.organisationId, job.projectId, job.contractId, job.runId])
+    return rows
+  })
+  const results: ScheduleResult[] = []
+  for (const { linkId, contractId, revision } of inputs) {
+    if (!contractId || revision === null) {
+      results.push({ linkId, status: "unavailable" })
+      continue
+    }
+    try {
+      const schedule = await readContract(pool, { ...job, contractId }, revision, { requireEdit: true })
+      if (!schedule) {
+        results.push({ linkId, status: "unavailable" })
+        continue
+      }
+      const checked = checkDraftIntegrity(schedule.draft)
+      const findings = checked.findings.slice(0, storedScheduleFindingLimit)
+      results.push({ linkId, status: "completed", checkedClauses: checked.coveredClauses, findingCount: checked.findings.length,
+        findings: integrityReviewFindings(findings, []).map(({ id, label, heading, clause }) => ({ id, label, heading, clause })) })
+    } catch {
+      results.push({ linkId, status: "failed" })
+    }
+  }
+  return results
+}
 
 export async function processIntegrityRun(pool: Pool) {
   const lease = randomUUID()
   const { rows: [job] } = await pool.query<ClaimedRun>(`
     SELECT organisation_id AS "organisationId", project_id AS "projectId", contract_id AS "contractId",
-      requester_id AS "actorId", revision, rules_version AS "rulesVersion", checks
-    FROM crossclause.claim_integrity_run($1, $2)
-  `, [lease, integrityExecutorVersion])
+      requester_id AS "actorId", revision, rules_version AS "rulesVersion", checks, run_id AS "runId"
+    FROM crossclause.claim_integrity_run_versions($1, $2::integer[])
+  `, [lease, supportedExecutors])
   if (!job) return false
 
   if (job.rulesVersion !== integrityRulesVersion) {
@@ -135,16 +218,24 @@ export async function processIntegrityRun(pool: Pool) {
   const starter = starterRequested
     ? checkStarterSections(contract.draft, findStarterVersion(contract.starterId, contract.starterVersion))
     : null
+  const schedules = await checkRunSchedules(pool, job)
   const result: RunResult = {
     checkedClauses: clauses?.coveredClauses ?? null,
     starter: starter ? "checked" : starterRequested ? "unavailable" : null,
     ...(starterRequested && !starter && { starterGap: contract.starterId ? "version-unavailable" : "no-starter" }),
     findings: integrityReviewFindings(clauses?.findings ?? [], starter?.missing ?? []),
+    ...(schedules.length > 0 && { schedules }),
   }
   const output = JSON.stringify(result)
-  const { rows: [{ finished }] } = await pool.query<{ finished: boolean }>(
-    "SELECT crossclause.finish_integrity_run($1, 'completed', $2::jsonb) AS finished", [lease, output],
-  )
+  const finished = await withOrganisationWrite(pool, job, async client => {
+    const { rows: [{ finished: accepted }] } = await client.query<{ finished: boolean }>(`
+      SELECT CASE WHEN crossclause.can_edit_project($3, $4)
+        THEN crossclause.finish_integrity_run($1, 'completed', $2::jsonb)
+        ELSE crossclause.finish_integrity_run($1, 'cancelled', NULL)
+      END AS finished
+    `, [lease, output, job.organisationId, job.projectId])
+    return accepted
+  })
   if (!finished) await pool.query("SELECT crossclause.finish_integrity_run($1, 'failed', NULL)", [lease])
   return true
 }

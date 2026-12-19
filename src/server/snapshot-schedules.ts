@@ -35,10 +35,10 @@ export function listSchedulesOmittedFromCopy(pool: Pool, scope: ContractScope, s
 }
 
 export function listLinkedScheduleSnapshots(pool: Pool, scope: ContractScope, snapshotIds: string[], { requireEdit }: { requireEdit: boolean }):
-  Promise<ReadonlyMap<string, LinkedScheduleSnapshot[]>> {
+  Promise<ReadonlyMap<string, (LinkedScheduleSnapshot & { linkId: string })[]>> {
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<LinkedScheduleSnapshot & { sourceId: string }>(`
-      SELECT link.agreement_snapshot_id AS "sourceId", target.contract_id AS "contractId",
+    const { rows } = await client.query<LinkedScheduleSnapshot & { linkId: string; sourceId: string }>(`
+      SELECT link.agreement_snapshot_id AS "sourceId", link.link_id AS "linkId", target.contract_id AS "contractId",
         target.snapshot_id AS "snapshotId", contract.title, target.name, target.revision
       FROM crossclause.snapshot_schedule_link AS link
       JOIN crossclause.contract_snapshot AS target ON

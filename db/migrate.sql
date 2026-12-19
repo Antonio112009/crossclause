@@ -688,4 +688,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (74);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 75
+) AS apply_integrity_run_schedule_inputs \gset
+
+\if :apply_integrity_run_schedule_inputs
+  \ir migrations/0075_integrity_run_schedule_inputs.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (75);
+\endif
+
 COMMIT;
