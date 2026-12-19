@@ -19,19 +19,22 @@ function isQuestionKey(value: unknown): value is string {
 
 export default async function DraftingDecisionHistoryPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
-  searchParams: Promise<{ question?: string | string[]; before?: string | string[]; beforeQuestion?: string | string[] }>
+  searchParams: Promise<{
+    question?: string | string[]; before?: string | string[]; beforeQuestion?: string | string[]; entry?: string | string[]
+  }>
 }) {
   const { organisationId, projectId, contractId } = await params
-  const { question, before: beforeId, beforeQuestion } = await searchParams
+  const { question, before: beforeId, beforeQuestion, entry } = await searchParams
   if (![organisationId, projectId, contractId].every(validUuid) || (question !== undefined && !isQuestionKey(question))) notFound()
   const before = typeof beforeId === "string" && validUuid(beforeId) && isQuestionKey(beforeQuestion)
     ? { id: beforeId, question: beforeQuestion } : undefined
   if (!before && (beforeId !== undefined || beforeQuestion !== undefined)) notFound()
+  if (entry !== undefined && (typeof entry !== "string" || !validUuid(entry) || !question || before)) notFound()
 
   const identity = await workspaceIdentity(organisationId)
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
-  const history = await readDraftingDecisionHistory(identity.runtime.applicationPool, scope, { question, before })
+  const history = await readDraftingDecisionHistory(identity.runtime.applicationPool, scope, { question, before, entry })
     .catch(() => undefined)
   if (history === undefined) return <IdentityUnavailable />
   if (!history) notFound()
@@ -64,7 +67,12 @@ export default async function DraftingDecisionHistoryPage({ params, searchParams
     <header className="workspace-intro">
       <h1>{t("title")}</h1>
       <p>{history.title}</p>
-      {question && <><p>{questionTitle(question)}</p><a className="stored-project-link" href={href}>{t("allQuestions")}</a></>}
+      {question && <>
+        <p>{questionTitle(question)}</p>
+        <a className="stored-project-link" href={entry ? currentQuestionHref : href}>
+          {t(entry ? "allForQuestion" : "allQuestions")}
+        </a>
+      </>}
     </header>
     {history.entries.length ? <ol className="organisation-list" aria-label={t("entries")}>
       {history.entries.map(entry => <li className="version-row" key={entry.question + ":" + entry.id}>

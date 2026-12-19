@@ -119,7 +119,7 @@ export async function recordDraftingDecision(pool: Pool, scope: ContractScope, i
 }
 
 type DecisionCursor = { question: string; id: string }
-type DecisionHistoryFilter = { question?: string; before?: DecisionCursor }
+type DecisionHistoryFilter = { question?: string; before?: DecisionCursor; entry?: string }
 
 export function readDraftingDecisionHistory(pool: Pool, scope: ContractScope, filter: DecisionHistoryFilter) {
   const pageSize = 20
@@ -152,12 +152,13 @@ export function readDraftingDecisionHistory(pool: Pool, scope: ContractScope, fi
           (contract.organisation_id, contract.project_id, contract.contract_id)
           AND ($4::text IS NULL OR question_key = $4)
           AND ($6::uuid IS NULL OR position < (SELECT position FROM cursor))
+          AND ($8::uuid IS NULL OR decision_id = $8)
         ORDER BY position DESC LIMIT $7
       ) AS entry ON TRUE
-      WHERE $6::uuid IS NULL OR EXISTS (SELECT FROM cursor)
+      WHERE ($6::uuid IS NULL OR EXISTS (SELECT FROM cursor)) AND ($8::uuid IS NULL OR entry.id IS NOT NULL)
       ORDER BY entry.position DESC
     `, [scope.organisationId, scope.projectId, scope.contractId, filter.question ?? null,
-      filter.before?.question ?? null, filter.before?.id ?? null, pageSize + 1])
+      filter.before?.question ?? null, filter.before?.id ?? null, pageSize + 1, filter.entry ?? null])
     const head = rows[0]
     if (!head) return null
     const entries = rows.slice(0, pageSize).flatMap(({ event }) => event ? [event] : [])

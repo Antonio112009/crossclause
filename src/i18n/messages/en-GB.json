@@ -108,6 +108,7 @@
       "title": "Drafting decision history",
       "back": "Back to version history",
       "allQuestions": "History across all questions",
+      "allForQuestion": "All decisions for this question",
       "entries": "Recorded decisions",
       "unknownQuestion": "Question {id}",
       "empty": "No recorded decisions here yet.",
@@ -1043,7 +1044,8 @@
       "snapshot": "Named versions",
       "clause": "Clauses",
       "note": "Internal notes",
-      "reply": "Discussion replies"
+      "reply": "Discussion replies",
+      "decision": "Drafting decisions"
     },
     "limited": "Showing the first {count} matches.",
     "archived": "Archived project",
@@ -1051,6 +1053,7 @@
     "note": "Internal note",
     "revision": "Revision {number}",
     "reply": "Discussion reply",
+    "decision": "Drafting decision",
     "templateVersion": "Version {number}",
     "displayRole": "Our role · {role}",
     "compare": "Compare",
