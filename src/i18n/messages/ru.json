@@ -1056,7 +1056,14 @@
     "confirmed": "Подтверждённые",
     "dismissed": "Отклонённые",
     "risk-accepted": "Риск принят",
-    "referred": "Переданы на проверку"
+    "referred": "Переданы на проверку",
+    "responsibility": {
+      "label": "Ответственный",
+      "all": "Все замечания",
+      "mine": "Назначено мне",
+      "assigned": "С ответственным",
+      "unassigned": "Без ответственного"
+    }
   },
   "notificationInbox": {
     "switchOrganisation": "Сменить организацию",
