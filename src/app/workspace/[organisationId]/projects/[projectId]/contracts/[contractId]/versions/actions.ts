@@ -11,7 +11,7 @@ import { nameContractSnapshot, restoreContractSnapshot } from "@/server/contract
 import { saveSnapshotDisplayLabel } from "@/server/snapshot-display-labels"
 import { contractTitle, duplicateContractSnapshot, snapshotCopyId } from "@/server/contracts"
 import { approveSnapshot, returnSnapshotForRevision, submitSnapshotForReview } from "@/server/snapshot-review-requests"
-import { linkSnapshotSchedule, unlinkSnapshotSchedule } from "@/server/snapshot-schedules"
+import { linkSnapshotSchedule, listCopyScheduleCandidates, scheduleTarget, unlinkSnapshotSchedule } from "@/server/snapshot-schedules"
 import { recordSigningDeclaration, signingDate } from "@/server/snapshot-signing"
 import { noteText } from "@/lib/clause-notes"
 import { validSnapshotName } from "@/lib/snapshots"
@@ -64,6 +64,13 @@ export async function restoreSnapshot(organisationId: string, projectId: string,
   redirect(identity.href)
 }
 
+export async function loadCopyScheduleCandidates(organisationId: string, projectId: string, contractId: string, snapshotId: string,
+  destination: string) {
+  const identity = await writeScope(organisationId, projectId, contractId)
+  if (!identity || !validUuid(snapshotId) || !validUuid(destination)) return null
+  return listCopyScheduleCandidates(identity.pool, { ...identity.scope, snapshotId }, destination).catch(() => null)
+}
+
 export async function duplicateSnapshot(organisationId: string, projectId: string, contractId: string,
   snapshotId: string, copyId: string, chooseDestination: boolean, _previous: string | null, form: FormData) {
   const identity = await writeScope(organisationId, projectId, contractId)
@@ -83,13 +90,17 @@ export async function duplicateSnapshot(organisationId: string, projectId: strin
   if (typeof destination !== "string" || !validUuid(destination) || typeof requestId !== "string" || !validUuid(requestId)) {
     return t("failed")
   }
+  const schedules = form.getAll("copy-schedule")
+  if ((!chooseDestination && schedules.length) || !schedules.every((entry): entry is string => scheduleTarget(entry) !== null)) {
+    return t("scheduleSelectionUnavailable")
+  }
   const id = chooseDestination ? snapshotCopyId(requestId, destination) : requestId
   const copy = await duplicateContractSnapshot(identity.pool, identity.scope, {
-    snapshotId, copyId: id, title, variables, destinationProjectId: destination,
+    snapshotId, copyId: id, title, variables, destinationProjectId: destination, schedules,
   }).catch(() => null)
   if (!copy) {
     if (chooseDestination) refresh()
-    return t("failed")
+    return t(schedules.length ? "scheduleSelectionUnavailable" : "failed")
   }
   redirect(`/workspace/${organisationId}/projects/${destination}/contracts/${copy.id}`)
 }

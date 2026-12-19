@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { Pool } from "pg"
+import type { Pool, PoolClient } from "pg"
 import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 
 type ScheduleScope = ContractScope & { snapshotId: string }
-export type LinkedScheduleSnapshot = { contractId: string; snapshotId: string; title: string; name: string; revision: number }
+type ScheduleTarget = { contractId: string; snapshotId: string }
+export type LinkedScheduleSnapshot = ScheduleTarget & { title: string; name: string; revision: number }
+export const copiedScheduleSnapshotName = "Copy with schedules"
+
+export function scheduleTarget(value: unknown): ScheduleTarget | null {
+  if (typeof value !== "string") return null
+  const [contractId, snapshotId, extra] = value.toLowerCase().split(":")
+  return validUuid(contractId) && validUuid(snapshotId) && extra === undefined ? { contractId, snapshotId } : null
+}
 type Schedule = LinkedScheduleSnapshot & { headRevision: number }
 type ScheduleEdge = { linkId: string; agreement: Schedule; schedule: Schedule }
 export type ScheduleDependency = { item: Schedule; via: Schedule[] }
@@ -54,6 +62,54 @@ export function listLinkedScheduleSnapshots(pool: Pool, scope: ContractScope, sn
     `, [scope.organisationId, scope.projectId, scope.contractId, snapshotIds, requireEdit])
     return Map.groupBy(rows, item => item.sourceId)
   })
+}
+
+export function listCopyScheduleCandidates(pool: Pool, scope: ScheduleScope, destination: string) {
+  if (![scope.projectId, scope.contractId, scope.snapshotId, destination].every(validUuid)) return Promise.resolve(null)
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<{ candidates: LinkedScheduleSnapshot[] }>(`
+      SELECT coalesce((
+        SELECT jsonb_agg(jsonb_build_object('contractId', target.contract_id, 'snapshotId', target.snapshot_id,
+          'title', contract.title, 'name', target.name, 'revision', target.revision)
+          ORDER BY contract.title, target.revision DESC, target.name, target.snapshot_id)
+        FROM crossclause.contract_snapshot AS target JOIN crossclause.contract USING (organisation_id, project_id, contract_id)
+        WHERE (target.organisation_id, target.project_id) = ($1, $5)
+      ), '[]'::jsonb) AS candidates
+      FROM crossclause.contract_snapshot AS source
+      WHERE (source.organisation_id, source.project_id, source.contract_id, source.snapshot_id) = ($1, $2, $3, $4)
+        AND crossclause.can_edit_project($1, $2) AND crossclause.can_edit_project($1, $5)
+    `, [scope.organisationId, scope.projectId, scope.contractId, scope.snapshotId, destination])
+    return rows[0]?.candidates ?? null
+  })
+}
+
+export async function storeCopiedSchedules(client: PoolClient, scope: ScheduleScope, schedules: (ScheduleTarget & { linkId: string })[]) {
+  const keys = [scope.organisationId, scope.projectId, scope.contractId, scope.snapshotId, scope.actorId]
+  const snapshot = await client.query(`
+    INSERT INTO crossclause.contract_snapshot (organisation_id, project_id, contract_id, snapshot_id, revision, named_by, name)
+    SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, 1, $5::uuid, $6
+    WHERE crossclause.can_edit_project($1, $2)
+    ON CONFLICT DO NOTHING
+  `, [...keys, copiedScheduleSnapshotName])
+  if (!snapshot.rowCount) {
+    const previous = await client.query(`
+      SELECT FROM crossclause.contract_snapshot
+      WHERE (organisation_id, project_id, contract_id, snapshot_id, named_by) = ($1, $2, $3, $4, $5)
+        AND revision = 1 AND name = $6 AND crossclause.can_edit_project($1, $2)
+    `, [...keys, copiedScheduleSnapshotName])
+    if (!previous.rowCount) throw Error("The initial schedule snapshot is unavailable")
+    return
+  }
+  const added = await client.query(`
+    INSERT INTO crossclause.snapshot_schedule_link (organisation_id, project_id, agreement_contract_id,
+      agreement_snapshot_id, link_id, schedule_contract_id, schedule_snapshot_id, linked_by)
+    SELECT target.organisation_id, target.project_id, $3::uuid, $4::uuid,
+      choice."linkId", target.contract_id, target.snapshot_id, $5::uuid
+    FROM jsonb_to_recordset($6::jsonb) AS choice("contractId" uuid, "snapshotId" uuid, "linkId" uuid)
+    JOIN crossclause.contract_snapshot AS target ON (target.contract_id, target.snapshot_id) = (choice."contractId", choice."snapshotId")
+    WHERE (target.organisation_id, target.project_id) = ($1, $2) AND crossclause.can_edit_project($1, $2)
+  `, [...keys, JSON.stringify(schedules)])
+  if (added.rowCount !== schedules.length) throw Error("A selected schedule snapshot is unavailable")
 }
 
 export function readSnapshotScheduleRegister(pool: Pool, scope: ScheduleScope) {
@@ -112,9 +168,9 @@ export function readSnapshotScheduleRegister(pool: Pool, scope: ScheduleScope) {
 }
 
 export async function linkSnapshotSchedule(pool: Pool, scope: ScheduleScope, requestId: string, target: string) {
-  const [contractId, snapshotId, extra] = target.split(":")
-  if (!contractId || !snapshotId || extra !== undefined || ![contractId, snapshotId, requestId].every(validUuid) ||
-    contractId.toLowerCase() === scope.contractId.toLowerCase()) return false
+  const selection = scheduleTarget(target)
+  if (!selection || !validUuid(requestId) || selection.contractId === scope.contractId.toLowerCase()) return false
+  const { contractId, snapshotId } = selection
   const keys = [scope.organisationId, scope.projectId, scope.contractId, scope.snapshotId, requestId, contractId, snapshotId]
   return withOrganisationWrite(pool, scope, async client => {
     const result = await client.query(`

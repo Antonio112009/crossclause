@@ -15,6 +15,7 @@ import { readRevisionLetterhead, type RevisionLetterhead } from "../lib/letterhe
 import { listProjectLetterheads } from "./letterheads.ts"
 import { canSelectCompanyProfile } from "./company-profile.ts"
 import { lockAndReadProjectTemplate, type ProjectTemplate } from "./project-templates.ts"
+import { scheduleTarget, storeCopiedSchedules } from "./snapshot-schedules.ts"
 
 export type ContractScope = ProjectScope & { contractId: string }
 type ContractSummary = { id: string; title: string }
@@ -221,11 +222,21 @@ export function snapshotCopyId(requestId: string, destinationProjectId: string) 
 
 export async function duplicateContractSnapshot(pool: Pool, scope: ContractScope, input: {
   snapshotId: string; copyId: string; title: string; variables?: ReadonlyMap<string, string>; destinationProjectId?: string
+  schedules?: readonly string[]
 }) {
   const title = contractTitle(input.title)
   const destinationProjectId = input.destinationProjectId ?? scope.projectId
   if (!title || ![scope.projectId, destinationProjectId, scope.contractId, input.snapshotId, input.copyId].every(validUuid) ||
     scope.contractId.toLowerCase() === input.copyId.toLowerCase()) return null
+  const schedules = new Map<string, NonNullable<ReturnType<typeof scheduleTarget>>>()
+  for (const value of input.schedules ?? []) {
+    const target = scheduleTarget(value)
+    if (!target || target.contractId === input.copyId.toLowerCase()) return null
+    const key = `${target.contractId}:${target.snapshotId}`
+    if (schedules.has(key)) return null
+    schedules.set(key, target)
+  }
+  const scheduleKeys = [...schedules.keys()].sort()
 
   return withOrganisationWrite(pool, scope, async client => {
     const { rows } = await client.query<Pick<ContractRow, "draft" | "lawCode" | "lawCustomName" | "letterhead">>(`
@@ -259,10 +270,19 @@ export async function duplicateContractSnapshot(pool: Pool, scope: ContractScope
     const draft = { version: 3, ...remapDraftAnchors(updated, id => `clause-${copyUuid(input.copyId, id)}`) }
     const sourceProjectId = destinationProjectId.toLowerCase() === scope.projectId.toLowerCase() ? null : scope.projectId
     const sourceKey = `${scope.contractId.toLowerCase()}:${input.snapshotId.toLowerCase()}`
-    const requestId = copyUuid(input.copyId, sourceProjectId ? `${sourceProjectId.toLowerCase()}:${sourceKey}` : sourceKey)
-    return persistNewContract(client, { ...scope, projectId: destinationProjectId, contractId: input.copyId }, title, law, {
+    const copyKey = sourceProjectId ? `${sourceProjectId.toLowerCase()}:${sourceKey}` : sourceKey
+    const requestId = copyUuid(input.copyId, schedules.size ? `${copyKey}:schedules:${scheduleKeys.join(",")}` : copyKey)
+    const destination = { ...scope, projectId: destinationProjectId, contractId: input.copyId }
+    const copy = await persistNewContract(client, destination, title, law, {
       copy: { requestId, draft, letterhead: readRevisionLetterhead(source.letterhead), sourceProjectId, reviewVariables },
     })
+    if (copy && schedules.size) {
+      const snapshotId = copyUuid(input.copyId, "schedule-snapshot")
+      await storeCopiedSchedules(client, { ...destination, snapshotId }, Array.from(schedules, ([key, target]) => ({
+        ...target, linkId: copyUuid(input.copyId, `schedule:${key}`),
+      })))
+    }
+    return copy
   })
 }
 

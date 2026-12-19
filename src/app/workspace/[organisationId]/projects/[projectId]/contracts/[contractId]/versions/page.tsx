@@ -4,7 +4,8 @@ import { diffWordsWithSpace, type ChangeObject } from "diff"
 import Link from "next/link"
 import { integritySnapshotQuery, parseIntegrityRulesVersion } from "@/lib/draft-integrity"
 import { notFound } from "next/navigation"
-import { getTranslations } from "next-intl/server"
+import { NextIntlClientProvider } from "next-intl"
+import { getMessages, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -28,7 +29,7 @@ import { listSigningDeclarations, type SigningDeclaration } from "@/server/snaps
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { listEditableProjects } from "@/server/projects"
 import { draftTextVariables, sameTextVariable } from "@/lib/text-variables"
-import { approveSnapshotReview, changeSnapshotLabel, declareSnapshotSigned, duplicateSnapshot, nameSnapshot, requestSnapshotReview, restoreSnapshot, returnSnapshotReview, undoRevision } from "./actions"
+import { approveSnapshotReview, changeSnapshotLabel, declareSnapshotSigned, duplicateSnapshot, loadCopyScheduleCandidates, nameSnapshot, requestSnapshotReview, restoreSnapshot, returnSnapshotReview, undoRevision } from "./actions"
 import { ReviewDecisionForm } from "./review-decision-form"
 import { ReviewRequestForm } from "./review-request-form"
 import { RestoreSnapshotForm } from "./restore-form"
@@ -71,10 +72,11 @@ function SigningDetails({ item }: { item: SigningDeclaration }) {
   </>
 }
 
-function OmittedSchedules({ entries }: { entries: readonly LinkedScheduleSnapshot[] }) {
+function OmittedSchedules({ entries, review = false }: { entries: readonly LinkedScheduleSnapshot[]; review?: boolean }) {
   if (!entries.length) return null
-  return <section aria-label="Schedules left out of the copy">
-    <p>These schedules will stay linked to the source snapshot. Link the schedules you need after naming a snapshot in the new draft.</p>
+  return <section aria-label={review ? "Source schedules" : "Schedules left out of the copy"}>
+    <p>{review ? "These links stay with the source snapshot. Choose schedules for the new copy below."
+      : "These schedules will stay linked to the source snapshot. Link the schedules you need after naming a snapshot in the new draft."}</p>
     <ul className="list-disc ps-5">{entries.map(schedule => <li key={`${schedule.contractId}:${schedule.snapshotId}`}>
       {schedule.title} · {schedule.name} · Revision {schedule.revision}
     </li>)}</ul>
@@ -168,7 +170,7 @@ export default async function VersionsPage({ params, searchParams }: {
     getTranslations("draftingDecisions.history"),
     getTranslations("editHistory"),
   ])
-  const companyText = await getTranslations("contractCompanyProfile")
+  const [companyText, copyText] = await Promise.all([getTranslations("contractCompanyProfile"), getTranslations("snapshotCopy")])
   const revisionToName = selected?.revision ?? head.revision
   const starterName = findStarterVersion(head.starterId, head.starterVersion)?.title ?? head.starterId
   const defaultCopyTitle = head.title.length + copySuffix.length <= contractTitleLimit ? head.title + copySuffix : head.title
@@ -181,10 +183,10 @@ export default async function VersionsPage({ params, searchParams }: {
     const source = snapshots.find(snapshot => snapshot.id === copyId.toLowerCase())
     if (!source || !head.canEdit) notFound()
     const copyDetails = await Promise.all([
-      readContract(pool, scope, source.revision), listEditableProjects(pool, scope), getTranslations("snapshotCopy"),
+      readContract(pool, scope, source.revision), listEditableProjects(pool, scope), getMessages(),
     ]).catch(() => undefined)
     if (!copyDetails) return <IdentityUnavailable />
-    const [saved, projects, copyText] = copyDetails
+    const [saved, projects, { snapshotCopy }] = copyDetails
     if (!saved?.canEdit) notFound()
     const sourceProject = projects.find(project => project.id === projectId.toLowerCase())
     if (!sourceProject) notFound()
@@ -195,12 +197,14 @@ export default async function VersionsPage({ params, searchParams }: {
       </Link>
       <header className="workspace-intro"><h1>Create a copy</h1><p>{source.name} · Revision {source.revision}</p></header>
       {copySchedules ? <>
-        <OmittedSchedules entries={copySchedules.get(source.id) ?? []} />
-        <SnapshotCopyForm key={source.id} initialName={defaultCopyTitle} nameLimit={contractTitleLimit}
-          projects={projects} defaultProject={sourceProject.id} requestId={copyRequestId}
-          labels={{ destination: copyText("destination"), unavailable: copyText("unavailable"), refresh: copyText("refresh") }}
-          variables={Array.from(draftTextVariables(saved.draft).values())}
-          action={duplicateSnapshot.bind(null, organisationId, projectId, contractId, source.id, copyRequestId, true)} />
+        <OmittedSchedules entries={copySchedules.get(source.id) ?? []} review />
+        <NextIntlClientProvider messages={{ snapshotCopy }}>
+          <SnapshotCopyForm key={source.id} initialName={defaultCopyTitle} nameLimit={contractTitleLimit}
+            projects={projects} defaultProject={sourceProject.id} requestId={copyRequestId}
+            variables={Array.from(draftTextVariables(saved.draft).values())}
+            loadSchedules={loadCopyScheduleCandidates.bind(null, organisationId, projectId, contractId, source.id)}
+            action={duplicateSnapshot.bind(null, organisationId, projectId, contractId, source.id, copyRequestId, true)} />
+        </NextIntlClientProvider>
       </> : <p role="status">Schedule information is unavailable. Reopen version history before copying.</p>}
     </IdentityShell>
   }
@@ -296,7 +300,7 @@ export default async function VersionsPage({ params, searchParams }: {
                     label="New draft title" createLabel="Create copy" nameLimit={contractTitleLimit}
                     initialName={defaultCopyTitle} />
                 </> : <p role="status">Schedule information is unavailable. Reopen version history before copying.</p>}
-                <Link className="workspace-back" href={versionsHref + "?copy=" + snapshot.id}>Review text variables before copying</Link>
+                <Link className="workspace-back" href={versionsHref + "?copy=" + snapshot.id}>{copyText("reviewOptions")}</Link>
               </details>}
             </div>
             <div className="version-actions">
