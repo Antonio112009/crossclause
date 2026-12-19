@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { request } from "node:http"
 import { createSecureServer } from "node:http2"
 
-const [upstreamPort, keyPath, certPath, portPath] = process.argv.slice(2)
+const [upstreamAddress, keyPath, certPath, portPath] = process.argv.slice(2)
 const hopHeaders = ["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te", "trailer"]
 
 function endToEndHeaders(headers) {
@@ -12,11 +12,22 @@ function endToEndHeaders(headers) {
 }
 
 const proxy = createSecureServer({ key: readFileSync(keyPath), cert: readFileSync(certPath), allowHTTP1: true }, (incoming, outgoing) => {
+  let port
+  try {
+    const address = readFileSync(upstreamAddress, "utf8").trim()
+    port = Number(/^127\.0\.0\.1:(\d{1,5})$/.exec(address)?.[1])
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error
+  }
+  if (!port || port > 65_535) {
+    outgoing.writeHead(502).end()
+    return
+  }
   const host = incoming.headers[":authority"] ?? incoming.headers.host
   const headers = {
     ...endToEndHeaders(incoming.headers), host, "x-forwarded-host": host, "x-forwarded-proto": "https",
   }
-  const upstream = request({ hostname: "127.0.0.1", port: Number(upstreamPort), path: incoming.url,
+  const upstream = request({ hostname: "127.0.0.1", port, path: incoming.url,
     method: incoming.method, headers }, response => {
     outgoing.writeHead(response.statusCode, endToEndHeaders(response.headers))
     response.pipe(outgoing)
