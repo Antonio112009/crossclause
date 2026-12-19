@@ -30,7 +30,11 @@ Owners configure multiple letterheads with logos, page size, margins, fonts, hea
 
 In an editable contract, choose Plain or a saved letterhead version from the same organisation. Preview the selected layout with the current saved contract before applying it. Changing the layout saves an attributed revision with the selected version and its settings. Keep clause content, identifiers, parties and governing law unchanged. Use the pinned settings in saved preview and Word export. Later letterhead versions leave earlier revisions unchanged. Restoring or duplicating a snapshot retains its layout. If a newer draft revision exists, let its author review it before applying the layout.
 
-**Acceptance.** Switch between plain and branded layouts without changing text, parties, clause IDs or link targets. Preserve old snapshots. Exclude other organisations’ letterheads.
+In the contract settings preview, show the currently saved layout alongside the proposed layout when they differ. Render both from the same labelled saved revision. Identify each layout and its version or Plain, keep both visible on wide screens, and stack them where space is limited. When the saved layout is selected, show its preview alone. Changing or closing the comparison does not save a revision. Open each preview through the existing authorised client rendering route. Applying the proposed layout remains an explicit action.
+
+**Acceptance.** Preview the saved layout and a branded alternative from the same revision, then compare an older pinned brand version with Plain. Switch between plain and branded layouts without changing text, parties, clause IDs or link targets. Preserve old snapshots. Exclude other organisations’ letterheads.
+
+**Evidence.** [Comparing saved and selected layouts, pinned exports and restore](../../tests/requirements/TPL-002/pinned-letterhead.test.mjs).
 
 <a id="tpl-003"></a>
 ### TPL-003 · M1 · draft · Import a Word template

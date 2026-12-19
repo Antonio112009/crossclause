@@ -2,7 +2,8 @@
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getTranslations } from "next-intl/server"
+import { NextIntlClientProvider } from "next-intl"
+import { getMessages, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
@@ -34,13 +35,14 @@ export default async function ContractSettingsPage({ params }: {
   const contract = await readContract(pool, scope).catch(() => undefined)
   if (contract === undefined) return <IdentityUnavailable />
   if (!contract?.canEdit) notFound()
-  const [letterheads, clients, companyProfiles, companyText] = await Promise.all([
+  const [letterheads, clients, companyProfiles, companyText, { contractLetterhead }] = await Promise.all([
     listProjectLetterheads(pool, scope).catch(() => undefined),
     listProjectClients(pool, scope).catch(() => null),
     readOrganisation(pool, scope)
       .then(organisation => organisation?.role === "owner" ? listCompleteCompanyProfiles(pool, scope) : null)
       .catch(() => undefined),
     getTranslations("contractCompanyProfile"),
+    getMessages(),
   ])
   const clientNames = clients && [...new Set(clients.flatMap(({ name }) => {
     const validName = parseDraftingBrief({ otherParty: name })?.otherParty
@@ -78,10 +80,11 @@ export default async function ContractSettingsPage({ params }: {
     </section>
     <section className="workspace-projects" aria-labelledby="contract-layout-title">
       <h2 id="contract-layout-title">Client layout</h2>
-      {letterheads ? <LetterheadForm key={contract.revision}
-        selected={contract.letterhead} letterheads={letterheads} previewHref={href + "/preview"} revision={contract.revision}
-        action={saveContractPresentation.bind(null, organisationId, projectId, contractId, randomUUID(), contract.revision)} />
-        : <p role="status">Letterheads could not be loaded. Reopen these settings to try again.</p>}
+      {letterheads ? <NextIntlClientProvider messages={{ contractLetterhead }}>
+        <LetterheadForm key={contract.revision}
+          selected={contract.letterhead} letterheads={letterheads} previewHref={href + "/preview"} revision={contract.revision}
+          action={saveContractPresentation.bind(null, organisationId, projectId, contractId, randomUUID(), contract.revision)} />
+      </NextIntlClientProvider> : <p role="status">Letterheads could not be loaded. Reopen these settings to try again.</p>}
     </section>
   </IdentityShell>
 }
