@@ -1106,6 +1106,7 @@
     "ownedQueryError": "Enter a word or phrase to search.",
     "ownedSelectionError": "Select two or more organisations.",
     "ownedUnavailable": "This combined search is unavailable. Reopen search to check your access.",
+    "ownedRechecking": "Rechecking access to these results…",
     "ownedOmitted": "Some selected organisations are no longer available for this search.",
     "heading": "Search {name}",
     "landmark": "Organisation search",

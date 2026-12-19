@@ -49,8 +49,8 @@ async function observe(row) {
   const dir = join(suites, row.id)
   const env = {...process.env, CROSSCLAUSE_REQUIREMENT_ID:row.id}
   delete env.NODE_TEST_CONTEXT
-  // Each notification file starts its own server and database against the same compiled bundle.
-  const testFilesInParallel = row.id === 'COL-005' && env.CROSSCLAUSE_EXPECTED_BUILD_ID ? 2 : 1
+  // Notification and retention files use separate databases and share only the compiled bundle.
+  const testFilesInParallel = ['COL-005', 'OPS-005'].includes(row.id) && env.CROSSCLAUSE_EXPECTED_BUILD_ID ? 2 : 1
   let result
   let failure
   try {

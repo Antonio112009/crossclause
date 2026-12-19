@@ -137,9 +137,38 @@ try {
   await source.waitFor({ state: "hidden" })
   await share(second, true)
   assert.deepEqual(await recheckOwnedSearchAccess(pool, first, initial.access, true), [first.organisationId])
-  await owner.evaluate(() => window.dispatchEvent(new Event("focus")))
-  await betaContract.waitFor()
   const searchUrl = base + "/search/organisations"
+  const resumedQueries = []
+  const observeQuery = request => {
+    if (request.method() === "POST" && request.url() === searchUrl && request.postData()?.includes("sharedtrial")) {
+      resumedQueries.push(request)
+    }
+  }
+  owner.on("request", observeQuery)
+  const primaryContract = owner.getByRole("link", { name: /Sharedtrial primary agreement/ })
+  const focusCheck = owner.waitForResponse(item => item.request().method() === "POST" && item.url() === searchUrl)
+  await owner.evaluate(() => window.dispatchEvent(new Event("focus")))
+  const focusResponse = await focusCheck
+  assert.equal(focusResponse.status(), 200)
+  assert(!focusResponse.request().postData()?.includes("sharedtrial"))
+  await primaryContract.waitFor()
+  await source.waitFor({ state: "hidden" })
+
+  await owner.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })))
+  await primaryContract.waitFor({ state: "hidden" })
+  await owner.getByRole("status").filter({ hasText: "Rechecking access to these results…" }).waitFor()
+  const restoreCheck = owner.waitForResponse(item => item.request().method() === "POST" && item.url() === searchUrl)
+  await owner.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })))
+  const restoreResponse = await restoreCheck
+  assert.equal(restoreResponse.status(), 200)
+  assert(!restoreResponse.request().postData()?.includes("sharedtrial"))
+  await primaryContract.waitFor()
+  await source.waitFor({ state: "hidden" })
+  owner.off("request", observeQuery)
+  assert.equal(resumedQueries.length, 0)
+
+  await owner.getByRole("button", { name: "Search", exact: true }).click()
+  await betaContract.waitFor()
   const unavailable = owner.getByRole("alert").filter({ hasText: "This combined search is unavailable." })
   const blockChecks = route => route.request().method() === "POST" ? route.abort() : route.continue()
   await owner.route(searchUrl, blockChecks)
