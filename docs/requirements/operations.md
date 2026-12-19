@@ -43,6 +43,8 @@ Record an organisation membership removal in the same transaction as the change.
 
 Record each [organisation role change](workspace.md#org-002) in the same transaction as the change and its invitation closures. Keep the affected membership period, account, previous and new roles, acting owner, UTC time and request identifier. Let the organisation's owners read the events in the members directory. Keep email addresses and invitation secrets outside the role history. An exact retry retains one event.
 
+In organisation security, let owners read each change to their [two-factor authentication requirement](#ops-002) with its previous and new state, setting version, acting account and UTC time. Show the newest decisions first and provide access to earlier entries. Use the same organisation boundary for the first page and each subsequent page. Show the actor’s current directory name when available and keep the account identifier on the event. Keep account enrolment and authentication material out of this history.
+
 Record client links and removals with the project, client record, link identifier, acting owner, UTC time and request identifier. Keep a single result per request, including when a link already existed. Owners can read changes to the links in the project’s client history, including after archiving.
 
 Record independent [client name copies](workspace.md#org-009) with their destination directory record.
@@ -53,7 +55,7 @@ Record a completed PDF preparation for the editor's saved-revision page view in 
 
 Record an internal Markdown integrity report download in the same project history with a distinct report format. Keep the report's named snapshot and saved revision, and return the event's request ID with the download. Recheck the session and project export grant after preparing the report. Require the committed audit event before returning the file, including for archived projects. An unauthorised request, a failed preparation or a metadata-only request leaves no successful event.
 
-**Acceptance.** Trace an export to its initiator and revision without content, keys or full prompts. The ordinary application role cannot rewrite history.
+**Acceptance.** Trace an export to its initiator and revision without content, keys or full prompts. The ordinary application role cannot rewrite history. When an owner requires two-factor authentication and later permits password access again, show two attributed policy changes in reverse order. Another organisation’s history stays separate and a non-owner cannot read either page.
 
 **Evidence.** [Attribution and access for Word and PDF preparations](../../tests/requirements/OPS-003/word-export.test.mjs) and [audit events for named-snapshot Markdown downloads](../../tests/requirements/OPS-003/integrity-export.test.mjs).
 
