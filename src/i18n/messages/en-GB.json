@@ -689,6 +689,13 @@
     "reversed": "Reversed revision {revision}",
     "you": "{name} (you)",
     "document": "Document edit",
+    "settings": {
+      "governingLaw": "Governing law changed",
+      "letterhead": "Client layout changed",
+      "reviewDates": "Review dates changed",
+      "draftingBrief": "Drafting brief changed",
+      "companyProfile": "Company profile selection changed"
+    },
     "revision": "Revision {number}",
     "range": "Revisions {first}–{last}",
     "changes": "View changes",

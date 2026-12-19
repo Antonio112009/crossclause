@@ -25,6 +25,7 @@ export async function ContractEditHistory({ history, contractHref, versionsHref,
         const previous = group.firstRevision - 1
         const source = group.restoredFrom ?? group.undoesRevision
         const title = source !== null ? t(group.restoredFrom !== null ? "restored" : "reversed", { revision: source }) :
+          group.setting ? t(`settings.${group.setting}`) :
           group.clauseId ? group.clauseTitle ?? targetTitle(group.clauseId, sample) : t("document")
         const single = group.firstRevision === group.lastRevision
         const label = single ? t("revision", { number: group.lastRevision }) :

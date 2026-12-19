@@ -246,11 +246,13 @@ For each entry show the author, editor origin, UTC save interval, and clause hea
 
 Show each saved snapshot restoration and selective reversal as its own entry in edit history, including records that predate editor session tracking. Identify the acting author and UTC save time, and link to the exact restored or reversed revision. Compare the save immediately before the action with the save it created. Future edits and exact retries leave that entry and both comparison endpoints unchanged.
 
+Show a separate edit-history entry when a save changes governing law, the client layout, review dates, the drafting brief or the selected company profile. Identify what changed, the acting author and the UTC save time. Link to the fixed comparison with the previous revision. Show the drafting-brief entry only while the viewer can edit the project, and the company-profile entry only to organisation owners with project read access. Other settings entries follow current project read access. Apply these restrictions to list entries and pagination. An unchanged value and an exact retry add no entry.
+
 An editor can change a named snapshot’s display label from version history. Keep each label change with its previous label, recorded author and UTC time. Require the previous label version to match when saving. An exact retry returns the original change and a competing editor reopens the latest label to try again. The snapshot keeps its original name, revision, share link and exported wording. Show the original name and the label history beside the current display label. Colleagues with project read access can view the label history.
 
-**Acceptance.** Two people and an agent edit one clause. Show three attributable changes without logging keystrokes. Moving a label cannot replace a previously exported snapshot. Restoration creates a new version. From edit history, follow a restoration and a selective reversal to their referenced revisions and compare the resulting saves.
+**Acceptance.** Two people and an agent edit one clause. Show three attributable changes without logging keystrokes. Moving a label cannot replace a previously exported snapshot. Restoration creates a new version. From edit history, follow a restoration and a selective reversal to their referenced revisions and compare the resulting saves. Change contract settings and open their exact comparisons after another save. Check the different entries visible to the owner, an editor, a reader and a colleague whose project grant was revoked.
 
-**Evidence.** [Attribution, fixed comparisons and snapshot labels](../../tests/requirements/DOC-014/authors.test.mjs) and [autosave groups, session changes and snapshot boundaries](../../tests/requirements/DOC-014/edit-groups.test.mjs).
+**Evidence.** [Attribution, fixed comparisons and snapshot labels](../../tests/requirements/DOC-014/authors.test.mjs) and [autosave groups, session changes, settings changes and access boundaries](../../tests/requirements/DOC-014/edit-groups.test.mjs).
 
 <a id="doc-015"></a>
 ### DOC-015 · M0 · verified · Record external signing
