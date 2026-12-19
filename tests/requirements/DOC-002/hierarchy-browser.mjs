@@ -161,6 +161,24 @@ try {
   await button(page, "Undo").click()
   await showNumber("2.1.1")
   assert.deepEqual((await saved()).draft, moved.draft)
+
+  await choose(heading)
+  const openInput = "[[Inspection period]] "
+  await page.keyboard.insertText(openInput)
+  await acceptance.getByText(/^\[\[Inspection period\]\]/).waitFor()
+  const changed = await saved()
+  const checked = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: changed.revision, name: "Nested review" })
+  assert(checked)
+  await page.goto(href + "/versions?compare=" + changed.revision + "&against=" + firstRevision.revision)
+  const comparedClause = page.locator("details").filter({ has: page.locator("summary").filter({ hasText: heading }) })
+  await comparedClause.getByRole("heading", { name: "Clause 1.1.1 in revision " + firstRevision.revision, exact: true }).waitFor()
+  await comparedClause.getByRole("heading", { name: "Clause 2.1.1 in revision " + changed.revision, exact: true }).waitFor()
+  await page.goto(href + "/checks?snapshot=" + checked.id)
+  const finding = page.getByRole("link", { name: "Open 2.1.1. " + heading + " in revision " + changed.revision, exact: true })
+  await finding.waitFor()
+  const destination = new URL(await finding.getAttribute("href"), workspace)
+  assert.equal(destination.searchParams.get("clause"), "acceptance")
+  assert.equal(destination.searchParams.get("revision"), String(changed.revision))
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

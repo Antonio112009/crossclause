@@ -26,7 +26,7 @@ Editors can record payment timing in the private, revisioned brief to drive [acc
 **Evidence.** [Create an internal drafting brief, restore a revision and export a clean client copy](../../tests/requirements/DOC-001/drafting-brief.test.mjs).
 
 <a id="doc-002"></a>
-### DOC-002 · M0 · draft · Edit structure
+### DOC-002 · M0 · verified · Edit structure
 
 Add, move, nest, split and merge sections and clauses. Support definitions, lists, tables and schedules. Renumber structured references automatically. Preserve lineage through splits and merges and ask users to resolve ambiguous targets. In the continuous editor, move the caret and extend a text selection between clauses using standard editing keys. Enter creates a paragraph within the current clause. Add a titled clause after the current clause from the outline, then place the caret in the new clause body. Moving a clause changes its displayed number and the numbers in references to it. Keep the same clause identifier and content in the outline and inspector.
 
@@ -50,7 +50,7 @@ Record clause origins with the saved structure. A split records the original anc
 
 **Acceptance.** Inserting before clause 4 moves its reference to 5 with the same ID. Deletion flags the broken reference. Undo restores it. Cross a clause boundary using the keyboard, edit a paragraph and undo without changing clause identifiers. Split a clause with two separate references in one source and an internal reference in the moved text. Redirect chosen occurrences, reopen after a concurrent save and check both sets of destinations in fixed revisions. Follow a split origin, merge the new clause into another, and find the recorded origins after reopening and renaming. Check exact history, undo and a client copy. Nest and promote a branch containing more than one level. Move it beside another branch, open a reference from outside it, and compare the displayed numbers with the fixed revision, Word and the printable copy. Remove only a parent heading, verify its children remain in order, and undo.
 
-**Evidence.** [Split confirmation, individual source links and saved origins](../../tests/requirements/DOC-002/split.test.mjs), [merge origins, history and clean copies](../../tests/requirements/DOC-002/merge.test.mjs), [origins during concurrent heading changes](../../tests/requirements/DOC-002/heading.test.mjs), and [nested branches, fixed revisions and client output](../../tests/requirements/DOC-002/hierarchy.test.mjs).
+**Evidence.** [Keyboard editing, list shortcuts and stable reference targets](../../tests/requirements/DOC-002/continuous-editing.test.mjs), [nested branches, fixed comparisons, findings and client output](../../tests/requirements/DOC-002/hierarchy.test.mjs), [split confirmation and source links](../../tests/requirements/DOC-002/split.test.mjs), [merge origins, history and clean copies](../../tests/requirements/DOC-002/merge.test.mjs), [origins during concurrent heading changes](../../tests/requirements/DOC-002/heading.test.mjs), [native lists and footnotes](../../tests/requirements/DOC-002/lists.test.mjs), [table edits, fields and export](../../tests/requirements/DOC-002/tables.test.mjs), and [fixed schedule links](../../tests/requirements/ORG-003/schedules.test.mjs).
 
 <a id="doc-003"></a>
 ### DOC-003 · M0 · verified · Save without losing work

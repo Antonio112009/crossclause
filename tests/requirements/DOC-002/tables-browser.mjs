@@ -4,7 +4,8 @@ import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { createContract, readContract } from "../../../src/server/contracts.ts"
+import { addClause } from "../../../src/lib/contract.ts"
+import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
@@ -27,6 +28,9 @@ try {
   assert(await createContract(pool, scope, "Synthetic table agreement"))
   const original = await readContract(pool, scope)
   const [clause] = original.draft.order
+  const target = "clause-" + randomUUID()
+  const draft = addClause(original.draft, clause, target, "Inspection definitions")
+  assert.equal((await saveContract(pool, scope, { base: 1, requestId: randomUUID(), draft })).status, "saved")
   const contract = workspace + "/projects/" + scope.projectId + "/contracts/" + scope.contractId
   await page.goto(contract)
   const canvas = page.getByTestId("canvas")
@@ -65,6 +69,31 @@ try {
   await button(commands, "Remove column").click()
   assert.equal(await table.getByRole("columnheader").count(), 2)
   await table.getByText(evidence, { exact: true }).waitFor()
+
+  await table.getByRole("cell").last().click()
+  await option.click()
+  await button(commands, "Insert row below").click()
+  const newRow = table.getByRole("row").nth(2)
+  await newRow.getByRole("cell").first().click()
+  await option.click()
+  await button(commands, "Remove row").click()
+  await newRow.waitFor({ state: "hidden" })
+
+  const linkedCell = table.getByRole("cell").last()
+  await linkedCell.click()
+  await button(page, "Insert clause reference").click()
+  const referenceForm = page.getByRole("dialog", { name: "Insert clause reference", exact: true })
+  await referenceForm.getByLabel("Destination clause", { exact: true }).selectOption(target)
+  await button(referenceForm, "Insert reference").click()
+  const reference = linkedCell.getByRole("button", { name: "Clause 2", exact: true })
+  await reference.waitFor()
+  assert.equal(await reference.getAttribute("data-reference"), target)
+  await button(page, "Insert text variable").click()
+  const variableForm = page.getByRole("dialog", { name: "Insert text variable", exact: true })
+  await variableForm.getByLabel("Variable name", { exact: true }).fill("Inspection fee")
+  await variableForm.getByLabel("Text value", { exact: true }).fill("GBP 42")
+  await button(variableForm, "Insert variable").click()
+  await linkedCell.getByText("GBP 42", { exact: true }).waitFor()
   await paragraph.click()
   await canvas.getByRole("textbox", { name: "Agreement text" }).evaluate(element => {
     const clipboardData = new DataTransfer()
@@ -94,6 +123,8 @@ try {
   await print.getByRole("table").getByRole("columnheader", { name: "Evidence", exact: true }).waitFor()
   await print.getByRole("cell", { name: /Acorn acceptance evidence/ }).waitFor()
   await print.getByText(footnote, { exact: true }).waitFor()
+  await print.getByRole("table").getByRole("link", { name: "Clause 2", exact: true }).waitFor()
+  await print.getByRole("table").getByText("GBP 42", { exact: false }).waitFor()
   await button(preview, "Close client preview").click()
 
   const download = page.waitForEvent("download")
@@ -103,6 +134,8 @@ try {
   assert.match(xml, /<w:tbl>/)
   assert.match(xml, /<w:tblHeader/)
   assert.match(xml, /Acorn acceptance evidence/)
+  assert.match(xml, /GBP 42/)
+  assert.match(xml, /<w:hyperlink\b[^>]*w:anchor="cc_/)
   assert.match(xml, /<w:footnoteReference/)
   assert.match(execFileSync("unzip", ["-p", path, "word/footnotes.xml"], { encoding: "utf8" }), /Synthetic evidence attached to a table cell/)
 
@@ -117,6 +150,15 @@ try {
   await button(commands, "Remove table").click()
   await table.waitFor({ state: "hidden" })
   await canvas.getByText("The milestones follow.", { exact: true }).waitFor()
+
+  await paragraph.click()
+  await button(page, "Insert table").click()
+  await form.getByLabel("Rows", { exact: true }).fill("2")
+  await form.getByLabel("Columns", { exact: true }).fill("2")
+  await form.getByRole("checkbox", { name: "First row contains headings", exact: true }).uncheck()
+  await button(form, "Insert").click()
+  await table.getByRole("cell").nth(3).waitFor()
+  assert.equal(await table.getByRole("columnheader").count(), 0)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
