@@ -64,8 +64,10 @@ make_archive() {
 }
 
 # Reproduce the archive schema before discussion outcomes were introduced.
-docker exec "$source_db" "${psql[@]}" -c 'DROP TABLE crossclause.discussion_deletion_outcome;
-  DELETE FROM crossclause.schema_migration WHERE version = 98;' >/dev/null
+docker exec "$source_db" "${psql[@]}" -c 'DROP FUNCTION crossclause.complete_discussion_deletion(uuid, uuid, uuid);
+  ALTER TABLE crossclause.discussion_deletion_request DROP COLUMN operation_id;
+  DROP TABLE crossclause.discussion_deletion_outcome;
+  DELETE FROM crossclause.schema_migration WHERE version IN (98, 99);' >/dev/null
 make_archive "$source_db" "$work/before"
 for setting in CROSSCLAUSE_DB_ADMIN_PASSWORD CROSSCLAUSE_MIGRATOR_PASSWORD CROSSCLAUSE_AUTH_PASSWORD CROSSCLAUSE_APP_PASSWORD; do
   value=$(openssl rand -hex 32)
