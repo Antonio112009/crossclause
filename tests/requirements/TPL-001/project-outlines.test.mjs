@@ -19,3 +19,6 @@ test("TPL-001 reusable outlines validate headings and normalise required brief f
 
 test("TPL-001 an editable project outline creates independent drafts with fixed provenance", () =>
   runBrowserFixture("tests/requirements/TPL-001/project-outlines-browser.mjs"))
+
+test("TPL-001 publication versions preserve earlier drafts and reject competing, withdrawn and unauthorised changes", () =>
+  runBrowserFixture("tests/requirements/TPL-001/template-publication-browser.mjs"))

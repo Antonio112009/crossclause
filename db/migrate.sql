@@ -679,4 +679,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (73);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 74
+) AS apply_project_template_publication \gset
+
+\if :apply_project_template_publication
+  \ir migrations/0074_project_template_publication.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (74);
+\endif
+
 COMMIT;

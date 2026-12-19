@@ -15,9 +15,11 @@ From a named snapshot, start an outline using its saved clause headings. Show th
 
 An organisation owner can withdraw or restore a specific project template version in an active project. Record the actor and time for each change. Remove a withdrawn version from creation, recent shortcuts and [workspace search](connections.md#lnk-009). Its old creation link and an unsubmitted form cannot start a new draft. Preserve existing contracts, their source version and an exact retry of a draft already created from that version. Owners can see and restore withdrawn versions in the project template library. A competing decision requires reopening the template.
 
+In an active project, owners and authorised editors can open the latest version of an outline while it is available, review its name, purpose, ordered headings and drafting brief fields, and publish their changes as the next version of the same outline. Use the latest recorded version as the starting point. If that version is withdrawn, an owner must restore it before anyone can publish another. Keep previous versions available until withdrawn and link each library entry to its exact version. Opening an outline without a version selects its newest available version. Preserve every existing contract’s source version and leave its clauses and brief unchanged. A competing publication or a change to the starting version’s availability requires reopening it. Replaying a successful publication with the same request, author, base and content returns the same version. Deny publication outside the active project or after edit access is withdrawn.
+
 **Acceptance.** Replace client details and prices with fields and preview before publication. Exclude profiles, attachments, discussions and history. Verify a new contract contains no previous client data. Template updates leave existing documents unchanged.
 
-**Evidence.** [Project outlines and saved snapshot headings](../../tests/requirements/TPL-001/project-outlines.test.mjs) and [withdrawn versions, stale forms and preserved source revisions](../../tests/requirements/TPL-001/template-availability.test.mjs).
+**Evidence.** [Project outlines, saved snapshot headings and publication versions](../../tests/requirements/TPL-001/project-outlines.test.mjs) and [withdrawn versions, stale forms and preserved source revisions](../../tests/requirements/TPL-001/template-availability.test.mjs).
 
 <a id="tpl-002"></a>
 ### TPL-002 · M0 · draft · Separate presentation from content

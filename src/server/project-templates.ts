@@ -36,10 +36,14 @@ export function readRequiredFieldsForContract(pool: Pool, scope: ContractScope) 
 
 export function listProjectTemplates(pool: Pool, scope: ProjectScope, includeWithdrawn = false) {
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<ProjectTemplate>(`
-      SELECT id, version, name, purpose, headings, "requiredFields", "availabilityVersion", withdrawn
-      FROM (${selectedVersions}) AS template
-      WHERE organisation_id = $1 AND project_id = $2 AND ($3::boolean OR NOT withdrawn)
+    const { rows } = await client.query<ProjectTemplate & { latestVersion: number }>(`
+      SELECT id, version, name, purpose, headings, "requiredFields", "availabilityVersion", withdrawn, "latestVersion"
+      FROM (
+        SELECT template.*, max(version) OVER (PARTITION BY id) AS "latestVersion"
+        FROM (${selectedVersions}) AS template
+        WHERE organisation_id = $1 AND project_id = $2
+      ) AS versions
+      WHERE $3::boolean OR NOT withdrawn
       ORDER BY name, id, version DESC
     `, [scope.organisationId, scope.projectId, includeWithdrawn])
     return rows
@@ -98,6 +102,12 @@ export function setProjectTemplateAvailability(pool: Pool, scope: ProjectScope, 
   })
 }
 
+function sameOutline(left: ProjectTemplateOutline, right: ProjectTemplateOutline) {
+  return left.name === right.name && left.purpose === right.purpose &&
+    left.headings.length === right.headings.length && left.headings.every((heading, index) => heading === right.headings[index]) &&
+    left.requiredFields.length === right.requiredFields.length && left.requiredFields.every((name, index) => name === right.requiredFields[index])
+}
+
 export function createProjectTemplate(pool: Pool, scope: ProjectScope, id: string,
   input: Omit<ProjectTemplateOutline, "requiredFields"> & { requiredFields?: ProjectTemplateOutline["requiredFields"] }) {
   const template = parseProjectTemplateOutline(input.name, input.purpose, input.headings.join("\n"), input.requiredFields)
@@ -115,9 +125,39 @@ export function createProjectTemplate(pool: Pool, scope: ProjectScope, id: strin
     if (rows[0]) return rows[0]
 
     const previous = await readProjectTemplate(client, scope, { id, version: 1 })
-    return previous?.name === name && previous.purpose === purpose &&
-      previous.headings.length === headings.length && previous.headings.every((heading, index) => heading === headings[index]) &&
-      previous.requiredFields.length === requiredFields.length && previous.requiredFields.every((name, index) => name === requiredFields[index])
-      ? previous : null
+    return previous && sameOutline(previous, template) ? previous : null
+  })
+}
+
+export function publishProjectTemplateVersion(pool: Pool, scope: ProjectScope, source: TemplateVersion,
+  input: { requestId: string; availabilityVersion: number; outline: ProjectTemplateOutline }): Promise<number | "conflict" | "unavailable"> {
+  const { requestId, availabilityVersion } = input
+  const { name, purpose, headings, requiredFields } = input.outline
+  const outline = parseProjectTemplateOutline(name, purpose, headings.join("\n"), requiredFields)
+  if (![scope.projectId, source.id, requestId].every(validUuid) || !outline || !Number.isInteger(source.version) ||
+    source.version < 1 || source.version >= 2_147_483_647) return Promise.resolve("unavailable")
+
+  return withOrganisationWrite(pool, scope, async client => {
+    const base = await lockAndReadProjectTemplate(client, scope, source)
+    if (!base) return "unavailable"
+    const key = [scope.organisationId, scope.projectId, source.id]
+    const version = source.version + 1
+    const { rows: [retry] } = await client.query<ProjectTemplateOutline & { version: number; author: string }>(`
+      SELECT version, name, purpose, headings, required_fields AS "requiredFields", created_by AS author
+      FROM crossclause.project_template
+      WHERE (organisation_id, project_id, template_id, publication_request_id) = ($1, $2, $3, $4)
+    `, [...key, requestId])
+    if (retry) return retry.version === version && retry.author === scope.actorId.toLowerCase() && sameOutline(retry, outline)
+      ? retry.version : "conflict"
+    if (base.withdrawn || base.availabilityVersion !== availabilityVersion) return "conflict"
+
+    const written = await client.query(`
+      INSERT INTO crossclause.project_template (organisation_id, project_id, template_id, version, name, purpose, headings,
+        required_fields, created_by, publication_request_id)
+      SELECT $1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, $9, $10
+      WHERE crossclause.can_edit_project($1, $2)
+      ON CONFLICT DO NOTHING
+    `, [...key, version, outline.name, outline.purpose, outline.headings, outline.requiredFields, scope.actorId, requestId])
+    return written.rowCount === 1 ? version : "conflict"
   })
 }

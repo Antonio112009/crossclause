@@ -140,6 +140,15 @@
     "source": "Choose a source contract",
     "noSources": "Name a snapshot in this project to use it as a source."
   },
+  "projectTemplateVersion": {
+    "version": "Version {number}",
+    "edit": "Edit as a new version",
+    "publish": "Publish new version",
+    "unverified": "Could not verify this request.",
+    "invalidOutline": "Enter a template name and one to forty clause headings. Choose inputs from the available brief fields.",
+    "conflict": "The template or its availability changed. Reopen the latest version before publishing.",
+    "unavailable": "Could not publish this template version. Check that you can edit the project."
+  },
   "project": {
     "contractType": "Contract type",
     "allContractTypes": "All contract types",
