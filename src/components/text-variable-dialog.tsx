@@ -13,7 +13,7 @@ import { clauseAt, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/c
 import { readTextVariable, textVariables, variableNameLimit, variableValueLimit, type TextVariable, type TextVariableSources } from "@/lib/text-variables"
 import type { PartyNameOption } from "@/app/workspace/[organisationId]/projects/[projectId]/contracts/[contractId]/settings/party-names/route"
 import type { TransactionTermOption } from "@/app/workspace/[organisationId]/projects/[projectId]/contracts/[contractId]/settings/transaction-terms/route"
-import type { CompanyNameOption } from "@/server/company-profile"
+import type { CompanyVariableOption } from "@/server/company-profile"
 import type { SnapshotLabelOption } from "@/server/snapshot-display-labels"
 
 type Cursor = { doc: ProseMirrorNode; position: number; variables: Map<string, TextVariable> }
@@ -52,9 +52,9 @@ function TextValuePicker({ href, source, onChoose }: {
       const data = await response.json()
       let options: TextValueOption[]
       switch (source) {
-        case "companyNames":
-          options = (data as CompanyNameOption[]).map(({ field, value, version }) => ({
-            id: field, value, description: t("companyNames.option", { field: t(`companyNames.${field}`), value, version }),
+        case "companyDetails":
+          options = (data as CompanyVariableOption[]).map(({ field, value, version }) => ({
+            id: field, value, description: t("companyDetails.option", { field: t(`companyDetails.${field}`), value, version }),
           }))
           break
         case "partyNames":
@@ -233,7 +233,7 @@ export function TextVariableDialog({ editor, draft, triggerRef, variableSources 
                 onChange={event => setNewValue(event.target.value)} />
             </div>
             {variableSources?.snapshotLabels && <TextValuePicker href={variableSources.snapshotLabels} source="snapshotLabels" onChoose={setNewValue} />}
-            {variableSources?.companyNames && <TextValuePicker href={variableSources.companyNames} source="companyNames" onChoose={setNewValue} />}
+            {variableSources?.companyDetails && <TextValuePicker href={variableSources.companyDetails} source="companyDetails" onChoose={setNewValue} />}
             {variableSources?.partyNames && <TextValuePicker href={variableSources.partyNames} source="partyNames" onChoose={setNewValue} />}
             {variableSources?.transactionTerms && <TextValuePicker href={variableSources.transactionTerms}
               source="transactionTerms" onChoose={setNewValue} />}

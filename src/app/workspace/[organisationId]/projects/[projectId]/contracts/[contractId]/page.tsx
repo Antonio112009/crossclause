@@ -111,7 +111,7 @@ export default async function ContractPage({ params, searchParams }: {
     chatHref: canEdit && documentConversationsEnabled() ? contractHref + "/chat" : undefined,
     variableSources: canEdit ? {
       snapshotLabels: contractHref + "/versions/labels",
-      companyNames: organisation.role === "owner" ? contractHref + "/settings/company-names" : undefined,
+      companyDetails: organisation.role === "owner" ? contractHref + "/settings/company-names?include=registration" : undefined,
       partyNames: contractHref + "/settings/party-names",
       transactionTerms: contractHref + "/settings/transaction-terms",
     } : undefined,
