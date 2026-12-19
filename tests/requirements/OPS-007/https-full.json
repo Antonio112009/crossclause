@@ -1,12 +1,12 @@
 {
-  "commit": "2cd2438459e8e81c0ab1f1f58f550a83f1c1045d",
-  "tree": "5938771fcf1938e2a931d02d52458f687481a90e",
-  "webImage": "sha256:f3b9b8da038c72dbbf275ad89b0db2443d6388f87bd49e34d81ae52fa54ff451",
-  "completedAt": "2026-12-18T15:39:35.162Z",
+  "commit": "e4eba61d0b198488c1b834378931223ee9b80644",
+  "tree": "54919b24e5f4dc12eea4766918e1ce8402e4e8fa",
+  "webImage": "sha256:5695e07bfbcb8bd50d4b138f1add0ae2c5779e0297f8c2e211261704a27f4a83",
+  "completedAt": "2026-12-19T08:30:38.749Z",
   "cpus": 4,
   "memoryBytes": 8000000000,
   "requirementSha256": "70d10fc2fd34a6c42bad8f7754dee9894e750b8872d8e892fd592b29204338ce",
-  "workloadSha256": "3cbe168e704fc54338a72f24fdf5169435597e3a67e3419e339e35fb3d9d0184",
+  "workloadSha256": "c40b52c97fd62e0172e2e53469330ec99f8ba9eef6d38ae87e66554aa097f418",
   "run": {
     "scope": "browser HTTPS workload",
     "http": true,
@@ -17,29 +17,29 @@
     "warmupSeconds": 30,
     "measuredSeconds": 900.7,
     "search": {
-      "samples": 10306,
+      "samples": 10336,
       "errors": 0,
-      "p50Ms": 107.7,
-      "p95Ms": 282.3,
+      "p50Ms": 104.1,
+      "p95Ms": 255.8,
       "targetMs": 1000
     },
     "save": {
-      "samples": 10306,
+      "samples": 10336,
       "errors": 0,
-      "p50Ms": 14,
-      "p95Ms": 27,
+      "p50Ms": 14.5,
+      "p95Ms": 27.4,
       "targetMs": 500
     },
     "queue": {
-      "samples": 1035,
+      "samples": 1037,
       "errors": 0,
-      "p50Ms": 27.1,
-      "p95Ms": 51.9,
+      "p50Ms": 29.9,
+      "p95Ms": 54.7,
       "targetMs": 2000
     },
     "reviewOutcomes": {
-      "expected": 1075,
-      "completed": 1075,
+      "expected": 1077,
+      "completed": 1077,
       "pending": 0
     },
     "warmupErrors": 0,
