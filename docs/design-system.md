@@ -42,6 +42,22 @@ Use token pairs on their specified surfaces. Target at least 4.5:1 for normal te
 - **768–1023 px.** One main view with a touch-accessible sheet for the outline or inspector. Use full-width comparison switching where columns would be unreadable. Keep mobile keyboard clear of the active input.
 - **Below 768 px.** Prioritise reading, accessible link inspection and return. Reflow the reading view. Offer pan and zoom for actual print geometry. Never silently change contractual layout.
 
+## Editor shell
+
+Decision of 19 December 2026: keep the restrained blue direction of [UX-010](requirements/interface.md#ux-010) and change the structure rather than the palette. Alternatives should differ in layout, not colour.
+
+| Row | Height | Contents |
+| --- | --- | --- |
+| Workspace bar | 48 px | Brand, organisation and project path, Share, Preview, Download, Commands, account menu with interface theme and language |
+| Contract tabs | 40 px | Open contracts. The active tab has a details control. No save state |
+| Editing toolbar | 48 px | File and View menus, undo and redo, formatting, Insert, Clause and panel toggle ([UX-014](requirements/interface.md#ux-014)) |
+| Work area | Remaining | Outline, sheet and right panel with keyboard-accessible resize handles. The right panel switches between Clause and Chat ([UX-016](requirements/interface.md#ux-016)) |
+| Status bar | 32 px | Save state, revision, colleagues, current clause and open questions |
+
+Row actions in the outline appear on hover and focus: a drag handle and a menu with rename, add, move and delete. At 1024 px the outline starts closed and workspace-bar actions show icons with labels as tooltips.
+
+Status chips without their own role use a neutral surface: #EFF2F7 in light and #2A3A55 in dark. The warning surface is #FFF6E5 in light and #3A2E14 in dark. Check text contrast on both.
+
 ## Component recipes
 
 | Surface | shadcn/ui building blocks | Behaviour contract |
