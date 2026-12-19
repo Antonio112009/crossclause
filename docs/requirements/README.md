@@ -39,6 +39,7 @@ Each section owns its requirements. Every action has an ID, milestone, status an
 - **AI drafting** — [Interview](assistant.md#ast-002) → [Alignment](review.md#rev-017) → [Balance and options](review.md#rev-018) → [Correction](assistant.md#ast-004).
 - **First agreement** — [Organisation](workspace.md#org-001) → [Project](workspace.md#org-003) → [Draft](drafting.md#doc-001) → [Structural checks](review.md#rev-002) → [Approval](drafting.md#doc-005).
 - **What If** — [Free-form question](review.md#rev-014) → [Compare variants](review.md#rev-015) → [Saved situations and clauses](review.md#rev-016).
+- **Why a clause reads this way** — [Section review](assistant.md#ast-009) → [Proposal](drafting.md#doc-018) → [Rationale](drafting.md#doc-019) → [Checked sources](evidence.md#law-012) → [Open questions](review.md#rev-020) → [Contract set](drafting.md#doc-020).
 - **Stress test** — [Drafting prompts](review.md#rev-010) → [Decisions](review.md#rev-011) → [Dispute scenario](review.md#rev-012) → [Recheck](review.md#rev-013).
 - **Disputed term** — [Links](connections.md#lnk-001) → [Comparison](review.md#rev-004) → [Source](evidence.md#law-005) → [Decision](review.md#rev-003).
 - **Client perspective** — [Profile](workspace.md#org-005) → [Independent review](review.md#rev-006) → [Summary](review.md#rev-007).

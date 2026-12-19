@@ -56,3 +56,21 @@ Typing @ opens a keyboard-accessible picker for permitted clauses, documents, re
 Provide an AI Actions History view over the [shared activity log](integrations.md#api-009). Filter by document, actor, date, model and outcome. For each action show initiator, timestamp, source application, base and resulting revisions, before-and-after wording, concise rationale, accessible evidence, provider, model version, [cost and usage](models.md#mdl-004) and the identity and time of acceptance or rejection. Distinguish proposals, applied edits, rejected changes, failures and reversals. Show a user-facing explanation without exposing private conversations or internal model reasoning.
 
 **Acceptance.** Trace an MCP suggestion through editor acceptance and a later [selective reversal](drafting.md#doc-017). Keep the original action, decision and inverse linked. A rejected proposal or read-only analysis offers no content rollback. Reversing text never reverses charges. Hide restricted evidence and cost data when permissions change.
+
+<a id="ast-008"></a>
+
+### AST-008 · M1 · draft · Turn discussion into proposals and rationale
+
+When the assistant suggests wording in chat, present it as a [proposal](drafting.md#doc-018) card with the diff, reason, scenario, effect, sources and affected passages rather than as free text. Offer to record the outcome of a discussion as a [rationale entry](drafting.md#doc-019) or an [open question](review.md#rev-020). Show the draft entry for editing and save it only after confirmation. Never record what the user did not confirm.
+
+When asked why a clause reads as it does, answer from its rationale history with dates and sources first, and label any new reasoning as new. Before proposing a change that contradicts a recorded decision, show that decision and its reason.
+
+**Acceptance.** Discuss a clause, accept the offered entry and find it in the clause history with the sources cited in chat. Ask why a term is 30 days and receive the dated decision. Propose a return to 14 days and see the earlier decision first. Decline an offer and nothing is stored.
+
+<a id="ast-009"></a>
+
+### AST-009 · M1 · draft · Review a contract section by section
+
+Start a guided review of a contract or contract set in the order the user chooses. For each clause show its wording, a translation and plain-language meaning in the conversation language ([UX-002](interface.md#ux-002)), an assessment of acceptable, gap or problem, and any [proposals](drafting.md#doc-018). Stay on the current section until the user moves on, and ask before skipping a section reviewed earlier. Keep each answer short and let the user expand the details. Record review progress for each clause so a later session resumes where it stopped and shows what changed since.
+
+**Acceptance.** Start at section 1 after an earlier session and the assistant asks before skipping ahead. Close and resume at section 5 with a list of changes since the last session. Each proposal made during the review appears as its own card.
