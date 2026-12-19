@@ -21,7 +21,24 @@ verify_archive() (
   cd -- "$archive"
   sha256sum database.dump backup-info.txt | cmp -s -- SHA256SUMS -
 )
+verified_installation_checksums() (
+  cd -- "$archive"
+  local file checksums present=false
+  for file in installation.env installation-info.txt INSTALLATION-SHA256SUMS; do
+    if [[ -e "$file" || -L "$file" ]]; then present=true; fi
+  done
+  if [[ "$present" == false ]]; then return 0; fi
+  for file in installation.env installation-info.txt INSTALLATION-SHA256SUMS; do
+    [[ -f "$file" && ! -L "$file" ]] || return 1
+  done
+  grep -Fxq 'format=crossclause-compose-settings-1' installation-info.txt || return 1
+  checksums=$(sha256sum installation.env installation-info.txt) || return 1
+  printf '%s\n' "$checksums" | cmp -s -- INSTALLATION-SHA256SUMS - || return 1
+  printf '%s\n' "$checksums"
+)
 verify_archive || fail "The backup checksums do not match."
+installation_checksums=$(verified_installation_checksums) ||
+  fail "The installation settings are incomplete or their checksums do not match."
 if ! {
   IFS= read -r format &&
     IFS= read -r created &&
@@ -100,6 +117,8 @@ docker stop --time 60 "$container" >/dev/null || fail "Could not stop the recove
   fail "The recovery database did not shut down cleanly."
 docker rm "$container" >/dev/null || fail "Could not remove the temporary recovery container."
 container=
+final_installation_checksums=$(verified_installation_checksums) &&
+  [[ "$final_installation_checksums" == "$installation_checksums" ]] || fail "The backup changed during recovery."
 printf 'Staged Crossclause %s from %s in %ss.\n' "${version#application_version=}" "${created#created_utc=}" \
   "$((SECONDS - started))" >&2
 printf '%s\n' "$volume"

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 [Unit]
-Description=Alert the operator after a Crossclause database backup failure
+Description=Alert the operator after a Crossclause backup failure
 
 [Service]
 Type=oneshot

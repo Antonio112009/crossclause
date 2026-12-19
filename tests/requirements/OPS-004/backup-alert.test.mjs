@@ -46,7 +46,7 @@ test("OPS-004 a missing marker leaves the host failure alert available without a
   const { stdout, stderr } = await fixture.trigger("exit-code")
   const record = await readFile(fixture.record, "utf8")
   assert.match(record, /^unit=crossclause-backup\.service\nfailed_at_utc=\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\nresult=exit-code\n$/)
-  assert.match(stderr, /Crossclause database backup failed .*\(exit-code\).*crossclause-backup\.service/)
+  assert.match(stderr, /Crossclause installation backup failed .*\(exit-code\).*crossclause-backup\.service/)
   assert.equal(stdout, "")
   assert(!record.includes(privateText) && !stderr.includes(privateText))
   assert.equal((await stat(fixture.record)).mode & 0o777, 0o600)

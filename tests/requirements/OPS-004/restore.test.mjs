@@ -41,6 +41,9 @@ case "$1 $2" in
         echo 'Synthetic private contract content in database error' >&2
         exit 1
       fi
+      if [[ "$CROSSCLAUSE_RESTORE_TEST_MODE" == 'missing-companions' ]]; then
+        rm -- "$CROSSCLAUSE_RESTORE_TEST_ARCHIVE/installation.env" "$CROSSCLAUSE_RESTORE_TEST_ARCHIVE/installation-info.txt" "$CROSSCLAUSE_RESTORE_TEST_ARCHIVE/INSTALLATION-SHA256SUMS"
+      fi
     else
       cat >/dev/null
     fi ;;
@@ -72,6 +75,7 @@ esac
         CROSSCLAUSE_AUTH_PASSWORD: "3".repeat(64),
         CROSSCLAUSE_APP_PASSWORD: "4".repeat(64),
         CROSSCLAUSE_RESTORE_TEST_LOG: log,
+        CROSSCLAUSE_RESTORE_TEST_ARCHIVE: backup,
         CROSSCLAUSE_RESTORE_TEST_MODE: mode,
         ...secrets,
       },
@@ -103,6 +107,27 @@ test("OPS-004 rejects missing secrets and a tampered archive before allocating a
   await writeFile(join(backup, "database.dump"), "changed archive\n")
   await assert.rejects(restore(), /The backup checksums do not match/)
   assert.equal(await actions(), "")
+})
+
+test("OPS-004 restores an installation archive with complete settings and rejects incomplete or changed companions", async t => {
+  const { backup, restore, actions } = await fixture(t)
+  const settings = "CROSSCLAUSE_ORIGIN=https://example.test\n"
+  const info = "format=crossclause-compose-settings-1\ncompose_project=example\n"
+  const companions = [["installation.env", settings], ["installation-info.txt", info]]
+  await writeFile(join(backup, companions[0][0]), settings)
+  await assert.rejects(restore(), /installation settings are incomplete or their checksums do not match/)
+  assert.equal(await actions(), "")
+  await writeFile(join(backup, companions[1][0]), info)
+  await writeFile(join(backup, "INSTALLATION-SHA256SUMS"), companions
+    .map(([name, body]) => createHash("sha256").update(body).digest("hex") + "  " + name + "\n").join(""))
+  await writeFile(join(backup, companions[0][0]), "CROSSCLAUSE_ORIGIN=https://changed.test\n")
+  await assert.rejects(restore(), /installation settings are incomplete or their checksums do not match/)
+  assert.equal(await actions(), "")
+  await writeFile(join(backup, companions[0][0]), settings)
+  assert.equal((await restore()).stdout.trim(), volume)
+  await assert.rejects(restore("missing-companions"), error =>
+    error.stdout === "" && error.stderr.includes("The backup changed during recovery."))
+  assert((await actions()).trim().endsWith("volume rm " + volume))
 })
 
 for (const [mode, error] of [
