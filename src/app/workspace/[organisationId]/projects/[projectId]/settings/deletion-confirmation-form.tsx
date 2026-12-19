@@ -4,7 +4,7 @@
 import { useActionState } from "react"
 import { Button } from "@/components/ui/button"
 
-export function IntegrityDeletionConfirmationForm({ action, confirm, submitLabel, pendingLabel }: {
+export function DeletionConfirmationForm({ action, confirm, submitLabel, pendingLabel }: {
   action: (_previous: string | null, form: FormData) => Promise<string | null>
   confirm: string
   submitLabel: string
