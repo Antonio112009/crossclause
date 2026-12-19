@@ -37,7 +37,7 @@ export function hitHref(organisationId: string, hit: WorkspaceSearchHit, pinRevi
 }
 
 function comparisonValue(hit: WorkspaceSearchHit) {
-  return hit.kind === "clause" && !hit.archived && hit.projectId && hit.contractId && hit.revision && hit.clause
+  return (hit.kind === "clause" || hit.kind === "definition") && !hit.archived && hit.projectId && hit.contractId && hit.revision && hit.clause
     ? [hit.projectId, hit.contractId, hit.revision, hit.clause].join("/")
     : null
 }
@@ -121,6 +121,7 @@ export function WorkspaceSearch({ organisationId, projects, project, starters, c
   const [selected, setSelected] = useState(project ?? "")
   const [includeArchived, setIncludeArchived] = useState(false)
   const [includeNamedVersions, setIncludeNamedVersions] = useState(false)
+  const [includeLinkedDefinitions, setIncludeLinkedDefinitions] = useState(false)
   const [law, setLaw] = useState("")
   const [lawName, setLawName] = useState("")
   const [approval, setApproval] = useState("")
@@ -228,6 +229,11 @@ export function WorkspaceSearch({ organisationId, projects, project, starters, c
         <input type="checkbox" name="includeNamedVersions" checked={includeNamedVersions}
           onChange={event => setIncludeNamedVersions(event.currentTarget.checked)} />
         {t("includeNamedVersions")}
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="includeLinkedDefinitions" checked={includeLinkedDefinitions}
+          onChange={event => setIncludeLinkedDefinitions(event.currentTarget.checked)} />
+        {t("includeLinkedDefinitions")}
       </label>
       <Button type="submit" disabled={pending}><Search aria-hidden="true" /> {pending ? t("searching") : t("search")}</Button>
     </form>

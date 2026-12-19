@@ -39,6 +39,7 @@ export async function searchOrganisation(organisationId: string, _previous: Work
   if (purpose === undefined) return { hits: null, error: "purpose" }
   const includeArchived = form.get("includeArchived") === "on"
   const includeNamedVersions = form.get("includeNamedVersions") === "on"
+  const includeLinkedDefinitions = form.get("includeLinkedDefinitions") === "on"
   if (partyRole === undefined) return { hits: null, error: "role" }
   const scope = { organisationId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool
@@ -50,7 +51,8 @@ export async function searchOrganisation(organisationId: string, _previous: Work
       return { hits: null, error: "roleAccess" }
     }
     const [hits, namedVersions] = await Promise.all([
-      searchWorkspace(pool, scope, project, query, law, approval, partyRole, includeArchived, dates, contractTag, starter, purpose),
+      searchWorkspace(pool, scope, project, query, law, approval, partyRole,
+        includeArchived, dates, contractTag, starter, purpose, includeLinkedDefinitions),
       includeNamedVersions && !purpose ? searchNamedVersions(pool, scope, {
         projectId: project, query, law, approval, partyRole, includeArchived, dates, contractTag, starter,
       }) : [],
