@@ -80,9 +80,14 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
       <div><dt>{t("isolation")}</dt><dd>{t((isolation?.isolated ?? organisation.isolated) ? "on" : "off")}</dd></div>
     </dl>
     <ResumeContractTab organisationId={organisationId.toLowerCase()} storageKey={contractTabStorageKey(scope.actorId, organisationId)} />
-    {isolation && <IsolationForm key={isolation.version} isolated={isolation.isolated} label={t("keepIsolated")}
-      save={t("saveIsolation")} saving={t("saving")}
-      action={saveOrganisationIsolation.bind(null, organisationId, isolation.version)} />}
+    {isolation && <div>
+      <IsolationForm key={isolation.version} isolated={isolation.isolated} label={t("keepIsolated")}
+        description={t("isolationHelp")} save={t("saveIsolation")} saving={t("saving")}
+        action={saveOrganisationIsolation.bind(null, organisationId, isolation.version)} />
+      <Link href={`/workspace/${organisationId}/security#isolation-history`} className="stored-project-link" prefetch={false}>
+        {t("isolationHistory")}
+      </Link>
+    </div>}
     <section className="workspace-projects" aria-labelledby="projects-title">
       <h2 id="projects-title">{t("projects")}</h2>
       {organisation.role === "owner" && <NameForm action={addProject.bind(null, organisationId, randomUUID())}
