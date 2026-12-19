@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync, mkdirSync, cpSync, writeFileSync, readFileSync, readdirSync, rmSync} from 'node:fs'
+import {mkdtempSync, mkdirSync, cpSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {spawnSync} from 'node:child_process'
+import {spawn, spawnSync} from 'node:child_process'
+import {once} from 'node:events'
+import {setTimeout as wait} from 'node:timers/promises'
 import {fileURLToPath} from 'node:url'
 
 function fixture(t) {
@@ -213,5 +215,38 @@ test('isolated verification groups combine one exact observation per requirement
     put(secondPath, JSON.stringify(invalid))
     run(2, ['--combine-groups', '2', 'groups'])
     assert.equal(readFileSync(reportPath, 'utf8'), published)
+  }
+})
+
+test('an interrupted cycle terminates its suite and keeps the previous report', {
+  timeout: 12000,
+  skip: process.platform === 'win32',
+}, async t => {
+  const {cwd,run,suite}=fixture(t)
+  run()
+  const report=join(cwd,'.verification/latest.json')
+  const original=readFileSync(report,'utf8')
+  suite([
+    "import { writeFileSync } from 'node:fs'",
+    "test('ABC-001 pending', async () => {",
+    "  writeFileSync('suite-ready', 'ready')",
+    "  await new Promise(resolve => setTimeout(resolve, 30000))",
+    "})",
+  ].join('\n'))
+  const cycle=spawn(process.execPath,['scripts/verify-cycle.mjs'],{cwd,stdio:'ignore'})
+  const closed=once(cycle,'close')
+  try {
+    for(let attempt=0; attempt<100 && !existsSync(join(cwd,'suite-ready')); attempt++) await wait(50)
+    assert(existsSync(join(cwd,'suite-ready')))
+    cycle.kill('SIGTERM')
+    assert.deepEqual(await closed,[143,null])
+    assert.equal(readFileSync(report,'utf8'),original)
+    assert.equal(readdirSync(join(cwd,'.verification/history')).length,1)
+    assert.equal(existsSync(join(cwd,'.verification/cycle.lock')),false)
+  } finally {
+    if(cycle.exitCode===null && cycle.signalCode===null) {
+      cycle.kill('SIGTERM')
+      await closed
+    }
   }
 })
