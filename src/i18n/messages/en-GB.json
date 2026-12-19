@@ -655,6 +655,13 @@
     },
     "contents": "Add a contents list",
     "logo": "Company logo",
+    "logoAlignment": "Logo alignment",
+    "logoAlignments": {
+      "automatic": "Automatic",
+      "left": "Left",
+      "centre": "Centre",
+      "right": "Right"
+    },
     "logoHelp": "Static PNG up to 256 KiB and 1,024 pixels on each side.",
     "removeLogo": "Remove logo",
     "invalidLogo": "Choose a static PNG no larger than 256 KiB.",

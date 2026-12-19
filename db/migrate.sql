@@ -751,4 +751,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (81);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 82
+) AS apply_letterhead_logo_alignment \gset
+
+\if :apply_letterhead_logo_alignment
+  \ir migrations/0082_letterhead_logo_alignment.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (82);
+\endif
+
 COMMIT;
