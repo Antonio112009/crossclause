@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { clauseOutline } from "../lib/clause-hierarchy.ts"
 import { randomUUID } from "node:crypto"
 import type { Pool, PoolClient } from "pg"
 import { excerpt, isClauseId, referenceRelationships, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
@@ -116,7 +117,7 @@ function localAnswer(draft: OrderedDraft, revision: number, question: string, cl
       return { answer: ids.length ? text.replies : text.noLinks, passages: ids.map(passage) }
     }
     const title = targetTitle(requested, draft.clauses)
-    const letters = Array.from(excerpt(draft.clauses[requested], draft.order))
+    const letters = Array.from(excerpt(draft.clauses[requested], clauseOutline(draft)))
     const sample = letters.slice(0, 3500).join("")
     const detail = letters.length > 3500 ? sample + "…\n\n" + text.shortened : sample
     return { answer: title + "\n\n" + detail, passages: [passage(requested)] }

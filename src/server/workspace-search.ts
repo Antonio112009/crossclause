@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
+import { clauseOutline } from "../lib/clause-hierarchy.ts"
 import { catalogueClausesForPurpose, type CatalogueClausePurpose } from "../lib/catalogue-clause-purpose.ts"
 import { excerpt, targetTitle } from "../lib/contract.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
@@ -173,8 +174,9 @@ export async function searchSavedRevision(pool: Pool, scope: ContractScope, revi
   const saved = await readContract(pool, scope, revision)
   if (!saved) return null
   const { order, clauses } = saved.draft
+  const outline = clauseOutline(saved.draft)
   const passages = order.map((clause, position) => ({
-    clause, position, title: targetTitle(clause, clauses), body: excerpt(clauses[clause], order),
+    clause, position, title: targetTitle(clause, clauses), body: excerpt(clauses[clause], outline),
   }))
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<{ hits: RevisionSearchHit[] }>(`

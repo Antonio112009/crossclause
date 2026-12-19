@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
+import { clauseOutline } from "@/lib/clause-hierarchy"
 import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from "react"
 import type { Editor } from "@tiptap/react"
 import { closeHistory } from "@tiptap/pm/history"
@@ -216,7 +217,7 @@ export function TextVariableDialog({ editor, draft, triggerRef, variableSources 
             </div>
             <ul className="discussion-history" aria-label={t("currentUses")}>
               {uses.map(([clause, count]) => <li key={clause}>
-                {draft.order.indexOf(clause) + 1}. {targetTitle(clause, draft.clauses)}
+                {clauseOutline(draft).get(clause)!.number}. {targetTitle(clause, draft.clauses)}
                 {count > 1 && t("useCount", { count })}
               </li>)}
             </ul>

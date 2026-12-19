@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { clauseOutline } from "../lib/clause-hierarchy.ts"
 import { isDeepStrictEqual } from "node:util"
 import type { Pool } from "pg"
 import { clausesAffectedByEdits } from "../lib/clause-impact.ts"
@@ -99,10 +100,12 @@ async function previousDecisions(pool: Pool, scope: ContractScope, report: Snaps
     !isDeepStrictEqual(before.reviewDates, after.reviewDates) || !isDeepStrictEqual(before.draftingBrief, after.draftingBrief)) return []
 
   const historic = checkDraftIntegrity(before.draft, report.rulesVersion)
+  const beforeOutline = clauseOutline(before.draft)
+  const afterOutline = clauseOutline(after.draft)
   const previousFindingIds = new Set(historic.findings.map(finding => `${finding.clause}:${finding.kind}`))
   const affected = clausesAffectedByEdits(before.draft, after.draft)
   const unchanged = new Set(undecided.flatMap(finding => finding.clause && !affected.has(finding.clause) &&
-    previousFindingIds.has(finding.id) && before.draft.order.indexOf(finding.clause) === after.draft.order.indexOf(finding.clause) ? [finding.id] : []))
+    previousFindingIds.has(finding.id) && beforeOutline.get(finding.clause)?.number === afterOutline.get(finding.clause)?.number ? [finding.id] : []))
   const search = integritySnapshotQuery(previousSnapshot.id, report.rulesVersion)
   return earlier.closed.filter(item => unchanged.has(item.finding)).map(item => ({
     ...item, revision, href: `${report.contractHref}/checks?${search}#finding-${item.finding}`,

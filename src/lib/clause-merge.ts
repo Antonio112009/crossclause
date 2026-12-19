@@ -144,9 +144,9 @@ function mergeAttributePart<T>(base: T, mine: T, saved: T) {
   }
 }
 
-function attributesWithOrigins(heading: NonNullable<JSONContent["attrs"]>, origins: unknown): JSONContent["attrs"] {
-  if (origins !== undefined) return { ...heading, origins }
-  return Object.keys(heading).length ? heading : undefined
+function clauseAttributes(heading: NonNullable<JSONContent["attrs"]>, origins: unknown, parent: unknown): JSONContent["attrs"] {
+  const attrs = { ...heading, ...(origins !== undefined && { origins }), ...(parent != null && { parent }) }
+  return Object.keys(attrs).length ? attrs : undefined
 }
 
 export function mergeClause(base: JSONContent, mine: JSONContent, saved: JSONContent): ClauseMerge | undefined {
@@ -169,10 +169,11 @@ export function mergeClause(base: JSONContent, mine: JSONContent, saved: JSONCon
     }
   }
 
-  const { origins: baseOrigins, ...baseHeading } = base.attrs ?? {}
-  const { origins: localOrigins, ...localHeading } = mine.attrs ?? {}
-  const { origins: remoteOrigins, ...remoteHeading } = saved.attrs ?? {}
+  const { origins: baseOrigins, parent: baseParent, ...baseHeading } = base.attrs ?? {}
+  const { origins: localOrigins, parent: localParent, ...localHeading } = mine.attrs ?? {}
+  const { origins: remoteOrigins, parent: remoteParent, ...remoteHeading } = saved.attrs ?? {}
   const heading = mergeAttributePart(baseHeading, localHeading, remoteHeading)
+  const parent = mergeAttributePart(baseParent, localParent, remoteParent)
   const origins = mergeAttributePart(baseOrigins, localOrigins, remoteOrigins)
   const originsChanged = !same(baseOrigins, localOrigins) || !same(baseOrigins, remoteOrigins)
   if (origins.conflict || (originsChanged && contestedMine.size)) {
@@ -181,11 +182,11 @@ export function mergeClause(base: JSONContent, mine: JSONContent, saved: JSONCon
   }
   const remoteUnique = savedChanges.filter(change => !duplicate.has(change))
   const myChoice = applyChanges(original, [...myChanges, ...remoteUnique.filter(change => !contestedSaved.has(change))],
-    attributesWithOrigins(heading.mine, origins.mine))
+    clauseAttributes(heading.mine, origins.mine, parent.mine))
   if (!myChoice) return
-  if (!contestedMine.size && !heading.conflict) return { draft: myChoice }
+  if (!contestedMine.size && !heading.conflict && !parent.conflict) return { draft: myChoice }
 
   const savedChoice = applyChanges(original, [...myChanges.filter(change => !contestedMine.has(change)), ...remoteUnique],
-    attributesWithOrigins(heading.saved, origins.saved))
+    clauseAttributes(heading.saved, origins.saved, parent.saved))
   return savedChoice ? { variants: { mine: myChoice, saved: savedChoice } } : undefined
 }

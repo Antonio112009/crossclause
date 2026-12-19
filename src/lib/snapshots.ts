@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { clauseOutline, clauseWithParent, type ClauseNumber } from "./clause-hierarchy.ts"
 import { excerpt, readDraft, storageKey, targetTitle, type ClauseId, type OrderedDraft } from "./contract.ts"
 
 export type LocalSnapshot = { id: string; name: string; createdAt: string; draft: OrderedDraft }
@@ -61,8 +62,8 @@ export type SnapshotChange = {
   id: ClauseId
   title: string
   kinds: ChangeKind[]
-  previous?: { number: number; text: string }
-  current?: { number: number; text: string }
+  previous?: { number: ClauseNumber; text: string }
+  current?: { number: ClauseNumber; text: string }
 }
 
 function stableClauseOrder(shared: ClauseId[], previousIndex: ReadonlyMap<ClauseId, number>) {
@@ -88,6 +89,8 @@ function stableClauseOrder(shared: ClauseId[], previousIndex: ReadonlyMap<Clause
 }
 
 export function compareSnapshots(previous: OrderedDraft, current: OrderedDraft): SnapshotChange[] {
+  const previousOutline = clauseOutline(previous)
+  const currentOutline = clauseOutline(current)
   const previousIndex = new Map(previous.order.map((id, index) => [id, index]))
   const currentIndex = new Map(current.order.map((id, index) => [id, index]))
   const currentShared = current.order.filter(id => previousIndex.has(id))
@@ -101,16 +104,16 @@ export function compareSnapshots(previous: OrderedDraft, current: OrderedDraft):
     if (before === undefined) kinds.push("Added")
     else if (after === undefined) kinds.push("Removed")
     else {
-      if (!stable.has(id)) kinds.push("Moved")
-      if (JSON.stringify(previous.clauses[id]) !== JSON.stringify(current.clauses[id])) kinds.push("Edited")
+      if (!stable.has(id) || previousOutline.get(id)?.parent !== currentOutline.get(id)?.parent) kinds.push("Moved")
+      if (JSON.stringify(clauseWithParent(previous.clauses[id], null)) !== JSON.stringify(clauseWithParent(current.clauses[id], null))) kinds.push("Edited")
     }
     if (kinds.length) changes.push({
       id, kinds, title: targetTitle(id, after === undefined ? previous.clauses : current.clauses),
       previous: before === undefined ? undefined : {
-        number: before + 1, text: excerpt(previous.clauses[id], previous.order),
+        number: previousOutline.get(id)!.number, text: excerpt(previous.clauses[id], previousOutline),
       },
       current: after === undefined ? undefined : {
-        number: after + 1, text: excerpt(current.clauses[id], current.order),
+        number: currentOutline.get(id)!.number, text: excerpt(current.clauses[id], currentOutline),
       },
     })
   }

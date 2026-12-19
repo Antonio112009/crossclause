@@ -110,9 +110,11 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
     })
   }
 
+  const clauseHeadings = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3,
+    HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6]
   const content = draft.clauses.flatMap(clause => [
     new Paragraph({
-      heading: HeadingLevel.HEADING_1,
+      heading: clauseHeadings[Math.min(clause.depth ?? 0, clauseHeadings.length - 1)],
       children: [new Bookmark({
         id: bookmarkName(clause.id),
         children: [new TextRun({ text: clause.heading, bold: true, size: 26, color: colour })],
@@ -126,6 +128,7 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
       children: [new TextRun({ text: "Contents", bold: true, size: 26, color: colour })],
     }),
     ...draft.clauses.map(clause => new Paragraph({
+      ...(clause.depth && { indent: { left: Math.min(clause.depth, 6) * 240 } }),
       children: [new InternalHyperlink({ anchor: bookmarkName(clause.id), children: [new TextRun({
         text: clause.heading, style: "Hyperlink",
       })] })],

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
+import { clauseOutline } from "@/lib/clause-hierarchy"
 import { useActionState, useEffect, useId, useRef, useState, type FormEvent } from "react"
 import type { Editor } from "@tiptap/react"
 import { useTranslations } from "next-intl"
@@ -156,7 +157,7 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
       {linked.map(reference => <li key={reference}>
         <Button type="button" variant="ghost" size="sm" className="h-auto whitespace-normal text-left"
           onClick={event => inspect(reference, event.currentTarget)}>
-          Inspect {targetLabel(reference, draft.order)} · {targetTitle(reference, draft.clauses)}
+          Inspect {targetLabel(reference, clauseOutline(draft))} · {targetTitle(reference, draft.clauses)}
         </Button>
       </li>)}
     </ul>}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { clauseOutline } from "@/lib/clause-hierarchy"
 import { useRef, useState } from "react"
 import { X } from "lucide-react"
 import { useTranslations } from "next-intl"
@@ -53,7 +54,10 @@ export function DraftConflict({ base, mine, saved, revision, apply }: {
           <div className="draft-conflict-choices">
             {sides.map(side => <div key={side} className="draft-conflict-choice" data-chosen={order === side}>
               <label><input type="radio" name="draft-order" checked={order === side} onChange={() => setOrder(side)} />{labels[side]}</label>
-              <ol>{alternatives[side].order.map(id => <li key={id}>{targetTitle(id, alternatives[side].clauses)}</li>)}</ol>
+              <ul>{[...clauseOutline(alternatives[side]).values()].map(({ id, number, depth }) =>
+                <li key={id} style={depth ? { marginInlineStart: Math.min(depth, 4) * 10 } : undefined}>
+                  {number}. {targetTitle(id, alternatives[side].clauses)}
+                </li>)}</ul>
             </div>)}
           </div>
         </fieldset>}
@@ -75,7 +79,7 @@ export function DraftConflict({ base, mine, saved, revision, apply }: {
             {members && <p>{t("chooseTogether")}</p>}
             <div className="draft-conflict-choices">
               {sides.map(side => {
-                const { clauses: content, order: sequence } = alternatives[side]
+                const { clauses: content } = alternatives[side]
                 return <div key={side} className="draft-conflict-choice" data-chosen={clauses[id] === side}>
                   <label><input type="radio" name={id} checked={clauses[id] === side}
                     onChange={() => setClauses(previous => ({ ...previous, [id]: side }))} />{labels[side]}</label>
@@ -83,7 +87,7 @@ export function DraftConflict({ base, mine, saved, revision, apply }: {
                     const body = members ? content[member] : plan.variants[member]?.[side] ?? content[member]
                     return <div key={member}>
                       {members && <h4 className="mt-3 font-semibold">{targetTitle(member, body ? content : base.clauses)}</h4>}
-                      {body ? <InspectorPassage order={sequence} body={body} /> : <p className="passage">{t("removed")}</p>}
+                      {body ? <InspectorPassage order={clauseOutline(alternatives[side])} body={body} /> : <p className="passage">{t("removed")}</p>}
                     </div>
                   })}
                 </div>

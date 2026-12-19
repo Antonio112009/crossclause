@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { clauseOutline } from "@/lib/clause-hierarchy"
 import { ArrowRight } from "lucide-react"
 import type { ClauseImpactPath } from "@/lib/clause-impact"
 import { referenceRelationshipLabels, referenceRelationships, targetClause,
@@ -24,7 +25,7 @@ export function ClauseImpact({ affected, draft, target, inspect }: {
       {affected.map(({ clause, via }) => <li key={clause}>
         <button type="button" className="reference-card" data-impact-target={clause}
           onClick={event => inspect(clause, event.currentTarget)}>
-          <span className="reference-card-label">{targetLabel(clause, draft.order)}</span>
+          <span className="reference-card-label">{targetLabel(clause, clauseOutline(draft))}</span>
           <span className="reference-card-title">{targetTitle(clause, draft.clauses)}<ArrowRight size={16} aria-hidden="true" /></span>
           <span className="reference-card-label">{via.length
             ? `Via ${via.map(id => targetTitle(id, draft.clauses)).join(" → ")}` : describeDirectLink(clause)}</span>

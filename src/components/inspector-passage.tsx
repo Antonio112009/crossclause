@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Fragment, type ReactNode } from "react"
 import type { JSONContent } from "@tiptap/core"
+import type { ClauseNumbering } from "@/lib/clause-hierarchy"
 import type { PassageHighlights, PassageRange } from "@/lib/clause-wording-diff"
-import { contractParagraphs, isTarget, listNumbering, type ClauseId, type Target } from "@/lib/contract"
+import { contractParagraphs, isTarget, listNumbering, type Target } from "@/lib/contract"
 import { passageInlineText } from "@/lib/passage-inline-text"
 
 const textMarks = { bold: "strong", italic: "em", strike: "s", underline: "u", code: "code" } as const
@@ -30,7 +31,7 @@ function highlightText(text: string, ranges?: readonly PassageRange[]) {
 
 export function InspectorPassage({ body, order, open, highlights }: {
   body: JSONContent
-  order: readonly ClauseId[]
+  order: ClauseNumbering
   open?: (target: Target) => void
   highlights?: PassageHighlights
 }) {

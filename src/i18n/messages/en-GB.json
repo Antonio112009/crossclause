@@ -451,6 +451,10 @@
     }
   },
   "outlineClause": {
+    "promote": "Promote selected clause",
+    "nest": "Nest selected clause under previous clause",
+    "promoteNamed": "Promote {title}",
+    "nestNamed": "Nest {title} under previous clause",
     "toggle": "Toggle outline",
     "navigation": "Document outline",
     "heading": "Outline",

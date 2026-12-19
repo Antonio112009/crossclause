@@ -8,6 +8,8 @@ import StarterKit from "@tiptap/starter-kit"
 import { noteText, validClauseNoteRange, type ClauseNoteRange } from "./clause-notes.ts"
 import { Footnote } from "./document-footnotes.ts"
 import { readTextVariable, textVariables, TextVariable } from "./text-variables.ts"
+import { buildClauseOutline, changeClauseDepth, clauseNumber, clauseOutline, clauseWithParent, draftClauseOutline,
+  moveClauseBranch, type ClauseNumbering, type ClauseOutline } from "./clause-hierarchy.ts"
 
 export const clauses = [
   { id: "definitions", title: "Definitions" },
@@ -42,10 +44,10 @@ export function targetTitle(target: Target, draft: Draft) {
   return readTitle(draft[target]?.attrs?.title) ?? fixtureTitles.get(target as FixtureId) ?? "Untitled clause"
 }
 
-export function targetLabel(target: Target, order: readonly ClauseId[]) {
-  const index = order.indexOf(targetClause(target))
-  if (index < 0) return "Unresolved reference"
-  return isClauseId(target) ? "Clause " + (index + 1) : "Defined term"
+export function targetLabel(target: Target, numbering: ClauseNumbering) {
+  const number = clauseNumber(targetClause(target), numbering)
+  if (number === undefined) return "Unresolved reference"
+  return isClauseId(target) ? "Clause " + number : "Defined term"
 }
 
 export const referenceWordingLimit = 120
@@ -74,15 +76,16 @@ function referenceSource(target: Target, value: unknown, relation?: unknown) {
   return { target, ...(wording ? { wording } : {}), ...(relationship === "cross-reference" ? {} : { relationship }) }
 }
 
-function referenceAttributes(target: Target, order: readonly ClauseId[], value: unknown, relation?: unknown) {
+function referenceAttributes(target: Target, numbering: ClauseNumbering, value: unknown, relation?: unknown) {
   const source = referenceSource(target, value, relation)
-  const unresolved = !order.includes(targetClause(target))
-  const label = unresolved ? "Unresolved reference" : source.wording ?? (isClauseId(target) ? targetLabel(target, order) : "Business Day")
+  const number = clauseNumber(targetClause(target), numbering)
+  const unresolved = number === undefined
+  const label = unresolved ? "Unresolved reference" : source.wording ?? (isClauseId(target) ? `Clause ${number}` : "Business Day")
   return { ...source, label, unresolved }
 }
 
-export function referenceText(target: Target, order: readonly ClauseId[], wording?: unknown) {
-  return referenceAttributes(target, order, wording).label
+export function referenceText(target: Target, numbering: ClauseNumbering, wording?: unknown) {
+  return referenceAttributes(target, numbering, wording).label
 }
 
 export function isTarget(value: unknown): value is Target {
@@ -170,7 +173,16 @@ function documentOrder(document: ProseMirrorNode): ClauseId[] | undefined {
   }
 }
 
-function projectInline(node: JSONContent, order?: readonly ClauseId[], nextFootnote?: () => number): JSONContent {
+function documentClauseOutline(document: ProseMirrorNode) {
+  const order = documentOrder(document)
+  return order && buildClauseOutline(order, (_, index) => document.child(index).attrs.parent)
+}
+
+function branchEndPosition(document: ProseMirrorNode, end: number) {
+  return document.resolve(0).posAtIndex(end)
+}
+
+function projectInline(node: JSONContent, order?: ClauseNumbering, nextFootnote?: () => number): JSONContent {
   if (node.type === "reference" && isTarget(node.attrs?.target)) {
     const { target, wording, relationship } = node.attrs
     return { ...node, attrs: order ? referenceAttributes(target, order, wording, relationship) : referenceSource(target, wording, relationship) }
@@ -207,9 +219,9 @@ export function remapDraftAnchors(draft: OrderedDraft, anchor: (id: ClauseId) =>
 
   const clauses = Object.fromEntries(draft.order.map(id => {
     const original = remap(draft.clauses[id])
-    const { origins: _origins, ...attrs } = original.attrs ?? {}
+    const { origins: _origins, parent, ...attrs } = original.attrs ?? {}
     const body: JSONContent = { ...original, attrs: { ...attrs, title: targetTitle(id, draft.clauses) } }
-    return [anchor(id), body]
+    return [anchor(id), clauseWithParent(body, isClauseId(parent) ? anchor(parent) : null)]
   })) as Draft
   return { order: draft.order.map(anchor), clauses }
 }
@@ -246,7 +258,7 @@ const Clause = Node.create({
   defining: true,
   isolating: true,
   addAttributes: () => ({ id: { default: null }, number: { default: null }, title: { default: null }, originalTitle: { default: null },
-    origins: { default: null, rendered: false } }),
+    origins: { default: null, rendered: false }, parent: { default: null, rendered: false }, depth: { default: 0, rendered: false } }),
   parseHTML: () => [{
     tag: "section[data-clause]",
     contentElement: ".clause-body",
@@ -257,41 +269,47 @@ const Clause = Node.create({
   }],
   renderHTML: ({ node }) => {
     const title = readTitle(node.attrs.title) ?? fixtureTitles.get(node.attrs.id) ?? ""
-    return ["section", { class: "clause", "data-clause": node.attrs.id },
-      ["h3", { contenteditable: "false", "data-clause-title": title }, ["span", {}, (node.attrs.number ?? "") + "."], " " + title],
+    const depth = node.attrs.depth as number
+    return ["section", { class: "clause", "data-clause": node.attrs.id, ...(depth > 0 && { "data-clause-depth": depth }) },
+      ["h3", { contenteditable: "false", "data-clause-title": title,
+        ...(depth > 0 && { "aria-level": depth + 3, style: `margin-inline-start:${Math.min(depth, 4) * .75}rem` }) },
+        ["span", {}, (node.attrs.number ?? "") + "."], " " + title],
       ["div", { class: "clause-body" }, 0],
     ]
   },
   addProseMirrorPlugins: () => [new Plugin({
     filterTransaction: (transaction, state) => {
       if (!transaction.docChanged) return true
-      const next = documentOrder(transaction.doc)
+      const next = documentClauseOutline(transaction.doc)
       if (!next || !validListDepth(transaction.doc) || !validContractTables(transaction.doc)) return false
       if (transaction.getMeta(structureChange) || isHistoryTransaction(transaction)) return true
-      const before = documentOrder(state.doc)
-      // Only a structural command or its history may create or remove an anchor.
-      return before?.length === next.length && before.every(id => next.includes(id))
+      const before = documentClauseOutline(state.doc)
+      // Only a structural command or its history may change clause anchors or parents.
+      return before?.size === next.size && [...before].every(([id, entry]) => next.get(id)?.parent === entry.parent)
     },
     appendTransaction: (transactions, _, state) => {
       if (!transactions.some(transaction => transaction.docChanged)) return
-      const order = documentOrder(state.doc)
-      if (!order) return
+      const outline = documentClauseOutline(state.doc)
+      if (!outline) return
       const { tr } = state
-      normaliseContractMarkup(tr, order)
+      normaliseContractMarkup(tr, outline)
       if (transactions.some(transaction => transaction.getMeta(structureChange))) return closeHistory(tr)
       return tr.docChanged ? tr : undefined
     },
   })],
 })
 
-function normaliseContractMarkup(tr: Transaction, order: ClauseId[]) {
+function normaliseContractMarkup(tr: Transaction, outline: ClauseOutline) {
   let footnote = 0
-  tr.doc.descendants((node, pos, _parent, index) => {
-    if (node.type.name === "clause" && node.attrs.number !== index + 1) {
-      tr.setNodeMarkup(pos, undefined, { ...node.attrs, number: index + 1 })
+  tr.doc.descendants((node, pos) => {
+    if (node.type.name === "clause") {
+      const entry = outline.get(node.attrs.id)
+      if (entry && (node.attrs.number !== entry.number || node.attrs.depth !== entry.depth)) {
+        tr.setNodeMarkup(pos, undefined, { ...node.attrs, number: entry.number, depth: entry.depth })
+      }
     }
     if (node.type.name === "reference" && isTarget(node.attrs.target)) {
-      const attrs = referenceAttributes(node.attrs.target, order, node.attrs.wording, node.attrs.relationship)
+      const attrs = referenceAttributes(node.attrs.target, outline, node.attrs.wording, node.attrs.relationship)
       if (node.attrs.label !== attrs.label || node.attrs.unresolved !== attrs.unresolved) {
         tr.setNodeMarkup(pos, undefined, attrs)
       }
@@ -304,27 +322,29 @@ function normaliseContractMarkup(tr: Transaction, order: ClauseId[]) {
 }
 
 export function editorDocument(draft: OrderedDraft): JSONContent {
+  const outline = clauseOutline(draft)
   let footnote = 0
   const nextFootnote = () => ++footnote
-  return { type: "doc", content: draft.order.map((id, index) => {
+  return { type: "doc", content: [...outline.values()].map(({ id, number, parent, depth }) => {
     const body = draft.clauses[id]
     const origins = readClauseOrigins(body.attrs?.origins)
     return {
       type: "clause", attrs: {
-        id, number: index + 1, title: targetTitle(id, draft.clauses),
-        originalTitle: readTitle(body.attrs?.originalTitle),
+        id, number, title: targetTitle(id, draft.clauses),
+        ...(parent && { parent, depth }), originalTitle: readTitle(body.attrs?.originalTitle),
         ...(origins.length ? { origins } : {}),
       },
-      content: projectInline(body, draft.order, nextFootnote).content,
+      content: projectInline(body, outline, nextFootnote).content,
     }
   }) }
 }
 
 export function draftFromEditor(document: ProseMirrorNode): OrderedDraft {
-  const order = documentOrder(document)
-  if (!order) throw Error("Invalid clause structure")
-  const bodies = Object.fromEntries(order.map((id, index) => {
-    const node = document.child(index)
+  const outline = documentClauseOutline(document)
+  if (!outline) throw Error("Invalid clause structure")
+  const order = [...outline.keys()]
+  const bodies = Object.fromEntries([...outline.values()].map(({ id, start, parent }) => {
+    const node = document.child(start)
     const body = projectInline({ type: "doc", content: node.toJSON().content })
     const fallback = fixtureTitles.get(id as FixtureId)
     const title = readTitle(node.attrs.title) ?? fallback
@@ -333,7 +353,7 @@ export function draftFromEditor(document: ProseMirrorNode): OrderedDraft {
     if (original && original !== title) body.attrs = { ...body.attrs, originalTitle: original }
     const origins = readClauseOrigins(node.attrs.origins)
     if (origins.length) body.attrs = { ...body.attrs, origins }
-    return [id, body]
+    return [id, clauseWithParent(body, parent)]
   })) as Draft
   return { order, clauses: bodies }
 }
@@ -358,23 +378,16 @@ export function replaceDraftInEditor(editor: Editor, draft: OrderedDraft) {
 }
 
 export function moveClause(draft: OrderedDraft, id: ClauseId, direction: -1 | 1): OrderedDraft | undefined {
-  const order = [...draft.order]
-  const current = order.indexOf(id)
-  const destination = current + direction
-  if (current < 0 || destination < 0 || destination >= order.length) return
-  const neighbour = order[destination]
-  order[destination] = id
-  order[current] = neighbour
-  return { ...draft, order }
+  return moveClauseBranch(draft, id, direction)
 }
 
 export function addClause(draft: OrderedDraft, after: ClauseId, id: ClauseId, value: string): OrderedDraft | undefined {
   const title = readTitle(value)
-  const index = draft.order.indexOf(after)
-  if (!title || !isAddedId(id) || index < 0 || draft.order.includes(id)) return
+  const entry = clauseOutline(draft).get(after)
+  if (!title || !isAddedId(id) || !entry || draft.order.includes(id)) return
   const order = [...draft.order]
-  order.splice(index + 1, 0, id)
-  const body: JSONContent = { type: "doc", attrs: { title }, content: [{ type: "paragraph" }] }
+  order.splice(entry.end, 0, id)
+  const body = clauseWithParent({ type: "doc", attrs: { title }, content: [{ type: "paragraph" }] }, entry.parent)
   return { order, clauses: { ...draft.clauses, [id]: body } }
 }
 
@@ -468,10 +481,12 @@ export function splitClauseInEditor(editor: Editor, review: NonNullable<ReturnTy
   const { point } = review
   return editor.commands.command(({ state, tr }) => {
     if (!state.doc.eq(review.document)) return false
-    const order = documentOrder(state.doc)
+    const outline = documentClauseOutline(state.doc)
+    const entry = outline?.get(point.source)
     const start = clauseStart(state.doc, point.source)
-    if (!order || start === undefined || order.includes(id)) return false
+    if (!entry || !outline || start === undefined || outline.has(id)) return false
     const position = state.doc.resolve(start).before(1)
+    const insertAt = branchEndPosition(state.doc, entry.end)
     // The reviewed positions still match the draft until the clause is split.
     for (const at of redirected) tr.setNodeAttribute(at, "target", id)
     const clause = tr.doc.nodeAt(position)
@@ -491,11 +506,11 @@ export function splitClauseInEditor(editor: Editor, review: NonNullable<ReturnTy
       ...readClauseOrigins(clause.attrs.origins),
       { operation: "split", clause: id, heading: title, source: point.source, sourceHeading: clause.attrs.title },
     ]
-    const added = clause.type.create({ id, title, origins }, Fragment.fromArray(after))
+    const added = clause.type.create({ id, title, origins, parent: entry.parent }, Fragment.fromArray(after))
     closeHistory(tr).setMeta(structureChange, true)
-    order.splice(order.indexOf(point.source) + 1, 0, id)
-    tr.replaceWith(position, position + clause.nodeSize, [retained, added])
-    normaliseContractMarkup(tr, order)
+    tr.replaceWith(position, position + clause.nodeSize, retained)
+    tr.insert(tr.mapping.map(insertAt), added)
+    normaliseContractMarkup(tr, documentClauseOutline(tr.doc)!)
     const inserted = clauseStart(tr.doc, id)
     if (inserted === undefined) throw Error("The new clause is missing")
     tr.setSelection(TextSelection.create(tr.doc, inserted)).scrollIntoView()
@@ -509,9 +524,11 @@ export function adjacentClauses(editor: Editor): ClauseMergePair | undefined {
   const { doc, selection } = editor.state
   const head = selection.$head
   if (!editor.isEditable || !selection.empty || head.depth < 1) return
-  const index = head.index(0)
-  if (index + 1 >= doc.childCount) return
-  return { first: doc.child(index), second: doc.child(index + 1) }
+  const first = doc.child(head.index(0))
+  const outline = documentClauseOutline(doc)
+  const next = outline?.get(first.attrs.id)?.next
+  const sibling = next && outline?.get(next)
+  if (sibling) return { first, second: doc.child(sibling.start) }
 }
 
 export function clauseMergeLinks(doc: ProseMirrorNode, removed: ClauseId) {
@@ -530,13 +547,14 @@ export function mergeClausesInEditor(editor: Editor, pair: ClauseMergePair, link
   redirect: boolean) {
   if (!editor.isEditable) return false
   return editor.commands.command(({ state, tr }) => {
-    const order = documentOrder(state.doc)
+    const outline = documentClauseOutline(state.doc)
     const retained = pair.first.attrs.id as ClauseId
     const removed = pair.second.attrs.id as ClauseId
-    const index = order?.indexOf(retained) ?? -1
+    const first = outline?.get(retained)
+    const second = outline?.get(removed)
     const start = clauseStart(state.doc, retained)
-    if (!order || index < 0 || order[index + 1] !== removed || start === undefined ||
-      !state.doc.child(index).eq(pair.first) || !state.doc.child(index + 1).eq(pair.second)) return false
+    if (!first || !second || first.next !== removed || start === undefined ||
+      !state.doc.child(first.start).eq(pair.first) || !state.doc.child(second.start).eq(pair.second)) return false
     const currentLinks = clauseMergeLinks(state.doc, removed)
     if (currentLinks.direct !== links.direct || currentLinks.definedTerms !== links.definedTerms) return false
 
@@ -549,13 +567,16 @@ export function mergeClausesInEditor(editor: Editor, pair: ClauseMergePair, link
     ])
     const combined = pair.first.type.create({ ...pair.first.attrs, origins }, pair.first.content.append(pair.second.content))
     closeHistory(tr).setMeta(structureChange, true)
-    tr.replaceWith(position, position + pair.first.nodeSize + pair.second.nodeSize, combined)
-    order.splice(index + 1, 1)
-    if (redirect) tr.doc.descendants((node, at) => {
-      if (node.type.name !== "reference" || node.attrs.target !== removed) return
-      tr.setNodeMarkup(at, undefined, referenceAttributes(retained, order, node.attrs.wording, node.attrs.relationship))
+    const removedPosition = branchEndPosition(state.doc, second.start)
+    tr.delete(removedPosition, removedPosition + pair.second.nodeSize)
+    tr.replaceWith(position, position + pair.first.nodeSize, combined)
+    tr.doc.forEach((node, at) => {
+      if (node.attrs.parent === removed) tr.setNodeAttribute(at, "parent", retained)
     })
-    normaliseContractMarkup(tr, order)
+    if (redirect) tr.doc.descendants((node, at) => {
+      if (node.type.name === "reference" && node.attrs.target === removed) tr.setNodeAttribute(at, "target", retained)
+    })
+    normaliseContractMarkup(tr, documentClauseOutline(tr.doc)!)
     tr.setSelection(Selection.near(tr.doc.resolve(boundary))).scrollIntoView()
     return true
   })
@@ -579,9 +600,13 @@ export function renameClauseInEditor(editor: Editor, id: ClauseId, value: string
 }
 
 export function removeClause(draft: OrderedDraft, id: ClauseId): OrderedDraft | undefined {
-  if (draft.order.length <= 1 || !draft.order.includes(id)) return
+  const removed = clauseOutline(draft).get(id)
+  if (draft.order.length <= 1 || !removed) return
   const bodies = { ...draft.clauses }
   delete bodies[id]
+  for (const child of draft.order.slice(removed.start + 1, removed.end)) {
+    if (bodies[child].attrs?.parent === id) bodies[child] = clauseWithParent(bodies[child], removed.parent)
+  }
   return { order: draft.order.filter(clause => clause !== id), clauses: bodies }
 }
 
@@ -602,13 +627,22 @@ export function removeClauseInEditor(editor: Editor, id: ClauseId) {
 }
 
 export function moveClauseInEditor(editor: Editor, id: ClauseId, direction: -1 | 1) {
+  return reorganiseClauseInEditor(editor, id, draft => moveClause(draft, id, direction))
+}
+
+export function changeClauseDepthInEditor(editor: Editor, id: ClauseId, direction: -1 | 1) {
+  return reorganiseClauseInEditor(editor, id, draft => changeClauseDepth(draft, id, direction))
+}
+
+function reorganiseClauseInEditor(editor: Editor, id: ClauseId, change: (draft: OrderedDraft) => OrderedDraft | undefined) {
   return editor.commands.command(({ state, tr }) => {
-    const next = moveClause(draftFromEditor(state.doc), id, direction)
+    const next = change(draftFromEditor(state.doc))
     if (!next) return false
     const oldStart = clauseStart(state.doc, id)
     if (oldStart === undefined) return false
     const offset = clauseAt(state.selection.$head) === id ? state.selection.head - oldStart : 0
     const replacement = state.schema.nodeFromJSON(editorDocument(next))
+    closeHistory(tr).setMeta(structureChange, true)
     tr.replaceWith(0, state.doc.content.size, replacement.content)
     const start = clauseStart(tr.doc, id)
     if (start === undefined) return false
@@ -638,21 +672,21 @@ export function insertClauseDefinition(editor: Editor, id: ClauseId, termInput: 
   if (!editor.isEditable || !term || !meaning || !isAddedId(id)) return false
   return editor.commands.command(({ state, tr }) => {
     const { selection } = state
-    const order = documentOrder(state.doc)
+    const outline = documentClauseOutline(state.doc)
     const source = clauseAt(selection.$from)
-    if (!order || !source || order.includes(id) || clauseParagraphEnd(selection) === undefined) return false
+    const entry = source && outline?.get(source)
+    if (!entry || outline?.has(id) || clauseParagraphEnd(selection) === undefined) return false
     const position = selection.from
-    const end = selection.$from.after(1)
+    const end = branchEndPosition(state.doc, entry.end)
     const { clause, reference, paragraph } = state.schema.nodes
     const explanation = meaning.split("\n").map(line => paragraph.create(null, line ? state.schema.text(line) : undefined))
-    const definition = clause.create({ id, title: term }, explanation)
-    order.splice(order.indexOf(source) + 1, 0, id)
-    const link = reference.create(referenceAttributes(id, order, term, "definition"))
-
+    const definition = clause.create({ id, title: term, parent: entry.parent }, explanation)
     closeHistory(tr).setMeta(structureChange, true)
     tr.insert(end, definition)
+    const extended = documentClauseOutline(tr.doc)!
+    const link = reference.create(referenceAttributes(id, extended, term, "definition"))
     tr.insert(position, link)
-    normaliseContractMarkup(tr, order)
+    normaliseContractMarkup(tr, extended)
     tr.setSelection(TextSelection.create(tr.doc, position + link.nodeSize)).scrollIntoView()
     return true
   })
@@ -777,7 +811,7 @@ export function selectionForNote(selection: Selection) {
 
 export function readClauseNoteSelection(draft: OrderedDraft, clause: ClauseId, range: ClauseNoteRange) {
   if (!validClauseNoteRange(range) || !draft.order.includes(clause)) return null
-  const doc = schema.nodeFromJSON(editorDocument({ order: [clause], clauses: draft.clauses }))
+  const doc = schema.nodeFromJSON(editorDocument({ order: [clause], clauses: { [clause]: clauseWithParent(draft.clauses[clause], null) } as Draft }))
   if (range.to >= doc.content.size - 1) return null
   const quote = noteSelectionQuote(doc.resolve(range.from + 1), doc.resolve(range.to + 1))
   return quote ? { ...range, quote } : null
@@ -798,6 +832,7 @@ export function readDraft(value: string | null): OrderedDraft {
       throw Error("Invalid clause document")
     }
   }
+  if (!draftClauseOutline({ order, clauses: parsed.clauses })) throw Error("Invalid clause hierarchy")
   const node = schema.nodeFromJSON(editorDocument({ order, clauses: parsed.clauses }))
   node.check()
   if (!validListDepth(node)) throw Error("Contract lists are nested too deeply")
@@ -832,7 +867,7 @@ export function contractParagraphs(content: JSONContent): JSONContent[] {
   return content.type === "paragraph" ? [content] : (content.content ?? []).flatMap(contractParagraphs)
 }
 
-export function excerpt(content: JSONContent, order: readonly ClauseId[]): string {
+export function excerpt(content: JSONContent, order: ClauseNumbering): string {
   return contractParagraphs(content).map(block => (block.content ?? []).map(node => {
     if (node.type === "reference" && isTarget(node.attrs?.target)) {
       return referenceText(node.attrs.target, order, node.attrs.wording)
@@ -869,7 +904,7 @@ export type ClientDraft = {
   title: string
   supplier: string
   client: string
-  clauses: { id: ClauseId; heading: string; blocks: ClientBlock[] }[]
+  clauses: { id: ClauseId; heading: string; depth?: number; blocks: ClientBlock[] }[]
 }
 
 function exportText(text: string) {
@@ -880,7 +915,7 @@ function exportText(text: string) {
   return text
 }
 
-function clientInline(node: JSONContent, order: readonly ClauseId[]): ClientInline {
+function clientInline(node: JSONContent, order: ClauseNumbering): ClientInline {
   if (node.type === "hardBreak") return { kind: "break" }
   if (node.type === "footnote") {
     const text = noteText(node.attrs?.text)
@@ -892,7 +927,7 @@ function clientInline(node: JSONContent, order: readonly ClauseId[]): ClientInli
     return {
       kind: "reference",
       label: referenceText(node.attrs.target, order, node.attrs.wording),
-      target: order.includes(target) ? target : undefined,
+      target: clauseNumber(target, order) === undefined ? undefined : target,
     }
   }
   const text = node.type === "textVariable" ? readTextVariable(node.attrs)?.value : node.type === "text" ? node.text : undefined
@@ -907,12 +942,12 @@ function clientInline(node: JSONContent, order: readonly ClauseId[]): ClientInli
   throw Error("Unsupported contract content")
 }
 
-function clientParagraph(node: JSONContent, order: readonly ClauseId[]): ClientParagraph {
+function clientParagraph(node: JSONContent, order: ClauseNumbering): ClientParagraph {
   if (node.type !== "paragraph") throw Error("Unsupported contract paragraph")
   return { kind: "paragraph", content: (node.content ?? []).map(inline => clientInline(inline, order)) }
 }
 
-function clientBlock(node: JSONContent, order: readonly ClauseId[]): ClientBlock {
+function clientBlock(node: JSONContent, order: ClauseNumbering): ClientBlock {
   if (node.type === "paragraph") return clientParagraph(node, order)
   if (node.type === "pageBreak") return { kind: "page-break" }
   if (node.type === "table") {
@@ -932,17 +967,18 @@ export function clientDraftFromEditor(
   agreement: Pick<ClientDraft, "title" | "supplier" | "client">,
 ): ClientDraft {
   if (!validOrder(draft.order)) throw Error("Invalid clause order")
+  const outline = clauseOutline(draft)
   return {
     title: exportText(agreement.title),
     supplier: exportText(agreement.supplier),
     client: exportText(agreement.client),
-    clauses: draft.order.map((id, index) => {
+    clauses: [...outline.values()].map(({ id, number, depth }) => {
       const body = draft.clauses[id]
       if (body?.type !== "doc" || !body.content?.length) throw Error("Invalid clause body")
       return {
         id,
-        heading: exportText((index + 1) + ". " + targetTitle(id, draft.clauses)),
-        blocks: body.content.map(node => clientBlock(node, draft.order)),
+        heading: exportText(`${number}. ${targetTitle(id, draft.clauses)}`),
+        ...(depth > 0 && { depth }), blocks: body.content.map(node => clientBlock(node, outline)),
       }
     }),
   }

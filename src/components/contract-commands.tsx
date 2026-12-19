@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { clauseOutline } from "@/lib/clause-hierarchy"
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { useEditorState, type Editor } from "@tiptap/react"
 import { Command, Search, X } from "lucide-react"
@@ -85,8 +86,8 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   const matchingTabs = tabs.map(tab => ({ href: tab.href,
     label: tab.revision ? t("tabRevision", { title: tab.title, revision: tab.revision }) : tab.title,
   })).filter(tab => matches(`${t("tabs")} ${t("tabKeyword")} ${tab.label}`))
-  const matchingClauses = draft.order.map((id, index) => ({
-    id, number: index + 1, title: targetTitle(id, draft.clauses),
+  const matchingClauses = [...clauseOutline(draft).values()].map(({ id, number }) => ({
+    id, number, title: targetTitle(id, draft.clauses),
   })).filter(clause => matches(`Clause Пункт ${clause.number} ${clause.title}`))
 
   function run(action: () => void) {

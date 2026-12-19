@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
+import { clauseOutline } from "../lib/clause-hierarchy.ts"
 import { isClauseId, readDraft, targetTitle, type ClauseId } from "../lib/contract.ts"
 import { contractRevisionNumber } from "../lib/contract-links.ts"
 import { governingLawName, parseGoverningLaw } from "../lib/governing-law.ts"
@@ -53,10 +54,11 @@ export function readClauseComparison(pool: Pool, scope: OrganisationScope, sourc
     const passages = rows.map(row => {
       const source = sources[row.position]
       const draft = readDraft(JSON.stringify(row.draft))
-      const index = draft.order.indexOf(source.clause)
-      if (index < 0) return null
-      return { ...source, project: row.project, contract: row.title, heading: `${index + 1}. ${targetTitle(source.clause, draft.clauses)}`,
-        body: draft.clauses[source.clause], order: draft.order, approval: row.approval,
+      const order = clauseOutline(draft)
+      const entry = order.get(source.clause)
+      if (!entry) return null
+      return { ...source, project: row.project, contract: row.title, heading: `${entry.number}. ${targetTitle(source.clause, draft.clauses)}`,
+        body: draft.clauses[source.clause], order, approval: row.approval,
         law: governingLawName(parseGoverningLaw(row.lawCode, row.lawCustomName) ?? null) }
     })
     return passages.every(passage => passage !== null) ? passages : null
