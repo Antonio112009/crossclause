@@ -40,3 +40,13 @@ test("DOC-002 saved origins validate identifiers and preserve the original headi
   prior.clauses.services.attrs.origins = [{ ...origin, source: "invalid anchor" }]
   assert.throws(() => readDraft(JSON.stringify({ version: 3, ...prior })), /Invalid clause origin/)
 })
+
+test("DOC-002 overlapping wording changes retain the origins from each structural alternative", () => {
+  const base = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Supply the goods." }] }] }
+  const extra = text => ({ type: "paragraph", content: [{ type: "text", text }] })
+  const origin = { operation: "merge", clause: "services", heading: "Services", source: "acceptance", sourceHeading: "Acceptance" }
+  const mine = { ...base, attrs: { origins: [origin] }, content: [...base.content, extra("Agree an inspection date.")] }
+  const saved = { ...base, content: [...base.content, extra("Supply spare parts too.")] }
+  assert.deepEqual(mergeClause(base, mine, saved), { variants: { mine, saved } })
+  assert.deepEqual(mergeClause(base, saved, mine), { variants: { mine: saved, saved: mine } })
+})

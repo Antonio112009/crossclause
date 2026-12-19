@@ -174,11 +174,16 @@ export function mergeClause(base: JSONContent, mine: JSONContent, saved: JSONCon
   const { origins: remoteOrigins, ...remoteHeading } = saved.attrs ?? {}
   const heading = mergeAttributePart(baseHeading, localHeading, remoteHeading)
   const origins = mergeAttributePart(baseOrigins, localOrigins, remoteOrigins)
+  const originsChanged = !same(baseOrigins, localOrigins) || !same(baseOrigins, remoteOrigins)
+  if (origins.conflict || (originsChanged && contestedMine.size)) {
+    // The chosen wording and its structural origins must come from the same version.
+    return { variants: { mine, saved } }
+  }
   const remoteUnique = savedChanges.filter(change => !duplicate.has(change))
   const myChoice = applyChanges(original, [...myChanges, ...remoteUnique.filter(change => !contestedSaved.has(change))],
     attributesWithOrigins(heading.mine, origins.mine))
   if (!myChoice) return
-  if (!contestedMine.size && !heading.conflict && !origins.conflict) return { draft: myChoice }
+  if (!contestedMine.size && !heading.conflict) return { draft: myChoice }
 
   const savedChoice = applyChanges(original, [...myChanges.filter(change => !contestedMine.has(change)), ...remoteUnique],
     attributesWithOrigins(heading.saved, origins.saved))
