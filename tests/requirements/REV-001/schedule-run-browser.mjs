@@ -240,6 +240,10 @@ try {
   await registerColleague(page, reader, colleague)
   await enrolFirstSession(reader, { origin, ...colleague })
   assert.equal((await reader.request.get(report)).status(), 404)
+  const runProgress = new URL(report)
+  runProgress.pathname += "/progress"
+  runProgress.searchParams.set("run", `${attempted.id}:running`)
+  assert.equal((await reader.request.get(runProgress.href)).status(), 404)
   const grant = (await listProjectAccess(pool, base)).find(item => item.email === colleague.email)
   assert(grant)
   const readerScope = { ...agreement, actorId: grant.id }

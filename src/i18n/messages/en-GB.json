@@ -865,6 +865,10 @@
     "emptyProjects": "No linked projects.",
     "empty": "No client records yet."
   },
+  "integrityProgress": {
+    "watching": "Run status updates while this report is open.",
+    "delayed": "Live updates are delayed. You can refresh the run status below."
+  },
   "findingStatus": {
     "label": "Decision status",
     "all": "All statuses",

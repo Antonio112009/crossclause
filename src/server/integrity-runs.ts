@@ -10,6 +10,11 @@ import { readContract, type ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 
 export const integrityCheck = { clauses: 1, starter: 2 } as const
+export const integrityRunHistoryLimit = 20
+
+export function isPendingIntegrityRun(status: string): status is "queued" | "running" {
+  return status === "queued" || status === "running"
+}
 const legacyRulesVersion = 2
 const legacyExecutors = [1, 2]
 const integrityExecutorVersion = 3
@@ -89,9 +94,22 @@ export function listIntegrityRuns(pool: Pool, scope: ContractScope, snapshotId: 
           FROM (${scheduleInputsSql}) AS input), '[]'::jsonb) AS "scheduleInputs"
       FROM crossclause.integrity_run AS job
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND snapshot_id = $4
-      ORDER BY requested_at DESC, run_id DESC LIMIT 20
-    `, [scope.organisationId, scope.projectId, scope.contractId, snapshotId, scope.actorId, integrityRulesVersion, integrityExecutorVersion, legacyRulesVersion, legacyExecutors])
+      ORDER BY requested_at DESC, run_id DESC LIMIT $10
+    `, [scope.organisationId, scope.projectId, scope.contractId, snapshotId, scope.actorId, integrityRulesVersion, integrityExecutorVersion, legacyRulesVersion, legacyExecutors, integrityRunHistoryLimit])
     return rows
+  })
+}
+
+export function integrityRunProgressChanged(pool: Pool, scope: ContractScope, snapshotId: string, expected: ReadonlyMap<string, string>) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<Pick<IntegrityRun, "id" | "status">>(`
+      SELECT run_id AS id, status
+      FROM crossclause.integrity_run
+      WHERE (organisation_id, project_id, contract_id, snapshot_id) = ($1, $2, $3, $4)
+        AND run_id = ANY ($5::uuid[])
+    `, [scope.organisationId, scope.projectId, scope.contractId, snapshotId, Array.from(expected.keys())])
+    if (rows.length !== expected.size) return null
+    return rows.some(run => run.status !== expected.get(run.id))
   })
 }
 
