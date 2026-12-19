@@ -170,6 +170,18 @@ docker compose --env-file .env.recovery --project-name crossclause-recovery \
 
 Verify accounts and project access, revisions, attachments and exports before any cutover. For a rehearsal, stop the recovery Compose project and remove the named recovery volume once you finish checking it.
 
+### Replay confirmed integrity-run deletions
+
+When an older archive predates confirmed integrity-run deletions, provide the independently retained journal before exposing the recovered workspace. Keep it on protected storage separate from the archive. Its first line is `crossclause-retention-deletions-1`. Every following line is a tab-separated record with `integrity-run` followed by the organisation, project, contract and run UUIDs in that order. Include only completed deletion decisions for the installation being recovered.
+
+```sh
+CROSSCLAUSE_RECOVERY_VOLUME=$(bash scripts/restore-database.sh /mnt/crossclause-backups/COMPLETED_ARCHIVE \
+  --replay-deletions /mnt/crossclause-retention/confirmed.tsv) &&
+  export CROSSCLAUSE_RECOVERY_VOLUME
+```
+
+The command applies the journal inside the isolated recovery database and reports the number of matching runs removed. Replaying a journal after those rows are gone is safe. An invalid journal or a replay failure prevents the command from returning a staged volume. [PostgreSQL transaction handling in psql](https://www.postgresql.org/docs/19/app-psql.html#APP-PSQL-OPTION-SINGLE-TRANSACTION).
+
 ### Schedule a daily backup on Linux
 
 Use the systemd user timer as the same operator who runs Compose. Set the installation directory to the directory containing `compose.yaml` and `.env`. Use separate encrypted backup storage and create the marker while it is mounted. A missing marker fails the job before the backup starts.
