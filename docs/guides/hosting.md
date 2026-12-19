@@ -186,6 +186,16 @@ The same option accepts the installation’s protected journal directory. The di
 
 The recovery command holds a `.lock` directory until staging finishes. The deletion operator must use the same lock. If a process stopped while holding it, establish that the process has terminated before removing an empty stale lock. Keep the original installation from making further changes during a recovery cut-over.
 
+### Complete a confirmed integrity-run deletion
+
+An organisation owner reviews each result and confirms the request in project settings. Give the Compose operator the request reference shown there and the organisation and project identifiers from the project address. On the Linux operator host, create a private directory on reliable independent storage. This command uses GNU Coreutils for durable journal writes and initialises an empty directory on first use.
+
+```sh
+bash scripts/purge-integrity-run.sh /mnt/crossclause-retention ORGANISATION_ID PROJECT_ID REQUEST_ID
+```
+
+The command returns `completed` or `cancelled`. It cancels a stale request if the run, confirming owner, retention policy or preservation hold changed. If the operation is interrupted, retry with the same identifiers, journal directory and source installation. The database outcome settles an uncertain commit. Keep the journal available for all archive recoveries. If a failed process left a stale lock, establish that it has terminated and clear its temporary files from `.lock` before removing the lock. Never discard an unresolved pending record to make recovery proceed.
+
 ### Schedule a daily backup on Linux
 
 Use the systemd user timer as the same operator who runs Compose. Set the installation directory to the directory containing `compose.yaml` and `.env`. Use separate encrypted backup storage and create the marker while it is mounted. A missing marker fails the job before the backup starts.

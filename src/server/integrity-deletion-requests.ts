@@ -13,6 +13,7 @@ type DeletionCandidate = IntegrityDeletionSelection & {
   completedAt: Date
   retryCount: string
   requestedAt: Date | null
+  requestId: string | null
   author: string | null
 }
 
@@ -30,7 +31,7 @@ export function listIntegrityDeletionCandidates(pool: Pool, scope: ProjectScope,
       SELECT candidate.contract_id AS "contractId", candidate.run_id AS "runId", contract.title AS "contractTitle",
         snapshot.name AS "snapshotName", candidate.revision, candidate.completed_at AS "completedAt",
         candidate.policy_version AS "policyVersion", candidate.hold_version AS "holdVersion",
-        request.recorded_at AS "requestedAt", request.author_name AS author,
+        request.recorded_at AS "requestedAt", request.request_id AS "requestId", request.author_name AS author,
         (SELECT count(*)::text FROM crossclause.integrity_run AS retry
           WHERE (retry.organisation_id, retry.project_id, retry.contract_id, retry.retry_of) =
             (candidate.organisation_id, candidate.project_id, candidate.contract_id, candidate.run_id)) AS "retryCount"

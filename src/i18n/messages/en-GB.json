@@ -756,6 +756,7 @@
     "completedAt": "Completed",
     "retries": "{count, plural, one {# retry references this run} other {# retries reference this run}}",
     "recorded": "Request recorded by {author}",
+    "requestReference": "Request reference",
     "confirm": "I reviewed this check and confirm its deletion request.",
     "submit": "Record deletion request",
     "saving": "Recording…",
