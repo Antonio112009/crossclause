@@ -84,6 +84,28 @@ test("REV-010 renamed and bilingual headings resolve once and competing headings
   assert.equal(ambiguous.target, undefined)
 })
 
+test("REV-010 missing payment fields prompt only when the saved brief records timing and the other field", () => {
+  const paymentBasis = "400 per completed batch"
+  const paymentCurrency = "GBP"
+  const specific = brief => contractDraftingQuestions(null, null, brief)
+    .filter(question => question.paymentPreparation).map(({ id, material }) => ({ id, material }))
+  const missingCurrency = { id: "payment-preparation-currency", material: true }
+  const missingBasis = { id: "payment-preparation-basis", material: true }
+  assert.deepEqual(specific({ paymentTiming: "after-acceptance", paymentBasis }), [missingCurrency])
+  assert.deepEqual(specific({ paymentTiming: "full-prepayment", paymentCurrency }), [missingBasis])
+  for (const brief of [{ paymentBasis }, { paymentCurrency }, { paymentTiming: "other" },
+    { paymentTiming: "other", paymentBasis, paymentCurrency },
+    { paymentTiming: "other", paymentBasis, notApplicable: ["paymentCurrency"] },
+    { paymentTiming: "other", paymentCurrency, notApplicable: ["paymentBasis"] }]) {
+    assert.deepEqual(specific(brief), [])
+  }
+  const question = contractDraftingQuestions(null, null, { paymentTiming: "other", paymentBasis })
+    .find(item => item.paymentPreparation)
+  const clause = "clause-" + randomUUID()
+  const clauses = { [clause]: { attrs: { title: "Стоимость и порядок оплаты" } } }
+  assert.equal(draftingQuestions([question], { order: [clause], clauses }, clause)[0].target, clause)
+})
+
 test("REV-010 the working editor surfaces the current starter question without taking focus in Chromium", () =>
   runBrowserFixture("tests/requirements/REV-010/questions-browser.mjs"))
 

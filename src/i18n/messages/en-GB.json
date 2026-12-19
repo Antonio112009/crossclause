@@ -48,6 +48,17 @@
     "failed": "Could not save this assignment. Try again."
   },
   "draftingDecisions": {
+    "paymentPreparation": {
+      "earlier": "Recorded under earlier payment details.",
+      "basis": {
+        "text": "What amount will the parties pay, or how will they calculate it?",
+        "reason": "Confirm a fixed fee, a rate or another basis so both parties can identify the amount due."
+      },
+      "currency": {
+        "text": "Which currency will the parties use for payment?",
+        "reason": "Confirm the currency so both parties can interpret the agreed amounts and invoice on the same basis."
+      }
+    },
     "deepReview": {
       "label": "Deep Review",
       "sources": "Related schedule revisions",
