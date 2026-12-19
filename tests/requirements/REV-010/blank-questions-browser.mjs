@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { readContract, saveContract } from "../../../src/server/contracts.ts"
+import { readContract } from "../../../src/server/contracts.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { recordDraftingDecision } from "../../../src/server/drafting-decisions.ts"
 import { openOrganisationDraftingQuestions } from "../../../src/server/open-drafting-questions.ts"
@@ -89,8 +89,19 @@ try {
   const roleDecision = "Confirm change approval with the fictional procurement lead."
   const initial = await readContract(pool, scope)
   const [clause] = initial.draft.order
-  initial.draft.clauses[clause].attrs = { title: "Change control" }
-  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: initial.revision, draft: initial.draft })).status, "saved")
+  const heading = "Порядок изменений"
+  await owner.goto(contract)
+  const outline = owner.getByRole("navigation", { name: "Document outline", exact: true })
+  await button(outline, "Rename selected clause").click()
+  await outline.getByLabel("Clause title", { exact: true }).fill(heading)
+  const rename = owner.waitForResponse(item => item.request().method() === "POST" && item.url() === contract)
+  await button(outline, "Save title").click()
+  assert((await rename).ok())
+  await owner.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
+  const renamed = await readContract(pool, scope)
+  assert.equal(renamed.revision, initial.revision + 1)
+  assert.equal(renamed.draft.clauses[clause].attrs.title, heading)
+  assert(renamed.draft.clauses[clause].attrs.originalTitle)
   const setRole = async role => {
     await owner.goto(contract + "/settings")
     const brief = owner.getByRole("region", { name: "Drafting brief", exact: true })
@@ -106,7 +117,7 @@ try {
   const customer = await setRole("Customer")
   const earlier = await pin(customer, "Customer terms")
   await primary.getByText(customerPrompt, { exact: true }).waitFor()
-  await button(primary, "Go to Change control").waitFor()
+  await button(primary, "Go to " + heading).waitFor()
   assert.deepEqual(await openRoleQuestions(), [customerPrompt])
   await primary.getByText("Record a decision", { exact: true }).click()
   await primary.getByLabel("Answer or reason", { exact: true }).fill(roleDecision)
