@@ -3,6 +3,7 @@
 
 import { useActionState, useId, useState } from "react"
 import { useTranslations } from "next-intl"
+import { LetterheadMarginWarnings } from "@/components/letterhead-margin-warnings"
 import { Button } from "@/components/ui/button"
 import type { RevisionLetterhead } from "@/lib/letterheads"
 
@@ -10,12 +11,13 @@ function optionKey(letterhead: RevisionLetterhead | null) {
   return letterhead ? letterhead.id + ":" + letterhead.version : "plain"
 }
 
-function LayoutPreview({ heading, layout, frameTitle, href }: {
-  heading: string; layout: string; frameTitle: string; href: string
+function LayoutPreview({ heading, layout, style, frameTitle, href }: {
+  heading: string; layout: string; style?: RevisionLetterhead | null; frameTitle: string; href: string
 }) {
   const title = useId()
   return <section className="letterhead-sample" aria-labelledby={title}>
     <header><h3 id={title}>{heading}</h3><p>{layout}</p></header>
+    {style && <LetterheadMarginWarnings style={style} />}
     <iframe title={frameTitle} sandbox="allow-same-origin" src={href} />
   </section>
 }
@@ -62,9 +64,9 @@ export function LetterheadForm({ selected, letterheads, action, previewHref, rev
       {previewOpen && <>
         <p>{t("revision", { revision })}</p>
         <div className="contract-layout-previews">
-          <LayoutPreview heading={t("saved")} layout={describe(selected)} frameTitle={t("savedFrame")}
+          <LayoutPreview heading={t("saved")} layout={describe(selected)} style={selected} frameTitle={t("savedFrame")}
             href={previewHref + "?" + savedQuery} />
-          {comparing && <LayoutPreview heading={t("proposed")} layout={describe(proposed)} frameTitle={t("proposedFrame")}
+          {comparing && <LayoutPreview heading={t("proposed")} layout={describe(proposed)} style={proposed} frameTitle={t("proposedFrame")}
             href={previewHref + "?" + proposedQuery} />}
         </div>
       </>}

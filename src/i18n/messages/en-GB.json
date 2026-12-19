@@ -300,6 +300,10 @@
     "lawPending": "To be selected",
     "changeLaw": "Change governing law"
   },
+  "marginWarnings": {
+    "runningHeader": "The running header may wrap or be clipped. Shorten it or increase the available width.",
+    "footer": "The footer may wrap or be clipped next to the page count. Shorten it or increase the available width."
+  },
   "clientPreview": {
     "copyReview": {
       "title": "Unconfirmed substitutions",

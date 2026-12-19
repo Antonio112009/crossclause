@@ -3,6 +3,7 @@
 
 import { useActionState, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
+import { LetterheadMarginWarnings } from "@/components/letterhead-margin-warnings"
 import { Button } from "@/components/ui/button"
 import type { ClientDraft } from "@/lib/contract"
 import {
@@ -253,6 +254,7 @@ export function LetterheadDesigner({ initial, action, editing, initialLogo }: {
 
     <section className="letterhead-sample" aria-labelledby="sample-title">
       <header><h2 id="sample-title">{t("liveSample")}</h2><p>{t("fontAvailability")}</p></header>
+      {style && <LetterheadMarginWarnings style={style} />}
       {style?.runningHeader && <dl className="border rounded-md bg-white px-4 py-2">
         <dt className="text-sm text-muted-foreground">{t("runningHeader")}</dt>
         <dd style={{ color: style.colour, fontFamily: letterheadTypefaces[style.typeface].css }} data-running-header-sample>

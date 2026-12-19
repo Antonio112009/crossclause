@@ -7,12 +7,13 @@ import { useTranslations } from "next-intl"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { usePdfPages } from "@/components/use-pdf-pages"
 import { CopySubstitutionList } from "@/components/copy-substitution-list"
+import { LetterheadMarginWarnings } from "@/components/letterhead-margin-warnings"
 import type { ClauseId, OrderedDraft } from "@/lib/contract"
 import { pendingCopySubstitutions, type TextVariable } from "@/lib/text-variables"
 import { letterheadPaper, letterheadTypefaces, plainLetterhead, type RevisionLetterhead } from "@/lib/letterheads"
 import { printClauseAnchor } from "@/lib/print-document"
 
-type PreviewLayout = Pick<RevisionLetterhead, "name" | "version" | "paper" | "typeface"> | null
+type PreviewLayout = RevisionLetterhead | null
 type Preview = { revision: number; clause?: ClauseId; letterhead: PreviewLayout; attempt: number; substitutions: TextVariable[] }
 
 export function ContractPreview({ href, revision, clause, letterhead, unsaved, paginated, triggerRef, savedDraft, copySubstitutions }: {
@@ -97,6 +98,7 @@ export function ContractPreview({ href, revision, clause, letterhead, unsaved, p
           {unsaved && <p>{t("unsaved")}</p>}
           {(stale || status === "unavailable") && <Button size="sm" variant="outline" onClick={load}>{t("refresh")}</Button>}
         </div>
+        {status === "ready" && layout && <LetterheadMarginWarnings style={layout} />}
         <iframe key={preview.attempt} src={previewHref} ref={frame}
           title={t("frame")} sandbox="allow-same-origin allow-modals" onLoad={loaded}
           onError={() => setStatus("unavailable")} hidden={status === "unavailable" || Boolean(pdfUrl)} />
