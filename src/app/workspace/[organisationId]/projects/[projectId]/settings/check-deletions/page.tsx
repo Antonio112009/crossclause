@@ -11,7 +11,7 @@ import { integrityDeletionCursor, listIntegrityDeletionCandidates } from "@/serv
 import { validUuid } from "@/server/organisations"
 import { readProjectRetention } from "@/server/project-retention"
 import { confirmIntegrityDeletion } from "./actions"
-import { IntegrityDeletionConfirmationForm } from "./confirmation-form"
+import { DeletionConfirmationForm } from "../deletion-confirmation-form"
 
 export default async function IntegrityDeletionPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
@@ -67,7 +67,7 @@ export default async function IntegrityDeletionPage({ params, searchParams }: {
                     <time dateTime={item.requestedAt.toISOString()}>{date(item.requestedAt)} UTC</time>
                   </p>
                   <p>{t("requestReference")} <code>{item.requestId}</code></p>
-                </> : <IntegrityDeletionConfirmationForm
+                </> : <DeletionConfirmationForm
                   action={confirmIntegrityDeletion.bind(null, organisationId, projectId, { contractId, runId, policyVersion, holdVersion },
                     randomUUID(), afterKey)}
                   confirm={t("confirm")} submitLabel={t("submit")} pendingLabel={t("saving")} />}

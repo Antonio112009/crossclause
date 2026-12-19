@@ -789,6 +789,16 @@
     "failed": "Could not record the deletion request. Try again."
   },
   "discussionRetentionReview": {
+    "request": "Request deletion",
+    "confirm": "I have reviewed the anchor and dependencies. Record a request to delete this discussion.",
+    "submit": "Confirm deletion request",
+    "saving": "Recording…",
+    "confirmationRequired": "Confirm that you reviewed this discussion and its dependencies.",
+    "recorded": "Request recorded by {author} · <time></time>",
+    "reference": "Request reference",
+    "unavailable": "This discussion or its retention status has changed. Reopen this page to review it again.",
+    "failed": "Could not record the deletion request. Try again.",
+    "pages": "Discussion review pages",
     "back": "Back to project settings",
     "title": "Discussions due for review",
     "revision": "Anchored to revision {revision, number}",
