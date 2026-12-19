@@ -158,6 +158,19 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
     listIntegrityAssignments(pool, scope, report.snapshot.revision, report.rulesVersion),
   ])
   const { draft } = report.contract
+  const findingsByClause = Map.groupBy(report.findings, finding => finding.clause)
+  const sectionCoverage = [...clauseOutline(draft).values()].filter(section => section.parent === null).map(section => {
+    const clauseCount = section.end - section.start
+    let findingCount = 0
+    for (let position = section.start; position < section.end; position++) {
+      findingCount += findingsByClause.get(draft.order[position])?.length ?? 0
+    }
+    return {
+      clause: section.id,
+      heading: `${section.number}. ${targetTitle(section.id, draft.clauses)}`,
+      summary: `Checked ${clauseCount} ${clauseCount === 1 ? "clause" : "clauses"} · ${findingCount} ${findingCount === 1 ? "finding" : "findings"}`,
+    }
+  })
   const requiredSections = requiredOutline && {
     name: requiredOutline.name,
     version: requiredOutline.version,
@@ -186,7 +199,7 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
   }
   const previous = register && !schedules.length ? await previousDecisions(pool, scope, report, history).catch(() => []) : []
   const { contract: _contract, ...scopeReport } = report
-  return { ...scopeReport, decisions: history, scheduleCoverage, previous, templateInputs, requiredSections, assignments }
+  return { ...scopeReport, decisions: history, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments }
 }
 
 type DecisionInput = {
@@ -294,7 +307,7 @@ function markdownText(value: string) {
 }
 
 export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof readSnapshotIntegrity>>>, origin: string) {
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, scheduleCoverage, previous, templateInputs, requiredSections, assignments } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments } = report
   const jurisdiction = governingLaw ? markdownText(governingLaw) : "To be selected"
   const evidenceLink = (clause?: typeof findings[number]["clause"]) =>
     new URL(contractLink(contractHref, { revision: snapshot.revision, clause }), origin).href
@@ -328,6 +341,10 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
     starter
       ? "- Starter structure: " + markdownText(starter.title) + " · Version " + starter.version
       : "- Starter structure: Unavailable for this snapshot",
+    "",
+    "## Coverage by section",
+    "",
+    ...sectionCoverage.map(section => `- [${markdownText(section.heading)}](${evidenceLink(section.clause)}) · ${section.summary}`),
     "",
     ...(templateInputs ? [
       "## Required drafting inputs",

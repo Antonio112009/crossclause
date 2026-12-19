@@ -120,7 +120,7 @@ export default async function IntegrityPage({ params, searchParams }: {
   if (!checklist) return <IdentityUnavailable />
   const [report, runs] = checklist
   if (!report) notFound()
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, scheduleCoverage, previous, templateInputs, requiredSections, assignments } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments } = report
   const questionPrompts = report.questionPrompts
   const [questionDecisions, inspectionSources, removedNotes, questionText, assignmentText, colleagues, findingText, outlineText] = await Promise.all([
     questionPrompts?.length ? listDraftingDecisions(pool, scope, snapshot.revision).catch(() => null) : [],
@@ -176,6 +176,17 @@ export default async function IntegrityPage({ params, searchParams }: {
     <section className="workspace-projects" aria-labelledby="integrity-coverage-title">
       <h2 id="integrity-coverage-title">Coverage</h2>
       <p>{coveredClauses} {coveredClauses === 1 ? "clause" : "clauses"} checked for {integrityClauseChecks(rulesVersion)}.</p>
+      <details className="space-y-2">
+        <summary id="section-coverage-label">Coverage by section</summary>
+        <ul className="list-disc ps-5" aria-labelledby="section-coverage-label">
+          {sectionCoverage.map(section => <li key={section.clause}>
+            <Link className="underline" href={contractLink(contractHref, { revision: snapshot.revision, clause: section.clause })}>
+              {section.heading}
+            </Link>
+            {" · "}{section.summary}
+          </li>)}
+        </ul>
+      </details>
       {starter ? <p>Starter structure · {starter.title} · Version {starter.version}</p> :
         <p>Starter structure is unavailable for this snapshot.</p>}
       <p className="projects-empty">{integrityCoverageGaps}</p>

@@ -36,6 +36,8 @@ Without a model detect broken references, blank fields, repeated numbers and mis
 
 An editor can open an integrity report for a named snapshot. Show its saved revision, the rule version and the number of clauses covered. List empty bodies separately from unresolved internal references. Count repeated references to the same absent target once per clause. Link each finding to the affected clause in the saved revision. Identify the coverage of the available rules in the report.
 
+For a named snapshot, list structural coverage by its top-level sections in saved order. Count each section heading and its nested clauses once. Show the total checked and the number of clause findings for each section, including sections with no findings. Link each heading to the same saved revision. Keep starter omissions and linked schedule coverage in their dedicated lists. Use the same section counts and links in the internal Markdown report. Finding filters and later edits leave the saved section coverage unchanged.
+
 When a snapshot records a bundled starter version, compare its sections with the headings provided by that version. A renamed section retains its original starter heading and still counts as present. List omitted starter sections separately, with the starter and its version as the basis. Mark this coverage unavailable for standalone drafts or unavailable starter versions. Keep the same findings and coverage in the report and Markdown export.
 
 In a named snapshot’s structural report, identify any directly linked schedules outside the scope of the checks. Read the current [schedule register](connections.md#lnk-002) for that exact named snapshot and show each linked schedule’s name and fixed revision. Provide the same scope and links in the internal Markdown report. State separately when there are no linked schedules or the register is unavailable. Changes to schedule links affect the coverage list on reopening. They leave the source revision, its structural findings and recorded decisions unchanged.
@@ -46,9 +48,9 @@ For a named snapshot created from a project template with required headings, lis
 
 Detect an explicit unfilled drafting field written as `[[Price]]` in the body of a saved clause. A label starts with a letter or digit and may contain spaces and ordinary label punctuation. Match across formatting changes within one paragraph, including table cells and lists. Group repeating labels in that clause into one finding and identify the labels and saved clause. Ordinary brackets and empty signing lines remain outside this check. Show the finding in the editor, saved structural runs and the snapshot report, including its Markdown copy. Require the editor to fill or remove the marker before internal approval. In a version 3 schedule result, identify the unfilled labels and the exact schedule revision. Preserve version 2 results and their recorded coverage.
 
-**Acceptance.** Show a missing price and reference to absent clause 9 separately. Flag an omitted schedule as a coverage gap.
+**Acceptance.** Show a missing price and reference to absent clause 9 separately. Flag an omitted schedule as a coverage gap. Count nested clause findings under their saved section and open that section from the report and its Markdown copy.
 
-**Evidence.** [Unfilled drafting fields, report history and queued rules compatibility](../../tests/requirements/REV-002/drafting-fields.test.mjs) and [required outline sections across saved revisions](../../tests/requirements/REV-002/required-outline.test.mjs).
+**Evidence.** [Section coverage, fixed clause links and linked schedule gaps](../../tests/requirements/REV-002/integrity.test.mjs), [unfilled drafting fields, report history and queued rules compatibility](../../tests/requirements/REV-002/drafting-fields.test.mjs) and [required outline sections across saved revisions](../../tests/requirements/REV-002/required-outline.test.mjs).
 
 <a id="rev-003"></a>
 ### REV-003 · M0 · draft · Triage findings
