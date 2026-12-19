@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 [Unit]
-Description=Back up the Crossclause database each day
+Description=Back up the Crossclause installation each day
 
 [Timer]
 OnCalendar=*-*-* 02:15:00 UTC

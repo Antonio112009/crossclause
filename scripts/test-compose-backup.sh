@@ -38,8 +38,33 @@ if bash scripts/backup-database.sh "$work/failed" --env-file "$fixture" \
 fi
 test -z "$(find "$work/failed" -mindepth 1 -print -quit)"
 
-archive=$(bash scripts/backup-database.sh "$work" --env-file "$fixture" --project-name "$project")
-(cd -- "$archive" && sha256sum --check SHA256SUMS)
+archive=$(bash scripts/backup-installation.sh "$work" --env-file "$fixture" --project-name "$project")
+(cd -- "$archive" && sha256sum --check SHA256SUMS && sha256sum --check INSTALLATION-SHA256SUMS)
+expect_setting() {
+  local name=$1 expected=$2 file=$3
+  if grep -Fxq -- "$name=$expected" "$archive/$file"; then return 0; fi
+  printf 'The installation backup did not record the expected %s in %s.\n' "$name" "$file" >&2
+  return 1
+}
+for setting in CROSSCLAUSE_IMAGE CROSSCLAUSE_ORIGIN; do
+  expected=$(sed -n "s/^${setting}=//p" "$fixture")
+  expect_setting "$setting" "$expected" installation.env
+done
+binding=$("${compose[@]}" port web 3000)
+expect_setting CROSSCLAUSE_WEB_PORT "${binding##*:}" installation.env
+expect_setting CROSSCLAUSE_LOCAL_CHAT "${CROSSCLAUSE_LOCAL_CHAT:-0}" installation.env
+expect_setting compose_project "$project" installation-info.txt
+expect_setting companies_house false installation-info.txt
+if [[ "$export_count" -eq 3 ]]; then
+  grep -Fxq 'pdf=true' "$archive/installation-info.txt"
+  grep -Fxq -- "$(grep '^CROSSCLAUSE_PDF_IMAGE=' "$fixture")" "$archive/installation.env"
+else
+  grep -Fxq 'pdf=false' "$archive/installation-info.txt"
+fi
+if grep -Eq '^CROSSCLAUSE_.*(PASSWORD|SECRET|API_KEY)=' "$archive/installation.env"; then
+  echo "Installation settings unexpectedly contain a secret field." >&2
+  exit 1
+fi
 
 restore_started=$SECONDS
 for name in CROSSCLAUSE_DB_ADMIN_PASSWORD CROSSCLAUSE_MIGRATOR_PASSWORD CROSSCLAUSE_AUTH_PASSWORD CROSSCLAUSE_APP_PASSWORD; do

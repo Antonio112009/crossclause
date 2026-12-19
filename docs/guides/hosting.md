@@ -126,6 +126,18 @@ unset owner_password
 
 ## Upgrade and recovery
 
+### Installation backup
+
+Run this command from the installation checkout against the existing single-server Compose project. Use a protected, mounted backup directory. The daily timer runs the same command.
+
+```sh
+bash scripts/backup-installation.sh /mnt/crossclause-backups
+```
+
+The completed directory contains the PostgreSQL archive and two companion files, `installation.env` and `installation-info.txt`. The companion environment file records the deployed image reference, public origin, loopback port and local chat setting. The inventory identifies the web and database images and records enabled overlays. A deployed PDF renderer contributes its image reference and identifier. Drafts and stored assets such as letterhead logos are included in PostgreSQL. [Docker container inspection reference](https://docs.docker.com/reference/cli/docker/container/inspect/)
+
+Verify `SHA256SUMS` and `INSTALLATION-SHA256SUMS` from within the completed directory. Preserve the authentication material and host reverse proxy configuration on the operator’s separately protected storage. Keep custom Compose overrides with that configuration. For a manually selected Compose project, append its existing `--env-file` and `--project-name` options. Rerun the backup after a deployment change so the database snapshot and recovery settings refer to the same deployment.
+
 ### Database backup
 
 Run the backup command against a running Compose database. Pass an existing directory on encrypted backup storage that the operator controls. The database archive contains contracts and authentication records, including recovery data. Restrict its storage permissions and keep credentials and configuration in a separate protected location.
@@ -149,7 +161,7 @@ CROSSCLAUSE_RECOVERY_VOLUME=$(bash scripts/restore-database.sh /mnt/crossclause-
 
 The command verifies both checksums and restores into a newly allocated local Docker volume in a temporary container with only loopback networking. It prints the volume name on standard output and reports the archive version and elapsed recovery time on standard error. Keep the staged volume on protected storage and save its name with the recovery record. [Docker's isolated network driver](https://docs.docker.com/engine/network/drivers/none/).
 
-Use a separate Compose project and recovery environment file with the same four database passwords, the recovered application configuration and its separately stored authentication secret. Choose an unused loopback web port and the corresponding test origin. Save this override as `recovery-volume.yaml` to attach the staged volume to that recovery project.
+Use a separate Compose project and a private recovery environment file. For an installation backup, start the recovery environment from `installation.env` and use `installation-info.txt` to select the same application image and optional overlay files. Supply the four recovery database passwords and the original authentication secret from protected storage. For a database-only backup, assemble these settings from the separately saved configuration. Choose an unused loopback web port and the corresponding test origin. Save this override as `recovery-volume.yaml` to attach the staged volume to that recovery project.
 
 ```yaml
 volumes:
@@ -194,7 +206,7 @@ systemctl --user enable --now crossclause-backup.timer
 systemctl --user list-timers crossclause-backup.timer
 ```
 
-The timer runs at 02:15 UTC and catches up one missed backup when it resumes. Keep the operator's login manager active after logout if this host runs unattended. Take an additional manual backup before an upgrade and back up configuration and key material independently. [systemd timer reference](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html)
+The timer runs at 02:15 UTC and catches up one missed backup when it resumes. Keep the operator's login manager active after logout if this host runs unattended. Take an additional manual installation backup before an upgrade and preserve proxy configuration and key material independently. [systemd timer reference](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html)
 
 ### Receive backup failure alerts
 
@@ -209,6 +221,6 @@ To connect the alert to host monitoring, install an executable local handler at 
 
 ### Upgrade rehearsal
 
-Pause writes and queue processing for a consistent backup. Save the database, files, configuration and version inventory. Restore to an isolated host to verify. Review schema changes and rehearse migrations on a copy before upgrading. Afterwards test permissions, saving, search and export.
+Pause writes and queue processing for a consistent backup. Take an installation backup and save the separate host configuration and keys. Restore to an isolated host to verify. Review schema changes and rehearse migrations on a copy before upgrading. Afterwards test permissions, saving, search and export.
 
 On failure stop writes. Revert images if the old version supports the schema. Otherwise restore the entire pre-migration set to separate volumes, replay deletions, verify hashes and permissions, then switch the proxy. Retain original volumes until verified. Record recovery time and potential data loss window.

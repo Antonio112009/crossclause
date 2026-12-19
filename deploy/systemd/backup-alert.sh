@@ -10,7 +10,7 @@ case "${MONITOR_SERVICE_RESULT:-unknown}" in
 esac
 
 failed_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-printf 'Crossclause database backup failed at %s (%s). Inspect crossclause-backup.service.\n' "$failed_at" "$result" >&2
+printf 'Crossclause installation backup failed at %s (%s). Inspect crossclause-backup.service.\n' "$failed_at" "$result" >&2
 state_directory=${STATE_DIRECTORY:?Backup alert state directory is unavailable}
 record="$state_directory/last-failure"
 if [[ ! -d "$state_directory" || -d "$record" ]]; then
