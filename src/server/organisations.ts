@@ -97,16 +97,60 @@ export async function createOrganisation(pool: DatabasePool, scope: Organisation
   })
 }
 
-type OrganisationMember = { id: string; name: string; role: Organisation["role"]; joinedAt: Date; version: string }
+type OrganisationMember = { id: string; name: string; role: Organisation["role"]; joinedAt: Date; version: string; roleEvent: string }
 
 export function listOrganisationMembers(pool: DatabasePool, scope: OrganisationScope): Promise<OrganisationMember[]> {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<OrganisationMember>(`
-      SELECT account_id AS id, display_name AS name, permission_role AS role, joined_at AS "joinedAt",
-        extract(epoch FROM joined_at)::text AS version
-      FROM crossclause.list_organisation_members($1)
+      SELECT member.account_id AS id, member.display_name AS name, member.permission_role AS role, member.joined_at AS "joinedAt",
+        extract(epoch FROM member.joined_at)::text AS version, coalesce(latest.event_id, 0)::text AS "roleEvent"
+      FROM crossclause.list_organisation_members($1) AS member
+      LEFT JOIN LATERAL (
+        SELECT history.event_id FROM crossclause.organisation_member_role_change AS history
+        WHERE history.organisation_id = $1 AND history.affected_id = member.account_id
+        ORDER BY history.event_id DESC LIMIT 1
+      ) AS latest ON true
+      ORDER BY (member.permission_role = 'owner') DESC, member.display_name, member.account_id
     `, [scope.organisationId])
     return rows
+  })
+}
+
+export type MemberRoleChangeResult = "saved" | "stale" | "unavailable"
+
+export function changeOrganisationMemberRole(pool: DatabasePool, scope: OrganisationScope, input: {
+  accountId: string; version: string; roleEvent: string; requestId: string; role: unknown
+}): Promise<MemberRoleChangeResult> {
+  const { accountId, version, roleEvent, requestId, role } = input
+  if (![accountId, requestId].every(validUuid) || !/^\d{1,15}(?:\.\d{1,6})?$/.test(version) ||
+    !/^(?:0|[1-9]\d{0,18})$/.test(roleEvent) || BigInt(roleEvent) > 9_223_372_036_854_775_807n ||
+    typeof role !== "string") return Promise.resolve("unavailable")
+  return withOrganisationWrite(pool, scope, async client => {
+    const { rows } = await client.query<{ result: MemberRoleChangeResult }>(
+      "SELECT crossclause.change_organisation_member_role($1, $2, $3, $4, $5, $6) AS result",
+      [scope.organisationId, accountId, version, roleEvent, role, requestId],
+    )
+    return rows[0]?.result ?? "unavailable"
+  })
+}
+
+type MemberRoleChange = {
+  id: string; affected: string; actor: string; requestId: string; joinedAt: Date; at: Date
+  previousRole: Exclude<Organisation["role"], "owner">
+  nextRole: Exclude<Organisation["role"], "owner">
+}
+
+export function listMembershipRoleChanges(pool: DatabasePool, scope: OrganisationScope, before: string | null) {
+  return withOrganisationRead(pool, scope, async client => {
+    const pageSize = 25
+    const { rows } = await client.query<MemberRoleChange>(`
+      SELECT event_id::text AS id, request_id AS "requestId", affected_name AS affected, actor_name AS actor,
+        membership_joined_at AS "joinedAt", previous_role AS "previousRole", next_role AS "nextRole", created_at AS at
+      FROM crossclause.organisation_member_role_change
+      WHERE organisation_id = $1 AND ($2::bigint IS NULL OR event_id < $2::bigint)
+      ORDER BY event_id DESC LIMIT $3
+    `, [scope.organisationId, before, pageSize + 1])
+    return { events: rows.slice(0, pageSize), earlier: rows.length > pageSize ? rows[pageSize - 1].id : null }
   })
 }
 

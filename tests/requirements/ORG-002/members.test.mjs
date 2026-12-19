@@ -4,3 +4,6 @@ import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
 test("ORG-002 owners remove and restore members without reopening old grants or invitations", () =>
   runBrowserFixture("tests/requirements/ORG-002/members-browser.mjs"))
+
+test("ORG-002 an owner changes non-owner roles without widening project grants or reusing older invitations", () =>
+  runBrowserFixture("tests/requirements/ORG-002/member-roles-browser.mjs"))
