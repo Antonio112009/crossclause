@@ -24,7 +24,7 @@ In an active project, owners and authorised editors can open the latest version 
 **Evidence.** [Project outlines, saved snapshot headings and publication versions](../../tests/requirements/TPL-001/project-outlines.test.mjs) and [withdrawn versions, stale forms and preserved source revisions](../../tests/requirements/TPL-001/template-availability.test.mjs).
 
 <a id="tpl-002"></a>
-### TPL-002 · M0 · draft · Separate presentation from content
+### TPL-002 · M0 · verified · Separate presentation from content
 
 Owners configure multiple letterheads with logos, page size, margins, fonts, heading, list and footnote styles, headers and footers. Editors compare [previews](drafting.md#doc-009) and select a letterhead. Pin its version in snapshots.
 
@@ -34,7 +34,7 @@ In the contract settings preview, show the currently saved layout alongside the 
 
 **Acceptance.** Preview the saved layout and a branded alternative from the same revision, then compare an older pinned brand version with Plain. Switch between plain and branded layouts without changing text, parties, clause IDs or link targets. Preserve old snapshots. Exclude other organisations’ letterheads.
 
-**Evidence.** [Comparing saved and selected layouts, pinned exports and restore](../../tests/requirements/TPL-002/pinned-letterhead.test.mjs).
+**Evidence.** [Comparing named layouts, pinned exports, restore and revocation](../../tests/requirements/TPL-002/pinned-letterhead.test.mjs) and [list and footnote styles](../../tests/requirements/TPL-008/list-and-footnote-styles.test.mjs).
 
 <a id="tpl-003"></a>
 ### TPL-003 · M1 · draft · Import a Word template

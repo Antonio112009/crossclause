@@ -6,10 +6,10 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { plainLetterhead } from "../../../src/lib/letterheads.ts"
 import { nameContractSnapshot, restoreContractSnapshot } from "../../../src/server/contract-snapshots.ts"
-import { changeContractLetterhead, createContract, duplicateContractSnapshot, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { changeContractDraftingBrief, changeContractLetterhead, createContract, duplicateContractSnapshot, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { listProjectLetterheads, saveLetterhead } from "../../../src/server/letterheads.ts"
 import { createOrganisation } from "../../../src/server/organisations.ts"
-import { listProjectAccess } from "../../../src/server/project-access.ts"
+import { listProjectAccess, revokeProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -47,6 +47,10 @@ try {
   const details = { ...plainLetterhead, name: "Synthetic company layout", paper: "letter", margin: 27,
     typeface: "sans", bodyFontSize: 12.5, colour: "#1e4f71", heading: "Example Studio & Partners", footer: "Fictitious footer & partners" }
   assert.equal(await saveLetterhead(pool, scope, { id, base: 0, requestId: randomUUID(), details }), "saved")
+  const alternativeId = randomUUID()
+  const alternative = { ...plainLetterhead, name: "Synthetic second design", heading: "Second brand heading",
+    listIndent: 24, footnoteFontSize: 11.5 }
+  assert.equal(await saveLetterhead(pool, scope, { id: alternativeId, base: 0, requestId: randomUUID(), details: alternative }), "saved")
   const foreign = { ...scope, organisationId: randomUUID() }
   const foreignId = randomUUID()
   assert(await createOrganisation(pool, foreign, "Separate branding company"))
@@ -64,14 +68,14 @@ try {
   assert.equal((await changeContractLetterhead(pool, editorScope, {
     base: 2, requestId: randomUUID(), selection: { id: foreignId, version: 1 },
   })).status, "unavailable")
-  assert.deepEqual((await listProjectLetterheads(pool, editorScope)).map(item => item.id), [id])
+  assert.deepEqual((await listProjectLetterheads(pool, editorScope)).map(item => item.id), [id, alternativeId])
   assert.deepEqual(await listProjectLetterheads(pool, { ...editorScope, projectId: randomUUID() }), [])
 
   const contract = project + "/contracts/" + scope.contractId
   await editor.goto(contract + "/settings")
   const letterhead = editor.getByLabel("Letterhead", { exact: true })
   assert.equal(await letterhead.inputValue(), "plain")
-  assert.equal(await letterhead.locator("option").count(), 2)
+  assert.equal(await letterhead.locator("option").count(), 3)
   await button(editor, "Preview layout").click()
   const savedLayout = editor.getByRole("region", { name: "Saved layout", exact: true })
   const proposedLayout = editor.getByRole("region", { name: "Selected layout", exact: true })
@@ -230,6 +234,39 @@ try {
   assert(coverXml.slice(0, breakAt).includes("Later Studio Letterhead"))
   assert(coverXml.slice(breakAt).includes(body))
   assert(!xml.includes('<w:br w:type="page"/>'))
+
+  const brief = { ourParty: "Synthetic supplier", otherParty: "Synthetic customer" }
+  assert.equal((await changeContractDraftingBrief(pool, editorScope, { base: 6, requestId: randomUUID(), brief })).status, "saved")
+  await editor.goto(contract + "/settings")
+  await letterhead.selectOption(alternativeId + ":1")
+  await button(editor, "Preview layout").click()
+  await editor.getByText("Saved revision 7", { exact: true }).waitFor()
+  await savedLayout.getByText(details.name + " · Version 2", { exact: true }).waitFor()
+  await proposedLayout.getByText(alternative.name + " · Version 1", { exact: true }).waitFor()
+  await savedFrame.getByText(next.heading, { exact: true }).waitFor()
+  await preview.getByText(alternative.heading, { exact: true }).waitFor()
+  assert.equal(await preview.getByText(next.heading, { exact: true }).count(), 0)
+  assert.equal((await readContract(pool, scope)).revision, 7)
+
+  const replacement = { base: 7, requestId: randomUUID(), selection: { id: alternativeId, version: 1 } }
+  const replaced = await changeContractLetterhead(pool, editorScope, replacement)
+  assert.equal(replaced.status, "saved")
+  assert.equal(replaced.revision, 8)
+  const repeated = await changeContractLetterhead(pool, editorScope, replacement)
+  assert.equal(repeated.status, "saved")
+  assert.equal(repeated.revision, replaced.revision)
+  const current = await readContract(pool, scope)
+  assert.deepEqual(current.letterhead, { ...alternative, id: alternativeId, version: 1 })
+  assert.deepEqual(current.draftingBrief, brief)
+  assert.deepEqual(current.draft, branded.draft)
+  assert.deepEqual(current.governingLaw, branded.governingLaw)
+  assert.deepEqual((await readContract(pool, scope, 3)).letterhead, branded.letterhead)
+
+  assert(await revokeProjectAccess(pool, scope, access.id, access.grantVersion))
+  assert.equal((await editor.request.get(savedSource.href)).status(), 404)
+  assert.equal((await editor.request.get(proposedSource.href)).status(), 404)
+  assert.equal((await editor.request.get(printHref + "/word")).status(), 404)
+  assert.equal((await owner.request.get(printHref + "/word")).status(), 200)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
