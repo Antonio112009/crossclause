@@ -50,3 +50,7 @@ The named SWC native archives at 1.16.31 declare `Apache-2.0 AND MIT`. We checke
 On 17 December 2026 the npm registry reported Next.js 16.5.3 as the latest stable release. Its MIT licence, Node.js 20.9 minimum and React 19 peers accept the project's Node.js 26 and React 19 pins. Next-intl 4.17.4 supports Next.js 16. The Next.js environment package and all eight Next.js SWC platform packages for this release also declare MIT. [Release notes](https://github.com/vercel/next.js/releases/tag/v16.5.3) · [Exact npm package](https://www.npmjs.com/package/next/v/16.5.3).
 
 The release was less than a day old at installation. Pnpm recorded release-age exceptions for the exact 16.5.3 versions of Next.js, its environment package and its eight matching platform packages. The existing Sharp exclusion continues to apply to the pinned Next.js version.
+
+## Editor page thumbnails
+
+On 18 December 2026 npm and the upstream release page identified PDF.js 6.5.438 as the latest stable version. The package declares Apache-2.0, Node.js 22.13 or 24 and later, and no peer dependencies. Pin the browser library and worker together. Load them only when the editor opens page thumbnails for a saved revision. Exclude the optional Node canvas package because the browser draws the thumbnails. Keep the upstream licence with the published bundle and container. [PDF.js release](https://github.com/mozilla/pdf.js/releases/tag/v6.5.438) · [Browser support](https://github.com/mozilla/pdf.js/wiki/Frequently-Asked-Questions#which-browsersenvironments-are-supported)

@@ -301,6 +301,22 @@
     "refresh": "Refresh preview",
     "frame": "Saved client document"
   },
+  "draftPages": {
+    "switch": "Document navigation",
+    "navigation": "Document pages",
+    "pages": "Pages",
+    "page": "Page {page}",
+    "pageWithoutJump": "Page {page}, clause jump unavailable",
+    "revision": "Saved revision {revision}",
+    "loading": "Preparing page thumbnails…",
+    "failed": "Page thumbnails are unavailable.",
+    "retry": "Retry thumbnails",
+    "refresh": "Refresh thumbnails",
+    "stale": "A newer revision is available.",
+    "unsaved": "Thumbnails show saved text. Save your edits to update the layout.",
+    "jumpsUnavailable": "Clause jumps are unavailable for these pages.",
+    "imageUnavailable": "Page image unavailable"
+  },
   "documentChat": {
     "defaultSession": "Agreement conversation",
     "tools": "Editor tools",

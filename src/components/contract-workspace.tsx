@@ -20,6 +20,7 @@ import { ClauseLinkDialog } from "@/components/clause-link-dialog"
 import { ClauseImpact } from "@/components/clause-impact"
 import { DraftConflict } from "@/components/draft-conflict"
 import { List, ListOrdered } from "lucide-react"
+import dynamic from "next/dynamic"
 import { ContractPreview } from "@/components/contract-preview"
 import { DocumentChat, documentChatSource, type ChatPassage } from "@/components/document-chat"
 import { ContractStructure } from "@/components/contract-structure"
@@ -142,8 +143,13 @@ export function ContractWorkspace(props: { initial?: OrderedDraft; stored?: Stor
   return <RestoreDraft>{(draft, recovered) => <Workspace initial={draft} recovered={recovered} />}</RestoreDraft>
 }
 
+const DraftPageThumbnails = dynamic(() => import("@/components/draft-page-thumbnails").then(module => module.DraftPageThumbnails), {
+  ssr: false,
+})
+
 function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; recovered: boolean; stored?: StoredDraft }) {
   const t = useTranslations("outlineClause")
+  const pagesText = useTranslations("draftPages")
   const chatText = useTranslations("documentChat")
   const appearance = useTranslations("editorAppearance")
   const inspectorText = useTranslations("editorInspector")
@@ -171,6 +177,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const editable = canWrite && !reading && !structure
   const remote = useDraftSave(initial, draft, stored, canWrite)
   const exportable = stored?.canExport ?? true
+  const canBrowsePages = Boolean(stored?.paginatedPreview && exportable)
   const agreement = stored
     ? { title: stored.title, supplier: "", client: "", draftFilename: "contract-draft.docx" }
     : sampleAgreement
@@ -189,6 +196,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [tool, setTool] = useState<"references" | "chat">("references")
   const [chatOpened, setChatOpened] = useState(false)
   const [outlineVisible, setOutlineVisible] = useState(false)
+  const [navigationTab, setNavigationTab] = useState<"outline" | "pages">("outline")
+  const [pagesOpened, setPagesOpened] = useState(false)
+  const showingPages = canBrowsePages && navigationTab === "pages"
   const [outlineCollapsed, setOutlineCollapsed] = useState(false)
   const [outlineFocus, setOutlineFocus] = useState<ClauseId | null>(null)
   const [clauseForm, setClauseForm] = useState<ClauseForm | null>(null)
@@ -747,6 +757,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     setClauseForm(kind === "add" ? { kind, after: clause, cursor }
       : { kind, clause, heading: targetTitle(clause, latest.current.clauses), cursor })
     setMobileInspector(false)
+    setNavigationTab("outline")
     setOutlineVisible(true)
     if (outlineCollapsed) {
       rememberLayoutAnchor(false)
@@ -942,48 +953,63 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
     <div className="work-area" data-inspector={inspectorVisible} data-reading={reading} data-outline-collapsed={outlineCollapsed}
       style={{ "--inspector-width": `${inspectorWidth}px` } as CSSProperties}>
-      <nav className="outline-pane" id={outlineId} aria-label={t("navigation")} data-open={outlineVisible}>
-        <div className="pane-label">
-          <ListTree size={16} /><h2>{t("heading")}</h2>
-          {editable && <>
-            <Button ref={addControl} size="icon-sm" variant="ghost" aria-label={t("add")} title={t("add")}
-              aria-expanded={clauseForm?.kind === "add"} onClick={() => showClauseForm({ kind: "add", after: active })}><Plus /></Button>
-            <Button ref={renameControl} size="icon-sm" variant="ghost" aria-label={t("rename")} title={t("rename")}
-              aria-expanded={clauseForm?.kind === "rename"} disabled={!editor || activeIndex < 0}
-              onClick={() => showClauseForm({ kind: "rename", clause: active, heading: targetTitle(active, draft.clauses) })}><Pencil /></Button>
-          </>}
-        </div>
-        <div className="outline-items" onKeyDown={navigateOutline} onBlur={event => {
-          if (!event.currentTarget.contains(event.relatedTarget)) setOutlineFocus(null)
-        }}>
-          {draft.order.map((id, index) => <button key={id} type="button" className="outline-item"
-            tabIndex={outlineTabStop === id ? 0 : -1}
-            aria-current={active === id ? "location" : undefined}
-            onFocus={() => setOutlineFocus(id)} onClick={() => selectClause(id)}>
-            <span>{String(index + 1).padStart(2, "0")}</span><span>{targetTitle(id, draft.clauses)}</span>
-          </button>)}
-        </div>
-        {clauseForm && <form className="outline-add" key={clauseForm.cursor ? clauseForm.kind + "-at-cursor" : clauseForm.kind} hidden={!editable} onSubmit={submitClauseTitle}>
-          <label htmlFor="clause-title">{t("title")}</label>
-          <input id="clause-title" name="clause-title" maxLength={clauseTitleLimit} required autoFocus
-            defaultValue={clauseForm.kind === "rename" ? clauseForm.heading : ""}
-            aria-invalid={Boolean(clauseTitleError)} aria-describedby={clauseTitleError ? "clause-title-error" : undefined} />
-          {clauseTitleError && <p id="clause-title-error" role="alert">{clauseTitleError}</p>}
-          <div className="outline-add-actions">
-            <Button type="submit" size="sm">{clauseForm.kind === "rename" ? t("saveTitle") : t("submit")}</Button>
-            <Button type="button" size="sm" variant="ghost" onClick={cancelClause}>{t("cancel")}</Button>
+      <nav className="outline-pane" id={outlineId}
+        aria-label={showingPages ? pagesText("navigation") : t("navigation")} data-open={outlineVisible}>
+        {canBrowsePages && <div className="outline-view-controls" role="group" aria-label={pagesText("switch")}>
+          <Button size="sm" variant="ghost" aria-pressed={!showingPages} onClick={() => setNavigationTab("outline")}>
+            {t("heading")}
+          </Button>
+          <Button size="sm" variant="ghost" aria-pressed={showingPages} disabled={Boolean(clauseForm)}
+            onClick={() => { setPagesOpened(true); setNavigationTab("pages") }}>
+            {pagesText("pages")}
+          </Button>
+        </div>}
+        {!showingPages && <>
+          <div className="pane-label">
+            <ListTree size={16} /><h2>{t("heading")}</h2>
+            {editable && <>
+              <Button ref={addControl} size="icon-sm" variant="ghost" aria-label={t("add")} title={t("add")}
+                aria-expanded={clauseForm?.kind === "add"} onClick={() => showClauseForm({ kind: "add", after: active })}><Plus /></Button>
+              <Button ref={renameControl} size="icon-sm" variant="ghost" aria-label={t("rename")} title={t("rename")}
+                aria-expanded={clauseForm?.kind === "rename"} disabled={!editor || activeIndex < 0}
+                onClick={() => showClauseForm({ kind: "rename", clause: active, heading: targetTitle(active, draft.clauses) })}><Pencil /></Button>
+            </>}
           </div>
-        </form>}
-        <div className="outline-footer">
-          <span className="outline-count"><FileText size={15} />{draft.order.length} clauses</span>
-          {editable && <div className="outline-move" aria-label="Move the selected clause">
-            <Button size="icon-sm" variant="ghost" disabled={!editor || activeIndex <= 0}
-              aria-label="Move selected clause up" title="Move selected clause up" onClick={() => reorder(-1)}><ArrowUp /></Button>
-            <Button size="icon-sm" variant="ghost" disabled={!editor || activeIndex >= draft.order.length - 1}
-              aria-label="Move selected clause down" title="Move selected clause down" onClick={() => reorder(1)}><ArrowDown /></Button>
-            <RemoveClauseControl clause={active} disabled={!editor || draft.order.length <= 1} editor={editor} selectClause={selectClause} />
-          </div>}
-        </div>
+          <div className="outline-items" onKeyDown={navigateOutline} onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setOutlineFocus(null)
+          }}>
+            {draft.order.map((id, index) => <button key={id} type="button" className="outline-item"
+              tabIndex={outlineTabStop === id ? 0 : -1}
+              aria-current={active === id ? "location" : undefined}
+              onFocus={() => setOutlineFocus(id)} onClick={() => selectClause(id)}>
+              <span>{String(index + 1).padStart(2, "0")}</span><span>{targetTitle(id, draft.clauses)}</span>
+            </button>)}
+          </div>
+          {clauseForm && <form className="outline-add" key={clauseForm.cursor ? clauseForm.kind + "-at-cursor" : clauseForm.kind} hidden={!editable} onSubmit={submitClauseTitle}>
+            <label htmlFor="clause-title">{t("title")}</label>
+            <input id="clause-title" name="clause-title" maxLength={clauseTitleLimit} required autoFocus
+              defaultValue={clauseForm.kind === "rename" ? clauseForm.heading : ""}
+              aria-invalid={Boolean(clauseTitleError)} aria-describedby={clauseTitleError ? "clause-title-error" : undefined} />
+            {clauseTitleError && <p id="clause-title-error" role="alert">{clauseTitleError}</p>}
+            <div className="outline-add-actions">
+              <Button type="submit" size="sm">{clauseForm.kind === "rename" ? t("saveTitle") : t("submit")}</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={cancelClause}>{t("cancel")}</Button>
+            </div>
+          </form>}
+          <div className="outline-footer">
+            <span className="outline-count"><FileText size={15} />{draft.order.length} clauses</span>
+            {editable && <div className="outline-move" aria-label="Move the selected clause">
+              <Button size="icon-sm" variant="ghost" disabled={!editor || activeIndex <= 0}
+                aria-label="Move selected clause up" title="Move selected clause up" onClick={() => reorder(-1)}><ArrowUp /></Button>
+              <Button size="icon-sm" variant="ghost" disabled={!editor || activeIndex >= draft.order.length - 1}
+                aria-label="Move selected clause down" title="Move selected clause down" onClick={() => reorder(1)}><ArrowDown /></Button>
+              <RemoveClauseControl clause={active} disabled={!editor || draft.order.length <= 1} editor={editor} selectClause={selectClause} />
+            </div>}
+          </div>
+        </>}
+        {pagesOpened && canBrowsePages && stored && <DraftPageThumbnails href={stored.contractHref}
+          revision={remote.confirmed.revision} saved={remote.confirmed.draft} active={active} available={draft.order}
+          unsaved={unsaved} visible={showingPages} selectClause={selectClause} />}
       </nav>
 
       <main className="editor-area" aria-label="Contract editor">
