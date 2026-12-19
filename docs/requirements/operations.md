@@ -39,6 +39,8 @@ Record successful project invitation creation, acceptance and revocation, and re
 
 Record an organisation membership removal in the same transaction as the change. Keep the affected account, the membership it belonged to, the owner who removed it, the time and the request identifier. The organisation's owners can read this history in the members directory. Record restoration against the exact removal event, with the restoring owner, UTC time and request identifier. Keep email addresses and invitation secrets out of the membership history. An exact retry adds no further event.
 
+Record each [organisation role change](workspace.md#org-002) in the same transaction as the change and its invitation closures. Keep the affected membership period, account, previous and new roles, acting owner, UTC time and request identifier. Let the organisation's owners read the events in the members directory. Keep email addresses and invitation secrets outside the role history. An exact retry retains one event.
+
 Record client links and removals with the project, client record, link identifier, acting owner, UTC time and request identifier. Keep a single result per request, including when a link already existed. Owners can read changes to the links in the project’s client history, including after archiving.
 
 When a Word or PDF copy is ready to return, record its format, authenticated account, UTC time, scope, contract, snapshot, saved revision and a server-generated request ID. Recheck project edit access when committing the event. Organisation owners can read the project's document export history. An event records that the server prepared the copy. Contract content and authentication material stay outside this history.

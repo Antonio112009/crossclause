@@ -32,9 +32,11 @@ An owner can remove an active editor, reviewer or reader from the organisation t
 
 An owner can restore the non-owner membership shown in a removal event. Restore the same account and organisation role as a new membership period. Close its previous project grants and pending invitations in that organisation before reactivating the membership. An old invitation cannot grant access after restoration. A fresh project invitation with the restored role can grant access through the normal acceptance flow. Existing grants in other organisations and documents' recorded authorship stay intact. Bind restoration to the displayed removal event. An exact retry returns the original outcome, and a stale event cannot restore a later removal.
 
-**Acceptance.** Prevent removal of the last owner. Reject revoked invitations and direct write requests from readers. Membership alone never opens existing projects.
+An owner can change an active non-owner member between editor, reviewer and reader in the members directory. Show the affected account and the current and selected roles before confirmation. Apply the new role on the next authorised request while preserving all current project grants and the member’s recorded authorship. Close outstanding invitations for that account in the organisation when the role changes. Require a fresh invitation for additional project access. Recheck the membership period and the last role change when saving. An exact retry retains the original event, a stale form asks the owner to reopen the directory, and choosing the current role leaves the membership unchanged. The owner can read attributed role changes in the directory under the same access rules as the existing membership history.
 
-**Evidence.** [Owner membership directory and independent project grants](../../tests/requirements/ORG-002/members.test.mjs).
+**Acceptance.** Prevent removal of the last owner. Reject revoked invitations and direct write requests from readers. Membership alone never opens existing projects. Change an editor to a reader and keep the granted project available for reading. Reject further edits, a pending old invitation, stale role changes and an attempt to change an owner through the same form.
+
+**Evidence.** [Owner membership directory, role changes and independent project grants](../../tests/requirements/ORG-002/members.test.mjs).
 
 <a id="org-003"></a>
 ### ORG-003 · M0 · verified · Organise project material
