@@ -49,7 +49,7 @@ try {
   assert.equal(await processIntegrityRun(pool), true)
   assert(await enqueueIntegrityRun(pool, requester, snapshot, failed, integrityCheck.starter))
   const lease = randomUUID()
-  assert.equal((await pool.query("SELECT run_id FROM crossclause.claim_integrity_run($1, 1)", [lease])).rows[0].run_id, failed)
+  assert.equal((await pool.query("SELECT run_id FROM crossclause.claim_integrity_run($1, 3)", [lease])).rows[0].run_id, failed)
   for (const expected of [true, false]) {
     const { rows } = await pool.query("SELECT crossclause.finish_integrity_run($1, 'failed', NULL) AS saved", [lease])
     assert.equal(rows[0].saved, expected)

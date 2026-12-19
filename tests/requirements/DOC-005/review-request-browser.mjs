@@ -180,7 +180,7 @@ try {
   await approval.getByText("Approved internally", { exact: true }).waitFor()
   await approval.getByText(approvalReason, { exact: true }).waitFor()
   await approval.getByText(/Approved by Fixture Reviewer/).waitFor()
-  await approval.getByText("Integrity rules version 2", { exact: true }).waitFor()
+  await approval.getByText("Integrity rules version 3", { exact: true }).waitFor()
   assert.equal(await approveSnapshot(pool, reviewerScope, chosen.id, approvalReason), "saved")
   assert.equal(await returnSnapshotForRevision(pool, scope, chosen.id, "A competing return."), "conflict")
   assert.equal((await listSnapshotReviewRequests(pool, scope)).get(3).outcome, null)

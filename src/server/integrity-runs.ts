@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from "node:crypto"
 import type { Pool } from "pg"
-import { checkDraftIntegrity, checkStarterSections, integrityReviewFindings, integrityRulesVersion, integrityScheduleLimit } from "../lib/draft-integrity.ts"
+import {
+  checkDraftIntegrity, checkStarterSections, integrityReviewFindings, integrityRulesVersion,
+  integrityScheduleLimit, parseIntegrityRulesVersion, type IntegrityRulesVersion,
+} from "../lib/draft-integrity.ts"
 import { findStarterVersion } from "../lib/starter-templates.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 
 export const integrityCheck = { clauses: 1, starter: 2 } as const
-const agreementExecutor = 1
-const scheduleExecutor = 2
-const supportedExecutors = [agreementExecutor, scheduleExecutor]
+const legacyRulesVersion = 2
+const legacyExecutors = [1, 2]
+const integrityExecutorVersion = 3
+const supportedExecutors = [...legacyExecutors, integrityExecutorVersion]
 const storedScheduleFindingLimit = 25
 
 type ScheduleInput = {
@@ -24,7 +28,7 @@ type ScheduleInput = {
 type ScheduleResult = { linkId: string } & (
   | { status: "unavailable" | "failed" }
   | { status: "completed"; checkedClauses: number; findingCount: number
-      findings: Pick<ReturnType<typeof integrityReviewFindings>[number], "id" | "label" | "heading" | "clause">[] }
+      findings: (Pick<ReturnType<typeof integrityReviewFindings>[number], "id" | "label" | "heading" | "clause"> & { fields?: string[] })[] }
 )
 
 const scheduleInputsSql = `
@@ -72,14 +76,15 @@ export function listIntegrityRuns(pool: Pool, scope: ContractScope, snapshotId: 
       SELECT run_id AS id, checks, status, revision, rules_version AS "rulesVersion",
         executor_version AS "executorVersion", result,
         retry_of AS "retryOf",
-        status = 'failed' AND rules_version = $6 AND executor_version = ANY($7::integer[]) AS retryable,
+        status = 'failed' AND ((rules_version = $6 AND executor_version = $7)
+          OR (rules_version = $8 AND executor_version = ANY($9::integer[]))) AS retryable,
         requested_at AS "requestedAt", updated_at AS "updatedAt", requester_id = $5 AS "requestedByMe",
         coalesce((SELECT jsonb_agg(input ORDER BY input.title, input.revision, input."linkId")
           FROM (${scheduleInputsSql}) AS input), '[]'::jsonb) AS "scheduleInputs"
       FROM crossclause.integrity_run AS job
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND snapshot_id = $4
       ORDER BY requested_at DESC, run_id DESC LIMIT 20
-    `, [scope.organisationId, scope.projectId, scope.contractId, snapshotId, scope.actorId, integrityRulesVersion, supportedExecutors])
+    `, [scope.organisationId, scope.projectId, scope.contractId, snapshotId, scope.actorId, integrityRulesVersion, integrityExecutorVersion, legacyRulesVersion, legacyExecutors])
     return rows
   })
 }
@@ -89,7 +94,6 @@ export function enqueueIntegrityRun(pool: Pool, scope: ContractScope, snapshotId
   if (![snapshotId, runId, ...selectedSchedules].every(validUuid) || !Number.isInteger(checks) ||
     checks < 0 || checks > 3 || (!checks && !selectedSchedules.length) || selectedSchedules.length > integrityScheduleLimit) return null
   const scheduleLinks = [...new Set(selectedSchedules.map(id => id.toLowerCase()))].sort()
-  const executor = scheduleLinks.length ? scheduleExecutor : agreementExecutor
   const key = [scope.organisationId, scope.projectId, scope.contractId, snapshotId, runId, scope.actorId, checks]
   return withOrganisationWrite(pool, scope, async client => {
     const result = await client.query(`
@@ -107,7 +111,7 @@ export function enqueueIntegrityRun(pool: Pool, scope: ContractScope, snapshotId
           ORDER BY link_id
         )
       ON CONFLICT DO NOTHING
-    `, [...key, integrityRulesVersion, executor, scheduleLinks])
+    `, [...key, integrityRulesVersion, integrityExecutorVersion, scheduleLinks])
     if (result.rowCount) return true
     const prior = await client.query(`
       SELECT FROM crossclause.integrity_run
@@ -121,7 +125,7 @@ export function enqueueIntegrityRun(pool: Pool, scope: ContractScope, snapshotId
 export function retryIntegrityRun(pool: Pool, scope: ContractScope, snapshotId: string, previousId: string, runId: string) {
   if (![snapshotId, previousId, runId].every(validUuid) || previousId.toLowerCase() === runId.toLowerCase()) return null
   const values = [scope.organisationId, scope.projectId, scope.contractId, snapshotId, previousId, runId,
-    scope.actorId, integrityRulesVersion, supportedExecutors]
+    scope.actorId, integrityRulesVersion, integrityExecutorVersion, legacyRulesVersion, legacyExecutors]
   return withOrganisationWrite(pool, scope, async client => {
     const result = await client.query(`
       INSERT INTO crossclause.integrity_run
@@ -131,7 +135,8 @@ export function retryIntegrityRun(pool: Pool, scope: ContractScope, snapshotId: 
         rules_version, executor_version, checks, run_id, schedule_links
       FROM crossclause.integrity_run
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND snapshot_id = $4 AND run_id = $5
-        AND status = 'failed' AND rules_version = $8 AND executor_version = ANY($9::integer[])
+        AND status = 'failed' AND ((rules_version = $8 AND executor_version = $9)
+          OR (rules_version = $10 AND executor_version = ANY($11::integer[])))
         AND crossclause.can_edit_project($1, $2)
       ON CONFLICT DO NOTHING
     `, values)
@@ -160,7 +165,7 @@ export function cancelIntegrityRun(pool: Pool, scope: ContractScope, snapshotId:
 
 type ClaimedRun = ContractScope & { revision: number; rulesVersion: number; checks: number; runId: string }
 
-async function checkRunSchedules(pool: Pool, job: ClaimedRun): Promise<ScheduleResult[]> {
+async function checkRunSchedules(pool: Pool, job: ClaimedRun, rulesVersion: IntegrityRulesVersion): Promise<ScheduleResult[]> {
   const inputs = await withOrganisationRead(pool, job, async client => {
     const { rows } = await client.query<ScheduleInput>(`
       SELECT input.*
@@ -183,10 +188,15 @@ async function checkRunSchedules(pool: Pool, job: ClaimedRun): Promise<ScheduleR
         results.push({ linkId, status: "unavailable" })
         continue
       }
-      const checked = checkDraftIntegrity(schedule.draft)
+      const checked = checkDraftIntegrity(schedule.draft, rulesVersion)
       const findings = checked.findings.slice(0, storedScheduleFindingLimit)
-      results.push({ linkId, status: "completed", checkedClauses: checked.coveredClauses, findingCount: checked.findings.length,
-        findings: integrityReviewFindings(findings, []).map(({ id, label, heading, clause }) => ({ id, label, heading, clause })) })
+      results.push({
+        linkId, status: "completed", checkedClauses: checked.coveredClauses, findingCount: checked.findings.length,
+        findings: integrityReviewFindings(findings, []).map(finding => ({
+          id: finding.id, label: finding.label, heading: finding.heading, clause: finding.clause,
+          ...(finding.kind === "unfilled-field" && { fields: finding.fields }),
+        })),
+      })
     } catch {
       results.push({ linkId, status: "failed" })
     }
@@ -203,7 +213,8 @@ export async function processIntegrityRun(pool: Pool) {
   `, [lease, supportedExecutors])
   if (!job) return false
 
-  if (job.rulesVersion !== integrityRulesVersion) {
+  const rulesVersion = parseIntegrityRulesVersion(job.rulesVersion)
+  if (!rulesVersion) {
     await pool.query("SELECT crossclause.finish_integrity_run($1, 'failed', NULL)", [lease])
     return true
   }
@@ -213,12 +224,12 @@ export async function processIntegrityRun(pool: Pool) {
     return true
   }
 
-  const clauses = job.checks & integrityCheck.clauses ? checkDraftIntegrity(contract.draft) : null
+  const clauses = job.checks & integrityCheck.clauses ? checkDraftIntegrity(contract.draft, rulesVersion) : null
   const starterRequested = Boolean(job.checks & integrityCheck.starter)
   const starter = starterRequested
     ? checkStarterSections(contract.draft, findStarterVersion(contract.starterId, contract.starterVersion))
     : null
-  const schedules = await checkRunSchedules(pool, job)
+  const schedules = await checkRunSchedules(pool, job, rulesVersion)
   const result: RunResult = {
     checkedClauses: clauses?.coveredClauses ?? null,
     starter: starter ? "checked" : starterRequested ? "unavailable" : null,

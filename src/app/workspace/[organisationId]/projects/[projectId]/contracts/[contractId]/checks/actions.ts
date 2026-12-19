@@ -5,20 +5,20 @@ import { randomUUID } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { getTranslations } from "next-intl/server"
 import { writableOrganisationIdentity } from "@/app/_identity"
-import { integrityScheduleLimit } from "@/lib/draft-integrity"
+import { integrityScheduleLimit, type IntegrityRulesVersion } from "@/lib/draft-integrity"
 import { validUuid } from "@/server/organisations"
 import { cancelIntegrityRun, enqueueIntegrityRun, integrityCheck, retryIntegrityRun } from "@/server/integrity-runs"
 import { recordIntegrityAssignment, recordIntegrityDecision } from "@/server/snapshot-integrity"
 
 export async function saveFindingDecision(organisationId: string, projectId: string, contractId: string,
-  snapshotId: string, finding: string, id: string, replaces: string | null, _previous: string | null, form: FormData) {
+  snapshotId: string, finding: string, id: string, replaces: string | null, rulesVersion: IntegrityRulesVersion, _previous: string | null, form: FormData) {
   const identity = await writableOrganisationIdentity(organisationId)
   if (!identity ||
     ![organisationId, projectId, contractId, snapshotId, id].every(validUuid)) return "Could not verify this request."
 
   const result = await recordIntegrityDecision(identity.runtime.applicationPool, {
     organisationId, projectId, contractId, actorId: identity.actor.id,
-  }, { snapshotId, finding, id, replaces, outcome: form.get("outcome"), reason: form.get("reason") }).catch(() => undefined)
+  }, { snapshotId, finding, id, replaces, rulesVersion, outcome: form.get("outcome"), reason: form.get("reason") }).catch(() => undefined)
   if (result === "invalid") return "Select a decision and enter a reason."
   if (result === "unavailable") return "This finding requires review access to an active project."
   if (result === "conflict") return "This finding has changed. Reopen the report to review the current decision."
@@ -28,7 +28,7 @@ export async function saveFindingDecision(organisationId: string, projectId: str
 }
 
 export async function saveFindingAssignment(organisationId: string, projectId: string, contractId: string,
-  snapshotId: string, finding: string, id: string, replaces: string | null, _previous: string | null, form: FormData) {
+  snapshotId: string, finding: string, id: string, replaces: string | null, rulesVersion: IntegrityRulesVersion, _previous: string | null, form: FormData) {
   const identity = await writableOrganisationIdentity(organisationId)
   const t = await getTranslations("findingAssignment")
   const assignee = form.get("assignee")
@@ -37,7 +37,7 @@ export async function saveFindingAssignment(organisationId: string, projectId: s
   }
   const result = await recordIntegrityAssignment(identity.runtime.applicationPool, {
     organisationId, projectId, contractId, actorId: identity.actor.id,
-  }, { snapshotId, finding, id, replaces, assigneeId: assignee || null }).catch(() => undefined)
+  }, { snapshotId, finding, id, replaces, rulesVersion, assigneeId: assignee || null }).catch(() => undefined)
   if (result === "invalid") return t("invalid")
   if (result === "unavailable") return t("unavailable")
   if (result === "conflict") return t("conflict")

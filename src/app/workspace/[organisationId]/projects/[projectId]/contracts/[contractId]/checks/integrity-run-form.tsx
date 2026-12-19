@@ -18,13 +18,13 @@ export function IntegrityRunForm({ action, operation, schedules }: {
     {queue && <fieldset className="space-y-2" disabled={pending}>
       <legend className="sr-only">Checks to run</legend>
       <label className="flex items-center gap-2"><input type="checkbox" name="clauses" defaultChecked />
-        Empty clauses and unresolved references</label>
+        Empty clauses, unresolved references and unfilled drafting fields</label>
       <label className="flex items-center gap-2"><input type="checkbox" name="starter" defaultChecked />
         Missing starter sections</label>
     </fieldset>}
     {queue && schedules?.length ? <fieldset className="space-y-2" disabled={pending}>
       <legend>Linked schedules</legend>
-      <p className="projects-empty">Select up to {integrityScheduleLimit} schedules to check their clauses and references.</p>
+      <p className="projects-empty">Select up to {integrityScheduleLimit} schedules to check for empty clauses, unresolved references and unfilled drafting fields.</p>
       {schedules.map(schedule => <label key={schedule.linkId} className="flex items-center gap-2">
         <input type="checkbox" name="schedule" value={schedule.linkId} />
         {schedule.title} · {schedule.name} · Revision {schedule.revision}

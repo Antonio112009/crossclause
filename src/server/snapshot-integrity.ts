@@ -5,7 +5,11 @@ import { clausesAffectedByEdits } from "../lib/clause-impact.ts"
 import { noteText } from "../lib/clause-notes.ts"
 import { integrityDecisionOutcomes, isIntegrityDecisionOutcome, type IntegrityDecision } from "../lib/integrity-decisions.ts"
 import { contractLink } from "../lib/contract-links.ts"
-import { checkDraftIntegrity, checkStarterSections, integrityCoverageGaps, findingSeverities, integrityReviewFindings, integrityRulesVersion } from "../lib/draft-integrity.ts"
+import {
+  checkDraftIntegrity, checkStarterSections, findingSeverities, integrityClauseChecks, integrityCleanResult,
+  integrityCoverageGaps, integrityReviewFindings, integrityRulesVersion, integritySnapshotQuery,
+  parseIntegrityRulesVersion, type IntegrityRulesVersion,
+} from "../lib/draft-integrity.ts"
 import { contractDraftingQuestions, draftingQuestions } from "../lib/drafting-questions.ts"
 import { draftingBriefFields, draftingBriefFieldState, draftingBriefStateLabels } from "../lib/drafting-brief.ts"
 import { governingLawName } from "../lib/governing-law.ts"
@@ -18,7 +22,7 @@ import { readProject } from "./projects.ts"
 import { readRequiredFieldsForContract } from "./project-templates.ts"
 import { listLinkedScheduleSnapshots } from "./snapshot-schedules.ts"
 
-async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: string) {
+async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: string, rulesVersion: IntegrityRulesVersion) {
   const [snapshot, organisation, project] = await Promise.all([
     readContractSnapshot(pool, scope, snapshotId), readOrganisation(pool, scope), readProject(pool, scope, scope.projectId),
   ])
@@ -28,7 +32,7 @@ async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: st
 
   const governingLaw = governingLawName(contract.governingLaw)
   const starter = checkStarterSections(contract.draft, findStarterVersion(contract.starterId, contract.starterVersion))
-  const { coveredClauses, findings } = checkDraftIntegrity(contract.draft)
+  const { coveredClauses, findings } = checkDraftIntegrity(contract.draft, rulesVersion)
   return {
     contractHref: "/workspace/" + scope.organisationId + "/projects/" + scope.projectId + "/contracts/" + scope.contractId,
     snapshot,
@@ -39,7 +43,7 @@ async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: st
     canDecide: !project.archivedAt && (organisation.role === "owner" || organisation.role === "reviewer"),
     governingLaw,
     reviewScope: localReviewScope(governingLaw, contract.reviewDates),
-    starter, coveredClauses, findings: integrityReviewFindings(findings, starter?.missing ?? []),
+    starter, coveredClauses, rulesVersion, findings: integrityReviewFindings(findings, starter?.missing ?? []),
     questionPrompts: contract.canEdit ? draftingQuestions(
       contractDraftingQuestions(contract.starterId, contract.starterVersion, contract.draftingBrief.paymentTiming), contract.draft, contract.draft.order[0]) : null,
   }
@@ -71,7 +75,7 @@ async function previousDecisions(pool: Pool, scope: ContractScope, report: Snaps
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = $4
         AND rules_version = $5 AND finding = ANY ($6::text[])
       ORDER BY finding, position DESC
-    `, [...values, integrityRulesVersion, ids])
+    `, [...values, report.rulesVersion, ids])
     const closed = decisions.filter(item => item.outcome === "dismissed" || item.outcome === "risk-accepted")
     if (!closed.length) return null
     const { rows } = await client.query<{ id: string; revision: number }>(`
@@ -92,12 +96,12 @@ async function previousDecisions(pool: Pool, scope: ContractScope, report: Snaps
   if (!before || schedules.size || !isDeepStrictEqual(before.governingLaw, after.governingLaw) ||
     !isDeepStrictEqual(before.reviewDates, after.reviewDates) || !isDeepStrictEqual(before.draftingBrief, after.draftingBrief)) return []
 
-  const historic = checkDraftIntegrity(before.draft)
+  const historic = checkDraftIntegrity(before.draft, report.rulesVersion)
   const previousFindingIds = new Set(historic.findings.map(finding => `${finding.clause}:${finding.kind}`))
   const affected = clausesAffectedByEdits(before.draft, after.draft)
   const unchanged = new Set(undecided.flatMap(finding => finding.clause && !affected.has(finding.clause) &&
     previousFindingIds.has(finding.id) && before.draft.order.indexOf(finding.clause) === after.draft.order.indexOf(finding.clause) ? [finding.id] : []))
-  const search = new URLSearchParams({ snapshot: previousSnapshot.id })
+  const search = integritySnapshotQuery(previousSnapshot.id, report.rulesVersion)
   return earlier.closed.filter(item => unchanged.has(item.finding)).map(item => ({
     ...item, revision, href: `${report.contractHref}/checks?${search}#finding-${item.finding}`,
   }))
@@ -112,7 +116,7 @@ export type IntegrityAssignment = {
   recordedAt: Date
 }
 
-function listIntegrityAssignments(pool: Pool, scope: ContractScope, revision: number) {
+function listIntegrityAssignments(pool: Pool, scope: ContractScope, revision: number, rulesVersion: IntegrityRulesVersion) {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<IntegrityAssignment>(`
       SELECT assignment_id AS id, finding, assignee_id AS "assigneeId", assignee_name AS assignee,
@@ -120,13 +124,15 @@ function listIntegrityAssignments(pool: Pool, scope: ContractScope, revision: nu
       FROM crossclause.integrity_finding_assignment
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = $4 AND rules_version = $5
       ORDER BY position DESC
-    `, [scope.organisationId, scope.projectId, scope.contractId, revision, integrityRulesVersion])
+    `, [scope.organisationId, scope.projectId, scope.contractId, revision, rulesVersion])
     return Map.groupBy(rows, assignment => assignment.finding)
   })
 }
 
-export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, snapshotId: string, { requireExport = false } = {}) {
-  const report = await snapshotFindings(pool, scope, snapshotId)
+export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, snapshotId: string, {
+  requireExport = false, rulesVersion = integrityRulesVersion,
+}: { requireExport?: boolean; rulesVersion?: IntegrityRulesVersion } = {}) {
+  const report = await snapshotFindings(pool, scope, snapshotId, rulesVersion)
   if (!report || (requireExport && !report.canExport)) return null
   const decisions = withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<IntegrityDecision>(`
@@ -134,7 +140,7 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
       FROM crossclause.integrity_finding_decision
       WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = $4 AND rules_version = $5
       ORDER BY position DESC
-    `, [scope.organisationId, scope.projectId, scope.contractId, report.snapshot.revision, integrityRulesVersion])
+    `, [scope.organisationId, scope.projectId, scope.contractId, report.snapshot.revision, report.rulesVersion])
     return Map.groupBy(rows, decision => decision.finding)
   })
   const linked = listLinkedScheduleSnapshots(pool, scope, [report.snapshot.id], { requireEdit: false }).catch(() => null)
@@ -142,7 +148,7 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
     ? readRequiredFieldsForContract(pool, scope).catch(() => undefined)
     : null
   const [history, register, template, assignments] = await Promise.all([
-    decisions, linked, requiredFields, listIntegrityAssignments(pool, scope, report.snapshot.revision),
+    decisions, linked, requiredFields, listIntegrityAssignments(pool, scope, report.snapshot.revision, report.rulesVersion),
   ])
   const templateInputs = template && {
     name: template.name,
@@ -169,20 +175,21 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
 }
 
 type DecisionInput = {
-  id: string; snapshotId: string; finding: string; replaces: string | null; outcome: unknown; reason: unknown
+  id: string; snapshotId: string; finding: string; replaces: string | null; outcome: unknown; reason: unknown; rulesVersion?: IntegrityRulesVersion
 }
 
 export async function recordIntegrityDecision(pool: Pool, scope: ContractScope, input: DecisionInput) {
   const { id, snapshotId, finding, replaces, outcome } = input
   const reason = noteText(input.reason)
-  if (!reason || ![id, snapshotId].every(validUuid) || !isIntegrityDecisionOutcome(outcome) ||
+  const rulesVersion = parseIntegrityRulesVersion(input.rulesVersion)
+  if (!rulesVersion || !reason || ![id, snapshotId].every(validUuid) || !isIntegrityDecisionOutcome(outcome) ||
     !finding || finding.length > 160 || (replaces !== null && (!validUuid(replaces) || id.toLowerCase() === replaces.toLowerCase())) ||
     (outcome === "reopened" && !replaces)) return "invalid"
-  const report = await snapshotFindings(pool, scope, snapshotId)
+  const report = await snapshotFindings(pool, scope, snapshotId, rulesVersion)
   if (!report?.canDecide || !report.findings.some(item => item.id === finding)) return "unavailable"
 
   const { organisationId, projectId, contractId, actorId } = scope
-  const values = [organisationId, projectId, contractId, report.snapshot.revision, integrityRulesVersion,
+  const values = [organisationId, projectId, contractId, report.snapshot.revision, rulesVersion,
     finding, id, replaces, outcome, reason, actorId]
   return withOrganisationWrite(pool, scope, async client => {
     const decision = await client.query(`
@@ -213,18 +220,19 @@ export async function recordIntegrityDecision(pool: Pool, scope: ContractScope, 
   })
 }
 
-type AssignmentInput = { id: string; snapshotId: string; finding: string; replaces: string | null; assigneeId: string | null }
+type AssignmentInput = { id: string; snapshotId: string; finding: string; replaces: string | null; assigneeId: string | null; rulesVersion?: IntegrityRulesVersion }
 
 export async function recordIntegrityAssignment(pool: Pool, scope: ContractScope, input: AssignmentInput) {
   const { id, snapshotId, finding, replaces, assigneeId } = input
-  if (![id, snapshotId].every(validUuid) || !finding || finding.length > 160 ||
+  const rulesVersion = parseIntegrityRulesVersion(input.rulesVersion)
+  if (!rulesVersion || ![id, snapshotId].every(validUuid) || !finding || finding.length > 160 ||
     (replaces !== null && (!validUuid(replaces) || id.toLowerCase() === replaces.toLowerCase())) ||
     (assigneeId !== null && !validUuid(assigneeId))) return "invalid"
-  const report = await snapshotFindings(pool, scope, snapshotId)
+  const report = await snapshotFindings(pool, scope, snapshotId, rulesVersion)
   if (!report?.canDecide || !report.findings.some(item => item.id === finding)) return "unavailable"
 
   const { organisationId, projectId, contractId, actorId } = scope
-  const values = [organisationId, projectId, contractId, report.snapshot.revision, integrityRulesVersion,
+  const values = [organisationId, projectId, contractId, report.snapshot.revision, rulesVersion,
     finding, id, replaces, assigneeId, actorId]
   return withOrganisationWrite(pool, scope, async client => {
     const assignment = await client.query(`
@@ -284,7 +292,7 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
     "- Snapshot: " + markdownText(snapshot.name),
     "- Snapshot ID: " + snapshot.id,
     "- Revision: [" + snapshot.revision + "](" + evidenceLink() + ")",
-    "- Integrity rules version: " + integrityRulesVersion,
+    "- Integrity rules version: " + report.rulesVersion,
     "",
     "## Review scope",
     "",
@@ -299,7 +307,9 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
     "## Checks performed",
     "",
     "- Clauses checked: " + coveredClauses,
-    "- Checks: Empty clause bodies and unresolved internal references",
+    report.rulesVersion >= 3
+      ? "- Checks: " + integrityClauseChecks(report.rulesVersion)
+      : "- Checks: Empty clause bodies and unresolved internal references",
     starter
       ? "- Starter structure: " + markdownText(starter.title) + " · Version " + starter.version
       : "- Starter structure: Unavailable for this snapshot",
@@ -320,8 +330,9 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
         ? "- " + finding.label + " · [" + markdownText(finding.heading) + "](" + evidenceLink(finding.clause) + ")"
         : "- " + finding.label + " · " + markdownText(finding.heading) + " · [Saved revision](" + evidenceLink() + ")",
       "  - " + findingSeverities[finding.severity] + " · " + finding.consequence,
+      ...(finding.kind === "unfilled-field" ? ["  - Unfilled fields: " + finding.fields.map(markdownText).join(", ")] : []),
       "  - " + finding.next,
-    ]) : ["All checked clauses contain content and all internal references resolve."]),
+    ]) : [integrityCleanResult(report.rulesVersion)]),
     "",
     "## Decisions",
     "",

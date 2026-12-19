@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
 import { noteText } from "../lib/clause-notes.ts"
-import { integrityRulesVersion } from "../lib/draft-integrity.ts"
 import { readSnapshotIntegrity } from "./snapshot-integrity.ts"
 import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
@@ -89,7 +88,7 @@ export async function approveSnapshot(pool: Pool, scope: ContractScope, snapshot
       eligible = false
     }
   }
-  return recordSnapshotDecision(pool, scope, snapshotId, reason, "approved", integrityRulesVersion, eligible ? exceptions : null)
+  return recordSnapshotDecision(pool, scope, snapshotId, reason, "approved", report.rulesVersion, eligible ? exceptions : null)
 }
 
 function recordSnapshotDecision(pool: Pool, scope: ContractScope, snapshotId: string, reason: string,
@@ -130,7 +129,7 @@ function recordSnapshotDecision(pool: Pool, scope: ContractScope, snapshotId: st
 
     const previous = await client.query<{ exact: boolean | null; decided: boolean }>(`
       SELECT (decision.author_id = $4 AND decision.reason = $6 AND decision.outcome = $7
-        AND decision.rules_version IS NOT DISTINCT FROM $8) AS exact,
+        AND (decision.outcome = 'approved' OR decision.rules_version IS NOT DISTINCT FROM $8)) AS exact,
         decision.author_id IS NOT NULL AS decided
       FROM crossclause.snapshot_review_request AS request LEFT JOIN crossclause.snapshot_review_return AS decision
         USING (organisation_id, project_id, contract_id, revision)

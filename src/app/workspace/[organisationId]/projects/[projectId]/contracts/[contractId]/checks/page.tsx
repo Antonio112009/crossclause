@@ -10,7 +10,10 @@ import { SignOutButton } from "@/components/identity-forms"
 import { buttonVariants } from "@/components/ui/button"
 import { noteReasons } from "@/lib/clause-notes"
 import { contractLink } from "@/lib/contract-links"
-import { findingCategories, findingSeverities, integrityCoverageGaps, integrityRulesVersion } from "@/lib/draft-integrity"
+import {
+  findingCategories, findingSeverities, integrityClauseChecks, integrityCleanResult, integrityCoverageGaps,
+  integrityRulesVersion, integritySnapshotQuery, parseIntegrityRulesVersion, supportedIntegrityRulesVersions,
+} from "@/lib/draft-integrity"
 import { listDiscussionColleagues, listNotesOnRemovedClauses } from "@/server/contract-notes"
 import { listDraftingDecisions } from "@/server/drafting-decisions"
 import { integrityCheck, listIntegrityRuns, type IntegrityRun } from "@/server/integrity-runs"
@@ -44,6 +47,7 @@ function savedCheckOutcome(run: IntegrityRun, check: SavedCheck) {
 function SavedScheduleChecks({ run, contractHref }: { run: IntegrityRun; contractHref: string }) {
   if (!run.scheduleInputs.length) return null
   const results = new Map(run.result?.schedules?.map(item => [item.linkId, item]))
+  const rulesVersion = parseIntegrityRulesVersion(run.rulesVersion)
   const project = contractHref.slice(0, contractHref.lastIndexOf("/contracts/"))
   return <section className="space-y-2" aria-label="Schedule check results">
     <strong>Selected schedules</strong>
@@ -64,14 +68,15 @@ function SavedScheduleChecks({ run, contractHref }: { run: IntegrityRun; contrac
             <p>Clauses checked · {result.checkedClauses}</p>
             <p>{result.findingCount} {result.findingCount === 1 ? "finding" : "findings"}</p>
             {result.findingCount > result.findings.length && <p>
-              Showing the first {result.findings.length} findings. {schedule.snapshotId &&
-                <Link href={input.href + "/checks?" + new URLSearchParams({ snapshot: schedule.snapshotId })}>Open full schedule report</Link>}
+              Showing the first {result.findings.length} findings. {schedule.snapshotId && rulesVersion &&
+                <Link href={input.href + "/checks?" + integritySnapshotQuery(schedule.snapshotId, rulesVersion)}>Open full schedule report</Link>}
             </p>}
             {result.findings.length > 0 && <ul className="discussion-history">
               {result.findings.map(finding => <li key={finding.id}>
                 <Link href={contractLink(input.href, { revision: input.revision, clause: finding.clause })}>
                   {finding.label} · {finding.heading}
                 </Link>
+                {finding.fields?.length ? <p>{finding.fields.join(", ")}</p> : null}
               </li>)}
             </ul>}
           </>}
@@ -91,11 +96,12 @@ function ReviewDecision({ entry }: { entry: IntegrityDecision }) {
 
 export default async function IntegrityPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
-  searchParams: Promise<{ snapshot?: string | string[]; type?: string | string[]; severity?: string | string[]; decision?: string | string[] }>
+  searchParams: Promise<{ snapshot?: string | string[]; type?: string | string[]; severity?: string | string[]; decision?: string | string[]; rules?: string | string[] }>
 }) {
   const { organisationId, projectId, contractId } = await params
-  const { snapshot: snapshotId, type, severity, decision } = await searchParams
-  if (typeof snapshotId !== "string" || ![organisationId, projectId, contractId, snapshotId].every(validUuid)) notFound()
+  const { snapshot: snapshotId, type, severity, decision, rules } = await searchParams
+  const rulesVersion = parseIntegrityRulesVersion(rules)
+  if (rulesVersion === null || typeof snapshotId !== "string" || ![organisationId, projectId, contractId, snapshotId].every(validUuid)) notFound()
 
   if ((type !== undefined && (typeof type !== "string" || (type && !Object.hasOwn(findingCategories, type)))) ||
     (severity !== undefined && (typeof severity !== "string" || (severity && !Object.hasOwn(findingSeverities, severity)))) ||
@@ -106,7 +112,7 @@ export default async function IntegrityPage({ params, searchParams }: {
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool
   const checklist = await Promise.all([
-    readSnapshotIntegrity(pool, scope, snapshotId), listIntegrityRuns(pool, scope, snapshotId),
+    readSnapshotIntegrity(pool, scope, snapshotId, { rulesVersion }), listIntegrityRuns(pool, scope, snapshotId),
   ]).catch(() => undefined)
   if (!checklist) return <IdentityUnavailable />
   const [report, runs] = checklist
@@ -145,8 +151,11 @@ export default async function IntegrityPage({ params, searchParams }: {
     </Link>
     <header className="workspace-intro">
       <h1>Integrity check</h1>
-      <p>{title} · {snapshot.name} · Revision {snapshot.revision} · Rules version {integrityRulesVersion}</p>
-      {canExport && <a href={contractHref + "/checks/report?snapshot=" + snapshot.id} download
+      <p>{title} · {snapshot.name} · Revision {snapshot.revision} · Rules version {rulesVersion}</p>
+      {supportedIntegrityRulesVersions.filter(version => version !== rulesVersion).map(version =>
+        <Link key={version} href={contractHref + "/checks?" + integritySnapshotQuery(snapshot.id, version)}
+          className="block w-fit underline">Open rules version {version}</Link>)}
+      {canExport && <a href={contractHref + "/checks/report?" + integritySnapshotQuery(snapshot.id, rulesVersion)} download
         className={buttonVariants({ variant: "outline", className: "mt-3" })}>Download Markdown report</a>}
     </header>
     <section className="workspace-projects" aria-labelledby="integrity-scope-title">
@@ -159,7 +168,7 @@ export default async function IntegrityPage({ params, searchParams }: {
     </section>
     <section className="workspace-projects" aria-labelledby="integrity-coverage-title">
       <h2 id="integrity-coverage-title">Coverage</h2>
-      <p>{coveredClauses} {coveredClauses === 1 ? "clause" : "clauses"} checked for empty bodies and unresolved internal references.</p>
+      <p>{coveredClauses} {coveredClauses === 1 ? "clause" : "clauses"} checked for {integrityClauseChecks(rulesVersion)}.</p>
       {starter ? <p>Starter structure · {starter.title} · Version {starter.version}</p> :
         <p>Starter structure is unavailable for this snapshot.</p>}
       <p className="projects-empty">{integrityCoverageGaps}</p>
@@ -224,11 +233,13 @@ export default async function IntegrityPage({ params, searchParams }: {
     <section className="workspace-projects" aria-labelledby="integrity-runs-title">
       <h2 id="integrity-runs-title">Saved check runs</h2>
       <p>Run structural checks on this fixed revision or its linked schedules. The checks run locally.</p>
+      {canRun && rulesVersion !== integrityRulesVersion && <p>New runs use rules version {integrityRulesVersion}.</p>}
       {canRun && <IntegrityRunForm key={runs[0]?.id ?? snapshot.id} operation="queue"
         schedules={scheduleCoverage.schedules} action={changeIntegrityRun.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID(), "queue")} />}
       {runs.length > 0 && <>
         <form method="get" className="my-3">
           <input type="hidden" name="snapshot" value={snapshot.id} />
+          {rulesVersion !== integrityRulesVersion && <input type="hidden" name="rules" value={rulesVersion} />}
           {type && <input type="hidden" name="type" value={type} />}
           {severity && <input type="hidden" name="severity" value={severity} />}
           {decision && <input type="hidden" name="decision" value={decision} />}
@@ -257,6 +268,7 @@ export default async function IntegrityPage({ params, searchParams }: {
                     <Link href={contractLink(contractHref, { revision: run.revision, clause: finding.clause })}>
                       {finding.label} · {finding.heading}
                     </Link>
+                    {finding.kind === "unfilled-field" && <p>{finding.fields.join(", ")}</p>}
                     <p>{finding.consequence}</p>
                   </li>)}
                 </ul>}
@@ -275,11 +287,13 @@ export default async function IntegrityPage({ params, searchParams }: {
       <h2 id="integrity-findings-title">Findings</h2>
       {findings.length > 0 && <form method="get" className="integrity-filters">
         <input type="hidden" name="snapshot" value={snapshot.id} />
+        {rulesVersion !== integrityRulesVersion && <input type="hidden" name="rules" value={rulesVersion} />}
         <div className="identity-input">
           <label htmlFor="integrity-type">Finding type</label>
           <select id="integrity-type" name="type" defaultValue={type ?? ""}>
             <option value="">All types</option>
-            {Object.entries(findingCategories).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            {Object.entries(findingCategories).filter(([id]) => rulesVersion >= 3 || id !== "unfilled-field")
+              .map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </select>
         </div>
         <div className="identity-input">
@@ -312,6 +326,7 @@ export default async function IntegrityPage({ params, searchParams }: {
               <strong>{finding.label}</strong>
               <span>{finding.heading}</span>
               <span className="integrity-finding-severity">{findingSeverities[finding.severity]}</span>
+              {finding.kind === "unfilled-field" && <p>{finding.fields.join(", ")}</p>}
               <p>{finding.consequence}</p>
               <p>{finding.next}</p>
               {currentAssignment && <p>{currentAssignment.assignee === null ? assignmentText("unassigned") :
@@ -329,7 +344,7 @@ export default async function IntegrityPage({ params, searchParams }: {
               {canDecide && assignees && <FindingAssignmentForm key={currentAssignment?.id ?? finding.id}
                 assignees={assignees} assigneeId={currentAssignment?.assigneeId ?? null} labels={assignmentLabels}
                 action={saveFindingAssignment.bind(null, organisationId, projectId, contractId, snapshot.id, finding.id,
-                  randomUUID(), currentAssignment?.id ?? null)} />}
+                  randomUUID(), currentAssignment?.id ?? null, rulesVersion)} />}
               {current && <ReviewDecision entry={current} />}
               {previousDecision && <details className="snapshot-signing-form">
                 <summary>Earlier decision on unchanged evidence</summary>
@@ -345,7 +360,7 @@ export default async function IntegrityPage({ params, searchParams }: {
               </details>}
               {canDecide && <FindingDecisionForm key={current?.id ?? finding.id} hasDecision={Boolean(current)}
                 action={saveFindingDecision.bind(null, organisationId, projectId, contractId, snapshot.id, finding.id,
-                  randomUUID(), current?.id ?? null)} />}
+                  randomUUID(), current?.id ?? null, rulesVersion)} />}
             </div>
             <Link href={contractLink(contractHref, { revision: snapshot.revision, clause: finding.clause })}
               aria-label={finding.clause ? `Open ${finding.heading} in revision ${snapshot.revision}` :
@@ -356,7 +371,7 @@ export default async function IntegrityPage({ params, searchParams }: {
         })}
       </ul> : <p className="projects-empty">{findings.length
         ? "No findings match these filters."
-        : "All checked clauses contain content and all internal references resolve."}</p>}
+        : integrityCleanResult(rulesVersion)}</p>}
     </section>
   </IdentityShell>
 }

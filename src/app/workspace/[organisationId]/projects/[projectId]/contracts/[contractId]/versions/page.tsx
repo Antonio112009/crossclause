@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto"
 import { diffWordsWithSpace, type ChangeObject } from "diff"
 import Link from "next/link"
+import { integritySnapshotQuery, parseIntegrityRulesVersion } from "@/lib/draft-integrity"
 import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
@@ -263,7 +264,7 @@ export default async function VersionsPage({ params, searchParams }: {
                   {approved && review.exceptions.length > 0 && <details>
                     <summary>Accepted risks at approval ({review.exceptions.length})</summary>
                     <ul>{review.exceptions.map(exception => <li key={exception.finding}>
-                      <Link href={`${contractHref}/checks?snapshot=${snapshot.id}#${encodeURIComponent("finding-" + exception.finding)}`}>
+                      <Link href={`${contractHref}/checks?${integritySnapshotQuery(snapshot.id, parseIntegrityRulesVersion(review.rulesVersion) ?? undefined)}#${encodeURIComponent("finding-" + exception.finding)}`}>
                         {exception.label} · {exception.heading}
                       </Link>
                     </li>)}</ul>
