@@ -11,16 +11,26 @@ import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { changeContractLetterhead, createContract, createContractFromProjectTemplate, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { enqueueIntegrityRun, integrityCheck } from "../../../src/server/integrity-runs.ts"
 import { saveLetterhead } from "../../../src/server/letterheads.ts"
+import { withOrganisationRead, withOrganisationWrite } from "../../../src/server/organisations.ts"
+import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { saveProjectHold } from "../../../src/server/project-holds.ts"
+import { saveProjectRetention } from "../../../src/server/project-retention.ts"
 import { createProjectTemplate } from "../../../src/server/project-templates.ts"
-import { createProject, readProjectDeletionReview } from "../../../src/server/projects.ts"
+import { createProject, readProjectDeletionReview, requestArchivedProjectDeletion } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
-const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const fixture = new URL(process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL)
+assert.equal(fixture.hostname, "127.0.0.1")
+assert.equal(fixture.username, "crossclause_app")
+const pool = new Pool({ connectionString: fixture.href })
+const adminFixture = new URL(fixture.href)
+adminFixture.username = "postgres"
+adminFixture.password = "crossclause-synthetic-tests"
+const admin = new Pool({ connectionString: adminFixture.href })
 const browser = await chromium.launch()
 
 try {
@@ -104,6 +114,8 @@ try {
   const invitee = { email: "editor@example.test", name: "Inventory Editor", role: "editor", password }
   await registerColleague(owner, editor, invitee)
   await enrolFirstSession(editor, { origin, ...invitee })
+  const [grant] = await listProjectAccess(pool, projectScope)
+  const editorScope = { ...projectScope, actorId: grant.id }
   assert.equal((await editor.request.get(`${project}/contracts/${contractId}`)).status(), 200)
   assert.equal((await editor.request.get(settings)).status(), 404)
   assert.equal((await editor.request.get(deletionReview)).status(), 404)
@@ -142,19 +154,100 @@ try {
   await owner.getByText("Archived project", { exact: true }).waitFor()
   await owner.getByRole("status").filter({ hasText: "A preservation hold blocks deletion." }).waitFor()
   await expectReviewCounts(projectCounts, sharedCounts)
+  const recordRequest = owner.getByRole("button", { name: "Record deletion request", exact: true })
+  assert.equal(await recordRequest.count(), 0)
 
   assert.equal(await saveProjectHold(pool, projectScope, {
     base: 1, active: false, reason: "Synthetic review complete", requestId: randomUUID(),
   }), "saved")
   await owner.reload()
   await owner.getByText("No active preservation hold", { exact: true }).waitFor()
+  await owner.getByText("No archive review scheduled.", { exact: true }).waitFor()
+  assert.equal(await recordRequest.count(), 0)
+  const periods = { archiveDays: 2, discussionDays: null, checkDays: null }
+  assert.equal(await saveProjectRetention(pool, projectScope, { base: 0, periods, requestId: randomUUID() }), "saved")
+  await owner.reload()
+  await owner.getByText("Review opens").waitFor()
+  assert.equal(await recordRequest.count(), 0)
+  await admin.query(`UPDATE crossclause.project SET archived_at = timestamptz '2000-01-01 01:02:03.123456+00'
+    WHERE (organisation_id, project_id) = ($1, $2)`, [organisationId, projectId])
+  await owner.reload()
+  await recordRequest.waitFor()
+  const initial = (await readProjectDeletionReview(pool, projectScope)).selection
+  assert.equal(initial.archivedKey, "2000-01-01T01:02:03.123456Z")
+  assert.equal(await requestArchivedProjectDeletion(pool, editorScope, initial, randomUUID()), "unavailable")
+  assert.equal(await requestArchivedProjectDeletion(pool, { ...projectScope, projectId: otherProjectId }, initial, randomUUID()), "unavailable")
+
+  const checked = owner.getByRole("checkbox", { name: "I reviewed the listed dependencies and confirm this request." })
+  await recordRequest.click()
+  assert.equal(await checked.evaluate(element => element.validity.valueMissing), true)
+  const secondWord = await editor.request.get(`${project}/contracts/${contractId}/versions/${snapshot.id}/print/word`)
+  assert.equal(secondWord.status(), 200)
+  projectCounts[6] = "2"
+  await checked.check()
+  await recordRequest.click()
+  await owner.getByRole("alert").filter({ hasText: "This review is no longer current." }).waitFor()
+  await owner.reload()
+  await expectReviewCounts(projectCounts, sharedCounts)
+  const reviewed = (await readProjectDeletionReview(pool, projectScope)).selection
+  const request = owner.getByRole("status").filter({ hasText: "Deletion request recorded." })
+  await checked.check()
+  await recordRequest.click()
+  const requestId = await request.locator("code").innerText()
+  assert.match(requestId, /^[a-f0-9-]{36}$/)
+  assert.equal(await requestArchivedProjectDeletion(pool, projectScope, reviewed, requestId), "recorded")
+  assert.equal((await editor.request.get(`${project}/contracts/${contractId}`)).status(), 200)
+
+  const readRequests = scope => withOrganisationRead(pool, scope, client => client.query(`
+    SELECT request_id, inventory, recorded_by, author_name FROM crossclause.project_deletion_request
+    WHERE (organisation_id, project_id) = ($1, $2)
+  `, [organisationId, projectId]))
+  const { rows: [original] } = await readRequests(projectScope)
+  assert.equal(original.request_id, requestId)
+  assert.equal(original.inventory.exportEvents, "2")
+  assert.equal(original.recorded_by, actorId)
+  assert(original.author_name)
+  assert.equal((await readRequests(editorScope)).rowCount, 0)
+  await assert.rejects(withOrganisationWrite(pool, projectScope, client =>
+    client.query("DELETE FROM crossclause.project_deletion_request")), { code: "42501" })
+  await assert.rejects(withOrganisationWrite(pool, projectScope, client => client.query(`
+    INSERT INTO crossclause.project_deletion_request
+      (organisation_id, project_id, settings_version, archived_at, policy_version, hold_version,
+       inventory, request_id, recorded_by, author_name)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+  `, [organisationId, projectId, initial.settingsVersion, initial.archivedKey, initial.policyVersion, initial.holdVersion,
+    initial.inventory, randomUUID(), actorId, original.author_name])), { code: "42501" })
+
+  assert.equal(await saveProjectHold(pool, projectScope, {
+    base: 2, active: true, reason: "Recheck retention dependency", requestId: randomUUID(),
+  }), "saved")
+  assert.equal(await requestArchivedProjectDeletion(pool, projectScope, reviewed, randomUUID()), "unavailable")
+  assert.equal(await requestArchivedProjectDeletion(pool, projectScope, reviewed, requestId), "recorded")
+  assert.equal((await readProjectDeletionReview(pool, projectScope)).requestId, null)
+  assert.equal(await saveProjectHold(pool, projectScope, {
+    base: 3, active: false, reason: "Retention dependency reviewed", requestId: randomUUID(),
+  }), "saved")
+  const previousPolicy = (await readProjectDeletionReview(pool, projectScope)).selection
+  assert.equal(await saveProjectRetention(pool, projectScope, {
+    base: 1, periods: { ...periods, discussionDays: 10 }, requestId: randomUUID(),
+  }), "saved")
+  assert.equal(await requestArchivedProjectDeletion(pool, projectScope, previousPolicy, randomUUID()), "unavailable")
+  const current = (await readProjectDeletionReview(pool, projectScope)).selection
+  assert.deepEqual(await Promise.all(
+    [randomUUID(), randomUUID()].map(id => requestArchivedProjectDeletion(pool, projectScope, current, id)),
+  ), ["recorded", "recorded"])
+  assert.equal((await readRequests(projectScope)).rowCount, 2)
+
   await owner.getByRole("link", { name: "Back to project settings", exact: true }).click()
   await owner.getByRole("button", { name: "Restore project", exact: true }).click()
   await owner.getByText("Active", { exact: true }).waitFor()
   await expectCounts(savedCounts)
   await owner.goto(deletionReview)
   await expectReviewCounts(projectCounts, sharedCounts)
-  assert.equal((await readProjectDeletionReview(pool, projectScope)).archivedAt, null)
+  const restored = await readProjectDeletionReview(pool, projectScope)
+  assert.equal(restored.archivedAt, null)
+  assert.equal(restored.requestId, null)
+  assert.equal(await requestArchivedProjectDeletion(pool, projectScope, current, randomUUID()), "unavailable")
 
   await owner.goto(origin + "/workspace")
   await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
@@ -173,5 +266,5 @@ try {
   const overflow = await owner.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   assert.equal(overflow, 0)
 } finally {
-  await Promise.all([browser.close(), pool.end()])
+  await Promise.all([browser.close(), pool.end(), admin.end()])
 }
