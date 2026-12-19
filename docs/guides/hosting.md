@@ -201,6 +201,16 @@ bash scripts/purge-integrity-run.sh /mnt/crossclause-retention ORGANISATION_ID P
 
 The command returns `completed` or `cancelled`. It cancels a stale request if the run, confirming owner, retention policy or preservation hold changed. If the operation is interrupted, retry with the same identifiers, journal directory and source installation. The database outcome settles an uncertain commit. Keep the journal available for all archive recoveries. If a failed process left a stale lock, establish that it has terminated and clear its temporary files from `.lock` before removing the lock. Never discard an unresolved pending record to make recovery proceed.
 
+### Complete a confirmed discussion deletion
+
+Use the request reference shown in the discussion retention review. Use the same private journal directory as integrity-run deletion. The operator command upgrades a first-format directory under the journal lock before it records a discussion operation.
+
+```sh
+bash scripts/purge-discussion.sh /mnt/crossclause-retention ORGANISATION_ID PROJECT_ID REQUEST_ID
+```
+
+The command returns `completed` or `cancelled`. A new reply, changed reaction count, changed retention policy, preservation hold or loss of the confirming owner’s access can cancel the request. After an interrupted operation, repeat the command against the same source installation and journal directory. Use recovery tooling that reads the second journal format.
+
 ### Check backup expiry after a deletion
 
 Set `CROSSCLAUSE_BACKUP_RETENTION_DAYS` to a whole number from 1 to 36,500 for backups covered by your storage retention policy. The database and installation backup commands record the date at publication. For scheduled backups set the same value in the backup service’s environment file. Set a matching lifecycle on the backup storage.

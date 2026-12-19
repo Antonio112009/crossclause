@@ -129,6 +129,10 @@ An organisation owner can explicitly confirm a deletion request for one due inte
 
 **Evidence.** [Exact discussion confirmations, stale-state refusal and owner-only attribution](../../tests/requirements/OPS-005/discussion-deletion-request.test.mjs).
 
+A Compose operator can execute one confirmed internal discussion deletion by organisation, project and request reference. Use the same independent journal directory and lock as integrity-run deletion and recovery. Upgrade a first-format directory to the second format under that lock before publishing a discussion operation. Each operation has a stable identifier. Durably publish a pending record before deleting any data. Recheck the confirming owner, the retention policy and preservation hold, the saved anchor, the latest applied discussion activity and the reviewed reaction count in the deletion transaction. A stale request records a cancelled outcome. A completed request removes the discussion, replies, reactions and their notification receipts from the selected project and its search results. Keep the request and outcome for audit. Preserve other discussions, contract history and data in other organisations. Publish the outcome after the transaction commits. Keep an unresolved pending record after a failure and reconcile it from the database outcome on retry. Only the database operator can execute the deletion.
+
+**Evidence.** [Operator discussion deletion, concurrent changes and interrupted journal recovery](../../tests/requirements/OPS-005/deletion-operator.test.mjs).
+
 **Acceptance.** Archiving is reversible. Purged content disappears from search. Replay deletion records before reopening a restored installation. Show when the last affected backup expires.
 
 **Evidence.** [Project inventory and deletion review before archive and after restoration](../../tests/requirements/OPS-005/project-inventory.test.mjs) and [owner-only hold history, conflicts and archive handling](../../tests/requirements/OPS-005/holds.test.mjs), and [retention periods, paginated discussion review and preservation holds](../../tests/requirements/OPS-005/retention-periods.test.mjs).
