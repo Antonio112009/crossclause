@@ -15,7 +15,10 @@ try {
   const context = await browser.newContext({ ignoreHTTPSErrors: true })
   const page = await context.newPage()
   page.setDefaultTimeout(10_000)
-  await enrolFirstSession(page, { origin, email: "owner@example.test", password })
+  const recoveryCode = await enrolFirstSession(page, { origin, email: "owner@example.test", password })
+  if (process.env.CROSSCLAUSE_SMOKE_RECOVERY_CODE_FILE) {
+    writeFileSync(process.env.CROSSCLAUSE_SMOKE_RECOVERY_CODE_FILE, recoveryCode, { flag: "wx", mode: 0o600 })
+  }
   assert.equal(await page.evaluate(() => performance.getEntriesByType("navigation")[0].nextHopProtocol), "h2")
   const sessionCookie = (await context.cookies(origin)).find(cookie => cookie.name.endsWith("session_token"))
   assert(sessionCookie?.secure && sessionCookie.httpOnly)

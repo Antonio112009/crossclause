@@ -48,7 +48,7 @@ The self-hosting walkthrough runs with `bash scripts/test-compose.sh` after inst
 
 Run `bash scripts/test-compose.sh --pdf` on a Linux Docker host with Chromium sandbox support and Poppler’s `pdftotext` on the host. This mode also runs the network-isolated PDF renderer, reads searchable PDFs from the editor preview and named snapshot download and compares their saved text. The backup check confirms that the Word download, PDF download and editor preview preparation events survived restoration.
 
-The walkthrough also takes a database backup using the operator command and restores it to a disposable PostgreSQL container with no network. It compares revision hashes and checks that the original owner retains access and an unrelated account sees no revisions. It checks that a failed backup leaves no published archive.
+The walkthrough also takes a database backup using the operator command and restores it to a disposable PostgreSQL container with no network. It compares revision hashes and checks that the original owner retains access and an unrelated account sees no revisions. It checks that a failed backup leaves no published archive. The walkthrough then starts a separate Compose workspace on a new HTTPS origin using the staged volume. Chromium checks the original owner's access to the exact saved revision and denies page and export access to an authenticated owner of a different organisation.
 
 ## Evidence contract
 
