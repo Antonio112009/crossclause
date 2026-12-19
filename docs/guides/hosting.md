@@ -196,6 +196,17 @@ bash scripts/purge-integrity-run.sh /mnt/crossclause-retention ORGANISATION_ID P
 
 The command returns `completed` or `cancelled`. It cancels a stale request if the run, confirming owner, retention policy or preservation hold changed. If the operation is interrupted, retry with the same identifiers, journal directory and source installation. The database outcome settles an uncertain commit. Keep the journal available for all archive recoveries. If a failed process left a stale lock, establish that it has terminated and clear its temporary files from `.lock` before removing the lock. Never discard an unresolved pending record to make recovery proceed.
 
+### Check backup expiry after a deletion
+
+Set `CROSSCLAUSE_BACKUP_RETENTION_DAYS` to a whole number from 1 to 36,500 for backups covered by your storage retention policy. The database and installation backup commands record the date at publication. For scheduled backups set the same value in the backup service’s environment file. Set a matching lifecycle on the backup storage.
+
+```sh
+CROSSCLAUSE_BACKUP_RETENTION_DAYS=30 bash scripts/backup-database.sh /mnt/crossclause-backups
+bash scripts/report-integrity-backup-expiry.sh /mnt/crossclause-backups ORGANISATION_ID PROJECT_ID REQUEST_ID
+```
+
+Run the report against the installation where the deletion completed. It reads the selected local archive directory and reports the last scheduled expiry in UTC. `overdue` means the archive is still present after its date. `unknown` means the directory changed during the scan, an archive could not be inspected, or a matching archive has no valid recorded date. `none` means the selected directory holds no matching archive. Retain the independent deletion journal and account for copies on other storage separately.
+
 ### Schedule a daily backup on Linux
 
 Use the systemd user timer as the same operator who runs Compose. Set the installation directory to the directory containing `compose.yaml` and `.env`. Use separate encrypted backup storage and create the marker while it is mounted. A missing marker fails the job before the backup starts.
