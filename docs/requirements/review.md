@@ -23,7 +23,9 @@ In the saved structural check form, let editors select up to ten schedules direc
 
 New runs use the current rule and executor versions for the agreement and every selected schedule. The current worker can complete and retry version 2 agreement and schedule runs with their original checks, links and executor. Older workers can still claim the jobs for their executor.
 
-**Acceptance.** Edits during analysis leave inputs fixed. Show partial failure alongside successes. Retries do not duplicate findings.
+When a completed run contains failed schedule checks, an editor can retry those checks from the report. Use the same agreement snapshot, rules and executor and the original associations for exactly the failed schedules, including associations removed since submission. Keep completed checks, unavailable schedules and agreement findings in the original run. Show the retry separately with a link to that run. Repeated retry requests reuse one attempt. Recheck edit access and reject a retry with a different schedule selection.
+
+**Acceptance.** Edits during analysis leave inputs fixed. Show partial failure alongside successes. Retries do not duplicate findings. Retry a failed schedule alongside a completed one. The new attempt runs only the failed schedule against its original saved revision.
 
 **Evidence.** [Saved run scope, schedule revisions, independent outcomes, cancellation and retry](../../tests/requirements/REV-001/queue.test.mjs) and [checks of the last confirmed draft](../../tests/requirements/REV-001/saved-draft-check.test.mjs).
 

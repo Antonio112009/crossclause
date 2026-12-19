@@ -62,6 +62,7 @@ export type IntegrityRun = {
   rulesVersion: number
   executorVersion: number
   retryOf: string | null
+  retryOfSchedules: boolean
   retryable: boolean
   result: RunResult | null
   scheduleInputs: ScheduleInput[]
@@ -76,8 +77,13 @@ export function listIntegrityRuns(pool: Pool, scope: ContractScope, snapshotId: 
       SELECT run_id AS id, checks, status, revision, rules_version AS "rulesVersion",
         executor_version AS "executorVersion", result,
         retry_of AS "retryOf",
-        status = 'failed' AND ((rules_version = $6 AND executor_version = $7)
-          OR (rules_version = $8 AND executor_version = ANY($9::integer[]))) AS retryable,
+        EXISTS (
+          SELECT FROM crossclause.integrity_run AS source
+          WHERE (source.organisation_id, source.project_id, source.contract_id, source.run_id)
+            = (job.organisation_id, job.project_id, job.contract_id, job.retry_of) AND source.status = 'completed'
+        ) AS "retryOfSchedules",
+        ((rules_version = $6 AND executor_version = $7) OR (rules_version = $8 AND executor_version = ANY($9::integer[])))
+          AND EXISTS (SELECT FROM crossclause.integrity_retry_scope(job.status, job.checks, job.schedule_links, job.result)) AS retryable,
         requested_at AS "requestedAt", updated_at AS "updatedAt", requester_id = $5 AS "requestedByMe",
         coalesce((SELECT jsonb_agg(input ORDER BY input.title, input.revision, input."linkId")
           FROM (${scheduleInputsSql}) AS input), '[]'::jsonb) AS "scheduleInputs"
@@ -131,12 +137,13 @@ export function retryIntegrityRun(pool: Pool, scope: ContractScope, snapshotId: 
       INSERT INTO crossclause.integrity_run
         (organisation_id, project_id, contract_id, snapshot_id, run_id, revision, requester_id,
          rules_version, executor_version, checks, retry_of, schedule_links)
-      SELECT organisation_id, project_id, contract_id, snapshot_id, $6, revision, $7,
-        rules_version, executor_version, checks, run_id, schedule_links
-      FROM crossclause.integrity_run
-      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND snapshot_id = $4 AND run_id = $5
-        AND status = 'failed' AND ((rules_version = $8 AND executor_version = $9)
-          OR (rules_version = $10 AND executor_version = ANY($11::integer[])))
+      SELECT source.organisation_id, source.project_id, source.contract_id, source.snapshot_id, $6, source.revision, $7,
+        source.rules_version, source.executor_version, retry.checks, source.run_id, retry.schedule_links
+      FROM crossclause.integrity_run AS source
+      CROSS JOIN LATERAL crossclause.integrity_retry_scope(source.status, source.checks, source.schedule_links, source.result) AS retry
+      WHERE (source.organisation_id, source.project_id, source.contract_id, source.snapshot_id, source.run_id) = ($1, $2, $3, $4, $5)
+        AND ((source.rules_version = $8 AND source.executor_version = $9)
+          OR (source.rules_version = $10 AND source.executor_version = ANY($11::integer[])))
         AND crossclause.can_edit_project($1, $2)
       ON CONFLICT DO NOTHING
     `, values)

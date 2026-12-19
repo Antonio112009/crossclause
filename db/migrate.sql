@@ -823,4 +823,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (89);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 90
+) AS apply_integrity_failed_schedule_retries \gset
+
+\if :apply_integrity_failed_schedule_retries
+  \ir migrations/0090_integrity_failed_schedule_retries.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (90);
+\endif
+
 COMMIT;
