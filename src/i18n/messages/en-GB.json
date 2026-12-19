@@ -570,6 +570,10 @@
     "stale": "The draft changed. Close this dialogue and choose the split point again.",
     "submit": "Split at caret"
   },
+  "authentication": {
+    "tooManyAttempts": "Too many attempts.",
+    "retryIn": "Try again in {seconds, plural, one {# second} other {# seconds}}."
+  },
   "password": {
     "hidePassword": "Hide password",
     "showPassword": "Show password",

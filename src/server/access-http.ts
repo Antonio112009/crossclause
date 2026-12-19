@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { authRetrySeconds } from "../lib/auth-retry.ts"
 import { readSession, type AuthRuntime } from "./auth.ts"
 import { organisationSessionAccess } from "./organisation-two-factor.ts"
 import { readOrganisation, validUuid } from "./organisations.ts"
@@ -66,6 +67,10 @@ export async function authenticationRequest(runtime: AuthRuntime, request: Reque
   try {
     const response = await runtime.auth.handler(new Request(request.url, { method: request.method, headers, body }))
     response.headers.set("cache-control", noStore["cache-control"])
+    if (response.status === 429) {
+      const retryAfter = response.headers.get("retry-after") ?? response.headers.get("x-retry-after")
+      response.headers.set("retry-after", String(authRetrySeconds(retryAfter)))
+    }
     if (!response.ok || path === "/api/auth/two-factor/enable") return response
     const challenge = path === "/api/auth/sign-in/email" && (await response.json()).twoFactorRedirect === true
     if (!response.bodyUsed) await response.body?.cancel()
