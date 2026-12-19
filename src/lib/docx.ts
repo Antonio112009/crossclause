@@ -6,7 +6,7 @@ import {
 import type { ClauseId, ClientBlock, ClientDraft, ClientInline } from "./contract"
 import { letterheadLogoSize, type LetterheadLogoImage } from "./letterhead-logo.ts"
 
-import { letterheadBodySize, letterheadPaper, letterheadTypefaces, letterheadWatermarkColour, letterheadWatermarks, plainLetterhead, resolveLetterheadLogoAlignment, type LetterheadStyle } from "./letterheads.ts"
+import { letterheadBodySize, letterheadListIndent, letterheadPaper, letterheadTypefaces, letterheadWatermarkColour, letterheadWatermarks, plainLetterhead, resolveLetterheadLogoAlignment, type LetterheadStyle } from "./letterheads.ts"
 
 const logoAlignment = { left: AlignmentType.LEFT, centre: AlignmentType.CENTER, right: AlignmentType.RIGHT }
 
@@ -15,13 +15,13 @@ function bookmarkName(id: ClauseId) {
   return "cc_" + (id.startsWith("clause-") ? id.slice(7).replaceAll("-", "") : id)
 }
 
-function writeInline(inline: ClientInline, footnotes: Paragraph[][]): ParagraphChild {
+function writeInline(inline: ClientInline, footnotes: Paragraph[][], footnoteSize: number): ParagraphChild {
   switch (inline.kind) {
     case "break":
       return new TextRun({ break: 1 })
     case "footnote": {
       const entries = inline.text.split(/\r?\n/).map(line => new Paragraph({
-        children: [new TextRun({ text: line, size: 19 })],
+        children: [new TextRun({ text: line, size: footnoteSize })],
       }))
       return new FootnoteReferenceRun(footnotes.push(entries))
     }
@@ -67,13 +67,15 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
   })
   const parties = [draft.supplier, draft.client].filter(Boolean).join(" and ")
   const footnotes: Paragraph[][] = []
+  const footnoteSize = style.footnoteFontSize === undefined ? 19 : style.footnoteFontSize * 2
+  const listIndent = (style.listIndent ?? letterheadListIndent.default) * 20
   let listId = 0
 
   function writeText(content: ClientInline[], depth: number, reference?: NumberingDefinition, header?: boolean) {
     return new Paragraph({
-      children: content.map(inline => writeInline(inline, footnotes)), widowControl: true,
+      children: content.map(inline => writeInline(inline, footnotes, footnoteSize)), widowControl: true,
       numbering: reference && { reference, level: depth },
-      indent: !reference && depth > 0 ? { left: depth * 360 } : undefined,
+      indent: !reference && depth > 0 ? { left: depth * listIndent } : undefined,
       style: header ? "ContractTableHeader" : undefined,
     })
   }
@@ -101,7 +103,7 @@ export function writeDraftDocx(draft: ClientDraft, style: Readonly<LetterheadSty
         text: ordered ? `%${depth + 1}.` : "•",
         start: ordered ? block.start : 1,
         suffix: LevelSuffix.SPACE,
-        style: { paragraph: { indent: { left: (depth + 1) * 360, hanging: 210 } } },
+        style: { paragraph: { indent: { left: (depth + 1) * listIndent, hanging: 210 } } },
       }],
     }
     return block.items.flatMap(([first, ...rest]) => {

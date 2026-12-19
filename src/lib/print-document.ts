@@ -91,6 +91,7 @@ function printStyle(style: LetterheadStyle) {
   h2, h3, h4, h5, h6 { font-size: 13pt; margin-block: 14pt 4pt; break-after: avoid; }
   p { margin-block: 0 7pt; orphans: 3; widows: 3; }
   ul, ol { padding-inline-start: 18pt; }
+  ${style.listIndent ? `section[id^="clause-"] :is(ul, ol) { padding-inline-start: ${style.listIndent}pt; }` : ""}
   table { border-collapse: collapse; table-layout: fixed; inline-size: 100%; margin-block: 8pt 12pt; }
   th, td { border: 1px solid #aeb8c5; padding: 5pt 7pt; vertical-align: top; }
   th { text-align: start; font-weight: bold; }
@@ -101,7 +102,7 @@ function printStyle(style: LetterheadStyle) {
   .client-contents ul { list-style: none; margin-block: 4pt 0; padding: 0; }
   .client-contents li { margin-block: 3pt; break-inside: avoid; }
   .client-contents a:hover { text-decoration: underline; }
-  .footnotes { margin-block-start: 20pt; border-block-start: 1px solid #aeb8c5; font-size: 10pt; }
+  .footnotes { margin-block-start: 20pt; border-block-start: 1px solid #aeb8c5; font-size: ${style.footnoteFontSize ?? 10}pt; }
   .footnotes ol { padding-inline-start: 18pt; }
   .client-page-break { border-block-start: 1px dashed #aeb8c5; margin-block: 14pt; color: #52637b; font-size: 9pt; }
   .footnotes li { white-space: pre-wrap; break-inside: avoid; }

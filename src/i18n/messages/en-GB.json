@@ -756,6 +756,10 @@
     "fontAvailability": "Fonts depend on availability on your device.",
     "sampleTitle": "Sample contract layout",
     "bodyFontSize": "Body text size (pt)",
+    "listIndent": "List indentation",
+    "footnoteFontSize": "Footnote text size",
+    "footnoteFormatDefault": "Format default",
+    "points": "{size, number} pt",
     "invalidBodySize": "Choose a body text size from 10 to 14 points in half-point steps.",
     "invalidStyle": "Choose margins between 15 and 35 mm, and use a dark heading colour.",
     "errors": {

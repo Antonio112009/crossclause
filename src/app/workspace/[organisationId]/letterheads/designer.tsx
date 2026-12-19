@@ -6,7 +6,9 @@ import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import type { ClientDraft } from "@/lib/contract"
 import {
-  letterheadBodySize, letterheadLogoAlignments, letterheadMarginLineLimit, letterheadHeadingLimit, letterheadNameLimit, letterheadPaper, letterheadTypefaces, letterheadWatermarks, parseLetterhead, parseLetterheadBodySize, type LetterheadDetails, type LetterheadLogoAlignment, type LetterheadWatermark,
+  letterheadBodySize, letterheadFootnoteSizes, letterheadHeadingLimit, letterheadListIndent, letterheadLogoAlignments,
+  letterheadMarginLineLimit, letterheadNameLimit, letterheadPaper, letterheadTypefaces, letterheadWatermarks, parseLetterhead,
+  parseLetterheadBodySize, type LetterheadDetails, type LetterheadLogoAlignment, type LetterheadWatermark,
 } from "@/lib/letterheads"
 import { inspectStaticLetterheadPng, letterheadLogoBytes } from "@/lib/letterhead-logo"
 import { renderPrintDocument } from "@/lib/print-document"
@@ -29,15 +31,17 @@ const sample: ClientDraft = {
     blocks: [{ kind: "paragraph", content: [
       { kind: "text", text: "The supplier will provide an initial report in the agreed format.", marks: [] },
       { kind: "footnote", text: "An example client-facing footnote." },
-    ] }],
+    ] }, { kind: "bulletList", items: [[{
+      kind: "paragraph", content: [{ kind: "text", text: "Include the agreed delivery dates.", marks: [] }],
+    }]] }],
   }],
 }
 
 type SaveLetterhead = (_previous: string | null, form: FormData) => Promise<string | null>
 type LogoUpload = { file: File; source: string }
-type LetterheadForm = Omit<LetterheadDetails, "margin" | "cover" | "contents" | "footer" | "runningHeader" | "watermark" | "bodyFontSize" | "logoAlignment"> & {
+type LetterheadForm = Omit<LetterheadDetails, "margin" | "cover" | "contents" | "footer" | "runningHeader" | "watermark" | "bodyFontSize" | "logoAlignment" | "listIndent" | "footnoteFontSize"> & {
   margin: string; bodyFontSize: string; cover: boolean; contents: boolean; footer: string; runningHeader: string; watermark: LetterheadWatermark;
-  logoAlignment: LetterheadLogoAlignment; logo?: LogoUpload | null
+  logoAlignment: LetterheadLogoAlignment; logo?: LogoUpload | null; listIndent: string; footnoteFontSize: string
 }
 type LetterheadEdits = { values: LetterheadForm; previous: LetterheadForm[]; field?: keyof LetterheadForm }
 
@@ -48,7 +52,8 @@ export function LetterheadDesigner({ initial, action, editing, initialLogo }: {
   const saved: LetterheadForm = { ...initial, margin: String(initial.margin),
     bodyFontSize: String(initial.bodyFontSize ?? letterheadBodySize.default), cover: Boolean(initial.cover),
     contents: Boolean(initial.contents), footer: initial.footer ?? "", runningHeader: initial.runningHeader ?? "",
-    watermark: initial.watermark ?? "none", logoAlignment: initial.logoAlignment ?? "automatic", logo: undefined }
+    watermark: initial.watermark ?? "none", logoAlignment: initial.logoAlignment ?? "automatic", logo: undefined,
+    listIndent: String(initial.listIndent ?? letterheadListIndent.default), footnoteFontSize: String(initial.footnoteFontSize ?? "") }
   const [edits, setEdits] = useState<LetterheadEdits>({ values: saved, previous: [] })
   const [message, submit, pending] = useActionState(action ?? (async () => null), null)
   const [logoError, setLogoError] = useState(false)
@@ -160,6 +165,21 @@ export function LetterheadDesigner({ initial, action, editing, initialLogo }: {
           <input id="letterhead-body-font-size" name="bodyFontSize" type="number" required value={values.bodyFontSize}
             min={letterheadBodySize.min} max={letterheadBodySize.max} step={letterheadBodySize.step}
             onChange={event => field("bodyFontSize", event.target.value)} />
+        </div>
+        <div className="identity-input">
+          <label htmlFor="letterhead-list-indent">{t("listIndent")}</label>
+          <select id="letterhead-list-indent" name="listIndent" value={values.listIndent}
+            onChange={event => field("listIndent", event.target.value)}>
+            {letterheadListIndent.choices.map(size => <option key={size} value={size}>{t("points", { size })}</option>)}
+          </select>
+        </div>
+        <div className="identity-input">
+          <label htmlFor="letterhead-footnote-font-size">{t("footnoteFontSize")}</label>
+          <select id="letterhead-footnote-font-size" name="footnoteFontSize" value={values.footnoteFontSize}
+            onChange={event => field("footnoteFontSize", event.target.value)}>
+            <option value="">{t("footnoteFormatDefault")}</option>
+            {letterheadFootnoteSizes.map(size => <option key={size} value={size}>{t("points", { size })}</option>)}
+          </select>
         </div>
         <div className="identity-input">
           <label htmlFor="letterhead-colour">{t("headingColour")}</label>
