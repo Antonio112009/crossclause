@@ -138,11 +138,11 @@ Underline text with a relevant AI suggestion. Click, tap or focus and activate t
 <a id="ux-010"></a>
 ### UX-010 · M0 · verified · Keep the contract visually prominent
 
-Use a restrained corporate style with the typographic hierarchy of a legal document. In light mode place a white document on pale grey surfaces with navy headings and limited blue accents for actions, focus and selection. Use readable body type, clear clause numbering and consistent spacing. Keep toolbars compact and secondary controls visually quiet. Preserve [theme and print separation](#ux-001).
+Use a restrained corporate style with the typographic hierarchy of a legal document. In light mode, use a soft blue canvas with white document and panel surfaces, navy headings and blue accents for actions, focus and selection. Apply the blue selection fill to the active contract tab, the current clause and the selected editor controls. Keep success feedback visually distinct. Use readable body type, clear clause numbering and consistent spacing. Keep toolbars compact and secondary controls visually quiet. Preserve [theme and print separation](#ux-001).
 
 Use stronger type for the active contract tab and the current clause. Retain the visible keyboard focus outline when opening an internal reference.
 
-**Acceptance.** On desktop and tablet, distinguish the active document, current clause, primary action and focused control without relying on colour alone. Check dense tables and long definitions at 200% zoom. Interface colours must not override a company’s printed letterhead.
+**Acceptance.** On desktop and tablet, distinguish the active document, current clause, primary action and focused control without relying on colour alone. Verify the blue canvas and selection beside a white editor sheet. Check dense tables and long definitions at 200% zoom. Interface colours must not override a company’s printed letterhead.
 
 **Evidence.** [Chromium editor layout and printed letterhead at desktop, tablet and 200% zoom](../../tests/requirements/UX-010/layout.test.mjs).
 
