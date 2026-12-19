@@ -46,8 +46,12 @@ case "$1 $2" in
       fi
     elif [[ "$*" == *" psql "* && "$*" == *" --single-transaction "* ]]; then
       program=$(cat)
-      [[ "$program" == *'AS journal_incomplete'* ]]
-      printf '0\\t0\\n'
+      [[ "$program" == *'AS journal_incomplete'* && "$program" == *"removed_projects"* ]]
+      if [[ "$CROSSCLAUSE_RESTORE_TEST_MODE" == 'invalid-replay-result' ]]; then
+        printf '0\\t0\\n'
+      else
+        printf '0\\t0\\t0\\n'
+      fi
     else
       cat >/dev/null
     fi ;;
@@ -140,6 +144,7 @@ test("OPS-004 restores an installation archive with complete settings and reject
 
 for (const [mode, error] of [
   ["restore-error", /^Could not restore the PostgreSQL archive\.$/m],
+  ["invalid-replay-result", /^The recovery database did not report the replay result\.$/m],
   ["unclean-stop", /^The recovery database did not shut down cleanly\.$/m],
 ]) {
   test("OPS-004 discards the new volume after " + mode, async t => {

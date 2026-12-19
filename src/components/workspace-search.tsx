@@ -52,6 +52,7 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
   filtered: boolean
 }) {
   const t = useTranslations("workspaceSearch")
+  const noteReason = useTranslations("editorInspector.noteReasons")
   const format = useFormatter()
   if (!hits.length) return <>
     <p className="projects-empty">{t("empty")}</p>
@@ -75,6 +76,7 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
               hit.starterVersion ? t("starterVersion", { number: hit.starterVersion }) : undefined,
               hit.revision !== null && (hit.clause || hit.snapshotId || hit.decision || hit.approval || hit.partyRole || hit.starterVersion) ? t("revision", { number: hit.revision }) : undefined,
               hit.approval ? t(`reviewStatus.${hit.approval}`) : undefined,
+              hit.question ? t(hit.question.resolved ? "questionResolved" : "questionOpen") : undefined,
               hit.partyRole ? t("displayRole", { role: hit.partyRole }) : undefined,
               hit.matchedDate ? format.dateTime(new Date(hit.matchedDate + "T00:00:00Z"),
                 { dateStyle: "medium", timeZone: "UTC" }) : undefined].filter(Boolean).join(" · ")
@@ -83,7 +85,8 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
             return <li className={value ? "clause-search-result" : undefined} key={href}>
               <Link href={href} prefetch={hit.noteId || hit.decision ? false : undefined} className="organisation-link workspace-search-result">
                 <span className="organisation-title">
-                  <strong>{hit.kind === "note" || hit.kind === "reply" || hit.kind === "decision" ? t(hit.kind) : hit.title}</strong>
+                  <strong>{hit.question ? noteReason(hit.question.reason) :
+                    hit.kind === "note" || hit.kind === "reply" || hit.kind === "decision" ? t(hit.kind) : hit.title}</strong>
                   {source && <span>{source}</span>}
                   {hit.snippet && <span className="workspace-search-snippet">{hit.snippet}</span>}
                 </span>

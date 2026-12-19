@@ -30,10 +30,11 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund pnpm@12.29.0
           echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
-      - name: Install browser verification dependencies
+      - name: Install browser and document verification dependencies
         run: |
           pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
           pnpm exec playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends poppler-utils
       - name: Build the production application
         run: pnpm build
         env:
@@ -41,6 +42,9 @@ jobs:
       - name: Test PostgreSQL, application permissions and HTTP routes
         if: matrix.group == 1
         run: bash scripts/test-postgres.sh --with-http
+      - name: Rehearse the systemd backup timer and alerts
+        if: matrix.group == 1
+        run: sudo bash tests/requirements/OPS-004/systemd-rehearsal.sh
       - name: Execute the assigned requirements
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"

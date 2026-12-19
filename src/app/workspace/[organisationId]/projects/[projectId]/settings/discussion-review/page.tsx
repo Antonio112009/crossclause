@@ -43,7 +43,11 @@ export default async function DiscussionReviewPage({ params, searchParams }: {
     <Link href={settingsHref + "#project-retention-title"} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {t("back")}
     </Link>
-    <header className="workspace-intro"><h1>{t("title")}</h1></header>
+    <header className="workspace-intro"><h1>{t("title")}</h1>
+      <Link href={reviewHref + "/completed"} className="text-sm font-medium text-primary underline" prefetch={false}>
+        {t("history")}
+      </Link>
+    </header>
     {review.held ? <p role="status">{retention("onHold")}</p> : !review.scheduled ?
       <p role="status">{retention("unscheduled")}</p> : <section className="workspace-projects" aria-label={t("title")}>
         {review.discussions.length ? <ul className="organisation-list">

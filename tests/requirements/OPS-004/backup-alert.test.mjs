@@ -15,15 +15,15 @@ async function alertFixture(t) {
   const root = await mkdtemp(join(tmpdir(), "crossclause-backup-alert-"))
   t.after(() => rm(root, { force: true, recursive: true }))
   const config = join(root, "operator home", ".config", "crossclause")
-  const state = join(root, "host state", "crossclause-backup")
+  const stateHome = join(root, "host state")
+  const state = join(stateHome, "crossclause-backup")
   await mkdir(config, { recursive: true, mode: 0o700 })
-  await mkdir(state, { recursive: true, mode: 0o700 })
   await copyFile(new URL("backup-alert.sh", deployment), join(config, "backup-alert.sh"))
   return {
     root, config, state, record: join(state, "last-failure"),
     hook: (body, mode = 0o700) => writeFile(join(config, "backup-alert-hook"), `#!/bin/bash\nset -eu\n${body}\n`, { mode }),
     trigger: (result, extra = {}) => run("bash", [join(config, "backup-alert.sh"), join(config, "backup-alert-hook")], {
-      env: { ...process.env, STATE_DIRECTORY: state, MONITOR_SERVICE_RESULT: result,
+      env: { ...process.env, XDG_STATE_HOME: stateHome, MONITOR_SERVICE_RESULT: result,
         MONITOR_EXIT_STATUS: privateText, CROSSCLAUSE_AUTH_SECRET: privateText, ...extra },
     }),
   }
@@ -36,8 +36,6 @@ test("OPS-004 a missing marker leaves the host failure alert available without a
   const marker = /^ExecStartPre=\/usr\/bin\/test -f \$\{CROSSCLAUSE_BACKUP_DIRECTORY\}\/(.+)$/m.exec(backup)?.[1]
   assert(marker)
   assert.match(backup, /^OnFailure=crossclause-backup-alert\.service$/m)
-  assert.match(alert, /^StateDirectory=crossclause-backup$/m)
-  assert.match(alert, /^StateDirectoryMode=0700$/m)
   assert.match(alert, /^SyslogLevel=err$/m)
   assert.match(alert, /^TimeoutStartSec=30s$/m)
   assert.match(alert, /^ExecStart=\/usr\/bin\/bash "%h\/\.config\/crossclause\/backup-alert\.sh" "%h\/\.config\/crossclause\/backup-alert-hook"$/m)
@@ -49,6 +47,7 @@ test("OPS-004 a missing marker leaves the host failure alert available without a
   assert.match(stderr, /Crossclause installation backup failed .*\(exit-code\).*crossclause-backup\.service/)
   assert.equal(stdout, "")
   assert(!record.includes(privateText) && !stderr.includes(privateText))
+  assert.equal((await stat(fixture.state)).mode & 0o777, 0o700)
   assert.equal((await stat(fixture.record)).mode & 0o777, 0o600)
   assert.deepEqual(await readdir(fixture.state), ["last-failure"])
 })

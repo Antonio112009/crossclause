@@ -83,6 +83,7 @@ export async function saveOrganisationIsolation(organisationId: string, version:
   if (saved !== "saved") return t("isolationFailed")
   revalidatePath("/workspace")
   revalidatePath(`/workspace/${organisationId}`)
+  revalidatePath(`/workspace/${organisationId}/security`)
   return null
 }
 

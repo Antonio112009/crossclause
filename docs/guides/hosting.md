@@ -183,11 +183,13 @@ CROSSCLAUSE_RECOVERY_VOLUME=$(bash scripts/restore-database.sh /mnt/crossclause-
   export CROSSCLAUSE_RECOVERY_VOLUME
 ```
 
-The command applies the journal inside the isolated recovery database and reports separate counts for matching integrity runs and discussions removed. Replaying a journal after those rows are gone is safe. An invalid journal or a replay failure prevents the command from returning a staged volume. When the archive records completed deletions, the supplied journal must cover each recorded run or discussion by its type and exact organisation, project and contract. The archive ledger only establishes deletions already recorded when the backup was taken. [PostgreSQL transaction handling in psql](https://www.postgresql.org/docs/19/app-psql.html#APP-PSQL-OPTION-SINGLE-TRANSACTION).
+The command applies the journal inside the isolated recovery database and reports separate counts for integrity runs, discussions and projects removed. Replaying a journal after those records are gone is safe. An invalid journal or a replay failure prevents the command from returning a staged volume. The supplied journal must cover every completed operation already in the archive by its type and exact identifiers. The archive ledger establishes deletions recorded by the time the backup was taken. [PostgreSQL transaction handling in psql](https://www.postgresql.org/docs/19/app-psql.html#APP-PSQL-OPTION-SINGLE-TRANSACTION).
 
 The same option accepts the installation’s protected journal directory. The directory marker `.format` contains `crossclause-retention-directory-1`. Each operation uses a regular file named `<operation-uuid>.tsv` with one tab-separated line containing its state, `integrity-run` and the four identifiers in the order above. Use lower-case UUIDs. Recovery replays `completed` records and skips `cancelled` records. A `pending` record requires reconciliation with the source database before staging can start. Keep one journal directory per installation on independent storage.
 
-The `crossclause-retention-directory-2` marker also accepts `clause-discussion` records. The four identifiers are the organisation, project, contract and note UUIDs. The same directory can hold both types. The integrity-run deletion command accepts either directory format. Use the newer recovery command for a version 2 directory.
+The `crossclause-retention-directory-2` marker also accepts `clause-discussion` records. The four identifiers are the organisation, project, contract and note UUIDs.
+
+The `crossclause-retention-directory-3` marker also accepts `archived-project` records. After the state and type, the record contains the organisation UUID, project UUID and UTC project creation time with six fractional digits. Keep the records for all resource types in the same directory. Use matching or newer recovery tooling for the directory version.
 
 The recovery command holds a `.lock` directory until staging finishes. The deletion operator must use the same lock. If a process stopped while holding it, establish that the process has terminated before removing an empty stale lock. Keep the original installation from making further changes during a recovery cut-over.
 
@@ -201,6 +203,26 @@ bash scripts/purge-integrity-run.sh /mnt/crossclause-retention ORGANISATION_ID P
 
 The command returns `completed` or `cancelled`. It cancels a stale request if the run, confirming owner, retention policy or preservation hold changed. If the operation is interrupted, retry with the same identifiers, journal directory and source installation. The database outcome settles an uncertain commit. Keep the journal available for all archive recoveries. If a failed process left a stale lock, establish that it has terminated and clear its temporary files from `.lock` before removing the lock. Never discard an unresolved pending record to make recovery proceed.
 
+### Complete a confirmed discussion deletion
+
+Use the request reference shown in the discussion retention review. Use the same private journal directory as integrity-run deletion. The operator command upgrades a first-format directory under the journal lock before it records a discussion operation.
+
+```sh
+bash scripts/purge-discussion.sh /mnt/crossclause-retention ORGANISATION_ID PROJECT_ID REQUEST_ID
+```
+
+The command returns `completed` or `cancelled`. A new reply, changed reaction count, changed retention policy, preservation hold or loss of the confirming owner’s access can cancel the request. After an interrupted operation, repeat the command against the same source installation and journal directory. Use recovery tooling that reads the second journal format.
+
+### Complete a confirmed archived-project deletion
+
+An organisation owner reviews the dependencies and confirms the request after the archive retention period. Give the Compose operator the request reference and the organisation and project identifiers. Use the installation’s existing independent journal directory. The command upgrades it under the journal lock when required.
+
+```sh
+bash scripts/purge-project.sh /mnt/crossclause-retention ORGANISATION_ID PROJECT_ID REQUEST_ID
+```
+
+The command returns `completed` or `cancelled`. It rechecks the owner, preservation hold, retention period and the dependency counts. Schedule larger deletions during a maintenance window because PostgreSQL blocks writes to the inventory tables while it checks and removes the project. If interrupted, retry with the same identifiers, journal and source installation. Retain the journal when restoring any older copy. [PostgreSQL table locks](https://www.postgresql.org/docs/19/explicit-locking.html#LOCKING-TABLES).
+
 ### Check backup expiry after a deletion
 
 Set `CROSSCLAUSE_BACKUP_RETENTION_DAYS` to a whole number from 1 to 36,500 for backups covered by your storage retention policy. The database and installation backup commands record the date at publication. For scheduled backups set the same value in the backup service’s environment file. Set a matching lifecycle on the backup storage.
@@ -208,11 +230,12 @@ Set `CROSSCLAUSE_BACKUP_RETENTION_DAYS` to a whole number from 1 to 36,500 for b
 ```sh
 CROSSCLAUSE_BACKUP_RETENTION_DAYS=30 bash scripts/backup-database.sh /mnt/crossclause-backups
 bash scripts/report-integrity-backup-expiry.sh /mnt/crossclause-backups ORGANISATION_ID PROJECT_ID REQUEST_ID
+bash scripts/report-discussion-backup-expiry.sh /mnt/crossclause-backups ORGANISATION_ID PROJECT_ID DISCUSSION_REQUEST_ID
 ```
 
 Run the report against the installation where the deletion completed. It reads the selected local archive directory and reports the last scheduled expiry in UTC. `overdue` means the archive is still present after its date. `unknown` means the directory changed during the scan, an archive could not be inspected, or a matching archive has no valid recorded date. `none` means the selected directory holds no matching archive. Retain the independent deletion journal and account for copies on other storage separately.
 
-Pass `--publish` immediately after the request identifier to share the aggregate result with the project owner. The completed deletions page in project settings shows the inspection time and reported expiry. A newer inspection supersedes an older one. The report retains no storage paths or archive contents.
+Pass `--publish` immediately after the request identifier to share the aggregate result with the project owner. The completed deletions pages for checks and discussions show the inspection time and reported expiry. A newer inspection supersedes an older one. The report retains no storage paths or archive contents.
 
 ### Schedule a daily backup on Linux
 
@@ -247,17 +270,24 @@ The timer runs at 02:15 UTC and catches up one missed backup when it resumes. Ke
 
 ### Receive backup failure alerts
 
-A failed backup starts `crossclause-backup-alert.service`, including when the backup target marker is missing. The alert service logs an error and records the last failure on the operator’s host state storage. The host state path is independent of the backup destination. The record remains available after later successful backups.
+A failed backup starts `crossclause-backup-alert.service`, including when the backup target marker is missing. The alert service logs an error and records the last failure on the operator’s host state storage. The alert creates a directory accessible only to the operator under the user’s XDG state directory. The host state path is independent of the backup destination. The record remains available after later successful backups.
 
 ```sh
 journalctl --user -u crossclause-backup-alert.service -n 20
 cat "${XDG_STATE_HOME:-$HOME/.local/state}/crossclause-backup/last-failure"
 ```
 
-To connect the alert to host monitoring, install an executable local handler at `~/.config/crossclause/backup-alert-hook` with mode `0700`. It receives three lines on standard input containing the backup unit, UTC failure time and result category. Give the handler any additional configuration it needs using its own protected files. Its output stays outside the journal. If the handler fails, the alert service records a delivery error and keeps the failure record. The alert unit has a 30-second start timeout. [systemd failure dependencies](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html#OnFailure=) · [systemd state directories and failure metadata](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#StateDirectory=)
+To connect the alert to host monitoring, install an executable local handler at `~/.config/crossclause/backup-alert-hook` with mode `0700`. It receives three lines on standard input containing the backup unit, UTC failure time and result category. Give the handler any additional configuration it needs using its own protected files. Its output stays outside the journal. If the handler fails, the alert service records a delivery error and keeps the failure record. The alert unit has a 30-second start timeout. [systemd failure dependencies](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html#OnFailure=) · [systemd failure metadata](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#%24MONITOR_SERVICE_RESULT)
 
 ### Upgrade rehearsal
 
-Pause writes and queue processing for a consistent backup. Take an installation backup and save the separate host configuration and keys. Restore to an isolated host to verify. Review schema changes and rehearse migrations on a copy before upgrading. Afterwards test permissions, saving, search and export.
+Create a separate pre-upgrade directory on mounted, protected backup storage. Stop the web service and integrity worker, keeping PostgreSQL running. Use the same Compose project and environment as the deployed installation.
+
+```sh
+docker compose stop web integrity-worker
+bash scripts/backup-installation.sh /mnt/crossclause-backups/pre-upgrade
+```
+
+Keep the host configuration and keys on their separate protected storage. Restore the archive to an isolated Compose project and compare the recovered image identifiers against `installation-info.txt`. Review schema changes and rehearse migrations on a copy before upgrading. Afterwards test permissions, saving, search and export.
 
 On failure stop writes. Revert images if the old version supports the schema. Otherwise restore the entire pre-migration set to separate volumes, replay deletions, verify hashes and permissions, then switch the proxy. Retain original volumes until verified. Record recovery time and potential data loss window.

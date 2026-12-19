@@ -904,4 +904,40 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (98);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 99
+) AS apply_complete_discussion_deletions \gset
+
+\if :apply_complete_discussion_deletions
+  \ir migrations/0099_complete_discussion_deletions.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (99);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 100
+) AS apply_discussion_backup_expiry_reports \gset
+
+\if :apply_discussion_backup_expiry_reports
+  \ir migrations/0100_discussion_backup_expiry_reports.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (100);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 101
+) AS apply_project_deletion_requests \gset
+
+\if :apply_project_deletion_requests
+  \ir migrations/0101_project_deletion_requests.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (101);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 102
+) AS apply_execute_project_deletions \gset
+
+\if :apply_execute_project_deletions
+  \ir migrations/0102_execute_project_deletions.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (102);
+\endif
+
 COMMIT;

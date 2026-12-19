@@ -19,6 +19,8 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 export CROSSCLAUSE_IMAGE=crossclause:local CROSSCLAUSE_ORIGIN=https://localhost
 for setting in CROSSCLAUSE_DB_ADMIN_PASSWORD CROSSCLAUSE_MIGRATOR_PASSWORD CROSSCLAUSE_AUTH_PASSWORD CROSSCLAUSE_APP_PASSWORD CROSSCLAUSE_AUTH_SECRET; do
@@ -92,12 +94,19 @@ cat > "$work/shims/docker" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ -n "${CROSSCLAUSE_FIXTURE_RESTORE_TRACE:-}" ]]; then printf '%s\n' "$*" >> "$CROSSCLAUSE_FIXTURE_RESTORE_TRACE"; fi
+if [[ -n "${CROSSCLAUSE_FIXTURE_CHANGE_ARCHIVE:-}" && " $* " == *' --table=clause_note '* ]]; then
+  "$CROSSCLAUSE_FIXTURE_DOCKER" "$@"
+  for file in database.dump backup-info.txt SHA256SUMS retention-info.txt RETENTION-SHA256SUMS; do
+    cp -- "$CROSSCLAUSE_FIXTURE_REPLACEMENT_ARCHIVE/$file" "$CROSSCLAUSE_FIXTURE_CHANGE_ARCHIVE/$file"
+  done
+  exit 0
+fi
 if [[ ${CROSSCLAUSE_FIXTURE_LOSE_RESULT:-0} != 1 || " $* " != *' --file=- '* ]]; then
   exec "$CROSSCLAUSE_FIXTURE_DOCKER" "$@"
 fi
 query=$(cat)
 printf '%s\n' "$query" | "$CROSSCLAUSE_FIXTURE_DOCKER" "$@"
-if [[ "$query" == *'SELECT crossclause.complete_integrity_deletion('* ]]; then exit 75; fi
+if [[ "$query" == *'SELECT crossclause.:"completion_function"('* ]]; then exit 75; fi
 STUB
 chmod 700 "$work/shims/sync" "$work/shims/docker"
 
@@ -275,8 +284,191 @@ printf 'crossclause-retention-deletions-1\nintegrity-run\t%s\t%s\t%s\t%s\n' \
 expect_recovery_failure 'The deletion journal omits a completed deletion recorded in the archive.' \
   --replay-deletions "$work/other-organisation.tsv"
 
-printf '%s\n' 'crossclause-retention-directory-2' > "$work/journal/.format"
+discussion_owner=$(run_sql "SELECT created_by FROM crossclause.contract
+  WHERE (organisation_id, project_id, contract_id) = ('$organisation', '$project', '$contract')")
+run_sql "
+  INSERT INTO crossclause.project_retention_event (organisation_id, project_id, version, request_id,
+    discussion_days, check_days, recorded_by, author_name)
+  VALUES ('$organisation', '$project', 2, gen_random_uuid(), 1, 2, '$discussion_owner', 'Fixture owner');
+  INSERT INTO crossclause.project_preservation_hold_event (organisation_id, project_id, version, request_id,
+    active, reason, recorded_by, author_name)
+  VALUES ('$organisation', '$project', 2, gen_random_uuid(), false, 'Fixture release', '$discussion_owner', 'Fixture owner');
+  UPDATE crossclause.clause_note SET created_at = clock_timestamp() - interval '100 hours' WHERE organisation_id = '$organisation';
+  UPDATE crossclause.clause_note_activity SET created_at = clock_timestamp() - interval '100 hours'
+    WHERE organisation_id = '$organisation';" >/dev/null
+
+request_discussion() {
+  run_sql "SET crossclause.organisation_id = '$organisation'; SET crossclause.actor_id = '$discussion_owner';
+    SET ROLE crossclause_app;
+    INSERT INTO crossclause.discussion_deletion_request
+      (organisation_id, project_id, contract_id, note_id, anchor_revision, policy_version, hold_version,
+       activity_position, reaction_count, request_id, recorded_by, author_name)
+    SELECT candidate.organisation_id, candidate.project_id, candidate.contract_id, candidate.note_id,
+      candidate.anchor_revision, candidate.policy_version, candidate.hold_version, candidate.activity_position,
+      candidate.reaction_count, gen_random_uuid(), actor.account_id, actor.display_name
+    FROM crossclause.discussion_deletion_candidate AS candidate
+    JOIN crossclause.account AS actor ON actor.account_id = '$discussion_owner'
+    WHERE (candidate.project_id, candidate.contract_id, candidate.note_id) = ('$project', '$contract', '$1')
+      AND candidate.review_at <= statement_timestamp()
+    RETURNING request_id;"
+}
+purge_discussion() {
+  PATH="$work/shims:$PATH" bash scripts/purge-discussion.sh "$work/journal" "$1" "$project" "$2" "${options[@]}"
+}
+expect_discussion_failure() {
+  if purge_discussion "$1" "$2" > "$work/output" 2> "$work/error"; then
+    echo 'Expected the discussion operator command to stop.' >&2
+    return 1
+  fi
+  test ! -s "$work/output"
+  grep -Fxq "$3" "$work/error" || { cat "$work/error" >&2; return 1; }
+  test ! -e "$work/journal/.lock"
+}
+discussion_request=$(request_discussion "$run")
+[[ "$discussion_request" =~ ^[a-f0-9-]{36}$ ]]
+expect_discussion_failure "$other_organisation" "$discussion_request" 'No confirmed deletion request matches the supplied identifiers.'
+discussion_operation=$(run_sql "SELECT operation_id FROM crossclause.discussion_deletion_request WHERE request_id = '$discussion_request'")
+discussion_record="$work/journal/$discussion_operation.tsv"
+CROSSCLAUSE_FIXTURE_SYNC_FAIL=1 expect_discussion_failure "$organisation" "$discussion_request" 'Could not upgrade the deletion journal durably.'
+test "$(cat "$work/journal/.format")" = crossclause-retention-directory-1
+test ! -e "$discussion_record"
+
+test "$(run_sql "BEGIN;
+  SET LOCAL crossclause.organisation_id = '$other_organisation';
+  SET LOCAL crossclause.actor_id = '$discussion_owner';
+  SELECT crossclause.complete_discussion_deletion('$organisation', '$project', '$discussion_request');
+  SELECT current_setting('crossclause.organisation_id') = '$other_organisation'
+    AND current_setting('crossclause.actor_id') = '$discussion_owner';
+  ROLLBACK;")" = $'completed\nt'
+test "$(run_sql 'SELECT count(*) FROM crossclause.discussion_deletion_outcome')" = 0
+
+if docker exec "$source_db" psql -X -qAt -v ON_ERROR_STOP=1 -d crossclause -U crossclause_app \
+  -c "SELECT crossclause.complete_discussion_deletion('$organisation', '$project', '$discussion_request')" > "$work/refused" 2>&1; then
+  echo 'The application role could invoke the discussion operator command.' >&2
+  exit 1
+fi
+grep -Fq 'permission denied for function complete_discussion_deletion' "$work/refused"
+run_sql "CREATE TABLE public.purge_fixture_discussion_dependency (
+  organisation_id uuid, project_id uuid, contract_id uuid, note_id uuid,
+  FOREIGN KEY (organisation_id, project_id, contract_id, note_id) REFERENCES crossclause.clause_note);
+  INSERT INTO public.purge_fixture_discussion_dependency VALUES ('$organisation', '$project', '$contract', '$run');" >/dev/null
+expect_discussion_failure "$organisation" "$discussion_request" 'The deletion outcome is uncertain. Retry this request against the source database.'
+test "$(cat "$work/journal/.format")" = crossclause-retention-directory-2
+test "$(record_state "$discussion_record")" = pending
+test "$(run_sql 'SELECT count(*) FROM crossclause.discussion_deletion_outcome')" = 0
+test "$(run_sql "SELECT count(*) FROM crossclause.clause_reply_receipt WHERE organisation_id = '$organisation' AND note_id = '$run'")" = 1
+run_sql 'DROP TABLE public.purge_fixture_discussion_dependency' >/dev/null
+
+CROSSCLAUSE_FIXTURE_LOSE_RESULT=1 expect_discussion_failure "$organisation" "$discussion_request" \
+  'The deletion outcome is uncertain. Retry this request against the source database.'
+test "$(record_state "$discussion_record")" = pending
+test "$(run_sql "SELECT decision FROM crossclause.discussion_deletion_outcome WHERE request_id = '$discussion_request'")" = completed
+test "$(purge_discussion "$organisation" "$discussion_request")" = completed
+test "$(purge_discussion "$organisation" "$discussion_request")" = completed
+printf 'completed\tclause-discussion\t%s\t%s\t%s\t%s\n' "$organisation" "$project" "$contract" "$run" |
+  cmp -s -- "$discussion_record" -
+for table in clause_note clause_note_activity clause_note_reaction clause_reply_receipt; do
+  test "$(run_sql "SELECT count(*) FROM crossclause.$table WHERE organisation_id = '$organisation' AND note_id = '$run'")" = 0
+  test "$(run_sql "SELECT count(*) FROM crossclause.$table WHERE organisation_id = '$other_organisation' AND note_id = '$run'")" = 1
+done
+test "$(run_sql "SELECT count(*) FROM crossclause.discussion_deletion_request WHERE request_id = '$discussion_request'")" = 1
+test "$(run_sql "SELECT count(*) FROM crossclause.contract_revision WHERE organisation_id = '$organisation' AND contract_id = '$contract'")" = 1
 test "$(purge "$organisation" "$request")" = completed
+
+wait_for_discussion_change() {
+  local attempt
+  for ((attempt = 0; attempt < 40; attempt++)); do
+    if [[ $(run_sql "SELECT count(*) FROM pg_stat_activity
+      WHERE application_name = 'crossclause-fixture-discussion-change' AND wait_event = 'PgSleep'") == 1 ]]; then return 0; fi
+    sleep 0.05
+  done
+  return 1
+}
+
+reaction_request=$(request_discussion "$retry")
+[[ "$reaction_request" =~ ^[a-f0-9-]{36}$ ]]
+run_sql "BEGIN; SET LOCAL application_name = 'crossclause-fixture-discussion-change';
+  DELETE FROM crossclause.clause_note_reaction
+  WHERE (organisation_id, project_id, contract_id, note_id) = ('$organisation', '$project', '$contract', '$retry');
+  SELECT pg_sleep(2); COMMIT;" > "$work/reaction.log" &
+changing_discussion=$!
+wait_for_discussion_change
+test "$(purge_discussion "$organisation" "$reaction_request")" = cancelled
+wait "$changing_discussion"
+
+activity_request=$(request_discussion "$retry")
+[[ "$activity_request" =~ ^[a-f0-9-]{36}$ ]]
+run_sql "BEGIN; SET LOCAL application_name = 'crossclause-fixture-discussion-change';
+  INSERT INTO crossclause.clause_note_activity (organisation_id, project_id, contract_id, note_id, activity_id,
+    position, kind, body, applied, author_id, author_name)
+  VALUES ('$organisation', '$project', '$contract', '$retry', gen_random_uuid(), 2, 'reply',
+    'Concurrent fictional reply', true, '$discussion_owner', 'Fixture owner');
+  SELECT pg_sleep(2); COMMIT;" > "$work/activity.log" &
+changing_discussion=$!
+wait_for_discussion_change
+test "$(purge_discussion "$organisation" "$activity_request")" = cancelled
+wait "$changing_discussion"
+test "$(run_sql "SELECT count(*) FROM crossclause.clause_note_activity
+  WHERE organisation_id = '$organisation' AND note_id = '$retry'")" = 2
+
+run_sql "UPDATE crossclause.clause_note_activity SET created_at = clock_timestamp() - interval '100 hours'
+  WHERE organisation_id = '$organisation' AND note_id = '$retry';" >/dev/null
+discussion_hold_request=$(request_discussion "$retry")
+[[ "$discussion_hold_request" =~ ^[a-f0-9-]{36}$ ]]
+run_sql "INSERT INTO crossclause.project_preservation_hold_event (organisation_id, project_id, version, request_id,
+  active, reason, recorded_by, author_name)
+  VALUES ('$organisation', '$project', 3, gen_random_uuid(), true, 'Fixture hold', '$discussion_owner', 'Fixture owner');" >/dev/null
+test "$(purge_discussion "$organisation" "$discussion_hold_request")" = cancelled
+test "$(run_sql "SELECT count(*) FROM crossclause.clause_note WHERE organisation_id = '$organisation' AND note_id = '$retry'")" = 1
+
+report_discussion() {
+  PATH="$work/shims:$PATH" bash scripts/report-discussion-backup-expiry.sh "$1" "$organisation" "$project" \
+    "${2:-$discussion_request}" "${@:3}" "${options[@]}"
+}
+discussion_expiry=$(sed -n 's/^expires_unix=//p' "$archived_after_purge/retention-info.txt")
+discussion_expiry_utc=$(node -e 'console.log(new Date(Number(process.argv[1]) * 1000).toISOString().replace(".000Z", "Z"))' "$discussion_expiry")
+expected_discussion=$'status=scheduled\naffected_archives=3\nunknown_archives=0\ninventory_changed=false\nlast_expiry_utc='"$discussion_expiry_utc"
+test "$(report_discussion "$work/archives")" = "$expected_discussion"
+test "$(report_discussion "$work/legacy")" = $'status=unknown\naffected_archives=1\nunknown_archives=1\ninventory_changed=false\nlast_expiry_utc=unknown'
+test "$(report_discussion "$work/overdue")" = $'status=overdue\naffected_archives=1\nunknown_archives=0\ninventory_changed=false\nlast_expiry_utc=1970-01-02T00:00:00Z'
+
+mkdir "$work/after-discussion" "$work/replaced"
+replacement=$(CROSSCLAUSE_BACKUP_RETENTION_DAYS=90 bash scripts/backup-database.sh "$work/after-discussion" "${options[@]}")
+# The after-deletion archive still contains the other organisation's discussion with the same identifiers.
+test "$(report_discussion "$work/after-discussion")" = "$none"
+cp -R -- "$archive" "$work/replaced/"
+changed_archive="$work/replaced/$(basename -- "$archive")"
+test "$(CROSSCLAUSE_FIXTURE_CHANGE_ARCHIVE="$changed_archive" CROSSCLAUSE_FIXTURE_REPLACEMENT_ARCHIVE="$replacement" \
+  report_discussion "$work/replaced")" = $'status=unknown\naffected_archives=0\nunknown_archives=1\ninventory_changed=false\nlast_expiry_utc=unknown'
+
+test "$(run_sql 'SELECT count(*) FROM crossclause.discussion_backup_expiry_report')" = 0
+test "$(report_discussion "$work/archives" "$discussion_request" --publish)" = "$expected_discussion"$'\npublication=published'
+discussion_report="SELECT state || ':' || affected_archives || ':' || extract(epoch FROM last_expiry_at)::bigint
+  FROM crossclause.discussion_backup_expiry_report WHERE organisation_id = '$organisation' AND request_id = '$discussion_request'"
+test "$(run_sql "$discussion_report")" = "dated:3:$discussion_expiry"
+run_sql "UPDATE crossclause.discussion_backup_expiry_report SET inspected_at = clock_timestamp() + interval '1 minute'
+  WHERE organisation_id = '$organisation' AND request_id = '$discussion_request'" >/dev/null
+test "$(report_discussion "$work/after-discussion" "$discussion_request" --publish)" = "$none"$'\npublication=superseded'
+test "$(run_sql "$discussion_report")" = "dated:3:$discussion_expiry"
+
+report_as_owner="SET crossclause.organisation_id = '$organisation'; SET crossclause.actor_id = '$discussion_owner'; SET ROLE crossclause_app;"
+test "$(run_sql "$report_as_owner $discussion_report")" = "dated:3:$discussion_expiry"
+other_account=$(run_sql "SELECT account_id FROM crossclause.membership WHERE organisation_id = '$other_organisation'")
+test -z "$(run_sql "SET crossclause.organisation_id = '$organisation'; SET crossclause.actor_id = '$other_account';
+  SET ROLE crossclause_app; $discussion_report")"
+if run_sql "$report_as_owner UPDATE crossclause.discussion_backup_expiry_report SET inspected_at = now()
+  WHERE request_id = '$discussion_request'" > "$work/output" 2> "$work/error"; then
+  echo 'The application role rewrote a discussion expiry report.' >&2
+  exit 1
+fi
+grep -Fq 'permission denied' "$work/error"
+
+if report_discussion "$work/archives" "$discussion_hold_request" --publish > "$work/output" 2> "$work/error"; then
+  echo 'Reported archive expiry for a cancelled discussion deletion.' >&2
+  exit 1
+fi
+test ! -s "$work/output"
+grep -Fxq 'No completed deletion matches the supplied identifiers.' "$work/error"
 
 recovered_volume=$(bash scripts/restore-database.sh "$archived_after_purge" --replay-deletions "$work/journal" 2> "$work/restored")
 [[ "$recovered_volume" =~ ^[0-9a-f]{64}$ ]]
@@ -286,6 +478,7 @@ recovered_volume=
 
 recovered_volume=$(bash scripts/restore-database.sh "$archive" --replay-deletions "$work/journal" 2> "$work/restored")
 grep -Fxq 'Removed 1 integrity runs while replaying confirmed deletions.' "$work/restored"
+grep -Fxq 'Discussion removals during replay totalled 1.' "$work/restored"
 test ! -e "$work/journal/.lock"
 image=$("${compose[@]}" config --images db)
 recovered_db=$(docker create --network none \
@@ -301,3 +494,159 @@ test "$(docker exec "$recovered_db" "${psql[@]}" -qAt -c "SELECT count(*) FROM c
 test "$(docker exec "$recovered_db" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.integrity_run
   WHERE (organisation_id = '$organisation' AND run_id = '$retry' AND retry_of IS NULL)
     OR (organisation_id = '$other_organisation' AND run_id = '$run')")" = 2
+
+test "$(docker exec "$recovered_db" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.clause_note
+  WHERE organisation_id = '$organisation' AND note_id = '$run'")" = 0
+test "$(docker exec "$recovered_db" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.clause_note
+  WHERE (organisation_id = '$organisation' AND note_id = '$retry')
+    OR (organisation_id = '$other_organisation' AND note_id = '$run')")" = 2
+
+docker rm --force "$recovered_db" >/dev/null
+recovered_db=
+docker volume rm "$recovered_volume" >/dev/null
+recovered_volume=
+
+project_sibling=30000000-0000-4000-8000-000000000034
+shared_client=50000000-0000-4000-8000-000000000077
+private_conversation=50000000-0000-4000-8000-000000000078
+run_sql "INSERT INTO crossclause.project (organisation_id, project_id, name, created_by)
+  VALUES ('$organisation', '$project_sibling', 'Sibling fixture project', '$discussion_owner');
+  INSERT INTO crossclause.organisation_client (organisation_id, client_id, name, created_by)
+  VALUES ('$organisation', '$shared_client', 'Shared fixture client', '$discussion_owner');
+  INSERT INTO crossclause.project_client (organisation_id, project_id, client_id, linked_by)
+  VALUES ('$organisation', '$project', '$shared_client', '$discussion_owner'),
+    ('$organisation', '$project_sibling', '$shared_client', '$discussion_owner');
+  INSERT INTO crossclause.document_conversation (organisation_id, project_id, contract_id, actor_id, conversation_id, name)
+  VALUES ('$organisation', '$project', '$contract', '$discussion_owner', '$private_conversation', 'Private fixture');
+  INSERT INTO crossclause.document_conversation_turn (organisation_id, project_id, contract_id, actor_id,
+    conversation_id, request_id, revision, question, answer, passages)
+  VALUES ('$organisation', '$project', '$contract', '$discussion_owner', '$private_conversation', gen_random_uuid(),
+    1, 'Fictional private question', 'Fictional private answer', '[]');" >/dev/null
+mkdir "$work/project-before" "$work/project-after" "$work/incomplete-project-journal"
+active_archive=$(bash scripts/backup-database.sh "$work/project-before" "${options[@]}")
+project_created=$(run_sql "SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')
+  FROM crossclause.project WHERE (organisation_id, project_id) = ('$organisation', '$project')")
+
+run_sql "UPDATE crossclause.project SET archived_at = now() - interval '100 hours', settings_version = settings_version + 1
+  WHERE (organisation_id, project_id) = ('$organisation', '$project');
+  INSERT INTO crossclause.project_retention_event (organisation_id, project_id, version, request_id, archive_days, check_days,
+    recorded_by, author_name)
+  VALUES ('$organisation', '$project', 3, gen_random_uuid(), 1, 2, '$discussion_owner', 'Account A');
+  INSERT INTO crossclause.project_preservation_hold_event (organisation_id, project_id, version, request_id,
+    active, reason, recorded_by, author_name)
+  VALUES ('$organisation', '$project', 4, gen_random_uuid(), false, 'Fixture hold released', '$discussion_owner', 'Account A');" >/dev/null
+
+request_project() {
+  run_sql "$report_as_owner INSERT INTO crossclause.project_deletion_request
+    (organisation_id, project_id, settings_version, archived_at, policy_version, hold_version,
+     inventory, request_id, recorded_by, author_name)
+  SELECT organisation_id, project_id, settings_version, archived_at, policy_version, hold_version,
+         inventory, gen_random_uuid(), '$discussion_owner', 'Account A'
+  FROM crossclause.project_deletion_review WHERE (organisation_id, project_id) = ('$organisation', '$project')
+  RETURNING request_id;"
+}
+purge_project() {
+  PATH="$work/shims:$PATH" bash scripts/purge-project.sh "$work/journal" "$1" "$project" "$2" "${options[@]}"
+}
+
+stale_project_request=$(request_project)
+[[ "$stale_project_request" =~ ^[0-9a-f-]{36}$ ]]
+run_sql "INSERT INTO crossclause.document_export_event
+  (organisation_id, project_id, contract_id, snapshot_id, revision, actor_id, request_id)
+  SELECT organisation_id, project_id, contract_id, snapshot_id, revision, '$discussion_owner', gen_random_uuid()
+  FROM crossclause.contract_snapshot WHERE (organisation_id, project_id) = ('$organisation', '$project');" >/dev/null
+test "$(purge_project "$organisation" "$stale_project_request")" = cancelled
+test "$(run_sql "SELECT count(*) FROM crossclause.project WHERE organisation_id = '$organisation' AND project_id = '$project'")" = 1
+project_request=$(request_project)
+[[ "$project_request" =~ ^[0-9a-f-]{36}$ ]]
+test "$(run_sql "SELECT bool_or(has_function_privilege('crossclause_app', function, 'EXECUTE')) FROM
+  unnest(ARRAY['crossclause.register_project_deletion(uuid,uuid,uuid)',
+    'crossclause.complete_project_deletion(uuid,uuid,uuid)', 'crossclause.purge_project_data(uuid,uuid,timestamptz)']) AS function")" = f
+test "$(cat "$work/journal/.format")" = crossclause-retention-directory-3
+
+expect_project_failure() {
+  if purge_project "$1" "$project_request" > "$work/output" 2> "$work/error"; then
+    echo "Expected the project deletion command to stop." >&2
+    return 1
+  fi
+  test ! -s "$work/output"
+  grep -Fxq "$2" "$work/error" || { cat "$work/error" >&2; return 1; }
+  test ! -e "$work/journal/.lock"
+}
+expect_project_failure "$other_organisation" 'No confirmed deletion request matches the supplied identifiers.'
+run_sql "CREATE TABLE crossclause.fixture_unclassified_project_data (organisation_id uuid, project_id uuid);
+  INSERT INTO crossclause.fixture_unclassified_project_data VALUES ('$organisation', '$project');" >/dev/null
+expect_project_failure "$organisation" 'The deletion outcome is uncertain. Retry this request against the source database.'
+project_operation=$(run_sql "SELECT operation_id FROM crossclause.project_deletion_operation WHERE request_id = '$project_request'")
+[[ "$project_operation" =~ ^[0-9a-f-]{36}$ ]]
+project_record="$work/journal/$project_operation.tsv"
+test "$(record_state "$project_record")" = pending
+test "$(run_sql "SELECT count(*) FROM crossclause.document_conversation_turn WHERE organisation_id = '$organisation'")" = 1
+test -z "$(run_sql "SELECT decision FROM crossclause.project_deletion_operation WHERE request_id = '$project_request'")"
+run_sql 'DROP TABLE crossclause.fixture_unclassified_project_data' >/dev/null
+
+CROSSCLAUSE_FIXTURE_LOSE_RESULT=1 expect_project_failure "$organisation" \
+  'The deletion outcome is uncertain. Retry this request against the source database.'
+test "$(record_state "$project_record")" = pending
+test "$(run_sql "SELECT decision FROM crossclause.project_deletion_operation WHERE request_id = '$project_request'")" = completed
+if bash scripts/restore-database.sh "$active_archive" --replay-deletions "$work/journal" > "$work/output" 2> "$work/error"; then
+  echo 'Recovery accepted a pending project deletion.' >&2
+  exit 1
+fi
+grep -Fq 'The deletion journal contains a pending operation.' "$work/error"
+test "$(purge_project "$organisation" "$project_request")" = completed
+test "$(purge_project "$organisation" "$project_request")" = completed
+printf 'completed\tarchived-project\t%s\t%s\t%s\n' "$organisation" "$project" "$project_created" | cmp -s -- "$project_record" -
+test "$(run_sql "SELECT count(*) FROM crossclause.project_deletion_request WHERE request_id = '$project_request'")" = 1
+test "$(purge "$organisation" "$request")" = completed
+test "$(purge_discussion "$organisation" "$discussion_request")" = completed
+
+check_removed_project() {
+  local database=$1 table
+  for table in project contract contract_revision contract_snapshot clause_note clause_note_activity clause_note_reaction \
+      document_conversation document_conversation_turn document_export_event integrity_run contract_clause_search project_client; do
+    test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.$table
+      WHERE organisation_id = '$organisation' AND project_id = '$project'")" = 0
+  done
+  test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.project
+    WHERE (organisation_id, project_id) IN (('$other_organisation', '$project'), ('$organisation', '$project_sibling'))")" = 2
+  test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.organisation_client AS client
+    JOIN crossclause.project_client AS link USING (organisation_id, client_id)
+    WHERE (organisation_id, project_id, client_id) = ('$organisation', '$project_sibling', '$shared_client')")" = 1
+}
+check_removed_project "$source_db"
+
+after_project=$(bash scripts/backup-database.sh "$work/project-after" "${options[@]}")
+cp -- "$work/journal/.format" "$work/journal/"*.tsv "$work/incomplete-project-journal/"
+rm -- "$work/incomplete-project-journal/${project_record##*/}"
+if bash scripts/restore-database.sh "$after_project" --replay-deletions "$work/incomplete-project-journal" \
+   > "$work/output" 2> "$work/error"; then
+  echo 'Recovery accepted a journal missing its completed project deletion.' >&2
+  exit 1
+fi
+test ! -s "$work/output"
+grep -Fxq 'The deletion journal omits a completed deletion recorded in the archive.' "$work/error"
+
+cp -- "$project_record" "$work/journal/80000000-0000-4000-8000-000000000097.tsv"
+printf 'completed\tarchived-project\t%s\t%s\t2000-02-31T12:00:00.123456Z\n' "$other_organisation" "$project" \
+  > "$work/journal/80000000-0000-4000-8000-000000000098.tsv"
+if PATH="$work/shims:$PATH" CROSSCLAUSE_FIXTURE_RESTORE_TRACE="$work/project-restore-docker.log" \
+  bash scripts/restore-database.sh "$active_archive" --replay-deletions "$work/journal" > "$work/output" 2> "$work/error"; then
+  echo 'Recovery accepted an invalid project creation time.' >&2
+  exit 1
+fi
+test ! -e "$work/project-restore-docker.log"
+grep -Fxq 'The deletion journal directory format or records are invalid.' "$work/error"
+printf 'completed\tarchived-project\t%s\t%s\t2000-02-29T12:00:00.123456Z\n' "$other_organisation" "$project" \
+  > "$work/journal/80000000-0000-4000-8000-000000000098.tsv"
+recovered_volume=$(bash scripts/restore-database.sh "$active_archive" --replay-deletions "$work/journal" 2> "$work/restored")
+grep -Fxq 'Project removals during replay totalled 1.' "$work/restored"
+recovered_db=$(docker create --network none \
+  --mount "type=volume,source=$recovered_volume,target=/var/lib/postgresql" "$image")
+docker start "$recovered_db" >/dev/null
+for ((attempt = 0; attempt < 50; attempt++)); do
+  if docker exec "$recovered_db" pg_isready -h 127.0.0.1 -U postgres -d crossclause >/dev/null 2>&1; then break; fi
+  sleep 0.25
+done
+[[ $attempt -lt 50 ]]
+check_removed_project "$recovered_db"

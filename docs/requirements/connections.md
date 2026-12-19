@@ -111,6 +111,8 @@ Search project and contract names, current saved clause text and internal notes 
 
 Search ordered and unordered lists inside saved clauses, including nested items and their footnotes. Preserve reading order for quoted phrases, with the same project access and revision links as other clause text.
 
+Group clause flags separately as clause questions. Match the note text or the saved highlighted wording, and show the matched excerpt, recorded flag reason and current open or resolved state. Link to the exact discussion and show its original clause revision. Use the original posting date and the existing project and archive filters. Apply current discussion access to search text, snippets, counts and direct links. Removing or changing the clause leaves the original question searchable for authorised colleagues.
+
 Search the body of replies in accessible clause discussions separately from the original notes. Link a result to the exact reply in its original thread, using the reply’s posting date for date filters. Apply current project and discussion access to the result, snippet and count.
 
 In the current organisation’s search, match the answer or reason on the latest recorded decision for each drafting question. Group these results as drafting decisions. Show the project, contract, matched excerpt and recorded revision and link to that exact event in the private decision history. Use the event’s UTC recording date and the same project and archive filters as other internal records. Apply current history access to results, counts and direct links. Keep superseded decisions in the private history and leave the scope of combined organisation searches unchanged.
@@ -129,6 +131,44 @@ From version history, explicitly open a search scoped to one saved revision of o
 
 An editor or reader can explicitly include named versions in workspace search. Match the current display label and the original snapshot name using the same words or quoted phrase as the ordinary search. Keep this option off by default. Group matches separately, show their contract, project and saved revision, and open the exact named entry in version history. Apply project and archive access to the snapshot itself. Apply governing law, internal review status and party role to the saved revision, and apply contract tags and source starter to its contract. A clause purpose filter limits results to clauses. Date filters use the day the snapshot was named in UTC. An inaccessible version contributes neither a match nor a count.
 
-**Acceptance.** Editors find a term in a clause and note. Readers see no trace of restricted notes in suggestions or counts. Find the latest private answer with a quoted phrase, open its exact recorded decision and follow its clause revision. A reviewer, reader or editor without current project access cannot find or open that decision. Include archives and past revisions only on request. On a given day, find matching visible records created or saved that day and exclude them when the date range falls entirely before or after it.
+**Acceptance.** Editors find a term in a clause and note. Readers see no trace of restricted notes in suggestions or counts. Find a resolved clause question by its original highlighted wording after that wording changes, then open its discussion and original revision. A reader sees neither the private question nor its snippet or count. Find the latest private answer with a quoted phrase, open its exact recorded decision and follow its clause revision. A reviewer, reader or editor without current project access cannot find or open that decision. Include archives and past revisions only on request. On a given day, find matching visible records created or saved that day and exclude them when the date range falls entirely before or after it.
 
 **Evidence.** [Current clauses, discussion replies, private decisions, archived and exact revisions, template versions, dates and project access](../../tests/requirements/LNK-009/search.test.mjs) and [opt-in named versions with saved-revision filters and revoked grants](../../tests/requirements/LNK-009/named-version-search.test.mjs).
+
+<a id="lnk-010"></a>
+
+### LNK-010 · M0 · draft · Review the impact before moving a clause
+
+Editors can move a clause by dragging its outline row or its heading on the sheet, in addition to [move commands](drafting.md#doc-002). While dragging, show where the clause will land and its new number. Before the drop is applied, if any reference will display a different number, keep the clause in its new place as pending, show the review in the right panel and list the affected passages in this contract with their current and new numbers, using [impact analysis](#lnk-002). Keep the sheet visible during the review and mark each affected reference in it with its pending number. Apply and save the order and reference labels only after confirmation with Enter or the panel button. Cancel with Escape and ask the editor to reopen the review if the draft changes while it is open. A move without affected references applies at once. The keyboard route uses the same review.
+
+Moving a clause keeps its identifier, wording, links and discussions. One undo restores the order, numbers and references together.
+
+**Acceptance.** Drag clause 4 above clause 3. Before the drop is applied, see in the right panel that 8.2 will refer to 3 instead of 4 while the sheet stays readable. Confirm, find the new numbers in the sheet, outline and inspector, and undo both at once. Cancelling leaves the order unchanged. A screen reader user completes the same move with keyboard commands.
+
+<a id="lnk-011"></a>
+
+### LNK-011 · M1 · draft · Track references between contracts
+
+Editors can link a passage to a clause in another contract they can open in the same organisation, such as a statement of work referring to the master agreement. Store the destination by its stable clause identifier and contract, and display its current number. In the inspector name the contract of every incoming and outgoing reference, not only its clause number. Hovering an entry marks the referenced passage when it is in the open contract.
+
+When an edit moves, renumbers, rewords or removes a clause referenced from other contracts, include those contracts in the [impact list](#lnk-002) and the [move review](#lnk-010). Mark the referring passages for review in their own contracts. Apply [current access](workspace.md#org-004) to referring contracts and their clauses. Exclude inaccessible sources from the impact list, review marks and totals.
+
+**Acceptance.** Link SOW 1 clause 2.1 to MSA clause 4.1. Move 4.1 in the MSA and see SOW 1 in the impact review. Open SOW 1 and find 2.1 showing the new number and a review mark. An editor without access to SOW 1 sees no title, excerpt, review mark or count from it. Revoking access removes its contribution on the next request.
+
+<a id="lnk-012"></a>
+
+### LNK-012 · M1 · draft · Explore reference chains on a link map
+
+Open a link map as its own tab beside the contract tabs, from the View menu or from any reference in the inspector. The map shows clauses as nodes grouped by contract and references as arrows. Scope it to one clause, the current contract or the whole project, and set a starting clause and a depth. Filter by explicit references, defined-term uses, [suggested links](#lnk-005) and [dependent wording](#lnk-013), each with its own line style and a legend. Selecting a clause highlights its chain and lists the steps in a side panel, in order, with the contract, clause number, an excerpt that marks the referring words and a link to open the clause in the editor. Selecting a different branch replaces the steps after it. Hovering a node highlights its direct links. Include only routes and totals derived from contracts and clauses the user can currently open. End a route at the last accessible clause when a source becomes unavailable. Offer the same chain as a keyboard-accessible list. At 1024 px keep the map and the steps side by side, narrow the contract columns and collect the link filters in one menu. Opening the map keeps each contract tab's position and selection.
+
+**Acceptance.** In a project with three contracts, open the map from clause 4.1 and follow 3, then 1.1, then a clause in another contract. Read the four steps in the panel. Choose a different branch from 3 and see the later steps replaced. Switch to the list and reach the same steps by keyboard. Open step 4 in the editor and return to the map tab. Revoke access to the fourth step and reopen the same map. The unavailable step contributes no node, arrow, excerpt or count, and the accessible steps remain available.
+
+<a id="lnk-013"></a>
+
+### LNK-013 · M1 · draft · Mark wording that depends on another clause
+
+Some wording depends on another clause without an explicit reference, for example where it qualifies, continues or limits that clause. An editor can select such wording, choose the clause it depends on and a relationship type from [link types](#lnk-001), and save the dependency. Show the marked span on hover and in the inspector. The editor can adjust the start and end of the span, change the relationship or remove it.
+
+A model can propose spans and destinations under the [link map rules](#lnk-005). Proposals stay visually distinct and have no effect on impact analysis until an editor confirms them. Include confirmed dependencies in impact analysis, the move review and the chain view.
+
+**Acceptance.** Mark a sentence in 4.3 as qualifying 4.1 and adjust its span. Change 4.1 and find 4.3 in the impact list. Reject a proposed dependency and check that it never appears as confirmed. Undo restores the previous span.

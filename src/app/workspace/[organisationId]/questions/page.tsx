@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { draftingQuestionCopy } from "@/lib/drafting-questions"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
@@ -42,7 +43,7 @@ export default async function OrganisationQuestionsPage({ params }: { params: Pr
               </Link></h2>
               <p>{draft.project}</p>
               <ul>{draft.questions.map(question => <li key={question.id}>
-                {question.text}{question.needsReview && <span> · {questionText("needsReview")}</span>}
+                {draftingQuestionCopy(question, "text", questionText)}{question.needsReview && <span> · {questionText("needsReview")}</span>}
               </li>)}</ul>
             </div>
           </li>)}

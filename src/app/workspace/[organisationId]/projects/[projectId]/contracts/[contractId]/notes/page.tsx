@@ -11,7 +11,7 @@ import { clauseOutline } from "@/lib/clause-hierarchy"
 import { discussionReplyAnchor, noteReasons } from "@/lib/clause-notes"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { isClauseId, readClauseNoteSelection, targetTitle, type OrderedDraft } from "@/lib/contract"
-import { contractDraftingQuestions, draftingQuestions } from "@/lib/drafting-questions"
+import { draftingQuestionCopy, contractDraftingQuestions, draftingQuestions } from "@/lib/drafting-questions"
 import { listClauseReactions, type ClauseReaction } from "@/server/clause-reactions"
 import { listContractNotes, listDiscussionColleagues, type ClauseDiscussion, type DiscussionColleague } from "@/server/contract-notes"
 import { readContract } from "@/server/contracts"
@@ -115,7 +115,8 @@ export default async function ContractNotesPage({ params, searchParams }: {
       contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true },
     ), draft, selected).find(question => question.id === requested.question && question.target === selected)
     : undefined
-  const followUpMessage = followUpRequested && !followUp ? (await getTranslations("draftingDecisions"))("followUpUnavailable") : undefined
+  const questionText = followUpRequested ? await getTranslations("draftingDecisions") : undefined
+  const followUpMessage = followUpRequested && !followUp ? questionText?.("followUpUnavailable") : undefined
   let anchor = null
   let anchorLabel: string | undefined
   if (rangeRequested) {
@@ -148,7 +149,7 @@ export default async function ContractNotesPage({ params, searchParams }: {
         anchor && { clause: anchor.clause, range: anchor.range })}
       clauses={anchor ? [{ id: anchor.clause, label: anchorLabel ?? "" }] :
         [...clauseOutline(draft).values()].flatMap(({ id, number }) => !followUp || id === followUp.target ? [{ id, label: `${number}. ${targetTitle(id, draft.clauses)}` }] : [])}
-      selected={anchor?.clause ?? selected} wording={anchor?.quote} followUp={followUp?.text}
+      selected={anchor?.clause ?? selected} wording={anchor?.quote} followUp={followUp && questionText ? draftingQuestionCopy(followUp, "text", questionText) : undefined}
     />}
     <section className="workspace-projects" aria-labelledby="clause-notes-title">
       <h2 id="clause-notes-title">Current clauses</h2>

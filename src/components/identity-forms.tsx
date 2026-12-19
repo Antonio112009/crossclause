@@ -1,10 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
+import { useTranslations } from "next-intl"
 import { useEffect, useState, type FormEvent } from "react"
+import { authRetrySeconds } from "@/lib/auth-retry"
 import { signInLocation } from "@/lib/contract-links"
 import { PasswordInput } from "@/components/password-input"
 import { Button } from "@/components/ui/button"
+
+class AuthenticationRateLimit extends Error {
+  readonly seconds: number
+
+  constructor(retryAfter: string | null) {
+    super("Too many attempts. Wait a minute and try again.")
+    this.seconds = authRetrySeconds(retryAfter)
+  }
+}
 
 async function postAuth(path: string, values: Record<string, string>) {
   const response = await fetch("/api/auth/" + path, {
@@ -13,7 +24,7 @@ async function postAuth(path: string, values: Record<string, string>) {
     body: JSON.stringify(values),
   })
   if (!response.ok) {
-    if (response.status === 429) throw Error("Too many attempts. Wait a minute and try again.")
+    if (response.status === 429) throw new AuthenticationRateLimit(response.headers.get("retry-after"))
     if (response.status === 503) throw Error("The sign-in service is temporarily unavailable.")
     return null
   }
@@ -24,6 +35,42 @@ function errorMessage(error: unknown) {
   return error instanceof Error && !(error instanceof TypeError)
     ? error.message
     : "The sign-in service could not be reached. Try again."
+}
+
+function useAuthenticationCooldown(action: string) {
+  const [deadlines, setDeadlines] = useState<Record<string, number>>({})
+  const [observedAt, setObservedAt] = useState(0)
+  const deadline = deadlines[action] ?? 0
+
+  useEffect(() => {
+    if (!deadline) return
+    let timer: ReturnType<typeof setTimeout>
+    function update() {
+      const now = Date.now()
+      setObservedAt(now)
+      if (now < deadline) timer = setTimeout(update, Math.min(1000, deadline - now))
+    }
+    update()
+    return () => clearTimeout(timer)
+  }, [deadline])
+
+  function handleError(failure: unknown) {
+    if (!(failure instanceof AuthenticationRateLimit)) return errorMessage(failure)
+    const now = Date.now()
+    setObservedAt(now)
+    setDeadlines(current => ({ ...current, [action]: now + failure.seconds * 1000 }))
+    return ""
+  }
+
+  return { seconds: Math.max(0, Math.ceil((deadline - observedAt) / 1000)), handleError }
+}
+
+function AuthenticationRetryNotice({ seconds }: { seconds: number }) {
+  const t = useTranslations("authentication")
+  return seconds > 0 && <p className="identity-error">
+    <span role="alert">{t("tooManyAttempts")}</span>{" "}
+    <span>{t("retryIn", { seconds })}</span>
+  </p>
 }
 
 function AuthInput({ name, label, type, autoComplete, code = false, maxLength }: {
@@ -47,15 +94,19 @@ export function SignInForm({ destination = "/workspace" }: { destination?: strin
   const [step, setStep] = useState<"password" | "totp" | "recovery">("password")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const factorAction = step === "totp" ? "two-factor/verify-totp" : "two-factor/verify-backup-code"
+  const action = step === "password" ? "sign-in/email" : factorAction
+  const cooldown = useAuthenticationCooldown(action)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy || cooldown.seconds > 0) return
     const fields = new FormData(event.currentTarget)
     setBusy(true)
     setError("")
     try {
       if (step === "password") {
-        const result = await postAuth("sign-in/email", {
+        const result = await postAuth(action, {
           email: String(fields.get("email") ?? "").trim(),
           password: String(fields.get("password") ?? ""),
         })
@@ -63,13 +114,12 @@ export function SignInForm({ destination = "/workspace" }: { destination?: strin
         else if (result.twoFactorRedirect === true) setStep("totp")
         else window.location.replace(signInLocation("sign-in/second-factor", destination === "/workspace" ? undefined : destination))
       } else {
-        const path = step === "totp" ? "verify-totp" : "verify-backup-code"
-        const result = await postAuth("two-factor/" + path, { code: String(fields.get("code") ?? "").trim() })
+        const result = await postAuth(action, { code: String(fields.get("code") ?? "").trim() })
         if (result) window.location.replace(destination)
         else setError("That code could not be verified. Try again.")
       }
     } catch (failure) {
-      setError(errorMessage(failure))
+      setError(cooldown.handleError(failure))
     } finally {
       setBusy(false)
     }
@@ -86,7 +136,8 @@ export function SignInForm({ destination = "/workspace" }: { destination?: strin
         </> : <AuthInput name="code" label={step === "totp" ? "Authenticator code" : "Recovery code"}
           autoComplete="one-time-code" code={step === "totp"} maxLength={64} />}
         {error && <p className="identity-error" role="alert">{error}</p>}
-        <Button type="submit">{busy ? "Verifying…" : step === "password" ? "Sign in" : "Verify"}</Button>
+        <AuthenticationRetryNotice seconds={cooldown.seconds} />
+        <Button type="submit" disabled={cooldown.seconds > 0}>{busy ? "Verifying…" : step === "password" ? "Sign in" : "Verify"}</Button>
       </fieldset>
     </form>
     {step !== "password" && <div className="flex flex-wrap gap-x-4">
@@ -106,15 +157,18 @@ export function SetupSecondFactor({ destination }: { destination?: string }) {
   const [setup, setSetup] = useState<{ key: string; recovery: string[] }>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const action = setup ? "two-factor/verify-totp" : "two-factor/enable"
+  const cooldown = useAuthenticationCooldown(action)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy || cooldown.seconds > 0) return
     const fields = new FormData(event.currentTarget)
     setBusy(true)
     setError("")
     try {
       if (!setup) {
-        const result = await postAuth("two-factor/enable", { password: String(fields.get("password") ?? "") })
+        const result = await postAuth(action, { password: String(fields.get("password") ?? "") })
         if (!result) {
           setError("Could not start setup. Check your password.")
           return
@@ -127,12 +181,12 @@ export function SetupSecondFactor({ destination }: { destination?: string }) {
         }
         setSetup({ key, recovery: result.backupCodes })
       } else {
-        const result = await postAuth("two-factor/verify-totp", { code: String(fields.get("code") ?? "").trim() })
+        const result = await postAuth(action, { code: String(fields.get("code") ?? "").trim() })
         if (result) window.location.replace(destination ?? "/workspace")
         else setError("That code could not be verified. Check your authenticator and try again.")
       }
     } catch (failure) {
-      setError(errorMessage(failure))
+      setError(cooldown.handleError(failure))
     } finally {
       setBusy(false)
     }
@@ -157,7 +211,8 @@ export function SetupSecondFactor({ destination }: { destination?: string }) {
         {setup ? <AuthInput name="code" label="Authenticator code" code autoComplete="one-time-code" /> :
           <PasswordInput label="Password" />}
         {error && <p className="identity-error" role="alert">{error}</p>}
-        <Button type="submit">{busy ? "Verifying…" : setup ? "Confirm and continue" : "Continue"}</Button>
+        <AuthenticationRetryNotice seconds={cooldown.seconds} />
+        <Button type="submit" disabled={cooldown.seconds > 0}>{busy ? "Verifying…" : setup ? "Confirm and continue" : "Continue"}</Button>
       </fieldset>
     </form>
     <div className="mt-4"><SignOutButton destination={signInLocation("sign-in", destination)} label="Cancel setup" /></div>

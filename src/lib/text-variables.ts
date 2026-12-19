@@ -4,7 +4,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import type { Draft, OrderedDraft } from "./contract.ts"
 
 export const variableNameLimit = 72
-export const variableValueLimit = 300
+export const variableValueLimit = 800
 
 export type TextVariableSources = Partial<Record<"snapshotLabels" | "companyDetails" | "partyNames" | "transactionTerms", string>>
 

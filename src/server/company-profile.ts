@@ -57,20 +57,25 @@ export async function canSelectCompanyProfile(client: PoolClient, scope: Organis
 }
 
 const companyNameFields = ["legalName", "tradingName"] as const
-const companyRegistrationFields = ["registrationCountry", "registrationNumber", "vatNumber"] as const
-const companyVariableFields = [...companyNameFields, ...companyRegistrationFields] as const
-export type CompanyVariableOption = { field: typeof companyVariableFields[number]; value: string; version: number }
+const companyRegistrationFields = [...companyNameFields, "registrationCountry", "registrationNumber", "vatNumber"] as const
+const companyVariableFields = {
+  names: companyNameFields,
+  registration: companyRegistrationFields,
+  details: [...companyRegistrationFields, "registeredAddress"],
+} as const
+export type CompanyVariableOption = { field: typeof companyVariableFields.details[number]; value: string; version: number }
 
-export function listInsertableCompanyDetails(pool: Pool, scope: ContractScope, includeRegistration = false) {
+export function listInsertableCompanyDetails(pool: Pool, scope: ContractScope, selection: keyof typeof companyVariableFields = "names") {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<Record<CompanyVariableOption["field"], string | null> & { version: number | null }>(`
       SELECT profile.version, profile.legal_name AS "legalName", profile.trading_name AS "tradingName",
-        profile.registration_country AS "registrationCountry", profile.registration_number AS "registrationNumber", profile.vat_number AS "vatNumber"
+        profile.registration_country AS "registrationCountry", profile.registration_number AS "registrationNumber",
+        profile.vat_number AS "vatNumber", CASE WHEN $5::boolean THEN profile.registered_address END AS "registeredAddress"
       FROM crossclause.contract AS contract
       JOIN crossclause.contract_revision AS revision USING (organisation_id, project_id, contract_id)
       JOIN crossclause.membership AS owner ON owner.organisation_id = contract.organisation_id
       LEFT JOIN LATERAL (
-        SELECT version, legal_name, trading_name, registration_country, registration_number, vat_number
+        SELECT version, legal_name, trading_name, registration_country, registration_number, vat_number, registered_address
         FROM crossclause.company_profile_version
         WHERE organisation_id = contract.organisation_id
           AND (revision.company_profile_version IS NULL OR version = revision.company_profile_version)
@@ -80,14 +85,14 @@ export function listInsertableCompanyDetails(pool: Pool, scope: ContractScope, i
         AND revision.revision = contract.head_revision
         AND owner.account_id = $4 AND owner.permission_role = 'owner' AND owner.revoked_at IS NULL
         AND crossclause.can_edit_project($1, $2)
-    `, [scope.organisationId, scope.projectId, scope.contractId, scope.actorId])
+    `, [scope.organisationId, scope.projectId, scope.contractId, scope.actorId, selection === "details"])
     const profile = rows[0]
     if (!profile) return null
     const { version } = profile
     if (version === null) return []
-    const fields = includeRegistration ? companyVariableFields : companyNameFields
-    return fields.flatMap<CompanyVariableOption>(field => {
-      const value = readTextVariableValue(profile[field])
+    return companyVariableFields[selection].flatMap<CompanyVariableOption>(field => {
+      const raw = profile[field]
+      const value = readTextVariableValue(field === "registeredAddress" ? raw?.replace(/\s+/gu, " ") : raw)
       return value ? [{ field, value, version }] : []
     })
   })

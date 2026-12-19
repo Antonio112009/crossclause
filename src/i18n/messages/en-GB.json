@@ -48,6 +48,17 @@
     "failed": "Could not save this assignment. Try again."
   },
   "draftingDecisions": {
+    "paymentPreparation": {
+      "earlier": "Recorded under earlier payment details.",
+      "basis": {
+        "text": "What amount will the parties pay, or how will they calculate it?",
+        "reason": "Confirm a fixed fee, a rate or another basis so both parties can identify the amount due."
+      },
+      "currency": {
+        "text": "Which currency will the parties use for payment?",
+        "reason": "Confirm the currency so both parties can interpret the agreed amounts and invoice on the same basis."
+      }
+    },
     "deepReview": {
       "label": "Deep Review",
       "sources": "Related schedule revisions",
@@ -188,6 +199,8 @@
     "on": "On",
     "off": "Off",
     "keepIsolated": "Keep this organisation isolated",
+    "isolationHelp": "Isolation blocks search and copying between organisations. Recipients retain existing independent copies. Your device manages anything copied to the system clipboard.",
+    "isolationHistory": "Isolation history",
     "saveIsolation": "Save isolation setting",
     "saving": "Saving…",
     "projects": "Projects",
@@ -570,6 +583,10 @@
     "stale": "The draft changed. Close this dialogue and choose the split point again.",
     "submit": "Split at caret"
   },
+  "authentication": {
+    "tooManyAttempts": "Too many attempts.",
+    "retryIn": "Try again in {seconds, plural, one {# second} other {# seconds}}."
+  },
   "password": {
     "hidePassword": "Hide password",
     "showPassword": "Show password",
@@ -601,7 +618,24 @@
     "setUp": "Set up two-factor authentication",
     "invalid": "Choose a valid authentication requirement.",
     "unavailable": "These security settings are unavailable.",
-    "reopen": "Reopen security settings to review the latest requirement."
+    "reopen": "Reopen security settings to review the latest requirement.",
+    "isolationHistory": "Isolation history",
+    "isolationHistoryEmpty": "No isolation changes in this part of the history.",
+    "isolationHistoryUnavailable": "Could not load isolation history. Reload this page to try again.",
+    "twoFactorHistory": "Two-factor policy history",
+    "twoFactorHistoryEmpty": "No two-factor policy changes in this part of the history.",
+    "twoFactorHistoryUnavailable": "Could not load two-factor policy history. Reload this page to try again.",
+    "twoFactorTurnedOn": "Password access allowed → Two-factor required",
+    "twoFactorTurnedOff": "Two-factor required → Password access allowed",
+    "twoFactorLatest": "Latest two-factor policy changes",
+    "twoFactorEarlier": "Earlier two-factor policy changes",
+    "isolationTurnedOff": "Isolation changed from on to off",
+    "isolationTurnedOn": "Isolation changed from off to on",
+    "historyVersion": "Setting version {version}",
+    "historyEventDetails": "Event details",
+    "historyAuthorId": "Acting account ID",
+    "isolationLatest": "Latest isolation changes",
+    "isolationEarlier": "Earlier isolation changes"
   },
   "snapshotCopy": {
     "reviewOptions": "Review copy options",
@@ -646,8 +680,10 @@
   "editHistory": {
     "open": "Edit history",
     "individual": "Individual revisions",
-    "empty": "No editor saves in this history.",
+    "empty": "No entries in this edit history.",
     "origin": "Editor",
+    "restored": "Restored from revision {revision}",
+    "reversed": "Reversed revision {revision}",
     "you": "{name} (you)",
     "document": "Document edit",
     "revision": "Revision {number}",
@@ -722,6 +758,7 @@
       "registrationCountry": "Country of registration",
       "registrationNumber": "Company registration number",
       "vatNumber": "VAT registration number",
+      "registeredAddress": "Registered address",
       "option": "{field} · {value} · Profile version {version}"
     },
     "title": "Insert text variable",
@@ -745,6 +782,7 @@
     "labelHelp": "The text value appears in the client copy."
   },
   "deletionHistory": {
+    "discussionTitle": "Completed discussion deletions",
     "back": "Back to deletion review",
     "title": "Completed check deletions",
     "scope": "Backup reports cover the directory inspected at the recorded time.",
@@ -789,6 +827,7 @@
     "failed": "Could not record the deletion request. Try again."
   },
   "discussionRetentionReview": {
+    "history": "Completed deletions",
     "request": "Request deletion",
     "confirm": "I have reviewed the anchor and dependencies. Record a request to delete this discussion.",
     "submit": "Confirm deletion request",
@@ -860,6 +899,18 @@
     "separateChecks": "Separate checks",
     "privateConversations": "Private conversations require separate handling without revealing members’ conversations.",
     "backups": "The operator must confirm which backups are affected and when the last affected backup expires.",
+    "scheduledAt": "Review opens",
+    "dueAt": "Review due since",
+    "unscheduled": "No archive review scheduled.",
+    "requestTitle": "Project deletion request",
+    "requestHelp": "Record your confirmation for the operator. The project remains archived and available for review.",
+    "confirm": "I reviewed the listed dependencies and confirm this request.",
+    "recordRequest": "Record deletion request",
+    "recording": "Recording…",
+    "recorded": "Deletion request recorded.",
+    "confirmationRequired": "Confirm that you reviewed the project dependencies.",
+    "reviewChanged": "This review is no longer current. Reopen it before confirming.",
+    "confirmationFailed": "Could not record the deletion request. Try again.",
     "unavailable": "The deletion review is unavailable. Reopen it from project settings to try again."
   },
   "contractLetterhead": {
@@ -1005,7 +1056,14 @@
     "confirmed": "Confirmed",
     "dismissed": "Dismissed",
     "risk-accepted": "Risk accepted",
-    "referred": "Referred for review"
+    "referred": "Referred for review",
+    "responsibility": {
+      "label": "Responsibility",
+      "all": "All findings",
+      "mine": "Assigned to me",
+      "assigned": "Assigned",
+      "unassigned": "Unassigned"
+    }
   },
   "notificationInbox": {
     "switchOrganisation": "Switch organisation",
@@ -1102,6 +1160,7 @@
     "ownedQueryError": "Enter a word or phrase to search.",
     "ownedSelectionError": "Select two or more organisations.",
     "ownedUnavailable": "This combined search is unavailable. Reopen search to check your access.",
+    "ownedRechecking": "Rechecking access to these results…",
     "ownedOmitted": "Some selected organisations are no longer available for this search.",
     "heading": "Search {name}",
     "landmark": "Organisation search",
@@ -1158,6 +1217,7 @@
       "snapshot": "Named versions",
       "clause": "Clauses",
       "note": "Internal notes",
+      "question": "Clause questions",
       "reply": "Discussion replies",
       "decision": "Drafting decisions"
     },
@@ -1168,6 +1228,8 @@
     "revision": "Revision {number}",
     "reply": "Discussion reply",
     "decision": "Drafting decision",
+    "questionOpen": "Open",
+    "questionResolved": "Resolved",
     "templateVersion": "Version {number}",
     "displayRole": "Our role · {role}",
     "compare": "Compare",

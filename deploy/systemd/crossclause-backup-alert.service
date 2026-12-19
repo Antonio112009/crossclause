@@ -5,8 +5,6 @@ Description=Alert the operator after a Crossclause backup failure
 [Service]
 Type=oneshot
 UMask=0077
-StateDirectory=crossclause-backup
-StateDirectoryMode=0700
 SyslogIdentifier=crossclause-backup-alert
 SyslogLevel=err
 TimeoutStartSec=30s

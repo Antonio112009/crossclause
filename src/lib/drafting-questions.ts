@@ -1,20 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { targetTitle, type ClauseId, type OrderedDraft } from "./contract.ts"
-import type { DraftingBrief } from "./drafting-brief.ts"
+import { draftingBriefFieldState, type DraftingBrief } from "./drafting-brief.ts"
 import { findStarterVersion, type StarterQuestion } from "./starter-templates.ts"
+
+const acceptanceClause = {
+  clause: "Acceptance",
+  otherClauseTitles: ["Delivery and acceptance", "Testing and acceptance", "Приёмка", "Приемка", "Сдача и приёмка"],
+}
 
 const generalDraftingQuestions = [
   { id: "general-agreed-scope", clause: "Scope", material: true,
+    otherClauseTitles: ["Scope of services", "Объём работ", "Объем работ", "Предмет договора"],
     text: "What have the parties agreed to deliver?", reason: "Describe the work and its limits so both parties can identify what is included." },
-  { id: "general-completion-evidence", clause: "Acceptance", material: true,
+  { ...acceptanceClause, id: "general-completion-evidence", material: true,
     text: "How will the parties show the work is complete?", reason: "Agree the evidence and who checks it so completion can be confirmed." },
   { id: "general-missed-deadline", clause: "Delays",
+    otherClauseTitles: ["Missed deadlines", "Просрочка", "Нарушение сроков"],
     text: "What should happen if a deadline is missed?", reason: "Agree how each party gives notice and what happens to dependent dates or payments." },
 ] as const satisfies readonly StarterQuestion[]
 
 export const inspectionPeriodQuestion = "payment-inspection-period"
 
-const acceptanceClause = { clause: "Acceptance", otherClauseTitles: ["Delivery and acceptance", "Testing and acceptance"] }
 export const acceptancePaymentQuestions: readonly StarterQuestion[] = [
   { ...acceptanceClause, id: inspectionPeriodQuestion, material: true,
     text: "How long does the client have to inspect the work?",
@@ -29,14 +35,51 @@ export const acceptancePaymentQuestions: readonly StarterQuestion[] = [
 
 const prepaidExitQuestion: StarterQuestion = {
   id: "payment-prepaid-early-exit", material: true, clause: "Termination",
-  otherClauseTitles: ["Early termination", "Term and termination", "Exit", "Agreement and termination date"],
+  otherClauseTitles: ["Early termination", "Term and termination", "Exit", "Agreement and termination date",
+    "Расторжение", "Досрочное расторжение", "Срок и расторжение"],
   text: "If the agreement ends before delivery, how should the parties account for the advance payment?",
   reason: "Agree how to charge for completed work and what happens to any remaining prepaid balance.",
 }
 
-type DraftingQuestion = StarterQuestion & { deepReview?: "precedence" | "support"; roleSpecific?: true }
+type DraftingQuestion = StarterQuestion & {
+  deepReview?: "precedence" | "support"
+  paymentPreparation?: "basis" | "currency"
+  roleSpecific?: true
+}
 
-const changeControlClause = { clause: "Change control", otherClauseTitles: ["Changes", "Change requests", "Scope changes"] }
+const feesClause = {
+  clause: "Fees and payment",
+  otherClauseTitles: ["Fees", "Payment", "Payment terms", "Price and payment", "Оплата", "Условия оплаты", "Стоимость и порядок оплаты"],
+}
+const paymentBasisQuestion: DraftingQuestion = {
+  ...feesClause, id: "payment-preparation-basis", material: true, paymentPreparation: "basis",
+  text: "What amount will the parties pay, or how will they calculate it?",
+  reason: "Confirm a fixed fee, a rate or another basis so both parties can identify the amount due.",
+}
+const paymentCurrencyQuestion: DraftingQuestion = {
+  ...feesClause, id: "payment-preparation-currency", material: true, paymentPreparation: "currency",
+  text: "Which currency will the parties use for payment?",
+  reason: "Confirm the currency so both parties can interpret the agreed amounts and invoice on the same basis.",
+}
+
+function questionForPaymentPreparation(brief: DraftingBrief) {
+  if (!brief.paymentTiming) return
+  const basis = draftingBriefFieldState(brief, "paymentBasis")
+  const currency = draftingBriefFieldState(brief, "paymentCurrency")
+  if (basis === "open" && currency === "recorded") return paymentBasisQuestion
+  if (currency === "open" && basis === "recorded") return paymentCurrencyQuestion
+}
+
+export function draftingQuestionCopy(question: DraftingQuestion, field: "text" | "reason", translate: (key: string) => string) {
+  if (question.deepReview) return translate(`deepReview.${question.deepReview}.${field}`)
+  if (question.paymentPreparation) return translate(`paymentPreparation.${question.paymentPreparation}.${field}`)
+  return question[field]
+}
+
+const changeControlClause = {
+  clause: "Change control",
+  otherClauseTitles: ["Changes", "Change requests", "Scope changes", "Порядок изменений", "Согласование изменений"],
+}
 const customerChangeQuestion: DraftingQuestion = {
   ...changeControlClause, id: "customer-change-authorisation", material: true, roleSpecific: true,
   text: "Who must authorise an increase in scope or price before the extra work starts?",
@@ -49,7 +92,8 @@ const supplierChangeQuestion: DraftingQuestion = {
 }
 
 export const conditionalDraftingQuestions: readonly DraftingQuestion[] = [
-  ...acceptancePaymentQuestions, prepaidExitQuestion, customerChangeQuestion, supplierChangeQuestion,
+  ...acceptancePaymentQuestions, prepaidExitQuestion, paymentBasisQuestion, paymentCurrencyQuestion,
+  customerChangeQuestion, supplierChangeQuestion,
 ]
 
 function questionForRole(role?: string) {
@@ -76,16 +120,18 @@ export const deepDraftingQuestions: readonly DraftingQuestion[] = [
 
 export function contractDraftingQuestions(
   starterId: string | null, starterVersion: number | null,
-  { paymentTiming, ourRole }: Pick<DraftingBrief, "paymentTiming" | "ourRole"> = {},
+  brief: DraftingBrief = {},
   { deepReview = false } = {},
 ): readonly DraftingQuestion[] {
   const base = starterId === null && starterVersion === null
     ? generalDraftingQuestions
     : findStarterVersion(starterId, starterVersion)?.questions ?? []
-  const paymentQuestions = paymentTiming === "after-acceptance" ? acceptancePaymentQuestions
-    : paymentTiming === "full-prepayment" ? [prepaidExitQuestion] : []
-  const roleQuestion = questionForRole(ourRole)
-  return [...paymentQuestions, ...(roleQuestion ? [roleQuestion] : []), ...base, ...(deepReview ? deepDraftingQuestions : [])]
+  const paymentQuestions = brief.paymentTiming === "after-acceptance" ? acceptancePaymentQuestions
+    : brief.paymentTiming === "full-prepayment" ? [prepaidExitQuestion] : []
+  const preparationQuestion = questionForPaymentPreparation(brief)
+  const roleQuestion = questionForRole(brief.ourRole)
+  return [...(preparationQuestion ? [preparationQuestion] : []), ...paymentQuestions,
+    ...(roleQuestion ? [roleQuestion] : []), ...base, ...(deepReview ? deepDraftingQuestions : [])]
 }
 
 export const draftingDecisionLabels = {
@@ -136,14 +182,21 @@ export function isDraftingDecisionState(value: unknown): value is DraftingDecisi
   return typeof value === "string" && Object.hasOwn(draftingDecisionLabels, value)
 }
 
+function normaliseQuestionHeading(heading: string) {
+  return heading.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase()
+}
+
 export function draftingQuestions(questions: readonly DraftingQuestion[], draft: OrderedDraft, active: ClauseId) {
+  const outline = draft.order.map(clause => {
+    const title = targetTitle(clause, draft.clauses)
+    const original = draft.clauses[clause].attrs?.originalTitle ?? ""
+    return { clause, title, current: normaliseQuestionHeading(title), original: normaliseQuestionHeading(original) }
+  })
   const ranked = questions.map(question => {
-    const matches = draft.order.filter(clause => {
-      const initialTitle = draft.clauses[clause].attrs?.originalTitle ?? targetTitle(clause, draft.clauses)
-      return initialTitle === question.clause || question.otherClauseTitles?.includes(initialTitle)
-    })
-    const target = matches.length === 1 ? matches[0] : undefined
-    return { ...question, target, heading: target ? targetTitle(target, draft.clauses) : question.clause }
+    const headings = new Set([question.clause, ...(question.otherClauseTitles ?? [])].map(normaliseQuestionHeading))
+    const matches = outline.filter(item => headings.has(item.current) || headings.has(item.original))
+    const match = matches.length === 1 ? matches[0] : undefined
+    return { ...question, target: match?.clause, heading: match?.title ?? question.clause }
   })
   return [
     ...ranked.filter(question => question.target === active),

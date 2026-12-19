@@ -60,11 +60,7 @@ export function readProjectSettings(pool: Pool, scope: ProjectScope) {
 }
 
 type ProjectInventory = { contracts: string; revisions: string; snapshots: string; notes: string; checks: string }
-type ProjectDeletionReview = ProjectInventory & {
-  name: string
-  archivedAt: Date | null
-  reviewedAt: Date
-  held: boolean
+type DeletionInventory = ProjectInventory & {
   indexedClauses: string
   exportEvents: string
   usedTemplateVersions: string
@@ -72,53 +68,103 @@ type ProjectDeletionReview = ProjectInventory & {
   pinnedLetterheadVersions: string
   pinnedLogos: string
 }
-
-const inventoryColumns = `
-  (SELECT count(*)::text FROM crossclause.contract WHERE organisation_id = $1 AND project_id = $2) AS contracts,
-  (SELECT count(*)::text FROM crossclause.contract_revision WHERE organisation_id = $1 AND project_id = $2) AS revisions,
-  (SELECT count(*)::text FROM crossclause.contract_snapshot WHERE organisation_id = $1 AND project_id = $2) AS snapshots,
-  (SELECT count(*)::text FROM crossclause.clause_note WHERE organisation_id = $1 AND project_id = $2) AS notes,
-  (SELECT count(*)::text FROM crossclause.integrity_run WHERE organisation_id = $1 AND project_id = $2) AS checks`
-
-const inventoryOwnerScope = `
-  FROM crossclause.project AS project
-  JOIN crossclause.membership AS owner USING (organisation_id)
-  WHERE project.organisation_id = $1 AND project.project_id = $2
-    AND owner.account_id = $3 AND owner.permission_role = 'owner' AND owner.revoked_at IS NULL`
+export type ProjectDeletionSelection = {
+  settingsVersion: number
+  archivedKey: string
+  policyVersion: number
+  holdVersion: number
+  inventory: DeletionInventory
+}
+type ProjectDeletionReview = {
+  name: string
+  archivedAt: Date | null
+  reviewedAt: Date
+  reviewAt: Date | null
+  held: boolean
+  due: boolean
+  inventory: DeletionInventory
+  settingsVersion: number
+  archivedKey: string | null
+  policyVersion: number | null
+  holdVersion: number
+  requestId: string | null
+}
 
 export function readProjectInventory(pool: Pool, scope: ProjectScope) {
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<ProjectInventory>(`SELECT ${inventoryColumns} ${inventoryOwnerScope}`,
-      [scope.organisationId, scope.projectId, scope.actorId])
+    const { rows } = await client.query<ProjectInventory>(`
+      SELECT contracts, revisions, snapshots, notes, checks
+      FROM crossclause.project_retention_inventory
+      WHERE organisation_id = $1 AND project_id = $2
+    `, [scope.organisationId, scope.projectId])
     return rows[0] ?? null
   })
 }
 
 export function readProjectDeletionReview(pool: Pool, scope: ProjectScope) {
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<ProjectDeletionReview>(`
-      SELECT project.name, project.archived_at AS "archivedAt", statement_timestamp() AS "reviewedAt",
-        coalesce((SELECT active FROM crossclause.project_preservation_hold_event
-          WHERE organisation_id = $1 AND project_id = $2 ORDER BY version DESC LIMIT 1), false) AS held,
-        ${inventoryColumns},
-        (SELECT count(*)::text FROM crossclause.contract_clause_search AS indexed
-          JOIN crossclause.contract AS contract
-            ON (contract.organisation_id, contract.project_id, contract.contract_id, contract.head_revision)
-             = (indexed.organisation_id, indexed.project_id, indexed.contract_id, indexed.revision)
-          WHERE indexed.organisation_id = $1 AND indexed.project_id = $2) AS "indexedClauses",
-        (SELECT count(*)::text FROM crossclause.document_export_event
-          WHERE organisation_id = $1 AND project_id = $2) AS "exportEvents",
-        (SELECT count(DISTINCT (project_template_id, project_template_version))::text FROM crossclause.contract
-          WHERE organisation_id = $1 AND project_id = $2 AND project_template_id IS NOT NULL) AS "usedTemplateVersions",
-        (SELECT count(*)::text FROM crossclause.project_client
-          WHERE organisation_id = $1 AND project_id = $2) AS "linkedClients",
-        (SELECT count(DISTINCT (letterhead->>'id', letterhead->>'version'))::text FROM crossclause.contract_revision
-          WHERE organisation_id = $1 AND project_id = $2 AND letterhead IS NOT NULL) AS "pinnedLetterheadVersions",
-        (SELECT count(DISTINCT letterhead->>'logoSha256')::text FROM crossclause.contract_revision
-          WHERE organisation_id = $1 AND project_id = $2 AND letterhead IS NOT NULL) AS "pinnedLogos"
-      ${inventoryOwnerScope}
-    `, [scope.organisationId, scope.projectId, scope.actorId])
-    return rows[0] ?? null
+    const { rows: [review] } = await client.query<ProjectDeletionReview>(`
+      SELECT review.name, review.archived_at AS "archivedAt", statement_timestamp() AS "reviewedAt",
+        review.review_at AS "reviewAt", review.held, review.review_at <= statement_timestamp() IS TRUE AS due,
+        review.inventory, review.settings_version AS "settingsVersion",
+        to_char(review.archived_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "archivedKey",
+        review.policy_version AS "policyVersion", review.hold_version AS "holdVersion",
+        request.request_id AS "requestId"
+      FROM crossclause.project_deletion_review AS review
+      LEFT JOIN crossclause.project_deletion_request AS request
+        ON review.review_at <= statement_timestamp()
+        AND (review.organisation_id, review.project_id, review.settings_version, review.archived_at,
+             review.policy_version, review.hold_version, review.inventory)
+          = (request.organisation_id, request.project_id, request.settings_version, request.archived_at,
+             request.policy_version, request.hold_version, request.inventory)
+      WHERE review.organisation_id = $1 AND review.project_id = $2
+    `, [scope.organisationId, scope.projectId])
+    if (!review) return null
+    const { archivedKey, policyVersion, settingsVersion, holdVersion, inventory } = review
+    const selection: ProjectDeletionSelection | null = review.due && archivedKey && policyVersion
+      ? { archivedKey, policyVersion, settingsVersion, holdVersion, inventory } : null
+    return { ...review, selection }
+  })
+}
+
+const matchesArchiveReview = `
+  (organisation_id, project_id, settings_version, archived_at, policy_version, hold_version, inventory)
+    = ($1, $2, $3, $4::timestamptz, $5, $6, $7::jsonb)`
+
+const dueArchiveReview = `
+  FROM crossclause.project_deletion_review
+  WHERE (${matchesArchiveReview}) AND review_at <= statement_timestamp()`
+
+export function requestArchivedProjectDeletion(pool: Pool, scope: ProjectScope, selection: ProjectDeletionSelection, requestId: string) {
+  const { settingsVersion, archivedKey, policyVersion, holdVersion, inventory } = selection
+  const isInt = (value: number, minimum: number) => Number.isInteger(value) && value >= minimum && value <= 2_147_483_647
+  if (![scope.projectId, requestId].every(validUuid) || !isInt(settingsVersion, 1) || !isInt(policyVersion, 1) ||
+    !isInt(holdVersion, 0) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(archivedKey)) {
+    return Promise.resolve("unavailable" as const)
+  }
+
+  return withOrganisationWrite(pool, scope, async client => {
+    const values = [scope.organisationId, scope.projectId, settingsVersion, archivedKey, policyVersion, holdVersion,
+      inventory, requestId, scope.actorId]
+    const { rowCount } = await client.query(`
+      INSERT INTO crossclause.project_deletion_request
+        (organisation_id, project_id, settings_version, archived_at, policy_version, hold_version,
+         inventory, request_id, recorded_by, author_name)
+      SELECT review.*, $8::uuid, actor.account_id, actor.display_name
+      FROM (
+        SELECT organisation_id, project_id, settings_version, archived_at, policy_version, hold_version, inventory
+        ${dueArchiveReview}
+      ) AS review
+      JOIN crossclause.account AS actor ON actor.account_id = $9 AND actor.auth_user_id = $9
+      ON CONFLICT DO NOTHING
+    `, values)
+    if (rowCount) return "recorded"
+
+    const { rowCount: existing } = await client.query(`
+      SELECT FROM crossclause.project_deletion_request
+      WHERE (${matchesArchiveReview}) AND ((request_id = $8 AND recorded_by = $9) OR EXISTS (SELECT ${dueArchiveReview}))
+    `, values)
+    return existing ? "recorded" : "unavailable"
   })
 }
 

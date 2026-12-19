@@ -244,9 +244,11 @@ Offer an edit history alongside the individual revision list. Group consecutive 
 
 For each entry show the author, editor origin, UTC save interval, and clause heading or document scope. Open a comparison from the revision immediately before the first save to the last saved revision in the entry. Keep both ends fixed after subsequent saves. An exact retry retains the same revision and attribution. Keep the editor session identifier out of the interface and client copies. Read entries and comparisons with the same current access as individual revisions.
 
+Show each saved snapshot restoration and selective reversal as its own entry in edit history, including records that predate editor session tracking. Identify the acting author and UTC save time, and link to the exact restored or reversed revision. Compare the save immediately before the action with the save it created. Future edits and exact retries leave that entry and both comparison endpoints unchanged.
+
 An editor can change a named snapshot’s display label from version history. Keep each label change with its previous label, recorded author and UTC time. Require the previous label version to match when saving. An exact retry returns the original change and a competing editor reopens the latest label to try again. The snapshot keeps its original name, revision, share link and exported wording. Show the original name and the label history beside the current display label. Colleagues with project read access can view the label history.
 
-**Acceptance.** Two people and an agent edit one clause. Show three attributable changes without logging keystrokes. Moving a label cannot replace a previously exported snapshot. Restoration creates a new version.
+**Acceptance.** Two people and an agent edit one clause. Show three attributable changes without logging keystrokes. Moving a label cannot replace a previously exported snapshot. Restoration creates a new version. From edit history, follow a restoration and a selective reversal to their referenced revisions and compare the resulting saves.
 
 **Evidence.** [Attribution, fixed comparisons and snapshot labels](../../tests/requirements/DOC-014/authors.test.mjs) and [autosave groups, session changes and snapshot boundaries](../../tests/requirements/DOC-014/edit-groups.test.mjs).
 
