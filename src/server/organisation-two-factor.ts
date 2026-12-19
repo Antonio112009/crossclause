@@ -2,9 +2,18 @@
 import type { Pool } from "pg"
 import { hasConfirmedFactor, type AuthRuntime, type readSession } from "./auth.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
+import { projectEventCursor } from "./project-access-events.ts"
 
 type Session = NonNullable<Awaited<ReturnType<typeof readSession>>>
 type Policy = { required: boolean; version: number }
+type PolicyEvent = Policy & {
+  previous: boolean
+  authorId: string
+  authorName: string | null
+  changedAt: Date
+}
+
+const historyPageSize = 25
 
 export function permitsAccountSession(session: Session) {
   return !session.user.twoFactorEnabled || hasConfirmedFactor(session)
@@ -26,6 +35,23 @@ export function readOrganisationTwoFactor(pool: Pool, scope: OrganisationScope) 
       FROM crossclause.organisation WHERE organisation_id = $1
     `, [scope.organisationId])
     return rows[0] ?? null
+  })
+}
+
+export function listOrganisationTwoFactorEvents(pool: Pool, scope: OrganisationScope, before: string | null) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<PolicyEvent>(`
+      SELECT event.version, event.required, event.previous_required AS previous,
+        event.author_id AS "authorId", member.display_name AS "authorName", event.changed_at AS "changedAt"
+      FROM crossclause.organisation_two_factor_event AS event
+      LEFT JOIN crossclause.list_organisation_members($1) AS member ON member.account_id = event.author_id
+      WHERE event.organisation_id = $1 AND ($2::bigint IS NULL OR event.version < $2)
+      ORDER BY event.version DESC LIMIT $3
+    `, [scope.organisationId, projectEventCursor(before), historyPageSize + 1])
+    return {
+      events: rows.slice(0, historyPageSize),
+      earlier: rows.length > historyPageSize ? rows[historyPageSize - 1].version : null,
+    }
   })
 }
 
