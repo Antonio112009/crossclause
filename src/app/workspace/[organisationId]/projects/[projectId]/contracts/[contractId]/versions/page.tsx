@@ -19,6 +19,7 @@ import { findStarterVersion } from "@/lib/starter-templates"
 import { listSchedulesOmittedFromCopy, type LinkedScheduleSnapshot } from "@/server/snapshot-schedules"
 import { listContractSnapshots } from "@/server/contract-snapshots"
 import { listSnapshotDisplayLabels } from "@/server/snapshot-display-labels"
+import { listContractEditGroups } from "@/server/contract-edit-history"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { contractTitleLimit, listContractRevisions, readContract } from "@/server/contracts"
 import { listSnapshotReviewRequests } from "@/server/snapshot-review-requests"
@@ -33,6 +34,7 @@ import { RestoreSnapshotForm } from "./restore-form"
 import { SigningForm } from "./signing-form"
 import { UndoPreview } from "./undo-preview"
 import { SnapshotCopyForm } from "./snapshot-copy-form"
+import { ContractEditHistory } from "./edit-history"
 
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 const calendarDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
@@ -92,7 +94,7 @@ function revisionNumber(value: string | string[] | undefined) {
 
 export default async function VersionsPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
-  searchParams: Promise<{ before?: string | string[]; compare?: string | string[]; against?: string | string[]; undo?: string | string[]; copy?: string | string[] }>
+  searchParams: Promise<{ before?: string | string[]; compare?: string | string[]; against?: string | string[]; undo?: string | string[]; copy?: string | string[]; history?: string | string[] }>
 }) {
   const { organisationId, projectId, contractId } = await params
   const identity = await workspaceIdentity(organisationId)
@@ -101,6 +103,7 @@ export default async function VersionsPage({ params, searchParams }: {
 
   const query = await searchParams
   const before = revisionNumber(query.before)
+  const showingEdits = query.history === "edits"
   const copyId = query.copy
   if (copyId !== undefined && (typeof copyId !== "string" || !validUuid(copyId))) notFound()
   const compare = revisionNumber(query.compare)
@@ -111,16 +114,17 @@ export default async function VersionsPage({ params, searchParams }: {
   const pool = identity.runtime.applicationPool
   const history = await Promise.all([
     readContract(pool, scope),
-    listContractRevisions(pool, scope, before),
+    listContractRevisions(pool, scope, showingEdits ? undefined : before),
     compare === undefined ? null : readContract(pool, scope, compare),
     listContractSnapshots(pool, scope),
     listSigningDeclarations(pool, scope),
     against === undefined ? null : readContract(pool, scope, against),
     listSnapshotReviewRequests(pool, scope),
     readOrganisation(pool, scope), listSnapshotDisplayLabels(pool, scope),
+    showingEdits ? listContractEditGroups(pool, scope, before) : null,
   ]).catch(() => null)
   if (!history) return <IdentityUnavailable />
-  const [head, { revisions, olderThan }, selected, snapshots, signing, target, reviewRequests, organisation, labels] = history
+  const [head, { revisions, olderThan }, selected, snapshots, signing, target, reviewRequests, organisation, labels, editHistory] = history
   if (!head || (compare !== undefined && !selected) || (against !== undefined && !target)) notFound()
   let undoPreview = null
   if (undo !== undefined) {
@@ -158,9 +162,10 @@ export default async function VersionsPage({ params, searchParams }: {
   const comparisonRevisions = Array.from(new Set([
     head.revision, comparison.revision, ...revisions.map(item => item.revision), ...snapshots.map(item => item.revision),
   ])).sort((left, right) => right - left)
-  const [revisionSearch, labelText, comparisonText, decisionText] = await Promise.all([
+  const [revisionSearch, labelText, comparisonText, decisionText, editHistoryText] = await Promise.all([
     getTranslations("revisionSearch"), getTranslations("snapshotLabels"), getTranslations("revisionComparison"),
     getTranslations("draftingDecisions.history"),
+    getTranslations("editHistory"),
   ])
   const revisionToName = selected?.revision ?? head.revision
   const starterName = findStarterVersion(head.starterId, head.starterVersion)?.title ?? head.starterId
@@ -313,8 +318,10 @@ export default async function VersionsPage({ params, searchParams }: {
       </ul> : <p className="projects-empty">No named snapshots yet.</p>}
     </section>
     {undoPreview}
-    <section className="workspace-projects" aria-labelledby="version-history-title">
+    {editHistory ? <ContractEditHistory history={editHistory} versionsHref={versionsHref} actorId={identity.actor.id}
+      before={before} compare={compare} against={against} /> : <section className="workspace-projects" aria-labelledby="version-history-title">
       <h2 id="version-history-title">Version history</h2>
+      <Link className="workspace-back" href={versionsHref + "?history=edits#edit-history-title"}>{editHistoryText("open")}</Link>
       {revisions.length > 0 ? <ul className="organisation-list">
         {revisions.map(revision => <li key={revision.revision} id={"revision-" + revision.revision} className="version-row">
           <div className="organisation-title">
@@ -354,12 +361,13 @@ export default async function VersionsPage({ params, searchParams }: {
         {before && <Link href={versionsHref}>Newest revisions</Link>}
         {olderThan && <Link href={`${versionsHref}?before=${olderThan}`}>Older revisions</Link>}
       </nav>}
-    </section>
+    </section>}
 
     {selected && <section className="workspace-projects snapshot-comparison" aria-labelledby="version-comparison-title">
       <h2 id="version-comparison-title">Revision {selected.revision} compared with {comparison.revision}</h2>
       <form className="version-comparison-form">
         <input type="hidden" name="compare" value={selected.revision} />
+        {showingEdits && <input type="hidden" name="history" value="edits" />}
         {before && <input type="hidden" name="before" value={before} />}
         <div className="identity-input">
           <label htmlFor="compare-against">Compare against</label>

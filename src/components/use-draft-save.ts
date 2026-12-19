@@ -21,6 +21,7 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
   const revision = useRef(stored?.revision ?? 0)
   const attempt = useRef<DraftSave | undefined>(undefined)
   const inFlight = useRef(false)
+  const editorSession = useRef<string | undefined>(undefined)
 
   function edited(next: OrderedDraft) {
     latest.current = next
@@ -30,7 +31,10 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
   const save = useCallback(async () => {
     if (!writeAllowed || !stored?.save || inFlight.current || (latest.current === acknowledged.current && !attempt.current)) return
 
-    const request = attempt.current ?? { requestId: crypto.randomUUID(), base: revision.current, draft: latest.current }
+    editorSession.current ??= crypto.randomUUID()
+    const request = attempt.current ?? {
+      requestId: crypto.randomUUID(), base: revision.current, draft: latest.current, editorSessionId: editorSession.current,
+    }
     attempt.current = request
     inFlight.current = true
     setStatus("saving")

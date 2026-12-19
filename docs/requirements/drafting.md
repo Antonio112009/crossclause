@@ -228,9 +228,15 @@ Show the recorded author's display name and save time beside each revision in th
 
 From an attributed revision after the first save, open its changes from the immediately preceding revision. Compare those two fixed saves even when a newer working draft exists. Keep both revisions and their attribution intact.
 
+Offer an edit history alongside the individual revision list. Group consecutive editor autosaves that change the same single clause in the same open editing session under the same author. A different author, editing session or clause starts a new group. A save that adds, removes, moves or changes several clauses appears as its own entry. Treat a named snapshot as a boundary after its saved revision, including when a colleague names that revision later. Older revisions without editor session information remain available in the individual list.
+
+For each entry show the author, editor origin, UTC save interval, and clause heading or document scope. Open a comparison from the revision immediately before the first save to the last saved revision in the entry. Keep both ends fixed after subsequent saves. An exact retry retains the same revision and attribution. Keep the editor session identifier out of the interface and client copies. Read entries and comparisons with the same current access as individual revisions.
+
 An editor can change a named snapshot’s display label from version history. Keep each label change with its previous label, recorded author and UTC time. Require the previous label version to match when saving. An exact retry returns the original change and a competing editor reopens the latest label to try again. The snapshot keeps its original name, revision, share link and exported wording. Show the original name and the label history beside the current display label. Colleagues with project read access can view the label history.
 
 **Acceptance.** Two people and an agent edit one clause. Show three attributable changes without logging keystrokes. Moving a label cannot replace a previously exported snapshot. Restoration creates a new version.
+
+**Evidence.** [Attribution, fixed comparisons and snapshot labels](../../tests/requirements/DOC-014/authors.test.mjs) and [autosave groups, session changes and snapshot boundaries](../../tests/requirements/DOC-014/edit-groups.test.mjs).
 
 <a id="doc-015"></a>
 ### DOC-015 · M0 · verified · Record external signing

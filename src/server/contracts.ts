@@ -322,13 +322,13 @@ export type SaveResult =
 export async function saveContract(
   pool: Pool,
   scope: ContractScope,
-  input: { requestId: string; base: number; draft: OrderedDraft },
+  input: { requestId: string; base: number; draft: OrderedDraft; editorSessionId?: string },
   provenance?: { kind: "restore" | "undo"; revision: number } | { kind: "law"; value: GoverningLaw | null } |
     { kind: "letterhead"; value: RevisionLetterhead | null } | { kind: "review-dates"; value: ReviewDates } |
     { kind: "drafting-brief"; value: DraftingBrief },
 ): Promise<SaveResult> {
   const { organisationId, projectId, contractId, actorId } = scope
-  const { requestId, base } = input
+  const { requestId, base, editorSessionId } = input
   const restoredFrom = provenance?.kind === "restore" ? provenance.revision : null
   const undoesRevision = provenance?.kind === "undo" ? provenance.revision : null
   const updatesLaw = provenance?.kind === "law"
@@ -342,7 +342,8 @@ export async function saveContract(
   const reviewValues = [updatesReviewDates, reviewDates?.execution ?? null, reviewDates?.assessment ?? null]
   const updatesBrief = provenance?.kind === "drafting-brief"
   const briefValues = [updatesBrief, updatesBrief ? provenance.value : null]
-  if (![projectId, contractId, requestId].every(validUuid) || !Number.isInteger(base) || base < 1 || base >= 2147483647) {
+  if (![projectId, contractId, requestId].every(validUuid) || !Number.isInteger(base) || base < 1 || base >= 2147483647 ||
+    (editorSessionId !== undefined && (provenance || typeof editorSessionId !== "string" || !validUuid(editorSessionId)))) {
     throw Error("Invalid contract revision")
   }
   const draft = { version: 3, ...readDraft(JSON.stringify({ version: 3, ...input.draft })) }
@@ -373,12 +374,14 @@ export async function saveContract(
           AND stored.assessment_date IS NOT DISTINCT FROM
             CASE WHEN $16::boolean THEN $18::date ELSE source.assessment_date END
           AND stored.drafting_brief IS NOT DISTINCT FROM
-            CASE WHEN $19::boolean THEN $20::jsonb ELSE source.drafting_brief END) AS exact
+            CASE WHEN $19::boolean THEN $20::jsonb ELSE source.drafting_brief END
+          AND stored.editor_session_id IS NOT DISTINCT FROM
+            CASE WHEN $7::jsonb IS DISTINCT FROM source.draft THEN $21::uuid END) AS exact
       FROM crossclause.contract_revision AS stored JOIN crossclause.contract_revision AS source
         USING (organisation_id, project_id, contract_id)
       WHERE stored.organisation_id = $1 AND stored.project_id = $2 AND stored.contract_id = $3
         AND stored.request_id = $4 AND source.revision = COALESCE($8::integer, $13::integer)
-    `, [...keys, requestId, base + 1, actorId, draft, restoredFrom, undoesRevision, ...lawValues, base, ...presentationValues, ...reviewValues, ...briefValues])
+    `, [...keys, requestId, base + 1, actorId, draft, restoredFrom, undoesRevision, ...lawValues, base, ...presentationValues, ...reviewValues, ...briefValues, editorSessionId ?? null])
     const prior = replay.rows[0]
     if (prior?.exact) return { status: "saved", revision: prior.revision, savedAt: prior.savedAt }
     if (prior || head !== base) {
@@ -422,7 +425,8 @@ export async function saveContract(
     const saved = await client.query<Revision>(`
       INSERT INTO crossclause.contract_revision
         (organisation_id, project_id, contract_id, revision, request_id, created_by, draft, restored_from, undoes_revision,
-          governing_law_code, governing_law_custom_name, letterhead, intended_execution_date, assessment_date, drafting_brief, draft_edited)
+          governing_law_code, governing_law_custom_name, letterhead, intended_execution_date, assessment_date, drafting_brief,
+          draft_edited, editor_session_id, editor_clause_id)
       SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9,
         CASE WHEN $11::boolean THEN $12::text ELSE source.governing_law_code END,
         CASE WHEN $11::boolean THEN $13::text ELSE source.governing_law_custom_name END,
@@ -430,12 +434,21 @@ export async function saveContract(
         CASE WHEN $16::boolean THEN $17::date ELSE source.intended_execution_date END,
         CASE WHEN $16::boolean THEN $18::date ELSE source.assessment_date END,
         CASE WHEN $19::boolean THEN $20::jsonb ELSE source.drafting_brief END,
-        $21::boolean AND $7::jsonb IS DISTINCT FROM source.draft
+        $21::boolean AND $7::jsonb IS DISTINCT FROM source.draft,
+        CASE WHEN $7::jsonb IS DISTINCT FROM source.draft THEN $22::uuid END,
+        CASE WHEN $22::uuid IS NOT NULL AND source.draft->'order' = $7::jsonb->'order' THEN (
+          SELECT CASE WHEN count(*) = 1 THEN min(changed.key) END
+          FROM (
+            SELECT clause.key FROM jsonb_each($7::jsonb->'clauses') AS clause
+            WHERE clause.value IS DISTINCT FROM source.draft->'clauses'->clause.key
+            LIMIT 2
+          ) AS changed
+        ) END
       FROM crossclause.contract_revision AS source
       WHERE source.organisation_id = $1 AND source.project_id = $2 AND source.contract_id = $3
         AND source.revision = COALESCE($8::integer, $10::integer)
       RETURNING revision, created_at AS "savedAt"
-    `, [...keys, revision, requestId, actorId, draft, restoredFrom, undoesRevision, base, ...lawValues, ...presentationValues, ...reviewValues, ...briefValues, !provenance])
+    `, [...keys, revision, requestId, actorId, draft, restoredFrom, undoesRevision, base, ...lawValues, ...presentationValues, ...reviewValues, ...briefValues, !provenance, editorSessionId ?? null])
     if (saved.rowCount !== 1) throw Error("Contract revision source is unavailable")
     const updated = await client.query(`
       UPDATE crossclause.contract SET head_revision = $4
