@@ -689,6 +689,13 @@
     "reversed": "Отменены изменения редакции {revision}",
     "you": "{name} (вы)",
     "document": "Правка документа",
+    "settings": {
+      "governingLaw": "Изменено применимое право",
+      "letterhead": "Изменено оформление для клиента",
+      "reviewDates": "Изменены даты проверки",
+      "draftingBrief": "Изменено задание на составление",
+      "companyProfile": "Изменён выбор профиля компании"
+    },
     "revision": "Редакция {number}",
     "range": "Редакции {first}–{last}",
     "changes": "Посмотреть изменения",
