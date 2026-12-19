@@ -118,6 +118,15 @@ try {
   assert.equal(saved.revision, 4)
   assert.deepEqual(references(saved.draft.clauses.acceptance), ["business-day"])
   assert.deepEqual(references(saved.draft.clauses[addedId]), ["services", addedId])
+  assert.deepEqual(saved.draft.clauses[addedId].attrs.origins, [{
+    operation: "split", clause: addedId, heading: "Additional calculation rules", source: "definitions", sourceHeading: "Definitions",
+  }])
+  const inspector = page.getByRole("complementary", { name: "Reference inspector", exact: true })
+  const origins = inspector.getByRole("region", { name: "Clause origins", exact: true })
+  await origins.getByText("Additional calculation rules was split from Definitions.", { exact: true }).waitFor()
+  await button(origins, "Inspect Definitions").click()
+  await inspector.getByRole("heading", { name: "Definitions", exact: true }).waitFor()
+  await button(inspector, "Close inspector").click()
   assert.deepEqual(saved.draft.clauses[addedId].content.at(-1).content.at(-1).attrs,
     { target: addedId, wording: "the calculation rules", relationship: "precedence" })
   assert.deepEqual(references(saved.draft.clauses.services), [addedId, "definitions"])

@@ -35,9 +35,11 @@ Stream authorised changes to everyone viewing the same draft without manual refr
 
 When a save encounters a newer revision, reconcile changes against their shared base. Save independent edits together, including changes in separate spans of one clause. Carry forward compatible formatting, paragraph breaks and references. When edits overlap, the editor can compare and choose between both versions without leaving the draft. Treat a monetary amount as one value when detecting competing changes. If a clause was removed or both sides moved shared clauses into different orders, show the alternatives and require a choice. Save the resolution against the revision displayed in the comparison.
 
+When conflicting edits include a clause merge, present the connected surviving and removed clauses together. Choosing a version applies that version’s wording, clause identities and origins for the entire connected group. Apply independent edits outside the group through ordinary reconciliation. A source retained in the chosen version keeps its original identifier. Link targets therefore resolve against the chosen structure.
+
 The working draft receives newly saved content over a same-origin connection. Show updates to readers and editors whose local draft is up to date. Keep unsaved edits open and reconcile them against the newer revision on save. Reconnect after an interrupted connection and pick up the latest authorised draft. Keep historical views fixed. Recheck the session and project grant during the connection and remove the working view if access ends.
 
-**Acceptance.** Edit different sentences at once and verify both clients converge after reconnecting. Concurrent replacement of the same price exposes both values without concatenating or silently choosing one. Readers receive changes but cannot write. Disconnecting or retrying never duplicates a confirmed edit.
+**Acceptance.** Edit different sentences at once and verify both clients converge after reconnecting. Concurrent replacement of the same price exposes both values without concatenating or silently choosing one. Readers receive changes but cannot write. Disconnecting or retrying never duplicates a confirmed edit. Merge two clauses offline while a colleague edits or removes one of them. Review both structures together and confirm that either choice preserves the selected wording and anchors alongside an independent edit elsewhere.
 
 **Evidence.** [Reconciliation and Chromium co-editing acceptance tests](../../tests/requirements/COL-003/co-edit.test.mjs).
 

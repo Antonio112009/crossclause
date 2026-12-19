@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { JSONContent } from "@tiptap/core"
 import type { ClauseId, Draft, OrderedDraft } from "./contract.ts"
+import { conflictingClauseMerges } from "./clause-merge-conflicts.ts"
 import { mergeClause } from "./clause-merge.ts"
 import { applyVariableValues, draftTextVariables, sameTextVariable, type TextVariable } from "./text-variables.ts"
 
@@ -88,11 +89,21 @@ export function reconcileDraft(previous: OrderedDraft, local: OrderedDraft, remo
     if (selected) clauses[id] = selected
   }
 
-  if ((orderConflict && !choices.order) || conflicts.some(id => !choices.clauses[id]) ||
-    variableConflicts.some(field => !choices.variables?.[field.id])) {
-    return { conflicts, orderConflict, variants, variableConflicts }
+  const mergeGroups = conflictingClauseMerges(base, mine, saved, new Set(conflicts))
+  const grouped = new Set([...mergeGroups.values()].flat())
+  const decisions = [...conflicts.filter(id => !grouped.has(id)), ...mergeGroups.keys()]
+  const comparison = { conflicts: decisions, orderConflict, variants, variableConflicts, mergeGroups }
+  if ((orderConflict && !choices.order) || decisions.some(id => !choices.clauses[id]) ||
+    variableConflicts.some(field => !choices.variables?.[field.id])) return { ...comparison, draft: undefined }
+
+  for (const [survivor, members] of mergeGroups) {
+    const selected = choices.clauses[survivor] === "mine" ? mine.clauses : saved.clauses
+    for (const member of members) {
+      if (selected[member]) clauses[member] = selected[member]
+      else delete clauses[member]
+    }
   }
   const chooseMine = orderConflict ? choices.order === "mine" : mineMoved
   const order = chooseMine ? completeOrder(mine.order, saved.order, clauses) : completeOrder(saved.order, mine.order, clauses)
-  return { conflicts, orderConflict, variants, variableConflicts, draft: order.length ? { order, clauses } : undefined }
+  return { ...comparison, draft: order.length ? { order, clauses } : undefined }
 }

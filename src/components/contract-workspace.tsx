@@ -18,6 +18,7 @@ import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
 import { ClauseLinkDialog } from "@/components/clause-link-dialog"
 import { ClauseImpact } from "@/components/clause-impact"
+import { ClauseOrigins } from "@/components/clause-origins"
 import { DraftConflict } from "@/components/draft-conflict"
 import { List, ListOrdered } from "lucide-react"
 import dynamic from "next/dynamic"
@@ -1203,7 +1204,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               </button>)}
             </section>}
           </>}
-          {!footnote && contextBody && <ClauseImpact affected={affected} draft={draft} target={context} inspect={openTarget} />}
+          {!footnote && contextBody && <>
+            <ClauseOrigins clause={context} draft={draft} inspect={openTarget} />
+            <ClauseImpact affected={affected} draft={draft} target={context} inspect={openTarget} />
+          </>}
         </div>
       </aside>
     </div>
