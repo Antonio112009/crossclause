@@ -32,6 +32,12 @@ BEGIN
     (organisation, project, contract, snapshot, exhausted, 1, actor, 2, 1, 1, 'running', 3,
       last_lease, clock_timestamp() - interval '1 second');
 
+  IF NOT has_column_privilege('crossclause_app', 'crossclause.integrity_run', 'parameters_version', 'SELECT')
+    OR has_column_privilege('crossclause_app', 'crossclause.integrity_run', 'parameters_version', 'INSERT')
+    OR has_column_privilege('crossclause_app', 'crossclause.integrity_run', 'parameters_version', 'UPDATE') THEN
+    RAISE EXCEPTION 'unexpected permission on saved integrity parameter versions';
+  END IF;
+
   SET LOCAL ROLE crossclause_app;
   IF EXISTS (SELECT FROM crossclause.claim_integrity_run(new_lease, 2)) THEN
     RAISE EXCEPTION 'incompatible executor claimed a job';
@@ -46,7 +52,7 @@ BEGIN
   RESET ROLE;
 
   SELECT lease_id INTO new_lease FROM crossclause.integrity_run WHERE run_id = recovered;
-  IF NOT EXISTS (SELECT FROM crossclause.integrity_run WHERE run_id = recovered AND status = 'running' AND attempts = 2)
+  IF NOT EXISTS (SELECT FROM crossclause.integrity_run WHERE run_id = recovered AND status = 'running' AND attempts = 2 AND parameters_version = 1)
     OR NOT EXISTS (SELECT FROM crossclause.integrity_run WHERE run_id = exhausted AND status = 'failed' AND attempts = 3)
     OR new_lease IS NULL OR new_lease = old_lease THEN
     RAISE EXCEPTION 'lease retry did not reclaim the interrupted run and fail the exhausted run';
