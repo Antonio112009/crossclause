@@ -138,6 +138,33 @@ The command prints the completed archive directory. It contains `database.dump`,
 
 PostgreSQL captures a consistent database snapshot while the service runs. The archive retains object ownership and grants. Recreate the database roles with operator-supplied secrets before restoring to an empty, isolated PostgreSQL installation. See the [PostgreSQL database dump guide](https://www.postgresql.org/docs/19/backup-dump.html).
 
+### Stage a database recovery
+
+Use a trusted archive from the backup command, on protected storage. Export the four database passwords from your recovery installation's secret configuration into the operator shell. Use the Compose checkout that corresponds to the archive's application version. PostgreSQL restores the contents of the archive using the recovery database's administrator role. [PostgreSQL restore reference](https://www.postgresql.org/docs/19/app-pgrestore.html).
+
+```sh
+CROSSCLAUSE_RECOVERY_VOLUME=$(bash scripts/restore-database.sh /mnt/crossclause-backups/COMPLETED_ARCHIVE) &&
+  export CROSSCLAUSE_RECOVERY_VOLUME
+```
+
+The command verifies both checksums and restores into a newly allocated local Docker volume in a temporary container with only loopback networking. It prints the volume name on standard output and reports the archive version and elapsed recovery time on standard error. Keep the staged volume on protected storage and save its name with the recovery record. [Docker's isolated network driver](https://docs.docker.com/engine/network/drivers/none/).
+
+Use a separate Compose project and recovery environment file with the same four database passwords, the recovered application configuration and its separately stored authentication secret. Choose an unused loopback web port and the corresponding test origin. Save this override as `recovery-volume.yaml` to attach the staged volume to that recovery project.
+
+```yaml
+volumes:
+  database:
+    external: true
+    name: ${CROSSCLAUSE_RECOVERY_VOLUME:?Set the staged recovery volume}
+```
+
+```sh
+docker compose --env-file .env.recovery --project-name crossclause-recovery \
+  --file compose.yaml --file recovery-volume.yaml up -d
+```
+
+Verify accounts and project access, revisions, attachments and exports before any cutover. For a rehearsal, stop the recovery Compose project and remove the named recovery volume once you finish checking it.
+
 ### Schedule a daily backup on Linux
 
 Use the systemd user timer as the same operator who runs Compose. Set the installation directory to the directory containing `compose.yaml` and `.env`. Use separate encrypted backup storage and create the marker while it is mounted. A missing marker fails the job before the backup starts.

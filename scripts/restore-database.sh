@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+set -euo pipefail
+
+if [[ "$#" != 1 || ! -d "$1" ]]; then
+  echo "Usage: bash scripts/restore-database.sh COMPLETED_BACKUP_DIRECTORY" >&2
+  exit 2
+fi
+
+fail() {
+  printf '%s\n' "$1" >&2
+  exit 1
+}
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+archive=$(cd -- "$1" && pwd -P)
+for file in database.dump backup-info.txt SHA256SUMS; do
+  [[ -f "$archive/$file" && ! -L "$archive/$file" ]] || fail "The backup must contain the three regular archive files."
+done
+verify_archive() (
+  cd -- "$archive"
+  sha256sum database.dump backup-info.txt | cmp -s -- SHA256SUMS -
+)
+verify_archive || fail "The backup checksums do not match."
+if ! {
+  IFS= read -r format &&
+    IFS= read -r created &&
+    IFS= read -r version &&
+    ! IFS= read -r extra &&
+    [[ -z "$extra" ]]
+} < "$archive/backup-info.txt"; then
+  fail "The backup metadata is incomplete or invalid."
+fi
+[[ "$format" == format=crossclause-postgresql-1 &&
+  "$created" =~ ^created_utc=[0-9]{8}T[0-9]{6}Z$ &&
+  "$version" =~ ^application_version=[0-9A-Za-z][0-9A-Za-z.+-]{0,80}$ ]] ||
+  fail "The backup format, timestamp or application version is unsupported."
+
+secrets=(CROSSCLAUSE_DB_ADMIN_PASSWORD CROSSCLAUSE_MIGRATOR_PASSWORD CROSSCLAUSE_AUTH_PASSWORD CROSSCLAUSE_APP_PASSWORD)
+for name in "${secrets[@]}"; do
+  [[ "${!name:-}" =~ ^[0-9a-f]{64}$ ]] || fail "Set $name to a separate 64-character hexadecimal database secret."
+done
+export "${secrets[@]}"
+image=$(CROSSCLAUSE_IMAGE=unused CROSSCLAUSE_ORIGIN=https://localhost   docker compose --env-file /dev/null --project-directory "$root" --file "$root/compose.yaml" config --images db) ||
+  fail "Could not read the pinned PostgreSQL image from Compose."
+[[ "$image" =~ ^[a-zA-Z0-9./:_-]+@sha256:[0-9a-f]{64}$ ]] ||
+  fail "The Compose database must use a pinned PostgreSQL image."
+
+started=$SECONDS
+volume=
+container=
+staged=false
+cleanup() {
+  local result=$?
+  if [[ "$container" =~ ^[0-9a-f]{64}$ ]] && ! docker rm --force "$container" >/dev/null 2>&1; then
+    printf 'Could not remove the recovery container %s.\n' "$container" >&2
+    result=1
+  fi
+  if [[ "$staged" == false && "$volume" =~ ^[0-9a-f]{64}$ ]] && ! docker volume rm "$volume" >/dev/null 2>&1; then
+    printf 'Could not remove the recovery volume %s.\n' "$volume" >&2
+    result=1
+  fi
+  exit "$result"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+volume=$(docker volume create --driver local --label com.crossclause.purpose=recovery) ||
+  fail "Could not allocate a recovery volume."
+[[ "$volume" =~ ^[0-9a-f]{64}$ ]] || fail "Docker did not return a generated recovery volume name."
+container=$(POSTGRES_PASSWORD="$CROSSCLAUSE_DB_ADMIN_PASSWORD" docker create --network none   --label com.crossclause.purpose=recovery --env POSTGRES_DB=crossclause --env POSTGRES_PASSWORD   --mount "type=volume,source=$volume,target=/var/lib/postgresql" "$image") ||
+  fail "Could not create the isolated recovery container."
+[[ "$container" =~ ^[0-9a-f]{64}$ ]] || fail "Docker did not return a recovery container ID."
+docker start "$container" >/dev/null || fail "Could not start the isolated recovery container."
+
+ready=false
+for ((attempt = 0; attempt < 120; attempt++)); do
+  if docker exec "$container" pg_isready -h 127.0.0.1 -U postgres -d crossclause >/dev/null 2>&1; then
+    ready=true
+    break
+  fi
+  sleep 0.5
+done
+[[ "$ready" == true ]] || fail "The recovery database did not become ready."
+
+psql=(psql -X --no-password -v ON_ERROR_STOP=1 -U postgres -d crossclause)
+docker exec --interactive --env CROSSCLAUSE_MIGRATOR_PASSWORD --env CROSSCLAUSE_AUTH_PASSWORD   --env CROSSCLAUSE_APP_PASSWORD "$container" "${psql[@]}" < "$root/deploy/roles.sql" >/dev/null 2>&1 ||
+  fail "Could not initialise the recovery database roles."
+docker exec --interactive "$container" pg_restore --no-password --single-transaction --exit-on-error   --dbname=crossclause --username=postgres < "$archive/database.dump" >/dev/null 2>&1 ||
+  fail "Could not restore the PostgreSQL archive."
+verify_archive || fail "The backup changed during recovery."
+
+migrations=$(docker exec "$container" "${psql[@]}" -Atq -c 'SELECT count(*) FROM crossclause.schema_migration' 2>/dev/null) ||
+  fail "Could not read the recovered Crossclause migration ledger."
+[[ "$migrations" =~ ^[1-9][0-9]*$ ]] || fail "The recovered Crossclause migration ledger is empty."
+
+docker stop --time 60 "$container" >/dev/null || fail "Could not stop the recovery database."
+[[ $(docker inspect --format '{{.State.ExitCode}}' "$container") == 0 ]] ||
+  fail "The recovery database did not shut down cleanly."
+docker rm "$container" >/dev/null || fail "Could not remove the temporary recovery container."
+container=
+printf 'Staged Crossclause %s from %s in %ss.\n' "${version#application_version=}" "${created#created_utc=}" \
+  "$((SECONDS - started))" >&2
+printf '%s\n' "$volume"
+staged=true
