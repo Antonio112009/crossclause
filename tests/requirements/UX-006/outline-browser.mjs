@@ -26,7 +26,7 @@ try {
   const contract = page.url()
   const [, , organisationId, , projectId, , contractId] = new URL(contract).pathname.split("/")
   const scope = { organisationId, projectId, contractId, actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID }
-  const draft = readDraft(null)
+  const draft = structuredClone(readDraft(null))
   const longWording = "The Supplier and Customer shall record the service milestones and give written notice of changes in the agreed delivery process. "
   draft.clauses.services.content.push(...Array.from({ length: 10 }, () => ({
     type: "paragraph", content: [{ type: "text", text: longWording.repeat(4) }],
@@ -154,6 +154,31 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 })
   await outline.waitFor()
   assert.equal(await last.getAttribute("aria-current"), "location")
+
+  const read = button(page, "Read")
+  await read.click()
+  await outline.waitFor({ state: "hidden" })
+  const readingWidth = (await readingPosition()).width
+  await toggle.click()
+  await outline.waitFor()
+  assert.equal(await outline.evaluate(node => getComputedStyle(node).position), "absolute")
+  assert.equal((await readingPosition()).width, readingWidth)
+  await scopeOfServices.click()
+  await outline.waitFor({ state: "hidden" })
+  await page.waitForFunction(() => {
+    const section = document.querySelector("[data-clause=services]")
+    const offset = section.getBoundingClientRect().top - section.closest(".canvas").getBoundingClientRect().top
+    return offset >= 0 && offset <= 20
+  })
+  assert.equal(await read.getAttribute("aria-pressed"), "true")
+
+  const project = contract.split("/contracts/")[0]
+  await page.getByRole("link", { name: "Project", exact: true }).click()
+  await page.waitForURL(project)
+  await page.getByRole("link", { name: "Synthetic outline contract", exact: true }).click()
+  await page.waitForURL(contract)
+  await canvas.getByText(/^A later termination detail/).waitFor({ state: "attached" })
+  assert.equal((await readContract(pool, scope)).revision, 3)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
