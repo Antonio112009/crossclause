@@ -154,8 +154,11 @@ PostgreSQL captures a consistent database snapshot while the service runs. The a
 
 Use a trusted archive from the backup command, on protected storage. Export the four database passwords from your recovery installation's secret configuration into the operator shell. Use the Compose checkout that corresponds to the archive's application version. PostgreSQL restores the contents of the archive using the recovery database's administrator role. [PostgreSQL restore reference](https://www.postgresql.org/docs/19/app-pgrestore.html).
 
+Choose the deletion handling explicitly when staging. Use the independent journal for installations with confirmed deletions. Use `--no-deletion-journal` only after confirming that the source installation has no deletion journal, including for changes after the archive was taken.
+
 ```sh
-CROSSCLAUSE_RECOVERY_VOLUME=$(bash scripts/restore-database.sh /mnt/crossclause-backups/COMPLETED_ARCHIVE) &&
+CROSSCLAUSE_RECOVERY_VOLUME=$(bash scripts/restore-database.sh /mnt/crossclause-backups/COMPLETED_ARCHIVE \
+  --no-deletion-journal) &&
   export CROSSCLAUSE_RECOVERY_VOLUME
 ```
 
@@ -180,7 +183,7 @@ CROSSCLAUSE_RECOVERY_VOLUME=$(bash scripts/restore-database.sh /mnt/crossclause-
   export CROSSCLAUSE_RECOVERY_VOLUME
 ```
 
-The command applies the journal inside the isolated recovery database and reports the number of matching runs removed. Replaying a journal after those rows are gone is safe. An invalid journal or a replay failure prevents the command from returning a staged volume. [PostgreSQL transaction handling in psql](https://www.postgresql.org/docs/19/app-psql.html#APP-PSQL-OPTION-SINGLE-TRANSACTION).
+The command applies the journal inside the isolated recovery database and reports the number of matching runs removed. Replaying a journal after those rows are gone is safe. An invalid journal or a replay failure prevents the command from returning a staged volume. When the archive records completed deletions, the supplied journal must cover each recorded run in its exact organisation, project and contract. The archive ledger only establishes deletions already recorded when the backup was taken. [PostgreSQL transaction handling in psql](https://www.postgresql.org/docs/19/app-psql.html#APP-PSQL-OPTION-SINGLE-TRANSACTION).
 
 The same option accepts the installation’s protected journal directory. The directory marker `.format` contains `crossclause-retention-directory-1`. Each operation uses a regular file named `<operation-uuid>.tsv` with one tab-separated line containing its state, `integrity-run` and the four identifiers in the order above. Use lower-case UUIDs. Recovery replays `completed` records and skips `cancelled` records. A `pending` record requires reconciliation with the source database before staging can start. Keep one journal directory per installation on independent storage.
 

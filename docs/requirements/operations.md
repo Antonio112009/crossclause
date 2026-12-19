@@ -89,7 +89,9 @@ During isolated database recovery, accept an independently retained journal of c
 
 Accept a versioned deletion journal directory that keeps one record per operation. Replay only completed operations. Ignore cancelled operations and refuse recovery while any operation is pending. Validate the marker, record names and contents, and reject unexpected files before allocating a recovery volume. Hold the journal directory lock throughout staging to exclude a simultaneous change by the deletion operator. Preserve support for the single-file journal.
 
-**Evidence.** [Confirmed integrity-run deletions replayed before recovery](../../tests/requirements/OPS-005/deletion-replay.test.mjs).
+Require the operator to select the deletion record before recovery. Accept the retained journal or an explicit declaration that there is no deletion journal for the source installation. Require this choice before allocating a recovery volume. A declaration of absence applies only after the operator has checked for deletions made after the backup as well as those already known when it was taken. If the archive contains recorded completed integrity-run deletions, require a journal that covers each known run in its exact organisation, project and contract. Reject an absent or incomplete journal before returning the restored volume. Keep archives without a deletion ledger recoverable and retain the existing journal formats.
+
+**Evidence.** [Confirmed integrity-run deletions replayed before recovery](../../tests/requirements/OPS-005/deletion-replay.test.mjs) and [recovery refusal for an absent or incomplete deletion journal](../../tests/requirements/OPS-005/deletion-operator.test.mjs).
 
 In project settings, owners can review counts of contracts, saved revisions, named snapshots, internal notes and stored integrity runs for the selected project. Keep the same inventory available while the project is archived. Show a load failure separately from an empty project. Counts describe the primary database records in these categories. Files, indices and backups require their own verification before a purge.
 
