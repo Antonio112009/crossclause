@@ -3,7 +3,11 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { createOrganisationClient, linkProjectClient, listClientDirectory, listOrganisationClients, listProjectClients, renameOrganisationClient } from "../../../src/server/clients.ts"
+import {
+  createOrganisationClient, linkProjectClient, listClientDirectory, listOrganisationClients, listProjectClientHistory,
+  listProjectClientLinks, listProjectClients, renameOrganisationClient, unlinkProjectClient,
+} from "../../../src/server/clients.ts"
+import { changeContractDraftingBrief, createContract, readContract } from "../../../src/server/contracts.ts"
 import { createOrganisation } from "../../../src/server/organisations.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, readProjectSettings, setProjectArchived } from "../../../src/server/projects.ts"
@@ -121,6 +125,59 @@ try {
   await reader.getByRole("region", { name: "Linked clients", exact: true }).getByText(clientName, { exact: true }).waitFor()
   assert.equal(await reader.getByRole("heading", { name: "Link a client", exact: true }).count(), 0)
 
+  const firstProject = projects[0]
+  const firstUrl = projectUrl(firstProject) + "/clients"
+  const [original] = await listProjectClientLinks(pool, firstProject)
+  const [linkedEvent] = (await listProjectClientHistory(pool, firstProject, null)).events
+  assert.equal(linkedEvent.operation, "linked")
+  assert.equal(linkedEvent.associationId, original.associationId)
+  assert.deepEqual((await listProjectClientHistory(pool, { ...firstProject, actorId: readerId }, null)).events, [])
+  assert.equal(await unlinkProjectClient(pool, { ...firstProject, actorId: readerId }, clientId, randomUUID(), original.associationId), false)
+
+  const draftScope = { ...firstProject, contractId: randomUUID() }
+  assert(await createContract(pool, draftScope, "Client name kept in this contract"))
+  assert.equal((await changeContractDraftingBrief(pool, draftScope, {
+    requestId: randomUUID(), base: 1, brief: { otherParty: clientName },
+  })).revision, 2)
+
+  await owner.goto(firstUrl)
+  await owner.getByText("Remove " + clientName + " from project", { exact: true }).click()
+  await owner.getByText("Remove " + clientName + " from " + firstProject.name +
+    "? The client record stays in the organisation directory.", { exact: true }).waitFor()
+  await button(owner, "Remove client link").click()
+  await owner.getByText("No clients linked to this project.", { exact: true }).waitFor()
+  const history = owner.getByRole("region", { name: "Client link history", exact: true })
+  const removed = history.getByRole("listitem").filter({ hasText: "Removed " + clientName })
+  await removed.getByText(/Browser Owner/).waitFor()
+  await removed.getByText("Event details", { exact: true }).click()
+  await removed.getByText(original.associationId, { exact: true }).waitFor()
+  const [unlinkEvent] = (await listProjectClientHistory(pool, firstProject, null)).events
+  assert.equal(unlinkEvent.operation, "unlinked")
+  assert.equal(unlinkEvent.actorId, actorId)
+  assert.equal(await linkProjectClient(pool, firstProject, clientId, linkedEvent.requestId), true)
+  assert.deepEqual(await listProjectClients(pool, firstProject), [])
+  assert.deepEqual(await listProjectClients(pool, projects[1]), [{ id: clientId, name: clientName }])
+  assert.equal((await readContract(pool, draftScope)).draftingBrief.otherParty, clientName)
+  assert.deepEqual((await listClientDirectory(pool, scope)).find(client => client.id === clientId).projects,
+    [{ id: projects[1].projectId, name: projects[1].name, archived: false }])
+  await reader.goto(organisation + "/search")
+  await find(reader, "Bridgeworks")
+  assert.equal(await hits(reader).count(), 0)
+
+  await owner.goto(firstUrl)
+  await owner.getByLabel("Client record", { exact: true }).selectOption(clientId)
+  await button(owner, "Link client").click()
+  await owner.getByRole("region", { name: "Linked clients", exact: true }).getByText(clientName, { exact: true }).waitFor()
+  const [replacement] = await listProjectClientLinks(pool, firstProject)
+  assert.notEqual(replacement.associationId, original.associationId)
+  assert.equal(await unlinkProjectClient(pool, firstProject, clientId, unlinkEvent.requestId, original.associationId), true)
+  assert.equal(await unlinkProjectClient(pool, firstProject, clientId, randomUUID(), original.associationId), false)
+  assert.deepEqual(await listProjectClientLinks(pool, firstProject), [replacement])
+  assert.deepEqual((await listProjectClientHistory(pool, firstProject, null)).events.map(event => event.operation),
+    ["linked", "unlinked", "linked"])
+  await assert.rejects(pool.query("DELETE FROM crossclause.project_client"), { code: "42501" })
+  await assert.rejects(pool.query("DELETE FROM crossclause.project_client_link_event"), { code: "42501" })
+
   const settings = await readProjectSettings(pool, projects[0])
   assert(settings)
   assert.equal(await setProjectArchived(pool, projects[0], settings.version, true), "saved")
@@ -133,6 +190,10 @@ try {
   await owner.waitForURL(projectUrl(projects[0]) + "/clients#client-" + clientId)
   await owner.getByRole("region", { name: "Linked clients", exact: true }).getByText(clientName, { exact: true }).waitFor()
   assert.equal(await owner.getByRole("heading", { name: "Link a client", exact: true }).count(), 0)
+  assert.equal(await owner.getByText("Remove " + clientName + " from project", { exact: true }).count(), 0)
+  await owner.getByRole("region", { name: "Client link history", exact: true })
+    .getByText("Removed " + clientName, { exact: true }).waitFor()
+  assert.equal(await unlinkProjectClient(pool, firstProject, clientId, randomUUID(), replacement.associationId), false)
 
   const directoryUrl = organisation + "/clients"
   const staleTab = await ownerContext.newPage()
