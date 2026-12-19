@@ -8,12 +8,14 @@ import type { LinkedScheduleSnapshot } from "@/server/snapshot-schedules"
 
 export function IntegrityRunForm({ action, operation, schedules }: {
   action: (previous: string | null, form: FormData) => Promise<string | null>
-  operation: "queue" | "cancel" | "retry"
+  operation: "queue" | "cancel" | "retry" | "retry-schedules"
   schedules?: (LinkedScheduleSnapshot & { linkId: string })[]
 }) {
   const [message, submit, pending] = useActionState(action, null)
   const queue = operation === "queue"
-  const labels = { queue: "Queue selected checks", cancel: "Cancel run", retry: "Retry failed run" }
+  const labels = {
+    queue: "Queue selected checks", cancel: "Cancel run", retry: "Retry failed run", "retry-schedules": "Retry failed schedule checks",
+  }
   return <form action={submit} className={queue ? "space-y-3" : undefined}>
     {queue && <fieldset className="space-y-2" disabled={pending}>
       <legend className="sr-only">Checks to run</legend>

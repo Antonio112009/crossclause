@@ -19,7 +19,7 @@ const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DA
 const browser = await chromium.launch()
 const button = (root, name) => root.getByRole("button", { name, exact: true })
 
-function poolWithUnavailableRevision(contractId) {
+function poolWithScheduleReadErrors(failedContract, unavailableContract) {
   return {
     query: pool.query.bind(pool),
     async connect() {
@@ -27,8 +27,9 @@ function poolWithUnavailableRevision(contractId) {
       return {
         release: client.release.bind(client),
         async query(sql, values) {
-          if (values?.[2] === contractId && sql.includes('r.draft, r.created_at AS "savedAt"')) {
-            throw new Error("Synthetic schedule read failure")
+          if (sql.includes('r.draft, r.created_at AS "savedAt"')) {
+            if (values?.[2] === failedContract) throw new Error("Synthetic schedule read failure")
+            if (values?.[2] === unavailableContract) return { rows: [] }
           }
           return client.query(sql, values)
         },
@@ -78,6 +79,7 @@ try {
   const report = project + "/contracts/" + agreement.contractId + "/checks?snapshot=" + agreement.snapshotId
   const chosenHref = project + "/contracts/" + chosen.contractId
   const chosenClause = (await readContract(pool, chosen, 1)).draft.order[0]
+  assert.deepEqual(await listIntegrityRuns(pool, agreement, agreement.snapshotId), [])
   await page.goto(report)
   const runs = page.getByRole("region", { name: "Saved check runs", exact: true })
   const schedule = runs.getByRole("checkbox", { name: "Inspection schedule · Original inspection terms · Revision 1", exact: true })
@@ -131,20 +133,38 @@ try {
 
   const newLink = randomUUID()
   assert(await linkSnapshotSchedule(pool, agreement, newLink, chosen.contractId + ":" + chosen.snapshotId))
+  const unavailable = await snapshot("Unavailable schedule", "Recorded unavailable terms")
+  const unavailableLink = randomUUID()
+  assert(await linkSnapshotSchedule(pool, agreement, unavailableLink, unavailable.contractId + ":" + unavailable.snapshotId))
   const partialId = randomUUID()
-  assert.equal(await enqueueIntegrityRun(pool, agreement, agreement.snapshotId, partialId, integrityCheck.clauses, [newLink, otherLink]), true)
-  assert.equal(await processIntegrityRun(poolWithUnavailableRevision(omitted.contractId)), true)
+  assert.equal(await enqueueIntegrityRun(pool, agreement, agreement.snapshotId, partialId, integrityCheck.clauses,
+    [newLink, otherLink, unavailableLink]), true)
+  assert.equal(await processIntegrityRun(poolWithScheduleReadErrors(omitted.contractId, unavailable.contractId)), true)
   await button(runs, "Refresh run status").click()
   const partialItem = runs.locator("#check-run-" + partialId)
   await partialItem.getByText("completed", { exact: true }).waitFor()
   const partialSchedules = partialItem.getByRole("region", { name: "Schedule check results", exact: true })
   await partialSchedules.getByText("Check failed", { exact: true }).waitFor()
+  await partialSchedules.getByText("Schedule result unavailable", { exact: true }).waitFor()
   assert.equal(await partialSchedules.getByRole("link", { name: /^Empty clause/ }).count(), 1)
   const partial = (await listIntegrityRuns(pool, agreement, agreement.snapshotId)).find(run => run.id === partialId)
   assert.equal(partial.result.findings.length, 1)
   const normalized = new Map(partial.result.schedules.map(entry => [entry.linkId, entry.status]))
   assert.equal(normalized.get(newLink), "completed")
   assert.equal(normalized.get(otherLink), "failed")
+  assert.equal(normalized.get(unavailableLink), "unavailable")
+  assert.equal(partial.retryable, true)
+
+  const insertAlteredRetry = (checks, links) => withOrganisationWrite(pool, agreement, client => client.query(`
+    INSERT INTO crossclause.integrity_run
+      (organisation_id, project_id, contract_id, snapshot_id, run_id, revision, requester_id,
+       rules_version, executor_version, checks, retry_of, schedule_links)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+  `, [agreement.organisationId, agreement.projectId, agreement.contractId, agreement.snapshotId, randomUUID(),
+    partial.revision, agreement.actorId, partial.rulesVersion, partial.executorVersion, checks, partial.id, links]))
+  await assert.rejects(insertAlteredRetry(0, [newLink]), { code: "42501" })
+  await assert.rejects(insertAlteredRetry(0, [unavailableLink, otherLink].sort()), { code: "42501" })
+  await assert.rejects(insertAlteredRetry(integrityCheck.clauses, [otherLink]), { code: "42501" })
 
   const latestPriceRun = randomUUID()
   assert(await enqueueIntegrityRun(pool, agreement, agreement.snapshotId, latestPriceRun, 0, [otherLink]))
@@ -184,6 +204,37 @@ try {
   assert.equal(new URL(await priceFinding.getAttribute("href"), origin).href,
     project + "/contracts/" + omitted.contractId + "?revision=" + omitted.revision + "&clause=" + omittedClause)
 
+  const updatedPrice = await readContract(pool, omitted)
+  updatedPrice.draft.clauses[omittedClause].content[0].content = [{ type: "text", text: "The new price has been filled in." }]
+  assert.equal((await saveContract(pool, omitted, { requestId: randomUUID(), base: updatedPrice.revision, draft: updatedPrice.draft })).status, "saved")
+  await button(partialItem, "Retry failed schedule checks").click()
+  const partialRetryItem = runs.getByRole("listitem").filter({ hasText: "Retry of failed schedule checks" })
+  await partialRetryItem.getByText("queued", { exact: true }).waitFor()
+  assert.equal(await partialRetryItem.getByRole("link", { name: "Retry of failed schedule checks", exact: true }).getAttribute("href"),
+    "#check-run-" + partial.id)
+  assert.equal(await button(partialItem, "Retry failed schedule checks").count(), 0)
+  const attempted = (await listIntegrityRuns(pool, agreement, agreement.snapshotId)).find(run => run.retryOf === partial.id)
+  assert.equal(attempted.checks, 0)
+  assert.deepEqual([attempted.revision, attempted.rulesVersion, attempted.executorVersion], [partial.revision, partial.rulesVersion, partial.executorVersion])
+  assert.deepEqual(attempted.scheduleInputs.map(input => [input.linkId, input.revision]), [[otherLink, omitted.revision]])
+  assert(await retryIntegrityRun(pool, agreement, agreement.snapshotId, partial.id, randomUUID()))
+  assert(await retryIntegrityRun(pool, agreement, agreement.snapshotId, partial.id, attempted.id))
+  assert(await processIntegrityRun(pool))
+  assert.equal(await processIntegrityRun(pool), false)
+  await button(runs, "Refresh run status").click()
+  await partialRetryItem.getByText("completed", { exact: true }).waitFor()
+  const retriedSchedule = partialRetryItem.getByRole("region", { name: "Schedule check results", exact: true })
+  await retriedSchedule.getByText("Schedule price", { exact: true }).waitFor()
+  assert.equal(await retriedSchedule.getByText(/Inspection schedule|Unavailable schedule/).count(), 0)
+  await partialSchedules.getByText("Check failed", { exact: true }).waitFor()
+  assert.equal(await partialSchedules.getByRole("link", { name: /^Empty clause/ }).count(), 1)
+  const allRuns = await listIntegrityRuns(pool, agreement, agreement.snapshotId)
+  assert.deepEqual(allRuns.find(run => run.id === partial.id).result, partial.result)
+  assert.equal(allRuns.filter(run => run.retryOf === partial.id).length, 1)
+  assert.equal(allRuns.find(run => run.id === attempted.id).result.checkedClauses, null)
+  assert.deepEqual(allRuns.find(run => run.id === attempted.id).result.schedules.map(item => item.status), ["completed"])
+  assert.equal(await retryIntegrityRun(pool, agreement, agreement.snapshotId, attempted.id, randomUUID()), false)
+
   await page.goto(project + "/people")
   const colleague = { email: "schedule-run-reader@example.test", name: "Schedule run reader", role: "reader", password }
   await registerColleague(page, reader, colleague)
@@ -194,6 +245,7 @@ try {
   const readerScope = { ...agreement, actorId: grant.id }
   assert.deepEqual(await listIntegrityRuns(pool, readerScope, agreement.snapshotId), [])
   assert.equal(await enqueueIntegrityRun(pool, readerScope, agreement.snapshotId, randomUUID(), 0, [newLink]), false)
+  assert.equal(await retryIntegrityRun(pool, readerScope, agreement.snapshotId, partial.id, randomUUID()), false)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

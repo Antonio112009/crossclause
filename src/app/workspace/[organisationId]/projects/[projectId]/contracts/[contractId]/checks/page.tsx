@@ -286,8 +286,8 @@ export default async function IntegrityPage({ params, searchParams }: {
                 </div>)}
               </dl>
               {run.retryOf && <p>{runIds.has(run.retryOf)
-                ? <Link href={`#check-run-${run.retryOf}`}>Retry of failed run</Link>
-                : "Retry of a previous failed run"}</p>}
+                ? <Link href={`#check-run-${run.retryOf}`}>{run.retryOfSchedules ? "Retry of failed schedule checks" : "Retry of failed run"}</Link>
+                : run.retryOfSchedules ? "Retry of failed schedule checks" : "Retry of a previous failed run"}</p>}
               <SavedScheduleChecks run={run} contractHref={contractHref} />
               {run.result && <details>
                 <summary>{run.result.findings.length} {run.result.findings.length === 1 ? "finding" : "findings"}</summary>
@@ -306,7 +306,7 @@ export default async function IntegrityPage({ params, searchParams }: {
             {canRun && run.requestedByMe && (run.status === "queued" || run.status === "running") &&
               <IntegrityRunForm operation="cancel"
                 action={changeIntegrityRun.bind(null, organisationId, projectId, contractId, snapshot.id, run.id, "cancel")} />}
-            {canRun && run.retryable && !retried.has(run.id) && <IntegrityRunForm operation="retry"
+            {canRun && run.retryable && !retried.has(run.id) && <IntegrityRunForm operation={run.status === "completed" ? "retry-schedules" : "retry"}
               action={changeIntegrityRun.bind(null, organisationId, projectId, contractId, snapshot.id, run.id, "retry")} />}
           </li>)}
         </ol>
