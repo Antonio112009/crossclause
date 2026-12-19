@@ -44,6 +44,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+source "$root/scripts/lib/retention-journal-format.sh"
 archive=$(cd -- "$1" && pwd -P)
 for file in database.dump backup-info.txt SHA256SUMS; do
   [[ -f "$archive/$file" && ! -L "$archive/$file" ]] || fail "The backup must contain the three regular archive files."
@@ -95,7 +96,7 @@ read_journal_file() {
       next
     }
     NF == 5 && $1 == "integrity-run" && uuid($2) && uuid($3) && uuid($4) && uuid($5) {
-      print $1 "\t" $2 "\t" $3 "\t" $4 "\t" $5
+      print $1 "\t" $2 "\t" $3 "\t" $4 "\t" $5 "\t\\N"
       next
     }
     { exit 1 }
@@ -104,14 +105,9 @@ read_journal_file() {
 }
 
 read_journal_directory() (
-  local journal=$1 record name allow_discussions=false
+  local journal=$1 record name version
   local uuid='[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'
-  [[ -f "$journal/.format" && ! -L "$journal/.format" ]] || return 1
-  if printf '%s\n' 'crossclause-retention-directory-2' | cmp -s -- "$journal/.format" -; then
-    allow_discussions=true
-  else
-    printf '%s\n' 'crossclause-retention-directory-1' | cmp -s -- "$journal/.format" - || return 1
-  fi
+  version=$(retention_directory_version "$journal/.format") || return 1
 
   shopt -s dotglob nullglob
   for record in "$journal"/*; do
@@ -120,11 +116,25 @@ read_journal_directory() (
       .format|.lock) continue ;;
     esac
     [[ "$name" =~ ^$uuid\.tsv$ && -f "$record" && ! -L "$record" ]] || return 1
-    LC_ALL=C awk -F '\t' -v uuid="^${uuid}$" -v allow_discussions="$allow_discussions" '
-      NR != 1 || NF != 6 || $1 !~ /^(pending|completed|cancelled)$/ ||
-        ($2 != "integrity-run" && !(allow_discussions == "true" && $2 == "clause-discussion")) ||
-        $3 !~ uuid || $4 !~ uuid || $5 !~ uuid || $6 !~ uuid { invalid = 1; exit }
-      { state = $1; entry = $2 "\t" $3 "\t" $4 "\t" $5 "\t" $6 }
+    LC_ALL=C awk -F '\t' -v uuid="^${uuid}$" -v version="$version" '
+      function utc(value, year, month, day, days) {
+        if (value !~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}Z$/) return 0
+        year = substr(value, 1, 4) + 0
+        month = substr(value, 6, 2) + 0
+        day = substr(value, 9, 2) + 0
+        split("31 28 31 30 31 30 31 31 30 31 30 31", days, " ")
+        if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) days[2] = 29
+        return year > 0 && month >= 1 && month <= 12 && day >= 1 && day <= days[month] &&
+          substr(value, 12, 2) + 0 < 24 && substr(value, 15, 2) + 0 < 60 && substr(value, 18, 2) + 0 < 60
+      }
+      NR != 1 || $1 !~ /^(pending|completed|cancelled)$/ || $3 !~ uuid || $4 !~ uuid { invalid = 1; exit }
+      $2 == "archived-project" && version >= 3 && NF == 5 && utc($5) {
+        state = $1; entry = $2 "\t" $3 "\t" $4 "\t\\N\t\\N\t" $5; next
+      }
+      ($2 == "integrity-run" || ($2 == "clause-discussion" && version >= 2)) && NF == 6 && $5 ~ uuid && $6 ~ uuid {
+        state = $1; entry = $2 "\t" $3 "\t" $4 "\t" $5 "\t" $6 "\t\\N"; next
+      }
+      { invalid = 1; exit }
       END {
         if (invalid || NR != 1) exit 1
         if (state == "pending") exit 3
@@ -203,16 +213,22 @@ replay_result=$(
   {
     cat <<'SQL'
 CREATE TEMP TABLE retention_deletions (
-  kind text NOT NULL CHECK (kind IN ('integrity-run', 'clause-discussion')),
+  kind text NOT NULL CHECK (kind IN ('integrity-run', 'clause-discussion', 'archived-project')),
   organisation_id uuid NOT NULL,
   project_id uuid NOT NULL,
-  contract_id uuid NOT NULL,
-  entity_id uuid NOT NULL
+  contract_id uuid,
+  entity_id uuid,
+  source_created_at timestamptz,
+  CHECK (CASE WHEN kind = 'archived-project' THEN
+    contract_id IS NULL AND entity_id IS NULL AND source_created_at IS NOT NULL AND isfinite(source_created_at)
+  ELSE contract_id IS NOT NULL AND entity_id IS NOT NULL AND source_created_at IS NULL END)
 );
 COPY pg_temp.retention_deletions FROM STDIN;
 SQL
     if [[ "$replay_requested" == true ]]; then cat "$replay_work/entries.tsv" || exit 1; fi
     printf '%s\n' '\.'
+    printf '%s\n' '\set project_purge_schema pg_temp'
+    cat "$root/db/purge-project-data.sql"
     cat "$root/deploy/replay-retention-deletions.sql"
   } | docker exec --interactive "$container" "${psql[@]}" --quiet -At --single-transaction \
     -F $'\t' --file - 2>/dev/null
@@ -223,9 +239,9 @@ if [[ "$replay_result" == incomplete-journal ]]; then
   fi
   fail "The deletion journal omits a completed deletion recorded in the archive."
 fi
-replay_counts=$'^[0-9]+\t[0-9]+$'
+replay_counts=$'^[0-9]+\t[0-9]+\t[0-9]+$'
 [[ "$replay_result" =~ $replay_counts ]] || fail "The recovery database did not report the replay result."
-IFS=$'\t' read -r removed_runs removed_discussions <<< "$replay_result"
+IFS=$'\t' read -r removed_runs removed_discussions removed_projects <<< "$replay_result"
 
 docker stop --time 60 "$container" >/dev/null || fail "Could not stop the recovery database."
 [[ $(docker inspect --format '{{.State.ExitCode}}' "$container") == 0 ]] ||
@@ -240,6 +256,7 @@ printf 'Staged Crossclause %s from %s in %ss.\n' "${version#application_version=
 if [[ "$replay_requested" == true ]]; then
   printf 'Removed %s integrity runs while replaying confirmed deletions.\n' "$removed_runs" >&2
   printf 'Discussion removals during replay totalled %s.\n' "$removed_discussions" >&2
+  printf 'Project removals during replay totalled %s.\n' "$removed_projects" >&2
 else
   printf '%s\n' 'The operator declared that the source installation has no deletion journal.' >&2
 fi
