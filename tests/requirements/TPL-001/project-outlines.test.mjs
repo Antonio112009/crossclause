@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
 import test from "node:test"
-import { parseProjectTemplateOutline, pinRequiredOutline, projectTemplateHeadingRows, projectTemplateOutlineText, validateProjectTemplateOutline } from "../../../src/lib/project-template-outlines.ts"
+import { parseProjectTemplateOutline, pinRequiredOutline, projectTemplateClauseTextLimit, projectTemplateHeadingRows, projectTemplateOutlineText, validateProjectTemplateOutline } from "../../../src/lib/project-template-outlines.ts"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
 test("TPL-001 reusable outlines validate headings and normalise required brief fields", () => {
@@ -49,8 +49,24 @@ test("TPL-001 marks exact numbered headings even when titles repeat", () => {
   assert.equal(pinRequiredOutline({ ...outline, version: 7, requiredSections: [] }, []), null)
 })
 
+test("TPL-001 versioned clause wording validates position, empty entries and text limits", () => {
+  const parse = wording => parseProjectTemplateOutline("Services", "", "Scope\nTerms\nTerms", [], [], {}, wording)
+  const wording = ["", " Complete by [[Date]].\r\nSend a receipt. ", "Pay [[Price]]."]
+  const outline = parse(wording)
+  assert.deepEqual(outline.clauseTexts, ["", "Complete by [[Date]].\nSend a receipt.", "Pay [[Price]]."])
+  assert.deepEqual(validateProjectTemplateOutline(outline), outline)
+  assert.equal(parse(["", "  ", "\n"]).clauseTexts, undefined)
+  assert.equal(parse(["Only one position"]), null)
+  assert.equal(parse(["", null, ""]), null)
+  assert.equal(parse(["", "bad\0text", ""]), null)
+  assert.equal(parse(["", "a".repeat(projectTemplateClauseTextLimit + 1), ""]), null)
+  const headings = Array(11).fill("Heading").join("\n")
+  assert.equal(parseProjectTemplateOutline("Services", "", headings, [], [], {},
+    Array(11).fill("a".repeat(projectTemplateClauseTextLimit))), null)
+})
+
 test("TPL-001 an editable project outline creates independent drafts with fixed provenance", () =>
   runBrowserFixture("tests/requirements/TPL-001/project-outlines-browser.mjs"))
 
-test("TPL-001 publication versions preserve earlier drafts and reject competing, withdrawn and unauthorised changes", () =>
+test("TPL-001 versioned wording seeds distinct clauses and rejects stale, changed and unauthorised publication", () =>
   runBrowserFixture("tests/requirements/TPL-001/template-publication-browser.mjs"))

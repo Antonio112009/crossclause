@@ -5,9 +5,9 @@
 Clauses have stable IDs and position-dependent numbers. A snapshot fixes the text, structure, parameters and schedule versions.
 
 <a id="doc-001"></a>
-### DOC-001 · M0 · draft · Start a draft
+### DOC-001 · M0 · verified · Start a draft
 
-The primary journey starts inside the application without a file. Offer a blank document, a versioned [template](templates.md#tpl-001), a [duplicate](#doc-011), [import](#doc-007) or an [AI interview](assistant.md#ast-002) within a project. Record parties, our role, transaction type, language, governing law and separately the forum or dispute process. Show missing amounts, currency, dates and agreed terms in a preparation checklist.
+The primary journey starts inside the application without a file. Within a project, M0 offers a blank document, a versioned [template](templates.md#tpl-001) or a [duplicate](#doc-011) through the [creation chooser](interface.md#ux-008). The same chooser offers [import](#doc-007) and an [AI interview](assistant.md#ast-002) when their M1 requirements are available. Record parties, our role, transaction type, language, governing law and separately the forum or dispute process. Show missing amounts, currency, dates and agreed terms in a preparation checklist.
 
 In contract settings, show whether the saved revision records payment amounts or basis, currency, key commercial dates or triggers, and agreed terms. Leave missing answers open. Authors can record that a field does not apply or leave it open. The entries are private drafting context and follow the brief’s revision and access rules. A recorded entry is not a finding about the contract wording.
 
@@ -23,7 +23,7 @@ Editors can record payment timing in the private, revisioned brief to drive [acc
 
 **Acceptance.** Save without a forum or price. Template substitutions leave the original intact. Never infer governing law from location without confirmation.
 
-**Evidence.** [Create an internal drafting brief, restore a revision and export a clean client copy](../../tests/requirements/DOC-001/drafting-brief.test.mjs).
+**Evidence.** [Blank creation, retry, project access and revisioned drafting brief](../../tests/requirements/DOC-001/drafting-brief.test.mjs), [creation choices and exact template versions](../../tests/requirements/UX-008/chooser.test.mjs) and [substitutions leave the source snapshot intact](../../tests/requirements/DOC-011/copy-variables.test.mjs).
 
 <a id="doc-002"></a>
 ### DOC-002 · M0 · verified · Edit structure
