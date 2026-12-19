@@ -122,7 +122,7 @@ function Toolbar({ editor, draft, openClauseForm, splitTrigger, mergeTrigger, va
     <Button size="icon-sm" variant="ghost" aria-label="Numbered list" title="Numbered list" disabled={!editor}
       aria-pressed={state?.numbered ?? false} onClick={() => editor?.chain().focus().toggleOrderedList().run()}><ListOrdered /></Button>
     {editor && <><InsertCommands editor={editor} draft={draft} openClauseForm={openClauseForm}
-      variableSources={variableSources} /><SplitClauseDialog editor={editor} draft={draft} trigger={splitTrigger} />
+      variableSources={variableSources} /><SplitClauseDialog editor={editor} trigger={splitTrigger} />
       <MergeClauseDialog editor={editor} draft={draft} trigger={mergeTrigger} /></>}
   </div>
 }

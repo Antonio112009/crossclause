@@ -4,41 +4,39 @@
 import { useId, useRef, useState, type FormEvent, type Ref } from "react"
 import { useEditorState, type Editor } from "@tiptap/react"
 import { Scissors, X } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
-import {
-  clauseSplitPoint, clauseTitleLimit, references, splitClauseInEditor, targetClause, targetTitle,
-  type ClauseSplitPoint, type OrderedDraft,
-} from "@/lib/contract"
+import { clauseSplitPoint, clauseTitleLimit, reviewClauseSplit, splitClauseInEditor } from "@/lib/contract"
 
-export function SplitClauseDialog({ editor, draft, trigger }: { editor: Editor; draft: OrderedDraft; trigger: Ref<HTMLButtonElement> }) {
+export function SplitClauseDialog({ editor, trigger }: { editor: Editor; trigger: Ref<HTMLButtonElement> }) {
+  const t = useTranslations("splitClause")
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const name = useId()
-  const [point, setPoint] = useState<ClauseSplitPoint>()
+  const [review, setReview] = useState<ReturnType<typeof reviewClauseSplit>>()
   const [error, setError] = useState<string>()
   const available = useEditorState({ editor, selector: ({ editor }) => Boolean(clauseSplitPoint(editor)) })
-  const inbound = point && draft.order.filter(id =>
-    references(draft.clauses[id]).some(target => targetClause(target) === point.source),
-  ).length
 
   function open() {
-    const next = clauseSplitPoint(editor)
+    const next = reviewClauseSplit(editor)
     if (!next) return
-    setPoint(next)
+    setReview(next)
     setError(undefined)
     dialog.current?.showModal()
   }
 
   function split(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!point) return
-    const title = String(new FormData(event.currentTarget).get("title") ?? "").trim()
+    if (!review) return
+    const form = new FormData(event.currentTarget)
+    const title = String(form.get("title") ?? "").trim()
     if (!title) {
-      setError("Enter a title for the new clause.")
+      setError(t("missingTitle"))
       return
     }
-    if (!splitClauseInEditor(editor, point, `clause-${crypto.randomUUID()}`, title)) {
-      setError("The clause changed. Close this dialogue and choose the split point again.")
+    const redirected = form.getAll("redirect").map(Number)
+    if (!splitClauseInEditor(editor, review, `clause-${crypto.randomUUID()}`, title, redirected)) {
+      setError(t("stale"))
       return
     }
     dialog.current?.close()
@@ -46,24 +44,35 @@ export function SplitClauseDialog({ editor, draft, trigger }: { editor: Editor; 
   }
 
   return <>
-    <Button ref={trigger} size="icon-sm" variant="ghost" type="button" aria-label="Split clause" title="Split clause at the caret"
+    <Button ref={trigger} size="icon-sm" variant="ghost" type="button" aria-label={t("title")} title={t("trigger")}
       disabled={!available} aria-haspopup="dialog" onClick={open}><Scissors /></Button>
     <dialog ref={dialog} className="snapshot-dialog contract-commands" aria-labelledby={heading}
-      onClose={() => setPoint(undefined)}
+      onClose={() => setReview(undefined)}
       onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
       <header className="snapshot-header">
-        <h2 id={heading}>Split clause</h2>
-        <Button size="icon-sm" variant="ghost" aria-label="Close split dialogue" onClick={() => dialog.current?.close()}><X /></Button>
+        <h2 id={heading}>{t("title")}</h2>
+        <Button size="icon-sm" variant="ghost" aria-label={t("close")} onClick={() => dialog.current?.close()}><X /></Button>
       </header>
-      {point && <form className="snapshot-body identity-form" onSubmit={split}>
-        <p>Move the text after the caret into a new clause after {targetTitle(point.source, draft.clauses)}.</p>
-        {Boolean(inbound) && <p>Existing references still open the original clause. Review them after splitting.</p>}
+      {review && <form className="snapshot-body identity-form space-y-4" onSubmit={split}>
+        <p>{t("describe", { title: review.point.original.attrs.title })}</p>
         <div className="identity-input">
-          <label htmlFor={name}>New clause title</label>
+          <label htmlFor={name}>{t("newTitle")}</label>
           <input id={name} name="title" autoFocus autoComplete="off" maxLength={clauseTitleLimit} required />
         </div>
+        {review.links.length > 0 && <fieldset>
+          <legend className="font-semibold">{t("references")}</legend>
+          <p>{t("selectLinks")}</p>
+          {review.links.map(link => <label key={link.position} className="flex items-start gap-3 text-sm">
+            <input className="mt-1 shrink-0" type="checkbox" name="redirect" value={link.position} />
+            <span className="min-w-0 wrap-anywhere">
+              <strong className="block">{t("source", { number: link.sourceNumber, title: link.sourceTitle, occurrence: link.occurrence })}</strong>
+              {link.before}<b>{link.wording}</b>{link.after}
+            </span>
+          </label>)}
+        </fieldset>}
+        {review.definedTerms > 0 && <p>{t("definedTerms")}</p>}
         {error && <p className="identity-error" role="alert">{error}</p>}
-        <Button type="submit">Split at caret</Button>
+        <Button type="submit">{t("submit")}</Button>
       </form>}
     </dialog>
   </>
