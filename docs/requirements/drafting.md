@@ -299,7 +299,7 @@ Editors decide proposals one at a time or as a batch and can accept only some of
 
 Each clause has a rationale history beside its text. An entry records a saved change to the clause ([DOC-014](#doc-014)) or a decision to keep its wording, with the reason, sources, originating proposal or decision, author and UTC time. An accepted [proposal](#doc-018) creates an entry. Editors can add an entry, correct it or mark it superseded, and a correction keeps the earlier wording. An entry can record a recommendation the team declined and why. Mark saved changes to the clause that have no recorded reason.
 
-Show the history in the Clause panel newest first, and beside each change in a version comparison. Follow the clause through moves and renumbering by its stable identity. The history is internal. Exclude it from client copies, shared links and ordinary exports. An editor can export a separate internal report listing each clause with its current wording, reasons and sources.
+Show the history in the Clause panel newest first, and beside each change in a version comparison. Follow the clause through moves and renumbering by its stable identity. The history is internal. Exclude it from client copies, shared links and ordinary exports. An editor can export a separate internal report listing each clause with its current wording, reasons and sources, under the same export permission as the [Markdown integrity report](#doc-006).
 
 **Acceptance.** Change a payment term from 14 to 30 days with the reason that the client prefers it. Asking why the term is 30 days returns that dated entry. Reverse a claim period after a later legal review and see both entries with their dates. A client PDF contains no rationale. An unexplained edit appears as missing a reason.
 
@@ -307,7 +307,7 @@ Show the history in the Clause panel newest first, and beside each change in a v
 
 ### DOC-020 · M1 · draft · Follow versions across a contract set
 
-A project view lists every contract, schedule and contract created from a template with its version label, status, last change, open [proposals](#doc-018) and [open questions](review.md#rev-020). Statuses are draft, released, sent, signed and superseded. Offer a version scheme an owner can adopt: drafts use 0.x and increase once for each accepted batch; presentation-only changes keep the label; release as 1.0 requires explicit confirmation and passing [structural checks](review.md#rev-002); later releases use a minor or major increase chosen by the editor. Show documents changed by one decision together. A signed version stays frozen.
+A project view lists every contract, schedule and contract created from a template with its version label, status, last change, open [proposals](#doc-018) and [open questions](review.md#rev-020). Statuses are draft, released, sent, signed and superseded. Offer a version scheme an owner can adopt: drafts use 0.x and increase once for each accepted batch; presentation-only changes keep the label; release as 1.0 requires explicit confirmation and passing [structural checks](review.md#rev-002); later releases use a minor or major increase chosen by the editor. Show documents changed by one decision together. The signed status comes from the [external signing declaration](#doc-015), and a signed version stays frozen.
 
 Keep deviations for one client in that client's contract rather than in its template. When a template changes, offer the change to unsigned contracts created from it for review and never apply it silently.
 

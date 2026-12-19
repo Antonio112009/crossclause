@@ -23,7 +23,9 @@ Start with a free-form deal description. Extract attributed facts and clarify pa
 
 Separate personal preferences, company policies, client characteristics, project context and contract decisions. Show why and where a preference applies and allow correction or removal. Ask before remembering recurring practice. Explain conflicts with policy or deal terms. Never generalise a concession automatically.
 
-**Acceptance.** Under [sharing permissions](workspace.md#org-006) authors may draw on several companies. Shared chats cannot reveal restricted facts. After revocation exclude source and derived memories even from personal prompts. Hypothetical events remain hypothetical.
+Store a contract decision as an entry in the clause’s [rationale](drafting.md#doc-019) rather than as a separate memory, and link the memory view to it. When the assistant cites a remembered policy, client characteristic or colleague statement as a source, record it with the matching [source type](evidence.md#law-012), such as an internal position or counterparty input, never as law.
+
+**Acceptance.** Under [sharing permissions](workspace.md#org-006) authors may draw on several companies. Shared chats cannot reveal restricted facts. After revocation exclude source and derived memories even from personal prompts. Hypothetical events remain hypothetical. A client’s preference for a monthly payment run cited in a proposal appears as counterparty input.
 
 <a id="ast-004"></a>
 ### AST-004 · M1 · draft · Resolve contradictions on instruction
