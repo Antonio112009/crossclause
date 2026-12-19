@@ -500,3 +500,153 @@ test "$(docker exec "$recovered_db" "${psql[@]}" -qAt -c "SELECT count(*) FROM c
 test "$(docker exec "$recovered_db" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.clause_note
   WHERE (organisation_id = '$organisation' AND note_id = '$retry')
     OR (organisation_id = '$other_organisation' AND note_id = '$run')")" = 2
+
+docker rm --force "$recovered_db" >/dev/null
+recovered_db=
+docker volume rm "$recovered_volume" >/dev/null
+recovered_volume=
+
+project_sibling=30000000-0000-4000-8000-000000000034
+shared_client=50000000-0000-4000-8000-000000000077
+private_conversation=50000000-0000-4000-8000-000000000078
+run_sql "INSERT INTO crossclause.project (organisation_id, project_id, name, created_by)
+  VALUES ('$organisation', '$project_sibling', 'Sibling fixture project', '$discussion_owner');
+  INSERT INTO crossclause.organisation_client (organisation_id, client_id, name, created_by)
+  VALUES ('$organisation', '$shared_client', 'Shared fixture client', '$discussion_owner');
+  INSERT INTO crossclause.project_client (organisation_id, project_id, client_id, linked_by)
+  VALUES ('$organisation', '$project', '$shared_client', '$discussion_owner'),
+    ('$organisation', '$project_sibling', '$shared_client', '$discussion_owner');
+  INSERT INTO crossclause.document_conversation (organisation_id, project_id, contract_id, actor_id, conversation_id, name)
+  VALUES ('$organisation', '$project', '$contract', '$discussion_owner', '$private_conversation', 'Private fixture');
+  INSERT INTO crossclause.document_conversation_turn (organisation_id, project_id, contract_id, actor_id,
+    conversation_id, request_id, revision, question, answer, passages)
+  VALUES ('$organisation', '$project', '$contract', '$discussion_owner', '$private_conversation', gen_random_uuid(),
+    1, 'Fictional private question', 'Fictional private answer', '[]');" >/dev/null
+mkdir "$work/project-before" "$work/project-after" "$work/incomplete-project-journal"
+active_archive=$(bash scripts/backup-database.sh "$work/project-before" "${options[@]}")
+project_created=$(run_sql "SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')
+  FROM crossclause.project WHERE (organisation_id, project_id) = ('$organisation', '$project')")
+
+run_sql "UPDATE crossclause.project SET archived_at = now() - interval '100 hours', settings_version = settings_version + 1
+  WHERE (organisation_id, project_id) = ('$organisation', '$project');
+  INSERT INTO crossclause.project_retention_event (organisation_id, project_id, version, request_id, archive_days, check_days,
+    recorded_by, author_name)
+  VALUES ('$organisation', '$project', 3, gen_random_uuid(), 1, 2, '$discussion_owner', 'Account A');
+  INSERT INTO crossclause.project_preservation_hold_event (organisation_id, project_id, version, request_id,
+    active, reason, recorded_by, author_name)
+  VALUES ('$organisation', '$project', 4, gen_random_uuid(), false, 'Fixture hold released', '$discussion_owner', 'Account A');" >/dev/null
+
+request_project() {
+  run_sql "$report_as_owner INSERT INTO crossclause.project_deletion_request
+    (organisation_id, project_id, settings_version, archived_at, policy_version, hold_version,
+     inventory, request_id, recorded_by, author_name)
+  SELECT organisation_id, project_id, settings_version, archived_at, policy_version, hold_version,
+         inventory, gen_random_uuid(), '$discussion_owner', 'Account A'
+  FROM crossclause.project_deletion_review WHERE (organisation_id, project_id) = ('$organisation', '$project')
+  RETURNING request_id;"
+}
+purge_project() {
+  PATH="$work/shims:$PATH" bash scripts/purge-project.sh "$work/journal" "$1" "$project" "$2" "${options[@]}"
+}
+
+stale_project_request=$(request_project)
+[[ "$stale_project_request" =~ ^[0-9a-f-]{36}$ ]]
+run_sql "INSERT INTO crossclause.document_export_event
+  (organisation_id, project_id, contract_id, snapshot_id, revision, actor_id, request_id)
+  SELECT organisation_id, project_id, contract_id, snapshot_id, revision, '$discussion_owner', gen_random_uuid()
+  FROM crossclause.contract_snapshot WHERE (organisation_id, project_id) = ('$organisation', '$project');" >/dev/null
+test "$(purge_project "$organisation" "$stale_project_request")" = cancelled
+test "$(run_sql "SELECT count(*) FROM crossclause.project WHERE organisation_id = '$organisation' AND project_id = '$project'")" = 1
+project_request=$(request_project)
+[[ "$project_request" =~ ^[0-9a-f-]{36}$ ]]
+test "$(run_sql "SELECT bool_or(has_function_privilege('crossclause_app', function, 'EXECUTE')) FROM
+  unnest(ARRAY['crossclause.register_project_deletion(uuid,uuid,uuid)',
+    'crossclause.complete_project_deletion(uuid,uuid,uuid)', 'crossclause.purge_project_data(uuid,uuid,timestamptz)']) AS function")" = f
+test "$(cat "$work/journal/.format")" = crossclause-retention-directory-3
+
+expect_project_failure() {
+  if purge_project "$1" "$project_request" > "$work/output" 2> "$work/error"; then
+    echo "Expected the project deletion command to stop." >&2
+    return 1
+  fi
+  test ! -s "$work/output"
+  grep -Fxq "$2" "$work/error" || { cat "$work/error" >&2; return 1; }
+  test ! -e "$work/journal/.lock"
+}
+expect_project_failure "$other_organisation" 'No confirmed deletion request matches the supplied identifiers.'
+run_sql "CREATE TABLE crossclause.fixture_unclassified_project_data (organisation_id uuid, project_id uuid);
+  INSERT INTO crossclause.fixture_unclassified_project_data VALUES ('$organisation', '$project');" >/dev/null
+expect_project_failure "$organisation" 'The deletion outcome is uncertain. Retry this request against the source database.'
+project_operation=$(run_sql "SELECT operation_id FROM crossclause.project_deletion_operation WHERE request_id = '$project_request'")
+[[ "$project_operation" =~ ^[0-9a-f-]{36}$ ]]
+project_record="$work/journal/$project_operation.tsv"
+test "$(record_state "$project_record")" = pending
+test "$(run_sql "SELECT count(*) FROM crossclause.document_conversation_turn WHERE organisation_id = '$organisation'")" = 1
+test -z "$(run_sql "SELECT decision FROM crossclause.project_deletion_operation WHERE request_id = '$project_request'")"
+run_sql 'DROP TABLE crossclause.fixture_unclassified_project_data' >/dev/null
+
+CROSSCLAUSE_FIXTURE_LOSE_RESULT=1 expect_project_failure "$organisation" \
+  'The deletion outcome is uncertain. Retry this request against the source database.'
+test "$(record_state "$project_record")" = pending
+test "$(run_sql "SELECT decision FROM crossclause.project_deletion_operation WHERE request_id = '$project_request'")" = completed
+if bash scripts/restore-database.sh "$active_archive" --replay-deletions "$work/journal" > "$work/output" 2> "$work/error"; then
+  echo 'Recovery accepted a pending project deletion.' >&2
+  exit 1
+fi
+grep -Fq 'The deletion journal contains a pending operation.' "$work/error"
+test "$(purge_project "$organisation" "$project_request")" = completed
+test "$(purge_project "$organisation" "$project_request")" = completed
+printf 'completed\tarchived-project\t%s\t%s\t%s\n' "$organisation" "$project" "$project_created" | cmp -s -- "$project_record" -
+test "$(run_sql "SELECT count(*) FROM crossclause.project_deletion_request WHERE request_id = '$project_request'")" = 1
+test "$(purge "$organisation" "$request")" = completed
+test "$(purge_discussion "$organisation" "$discussion_request")" = completed
+
+check_removed_project() {
+  local database=$1 table
+  for table in project contract contract_revision contract_snapshot clause_note clause_note_activity clause_note_reaction \
+      document_conversation document_conversation_turn document_export_event integrity_run contract_clause_search project_client; do
+    test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.$table
+      WHERE organisation_id = '$organisation' AND project_id = '$project'")" = 0
+  done
+  test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.project
+    WHERE (organisation_id, project_id) IN (('$other_organisation', '$project'), ('$organisation', '$project_sibling'))")" = 2
+  test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.organisation_client AS client
+    JOIN crossclause.project_client AS link USING (organisation_id, client_id)
+    WHERE (organisation_id, project_id, client_id) = ('$organisation', '$project_sibling', '$shared_client')")" = 1
+}
+check_removed_project "$source_db"
+
+after_project=$(bash scripts/backup-database.sh "$work/project-after" "${options[@]}")
+cp -- "$work/journal/.format" "$work/journal/"*.tsv "$work/incomplete-project-journal/"
+rm -- "$work/incomplete-project-journal/${project_record##*/}"
+if bash scripts/restore-database.sh "$after_project" --replay-deletions "$work/incomplete-project-journal" \
+   > "$work/output" 2> "$work/error"; then
+  echo 'Recovery accepted a journal missing its completed project deletion.' >&2
+  exit 1
+fi
+test ! -s "$work/output"
+grep -Fxq 'The deletion journal omits a completed deletion recorded in the archive.' "$work/error"
+
+cp -- "$project_record" "$work/journal/80000000-0000-4000-8000-000000000097.tsv"
+printf 'completed\tarchived-project\t%s\t%s\t2000-02-31T12:00:00.123456Z\n' "$other_organisation" "$project" \
+  > "$work/journal/80000000-0000-4000-8000-000000000098.tsv"
+if PATH="$work/shims:$PATH" CROSSCLAUSE_FIXTURE_RESTORE_TRACE="$work/project-restore-docker.log" \
+  bash scripts/restore-database.sh "$active_archive" --replay-deletions "$work/journal" > "$work/output" 2> "$work/error"; then
+  echo 'Recovery accepted an invalid project creation time.' >&2
+  exit 1
+fi
+test ! -e "$work/project-restore-docker.log"
+grep -Fxq 'The deletion journal directory format or records are invalid.' "$work/error"
+printf 'completed\tarchived-project\t%s\t%s\t2000-02-29T12:00:00.123456Z\n' "$other_organisation" "$project" \
+  > "$work/journal/80000000-0000-4000-8000-000000000098.tsv"
+recovered_volume=$(bash scripts/restore-database.sh "$active_archive" --replay-deletions "$work/journal" 2> "$work/restored")
+grep -Fxq 'Project removals during replay totalled 1.' "$work/restored"
+recovered_db=$(docker create --network none \
+  --mount "type=volume,source=$recovered_volume,target=/var/lib/postgresql" "$image")
+docker start "$recovered_db" >/dev/null
+for ((attempt = 0; attempt < 50; attempt++)); do
+  if docker exec "$recovered_db" pg_isready -h 127.0.0.1 -U postgres -d crossclause >/dev/null 2>&1; then break; fi
+  sleep 0.25
+done
+[[ $attempt -lt 50 ]]
+check_removed_project "$recovered_db"

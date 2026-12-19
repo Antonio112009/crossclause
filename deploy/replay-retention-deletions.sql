@@ -1,10 +1,12 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 SELECT to_regclass('crossclause.integrity_deletion_outcome') IS NOT NULL AS has_run_outcomes,
-  to_regclass('crossclause.discussion_deletion_outcome') IS NOT NULL AS has_discussion_outcomes
+  to_regclass('crossclause.discussion_deletion_outcome') IS NOT NULL AS has_discussion_outcomes,
+  to_regclass('crossclause.project_deletion_operation') IS NOT NULL AS has_project_outcomes
 \gset
 
 \set incomplete_runs false
 \set incomplete_discussions false
+\set incomplete_projects false
 \if :has_run_outcomes
   SELECT EXISTS (
     SELECT FROM crossclause.integrity_deletion_outcome AS outcome
@@ -31,18 +33,33 @@ SELECT to_regclass('crossclause.integrity_deletion_outcome') IS NOT NULL AS has_
   ) AS incomplete_discussions
   \gset
 \endif
-SELECT :'incomplete_runs'::boolean OR :'incomplete_discussions'::boolean AS journal_incomplete
+\if :has_project_outcomes
+  SELECT EXISTS (
+    SELECT FROM crossclause.project_deletion_operation AS operation
+    WHERE operation.decision = 'completed' AND NOT EXISTS (
+      SELECT FROM pg_temp.retention_deletions AS entry
+      WHERE entry.kind = 'archived-project' AND
+        (entry.organisation_id, entry.project_id, entry.source_created_at) =
+        (operation.organisation_id, operation.project_id, operation.source_created_at)
+    )
+  ) AS incomplete_projects
+  \gset
+\endif
+SELECT :'incomplete_runs'::boolean OR :'incomplete_discussions'::boolean OR :'incomplete_projects'::boolean AS journal_incomplete
 \gset
 
 \set removed_runs 0
 \set removed_discussions 0
+\set removed_projects 0
 \if :journal_incomplete
   \echo incomplete-journal
 \else
   SELECT to_regclass('crossclause.integrity_run') IS NOT NULL
       AND EXISTS (SELECT FROM pg_temp.retention_deletions WHERE kind = 'integrity-run') AS replay_runs,
     to_regclass('crossclause.clause_note') IS NOT NULL
-      AND EXISTS (SELECT FROM pg_temp.retention_deletions WHERE kind = 'clause-discussion') AS replay_discussions
+      AND EXISTS (SELECT FROM pg_temp.retention_deletions WHERE kind = 'clause-discussion') AS replay_discussions,
+    to_regclass('crossclause.project') IS NOT NULL
+      AND EXISTS (SELECT FROM pg_temp.retention_deletions WHERE kind = 'archived-project') AS replay_projects
   \gset
 
   \if :replay_runs
@@ -114,5 +131,14 @@ SELECT :'incomplete_runs'::boolean OR :'incomplete_discussions'::boolean AS jour
     \gset
   \endif
 
-  SELECT :'removed_runs'::bigint, :'removed_discussions'::bigint;
+  \if :replay_projects
+    SELECT count(*) AS removed_projects FROM (
+      SELECT DISTINCT organisation_id, project_id, source_created_at
+      FROM pg_temp.retention_deletions WHERE kind = 'archived-project'
+    ) AS project
+    WHERE pg_temp.purge_project_data(project.organisation_id, project.project_id, project.source_created_at)
+    \gset
+  \endif
+
+  SELECT :'removed_runs'::bigint, :'removed_discussions'::bigint, :'removed_projects'::bigint;
 \endif
