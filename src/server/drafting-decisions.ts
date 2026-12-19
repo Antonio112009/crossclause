@@ -53,6 +53,27 @@ export function listDraftingDecisions(pool: Pool, scope: ContractScope, throughR
   })
 }
 
+export function snapshotDraftingQuestionPrompts(contract: NonNullable<Awaited<ReturnType<typeof readContract>>>) {
+  return contract.canEdit ? draftingQuestions(
+    contractDraftingQuestions(contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true }),
+    contract.draft, contract.draft.order[0],
+  ) : undefined
+}
+
+export async function readSnapshotDraftingQuestions(pool: Pool, scope: ContractScope, revision: number,
+  prompts: ReturnType<typeof snapshotDraftingQuestionPrompts>) {
+  if (!prompts) return undefined
+  const decisions = prompts.length ? await listDraftingDecisions(pool, scope, revision) : []
+  const latest = new Map(decisions.map(decision => [decision.question, decision]))
+  const outstanding = prompts.flatMap(question => {
+    const decision = latest.get(question.id)
+    const status = decision?.needsReview ? "needsReview" : decision?.state ?? "open"
+    if ((question.deepReview && !decision) || status === "answered" || status === "inapplicable") return []
+    return [{ ...question, status }]
+  })
+  return { hasPrompts: prompts.length > 0, outstanding }
+}
+
 export async function recordDraftingDecision(pool: Pool, scope: ContractScope, input: DecisionInput) {
   const { id, replaces, revision, state, question } = input
   if (!validUuid(id) || (replaces !== null && (!validUuid(replaces) || replaces.toLowerCase() === id.toLowerCase())) ||

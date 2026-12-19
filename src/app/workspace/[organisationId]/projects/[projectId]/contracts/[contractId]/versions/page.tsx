@@ -24,6 +24,7 @@ import { listSnapshotDisplayLabels } from "@/server/snapshot-display-labels"
 import { listContractEditGroups } from "@/server/contract-edit-history"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { contractTitleLimit, listContractRevisions, readContract } from "@/server/contracts"
+import { readSnapshotDraftingQuestions, snapshotDraftingQuestionPrompts } from "@/server/drafting-decisions"
 import { listSnapshotReviewRequests } from "@/server/snapshot-review-requests"
 import { listSigningDeclarations, type SigningDeclaration } from "@/server/snapshot-signing"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -209,6 +210,19 @@ export default async function VersionsPage({ params, searchParams }: {
     </IdentityShell>
   }
 
+  const [questionsByRevision, questionText] = await Promise.all([
+    head.canEdit && organisation?.role === "owner"
+      ? Promise.all([...reviewRequests.values()].filter(request => request.canDecide && request.outcome === null).map(async request => {
+        const saved = head.revision === request.revision ? Promise.resolve(head)
+          : readContract(pool, scope, request.revision, { requireEdit: true })
+        const questions = await saved.then(contract => contract
+          ? readSnapshotDraftingQuestions(pool, scope, request.revision, snapshotDraftingQuestionPrompts(contract)) : undefined)
+          .catch(() => null)
+        return [request.revision, questions] as const
+      })).then(entries => new Map(entries)) : undefined,
+    getTranslations("draftingDecisions"),
+  ])
+
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={contractHref} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
     <header className="workspace-intro">
@@ -227,6 +241,7 @@ export default async function VersionsPage({ params, searchParams }: {
           const [current, ...earlier] = signing.get(snapshot.id) ?? []
           const review = reviewRequests.get(snapshot.revision)
           const approved = review?.outcome === "approved"
+          const questions = questionsByRevision?.get(snapshot.revision)
           const history = labels.get(snapshot.id) ?? []
           const label = history[0]?.label ?? snapshot.name
           const labelVersion = history[0]?.version ?? 0
@@ -276,6 +291,19 @@ export default async function VersionsPage({ params, searchParams }: {
                 </> : review.canDecide && <>
                   <ReviewDecisionForm mode="return" action={returnSnapshotReview.bind(null,
                     organisationId, projectId, contractId, snapshot.id)} />
+                  {questions === null ? <p role="status">{questionText("review.unavailable")}</p>
+                    : questions && (questions.outstanding.length ? <details className="snapshot-copy-form">
+                      <summary>{questionText("review.summary", { count: questions.outstanding.length })}</summary>
+                      <ul className="discussion-history">
+                        {questions.outstanding.map(question => <li key={question.id}>
+                          <p><strong>{question.deepReview ? questionText(`deepReview.${question.deepReview}.text`) : question.text}</strong></p>
+                          <p>{questionText(question.status === "needsReview" ? "needsReview" : `review.${question.status}`)} · {question.heading}</p>
+                        </li>)}
+                      </ul>
+                      <Link href={`${contractHref}/checks?${integritySnapshotQuery(snapshot.id)}#review-questions-title`}>
+                        {questionText("review.details")}
+                      </Link>
+                    </details> : <p>{questionText(questions.hasPrompts ? "review.empty" : "review.noPrompts")}</p>)}
                   <ReviewDecisionForm mode="approve" action={approveSnapshotReview.bind(null,
                     organisationId, projectId, contractId, snapshot.id)} />
                 </>}
