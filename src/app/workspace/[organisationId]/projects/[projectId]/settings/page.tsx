@@ -31,12 +31,12 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
   const settings = await readProjectSettings(pool, scope).catch(() => undefined)
   if (settings === undefined) return <IdentityUnavailable />
   if (!settings) notFound()
-  const [inventory, holds, retention, t, format, { projectRetention }, deletionReview] = await Promise.all([
+  const [inventory, holds, retention, t, format, { projectRetention }, deletionReview, deletion] = await Promise.all([
     readProjectInventory(pool, scope).catch(() => undefined),
     listProjectHolds(pool, scope).catch(() => undefined),
     readProjectRetention(pool, scope).catch(() => undefined),
     getTranslations("projectRetention"), getFormatter(), getMessages(),
-    getTranslations("projectDeletionReview"),
+    getTranslations("projectDeletionReview"), getTranslations("integrityDeletion"),
   ])
   const currentHold = holds?.[0]
   const displayDate = (date: Date) => format.dateTime(date, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
@@ -92,6 +92,8 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
     </section>
     <section className="workspace-projects" aria-labelledby="project-retention-title">
       <h2 id="project-retention-title">{t("title")}</h2>
+      <Link href={`/workspace/${organisationId}/projects/${projectId}/settings/check-deletions`} prefetch={false}
+        className="text-sm font-medium text-primary underline underline-offset-2">{deletion("open")}</Link>
       {retention ? <>
         <p id="project-retention-help">{t("help")}</p>
         <NextIntlClientProvider messages={{ projectRetention }}>
