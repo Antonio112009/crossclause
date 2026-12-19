@@ -4,11 +4,11 @@ import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import type { ClauseNoteRange } from "@/lib/clause-notes"
 
-type HighlightRange = ClauseNoteRange & { descriptionId: string }
-const key = new PluginKey<DecorationSet>("savedNoteHighlight")
+type HighlightRange = ClauseNoteRange & { descriptionId: string; kind: "note" | "marker" }
+const key = new PluginKey<DecorationSet>("savedPassageHighlight")
 
-export const SavedNoteHighlight = Extension.create({
-  name: "savedNoteHighlight",
+export const SavedPassageHighlight = Extension.create({
+  name: "savedPassageHighlight",
   addProseMirrorPlugins() {
     return [new Plugin<DecorationSet>({
       key,
@@ -17,10 +17,13 @@ export const SavedNoteHighlight = Extension.create({
         apply(transaction, previous) {
           const selection: HighlightRange | undefined = transaction.getMeta(key)
           if (!selection) return transaction.docChanged ? DecorationSet.empty : previous
-          const { from, to, descriptionId } = selection
+          const { from, to, descriptionId, kind } = selection
           if (from < 1 || from >= to || to >= transaction.doc.content.size) return DecorationSet.empty
           return DecorationSet.create(transaction.doc, [
-            Decoration.inline(from, to, { nodeName: "mark", class: "saved-note-highlight", "aria-describedby": descriptionId }),
+            Decoration.inline(from, to, {
+              nodeName: "mark", class: kind === "note" ? "saved-note-highlight" : "saved-marker-highlight",
+              "aria-describedby": descriptionId,
+            }),
           ])
         },
       },
@@ -29,6 +32,6 @@ export const SavedNoteHighlight = Extension.create({
   },
 })
 
-export function showSavedNoteHighlight(editor: Editor, range: HighlightRange) {
+export function showSavedPassageHighlight(editor: Editor, range: HighlightRange) {
   editor.view.dispatch(editor.state.tr.setMeta(key, range).setMeta("addToHistory", false))
 }

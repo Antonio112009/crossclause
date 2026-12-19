@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { JSONContent } from "@tiptap/core"
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import { clauseOutline, type ClauseOutline } from "./clause-hierarchy.ts"
 import { contractParagraphs, references, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "./contract.ts"
 
@@ -51,18 +52,42 @@ export function integrityFindingLabel(finding: IntegrityFinding) {
   return finding.count + " unresolved internal " + (finding.count === 1 ? "reference" : "references")
 }
 
-function unfilledFields(paragraphs: JSONContent[]) {
-  const fields = new Map<string, string>()
-  for (const paragraph of paragraphs) {
+export type UnfilledMarker = { name: string; text: string; paragraphIndex: number; offset: number }
+
+function firstUnfilledMarkers(paragraphs: JSONContent[]) {
+  const fields = new Map<string, UnfilledMarker>()
+  for (const [paragraphIndex, paragraph] of paragraphs.entries()) {
     // Inline objects break a marker. Text split by editor formatting remains contiguous.
     const text = paragraph.content?.map(inline => inline.type === "text" ? inline.text ?? "" : "\n").join("") ?? ""
-    for (const [, value] of text.matchAll(/(?<!\[)\[\[[ \t]*([\p{L}\p{N}][\p{L}\p{N} ._,'’/()\-]{0,59})[ \t]*\]\](?!\])/gu)) {
-      const field = value.trim().replace(/ +/g, " ").normalize("NFC")
-      const key = field.toLowerCase()
-      if (!fields.has(key)) fields.set(key, field)
+    for (const match of text.matchAll(/(?<!\[)\[\[[ \t]*([\p{L}\p{N}][\p{L}\p{N} ._,'’/()\-]{0,59})[ \t]*\]\](?!\])/gu)) {
+      const [text, value] = match
+      const name = value.trim().replace(/ +/g, " ").normalize("NFC")
+      const key = name.toLowerCase()
+      if (!fields.has(key)) fields.set(key, { name, text, paragraphIndex, offset: match.index })
     }
   }
   return [...fields.values()]
+}
+
+export function unfilledMarkerEvidence(content: JSONContent) {
+  return firstUnfilledMarkers(contractParagraphs(content)).map((item, index) => ({ ...item, marker: index + 1 }))
+}
+
+export function unfilledMarkerRange(clause: ProseMirrorNode, marker: UnfilledMarker) {
+  let paragraphIndex = 0
+  let range: { from: number; to: number } | undefined
+  clause.descendants((node, position) => {
+    if (range) return false
+    if (node.type.name !== "paragraph") return
+    if (paragraphIndex++ === marker.paragraphIndex) {
+      const end = marker.offset + marker.text.length
+      if (end <= node.content.size && node.textBetween(marker.offset, end, undefined, "\n") === marker.text) {
+        range = { from: position + 1 + marker.offset, to: position + 1 + end }
+      }
+    }
+    return false
+  })
+  return range
 }
 
 function explicitHeadingNumber(heading: string) {
@@ -114,7 +139,7 @@ export function checkDraftIntegrity(draft: OrderedDraft, rulesVersion: Integrity
     const count = missing.size
     if (count) findings.push({ kind: "broken-reference", clause, heading, count, missing: [...missing].sort() })
     if (rulesVersion >= 3) {
-      const fields = unfilledFields(paragraphs)
+      const fields = firstUnfilledMarkers(paragraphs).map(marker => marker.name)
       if (fields.length) findings.push({ kind: "unfilled-field", clause, heading, count: fields.length, fields })
     }
     const numbering = numbered?.get(clause)

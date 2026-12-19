@@ -2,7 +2,7 @@
 import type { ClauseNoteRange, NoteReason } from "./clause-notes"
 import type { ContractTabScope } from "./contract-tabs"
 import type { ClauseId, OrderedDraft } from "./contract"
-import type { IntegrityStarter } from "./draft-integrity"
+import type { IntegrityStarter, UnfilledMarker } from "./draft-integrity"
 import type { DraftingGuidance } from "./drafting-questions"
 import type { RevisionLetterhead } from "./letterheads"
 import type { ReviewDates } from "./review-dates"
@@ -52,6 +52,7 @@ export type StoredDraft = {
   fixed: boolean
   linkedClause?: ClauseId
   noteAnnotation?: ClauseNoteRange & { reason: NoteReason; href: string }
+  markerAnnotation?: UnfilledMarker
   canEdit: boolean
   canExport: boolean
   paginatedPreview?: boolean

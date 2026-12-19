@@ -2,5 +2,5 @@
 import test from "node:test"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
-test("REV-003 finding filters retain saved evidence and export the complete structural report", () =>
+test("REV-003 triage opens exact saved drafting markers and exports their evidence independently of filters", () =>
   runBrowserFixture("tests/requirements/REV-003/finding-filters-browser.mjs"))
