@@ -11,14 +11,20 @@ esac
 
 failed_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 printf 'Crossclause installation backup failed at %s (%s). Inspect crossclause-backup.service.\n' "$failed_at" "$result" >&2
-state_directory=${STATE_DIRECTORY:?Backup alert state directory is unavailable}
+state_home=${XDG_STATE_HOME:-}
+if [[ "$state_home" != /* ]]; then
+  state_home="${HOME:?Backup alert home directory is unavailable}/.local/state"
+fi
+state_directory="$state_home/crossclause-backup"
 record="$state_directory/last-failure"
-if [[ ! -d "$state_directory" || -d "$record" ]]; then
+
+umask 077
+mkdir -p -- "$state_directory"
+if [[ -L "$state_directory" || ! -O "$state_directory" || -d "$record" ]]; then
   echo "Could not store the Crossclause backup failure record." >&2
   exit 1
 fi
-
-umask 077
+chmod 0700 "$state_directory"
 temporary=$(mktemp "$state_directory/.last-failure.XXXXXXXX")
 trap 'rm -f -- "$temporary"' EXIT
 trap 'exit 130' INT

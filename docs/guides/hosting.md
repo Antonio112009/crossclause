@@ -257,14 +257,14 @@ The timer runs at 02:15 UTC and catches up one missed backup when it resumes. Ke
 
 ### Receive backup failure alerts
 
-A failed backup starts `crossclause-backup-alert.service`, including when the backup target marker is missing. The alert service logs an error and records the last failure on the operator’s host state storage. The host state path is independent of the backup destination. The record remains available after later successful backups.
+A failed backup starts `crossclause-backup-alert.service`, including when the backup target marker is missing. The alert service logs an error and records the last failure on the operator’s host state storage. The alert creates a directory accessible only to the operator under the user’s XDG state directory. The host state path is independent of the backup destination. The record remains available after later successful backups.
 
 ```sh
 journalctl --user -u crossclause-backup-alert.service -n 20
 cat "${XDG_STATE_HOME:-$HOME/.local/state}/crossclause-backup/last-failure"
 ```
 
-To connect the alert to host monitoring, install an executable local handler at `~/.config/crossclause/backup-alert-hook` with mode `0700`. It receives three lines on standard input containing the backup unit, UTC failure time and result category. Give the handler any additional configuration it needs using its own protected files. Its output stays outside the journal. If the handler fails, the alert service records a delivery error and keeps the failure record. The alert unit has a 30-second start timeout. [systemd failure dependencies](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html#OnFailure=) · [systemd state directories and failure metadata](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#StateDirectory=)
+To connect the alert to host monitoring, install an executable local handler at `~/.config/crossclause/backup-alert-hook` with mode `0700`. It receives three lines on standard input containing the backup unit, UTC failure time and result category. Give the handler any additional configuration it needs using its own protected files. Its output stays outside the journal. If the handler fails, the alert service records a delivery error and keeps the failure record. The alert unit has a 30-second start timeout. [systemd failure dependencies](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit.html#OnFailure=) · [systemd failure metadata](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html#%24MONITOR_SERVICE_RESULT)
 
 ### Upgrade rehearsal
 

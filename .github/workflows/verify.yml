@@ -42,6 +42,9 @@ jobs:
       - name: Test PostgreSQL, application permissions and HTTP routes
         if: matrix.group == 1
         run: bash scripts/test-postgres.sh --with-http
+      - name: Rehearse the systemd backup timer and alerts
+        if: matrix.group == 1
+        run: sudo bash tests/requirements/OPS-004/systemd-rehearsal.sh
       - name: Execute the assigned requirements
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
