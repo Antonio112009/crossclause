@@ -113,7 +113,10 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">{t("discussionReview")}</dt>
-            <dd>{reviewCount(retention.discussionsDue)}</dd>
+            <dd>{reviewCount(retention.discussionsDue)}
+              {retention.discussionsDue !== null && <Link className="workspace-back mt-1"
+                href={`/workspace/${organisationId}/projects/${projectId}/settings/discussion-review`}>{t("openDiscussionReview")}</Link>}
+            </dd>
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">{t("checkReview")}</dt>
