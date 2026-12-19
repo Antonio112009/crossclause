@@ -92,8 +92,12 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
     </section>
     <section className="workspace-projects" aria-labelledby="project-retention-title">
       <h2 id="project-retention-title">{t("title")}</h2>
-      <Link href={`/workspace/${organisationId}/projects/${projectId}/settings/check-deletions`} prefetch={false}
-        className="text-sm font-medium text-primary underline underline-offset-2">{deletion("open")}</Link>
+      <div className="flex flex-wrap gap-4">
+        <Link href={`/workspace/${organisationId}/projects/${projectId}/settings/check-deletions`} prefetch={false}
+          className="text-sm font-medium text-primary underline underline-offset-2">{deletion("open")}</Link>
+        <Link href={`/workspace/${organisationId}/projects/${projectId}/settings/discussion-review`} prefetch={false}
+          className="text-sm font-medium text-primary underline underline-offset-2">{t("openDiscussionReview")}</Link>
+      </div>
       {retention ? <>
         <p id="project-retention-help">{t("help")}</p>
         <NextIntlClientProvider messages={{ projectRetention }}>
@@ -113,10 +117,7 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">{t("discussionReview")}</dt>
-            <dd>{reviewCount(retention.discussionsDue)}
-              {retention.discussionsDue !== null && <Link className="workspace-back mt-1"
-                href={`/workspace/${organisationId}/projects/${projectId}/settings/discussion-review`}>{t("openDiscussionReview")}</Link>}
-            </dd>
+            <dd>{reviewCount(retention.discussionsDue)}</dd>
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">{t("checkReview")}</dt>

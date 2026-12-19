@@ -5,7 +5,7 @@ import { promisify } from "node:util"
 
 const run = promisify(execFile)
 
-test("OPS-005 an operator reconciles scoped deletions and publishes current backup expiry", async () => {
+test("OPS-005 an operator reconciles scoped deletions and publishes current backup expiry by resource type", async () => {
   try {
     await run("bash", ["scripts/test-retention-purge.sh"], { timeout: 108_000, maxBuffer: 1024 * 1024 })
   } catch (error) {

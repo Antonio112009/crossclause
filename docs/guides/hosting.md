@@ -218,11 +218,12 @@ Set `CROSSCLAUSE_BACKUP_RETENTION_DAYS` to a whole number from 1 to 36,500 for b
 ```sh
 CROSSCLAUSE_BACKUP_RETENTION_DAYS=30 bash scripts/backup-database.sh /mnt/crossclause-backups
 bash scripts/report-integrity-backup-expiry.sh /mnt/crossclause-backups ORGANISATION_ID PROJECT_ID REQUEST_ID
+bash scripts/report-discussion-backup-expiry.sh /mnt/crossclause-backups ORGANISATION_ID PROJECT_ID DISCUSSION_REQUEST_ID
 ```
 
 Run the report against the installation where the deletion completed. It reads the selected local archive directory and reports the last scheduled expiry in UTC. `overdue` means the archive is still present after its date. `unknown` means the directory changed during the scan, an archive could not be inspected, or a matching archive has no valid recorded date. `none` means the selected directory holds no matching archive. Retain the independent deletion journal and account for copies on other storage separately.
 
-Pass `--publish` immediately after the request identifier to share the aggregate result with the project owner. The completed deletions page in project settings shows the inspection time and reported expiry. A newer inspection supersedes an older one. The report retains no storage paths or archive contents.
+Pass `--publish` immediately after the request identifier to share the aggregate result with the project owner. The completed deletions pages for checks and discussions show the inspection time and reported expiry. A newer inspection supersedes an older one. The report retains no storage paths or archive contents.
 
 ### Schedule a daily backup on Linux
 

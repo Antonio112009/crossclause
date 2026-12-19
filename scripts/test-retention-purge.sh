@@ -92,6 +92,13 @@ cat > "$work/shims/docker" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ -n "${CROSSCLAUSE_FIXTURE_RESTORE_TRACE:-}" ]]; then printf '%s\n' "$*" >> "$CROSSCLAUSE_FIXTURE_RESTORE_TRACE"; fi
+if [[ -n "${CROSSCLAUSE_FIXTURE_CHANGE_ARCHIVE:-}" && " $* " == *' --table=clause_note '* ]]; then
+  "$CROSSCLAUSE_FIXTURE_DOCKER" "$@"
+  for file in database.dump backup-info.txt SHA256SUMS retention-info.txt RETENTION-SHA256SUMS; do
+    cp -- "$CROSSCLAUSE_FIXTURE_REPLACEMENT_ARCHIVE/$file" "$CROSSCLAUSE_FIXTURE_CHANGE_ARCHIVE/$file"
+  done
+  exit 0
+fi
 if [[ ${CROSSCLAUSE_FIXTURE_LOSE_RESULT:-0} != 1 || " $* " != *' --file=- '* ]]; then
   exec "$CROSSCLAUSE_FIXTURE_DOCKER" "$@"
 fi
@@ -411,6 +418,55 @@ run_sql "INSERT INTO crossclause.project_preservation_hold_event (organisation_i
   VALUES ('$organisation', '$project', 3, gen_random_uuid(), true, 'Fixture hold', '$discussion_owner', 'Fixture owner');" >/dev/null
 test "$(purge_discussion "$organisation" "$discussion_hold_request")" = cancelled
 test "$(run_sql "SELECT count(*) FROM crossclause.clause_note WHERE organisation_id = '$organisation' AND note_id = '$retry'")" = 1
+
+report_discussion() {
+  PATH="$work/shims:$PATH" bash scripts/report-discussion-backup-expiry.sh "$1" "$organisation" "$project" \
+    "${2:-$discussion_request}" "${@:3}" "${options[@]}"
+}
+discussion_expiry=$(sed -n 's/^expires_unix=//p' "$archived_after_purge/retention-info.txt")
+discussion_expiry_utc=$(node -e 'console.log(new Date(Number(process.argv[1]) * 1000).toISOString().replace(".000Z", "Z"))' "$discussion_expiry")
+expected_discussion=$'status=scheduled\naffected_archives=3\nunknown_archives=0\ninventory_changed=false\nlast_expiry_utc='"$discussion_expiry_utc"
+test "$(report_discussion "$work/archives")" = "$expected_discussion"
+test "$(report_discussion "$work/legacy")" = $'status=unknown\naffected_archives=1\nunknown_archives=1\ninventory_changed=false\nlast_expiry_utc=unknown'
+test "$(report_discussion "$work/overdue")" = $'status=overdue\naffected_archives=1\nunknown_archives=0\ninventory_changed=false\nlast_expiry_utc=1970-01-02T00:00:00Z'
+
+mkdir "$work/after-discussion" "$work/replaced"
+replacement=$(CROSSCLAUSE_BACKUP_RETENTION_DAYS=90 bash scripts/backup-database.sh "$work/after-discussion" "${options[@]}")
+# The after-deletion archive still contains the other organisation's discussion with the same identifiers.
+test "$(report_discussion "$work/after-discussion")" = "$none"
+cp -R -- "$archive" "$work/replaced/"
+changed_archive="$work/replaced/$(basename -- "$archive")"
+test "$(CROSSCLAUSE_FIXTURE_CHANGE_ARCHIVE="$changed_archive" CROSSCLAUSE_FIXTURE_REPLACEMENT_ARCHIVE="$replacement" \
+  report_discussion "$work/replaced")" = $'status=unknown\naffected_archives=0\nunknown_archives=1\ninventory_changed=false\nlast_expiry_utc=unknown'
+
+test "$(run_sql 'SELECT count(*) FROM crossclause.discussion_backup_expiry_report')" = 0
+test "$(report_discussion "$work/archives" "$discussion_request" --publish)" = "$expected_discussion"$'\npublication=published'
+discussion_report="SELECT state || ':' || affected_archives || ':' || extract(epoch FROM last_expiry_at)::bigint
+  FROM crossclause.discussion_backup_expiry_report WHERE organisation_id = '$organisation' AND request_id = '$discussion_request'"
+test "$(run_sql "$discussion_report")" = "dated:3:$discussion_expiry"
+run_sql "UPDATE crossclause.discussion_backup_expiry_report SET inspected_at = clock_timestamp() + interval '1 minute'
+  WHERE organisation_id = '$organisation' AND request_id = '$discussion_request'" >/dev/null
+test "$(report_discussion "$work/after-discussion" "$discussion_request" --publish)" = "$none"$'\npublication=superseded'
+test "$(run_sql "$discussion_report")" = "dated:3:$discussion_expiry"
+
+report_as_owner="SET crossclause.organisation_id = '$organisation'; SET crossclause.actor_id = '$discussion_owner'; SET ROLE crossclause_app;"
+test "$(run_sql "$report_as_owner $discussion_report")" = "dated:3:$discussion_expiry"
+other_account=$(run_sql "SELECT account_id FROM crossclause.membership WHERE organisation_id = '$other_organisation'")
+test -z "$(run_sql "SET crossclause.organisation_id = '$organisation'; SET crossclause.actor_id = '$other_account';
+  SET ROLE crossclause_app; $discussion_report")"
+if run_sql "$report_as_owner UPDATE crossclause.discussion_backup_expiry_report SET inspected_at = now()
+  WHERE request_id = '$discussion_request'" > "$work/output" 2> "$work/error"; then
+  echo 'The application role rewrote a discussion expiry report.' >&2
+  exit 1
+fi
+grep -Fq 'permission denied' "$work/error"
+
+if report_discussion "$work/archives" "$discussion_hold_request" --publish > "$work/output" 2> "$work/error"; then
+  echo 'Reported archive expiry for a cancelled discussion deletion.' >&2
+  exit 1
+fi
+test ! -s "$work/output"
+grep -Fxq 'No completed deletion matches the supplied identifiers.' "$work/error"
 
 recovered_volume=$(bash scripts/restore-database.sh "$archived_after_purge" --replay-deletions "$work/journal" 2> "$work/restored")
 [[ "$recovered_volume" =~ ^[0-9a-f]{64}$ ]]

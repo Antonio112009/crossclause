@@ -763,6 +763,7 @@
     "labelHelp": "The text value appears in the client copy."
   },
   "deletionHistory": {
+    "discussionTitle": "Completed discussion deletions",
     "back": "Back to deletion review",
     "title": "Completed check deletions",
     "scope": "Backup reports cover the directory inspected at the recorded time.",
@@ -807,6 +808,7 @@
     "failed": "Could not record the deletion request. Try again."
   },
   "discussionRetentionReview": {
+    "history": "Completed deletions",
     "request": "Request deletion",
     "confirm": "I have reviewed the anchor and dependencies. Record a request to delete this discussion.",
     "submit": "Confirm deletion request",

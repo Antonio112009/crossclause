@@ -40,6 +40,7 @@ try {
   const scope = { organisationId, projectId: randomUUID(), contractId: randomUUID(), actorId }
   const project = workspace + "/projects/" + scope.projectId
   const review = project + "/settings/discussion-review"
+  const completedReview = review + "/completed"
   const periods = { archiveDays: null, discussionDays: 2, checkDays: null }
   assert(await createProject(pool, scope, scope.projectId, "Discussion retention project"))
   assert(await createContract(pool, scope, "Synthetic agreement"))
@@ -66,9 +67,15 @@ try {
   const [grant] = await listProjectAccess(pool, scope)
   const editorScope = { ...scope, actorId: grant.id }
   assert.equal((await editor.request.get(review)).status(), 404)
+  assert.equal((await editor.request.get(completedReview)).status(), 404)
   assert.equal(await requestDiscussionDeletion(pool, editorScope, first.get(selected), randomUUID()), "unavailable")
 
   await owner.goto(review)
+  await owner.getByRole("link", { name: "Completed deletions", exact: true }).click()
+  await owner.getByRole("heading", { name: "Completed discussion deletions", exact: true }).waitFor()
+  await owner.getByText("There are no completed deletions on this page.", { exact: true }).waitFor()
+  await owner.getByRole("link", { name: "Back to deletion review", exact: true }).click()
+  await owner.waitForURL(review)
   const row = noteId => owner.locator(`li:has(a[href$="#note-${noteId}"])`)
   const openForm = async noteId => {
     const item = row(noteId)
@@ -130,12 +137,60 @@ try {
   assert.equal(await saveProjectHold(pool, scope, { base: 0, active: true, reason: "Preserve the discussion", requestId: randomUUID() }), "saved")
   await owner.reload()
   await owner.getByRole("status").getByText(/review is paused/).waitFor()
+  await owner.goto(project + "/settings")
+  await owner.getByRole("link", { name: "Review discussions", exact: true }).click()
+  await owner.getByRole("link", { name: "Completed deletions", exact: true }).click()
+  await owner.getByText("There are no completed deletions on this page.", { exact: true }).waitFor()
   assert.equal(await requestDiscussionDeletion(pool, scope, chosen, chosen.confirmation.requestId), "recorded")
   assert.equal(await requestDiscussionDeletion(pool, scope, chosen, randomUUID()), "unavailable")
   assert.equal(await saveProjectHold(pool, scope, { base: 1, active: false, reason: "Review may continue", requestId: randomUUID() }), "saved")
   assert.equal((await candidates()).get(selected).confirmation, null)
   assert.equal(await requestDiscussionDeletion(pool, scope, chosen, randomUUID()), "unavailable")
   assert.deepEqual(await events(scope), history)
+
+  const reviews = await candidates()
+  const expiredRequest = randomUUID()
+  const unknownRequest = randomUUID()
+  for (const [noteId, requestId] of [[selected, expiredRequest], [competing, unknownRequest]]) {
+    assert.equal(await requestDiscussionDeletion(pool, scope, reviews.get(noteId), requestId), "recorded")
+    const { rows } = await admin.query("SELECT crossclause.complete_discussion_deletion($1, $2, $3) AS result",
+      [organisationId, scope.projectId, requestId])
+    assert.equal(rows[0].result, "completed")
+    assert.equal(await readClauseNote(pool, scope, noteId), null)
+  }
+
+  await owner.goto(completedReview)
+  const completion = requestId => owner.locator("#completed-deletion-" + requestId).locator("..")
+  await completion(expiredRequest).getByText("No backup expiry report has been published.", { exact: true }).waitFor()
+  await admin.query(`
+    INSERT INTO crossclause.discussion_backup_expiry_report
+      (organisation_id, project_id, request_id, inspected_at, state, affected_archives,
+       unknown_archives, inventory_changed, last_expiry_at)
+    VALUES ($1, $2, $3, now(), 'dated', 2, 0, false, now() - interval '24 hours'),
+      ($1, $2, $4, now(), 'unknown', 0, 1, false, NULL)
+  `, [organisationId, scope.projectId, expiredRequest, unknownRequest])
+  await admin.query(`
+    WITH older AS (
+      INSERT INTO crossclause.discussion_deletion_request
+        (organisation_id, project_id, contract_id, note_id, anchor_revision, policy_version, hold_version,
+         activity_position, reaction_count, request_id, recorded_by, author_name)
+      SELECT $1, $2, $3, gen_random_uuid(), 1, 2, 2, 0, 0, gen_random_uuid(), $4, 'Browser Owner'
+      FROM generate_series(1, 25) RETURNING organisation_id, project_id, request_id
+    )
+    INSERT INTO crossclause.discussion_deletion_outcome (organisation_id, project_id, request_id, decision, recorded_at)
+    SELECT organisation_id, project_id, request_id, 'completed', '2001-01-01Z' FROM older
+  `, [organisationId, scope.projectId, scope.contractId, scope.actorId])
+  await owner.reload()
+  await completion(expiredRequest).getByText("Last scheduled backup expiry has passed", { exact: false }).waitFor()
+  await completion(expiredRequest).getByText("2 matching archives", { exact: true }).waitFor()
+  await completion(unknownRequest).getByText("Backup expiry could not be established.", { exact: true }).waitFor()
+  assert.equal(await owner.getByText("Synthetic confidential discussion text.", { exact: true }).count(), 0)
+  assert.equal(await owner.locator(".organisation-list > li").count(), 25)
+  await owner.getByRole("link", { name: "Older deletions", exact: true }).click()
+  await owner.getByRole("link", { name: "Newest deletions", exact: true }).waitFor()
+  assert.equal(await owner.locator(".organisation-list > li").count(), 2)
+  await owner.getByRole("link", { name: "Newest deletions", exact: true }).click()
+  await completion(expiredRequest).getByText("2 matching archives", { exact: true }).waitFor()
 } finally {
   await Promise.all([browser.close(), pool.end(), admin.end()])
 }
