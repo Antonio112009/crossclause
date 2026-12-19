@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
+import { projectTemplateOutlineText } from "../../../src/lib/project-template-outlines.ts"
 import { createContractFromProjectTemplate, readContract } from "../../../src/server/contracts.ts"
 import { withOrganisationRead, withOrganisationWrite } from "../../../src/server/organisations.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
@@ -45,7 +46,9 @@ try {
   }
   const secondOutline = {
     name: "Revised installation outline", purpose: "Adds a period for the client to review the installation.",
-    headings: ["Installation scope", "Client inspection", "Payment terms"], requiredFields: ["ourParty", "otherParty"],
+    headings: ["Installation scope", "Client inspection", "Payment terms", "Payment terms"], headingDepths: [0, 1, 0, 0],
+    requiredFields: ["ourParty", "otherParty"],
+    clauseTexts: ["", "Inspect within [[Days]].\nSend a written report.", "Payment is [[Price]].", "Pay by bank transfer."],
   }
   const id = randomUUID()
   assert(await createProjectTemplate(pool, scope, id, firstOutline))
@@ -81,12 +84,29 @@ try {
   await activeEditor.getByRole("checkbox", { name: "Our party", exact: true }).check()
   await activeEditor.getByLabel("Template name", { exact: true }).fill(secondOutline.name)
   await activeEditor.getByLabel("Purpose", { exact: true }).fill(secondOutline.purpose)
-  await activeEditor.getByLabel("Clause headings, one per line", { exact: true }).fill(secondOutline.headings.join("\n"))
+  const headingsInput = activeEditor.getByLabel("Clause headings, one per line", { exact: true })
+  await headingsInput.fill(projectTemplateOutlineText(secondOutline))
+  await activeEditor.getByText("Reusable clause wording", { exact: true }).click()
+  const wordingFields = activeEditor.getByRole("group", { name: "Reusable clause wording", exact: true })
+  const inspection = wordingFields.getByLabel("1.1. Client inspection", { exact: true })
+  await inspection.fill(secondOutline.clauseTexts[1])
+  await wordingFields.getByLabel("2. Payment terms", { exact: true }).fill(secondOutline.clauseTexts[2])
+  await wordingFields.getByLabel("3. Payment terms", { exact: true }).fill(secondOutline.clauseTexts[3])
+  await headingsInput.fill(projectTemplateOutlineText(secondOutline).replace("Client inspection", "Site inspection"))
+  await activeEditor.getByRole("status").getByText(/Wording for changed headings will be left out/).waitFor()
+  assert.equal(await wordingFields.getByLabel("1.1. Site inspection", { exact: true }).inputValue(), "")
+  await headingsInput.fill(projectTemplateOutlineText(secondOutline))
+  assert.equal(await inspection.inputValue(), secondOutline.clauseTexts[1])
   await button(activeEditor, "Publish new version").click()
   await editor.waitForURL(versionUrl(2))
   const published = panel(editor, secondOutline.name)
   await published.getByText("Version 2", { exact: true }).waitFor()
-  assert.deepEqual(await published.locator("ol > li").allTextContents(), secondOutline.headings)
+  const wordingRows = published.locator("ol > li")
+  assert.equal(await wordingRows.count(), secondOutline.headings.length)
+  assert.equal(await wordingRows.nth(0).textContent(), "1. " + secondOutline.headings[0])
+  for (const [index, wording] of secondOutline.clauseTexts.entries()) {
+    if (wording) assert.equal(await wordingRows.nth(index).locator("p").textContent(), wording)
+  }
   await button(staleEditor, "Publish new version").click()
   await owner.getByRole("alert").getByText(/The template or its availability changed/).waitFor()
   assert.equal(await staleEditor.getByLabel("Template name", { exact: true }).inputValue(), "Conflicting installation outline")
@@ -106,7 +126,18 @@ try {
   await button(published, "Create from this outline").click()
   await editor.waitForURL(/\/contracts\/[a-f0-9-]+$/)
   const secondContract = { ...scope, contractId: new URL(editor.url()).pathname.split("/").at(-1) }
-  assert.deepEqual(clauseHeadings(await readContract(pool, secondContract)), secondOutline.headings)
+  const revision = await readContract(pool, secondContract)
+  assert.deepEqual(clauseHeadings(revision), secondOutline.headings)
+  const [parent, child] = revision.draft.order
+  assert.equal(revision.draft.clauses[child].attrs.parent, parent)
+  for (const [index, clauseId] of revision.draft.order.entries()) {
+    assert(!original.draft.order.includes(clauseId))
+    const paragraphs = revision.draft.clauses[clauseId].content
+    assert(paragraphs.every(paragraph => paragraph.type === "paragraph"))
+    assert.deepEqual(paragraphs.map(paragraph => paragraph.content?.[0]?.text ?? ""), secondOutline.clauseTexts[index].split("\n"))
+  }
+  await editor.getByTestId("canvas").getByText("Inspect within [[Days]].", { exact: true }).waitFor()
+  await editor.getByTestId("canvas").getByText("Send a written report.", { exact: true }).waitFor()
   assert.deepEqual((await readContract(pool, originalScope)).draft, original.draft)
   const provenance = await withOrganisationRead(pool, scope, client => client.query(
     "SELECT project_template_id AS id, project_template_version AS version FROM crossclause.contract WHERE contract_id IN ($1, $2) ORDER BY version",
@@ -124,7 +155,7 @@ try {
   assert.equal(await publishProjectTemplateVersion(pool, editorScope, { id, version: 1 }, attempt), 2)
   assert.equal(await publishProjectTemplateVersion(pool, scope, { id, version: 1 }, attempt), "conflict")
   assert.equal(await publishProjectTemplateVersion(pool, editorScope, { id, version: 1 },
-    { ...attempt, outline: { ...secondOutline, name: "Changed retry" } }), "conflict")
+    { ...attempt, outline: { ...secondOutline, clauseTexts: ["", "Changed retry", "", ""] } }), "conflict")
   assert.equal(await publishProjectTemplateVersion(pool, readerScope, { id, version: 2 }, { ...attempt, requestId: randomUUID() }), "unavailable")
   assert.equal(await publishProjectTemplateVersion(pool, foreignProject, { id, version: 2 },
     { ...attempt, requestId: randomUUID() }), "unavailable")

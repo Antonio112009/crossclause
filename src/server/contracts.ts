@@ -45,14 +45,17 @@ export function contractTitle(value: unknown) {
   return title && title.length <= contractTitleLimit && !title.includes("\0") ? title : null
 }
 
-function initialDraft(headings: readonly string[], headingDepths?: readonly number[] | null) {
+function initialDraft(headings: readonly string[], headingDepths?: readonly number[] | null, clauseTexts?: readonly string[]) {
   const ancestors: ClauseId[] = []
   const clauses = headings.map((title, index) => {
     const id: ClauseId = `clause-${randomUUID()}`
     const depth = headingDepths?.[index] ?? 0
     const parent = depth ? ancestors[depth - 1] : null
     ancestors[depth] = id
-    return [id, clauseWithParent({ type: "doc", attrs: { title }, content: [{ type: "paragraph" }] }, parent)] as const
+    const content = (clauseTexts?.[index] ?? "").split("\n").map(line => ({
+      type: "paragraph", ...(line && { content: [{ type: "text", text: line }] }),
+    }))
+    return [id, clauseWithParent({ type: "doc", attrs: { title }, content }, parent)] as const
   })
   return {
     version: 3,
@@ -311,7 +314,7 @@ async function persistNewContract(client: PoolClient, scope: ContractScope, titl
   const requestId = copy?.requestId ?? contractId
   const sourceProjectId = copy?.sourceProjectId ?? null
   const reviewVariables = copy?.reviewVariables ?? []
-  const draft = copy?.draft ?? initialDraft(starter?.clauses ?? projectTemplate?.headings ?? ["Introduction"], projectTemplate?.headingDepths)
+  const draft = copy?.draft ?? initialDraft(starter?.clauses ?? projectTemplate?.headings ?? ["Introduction"], projectTemplate?.headingDepths, projectTemplate?.clauseTexts)
   const requiredOutline = projectTemplate ? pinRequiredOutline(projectTemplate, draft.order) : null
   const result = await client.query<ContractSummary>(`
     INSERT INTO crossclause.contract (organisation_id, project_id, contract_id, created_by, title,

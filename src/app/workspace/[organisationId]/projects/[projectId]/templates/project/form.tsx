@@ -4,15 +4,20 @@
 import { useActionState, useId, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { draftingBriefFields } from "@/lib/drafting-brief"
-import { parseProjectTemplateHeadings, projectTemplateDraftingFields, projectTemplateHeadingLimit, projectTemplateHeadingRows, projectTemplateNameLimit, projectTemplateOutlineLimit,
+import { parseProjectTemplateHeadings, projectTemplateClauseTextLimit, projectTemplateDraftingFields, projectTemplateHeadingLimit, projectTemplateHeadingRows, projectTemplateNameLimit, projectTemplateOutlineLimit,
   projectTemplateOutlineText, projectTemplatePurposeLimit, type ProjectTemplateDraftingField, type ProjectTemplateHeadings, type ProjectTemplateOutline } from "@/lib/project-template-outlines"
 
-export function TemplateOutlineForm({ action, sourceOutline, initial, indentation, requiredSectionLabels, draftingDefaultLabels, submitLabel = "Save template outline" }: {
+function wordingKey({ number, heading }: { number: string; heading: string }) {
+  return `${number}:${heading}`
+}
+
+export function TemplateOutlineForm({ action, sourceOutline, initial, indentation, requiredSectionLabels, draftingDefaultLabels, wordingLabels, submitLabel = "Save template outline" }: {
   sourceOutline?: ProjectTemplateHeadings
   initial?: ProjectTemplateOutline
   indentation: string
   requiredSectionLabels: { title: string; instruction: string }
   draftingDefaultLabels: Record<ProjectTemplateDraftingField, string>
+  wordingLabels: { title: string; instruction: string; detached: string }
   submitLabel?: string
   action: (_previous: string | null, form: FormData) => Promise<string | null>
 }) {
@@ -35,6 +40,12 @@ export function TemplateOutlineForm({ action, sourceOutline, initial, indentatio
       return [row.number, row.heading] as const
     }),
   ))
+
+  const [wording, setWording] = useState(() => new Map(
+    rows.map((row, index) => [wordingKey(row), initial?.clauseTexts?.[index] ?? ""]),
+  ))
+  const currentKeys = new Set(rows.map(wordingKey))
+  const detachedWording = [...wording].some(([key, text]) => text.trim() && !currentKeys.has(key))
 
   function changeHeadings(value: string) {
     const next = parseProjectTemplateHeadings(value)
@@ -84,6 +95,25 @@ export function TemplateOutlineForm({ action, sourceOutline, initial, indentatio
           rows={5} required maxLength={projectTemplateOutlineLimit} aria-describedby={formId + "-indentation"} />
         <p id={formId + "-indentation"}>{indentation}</p>
       </div>
+      {rows.length > 0 && <details className="space-y-2">
+        <summary>{wordingLabels.title}</summary>
+        <p>{wordingLabels.instruction}</p>
+        <div className="space-y-2" role="group" aria-label={wordingLabels.title}>
+          {rows.map((row, index) => {
+            const key = wordingKey(row)
+            const id = formId + "-wording-" + index
+            return <div key={key} className="identity-input">
+              <label htmlFor={id}>{row.number}. {row.heading}</label>
+              <textarea id={id} name="clauseText" value={wording.get(key) ?? ""} rows={3} maxLength={projectTemplateClauseTextLimit}
+                onChange={event => {
+                  const value = event.target.value
+                  setWording(current => new Map(current).set(key, value))
+                }} />
+            </div>
+          })}
+        </div>
+      </details>}
+      {detachedWording && <p role="status">{wordingLabels.detached}</p>}
       {rows.length > 0 && <details className="space-y-2">
         <summary>{requiredSectionLabels.title}</summary>
         <p>{requiredSectionLabels.instruction}</p>

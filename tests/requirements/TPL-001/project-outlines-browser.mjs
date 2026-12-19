@@ -35,6 +35,7 @@ try {
   const headers = ["Service scope", "Inspection period", "Invoice deadline"]
   const outline = "Installation outline"
   const purpose = "A starting outline for repeat installations."
+  const reusable = "Document the agreed installation scope."
   await owner.goto(project + "/contracts/new")
   await owner.getByRole("link", { name: /Starter template/ }).click()
   await owner.getByRole("link", { name: "Project templates", exact: true }).click()
@@ -43,6 +44,9 @@ try {
   await owner.getByLabel("Template name", { exact: true }).fill(outline)
   await owner.getByLabel("Purpose", { exact: true }).fill(purpose)
   await owner.getByLabel("Clause headings, one per line", { exact: true }).fill(headers.join("\n"))
+  await owner.getByText("Reusable clause wording", { exact: true }).click()
+  await owner.getByRole("group", { name: "Reusable clause wording", exact: true })
+    .getByLabel("1. Service scope", { exact: true }).fill(reusable)
   await owner.getByText("Inputs to collect", { exact: true }).click()
   await owner.getByRole("checkbox", { name: "Currency", exact: true }).check()
   await owner.getByRole("checkbox", { name: "Other party", exact: true }).check()
@@ -53,10 +57,13 @@ try {
   const source = { id, version: 1 }
   await owner.getByRole("heading", { name: outline, exact: true }).waitFor()
   await owner.getByRole("region", { name: outline, exact: true }).getByRole("paragraph").filter({ hasText: purpose }).waitFor()
-  assert.deepEqual(await owner.locator(".template-preview ol > li").allTextContents(), headers)
+  const previewHeadings = owner.locator(".template-preview ol > li")
+  assert.equal(await previewHeadings.nth(0).locator("p").textContent(), reusable)
+  assert.deepEqual(await previewHeadings.allTextContents(), [headers[0] + reusable, ...headers.slice(1)])
   const previewInputs = page => page.getByRole("region", { name: "Inputs to collect", exact: true }).getByRole("listitem")
   assert.deepEqual(await previewInputs(owner).allTextContents(), ["Other party", "Currency"])
-  const template = { name: outline, purpose, headings: headers, requiredFields: ["paymentCurrency", "otherParty"] }
+  const template = { name: outline, purpose, headings: headers, requiredFields: ["paymentCurrency", "otherParty"],
+    clauseTexts: [reusable, "", ""] }
   assert.deepEqual((await createProjectTemplate(pool, scope, id, template))?.requiredFields, ["otherParty", "paymentCurrency"])
   assert.equal(await createProjectTemplate(pool, scope, id, { ...template, requiredFields: ["otherParty"] }), null)
   assert.equal(await createProjectTemplate(pool, scope, randomUUID(), { ...template, requiredFields: ["privateClientValue"] }), null)
@@ -74,7 +81,8 @@ try {
   assert.deepEqual(stored.draftingBrief, {})
   assert.deepEqual(stored.governingLaw, law)
   assert.deepEqual(stored.draft.order.map(key => stored.draft.clauses[key].attrs.title), headers)
-  assert(stored.draft.order.every(key => !stored.draft.clauses[key].content[0].content?.length))
+  assert.equal(stored.draft.clauses[stored.draft.order[0]].content[0].content[0].text, reusable)
+  assert(stored.draft.order.slice(1).every(key => !stored.draft.clauses[key].content[0].content?.length))
   const provenance = await withOrganisationRead(pool, ownerScope, async client => (await client.query(
     "SELECT project_template_id AS id, project_template_version AS version FROM crossclause.contract WHERE contract_id = $1",
     [ownerScope.contractId],
@@ -91,7 +99,7 @@ try {
     await enrolFirstSession(page, { origin, ...colleague })
   }
   assert.equal((await reader.request.get(templateUrl)).status(), 404)
-  await editor.goto(templateUrl)
+  await editor.goto(templateUrl, { waitUntil: "domcontentloaded" })
   await editor.getByRole("heading", { name: outline, exact: true }).waitFor()
   assert.deepEqual(await previewInputs(editor).allTextContents(), ["Other party", "Currency"])
   await editor.getByLabel("Contract title", { exact: true }).fill("Second installation agreement")
@@ -144,6 +152,8 @@ try {
   await owner.getByRole("checkbox", { name: "1. Service scope", exact: true }).check()
   await owner.getByRole("button", { name: "Use selected headings", exact: true }).click()
   assert.equal(await input.inputValue(), "Service scope\nOptional section 39\n  Optional section 41")
+  await owner.getByText("Reusable clause wording", { exact: true }).click()
+  assert.equal(await owner.getByRole("group", { name: "Reusable clause wording", exact: true }).getByLabel("1. Service scope", { exact: true }).inputValue(), "")
   const templateName = "Selected project outline"
   await owner.getByLabel("Template name", { exact: true }).fill(templateName)
   const saveOutline = owner.getByRole("button", { name: "Save template outline", exact: true })
