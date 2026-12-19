@@ -103,6 +103,36 @@ function readTitle(value: unknown) {
   if (title && title.length <= clauseTitleLimit && !/[\0\r\n]/.test(title)) return title
 }
 
+type ClauseOrigin = {
+  operation: "split" | "merge"
+  clause: ClauseId
+  heading: string
+  source: ClauseId
+  sourceHeading: string
+}
+
+export function clauseOriginKey({ operation, clause, source }: ClauseOrigin) {
+  return `${operation}:${clause}:${source}`
+}
+
+export function readClauseOrigins(value: unknown): ClauseOrigin[] {
+  if (value == null) return []
+  if (!Array.isArray(value)) throw Error("Invalid clause origins")
+  const origins = new Map<string, ClauseOrigin>()
+  for (const item of value) {
+    if (!item || typeof item !== "object") throw Error("Invalid clause origin")
+    const { operation, clause, source, heading: recordedHeading, sourceHeading: recordedSource } = item
+    const heading = readTitle(recordedHeading)
+    const sourceHeading = readTitle(recordedSource)
+    if ((operation !== "split" && operation !== "merge") || !isClauseId(clause) || !isClauseId(source) ||
+      clause === source || !heading || !sourceHeading) throw Error("Invalid clause origin")
+    const origin: ClauseOrigin = { operation, clause, heading, source, sourceHeading }
+    const key = clauseOriginKey(origin)
+    if (!origins.has(key)) origins.set(key, origin)
+  }
+  return [...origins.values()]
+}
+
 const text = (value: string): JSONContent => ({ type: "text", text: value })
 const reference = (target: Target): JSONContent => ({ type: "reference", attrs: { target } })
 const doc = (...runs: (string | JSONContent)[]): JSONContent => ({
@@ -177,7 +207,8 @@ export function remapDraftAnchors(draft: OrderedDraft, anchor: (id: ClauseId) =>
 
   const clauses = Object.fromEntries(draft.order.map(id => {
     const original = remap(draft.clauses[id])
-    const body: JSONContent = { ...original, attrs: { ...original.attrs, title: targetTitle(id, draft.clauses) } }
+    const { origins: _origins, ...attrs } = original.attrs ?? {}
+    const body: JSONContent = { ...original, attrs: { ...attrs, title: targetTitle(id, draft.clauses) } }
     return [anchor(id), body]
   })) as Draft
   return { order: draft.order.map(anchor), clauses }
@@ -214,7 +245,8 @@ const Clause = Node.create({
   content: "(paragraph | bulletList | orderedList | table | pageBreak)+",
   defining: true,
   isolating: true,
-  addAttributes: () => ({ id: { default: null }, number: { default: null }, title: { default: null }, originalTitle: { default: null } }),
+  addAttributes: () => ({ id: { default: null }, number: { default: null }, title: { default: null }, originalTitle: { default: null },
+    origins: { default: null, rendered: false } }),
   parseHTML: () => [{
     tag: "section[data-clause]",
     contentElement: ".clause-body",
@@ -274,13 +306,18 @@ function normaliseContractMarkup(tr: Transaction, order: ClauseId[]) {
 export function editorDocument(draft: OrderedDraft): JSONContent {
   let footnote = 0
   const nextFootnote = () => ++footnote
-  return { type: "doc", content: draft.order.map((id, index) => ({
-    type: "clause", attrs: {
-      id, number: index + 1, title: targetTitle(id, draft.clauses),
-      originalTitle: readTitle(draft.clauses[id].attrs?.originalTitle),
-    },
-    content: projectInline(draft.clauses[id], draft.order, nextFootnote).content,
-  })) }
+  return { type: "doc", content: draft.order.map((id, index) => {
+    const body = draft.clauses[id]
+    const origins = readClauseOrigins(body.attrs?.origins)
+    return {
+      type: "clause", attrs: {
+        id, number: index + 1, title: targetTitle(id, draft.clauses),
+        originalTitle: readTitle(body.attrs?.originalTitle),
+        ...(origins.length ? { origins } : {}),
+      },
+      content: projectInline(body, draft.order, nextFootnote).content,
+    }
+  }) }
 }
 
 export function draftFromEditor(document: ProseMirrorNode): OrderedDraft {
@@ -294,6 +331,8 @@ export function draftFromEditor(document: ProseMirrorNode): OrderedDraft {
     const original = readTitle(node.attrs.originalTitle)
     if (title && title !== fallback) body.attrs = { title }
     if (original && original !== title) body.attrs = { ...body.attrs, originalTitle: original }
+    const origins = readClauseOrigins(node.attrs.origins)
+    if (origins.length) body.attrs = { ...body.attrs, origins }
     return [id, body]
   })) as Draft
   return { order, clauses: bodies }
@@ -448,7 +487,11 @@ export function splitClauseInEditor(editor: Editor, review: NonNullable<ReturnTy
     if (!before.length || !after.length) throw Error("The reviewed split point is invalid")
 
     const retained = clause.copy(Fragment.fromArray(before))
-    const added = clause.type.create({ id, title }, Fragment.fromArray(after))
+    const origins: ClauseOrigin[] = [
+      ...readClauseOrigins(clause.attrs.origins),
+      { operation: "split", clause: id, heading: title, source: point.source, sourceHeading: clause.attrs.title },
+    ]
+    const added = clause.type.create({ id, title, origins }, Fragment.fromArray(after))
     closeHistory(tr).setMeta(structureChange, true)
     order.splice(order.indexOf(point.source) + 1, 0, id)
     tr.replaceWith(position, position + clause.nodeSize, [retained, added])
@@ -499,7 +542,12 @@ export function mergeClausesInEditor(editor: Editor, pair: ClauseMergePair, link
 
     const position = state.doc.resolve(start).before(1)
     const boundary = position + 1 + pair.first.content.size
-    const combined = pair.first.copy(pair.first.content.append(pair.second.content))
+    const origins = readClauseOrigins([
+      ...readClauseOrigins(pair.first.attrs.origins),
+      ...readClauseOrigins(pair.second.attrs.origins),
+      { operation: "merge", clause: retained, heading: pair.first.attrs.title, source: removed, sourceHeading: pair.second.attrs.title },
+    ])
+    const combined = pair.first.type.create({ ...pair.first.attrs, origins }, pair.first.content.append(pair.second.content))
     closeHistory(tr).setMeta(structureChange, true)
     tr.replaceWith(position, position + pair.first.nodeSize + pair.second.nodeSize, combined)
     order.splice(index + 1, 1)

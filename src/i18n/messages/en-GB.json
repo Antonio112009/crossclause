@@ -426,6 +426,13 @@
     "noFindings": "No structural findings in the checked clauses."
   },
   "editorInspector": {
+    "origins": {
+      "title": "Clause origins",
+      "split": "{heading} was split from {source}.",
+      "merge": "{source} was merged into {heading}.",
+      "removed": "Source removed in this revision.",
+      "inspect": "Inspect {title}"
+    },
     "resize": "Resize reference inspector",
     "width": "{width} pixels",
     "flaggedWording": "Flagged wording · {reason}",
