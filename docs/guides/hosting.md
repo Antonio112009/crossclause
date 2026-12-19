@@ -183,11 +183,13 @@ CROSSCLAUSE_RECOVERY_VOLUME=$(bash scripts/restore-database.sh /mnt/crossclause-
   export CROSSCLAUSE_RECOVERY_VOLUME
 ```
 
-The command applies the journal inside the isolated recovery database and reports separate counts for matching integrity runs and discussions removed. Replaying a journal after those rows are gone is safe. An invalid journal or a replay failure prevents the command from returning a staged volume. When the archive records completed deletions, the supplied journal must cover each recorded run or discussion by its type and exact organisation, project and contract. The archive ledger only establishes deletions already recorded when the backup was taken. [PostgreSQL transaction handling in psql](https://www.postgresql.org/docs/19/app-psql.html#APP-PSQL-OPTION-SINGLE-TRANSACTION).
+The command applies the journal inside the isolated recovery database and reports separate counts for integrity runs, discussions and projects removed. Replaying a journal after those records are gone is safe. An invalid journal or a replay failure prevents the command from returning a staged volume. The supplied journal must cover every completed operation already in the archive by its type and exact identifiers. The archive ledger establishes deletions recorded by the time the backup was taken. [PostgreSQL transaction handling in psql](https://www.postgresql.org/docs/19/app-psql.html#APP-PSQL-OPTION-SINGLE-TRANSACTION).
 
 The same option accepts the installation’s protected journal directory. The directory marker `.format` contains `crossclause-retention-directory-1`. Each operation uses a regular file named `<operation-uuid>.tsv` with one tab-separated line containing its state, `integrity-run` and the four identifiers in the order above. Use lower-case UUIDs. Recovery replays `completed` records and skips `cancelled` records. A `pending` record requires reconciliation with the source database before staging can start. Keep one journal directory per installation on independent storage.
 
-The `crossclause-retention-directory-2` marker also accepts `clause-discussion` records. The four identifiers are the organisation, project, contract and note UUIDs. The same directory can hold both types. The integrity-run deletion command accepts either directory format. Use the newer recovery command for a version 2 directory.
+The `crossclause-retention-directory-2` marker also accepts `clause-discussion` records. The four identifiers are the organisation, project, contract and note UUIDs.
+
+The `crossclause-retention-directory-3` marker also accepts `archived-project` records. After the state and type, the record contains the organisation UUID, project UUID and UTC project creation time with six fractional digits. Keep the records for all resource types in the same directory. Use matching or newer recovery tooling for the directory version.
 
 The recovery command holds a `.lock` directory until staging finishes. The deletion operator must use the same lock. If a process stopped while holding it, establish that the process has terminated before removing an empty stale lock. Keep the original installation from making further changes during a recovery cut-over.
 
@@ -210,6 +212,16 @@ bash scripts/purge-discussion.sh /mnt/crossclause-retention ORGANISATION_ID PROJ
 ```
 
 The command returns `completed` or `cancelled`. A new reply, changed reaction count, changed retention policy, preservation hold or loss of the confirming owner’s access can cancel the request. After an interrupted operation, repeat the command against the same source installation and journal directory. Use recovery tooling that reads the second journal format.
+
+### Complete a confirmed archived-project deletion
+
+An organisation owner reviews the dependencies and confirms the request after the archive retention period. Give the Compose operator the request reference and the organisation and project identifiers. Use the installation’s existing independent journal directory. The command upgrades it under the journal lock when required.
+
+```sh
+bash scripts/purge-project.sh /mnt/crossclause-retention ORGANISATION_ID PROJECT_ID REQUEST_ID
+```
+
+The command returns `completed` or `cancelled`. It rechecks the owner, preservation hold, retention period and the dependency counts. Schedule larger deletions during a maintenance window because PostgreSQL blocks writes to the inventory tables while it checks and removes the project. If interrupted, retry with the same identifiers, journal and source installation. Retain the journal when restoring any older copy. [PostgreSQL table locks](https://www.postgresql.org/docs/19/explicit-locking.html#LOCKING-TABLES).
 
 ### Check backup expiry after a deletion
 

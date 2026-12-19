@@ -12,7 +12,7 @@ case "$kind" in
     entity_table=integrity_run
     entity_column=run_id
     completion_function=complete_integrity_deletion
-    initial_format=crossclause-retention-directory-1
+    minimum_version=1
     ;;
   clause-discussion)
     command_name=purge-discussion.sh
@@ -21,7 +21,16 @@ case "$kind" in
     entity_table=clause_note
     entity_column=note_id
     completion_function=complete_discussion_deletion
-    initial_format=crossclause-retention-directory-2
+    minimum_version=2
+    ;;
+  archived-project)
+    command_name=purge-project.sh
+    request_table=project_deletion_request
+    outcome_table=project_deletion_operation
+    entity_table=project
+    entity_column=project_id
+    completion_function=complete_project_deletion
+    minimum_version=3
     ;;
   *) exit 2 ;;
 esac
@@ -40,6 +49,7 @@ fail() {
 [[ -d "$1" && ! -L "$1" ]] || fail "Use an existing, protected journal directory."
 sync --version 2>/dev/null | grep -q '^sync (GNU coreutils) ' || fail "GNU Coreutils sync is required on the operator host."
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+source "$root/scripts/lib/retention-journal-format.sh"
 journal=$(cd -- "$1" && pwd -P)
 request=$4
 postgres=(psql -X --no-password -qAt -F $'\t' -U postgres -d crossclause --set=ON_ERROR_STOP=1
@@ -76,18 +86,25 @@ if [[ ! -e "$marker" && ! -L "$marker" ]]; then
   shopt -s dotglob nullglob
   entries=("$journal"/*)
   [[ ${#entries[@]} == 1 && "${entries[0]}" == "$journal/.lock" ]] || fail "The deletion journal marker is missing."
-  publish "$marker" "$initial_format" || fail "Could not initialise the deletion journal durably."
+  publish "$marker" "crossclause-retention-directory-$minimum_version" || fail "Could not initialise the deletion journal durably."
 fi
-[[ -f "$marker" && ! -L "$marker" ]] || fail "The deletion journal marker is invalid."
-if printf '%s\n' 'crossclause-retention-directory-2' | cmp -s -- "$marker" -; then
-  format=crossclause-retention-directory-2
-elif printf '%s\n' 'crossclause-retention-directory-1' | cmp -s -- "$marker" -; then
-  format=crossclause-retention-directory-1
-else
-  fail "The deletion journal marker is invalid."
-fi
+version=$(retention_directory_version "$marker") || fail "The deletion journal marker is invalid."
 
-selection=$("${compose[@]}" exec -T db "${postgres[@]}" 2>/dev/null <<'SQL'
+if [[ "$kind" == archived-project ]]; then
+  selection=$("${compose[@]}" exec -T db "${postgres[@]}" 2>/dev/null <<'SQL'
+SET synchronous_commit = on;
+SELECT to_char(source_created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+  operation_id, coalesce(decision, 'requested')
+FROM crossclause.register_project_deletion(:'organisation'::uuid, :'project'::uuid, :'request'::uuid);
+SQL
+  ) || fail "Could not register the project deletion in the selected installation."
+  [[ -n "$selection" ]] || fail "No confirmed deletion request matches the supplied identifiers."
+  IFS=$'\t' read -r created operation state extra <<< "$selection"
+  timestamp='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}Z'
+  [[ "$created" =~ ^$timestamp$ ]] || fail "The project deletion did not return a valid creation time."
+  identity+=$'\t'"$created"
+else
+  selection=$("${compose[@]}" exec -T db "${postgres[@]}" 2>/dev/null <<'SQL'
 SELECT request.contract_id, request.:"entity_column", request.operation_id,
   coalesce(outcome.decision, CASE WHEN entity.:"entity_column" IS NULL THEN 'absent' ELSE 'requested' END)
 FROM crossclause.:"request_table" AS request
@@ -96,11 +113,13 @@ LEFT JOIN crossclause.:"entity_table" AS entity USING (organisation_id, project_
 WHERE (request.organisation_id, request.project_id, request.request_id) = (:'organisation'::uuid, :'project'::uuid, :'request'::uuid);
 SQL
 ) || fail "Could not read the deletion request in the selected installation."
-[[ -n "$selection" ]] || fail "No confirmed deletion request matches the supplied identifiers."
-IFS=$'\t' read -r contract entity operation state extra <<< "$selection"
-[[ "$contract" =~ ^$uuid$ && "$entity" =~ ^$uuid$ && "$operation" =~ ^$uuid$ && -z "$extra" ]] ||
+  [[ -n "$selection" ]] || fail "No confirmed deletion request matches the supplied identifiers."
+  IFS=$'\t' read -r contract entity operation state extra <<< "$selection"
+  [[ "$contract" =~ ^$uuid$ && "$entity" =~ ^$uuid$ ]] || fail "The deletion request did not return valid identifiers."
+  identity+=$'\t'"$contract"$'\t'"$entity"
+fi
+[[ "$operation" =~ ^$uuid$ && -z "$extra" ]] ||
   fail "The deletion request did not return valid identifiers."
-identity+=$'\t'"$contract"$'\t'"$entity"
 record="$journal/$operation.tsv"
 
 if [[ -e "$record" || -L "$record" ]]; then
@@ -118,8 +137,8 @@ if [[ -e "$record" || -L "$record" ]]; then
   fi
 fi
 
-if [[ "$kind" == clause-discussion && "$format" == crossclause-retention-directory-1 ]]; then
-  publish "$marker" crossclause-retention-directory-2 || fail "Could not upgrade the deletion journal durably."
+if (( version < minimum_version )); then
+  publish "$marker" "crossclause-retention-directory-$minimum_version" || fail "Could not upgrade the deletion journal durably."
 fi
 
 if [[ "$state" == requested ]]; then
