@@ -64,9 +64,11 @@ export function listContracts(pool: Pool, scope: ProjectScope): Promise<Contract
   })
 }
 
-export function listProjectContractEntries(pool: Pool, scope: ProjectScope) {
+export function listProjectContractEntries(pool: Pool, scope: ProjectScope, folder?: string | null) {
   return withOrganisationRead(pool, scope, async client => {
     const result = await client.query<ContractSummary & {
+      folderId: string | null
+      folderVersion: number
       reviewStatus: ContractReviewStatus | null
       starterId: string | null
       fromProjectTemplate: boolean
@@ -76,7 +78,8 @@ export function listProjectContractEntries(pool: Pool, scope: ProjectScope) {
       WITH project_access AS MATERIALIZED (
         SELECT crossclause.can_edit_project($1, $2) AS can_edit
       )
-      SELECT contract.contract_id AS id, contract.title, contract.starter_template_id AS "starterId",
+      SELECT contract.contract_id AS id, contract.title, contract.folder_id AS "folderId",
+        contract.folder_version AS "folderVersion", contract.starter_template_id AS "starterId",
         contract.project_template_id IS NOT NULL AS "fromProjectTemplate",
         CASE WHEN project_access.can_edit THEN revision.drafting_brief->>'transactionType' END AS "transactionType",
         CASE WHEN project_access.can_edit THEN array_remove(ARRAY[
@@ -100,8 +103,9 @@ export function listProjectContractEntries(pool: Pool, scope: ProjectScope) {
         ON (decision.organisation_id, decision.project_id, decision.contract_id, decision.revision)
           = (request.organisation_id, request.project_id, request.contract_id, request.revision)
       WHERE contract.organisation_id = $1 AND contract.project_id = $2
+        AND ($4::boolean OR contract.folder_id IS NOT DISTINCT FROM $5::uuid)
       ORDER BY contract.title, contract.contract_id
-    `, [scope.organisationId, scope.projectId, scope.actorId])
+    `, [scope.organisationId, scope.projectId, scope.actorId, folder === undefined, folder ?? null])
     return result.rows
   })
 }
@@ -187,16 +191,17 @@ export function listContractRevisions(pool: Pool, scope: ContractScope, before?:
 }
 
 export async function createContract(pool: Pool, scope: ContractScope, value: string,
-  starter?: StarterReference, governingLaw: GoverningLaw | null = null): Promise<ContractSummary | null> {
+  starter?: StarterReference, governingLaw: GoverningLaw | null = null, folderId: string | null = null): Promise<ContractSummary | null> {
   const title = contractTitle(value)
   if (!title || !validUuid(scope.projectId) || !validUuid(scope.contractId)) throw Error("Invalid contract details")
+  if (folderId !== null && !validUuid(folderId)) return null
   const template = findStarterTemplate(starter?.id)
   if (starter && (!template || template.version !== starter.version)) return null
   const law = parseGoverningLaw(governingLaw?.code ?? null, governingLaw?.customName)
   if (law === undefined) return null
 
   return withOrganisationWrite(pool, scope, client => persistNewContract(client, scope, title, law, {
-    starter: template,
+    starter: template, folderId,
   }))
 }
 
@@ -273,11 +278,12 @@ export function createContractFromProjectTemplate(pool: Pool, scope: ContractSco
 }
 
 async function persistNewContract(client: PoolClient, scope: ContractScope, title: string, law: GoverningLaw | null, input: {
+  folderId?: string | null
   starter?: StarterTemplate
   projectTemplate?: ProjectTemplate
   copy?: { requestId: string; draft: { version: number } & OrderedDraft; letterhead: RevisionLetterhead | null; sourceProjectId: string | null; reviewVariables: string[] }
 }): Promise<ContractSummary | null> {
-  const { starter, projectTemplate, copy } = input
+  const { starter, projectTemplate, copy, folderId = null } = input
   const { organisationId, projectId, contractId, actorId } = scope
   const keys = [organisationId, projectId, contractId, actorId, title, starter?.id ?? null, starter?.version ?? null,
     projectTemplate?.id ?? null, projectTemplate?.version ?? null]
@@ -291,10 +297,21 @@ async function persistNewContract(client: PoolClient, scope: ContractScope, titl
     SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8, $9
     WHERE crossclause.can_edit_project($1, $2) AND NOT $10::boolean
       AND ($11::uuid IS NULL OR crossclause.can_edit_project($1, $11))
+      AND ($12::uuid IS NULL OR EXISTS (
+        SELECT FROM crossclause.project_folder WHERE organisation_id = $1 AND project_id = $2 AND folder_id = $12
+      ))
     ON CONFLICT (organisation_id, project_id, contract_id) DO NOTHING
     RETURNING contract_id AS id, title
-  `, [...keys, projectTemplate?.withdrawn ?? false, sourceProjectId])
+  `, [...keys, projectTemplate?.withdrawn ?? false, sourceProjectId, folderId])
   if (result.rows[0]) {
+    // Placement is update-only for the application role. Keep it in the creation transaction at version 1.
+    if (folderId !== null) {
+      const placed = await client.query(`
+        UPDATE crossclause.contract SET folder_id = $4
+        WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3
+      `, [organisationId, projectId, contractId, folderId])
+      if (placed.rowCount !== 1) throw Error("Could not place new draft")
+    }
     const draft = copy?.draft ?? initialDraft(starter?.clauses ?? projectTemplate?.headings ?? ["Introduction"])
     await client.query(`
       INSERT INTO crossclause.contract_revision
@@ -312,6 +329,7 @@ async function persistNewContract(client: PoolClient, scope: ContractScope, titl
       AND starter_template_id IS NOT DISTINCT FROM $6::text AND starter_template_version IS NOT DISTINCT FROM $7::integer
       AND project_template_id IS NOT DISTINCT FROM $8::uuid
       AND project_template_version IS NOT DISTINCT FROM $9::integer
+      AND folder_id IS NOT DISTINCT FROM $16::uuid
       AND ($15::uuid IS NULL OR crossclause.can_edit_project(organisation_id, $15))
       AND EXISTS (
         SELECT FROM crossclause.contract_revision
@@ -321,7 +339,7 @@ async function persistNewContract(client: PoolClient, scope: ContractScope, titl
           AND ($13::jsonb IS NULL OR draft = $13::jsonb)
           AND letterhead IS NOT DISTINCT FROM $14::jsonb
       )
-  `, [...keys, requestId, ...lawValues, copy?.draft ?? null, copy?.letterhead ?? null, sourceProjectId])
+  `, [...keys, requestId, ...lawValues, copy?.draft ?? null, copy?.letterhead ?? null, sourceProjectId, folderId])
   return previous.rows[0] ?? null
 }
 

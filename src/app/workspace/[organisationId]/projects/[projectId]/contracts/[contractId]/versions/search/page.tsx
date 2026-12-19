@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Search as PageIcon } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
@@ -32,7 +33,7 @@ export default async function RevisionSearch({ params, searchParams }: {
     <Link href={contract + "/versions"} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {t("back")}
     </Link>
-    <header className="workspace-intro"><h1>{t("heading", { revision })}</h1><p>{saved.title}</p></header>
+    <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />{t("heading", { revision })}</h1><p>{saved.title}</p></header>
     <NextIntlClientProvider messages={{ revisionSearch }}>
       <RevisionSearchForm contract={contract} revision={revision}
         action={searchRevision.bind(null, organisationId, projectId, contractId, revision)} />

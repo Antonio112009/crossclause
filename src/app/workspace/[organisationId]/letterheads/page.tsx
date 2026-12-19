@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { LetterText as PageIcon } from "lucide-react"
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
@@ -59,7 +60,7 @@ export default async function OrganisationLetterheads({ params, searchParams }: 
   return <IdentityShell wide actions={<SignOutButton label={home("signOut")} />}>
     <Link href={workspace} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
     <header className="workspace-intro project-heading">
-      <div><h1>{t("title")}</h1>{saved && <p>{saved.name} · {t("version", { version: saved.version })}</p>}</div>
+      <div><h1><PageIcon aria-hidden="true" className="page-icon" />{t("title")}</h1>{saved && <p>{saved.name} · {t("version", { version: saved.version })}</p>}</div>
       {saved && <Link className={buttonVariants({ variant: "outline" })} href={href}>{t("newLetterhead")}</Link>}
     </header>
     {letterheads.length > 0 && <nav aria-label={t("savedLetterheads")} className="letterhead-links">

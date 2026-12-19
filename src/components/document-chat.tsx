@@ -194,6 +194,13 @@ export function DocumentChat({ source, hidden, revision, clause, browse }: {
         <Button type="submit" size="sm" disabled={busy}>{t("createSession")}</Button>
       </form>}
       {current && <>
+        {current.messages.length === 0 && <div className="chat-guidance">
+          <p>{t("guidance")}</p>
+          <Button size="sm" variant="outline" disabled={busy || Boolean(draft)} onClick={() => {
+            setDrafts(previous => ({ ...previous, [current.id]: t("suggestLinks") }))
+            composer.current?.focus()
+          }}>{t("suggestLinks")}</Button>
+        </div>}
         <ol ref={transcript} className="document-chat-messages" aria-label={t("messages")} aria-live="polite">
           {current.messages.map(message => <li key={message.id} data-author={message.role}>
             <p className="document-chat-speaker">{t(message.role === "user" ? "you" : "assistant")}</p>

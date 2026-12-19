@@ -71,6 +71,8 @@ Owners publish reviewed, anonymised copies to selected projects with topic, purp
 <a id="lnk-005"></a>
 ### LNK-005 · M1 · draft · Explore the link map
 
+Provide a labelled map action in the document inspector. Start at the current clause and distinguish incoming dependencies from outgoing references. Selecting a node previews the authorised passage without moving the caret. Return to the original clause and selection on close. Represent cycles once and omit inaccessible destinations and counts. Indicate when a saved map needs refreshing.
+
 Expand from a clause by type and depth. Distinguish model suggestions and let users confirm or reject after comparing both passages.
 
 **Acceptance.** Graph and keyboard-accessible list show identical paths. Rejected hypotheses cannot act as confirmed exceptions.

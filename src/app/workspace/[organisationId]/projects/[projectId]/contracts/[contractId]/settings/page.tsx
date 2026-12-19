@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Settings2 as PageIcon } from "lucide-react"
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -49,7 +50,7 @@ export default async function ContractSettingsPage({ params }: {
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
-    <header className="workspace-intro"><h1>Contract settings</h1><p>{contract.title} · Revision {contract.revision}</p></header>
+    <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />Contract settings</h1><p>{contract.title} · Revision {contract.revision}</p></header>
     <section className="workspace-projects" aria-labelledby="drafting-brief-title">
       <h2 id="drafting-brief-title">Drafting brief</h2>
       <DraftingBriefForm key={contract.revision} brief={contract.draftingBrief} clientNames={clientNames}

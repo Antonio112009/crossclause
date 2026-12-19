@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Columns2 as PageIcon } from "lucide-react"
 import { notFound, redirect } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
@@ -33,7 +34,7 @@ export default async function ContractComparisonPage({ params, searchParams }: {
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <a href={`/workspace/${organisationId}`} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Workspace</a>
-    <header className="workspace-intro"><h1>Compare contracts</h1></header>
+    <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />Compare contracts</h1></header>
     <RecheckOnRestore><div className="clause-comparison">
       {comparison.map((source, position) => <section key={source.href} className="clause-comparison-card"
         aria-labelledby={`compared-contract-${position}`}>

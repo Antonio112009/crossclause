@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Bell as PageIcon } from "lucide-react"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -63,7 +64,7 @@ export default async function NotificationPage({ params, searchParams }: {
     actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
     <Link href={workspace} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
     <header className="workspace-intro project-heading">
-      <div><h1>{t("title")}</h1><p role="status">{t("unreadCount", { count: inbox.unread })}</p></div>
+      <div><h1><PageIcon aria-hidden="true" className="page-icon" />{t("title")}</h1><p role="status">{t("unreadCount", { count: inbox.unread })}</p></div>
       {!!otherOrganisations?.length && <details>
         <summary>{t("switchOrganisation")}</summary>
         <nav aria-label={t("switchOrganisation")}>

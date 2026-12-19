@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Tags as PageIcon } from "lucide-react"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -31,7 +32,7 @@ export default async function ContractTagsPage({ params }: {
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={contractHref} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
-    <header className="workspace-intro"><h1>Contract tags</h1><p>{contract.title}</p></header>
+    <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />Contract tags</h1><p>{contract.title}</p></header>
     <section className="workspace-projects" aria-labelledby="contract-tags-heading">
       <h2 id="contract-tags-heading">Tags</h2>
       {contract.canEdit && <NameForm key={JSON.stringify(labels)}

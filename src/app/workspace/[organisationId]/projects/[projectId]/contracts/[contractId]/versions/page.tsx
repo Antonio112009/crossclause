@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { History as PageIcon } from "lucide-react"
 import { randomUUID } from "node:crypto"
 import { diffWordsWithSpace, type ChangeObject } from "diff"
 import Link from "next/link"
@@ -193,7 +194,7 @@ export default async function VersionsPage({ params, searchParams }: {
       <Link href={versionsHref + "#snapshot-" + source.id} className="workspace-back">
         <ArrowLeft size={16} aria-hidden="true" /> Back to version history
       </Link>
-      <header className="workspace-intro"><h1>Create a copy</h1><p>{source.name} · Revision {source.revision}</p></header>
+      <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />Create a copy</h1><p>{source.name} · Revision {source.revision}</p></header>
       {copySchedules ? <>
         <OmittedSchedules entries={copySchedules.get(source.id) ?? []} />
         <SnapshotCopyForm key={source.id} initialName={defaultCopyTitle} nameLimit={contractTitleLimit}
@@ -208,7 +209,7 @@ export default async function VersionsPage({ params, searchParams }: {
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={contractHref} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
     <header className="workspace-intro">
-      <h1>{head.title}</h1>
+      <h1><PageIcon aria-hidden="true" className="page-icon" />{head.title}</h1>
       {starterName && <p>Starter template {starterName} · Version {head.starterVersion}</p>}
       {head.canExport && <a className="stored-project-link" href={contractHref + "/decisions"}>{decisionText("title")}</a>}
     </header>

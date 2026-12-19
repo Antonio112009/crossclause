@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { MessagesSquare as PageIcon } from "lucide-react"
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -139,7 +140,7 @@ export default async function ContractNotesPage({ params, searchParams }: {
     <Link href={contractLink(href, { clause: selected })} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> Back to contract
     </Link>
-    <header className="workspace-intro"><h1>Internal notes</h1><p>{title}</p></header>
+    <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />Internal notes</h1><p>{title}</p></header>
     {followUpMessage && <p role="status">{followUpMessage}</p>}
     {writable && (!followUpRequested || followUp) && <NoteForm key={requestId}
       action={addClauseNote.bind(null, organisationId, projectId, contractId, requestId, anchor?.revision ?? revision,

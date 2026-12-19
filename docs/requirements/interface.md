@@ -2,6 +2,8 @@
 
 # Interface and personalisation
 
+Use a consistent visual hierarchy across sign-in, Home, project navigation, task pages and the editor. Keep the current destination, primary action, keyboard focus and validation messages visually distinct. Follow the [design system](../design-system.md) for screen surfaces and control states.
+
 See [OPS-006](operations.md#ops-006) for devices and accessibility and [DOC-012](drafting.md#doc-012) for document views.
 
 <a id="ux-001"></a>
@@ -92,6 +94,16 @@ When browser Back or Forward returns to Home, request it again before showing ca
 
 Keep the document central. Switch the collapsible left panel between page thumbnails and a hierarchical outline. Highlight the current page or clause and support two-way navigation by keyboard, mouse and touch. Selecting an outline row brings the clause into view and places the caret at the start of its text in editing mode. Moving the caret into a different clause updates the selected row. Provide a separate route to projects without losing the document. Use current pagination for thumbnails and flag pending layout updates.
 
+The brand links to Home and the project breadcrumb opens the project. Preserve the unsaved work warning when leaving a draft. Make the whole activity row a link to the indicated revision. When a recent save is visible, offer a separate shortcut to the current draft of the most recently saved contract in that organisation. Recheck access on opening.
+
+In desktop Write, resize the outline independently from 190 to 340 pixels, initially 220. Drag the divider or use the arrow keys in 16 pixel steps. Home and End reach the limits. Enter or a double click restores the default. Keep the two widths with their respective panels when chat changes sides. Remember them per account in this browser without storing document content. Keep overlays independent of desktop sizes.
+
+Explain why isolated activity is absent on Home. Inside an organisation, show the owner the same task shortcuts and current draft link from that organisation’s scoped reads, including when isolated.
+
+In the project library, keep a resizable folder tree beside the document table on wide screens. Provide separate destinations for every contract in the project and for contracts directly at its root. Expand each ancestor of the active folder and allow independent disclosure by keyboard. Selecting a folder shows its immediate documents, with an explicit empty state. A document title opens the contract and its folder link opens the containing folder. Keep the table and cards on the same data and retain an unconfirmed move when switching layouts. Let editors drop a document on a folder and confirm the destination before moving. Honour the access and archive rules for [project folders](workspace.md#org-011).
+
+Keep a labelled route back to the project. Use the same navigation hierarchy from Home through organisation, project and folder. Collapsing navigation must leave the current filters, form values and document selection intact. At narrow widths keep every permitted destination reachable without horizontal page scrolling.
+
 Tab enters the outline at the active clause. Arrow keys move keyboard focus between clauses, and Home and End reach the first and last entries. Activate the focused clause to bring it into view and place the caret in its first paragraph. Moving focus through the outline leaves the document selection in place until activation.
 
 In the wide writing workspace, the outline starts open and the toolbar can collapse or expand it independently of the inspector. Preserve the active clause, text selection and visible position through the width change. In Read and on a narrow screen, opening the outline overlays the document.
@@ -138,16 +150,18 @@ Underline text with a relevant AI suggestion. Click, tap or focus and activate t
 <a id="ux-010"></a>
 ### UX-010 · M0 · verified · Keep the contract visually prominent
 
-Use a restrained corporate style with the typographic hierarchy of a legal document. In light mode place a white document on pale grey surfaces with navy headings and limited blue accents for actions, focus and selection. Use readable body type, clear clause numbering and consistent spacing. Keep toolbars compact and secondary controls visually quiet. Preserve [theme and print separation](#ux-001).
+Use a restrained corporate style with the typographic hierarchy of a legal document. In light mode, use a soft blue canvas with white document and panel surfaces, navy headings and blue accents for actions, focus and selection. Apply the blue selection fill to the active contract tab, the current clause and the selected editor controls. Keep success feedback visually distinct. Use readable body type, clear clause numbering and consistent spacing. Keep toolbars compact and secondary controls visually quiet. Preserve [theme and print separation](#ux-001).
 
 Use stronger type for the active contract tab and the current clause. Retain the visible keyboard focus outline when opening an internal reference.
 
-**Acceptance.** On desktop and tablet, distinguish the active document, current clause, primary action and focused control without relying on colour alone. Check dense tables and long definitions at 200% zoom. Interface colours must not override a company’s printed letterhead.
+**Acceptance.** On desktop and tablet, distinguish the active document, current clause, primary action and focused control without relying on colour alone. Verify the blue canvas and selection beside a white editor sheet. Check dense tables and long definitions at 200% zoom. Interface colours must not override a company’s printed letterhead.
 
 **Evidence.** [Chromium editor layout and printed letterhead at desktop, tablet and 200% zoom](../../tests/requirements/UX-010/layout.test.mjs).
 
 <a id="ux-011"></a>
 ### UX-011 · M1 · draft · Act on selected wording
+
+Show a comment marker beside the lines containing [discussed wording](collaboration.md#col-004). Selecting it opens the authorised thread and highlights the exact range. Anchor to the revision and text range across reflow, never to a screen line number. Where the anchor has become ambiguous, keep the original quote and offer manual reattachment.
 
 Offer a compact selection toolbar and a full context menu on right-click, keyboard invocation or the touch actions button. Preserve the selection when opening the menu. Group actions by intent and expose only permitted operations.
 

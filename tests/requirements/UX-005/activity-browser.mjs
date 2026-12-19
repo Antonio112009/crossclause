@@ -101,6 +101,8 @@ try {
   await feed(page).getByRole("link", { name: /Newest agreement/ }).waitFor()
   assert.equal(await feed(page).getByRole("link").count(), 3)
   assert.equal(await activity(page, restrictedTitle).count(), 0)
+  const current = page.getByRole("link", { name: "Open current draft", exact: true })
+  assert.equal(new URL(await current.getAttribute("href"), origin).href, (await feed(page).getByRole("link").first().evaluate(link => link.href)).split("?")[0])
   const organisationCard = page.getByRole("link", { name: /Browser Fixture Studio/ })
   await organisationCard.click()
   await page.waitForURL(organisation)

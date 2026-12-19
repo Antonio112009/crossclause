@@ -1,0 +1,240 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+@media screen {
+  .brand { white-space: nowrap; gap: 9px; }
+  .brand svg { flex: none; }
+  .brand, .workspace-intro, .organisation-title { text-rendering: optimizeLegibility; }
+  :is(.identity-shell, .workspace-frame, .workspace) { accent-color: var(--primary); }
+  :is(.identity-shell, .workspace-frame) { font-variant-numeric: tabular-nums; }
+  :is(.identity-shell, .workspace-frame) :is(.bg-primary, .border-border) {
+    font-weight: 580;
+    box-shadow: 0 1px 2px #19396910;
+    white-space: normal;
+    height: auto;
+    min-height: 34px;
+    padding-block: 6px;
+  }
+  :is(.identity-shell, .workspace-frame, .workspace) .bg-primary:enabled:hover,
+  :is(.identity-shell, .workspace-frame) a.bg-primary:hover {
+    background-color: color-mix(in srgb, var(--primary), var(--foreground) 16%);
+  }
+  :is(.identity-shell, .workspace-frame) :is(.identity-input, .project-form-row) :is(input, select, textarea) {
+    border-radius: 8px;
+    font-weight: 450;
+    max-width: 100%;
+    box-shadow: inset 0 1px 2px #19396906;
+  }
+  :is(.identity-shell, .workspace-frame) :is(input, textarea, select):focus-visible,
+  .document-chat :is(input, textarea, select):focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+    box-shadow: 0 0 0 5px var(--selection);
+  }
+  :is(.identity-shell, .workspace-frame) .identity-error {
+    border-inline-start: 3px solid currentColor;
+    padding: 9px 12px;
+    background: #fff3f4;
+    border-radius: 4px;
+  }
+  .identity-error:empty { display: none; }
+  .identity-shell { grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr); }
+  .identity-topbar { min-height: 64px; gap: 12px; }
+  .identity-content { overflow-wrap: anywhere; }
+  .identity-shell:has(.identity-content:not(.identity-content-wide)) {
+    background: radial-gradient(ellipse at 50% 0, #e3edfc, transparent 70%), var(--surface);
+  }
+  .identity-content:not(.identity-content-wide) .identity-card {
+    border-radius: 18px;
+    padding: clamp(22px, 5vw, 40px);
+    box-shadow: 0 18px 56px -24px #24497640, var(--shadow);
+  }
+  .identity-content:not(.identity-content-wide) .identity-form fieldset { gap: 20px; }
+  .identity-content:not(.identity-content-wide) .identity-form { margin-top: 28px; }
+  .identity-content:not(.identity-content-wide) .identity-form .bg-primary { min-height: 44px; }
+  .identity-content-wide {
+    width: min(100% - 36px, 62rem);
+    margin-block: clamp(22px, 4vw, 54px) 72px;
+  }
+  .workspace-intro h1, .workspace-frame .workspace-intro h1, .identity-card h1 {
+    font-size: clamp(25px, 2.4vw, 34px);
+    letter-spacing: -.038em;
+    font-weight: 660;
+    text-wrap: balance;
+  }
+  .page-icon {
+    display: inline-block;
+    vertical-align: -.2em;
+    width: 1.28em;
+    height: 1.28em;
+    padding: .25em;
+    margin-inline-end: .38em;
+    stroke-width: 1.7;
+    color: var(--primary);
+    background: var(--selection);
+    border-radius: .35em;
+  }
+  .identity-content-wide .workspace-intro {
+    padding-block: 8px 22px;
+    border-bottom: 1px solid var(--border);
+  }
+  .workspace-intro p { margin-top: 8px; color: var(--soft); }
+  .workspace-back, .stored-project-link { font-weight: 540; text-underline-offset: 3px; }
+  :is(.workspace-back, .stored-project-link):hover { text-decoration: underline; }
+  .identity-content-wide > .workspace-back { color: var(--soft); font-size: 13px; }
+  .identity-content-wide .workspace-projects { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .workspace-projects h2 { letter-spacing: -.022em; font-weight: 640; }
+  .identity-card, .organisation-link, .version-row, .clause-note, .clause-comparison-card,
+  .identity-content-wide > :is(.identity-form, .workspace-search-form) {
+    background: var(--background);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+  }
+  .identity-content-wide > :is(.identity-form, .workspace-search-form) {
+    padding: clamp(16px, 2vw, 24px);
+    border: 1px solid var(--border);
+  }
+  .identity-content-wide .identity-input { min-width: 0; gap: 7px; font-weight: 590; }
+  .identity-content-wide .version-row { padding: 16px 18px; flex-wrap: wrap; overflow-wrap: anywhere; }
+  .identity-content-wide .version-row > * { min-width: 0; max-width: 100%; }
+  .version-row time, .discussion-author { font-variant-numeric: tabular-nums; }
+  .version-row a { text-decoration-color: #9eb4d5; }
+  .version-row a:hover { text-decoration-color: currentColor; }
+  .identity-content-wide .projects-empty, .workspace-frame .projects-empty {
+    padding: 28px 20px;
+    border-radius: 12px;
+    border: 1px dashed #acbbcf;
+    text-align: center;
+    background: var(--background);
+  }
+  .revision-navigation { flex-wrap: wrap; }
+  .workspace-frame > aside { background: var(--surface); }
+  .frame-links a { color: #3e516b; }
+  .frame-links a[aria-current] { color: var(--primary); box-shadow: inset 3px 0 var(--primary); }
+  .frame-account, .identity-topbar .header-end { font-size: 13px; }
+  .workspace-frame .project-heading > a { min-height: 40px; }
+  .home-organisations { gap: 18px; }
+  .home-organisations > li {
+    padding: 6px 6px 16px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+  }
+  .home-organisations > li > .organisation-link { border-color: transparent; box-shadow: none; }
+  .home-organisations .home-workload-link { margin: 4px 0 0 12px; padding: 5px 9px; background: var(--surface); border-radius: 6px; }
+  .workspace-frame .frame-admin .organisation-facts { background: var(--surface); }
+  .workspace-frame .contract-layout-options {
+    background: var(--muted);
+    padding: 3px;
+    border-radius: 10px;
+  }
+  .workspace-frame .contract-layout-options button { background: transparent; min-height: 32px; }
+  .workspace-frame .contract-layout-options button[aria-pressed=true] {
+    background: var(--background);
+    box-shadow: 0 1px 4px #19396920;
+  }
+  .contract-library [data-layout=list] .organisation-list {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+  }
+  .contract-library [data-layout=list] .project-contract-entry { padding-inline: 10px; }
+  .contract-library [data-layout=list] .organisation-link { box-shadow: none; }
+  .contract-library .contract-review-status { background: #edf2fa; color: #40536f; }
+  .contract-tag-label { background: var(--surface); color: var(--soft); }
+  .contract-library .contract-create-actions { background: var(--surface); border-radius: 12px; padding: 18px; }
+  .workspace-frame .contract-library .contract-create-actions { border: 1px solid var(--border); }
+}
+
+@media screen {
+  .workspace .header-end { font-size: 13px; }
+  .workspace .header-end .stored-project-link { color: var(--soft); }
+  .workspace .header-end .stored-project-link:hover { color: var(--primary); }
+  .workspace .contract-tabs li[data-active="true"] { box-shadow: var(--shadow); color: var(--primary); }
+  .workspace .document-name { min-width: 0; }
+  .workspace .document-name > div { min-width: 0; }
+  .workspace .document-name h1 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .workspace .document-name .file-icon { flex: none; }
+  .workspace .editor-bar, .workspace .outline-pane { background: color-mix(in srgb, var(--background) 55%, var(--surface)); }
+  .workspace .outline-item { font-size: 13px; line-height: 1.4; }
+  .workspace .outline-item[aria-current] { box-shadow: inset 3px 0 var(--primary); }
+  .outline-item[aria-current] span:first-child { color: inherit; }
+  .workspace .outline-add input { background: var(--background); }
+  .workspace .view-controls { background: var(--background); }
+  .workspace .pane-label h2 { font-weight: 630; font-size: 14px; letter-spacing: -.015em; }
+  .workspace .reference-card { background: var(--surface); border-radius: 10px; }
+  .workspace .reference-card:hover { background: var(--selection); }
+  .workspace .reference-card-label, .workspace .eyebrow { color: var(--soft); }
+  .workspace .document-tools [aria-pressed=true], .workspace .map-toggle[aria-expanded=true] {
+    background: var(--selection);
+    color: var(--primary);
+  }
+  .map-paths strong { box-shadow: inset 3px 0 var(--primary); }
+  .map-paths button:hover { border-radius: 6px; background: var(--muted); }
+  .document-chat-messages li { line-height: 1.6; }
+  .document-chat-speaker { font-weight: 620; }
+  .document-chat-composer {
+    padding: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    gap: 10px;
+  }
+  .document-chat :is(input, select, textarea) { border-color: var(--control); border-radius: 8px; }
+  .document-chat textarea { min-height: 84px; }
+  .snapshot-dialog { box-shadow: 0 24px 80px -16px #16294445; }
+  .snapshot-dialog::backdrop { background: #16294454; }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .frame-links a, .organisation-link, .project-contract-entry, .outline-item, .reference-card,
+  .workspace-back, .stored-project-link, [data-slot="button"] {
+    transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+  }
+}
+@media screen and (max-width: 900px) {
+  .workspace-frame > aside { padding: 10px 12px; }
+  .frame-links a { min-height: 38px; gap: 6px; }
+  .frame-links a[aria-current] { box-shadow: inset 0 -2px var(--primary); }
+}
+@media screen and (max-width: 680px) {
+  .workspace .brand { font-size: 0; gap: 0; }
+  .workspace .brand svg { width: 26px; }
+  .workspace .header-end { font-size: 12px; }
+  .workspace .document-name h1 { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .identity-content-wide { width: calc(100% - 28px); }
+  .identity-content-wide .workspace-intro { padding-bottom: 16px; }
+  .identity-content-wide .version-row { padding: 14px; }
+  .identity-content-wide .workspace-search-form .identity-input { width: 100%; }
+  .workspace-frame .contract-library .contract-create-actions { padding: 12px; }
+  .workspace-frame .identity-input :is(select, input), .document-chat textarea { font-size: 16px; }
+  .workspace-frame .organisation-link:has(> .file-icon) { grid-template-columns: minmax(0, 1fr) auto; }
+  .contract-library [data-layout=list] .project-contract-entry { flex-wrap: wrap; gap: 0; }
+  .contract-library [data-layout=list] .organisation-link { flex-basis: 100%; padding-bottom: 6px; }
+  .contract-library [data-layout=list] .project-contract-shortcuts { padding: 0 0 10px; }
+}
+@media screen {
+  .editor-area { grid-template-rows: auto minmax(0, 1fr); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .editor-bar { min-height: 49px; flex-wrap: wrap; padding-block: 4px; gap: 4px; }
+  .editor-controls, .toolbar-controls, .editor-status { flex-wrap: wrap; min-width: 0; }
+  .editor-status { margin-inline-start: auto; }
+  .contract-library [data-layout=cards] .project-contract-entry { flex-direction: column; box-shadow: var(--shadow); gap: 0; }
+  .contract-library [data-layout=cards] .project-contract-entry .organisation-link {
+    min-height: auto;
+    width: 100%;
+    box-shadow: none;
+  }
+  .contract-library [data-layout=cards] .project-contract-shortcuts { align-self: end; }
+}
+@media screen and (max-width: 900px) {
+  .workspace[data-tabs=true] { --document-bar-row: auto; }
+  .workspace[data-tabs=true] .document-bar { flex-wrap: wrap; padding-block: 8px; gap: 8px; }
+  .workspace[data-tabs=true] .document-actions { flex-wrap: wrap; margin-inline-start: auto; }
+}
+@media screen and (max-width: 680px) {
+  .workspace[data-tabs=true] .document-name { flex-basis: 100%; }
+  .workspace[data-tabs=true] .document-name p { font-size: 11px; margin-top: 3px; }
+  .workspace[data-tabs=true] .document-actions { width: 100%; }
+  .workspace .save-status { margin-right: auto; }
+  .workspace .toolbar-controls { gap: 1px; }
+  .workspace-frame .contract-tag-filter .identity-input { flex-basis: 12rem; max-width: 100%; }
+  .workspace-frame .contract-project-facet { width: 100%; }
+  .workspace-frame .contract-list-layout[data-layout=cards] .project-contract-entry .organisation-link { grid-template-columns: minmax(0, 1fr); }
+}

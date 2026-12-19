@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Columns2 as PageIcon } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
@@ -36,7 +37,7 @@ export default async function ClauseComparisonPage({ params, searchParams }: {
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={root + "/search"} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {t("back")}</Link>
     <header className="workspace-intro">
-      <h1>{t("title")}</h1>
+      <h1><PageIcon aria-hidden="true" className="page-icon" />{t("title")}</h1>
       <p>{t(`wording.${difference.state}`)}</p>
     </header>
     <div className="clause-comparison">

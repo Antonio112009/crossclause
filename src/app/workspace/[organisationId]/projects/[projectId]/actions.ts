@@ -86,7 +86,7 @@ export async function savePreservationHold(organisationId: string, projectId: st
 }
 
 async function createProjectDraft(organisationId: string, projectId: string, requestId: string, form: FormData,
-  template?: { kind: "starter" | "project"; id: string; version: number }) {
+  template?: { kind: "starter" | "project"; id: string; version: number }, folderId: string | null = null) {
   const [t, preference] = await Promise.all([getTranslations("project"), getTranslations("language")])
   if (![organisationId, projectId, requestId].every(validUuid)) return t("unavailable")
   const identity = await writableOrganisationIdentity(organisationId)
@@ -103,10 +103,13 @@ async function createProjectDraft(organisationId: string, projectId: string, req
   const scope = { organisationId, projectId, contractId: requestId, actorId: identity.actor.id }
   const contract = await (template?.kind === "project"
     ? createContractFromProjectTemplate(pool, scope, title, template, law)
-    : createContract(pool, scope, title, template, law)).catch(() => undefined)
+    : createContract(pool, scope, title, template, law, folderId)).catch(() => undefined)
   if (contract === undefined) return t("draftCreateFailed")
   if (!contract) return t(template?.kind === "project" ? "projectTemplateUnavailable" : "draftDenied")
-  redirect(`/workspace/${organisationId}/projects/${projectId}/contracts/${contract.id}`)
+  const project = `/workspace/${organisationId}/projects/${projectId}`
+  revalidatePath(project)
+  revalidatePath(project + "/folders")
+  redirect(project + "/contracts/" + contract.id)
 }
 
 export async function updateContractFavourite(organisationId: string, projectId: string, contractId: string,
@@ -158,8 +161,9 @@ export async function updateContractTag(organisationId: string, projectId: strin
   return null
 }
 
-export async function addContract(organisationId: string, projectId: string, requestId: string, _previous: string | null, form: FormData) {
-  return createProjectDraft(organisationId, projectId, requestId, form)
+export async function addContract(organisationId: string, projectId: string, requestId: string, folderId: string | null,
+  _previous: string | null, form: FormData) {
+  return createProjectDraft(organisationId, projectId, requestId, form, undefined, folderId)
 }
 
 export async function addStarterContract(organisationId: string, projectId: string, requestId: string,
@@ -416,6 +420,7 @@ export async function addProjectFolder(organisationId: string, projectId: string
   if (folder === undefined) return "Could not create the folder. Try again."
   if (!folder) return "This folder could not be created in this project."
   const project = "/workspace/" + organisationId + "/projects/" + projectId
+  revalidatePath(project)
   revalidatePath(projectFoldersHref(project))
   redirect(projectFoldersHref(project, folder.id))
 }
@@ -435,6 +440,7 @@ export async function updateProjectFolderName(organisationId: string, projectId:
   if (result === "unavailable") return "This folder is unavailable."
   if (result !== "saved") return "Could not rename the folder. Try again."
   const project = "/workspace/" + organisationId + "/projects/" + projectId
+  revalidatePath(project)
   revalidatePath(projectFoldersHref(project))
   redirect(projectFoldersHref(project, folderId))
 }
@@ -456,6 +462,7 @@ export async function moveProjectContract(organisationId: string, projectId: str
   if (moved === "unavailable") return "This contract or destination is unavailable."
   if (moved !== "saved") return "Could not move the contract. Try again."
   const projectHref = "/workspace/" + organisationId + "/projects/" + projectId
+  revalidatePath(projectHref)
   revalidatePath(projectFoldersHref(projectHref))
   redirect(projectFoldersHref(projectHref, folderId ?? undefined))
 }

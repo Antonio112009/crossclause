@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { MessageCircleQuestion as PageIcon } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
@@ -31,7 +32,7 @@ export default async function OrganisationQuestionsPage({ params }: { params: Pr
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to {organisation.name}</Link>
-    <header className="workspace-intro"><h1>Open drafting questions</h1><p>{organisation.name}</p></header>
+    <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />Open drafting questions</h1><p>{organisation.name}</p></header>
     {drafts !== null && <section aria-label="Drafting questions">
       {drafts === undefined ? <p role="status">Open drafting questions are unavailable.</p> : drafts.length ?
         <ul className="organisation-list drafting-question-directory">

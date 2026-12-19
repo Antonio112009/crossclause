@@ -93,7 +93,7 @@ export function listFolderContracts(pool: Pool, scope: ProjectScope, folderId: s
 
 export function listFolderDestinations(pool: Pool, scope: ProjectScope) {
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<{ id: string; path: string[] }>(`
+    const { rows } = await client.query<{ id: string; path: string[]; ancestors: string[] }>(`
       WITH RECURSIVE tree AS (
         SELECT folder_id, ARRAY[name] AS names, ARRAY[folder_id] AS visited
         FROM crossclause.project_folder
@@ -103,7 +103,7 @@ export function listFolderDestinations(pool: Pool, scope: ProjectScope) {
         FROM crossclause.project_folder AS f JOIN tree ON f.parent_folder_id = tree.folder_id
         WHERE f.organisation_id = $1 AND f.project_id = $2 AND NOT f.folder_id = ANY(tree.visited)
       )
-      SELECT folder_id AS id, names AS path FROM tree ORDER BY names, folder_id
+      SELECT folder_id AS id, names AS path, visited AS ancestors FROM tree ORDER BY names, folder_id
     `, [scope.organisationId, scope.projectId])
     return rows
   })

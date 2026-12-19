@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { LayoutTemplate as PageIcon } from "lucide-react"
 import { randomUUID } from "node:crypto"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
@@ -75,7 +76,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
     <Link href={library} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> Project templates
     </Link>
-    <header className="workspace-intro"><h1>Create an outline from a snapshot</h1>
+    <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />Create an outline from a snapshot</h1>
       <p>{source.name} · Revision {source.revision}</p>
     </header>
     <TemplateOutlineForm key={source.id} action={save} sourceHeadings={source.headings} />
@@ -85,7 +86,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
     <Link href={projectHref + "/templates"} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> Starter templates
     </Link>
-    <header className="workspace-intro"><h1>Project templates</h1><p>{project.name}</p></header>
+    <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />Project templates</h1><p>{project.name}</p></header>
     {selected ? <div className="template-library">
       <nav aria-label="Project template list">
         <ul className="template-list">{available.map(template => <li key={`${template.id}:${template.version}`}>

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { ShieldCheck as PageIcon } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
@@ -27,7 +28,7 @@ export default async function OrganisationSecurityPage({ params }: { params: Pro
   const t = await getTranslations("organisationSecurity")
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={workspace} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
-    <header className="workspace-intro"><h1>{t("title")}</h1></header>
+    <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />{t("title")}</h1></header>
     <section className="workspace-projects" aria-labelledby="two-factor-policy-title">
       <h2 id="two-factor-policy-title">{t("twoFactor")}</h2>
       <p role="status">{t(policy.required ? "statusOn" : "statusOff")}</p>

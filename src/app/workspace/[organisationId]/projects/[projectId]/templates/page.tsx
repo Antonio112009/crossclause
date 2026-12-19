@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { LayoutTemplate as PageIcon } from "lucide-react"
 import { randomUUID } from "node:crypto"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
@@ -41,7 +42,7 @@ export default async function ProjectTemplatesPage({ params, searchParams }: {
     <Link href={projectHref} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {project.name}
     </Link>
-    <header className="workspace-intro project-heading"><h1>Starter templates</h1>
+    <header className="workspace-intro project-heading"><h1><PageIcon aria-hidden="true" className="page-icon" />Starter templates</h1>
       <Link href={projectHref + "/templates/project"} className="stored-project-link">Project templates</Link>
     </header>
     <div className="template-library">

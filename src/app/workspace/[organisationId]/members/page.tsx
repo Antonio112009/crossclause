@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Users as PageIcon } from "lucide-react"
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -36,7 +37,7 @@ export default async function OrganisationMembersPage({ params, searchParams }: 
 
   return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
     <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
-    <header className="workspace-intro"><h1>{t("members")}</h1></header>
+    <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />{t("members")}</h1></header>
     <section className="workspace-projects overflow-x-auto" aria-label={t("members")}>
       <table className="w-full text-left text-sm" aria-label={t("members")}>
         <thead><tr className="border-b">

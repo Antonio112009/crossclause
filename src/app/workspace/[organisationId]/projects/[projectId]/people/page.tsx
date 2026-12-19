@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Users as PageIcon } from "lucide-react"
 import { randomUUID } from "node:crypto"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
@@ -52,7 +53,7 @@ export default async function ProjectPeoplePage({ params, searchParams }: {
     <Link href={projectHref} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {project.name}
     </Link>
-    <header className="workspace-intro"><h1>Project access</h1></header>
+    <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />Project access</h1></header>
     <section className="workspace-projects" aria-labelledby="project-colleagues">
       <h2 id="project-colleagues">Colleagues with access</h2>
       {people.length > 0 ? <ul className="organisation-list">

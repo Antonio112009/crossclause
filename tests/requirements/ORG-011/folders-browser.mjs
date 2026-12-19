@@ -7,7 +7,7 @@ import { listContractSnapshots, nameContractSnapshot } from "../../../src/server
 import { listContractTags, setContractTag } from "../../../src/server/contract-tags.ts"
 import { createContract, readContract } from "../../../src/server/contracts.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
-import { createProjectFolder, moveContractToFolder, renameProjectFolder } from "../../../src/server/project-folders.ts"
+import { createProjectFolder, listFolderContracts, moveContractToFolder, renameProjectFolder } from "../../../src/server/project-folders.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -49,6 +49,7 @@ try {
   assert.equal((await createProjectFolder(pool, scope, parentId, null, "Agreement material")).id, parentId)
   assert.equal(await createProjectFolder(pool, scope, parentId, null, "Changed retry"), null)
 
+  await owner.getByRole("link", { name: "Create subfolder", exact: true }).click()
   const child = await createFolder(owner, "Receipts")
   const childId = new URL(child).searchParams.get("folder")
   const crumb = owner.getByRole("navigation", { name: "Folder path", exact: true })
@@ -74,7 +75,7 @@ try {
   assert(snapshot && foreignTarget)
   assert.equal(await moveContractToFolder(pool, scope, { contractId, folderId: foreignTarget.id, version: 1 }), "unavailable")
   const contractRow = page => page.getByRole("region", { name: "Contracts", exact: true })
-    .getByRole("listitem").filter({ hasText: title })
+    .getByRole("row").filter({ hasText: title })
   const label = "Procurement review"
 
   await owner.goto(contract)
@@ -114,6 +115,14 @@ try {
   await owner.waitForURL(root + "?tag=renewal")
   await owner.getByText("No contracts match the selected tag in this folder.", { exact: true }).waitFor()
   await owner.goto(root)
+  const tree = owner.getByRole("region", { name: "Folders", exact: true })
+  const expand = tree.getByRole("button", { name: "Show or hide Agreement material", exact: true })
+  const nested = tree.getByRole("link", { name: "Invoice records", exact: true })
+  await expand.press("Enter")
+  await nested.waitFor()
+  assert.equal(new URL(await nested.getAttribute("href"), origin).href, child)
+  await expand.press("Enter")
+  await nested.waitFor({ state: "hidden" })
   const row = contractRow(owner)
   const drag = row.locator('[draggable="true"]')
   const visibleFolder = owner.getByRole("region", { name: "Folders", exact: true })
@@ -148,6 +157,26 @@ try {
   assert.deepEqual(await readContract(pool, contractScope), original)
   assert.deepEqual(await listContractSnapshots(pool, contractScope), [snapshot])
 
+  await owner.goto(child)
+  await owner.getByRole("link", { name: "New contract", exact: true }).click()
+  const draftTitle = "Nested draft"
+  await owner.getByLabel("Contract title", { exact: true }).fill(draftTitle)
+  await button(owner, "Create blank draft").click()
+  await owner.waitForURL(project + "/contracts/*")
+  const draftId = new URL(owner.url()).pathname.split("/").at(-1)
+  const draftScope = { ...scope, contractId: draftId }
+  const createHere = (folderId, target = draftScope) => createContract(pool, target, draftTitle, undefined, null, folderId)
+  assert.equal((await createHere(childId)).id, draftId)
+  assert.equal(await createHere(parentId), null)
+  const denied = { ...scope, contractId: randomUUID() }
+  assert.equal(await createHere(foreignTarget.id, denied), null)
+  assert.equal(await readContract(pool, denied), null)
+  assert.deepEqual(await listFolderContracts(pool, scope, childId), [{ id: draftId, title: draftTitle, folderVersion: 1 }])
+  await owner.goto(child)
+  await owner.getByRole("link", { name: draftTitle, exact: true }).waitFor()
+  await owner.goto(root)
+  assert.equal(await owner.getByRole("link", { name: draftTitle, exact: true }).count(), 0)
+
   await owner.goto(project + "/people")
   const invitee = { email: "reader@example.test", name: "Folder reader", role: "reader", password }
   await registerColleague(owner, reader, invitee)
@@ -157,6 +186,8 @@ try {
   assert(readerId)
   await reader.goto(child)
   await reader.getByRole("heading", { name: "Invoice records", level: 1, exact: true }).waitFor()
+  assert.equal(await button(reader, "Create blank draft").count(), 0)
+  assert.equal(await createHere(childId, { ...denied, actorId: readerId }), null)
   assert.equal(await button(reader, "Create folder").count(), 0)
   assert.equal(await createProjectFolder(pool, { ...scope, actorId: readerId }, randomUUID(), parentId, "Reader write"), null)
   assert.equal(await renameProjectFolder(pool, { ...scope, actorId: readerId }, childId, 2, "Reader rename"), "unavailable")

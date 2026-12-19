@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { FilePlus2 as PageIcon } from "lucide-react"
 import { randomUUID } from "node:crypto"
 import { ArrowLeft, ArrowRight, Copy, FilePlus2, FileText, FileUp, LayoutTemplate, MessageSquare } from "lucide-react"
 import Link from "next/link"
@@ -74,7 +75,7 @@ export default async function NewContractPage({ params, searchParams }: {
       <ArrowLeft size={16} aria-hidden="true" /> {method === undefined ? t("back") : t("allMethods")}
     </Link>
     <header className="workspace-intro">
-      <h1>{method ? t(method) : projectText("newContract")}</h1>
+      <h1><PageIcon aria-hidden="true" className="page-icon" />{method ? t(method) : projectText("newContract")}</h1>
       <p>{organisation.name} · {project.name}</p>
     </header>
     {method === undefined && <>
@@ -97,7 +98,7 @@ export default async function NewContractPage({ params, searchParams }: {
       </section>}
     </>}
     {method === "blank" && <div className="contract-create-actions">
-      <DraftCreationForm action={addContract.bind(null, organisationId, projectId, randomUUID())}
+      <DraftCreationForm action={addContract.bind(null, organisationId, projectId, randomUUID(), null)}
         createLabel={projectText("createBlank")} nameLimit={contractTitleLimit}
         labels={{ title: projectText("contractTitle"), creating: projectText("creating"), lawFields: {
           law: projectText("governingLaw"), later: projectText("chooseLawLater"), other: projectText("otherLaw"), custom: projectText("customLaw"),

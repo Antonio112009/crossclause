@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { UsersRound } from "lucide-react"
 import type { DraftParticipant } from "@/lib/draft-save"
 
 export function DraftColleagues({ people, locations, showCursors, setShowCursors }: {
@@ -11,7 +10,11 @@ export function DraftColleagues({ people, locations, showCursors, setShowCursors
   if (!people.length) return null
 
   return <details className="draft-colleagues">
-    <summary><UsersRound size={15} aria-hidden="true" />
+    <summary><span className="participant-stack" aria-hidden="true">
+        {people.slice(0, 3).map(person => <span key={person.id} title={person.name}>
+          {person.name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join("").toUpperCase()}
+        </span>)}
+      </span>
       <span>{people.length} {people.length === 1 ? "colleague" : "colleagues"}</span>
     </summary>
     <div className="draft-colleagues-list">

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { ListTodo as PageIcon } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getFormatter, getLocale, getTranslations } from "next-intl/server"
@@ -60,7 +61,7 @@ export default async function DraftingDecisionHistoryPage({ params, searchParams
       <ArrowLeft size={16} aria-hidden="true" /> {t("back")}
     </Link>
     <header className="workspace-intro">
-      <h1>{t("title")}</h1>
+      <h1><PageIcon aria-hidden="true" className="page-icon" />{t("title")}</h1>
       <p>{history.title}</p>
       {question && <><p>{questionTitle(question)}</p><a className="stored-project-link" href={href}>{t("allQuestions")}</a></>}
     </header>

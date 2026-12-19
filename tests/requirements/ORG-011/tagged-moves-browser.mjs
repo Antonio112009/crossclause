@@ -69,7 +69,7 @@ try {
   await tabs(page).getByRole("link", { name: appendixTitle, exact: true }).waitFor()
   const parentUrl = project + "/folders?folder=" + parent.id
   const childUrl = project + "/folders?folder=" + child.id
-  const row = page.getByRole("region", { name: "Contracts", exact: true }).getByRole("listitem").filter({ hasText: title })
+  const row = page.getByRole("region", { name: "Contracts", exact: true }).getByRole("row").filter({ hasText: title })
   await page.goto(parentUrl)
   const childFolder = page.getByRole("region", { name: "Folders", exact: true }).getByRole("link", { name: child.name, exact: true })
   await row.locator('[draggable="true"]').dragTo(childFolder)

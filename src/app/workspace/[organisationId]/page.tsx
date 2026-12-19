@@ -3,13 +3,13 @@ import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getLocale, getTranslations } from "next-intl/server"
-import { ArrowLeft, ArrowRight, Folder } from "lucide-react"
+import { ArrowLeft, ArrowRight, Folder, Search, ClipboardCheck, MessageCircleQuestion, Bell, Building2, Users, ShieldCheck, Contact, Stamp } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceFrame } from "@/components/workspace-frame"
+import { IdentityUnavailable } from "@/components/identity-shell"
 import { NameForm } from "@/components/name-form"
 import { ResumeContractTab } from "@/components/contract-tabs"
 import { contractTabStorageKey } from "@/lib/contract-tabs"
-import { buttonVariants } from "@/components/ui/button"
 import { workspaceIdentity } from "@/app/_identity"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { listProjects, projectNameLimit } from "@/server/projects"
@@ -17,6 +17,7 @@ import { readOrganisationIsolation } from "@/server/organisation-isolation"
 import { recentOrganisationActivity } from "@/server/organisation-activity"
 import { addProject, saveOrganisationIsolation } from "./actions"
 import { IsolationForm } from "./isolation-form"
+import { loadSummary, WorkSummary } from "../work-summary"
 import { RecentActivity } from "./recent-activity"
 
 function ProjectLinks({ organisationId, projects }: { organisationId: string; projects: { id: string; name: string }[] }) {
@@ -47,42 +48,38 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
     listProjects(pool, scope),
     listProjects(pool, scope, true),
     organisation.role === "owner" ? readOrganisationIsolation(pool, scope) : null,
-    recentOrganisationActivity(pool, scope).catch(() => null),
+    organisation.role === "owner" ? loadSummary(pool, scope, "workspace") : null,
+    organisation.role === "owner" ? null : recentOrganisationActivity(pool, scope).catch(() => null),
   ]).catch(() => null)
   if (!content) return <IdentityUnavailable />
-  const [projects, archivedProjects, isolation, activity] = content
+  const [projects, archivedProjects, isolation, summary, activity] = content
 
-  return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
-    <Link href="/workspace" className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {home("heading")}</Link>
+  return <WorkspaceFrame language={locale} label={home("navigation")}
+    actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}
+    parent={<Link href="/workspace" className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {home("heading")}</Link>}
+    navigation={<nav className="frame-links" aria-label={home("navigation")}>
+        <Link href={`/workspace/${organisationId}/search`}><Search />{t("search")}</Link>
+        {(organisation.role === "owner" || organisation.role === "reviewer") && <Link
+          href={`/workspace/${organisationId}/reviews`}><ClipboardCheck />{t("reviews")}</Link>}
+        {organisation.role !== "reader" && <Link
+          href={`/workspace/${organisationId}/questions`}><MessageCircleQuestion />{t("questions")}</Link>}
+        <Link href={`/workspace/${organisationId}/notifications`}><Bell />{t("notifications")}</Link>
+        {organisation.role === "owner" && <Link
+          href={`/workspace/${organisationId}/profile`}><Building2 />{t("profile")}</Link>}
+        {organisation.role === "owner" && <Link
+          href={`/workspace/${organisationId}/members`}><Users />{t("members")}</Link>}
+        {organisation.role === "owner" && <Link
+          href={`/workspace/${organisationId}/security`}><ShieldCheck />{security("title")}</Link>}
+        {organisation.role === "owner" && <Link
+          href={"/workspace/" + organisationId + "/clients"}><Contact />{t("clients")}</Link>}
+        {organisation.role === "owner" && <Link
+          href={"/workspace/" + organisationId + "/letterheads"}><Stamp />{t("letterheads")}</Link>}
+      </nav>}>
     <header className="workspace-intro project-heading">
       <h1>{organisation.name}</h1>
-      <div className="project-heading-actions">
-        <Link className={buttonVariants({ variant: "outline" })} href={`/workspace/${organisationId}/search`}>{t("search")}</Link>
-        {(organisation.role === "owner" || organisation.role === "reviewer") && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/reviews`}>{t("reviews")}</Link>}
-        {organisation.role !== "reader" && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/questions`}>{t("questions")}</Link>}
-        <Link className={buttonVariants({ variant: "outline" })} href={`/workspace/${organisationId}/notifications`}>{t("notifications")}</Link>
-        {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/profile`}>{t("profile")}</Link>}
-        {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/members`}>{t("members")}</Link>}
-        {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/security`}>{security("title")}</Link>}
-        {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
-          href={"/workspace/" + organisationId + "/clients"}>{t("clients")}</Link>}
-        {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
-          href={"/workspace/" + organisationId + "/letterheads"}>{t("letterheads")}</Link>}
-      </div>
     </header>
-    <dl className="organisation-facts">
-      <div><dt>{t("role")}</dt><dd className="role-label">{home(`roles.${organisation.role}`)}</dd></div>
-      <div><dt>{t("isolation")}</dt><dd>{t((isolation?.isolated ?? organisation.isolated) ? "on" : "off")}</dd></div>
-    </dl>
+    {summary && <WorkSummary base={`/workspace/${organisationId}`} summary={summary} />}
     <ResumeContractTab organisationId={organisationId.toLowerCase()} storageKey={contractTabStorageKey(scope.actorId, organisationId)} />
-    {isolation && <IsolationForm key={isolation.version} isolated={isolation.isolated} label={t("keepIsolated")}
-      save={t("saveIsolation")} saving={t("saving")}
-      action={saveOrganisationIsolation.bind(null, organisationId, isolation.version)} />}
     <section className="workspace-projects" aria-labelledby="projects-title">
       <h2 id="projects-title">{t("projects")}</h2>
       {organisation.role === "owner" && <NameForm action={addProject.bind(null, organisationId, randomUUID())}
@@ -94,6 +91,15 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
       <summary>{t("archives")}</summary>
       <ProjectLinks organisationId={organisationId} projects={archivedProjects} />
     </details>}
-    <RecentActivity organisationId={organisationId} activity={activity} />
-  </IdentityShell>
+    <RecentActivity organisationId={organisationId} activity={summary?.activity ?? activity} />
+    <div className="frame-admin">
+    <dl className="organisation-facts">
+      <div><dt>{t("role")}</dt><dd className="role-label">{home(`roles.${organisation.role}`)}</dd></div>
+      <div><dt>{t("isolation")}</dt><dd>{t((isolation?.isolated ?? organisation.isolated) ? "on" : "off")}</dd></div>
+    </dl>
+    {isolation && <IsolationForm key={isolation.version} isolated={isolation.isolated} label={t("keepIsolated")}
+      save={t("saveIsolation")} saving={t("saving")}
+      action={saveOrganisationIsolation.bind(null, organisationId, isolation.version)} />}
+    </div>
+  </WorkspaceFrame>
 }

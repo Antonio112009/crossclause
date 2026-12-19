@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Building2 as PageIcon } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
@@ -30,7 +31,7 @@ export default async function OwnedOrganisationsSearchPage({ params }: { params:
   return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
     <Link href={`/workspace/${originId}/search`} className="workspace-back">{t("ownedBack")}</Link>
     <header className="workspace-intro">
-      <h1>{t("acrossOrganisations")}</h1>
+      <h1><PageIcon aria-hidden="true" className="page-icon" />{t("acrossOrganisations")}</h1>
       <p>{t("ownedScope")}</p>
     </header>
     <NextIntlClientProvider messages={{ workspaceSearch }}>

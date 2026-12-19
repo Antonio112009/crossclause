@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Brand } from "@/components/brand"
 import type { ReactNode } from "react"
 
 export function IdentityShell({ children, actions, wide = false, language = "en-GB" }: {
@@ -9,7 +10,7 @@ export function IdentityShell({ children, actions, wide = false, language = "en-
 }) {
   return <div className="identity-shell" lang={language}>
     <header className="topbar identity-topbar">
-      <span className="brand"><span className="brand-mark" aria-hidden="true">C<span>.</span></span>Crossclause</span>
+      <Brand />
       {actions && <div className="header-end">{actions}</div>}
     </header>
     <main className={wide ? "identity-content identity-content-wide" : "identity-content"}>{children}</main>

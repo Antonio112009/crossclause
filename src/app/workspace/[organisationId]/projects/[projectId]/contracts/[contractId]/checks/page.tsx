@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { ListChecks as PageIcon } from "lucide-react"
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -150,7 +151,7 @@ export default async function IntegrityPage({ params, searchParams }: {
       <ArrowLeft size={16} aria-hidden="true" /> Back to version history
     </Link>
     <header className="workspace-intro">
-      <h1>Integrity check</h1>
+      <h1><PageIcon aria-hidden="true" className="page-icon" />Integrity check</h1>
       <p>{title} · {snapshot.name} · Revision {snapshot.revision} · Rules version {rulesVersion}</p>
       {supportedIntegrityRulesVersions.filter(version => version !== rulesVersion).map(version =>
         <Link key={version} href={contractHref + "/checks?" + integritySnapshotQuery(snapshot.id, version)}

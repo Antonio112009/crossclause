@@ -2,17 +2,18 @@
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { getLocale, getTranslations } from "next-intl/server"
-import { ArrowRight, Building2 } from "lucide-react"
+import { ArrowRight, Building2, LayoutDashboard, LockKeyhole, Plus, SlidersHorizontal } from "lucide-react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { buttonVariants } from "@/components/ui/button"
+import { DeskIllustration } from "@/components/desk-illustration"
 import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceFrame } from "@/components/workspace-frame"
+import { IdentityUnavailable } from "@/components/identity-shell"
 import { NameForm } from "@/components/name-form"
 import { RecheckOnRestore } from "@/components/recheck-on-restore"
 import { accountIdentity } from "@/app/_identity"
 import { listOrganisations, organisationNameLimit } from "@/server/organisations"
-import { countOpenClauseFlags } from "@/server/open-clause-flags"
-import { openOrganisationDraftingQuestions } from "@/server/open-drafting-questions"
-import { recentOrganisationActivity } from "@/server/organisation-activity"
-import { pendingOrganisationSnapshotReviews } from "@/server/pending-snapshot-reviews"
+import { loadSummary, WorkSummary } from "./work-summary"
 import { addOrganisation } from "./actions"
 import { InterfaceLanguageForm } from "./interface-language-form"
 import { RecentActivity } from "./[organisationId]/recent-activity"
@@ -27,61 +28,68 @@ export default async function WorkspacePage() {
   const organisations = await listOrganisations(pool, actorId, identity.factorConfirmed).catch(() => null)
   if (!organisations) return <IdentityUnavailable />
   const cards = await Promise.all(organisations.map(async organisation => {
-    if (organisation.role !== "owner" || organisation.isolated) return { ...organisation, activity: null, questions: null, flags: null, reviews: null }
+    if (organisation.role !== "owner" || organisation.isolated) return { ...organisation, summary: null }
     const scope = { actorId, organisationId: organisation.id }
-    const [activity, questions, flags, reviews] = await Promise.all([
-      recentOrganisationActivity(pool, scope, "home").catch(() => undefined),
-      openOrganisationDraftingQuestions(pool, scope, "home").catch(() => undefined),
-      countOpenClauseFlags(pool, scope).catch(() => undefined),
-      pendingOrganisationSnapshotReviews(pool, scope, "home").catch(() => undefined),
-    ])
-    const questionCount = questions == null ? questions : questions.reduce((total, draft) => total + draft.questions.length, 0)
-    return { ...organisation, activity, questions: questionCount, flags, reviews: reviews == null ? reviews : reviews.length }
+    return { ...organisation, summary: await loadSummary(pool, scope, "home") }
   }))
-  return <RecheckOnRestore><IdentityShell wide language={locale} actions={<>
+  return <RecheckOnRestore><WorkspaceFrame language={locale} label={t("navigation")}
+    navigation={<div className="desk-nav">
+      <nav className="frame-links" aria-label={t("work")}>
+        <a href="#overview"><LayoutDashboard />{t("overview")}</a>
+        <a href="#organisations"><Building2 />{t("heading")}</a>
+        <a href="#create"><Plus />{t("add")}</a>
+      </nav>
+      <div className="frame-preferences">
+        <h2><SlidersHorizontal size={16} aria-hidden="true" />{t("preferences")}</h2>
+        <InterfaceLanguageForm key={locale} locale={locale} label={language("label")} apply={language("apply")} saving={language("saving")} />
+        {!identity.factorConfirmed && <Link href="/sign-in/second-factor" className="stored-project-link">{t("setUpSecondFactor")}</Link>}
+      </div>
+    </div>} actions={<>
     <span className="identity-account">{identity.actor.name}</span>
     <SignOutButton label={t("signOut")} failureLabel={t("signOutFailed")} />
   </>}>
-    <header className="workspace-intro project-heading">
-      <h1>{t("heading")}</h1>
-      <InterfaceLanguageForm key={locale} locale={locale} label={language("label")} apply={language("apply")} saving={language("saving")} />
+    <header className="desk-heading" id="overview">
+      <div>
+        <p>{t("work")}</p>
+        <strong>{t("welcome", { name: identity.actor.name })}</strong>
+        <span>{t("companyCount", { count: cards.length })}</span>
+      </div>
+      <DeskIllustration />
     </header>
-    {!identity.factorConfirmed && <p className="mb-4">
-      <Link href="/sign-in/second-factor" className="stored-project-link">{t("setUpSecondFactor")}</Link>
-    </p>}
-    <div className="organisation-create">
-      <NameForm action={addOrganisation.bind(null, randomUUID())} label={t("organisationName")}
-        createLabel={t(identity.factorConfirmed ? "create" : "createTrial")} pendingLabel={t("creating")} nameLimit={organisationNameLimit} />
+    <div className="desk-directory" id="organisations">
+      <h1>{t("heading")}</h1>
+      <a href="#create" className={buttonVariants({ size: "sm" })}><Plus data-icon="inline-start" />{t("add")}</a>
     </div>
     {cards.length ? <ul className="organisation-list home-organisations">
-      {cards.map(organisation => <li key={organisation.id}>
-        <Link href={"/workspace/" + organisation.id} className="organisation-link" prefetch={false}>
-          <span className="file-icon" aria-hidden="true"><Building2 size={20} /></span>
-          <span className="organisation-title">
-            <strong>{organisation.name}</strong>
-            <span className="role-label">{t(`roles.${organisation.role}`)}</span>
-          </span>
-          <ArrowRight size={18} aria-hidden="true" />
-        </Link>
-        {typeof organisation.reviews === "number" && <Link className="home-workload-link stored-project-link"
-          href={`/workspace/${organisation.id}/reviews`} prefetch={false}>
-          {t("reviewCount", { count: organisation.reviews })}
-        </Link>}
-        {organisation.reviews === undefined && <p className="home-workload-link" role="status">{t("reviewsUnavailable")}</p>}
-        {typeof organisation.questions === "number" && <Link className="home-workload-link stored-project-link"
-          href={`/workspace/${organisation.id}/questions`} prefetch={false}>
-          {t("questionCount", { count: organisation.questions })}
-        </Link>}
-        {organisation.questions === undefined && <p className="home-workload-link" role="status">{t("questionsUnavailable")}</p>}
-        {typeof organisation.flags === "number" && <Link className="home-workload-link stored-project-link"
-          href={`/workspace/${organisation.id}/questions#open-clause-flags`} prefetch={false}>
-          {t("flagCount", { count: organisation.flags })}
-        </Link>}
-        {organisation.flags === undefined && <p className="home-workload-link" role="status">{t("flagsUnavailable")}</p>}
-        {organisation.activity !== null && <RecentActivity organisationId={organisation.id} activity={organisation.activity ?? null} compact />}
-      </li>)}
+      {cards.map(organisation => {
+        const base = "/workspace/" + organisation.id
+        return <li key={organisation.id}>
+          <Card>
+            <CardHeader>
+              <Link href={base} className="organisation-link" prefetch={false}>
+                <span className="file-icon" aria-hidden="true"><Building2 size={20} /></span>
+                <div className="organisation-title">
+                  <CardTitle><strong>{organisation.name}</strong></CardTitle>
+                  <CardDescription className="role-label">{t(`roles.${organisation.role}`)}</CardDescription>
+                </div>
+                <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+            </CardHeader>
+            {organisation.isolated && <CardContent><p className="desk-private"><LockKeyhole size={14} aria-hidden="true" />{t("privateActivity")}</p></CardContent>}
+            {organisation.summary && <CardContent>
+              <WorkSummary base={base} summary={organisation.summary} />
+              <RecentActivity organisationId={organisation.id} activity={organisation.summary.activity ?? null} compact />
+            </CardContent>}
+          </Card>
+        </li>
+      })}
     </ul> : <section className="identity-card organisation-empty">
       <h2>{t("empty")}</h2>
     </section>}
-  </IdentityShell></RecheckOnRestore>
+    <div className="organisation-create" id="create">
+      <h2>{t("add")}</h2>
+      <NameForm action={addOrganisation.bind(null, randomUUID())} label={t("organisationName")}
+        createLabel={t(identity.factorConfirmed ? "create" : "createTrial")} pendingLabel={t("creating")} nameLimit={organisationNameLimit} />
+    </div>
+  </WorkspaceFrame></RecheckOnRestore>
 }

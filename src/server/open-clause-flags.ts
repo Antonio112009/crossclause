@@ -54,12 +54,12 @@ export function listOpenClauseFlags(pool: Pool, scope: OrganisationScope) {
   })
 }
 
-export function countOpenClauseFlags(pool: Pool, scope: OrganisationScope) {
+export function countOpenClauseFlags(pool: Pool, scope: OrganisationScope, location: "home" | "workspace" = "home") {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<{ count: number }>(`${scopeOfOpenFlags}
       SELECT count(flags.note_id)::integer AS count FROM visible_organisation LEFT JOIN flags USING (organisation_id)
       GROUP BY visible_organisation.organisation_id
-    `, [scope.organisationId, scope.actorId, true])
+    `, [scope.organisationId, scope.actorId, location === "home"])
     return rows[0]?.count ?? null
   })
 }

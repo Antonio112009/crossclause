@@ -141,6 +141,8 @@ Owners and editors can create, rename and nest folders within a project, apply c
 
 Open the project folder browser at its root or a named folder. Show the path back to the root. Owners and editors can create a named child under the current folder and rename a folder in place. Keep folder links stable across renames. Apply the project grant to every folder and reject a parent outside the project. Reusing the same creation request keeps one folder.
 
+At the project root or inside any folder, owners and editors can create a blank draft or a child folder directly in the current location. Show the destination before submission. Open the new draft in the editor or the new folder in the browser. Check project access and destination on submission. Save the draft, first revision and placement atomically. Reject unavailable or foreign destinations without leaving a draft at the root. Retrying a request must neither duplicate nor relocate the draft.
+
 The project folder browser lists the contracts in the selected folder or project root. An editor can choose Move and review a complete destination path before confirming. Preserve the document identifier, saved revisions and links. If another editor moved the contract since the current list loaded, ask for a fresh view. Check permission for the document and destination again on submission. A repeated submission of the same move succeeds once.
 
 An editor can drag a contract onto a visible folder or an ancestor in the folder path. Use the same Move confirmation with the destination preselected. Cancelling leaves the placement intact. The keyboard Move action stays available.
@@ -151,7 +153,7 @@ Filter the accessible contracts in a project or the selected folder by a project
 
 **Acceptance.** Move a tagged agreement into a nested folder with the mouse, then move it back using the keyboard. Its ID, revision history, open tabs, tags and clause links survive both moves. Reject cyclic nesting, unauthorised destinations and moves from a read-only archive without losing the original.
 
-**Evidence.** [Folder permissions, tag filters and move recovery](../../tests/requirements/ORG-011/folders.test.mjs) and [Tagged moves with saved revisions, tabs, references and archives](../../tests/requirements/ORG-011/tagged-moves.test.mjs).
+**Evidence.** [Creation in nested folders, permissions, tag filters and move recovery](../../tests/requirements/ORG-011/folders.test.mjs) and [Tagged moves with saved revisions, tabs, references and archives](../../tests/requirements/ORG-011/tagged-moves.test.mjs).
 
 <a id="org-012"></a>
 ### ORG-012 · M0 · verified · Browse, favourite and pin documents

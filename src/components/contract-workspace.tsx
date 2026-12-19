@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
+import { Brand } from "@/components/brand"
 import {
   useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent, type SyntheticEvent,
 } from "react"
 import { useTranslations } from "next-intl"
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, Download, FileText,
-  Italic, Link2, ListTree, Moon, PanelRight, Pencil, Plus, Printer, Redo2, Sun, Undo2, X,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, Download, FileText, History, Tags,
+  Italic, Link2, ListTree, MessageSquareText, Moon, PanelLeft, PanelRight, Pencil, Plus, Printer, Redo2, Sun, Undo2, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
@@ -17,6 +18,7 @@ import { OrganisationSwitch } from "@/components/organisation-switch"
 import { ContractShare } from "@/components/contract-share"
 import { ContractCommands } from "@/components/contract-commands"
 import { ClauseLinkDialog } from "@/components/clause-link-dialog"
+import { ClauseMap } from "@/components/clause-map"
 import { ClauseImpact } from "@/components/clause-impact"
 import { DraftConflict } from "@/components/draft-conflict"
 import { List, ListOrdered } from "lucide-react"
@@ -34,7 +36,7 @@ import { MergeClauseDialog } from "@/components/merge-clause-dialog"
 import { DraftCursorOverlays, showDraftCursors } from "@/components/draft-cursors"
 import { SavedNoteHighlight, showSavedNoteHighlight } from "@/components/saved-note-highlight"
 import { IdentityShell } from "@/components/identity-shell"
-import { defaultInspectorWidth, InspectorWidth, storedInspectorWidth } from "@/components/inspector-width"
+import { PanelWidth, storedWidth } from "@/components/inspector-width"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { useDraftSave } from "@/components/use-draft-save"
 import { useDraftEvents } from "@/components/use-draft-events"
@@ -169,6 +171,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [darkAppearance, setDarkAppearance] = useState(false)
   const appearanceKey = stored?.appearanceKey ?? "crossclause:editor-appearance:sample"
   const inspectorPreferenceKey = appearanceKey + ":inspector"
+  const outlineWidthKey = appearanceKey + ":outline:width"
   const inspectorWidthKey = inspectorPreferenceKey + ":width"
   const inspectorId = useId()
   const outlineId = useId()
@@ -197,8 +200,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [exportState, setExportState] = useState<ExportState>("idle")
   const [hint, setHint] = useState<Hint | null>(null)
   const [inspectorVisible, setInspectorVisible] = useState(true)
-  const [inspectorWidth, setInspectorWidth] = useState(defaultInspectorWidth)
+  const [inspectorWidth, setInspectorWidth] = useState(storedWidth("inspector"))
+  const [outlineWidth, setOutlineWidth] = useState(storedWidth("outline"))
   const [mobileInspector, setMobileInspector] = useState(false)
+  const [chatLeft, setChatLeft] = useState(false)
   const [tool, setTool] = useState<"references" | "chat">("references")
   const [chatOpened, setChatOpened] = useState(false)
   const [outlineVisible, setOutlineVisible] = useState(false)
@@ -248,20 +253,28 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     try {
       setDarkAppearance(localStorage.getItem(appearanceKey) === "dark")
       setInspectorVisible(localStorage.getItem(inspectorPreferenceKey) !== "hidden")
-      setInspectorWidth(storedInspectorWidth(localStorage.getItem(inspectorWidthKey)))
+      setInspectorWidth(storedWidth("inspector", localStorage.getItem(inspectorWidthKey)))
+      setOutlineWidth(storedWidth("outline", localStorage.getItem(outlineWidthKey)))
     } catch {
       setDarkAppearance(false)
       setInspectorVisible(true)
-      setInspectorWidth(defaultInspectorWidth)
+      setInspectorWidth(storedWidth("inspector"))
+      setOutlineWidth(storedWidth("outline"))
     }
-  }, [appearanceKey, inspectorPreferenceKey, inspectorWidthKey])
+  }, [appearanceKey, inspectorPreferenceKey, inspectorWidthKey, outlineWidthKey])
 
-  function saveInspectorWidth(width: number) {
-    setInspectorWidth(width)
+  function resizePanel(panel: "outline" | "inspector", width: number, persist = false) {
+    const outline = panel === "outline"
+    if (width !== (outline ? outlineWidth : inspectorWidth)) {
+      rememberLayoutAnchor(false)
+      if (outline) setOutlineWidth(width)
+      else setInspectorWidth(width)
+    }
+    if (!persist) return
     try {
-      localStorage.setItem(inspectorWidthKey, String(width))
+      localStorage.setItem(outline ? outlineWidthKey : inspectorWidthKey, String(width))
     } catch {
-      // The inspector remains adjustable without browser storage.
+      // Keep the new size for this session when storage is unavailable.
     }
   }
 
@@ -328,7 +341,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     const position = Math.min(anchor.position, editor.state.doc.content.size)
     const top = editor.view.coordsAtPos(position).top - scroller.getBoundingClientRect().top
     scroller.scrollTop += top - anchor.offset
-  }, [editor, reading, outlineCollapsed])
+  }, [editor, reading, outlineCollapsed, outlineWidth, inspectorWidth])
 
   function applyConflictResolution(next: OrderedDraft, focus = true) {
     if (!editor) return
@@ -558,6 +571,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       const card = origin.dataset.impactTarget ?? origin.dataset.target
       if (origin.isConnected && origin.getClientRects().length) {
         origin.focus({ preventScroll: true })
+      } else if (desktop && origin.dataset.mapTarget) {
+        const node = Array.from(inspector.current?.querySelectorAll<HTMLButtonElement>("[data-map-target]") ?? [])
+          .find(button => button.dataset.mapTarget === origin.dataset.mapTarget)
+        const control = node ?? inspectorClose.current
+        control?.focus({ preventScroll: true })
       } else if (desktop && isTarget(card)) {
         const restored = inspector.current?.querySelector<HTMLButtonElement>(`[${attribute}="${card}"]`)
         restored?.focus({ preventScroll: true })
@@ -804,6 +822,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     control.current?.focus()
   }
 
+  const dockLeft = Boolean(chat && chatLeft && tool === "chat" && !reading)
   const context = viewed ? targetClause(viewed) : active
   const contextBody = draft.clauses[context]
   const affected = useMemo(() => clauseImpact(draft, context), [draft, context])
@@ -851,19 +870,19 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       setHint(null)
     }}>
     <header className="topbar">
-      <div className="brand"><span className="brand-mark" aria-hidden="true">C<span>.</span></span>Crossclause</div>
+      <Brand />
       {stored ? <div className="breadcrumbs">
         <OrganisationSwitch organisationId={stored.tabs.organisationId} organisationName={stored.organisation}
           unsaved={unsaved} saving={remote.status === "saving"} canSave={canWrite && remote.status !== "conflict" && remote.status !== "unavailable"}
           saveError={remote.status === "retry" || remote.status === "conflict" || remote.status === "unavailable" ? remote.status : undefined}
           save={remote.save} />
-        <ChevronRight /><span>{stored.project}</span>
+        <ChevronRight /><a className="project-crumb" href={stored.projectHref} title={stored.project}>{stored.project}</a>
       </div>
         : <div className="breadcrumbs"><span>Studio workspace</span><ChevronRight /><span>Contracts</span></div>}
       <div className="header-end">{stored
         ? <>
-          <a href={stored.versionsHref} className="stored-project-link">Versions</a>
-          <a href={stored.contractHref + "/tags"} className="stored-project-link">Tags</a>
+          <a href={stored.versionsHref} className="stored-project-link"><History size={15} aria-hidden="true" />Versions</a>
+          <a href={stored.contractHref + "/tags"} className="stored-project-link"><Tags size={15} aria-hidden="true" />Tags</a>
           <a href={stored.projectHref} className="stored-project-link"><ArrowLeft size={15} aria-hidden="true" /> Project</a>
           <ContractShare origin={stored.origin} href={stored.contractHref} revision={remote.confirmed.revision} fixed={stored.fixed}
             clause={remote.confirmed.draft.order.includes(active) ? active : undefined} />
@@ -963,7 +982,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             setMobileInspector(false)
           }}><ListTree /></Button>
         {chat && <Button variant="outline" size="sm" aria-label={chatText("tab")} aria-controls={inspectorId}
-          onClick={openChat}>{chatText("tab")}</Button>}
+          onClick={openChat}><MessageSquareText aria-hidden="true" />{chatText("tab")}</Button>}
         <Button variant="outline" size="icon" aria-label="Toggle inspector" title="Toggle inspector" aria-controls={inspectorId}
           onClick={event => {
             if (!reading && window.matchMedia("(min-width: 1050px)").matches) {
@@ -986,8 +1005,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       </div>
     </header>
 
-    <div className="work-area" data-inspector={inspectorVisible} data-reading={reading} data-outline-collapsed={outlineCollapsed}
-      style={{ "--inspector-width": `${inspectorWidth}px` } as CSSProperties}>
+    <div className="work-area" data-chat-left={dockLeft}
+      data-inspector={inspectorVisible} data-reading={reading} data-outline-collapsed={outlineCollapsed}
+      style={{ "--outline-width": `${outlineWidth}px`, "--inspector-width": `${inspectorWidth}px` } as CSSProperties}>
       <nav className="outline-pane" id={outlineId}
         aria-label={showingPages ? pagesText("navigation") : t("navigation")} data-open={outlineVisible}>
         {canBrowsePages && <div className="outline-view-controls" role="group" aria-label={pagesText("switch")}>
@@ -1131,11 +1151,15 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </div>
       </main>
 
-      {editable && inspectorVisible && <InspectorWidth width={inspectorWidth} panelId={inspectorId}
-        preview={setInspectorWidth} save={saveInspectorWidth} />}
+      {editable && inspectorVisible && <PanelWidth panel="inspector" left={dockLeft} width={inspectorWidth} panelId={inspectorId}
+        preview={width => resizePanel("inspector", width)} save={width => resizePanel("inspector", width, true)} />}
+      {editable && !outlineCollapsed && <PanelWidth panel="outline" left={!dockLeft} width={outlineWidth} panelId={outlineId}
+        preview={width => resizePanel("outline", width)} save={width => resizePanel("outline", width, true)} />}
       <aside className="inspector" id={inspectorId} ref={inspector} aria-label="Reference inspector" data-open={mobileInspector}>
         <div className="pane-label">
-          <Link2 size={16} /><h2>References</h2>
+          {chat && tool === "chat" && !viewed && !footnote
+            ? <><MessageSquareText size={16} /><h2>{chatText("assistant")}</h2></>
+            : <><Link2 size={16} /><h2>References</h2></>}
           {notesHref && <a className="stored-project-link" href={notesHref}>Internal notes</a>}
           <Button ref={inspectorClose} size="icon-xs" variant="ghost" aria-label="Close inspector" onClick={() => closeInspector()}><X /></Button>
         </div>
@@ -1145,6 +1169,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             if (viewed || footnote) closeInspector(true)
           }}>{chatText("references")}</Button>
           <Button size="sm" variant="ghost" aria-pressed={tool === "chat"} onClick={openChat}>{chatText("tab")}</Button>
+          {tool === "chat" && !reading && <Button className="chat-dock" variant="ghost" size="icon-sm"
+            title={chatText(chatLeft ? "dockRight" : "dockLeft")} aria-label={chatText(chatLeft ? "dockRight" : "dockLeft")}
+            onClick={() => setChatLeft(!chatLeft)}>
+            {chatLeft ? <PanelRight /> : <PanelLeft />}
+          </Button>}
         </div>}
         {chat && chatOpened && <DocumentChat source={chat} hidden={tool !== "chat" || Boolean(viewed || footnote)}
           revision={remote.confirmed.revision} clause={remote.confirmed.draft.order.includes(active)
@@ -1155,6 +1184,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             onClick={() => closeInspector(true)}>{chatText("returnToChat")}</Button>}
           {canWrite && stored && <SavedDraftCheck saved={remote.confirmed} starter={stored.integrityStarter}
             href={stored.contractHref} unsaved={unsaved} hidden={Boolean(viewed || footnote)} />}
+          <ClauseMap draft={draft} current={context} incoming={affected} outgoing={related.map(([target]) => target)}
+            inspect={openTarget} hidden={Boolean(viewed || footnote)} />
           {canWrite && stored?.draftingGuidance && <DraftingQuestions guidance={stored.draftingGuidance} draft={draft}
             active={active} hidden={Boolean(viewed || footnote)} goToClause={selectClause} inspect={openTarget} editor={editor}
             contractHref={stored.contractHref}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Building2 as PageIcon } from "lucide-react"
 import { randomUUID } from "node:crypto"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
@@ -45,7 +46,7 @@ export default async function CompanyProfilePage({ params, searchParams }: {
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={workspace} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
-    <header className="workspace-intro"><h1>Company profile</h1></header>
+    <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />Company profile</h1></header>
     <section className="identity-card" aria-label="Company details">
       {profile && <p role="status">Version {profile.version} · {companyProfileComplete(profile) ? "Complete" : "Draft"} · {
         <time dateTime={profile.createdAt.toISOString()}>{utcDate.format(profile.createdAt)} UTC</time>

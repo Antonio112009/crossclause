@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Search as PageIcon } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
@@ -43,7 +44,7 @@ export default async function SearchPage({ params, searchParams }: {
       <ArrowLeft size={16} aria-hidden="true" /> {organisation.name}
     </Link>
     <header className="workspace-intro">
-      <h1>{t("heading", { name: organisation.name })}</h1>
+      <h1><PageIcon aria-hidden="true" className="page-icon" />{t("heading", { name: organisation.name })}</h1>
       {organisation.role === "owner" && !organisation.isolated && !project &&
         <Link className="workspace-back" href={`/workspace/${organisationId}/search/organisations`}>{t("acrossOrganisations")}</Link>}
     </header>

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Contact as PageIcon } from "lucide-react"
 import { randomUUID } from "node:crypto"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
@@ -53,7 +54,7 @@ export default async function ProjectClientsPage({ params, searchParams }: {
     <Link href={projectHref} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {project.name}
     </Link>
-    <header className="workspace-intro"><h1>Project clients</h1><p>{organisation.name} · {project.name}</p></header>
+    <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />Project clients</h1><p>{organisation.name} · {project.name}</p></header>
     <section className="workspace-projects" aria-labelledby="project-clients-title">
       <h2 id="project-clients-title">Linked clients</h2>
       {linked.length ? <ul className="organisation-list">

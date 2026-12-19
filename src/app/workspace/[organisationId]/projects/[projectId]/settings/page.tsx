@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Settings2 as PageIcon } from "lucide-react"
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -51,7 +52,7 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
     <Link href={`/workspace/${organisationId}/projects/${projectId}`} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> Back to {settings.name}
     </Link>
-    <header className="workspace-intro"><h1>Project settings</h1></header>
+    <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />Project settings</h1></header>
     {!settings.archivedAt && <NameForm label="Project name" initialName={settings.name} nameLimit={projectNameLimit}
       createLabel="Save name" pendingLabel="Saving…"
       action={saveProjectName.bind(null, organisationId, projectId, settings.version)} />}

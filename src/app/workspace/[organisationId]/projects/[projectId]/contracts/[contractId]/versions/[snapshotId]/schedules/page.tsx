@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Paperclip as PageIcon } from "lucide-react"
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -51,7 +52,7 @@ export default async function ScheduleRegisterPage({ params }: {
     <Link href={`${versionsHref}#snapshot-${snapshotId}`} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> Back to version history
     </Link>
-    <header className="workspace-intro"><h1>Linked schedules</h1>
+    <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />Linked schedules</h1>
       <p>{agreement.title} · {agreement.name} · Revision {agreement.revision}</p>
     </header>
     <section className="workspace-projects" aria-labelledby="linked-schedules-title">

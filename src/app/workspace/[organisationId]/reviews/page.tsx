@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { ClipboardCheck as PageIcon } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
@@ -25,7 +26,7 @@ export default async function OrganisationReviewsPage({ params }: { params: Prom
 
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to {organisation.name}</Link>
-    <header className="workspace-intro"><h1>Contracts awaiting my review</h1><p>{organisation.name}</p></header>
+    <header className="workspace-intro"><h1><PageIcon aria-hidden="true" className="page-icon" />Contracts awaiting my review</h1><p>{organisation.name}</p></header>
     {contracts === undefined ? <p role="status">The review queue is unavailable.</p> : contracts.length ?
       <ul className="organisation-list">
         {contracts.map(contract => <li key={`${contract.projectId}/${contract.contractId}`} className="version-row">

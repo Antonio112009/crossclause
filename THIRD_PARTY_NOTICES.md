@@ -1,6 +1,6 @@
 # Third-party notices
 
-The Base Nova Button in `src/components/ui/button.tsx` includes code from [shadcn/ui](https://ui.shadcn.com/docs/components/button).
+The Base Nova Button, Card and Table in `src/components/ui/` include material from [shadcn/ui](https://github.com/shadcn-ui/ui).
 
 MIT License
 
