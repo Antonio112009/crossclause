@@ -1,24 +1,38 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Fragment, type ReactNode } from "react"
 import type { JSONContent } from "@tiptap/core"
-import { contractParagraphs, isTarget, listNumbering, referenceText, type ClauseId, type Target } from "@/lib/contract"
-
-import { readTextVariable } from "@/lib/text-variables"
+import type { PassageHighlights, PassageRange } from "@/lib/clause-wording-diff"
+import { contractParagraphs, isTarget, listNumbering, type ClauseId, type Target } from "@/lib/contract"
+import { passageInlineText } from "@/lib/passage-inline-text"
 
 const textMarks = { bold: "strong", italic: "em", strike: "s", underline: "u", code: "code" } as const
 
-function formatText(node: JSONContent) {
-  return (node.marks ?? []).reduce<ReactNode>((text, mark) => {
-    if (!Object.hasOwn(textMarks, mark.type)) return text
+function formatText(node: JSONContent, text: ReactNode) {
+  return (node.marks ?? []).reduce<ReactNode>((content, mark) => {
+    if (!Object.hasOwn(textMarks, mark.type)) return content
     const Mark = textMarks[mark.type as keyof typeof textMarks]
-    return <Mark>{text}</Mark>
-  }, node.text)
+    return <Mark>{content}</Mark>
+  }, text)
 }
 
-export function InspectorPassage({ body, order, open }: {
+function highlightText(text: string, ranges?: readonly PassageRange[]) {
+  if (!ranges?.length) return text
+  const parts: ReactNode[] = []
+  let offset = 0
+  for (const { start, end } of ranges) {
+    if (start > offset) parts.push(text.slice(offset, start))
+    parts.push(<mark key={start} className="passage-difference">{text.slice(start, end)}</mark>)
+    offset = end
+  }
+  parts.push(text.slice(offset))
+  return parts
+}
+
+export function InspectorPassage({ body, order, open, highlights }: {
   body: JSONContent
   order: readonly ClauseId[]
   open?: (target: Target) => void
+  highlights?: PassageHighlights
 }) {
   if (!contractParagraphs(body).some(paragraph => paragraph.content?.length)) {
     return <p className="passage">This clause has no text.</p>
@@ -38,16 +52,15 @@ export function InspectorPassage({ body, order, open }: {
       })}</tr>)}</tbody></table>
     </div>
     return <p key={index}>{block.content?.map((node, run) => {
+      if (node.type === "hardBreak") return <br key={run} />
+      const text = highlightText(passageInlineText(node, order), highlights?.get(node))
       const target = node.attrs?.target
       if (node.type === "reference" && isTarget(target)) {
-        const label = referenceText(target, order, node.attrs?.wording)
-        return open ? <button key={run} className="inline-reference" type="button" onClick={() => open?.(target)}>{label}</button>
-          : <span key={run}>{label}</span>
+        return open ? <button key={run} className="inline-reference" type="button" onClick={() => open?.(target)}>{text}</button>
+          : <span key={run}>{text}</span>
       }
-      if (node.type === "footnote") return <span key={run} className="passage-footnote"> [{node.attrs?.text}]</span>
-      if (node.type === "hardBreak") return <br key={run} />
-      if (node.type === "textVariable") return <Fragment key={run}>{formatText({ ...node, text: readTextVariable(node.attrs)?.value })}</Fragment>
-      return <Fragment key={run}>{formatText(node)}</Fragment>
+      if (node.type === "footnote") return <span key={run} className="passage-footnote">{text}</span>
+      return <Fragment key={run}>{formatText(node, text)}</Fragment>
     })}</p>
   }
 

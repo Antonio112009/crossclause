@@ -725,6 +725,7 @@ button:not([disabled]) { cursor: pointer; }
 .clause-comparison-card h2 { font-size: 18px; font-weight: 650; }
 .clause-comparison-card > p { color: var(--soft); }
 .clause-comparison-card .passage { margin-block: 16px; }
+.passage-difference { color: #472e15; background: #faedbc; text-decoration: underline; text-underline-offset: .15em; }
 
 :is(.clause-body, .passage) :is(ul, ol) { margin-block: 4px 8px; padding-inline-start: 1.5em; list-style: revert; }
 :is(.clause-body, .passage) li > p { margin-block: 2px; }

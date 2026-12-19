@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { SignOutButton } from "@/components/identity-forms"
+import { comparePassageWording } from "@/lib/clause-wording-diff"
 import { contractLink } from "@/lib/contract-links"
 import { parseClauseSource, readClauseComparison } from "@/server/clause-comparison"
 import { validUuid } from "@/server/organisations"
@@ -27,19 +29,27 @@ export default async function ClauseComparisonPage({ params, searchParams }: {
     [left, right]).catch(() => undefined)
   if (comparison === undefined) return <IdentityUnavailable />
   if (comparison === null) notFound()
+  const [first, second] = comparison
+  const difference = comparePassageWording(first, second)
+  const [t, reviewText] = await Promise.all([getTranslations("clauseComparison"), getTranslations("workspaceSearch.reviewStatus")])
 
   return <IdentityShell wide actions={<SignOutButton />}>
-    <Link href={root + "/search"} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to search</Link>
-    <header className="workspace-intro"><h1>Compare clauses</h1></header>
+    <Link href={root + "/search"} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {t("back")}</Link>
+    <header className="workspace-intro">
+      <h1>{t("title")}</h1>
+      <p>{t(`wording.${difference.state}`)}</p>
+    </header>
     <div className="clause-comparison">
       {comparison.map((source, position) => <section key={position} className="clause-comparison-card"
         aria-labelledby={`comparison-source-${position}`}>
         <h2 id={`comparison-source-${position}`}>{source.heading}</h2>
         <p>{source.project} · {source.contract}</p>
-        <p>Revision {source.revision} · {source.law ?? "Governing law to be selected"}</p>
-        <InspectorPassage body={source.body} order={source.order} />
+        <p>{t("source", { revision: source.revision, law: source.law ?? t("lawPending") })}</p>
+        {source.approval && <p>{reviewText(source.approval)}</p>}
+        <InspectorPassage body={source.body} order={source.order}
+          highlights={difference.state === "highlighted" ? difference.highlights[position] : undefined} />
         <Link className="stored-project-link" href={contractLink(`${root}/projects/${source.projectId}/contracts/${source.contractId}`, source)}>
-          Open source revision
+          {t("openSource")}
         </Link>
       </section>)}
     </div>

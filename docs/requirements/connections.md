@@ -55,9 +55,11 @@ Filter keyword or phrase matches by the recorded purpose of a bundled starter cl
 
 Select two saved clause matches from workspace search and open them side by side. Keep the saved revisions fixed when the live drafts change. Show the project, contract, governing law and exact source link for each clause. Preserve the wording, paragraphs, lists, cross-references and footnotes. Check both sources in the current organisation and active projects on every comparison load. If either source is unavailable, withhold the comparison.
 
+Highlight wording that differs between the two saved clauses, including amounts and triggering events. Keep each passage in its existing order and preserve formatting, tables, lists, link labels and footnotes. If the passages exceed the bounded comparison, keep both complete passages available for manual comparison. Show the internal review status of each exact revision to owners, editors and reviewers with access to that review history. Readers see the permitted clause wording without internal review metadata. A newer draft or a review decision on another revision leaves the comparison’s source status and wording unchanged.
+
 **Acceptance.** Find tagged Fees and Invoicing clauses by payment deadline. Compare days and triggering events side by side. Suggest adjusting filters on empty results.
 
-**Evidence.** [Saved clause comparisons, contract tags, law and internal approval filters](../../tests/requirements/LNK-003/compare.test.mjs).
+**Evidence.** [Saved clause comparisons, contract tags, law and internal approval filters](../../tests/requirements/LNK-003/compare.test.mjs) and [wording highlights across formatting and structures](../../tests/requirements/LNK-003/wording-diff.test.mjs).
 
 <a id="lnk-004"></a>
 ### LNK-004 · M1 · draft · Curate reusable wording

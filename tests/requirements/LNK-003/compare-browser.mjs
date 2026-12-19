@@ -11,7 +11,8 @@ import { searchWorkspace } from "../../../src/server/workspace-search.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
-import { registerColleague } from "../../browser/invite-colleague.mjs"
+import { parseClauseSource, readClauseComparison } from "../../../src/server/clause-comparison.ts"
+import { createInvitationLink, registerColleague } from "../../browser/invite-colleague.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
@@ -138,7 +139,12 @@ try {
   const comparison = owner.url()
   for (const source of [delivery, renewals]) {
     const card = owner.getByRole("region", { name: "1. " + source.heading, exact: true })
-    await card.locator("strong").getByText(source.text, { exact: true }).waitFor()
+    assert.equal(await card.locator(".passage strong").textContent(), source.text)
+    await card.locator("mark").getByText(source === delivery ? "30" : "14", { exact: true }).waitFor()
+    const marked = await card.locator("mark").allTextContents()
+    for (const word of source === delivery ? ["invoice", "receipt"] : ["written", "acceptance"]) assert(marked.includes(word))
+    assert(marked.every(text => !text.includes("Payment deadline")))
+    await card.getByText("Unsubmitted", { exact: true }).waitFor()
     await card.getByText(source.project + " · " + source.contract, { exact: true }).waitFor()
     await card.getByText("Revision 2 · " + source.law, { exact: true }).waitFor()
     await card.locator('ol[start="5"][type="A"]').getByText("See the related terms", { exact: true }).waitFor()
@@ -307,6 +313,36 @@ try {
   await visiblePurpose.getByText(delivery.project + " billing arrangements", { exact: true }).waitFor()
   assert.equal(await visiblePurpose.getByRole("checkbox").count(), 1)
   assert.equal(await visiblePurpose.getByText(renewals.project + " billing arrangements", { exact: true }).count(), 0)
+
+  await owner.goto(comparison)
+  const approvedSource = owner.getByRole("region", { name: "1. " + renewals.heading, exact: true })
+  const draftSource = owner.getByRole("region", { name: "1. " + delivery.heading, exact: true })
+  await approvedSource.getByText("Approved internally", { exact: true }).waitFor()
+  await approvedSource.locator("mark").getByText("14", { exact: true }).waitFor()
+  await draftSource.getByText("Unsubmitted", { exact: true }).waitFor()
+  assert.equal(await owner.getByText("Returned for revision", { exact: true }).count(), 0)
+
+  await owner.goto(renewals.projectUrl + "/people")
+  await reader.goto(await createInvitationLink(owner, invitee))
+  await reader.getByRole("button", { name: "Accept invitation", exact: true }).click()
+  await reader.waitForURL(renewals.projectUrl)
+  await reader.goto(comparison)
+  await reader.getByRole("region", { name: "1. " + renewals.heading, exact: true }).locator("mark")
+    .getByText("14", { exact: true }).waitFor()
+  assert.equal(await reader.getByText("Approved internally", { exact: true }).count(), 0)
+  assert.equal(await reader.getByText("Unsubmitted", { exact: true }).count(), 0)
+  const selected = new URL(comparison).searchParams
+  const sourceKeys = [parseClauseSource(selected.get("left")), parseClauseSource(selected.get("right"))]
+  assert.deepEqual((await readClauseComparison(pool, readerScope, sourceKeys)).map(source => source.approval), [null, null])
+
+  await owner.goto(origin + "/workspace")
+  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
+  await owner.getByRole("button", { name: "Apply language", exact: true }).click()
+  await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
+  await owner.goto(comparison)
+  await owner.getByRole("heading", { name: "Сравнение пунктов", exact: true }).waitFor()
+  await approvedSource.getByText("Одобрено на внутренней проверке", { exact: true }).waitFor()
+  await approvedSource.locator("mark").getByText("14", { exact: true }).waitFor()
 
   const malformed = new URL(comparison)
   malformed.searchParams.set("right", malformed.searchParams.get("left"))
