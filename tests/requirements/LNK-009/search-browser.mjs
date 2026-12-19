@@ -5,8 +5,8 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { createClauseNote, listContractNotes, recordClauseActivity } from "../../../src/server/contract-notes.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
-import { createOrganisation } from "../../../src/server/organisations.ts"
-import { createProjectTemplate } from "../../../src/server/project-templates.ts"
+import { createOrganisation, withOrganisationRead } from "../../../src/server/organisations.ts"
+import { createProjectTemplate, setProjectTemplateAvailability } from "../../../src/server/project-templates.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -56,6 +56,14 @@ try {
     name: "Supplier delivery outline", purpose: "Use an aperture protocol to record oversight.", headings: ["Definitions", "Inspection"],
   })
   assert(template)
+  const { rows: [{ published_at: templatePublished }] } = await withOrganisationRead(pool, scope, client => client.query(
+    "SELECT published_at FROM crossclause.project_template WHERE organisation_id = $1 AND project_id = $2 AND template_id = $3 AND version = $4",
+    [organisationId, projectId, template.id, template.version],
+  ))
+  assert(templatePublished instanceof Date)
+  const templateDate = templatePublished.toISOString().slice(0, 10)
+  const previousDate = new Date(templatePublished.getTime() - 86_400_000).toISOString().slice(0, 10)
+  const formattedTemplateDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(templatePublished)
   const templateUrl = `${project}/templates/project?${new URLSearchParams({ template: template.id, version: String(template.version) })}`
   const original = await readContract(pool, scope)
   const [clause] = original.draft.order
@@ -121,11 +129,26 @@ try {
   await templateMatch.getByText(/Version 1/).waitFor()
   await templateMatch.getByText(/aperture protocol/).waitFor()
   assert.equal(new URL(await templateMatch.getAttribute("href"), origin).href, templateUrl)
-  await owner.getByLabel("From date (UTC)", { exact: true }).fill(day(0))
+  const templateStart = owner.getByLabel("From date (UTC)", { exact: true })
+  const templateEnd = owner.getByLabel("To date (UTC)", { exact: true })
+  await templateEnd.fill(previousDate)
   await search(owner, '"aperture protocol"')
   await noMatches(owner)
-  await owner.getByLabel("From date (UTC)", { exact: true }).fill("")
+  await templateStart.fill(templateDate)
+  await templateEnd.fill(templateDate)
   await search(owner, '"aperture protocol"')
+  await templateMatch.getByText(formattedTemplateDate, { exact: false }).waitFor()
+  assert.equal(new URL(await templateMatch.getAttribute("href"), origin).href, templateUrl)
+  assert.equal(await setProjectTemplateAvailability(pool, scope, template, {
+    base: 0, requestId: randomUUID(), withdrawn: true,
+  }), "saved")
+  await search(owner, '"aperture protocol"')
+  await noMatches(owner)
+  assert.equal(await setProjectTemplateAvailability(pool, scope, template, {
+    base: 1, requestId: randomUUID(), withdrawn: false,
+  }), "saved")
+  await search(owner, '"aperture protocol"')
+  await templateMatch.getByText(formattedTemplateDate, { exact: false }).waitFor()
   await templateMatch.click()
   await owner.waitForURL(templateUrl)
   await owner.getByRole("heading", { name: template.name, exact: true }).waitFor()
