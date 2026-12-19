@@ -4,9 +4,10 @@ import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { changeContractDraftingBrief, duplicateContractSnapshot, readContract, readContractUpdate, saveContract } from "../../../src/server/contracts.ts"
+import { changeContractDraftingBrief, createContract, duplicateContractSnapshot, readContract, readContractUpdate, saveContract } from "../../../src/server/contracts.ts"
 import { nameContractSnapshot, restoreContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createOrganisationClient, linkProjectClient } from "../../../src/server/clients.ts"
+import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -33,6 +34,9 @@ try {
   const [, , organisationId, , projectId, , contractId] = new URL(contract).pathname.split("/")
   const scope = { organisationId, projectId, contractId, actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID }
   const original = await readContract(pool, scope)
+  assert.equal(original.revision, 1)
+  assert.equal(original.draft.order.length, 1)
+  assert.deepEqual(original.draft.clauses[original.draft.order[0]].content, [{ type: "paragraph" }])
   assert.deepEqual(original.draftingBrief, {})
   assert.equal(original.governingLaw, null)
   const partyName = "Synthetic South party"
@@ -159,6 +163,12 @@ try {
   assert.equal(reopened.draftingBrief.commercialDates, undefined)
   assert.deepEqual((await readContract(pool, scope, 6)).draftingBrief.notApplicable, ["commercialDates"])
 
+  const retried = await createContract(pool, scope, original.title)
+  assert.deepEqual(retried, { id: contractId, title: original.title })
+  assert.equal(await createContract(pool, scope, "Different title on the same request"), null)
+  assert.deepEqual(await readContract(pool, scope), reopened)
+  assert.deepEqual(await readContract(pool, scope, 1), original)
+
   await owner.goto(project + "/people")
   const colleague = { email: "reader@example.test", name: "Synthetic brief reader", role: "reader", password }
   await registerColleague(owner, reader, colleague)
@@ -168,6 +178,12 @@ try {
   const readerHtml = await readerContract.text()
   assert(!readerHtml.includes(brief.ourParty) && !readerHtml.includes(brief.agreedTerms))
   assert.equal((await reader.request.get(contract + "/settings")).status(), 404)
+  assert.equal((await reader.request.get(project + "/contracts/new?method=blank")).status(), 404)
+  const grant = (await listProjectAccess(pool, scope)).find(person => person.email === colleague.email)
+  assert(grant)
+  const denied = { ...scope, actorId: grant.id, contractId: randomUUID() }
+  assert.equal(await createContract(pool, denied, "Reader cannot create a draft"), null)
+  assert.equal(await readContract(pool, { ...denied, actorId: scope.actorId }), null)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

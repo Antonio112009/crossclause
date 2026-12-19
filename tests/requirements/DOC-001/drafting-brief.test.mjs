@@ -2,5 +2,5 @@
 import test from "node:test"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
-test("DOC-001 a blank draft keeps its versioned drafting brief separate from client wording", () =>
+test("DOC-001 authorised blank creation and retries preserve a private, versioned drafting brief", () =>
   runBrowserFixture("tests/requirements/DOC-001/drafting-brief-browser.mjs"))
