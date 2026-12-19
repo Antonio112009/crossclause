@@ -5,6 +5,8 @@ import { draftingBriefFields, draftingContextFields, parseDraftingBrief, type Dr
 export const projectTemplateNameLimit = 120
 export const projectTemplatePurposeLimit = 500
 export const projectTemplateHeadingLimit = 40
+export const projectTemplateClauseTextLimit = 2_000
+export const projectTemplateWordingLimit = 20_000
 export const projectTemplateOutlineLimit = projectTemplateHeadingLimit * (clauseTitleLimit + projectTemplateHeadingLimit)
 
 export type ProjectTemplateDraftingField = Extract<typeof draftingContextFields[number]["name"], "transactionType" | "ourRole">
@@ -18,6 +20,7 @@ export type ProjectTemplateHeadings = { headings: string[]; headingDepths?: numb
 export type ProjectTemplateOutline = ProjectTemplateHeadings & {
   name: string; purpose: string; requiredFields: DraftingBriefField[]; requiredSections?: number[]
   draftingDefaults?: ProjectTemplateDraftingDefaults
+  clauseTexts?: string[]
 }
 export type RequiredProjectOutline = {
   name: string; version: number; sections: { clause: ClauseId; heading: string; number: string }[]
@@ -52,7 +55,7 @@ export function projectTemplateHeadingRows({ headings, headingDepths }: ProjectT
 export function validateProjectTemplateOutline(input: Omit<ProjectTemplateOutline, "requiredFields"> & { requiredFields?: DraftingBriefField[] }) {
   if (input.headingDepths != null && !validHeadingDepths(input.headingDepths, input.headings.length)) return null
   return parseProjectTemplateOutline(input.name, input.purpose, projectTemplateOutlineText(input),
-    input.requiredFields, input.requiredSections, input.draftingDefaults)
+    input.requiredFields, input.requiredSections, input.draftingDefaults, input.clauseTexts)
 }
 
 export function parseProjectTemplateHeadings(input: unknown): ProjectTemplateHeadings | null {
@@ -80,8 +83,22 @@ function requiredPositions(input: unknown, count: number) {
   return [...new Set(selected)].sort((left, right) => left - right)
 }
 
+function parseClauseTexts(input: unknown, count: number) {
+  if (!Array.isArray(input) || (input.length !== 0 && input.length !== count)) return null
+  const texts: string[] = []
+  let length = 0
+  for (const raw of input) {
+    if (typeof raw !== "string" || raw.includes("\0")) return null
+    const text = raw.replace(/\r\n?/g, "\n").trim()
+    length += text.length
+    if (text.length > projectTemplateClauseTextLimit || length > projectTemplateWordingLimit) return null
+    texts.push(text)
+  }
+  return texts.some(Boolean) ? texts : []
+}
+
 export function parseProjectTemplateOutline(nameInput: unknown, purposeInput: unknown, outlineInput: unknown,
-  fieldInput: unknown = [], sectionInput: unknown = [], defaultsInput: unknown = {}): ProjectTemplateOutline | null {
+  fieldInput: unknown = [], sectionInput: unknown = [], defaultsInput: unknown = {}, wordingInput: unknown = []): ProjectTemplateOutline | null {
   if (typeof nameInput !== "string" || typeof purposeInput !== "string" ||
     !Array.isArray(fieldInput) || fieldInput.length > draftingBriefFields.length) return null
   const name = nameInput.trim()
@@ -96,15 +113,16 @@ export function parseProjectTemplateOutline(nameInput: unknown, purposeInput: un
   if (!requiredSections || !defaultsInput || typeof defaultsInput !== "object" ||
     Object.keys(defaultsInput).some(key => !projectTemplateDraftingFields.some(({ name }) => name === key))) return null
   const draftingDefaults = parseDraftingBrief(defaultsInput)
-  if (!draftingDefaults) return null
-  return { ...outline, name, purpose, requiredFields, ...(requiredSections.length > 0 && { requiredSections }),
+  const clauseTexts = parseClauseTexts(wordingInput, outline.headings.length)
+  if (!draftingDefaults || !clauseTexts) return null
+  return { ...outline, name, purpose, requiredFields, ...(clauseTexts.length > 0 && { clauseTexts }), ...(requiredSections.length > 0 && { requiredSections }),
     ...(Object.keys(draftingDefaults).length > 0 && { draftingDefaults }) }
 }
 
 export function parseProjectTemplateOutlineForm(form: FormData) {
   const defaults = Object.fromEntries(projectTemplateDraftingFields.map(({ name }) => [name, form.get(name) ?? undefined]))
   return parseProjectTemplateOutline(form.get("name"), form.get("purpose"), form.get("headings"),
-    form.getAll("requiredField"), form.getAll("requiredSection"), defaults)
+    form.getAll("requiredField"), form.getAll("requiredSection"), defaults, form.getAll("clauseText"))
 }
 
 export function pinRequiredOutline(template: ProjectTemplateOutline & { version: number }, order: readonly ClauseId[]): RequiredProjectOutline | null {
