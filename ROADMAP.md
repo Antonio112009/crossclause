@@ -95,7 +95,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [OPS-002](docs/requirements/operations.md#ops-002) Protect data · `draft` · `partial`
 - [ ] [OPS-003](docs/requirements/operations.md#ops-003) Keep an audit trail · `draft` · `partial`
 - [ ] [OPS-004](docs/requirements/operations.md#ops-004) Restore an installation · `draft` · `partial`
-- [ ] [OPS-005](docs/requirements/operations.md#ops-005) Manage retention · `draft` · `failed`
+- [ ] [OPS-005](docs/requirements/operations.md#ops-005) Manage retention · `draft` · `partial`
 - [x] [ORG-001](docs/requirements/workspace.md#org-001) Create and switch organisations · `verified` · `passed`
 - [ ] [ORG-002](docs/requirements/workspace.md#org-002) Manage membership and permissions · `draft` · `partial`
 - [x] [ORG-003](docs/requirements/workspace.md#org-003) Organise project material · `verified` · `passed`
