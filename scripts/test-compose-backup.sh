@@ -72,11 +72,12 @@ expect_setting CROSSCLAUSE_WEB_PORT "${binding##*:}" installation.env
 expect_setting CROSSCLAUSE_LOCAL_CHAT "${CROSSCLAUSE_LOCAL_CHAT:-0}" installation.env
 expect_setting compose_project "$project" installation-info.txt
 expect_setting companies_house false installation-info.txt
+pdf_overlay=$(sed -n 's/^pdf=//p' "$archive/installation-info.txt")
 if [[ "$export_count" -eq 3 ]]; then
-  grep -Fxq 'pdf=true' "$archive/installation-info.txt"
+  test "$pdf_overlay" = true
   grep -Fxq -- "$(grep '^CROSSCLAUSE_PDF_IMAGE=' "$fixture")" "$archive/installation.env"
 else
-  grep -Fxq 'pdf=false' "$archive/installation-info.txt"
+  test "$pdf_overlay" = false
 fi
 if grep -Eq '^CROSSCLAUSE_.*(PASSWORD|SECRET|API_KEY)=' "$archive/installation.env"; then
   echo "Installation settings unexpectedly contain a secret field." >&2
@@ -103,15 +104,17 @@ for ((attempt = 0; attempt < 100; attempt++)); do
   sleep 0.05
 done
 origin="https://127.0.0.1:$(cat "$work/recovery.port")"
-recovery_settings="$fixture"
-if [[ -f "$archive/installation.env" ]]; then recovery_settings="$archive/installation.env"; fi
 (
-  grep -E '^CROSSCLAUSE_(IMAGE|PDF_IMAGE|LOCAL_CHAT)=' "$recovery_settings"
+  grep -E '^CROSSCLAUSE_(IMAGE|PDF_IMAGE|LOCAL_CHAT)=' "$archive/installation.env"
   grep '^CROSSCLAUSE_AUTH_SECRET=' "$fixture"
   printf 'CROSSCLAUSE_ORIGIN=%s\nCROSSCLAUSE_WEB_PORT=0\n' "$origin"
 ) > "$work/recovery.env"
 recovery=(docker compose --env-file "$work/recovery.env" --project-name "$project-recovery" --file compose.yaml)
-if [[ "$export_count" -eq 3 ]]; then recovery+=(--file compose.pdf.yaml); fi
+recovered_pdf=0
+if [[ "$pdf_overlay" == true ]]; then
+  recovery+=(--file compose.pdf.yaml)
+  recovered_pdf=1
+fi
 recovery+=(--file compose.recovery.yaml)
 recovery_started=true
 "${recovery[@]}" up -d --wait --wait-timeout 90
@@ -134,6 +137,7 @@ SELECT revision, encode(sha256(convert_to(draft::text, 'UTF8')), 'hex')
   FROM crossclause.contract_revision
   WHERE organisation_id = :'original_organisation'
   ORDER BY revision;
+SELECT 'total-exports=' || count(*) FROM crossclause.document_export_event;
 BEGIN;
 SET LOCAL ROLE crossclause_app;
 SELECT set_config('crossclause.actor_id', :'original_actor', true) AS actor_context,
@@ -170,11 +174,12 @@ inspect=(psql -X -Atq -v ON_ERROR_STOP=1 -d crossclause -U postgres)
 source_state=$("${compose[@]}" exec -T db "${inspect[@]}" < "$work/inspect.sql")
 restored_state=$(docker exec -i "$restored" "${inspect[@]}" < "$work/inspect.sql")
 test "$source_state" = "$restored_state"
-test "$(printf '%s\n' "$restored_state" | wc -l | tr -d '[:space:]')" = "$((11 + export_count))"
+test "$(printf '%s\n' "$restored_state" | wc -l | tr -d '[:space:]')" = "$((12 + export_count))"
 grep -Fxq 'owner-visible=2' <<< "$restored_state"
 grep -Fxq 'outsider-visible=0' <<< "$restored_state"
 grep -Fxq 'owner-completed-checks=1' <<< "$restored_state"
 grep -Fxq 'outsider-visible-checks=0' <<< "$restored_state"
+grep -Fxq "total-exports=$export_count" <<< "$restored_state"
 grep -Fxq "owner-visible-exports=$export_count" <<< "$restored_state"
 grep -Fxq "owner-preview-exports=$((export_count == 3))" <<< "$restored_state"
 test "$(printf '%s\n' "$restored_state" | grep -Ec '^owner-export-fingerprint=[0-9a-f]{64}$')" = "$export_count"
@@ -186,7 +191,14 @@ contract=$(docker exec "$restored" "${inspect[@]}" -c "
   FROM crossclause.contract WHERE title = 'Restart fixture contract'")
 snapshot=$(docker exec "$restored" "${inspect[@]}" -c "
   SELECT snapshot_id FROM crossclause.contract_snapshot WHERE name = 'Queued before restart'")
-CROSSCLAUSE_URL="$origin" node tests/browser/compose-recovery.mjs "$contract" "$snapshot" "$fixture_directory/owner-recovery-code"
+CROSSCLAUSE_URL="$origin" CROSSCLAUSE_SMOKE_PDF="$recovered_pdf" \
+  node tests/browser/compose-recovery.mjs "$contract" "$snapshot" "$fixture_directory/owner-recovery-code"
+
+reopened_state=$(docker exec -i "$restored" "${inspect[@]}" < "$work/inspect.sql")
+grep -Fxq "total-exports=$((2 * export_count))" <<< "$reopened_state"
+grep -Fxq "owner-visible-exports=$((2 * export_count))" <<< "$reopened_state"
+grep -Fxq "owner-preview-exports=$((2 * recovered_pdf))" <<< "$reopened_state"
+grep -Fxq 'outsider-visible-exports=0' <<< "$reopened_state"
 
 test "$("${compose[@]}" ps -q web)" = "$source_web"
 test "$("${recovery[@]}" ps -q web)" != "$source_web"
