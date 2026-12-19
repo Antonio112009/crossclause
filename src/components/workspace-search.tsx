@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { startTransition, useActionState, useState, type FormEvent } from "react"
+import { startTransition, useActionState, useId, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useFormatter, useTranslations } from "next-intl"
-import { ArrowRight, Search } from "lucide-react"
+import { ArrowRight, ExternalLink, Search } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { draftingRoleLimit } from "@/lib/drafting-brief"
 import { governingLawNameLimit, governingLaws } from "@/lib/governing-law"
@@ -126,6 +126,7 @@ export function WorkspaceSearch({ organisationId, projects, project, starters, c
   const [purpose, setPurpose] = useState("")
   const [filtered, setFiltered] = useState(false)
   const [clauses, setClauses] = useState<SelectedClause[]>([])
+  const compareDescription = useId()
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -237,8 +238,12 @@ export function WorkspaceSearch({ organisationId, projects, project, starters, c
           {clause.title} · {clause.contract} <span aria-hidden="true">×</span>
         </Button>
       </li>)}</ul>
-      {compareHref ? <Link className={buttonVariants()} href={compareHref} prefetch={false}>{t("compareSelected")}</Link>
-        : <p role="status">{t("selectAnother")}</p>}
+      {compareHref ? <>
+        <a className={buttonVariants()} href={compareHref} target="_blank" rel="noopener noreferrer" aria-describedby={compareDescription}>
+          {t("compareSelected")} <ExternalLink size={16} aria-hidden="true" />
+        </a>
+        <span id={compareDescription} className="sr-only">{t("comparisonNewTab")}</span>
+      </> : <p role="status">{t("selectAnother")}</p>}
     </div>}
     {state.hits && <SearchHits organisationId={organisationId} hits={state.hits} clauses={clauses} selectClause={selectClause} filtered={filtered} />}
   </>

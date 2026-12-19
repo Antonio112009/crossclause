@@ -1046,6 +1046,7 @@
     "selected": "Selected clauses",
     "removeHit": "Remove {title} from {contract} from the comparison",
     "compareSelected": "Compare selected clauses",
+    "comparisonNewTab": "Opens in a new tab.",
     "selectAnother": "Select one more clause to compare.",
     "errors": {
       "unavailable": "This organisation is unavailable.",
