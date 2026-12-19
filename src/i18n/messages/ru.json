@@ -484,6 +484,7 @@
     },
     "resize": "Изменить ширину панели ссылок",
     "width": "{width} пикс.",
+    "unfilledMarker": "Незаполненное поле договора · {field}",
     "flaggedWording": "Пометка к тексту · {reason}",
     "noteReasons": {
       "note": "Заметка",

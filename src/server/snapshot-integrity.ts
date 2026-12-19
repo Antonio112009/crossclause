@@ -10,7 +10,7 @@ import { contractLink } from "../lib/contract-links.ts"
 import {
   checkDraftIntegrity, checkStarterSections, findingSeverities, integrityClauseChecks, integrityCleanResult,
   integrityCoverageGaps, integrityReviewFindings, integrityRulesVersion, integritySnapshotQuery,
-  parseIntegrityRulesVersion, type IntegrityRulesVersion,
+  parseIntegrityRulesVersion, unfilledMarkerEvidence, type IntegrityRulesVersion,
 } from "../lib/draft-integrity.ts"
 import { draftingBriefFields, draftingBriefFieldState, draftingBriefStateLabels } from "../lib/drafting-brief.ts"
 import { governingLawName } from "../lib/governing-law.ts"
@@ -201,8 +201,11 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
       : "No schedules are linked to this snapshot.",
   }
   const previous = register && !schedules.length ? await previousDecisions(pool, scope, report, history).catch(() => []) : []
+  const markerExcerpts = new Map(report.findings.flatMap(finding => finding.kind === "unfilled-field" ? [[
+    finding.id, unfilledMarkerEvidence(draft.clauses[finding.clause]).map(({ marker, text }) => ({ marker, text })),
+  ] as const] : []))
   const { contract: _contract, ...scopeReport } = report
-  return { ...scopeReport, decisions: history, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments }
+  return { ...scopeReport, decisions: history, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments, markerExcerpts }
 }
 
 type DecisionInput = {
@@ -310,10 +313,10 @@ function markdownText(value: string) {
 }
 
 export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof readSnapshotIntegrity>>>, origin: string) {
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments, markerExcerpts } = report
   const jurisdiction = governingLaw ? markdownText(governingLaw) : "To be selected"
-  const evidenceLink = (clause?: typeof findings[number]["clause"]) =>
-    new URL(contractLink(contractHref, { revision: snapshot.revision, clause }), origin).href
+  const evidenceLink = (clause?: typeof findings[number]["clause"], marker?: number) =>
+    new URL(contractLink(contractHref, { revision: snapshot.revision, clause, marker }), origin).href
   return [
     "# Contract integrity report",
     "",
@@ -378,7 +381,11 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
         ? "- " + finding.label + " · [" + markdownText(finding.heading) + "](" + evidenceLink(finding.clause) + ")"
         : "- " + finding.label + " · " + markdownText(finding.heading) + " · [Saved revision](" + evidenceLink() + ")",
       "  - " + findingSeverities[finding.severity] + " · " + finding.consequence,
-      ...(finding.kind === "unfilled-field" ? ["  - Unfilled fields: " + finding.fields.map(markdownText).join(", ")] : []),
+      ...(finding.kind === "unfilled-field" ? [
+        "  - Unfilled fields: " + finding.fields.map(markdownText).join(", "),
+        ...(markerExcerpts.get(finding.id) ?? []).map(({ marker, text }) =>
+          `    - [${markdownText(text)}](${evidenceLink(finding.clause, marker)})`),
+      ] : []),
       ...(finding.kind === "repeated-number" ? ["  - Other headings using " + finding.numbering.number + ":",
         ...finding.numbering.others.map(item => `    - [${markdownText(item.heading)}](${evidenceLink(item.clause)})`)] : []),
       "  - " + finding.next,

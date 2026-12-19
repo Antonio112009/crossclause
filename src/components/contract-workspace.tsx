@@ -34,7 +34,8 @@ import { InsertCommands } from "@/components/insert-commands"
 import { SplitClauseDialog } from "@/components/split-clause-dialog"
 import { MergeClauseDialog } from "@/components/merge-clause-dialog"
 import { DraftCursorOverlays, showDraftCursors } from "@/components/draft-cursors"
-import { SavedNoteHighlight, showSavedNoteHighlight } from "@/components/saved-note-highlight"
+import { SavedPassageHighlight, showSavedPassageHighlight } from "@/components/saved-passage-highlight"
+import { unfilledMarkerRange } from "@/lib/draft-integrity"
 import { IdentityShell } from "@/components/identity-shell"
 import { defaultInspectorWidth, InspectorWidth, storedInspectorWidth } from "@/components/inspector-width"
 import { InspectorPassage } from "@/components/inspector-passage"
@@ -65,7 +66,7 @@ type ClauseForm = ({ kind: "add"; after: ClauseId } | { kind: "rename"; clause: 
 type ExportState = "idle" | "preparing" | "started" | "failed"
 type SaveState = "ready" | "saved" | "failed" | "recover"
 type Hint = { target: Target; edge: number; left: number; above: boolean }
-const editorExtensions = [...extensions, DraftCursorOverlays, SavedNoteHighlight]
+const editorExtensions = [...extensions, DraftCursorOverlays, SavedPassageHighlight]
 
 function referenceButton(event: SyntheticEvent) {
   return event.target instanceof Element
@@ -175,7 +176,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const inspectorWidthKey = inspectorPreferenceKey + ":width"
   const inspectorId = useId()
   const outlineId = useId()
-  const noteDescriptionId = useId()
+  const passageDescriptionId = useId()
   const [showCursors, setShowCursors] = useState(true)
   const live = useDraftEvents(stored && !stored.fixed ? `${stored.contractHref}/events?after=${stored.revision}` : undefined,
     initialCanWrite && (!reading || structure) ? "editing" : "viewing")
@@ -422,11 +423,16 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         editor.commands.setTextSelection(position)
         setActive(target)
         scrollToClause(editor, canvas.current, target)
-        if (stored?.noteAnnotation) {
-          const start = editor.state.doc.resolve(position).start(1)
-          const { from, to } = stored.noteAnnotation
+        const selection = editor.state.doc.resolve(position)
+        const passage = stored?.noteAnnotation ?? (stored?.markerAnnotation && unfilledMarkerRange(selection.node(1), stored.markerAnnotation))
+        if (passage) {
+          const start = selection.start(1)
+          const { from, to } = passage
           const textPosition = start + from
-          showSavedNoteHighlight(editor, { from: textPosition, to: start + to, descriptionId: noteDescriptionId })
+          showSavedPassageHighlight(editor, {
+            from: textPosition, to: start + to, descriptionId: passageDescriptionId,
+            kind: stored?.noteAnnotation ? "note" : "marker",
+          })
           const scroller = canvas.current
           if (scroller) {
             const text = editor.view.coordsAtPos(textPosition)
@@ -437,7 +443,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       setPositionReady(true)
     })
     return () => cancelAnimationFrame(frame)
-  }, [editor, noteDescriptionId, positionKey, stored?.linkedClause, stored?.noteAnnotation])
+  }, [editor, passageDescriptionId, positionKey, stored?.linkedClause, stored?.noteAnnotation, stored?.markerAnnotation])
 
   useEffect(() => {
     if (!positionKey || !positionReady || live.status === "unavailable" || !remote.confirmed.draft.order.includes(active)) return
@@ -845,7 +851,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   </IdentityShell>
 
   return <div className="workspace" data-reading={reading} data-tabs={Boolean(stored)}
-    data-annotated={Boolean(stored?.noteAnnotation)} data-appearance={darkAppearance ? "dark" : "light"}
+    data-annotated={Boolean(stored?.noteAnnotation || stored?.markerAnnotation)} data-appearance={darkAppearance ? "dark" : "light"}
     onKeyDown={event => {
       if (event.key !== "Escape") return
       if (editable && clauseForm) cancelClause()
@@ -901,9 +907,12 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               {remote.confirmed.reviewDates?.assessment && <>{" · "}Assessment{" "}
                 <time dateTime={remote.confirmed.reviewDates.assessment}>{remote.confirmed.reviewDates.assessment}</time></>}
               {canWrite && <>{" · "}<a className="stored-project-link" href={stored.contractHref + "/settings"}>{appearance("changeLaw")}</a></>}
-              {stored.noteAnnotation && <>{" · "}<a id={noteDescriptionId} className="stored-project-link" href={stored.noteAnnotation.href}>
+              {stored.noteAnnotation && <>{" · "}<a id={passageDescriptionId} className="stored-project-link" href={stored.noteAnnotation.href}>
                 {inspectorText("flaggedWording", { reason: inspectorText(`noteReasons.${stored.noteAnnotation.reason}`) })}
               </a></>}
+              {stored.markerAnnotation && <>{" · "}<span id={passageDescriptionId}>
+                {inspectorText("unfilledMarker", { field: stored.markerAnnotation.name })}
+              </span></>}
             </p>
             : <p>{agreement.supplier} <span>·</span> {agreement.client}</p>}
         </div>

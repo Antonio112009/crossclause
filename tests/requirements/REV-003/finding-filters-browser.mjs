@@ -7,6 +7,7 @@ import { removeClause, targetTitle } from "../../../src/lib/contract.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
@@ -98,6 +99,63 @@ try {
   await rows.getByText("Fixture has a new payment question.", { exact: true }).waitFor()
   assert.equal((await page.request.get(report + "&decision=anything")).status(), 404)
   assert.equal((await page.request.get(report + "&type=anything")).status(), 404)
+
+  const marker = "[[  Payment due  ]]"
+  const wording = structuredClone(content)
+  wording.clauses[acceptance].content.push({ type: "bulletList", content: [{ type: "listItem", content: [
+    { type: "paragraph", content: [
+      { type: "text", text: "Complete by [[  Payment " },
+      { type: "text", text: "due", marks: [{ type: "bold" }] },
+      { type: "text", text: "  ]]. Then send [[Invoice reference]]." },
+    ] },
+    { type: "paragraph", content: [{ type: "text", text: "Repeating [[payment due]] adds no new field." }] },
+  ] }] })
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft: wording })).revision, 3)
+  const marked = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 3, name: "Snapshot with drafting markers" })
+  assert(marked)
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 3, draft: content })).revision, 4)
+  const markerReport = `${contract}/checks?snapshot=${marked.id}&type=unfilled-field`
+  await page.goto(markerReport)
+  const markerRow = rows.filter({ hasText: "2 unfilled drafting fields" })
+  const firstMarker = markerRow.getByRole("link", { name: /Payment due/i })
+  const secondMarker = markerRow.getByRole("link", { name: "[[Invoice reference]]", exact: true })
+  await firstMarker.waitFor()
+  assert.equal(await firstMarker.count(), 1)
+  assert.equal(await firstMarker.textContent(), marker)
+  const firstMarkerUrl = `${contract}?revision=3&clause=${acceptance}&marker=1`
+  const secondMarkerUrl = `${contract}?revision=3&clause=${acceptance}&marker=2`
+  for (const [link, url] of [[firstMarker, firstMarkerUrl], [secondMarker, secondMarkerUrl]]) {
+    assert.equal(new URL(await link.getAttribute("href"), origin).href, url)
+  }
+  const markerMarkdownUrl = await page.getByRole("link", { name: "Download Markdown report", exact: true }).getAttribute("href")
+  const markerMarkdown = await (await page.request.get(new URL(markerMarkdownUrl, origin).href)).text()
+  assert(markerMarkdown.includes(firstMarkerUrl) && markerMarkdown.includes(secondMarkerUrl))
+  await firstMarker.click()
+  await page.waitForURL(firstMarkerUrl)
+  await page.getByText("Unfilled drafting field · Payment due", { exact: true }).waitFor()
+  const highlighted = page.getByTestId("canvas").locator(".saved-marker-highlight")
+  await highlighted.first().waitFor()
+  assert.equal((await highlighted.allTextContents()).join(""), marker)
+  assert(await highlighted.first().evaluate(element => Boolean(element.closest("li"))))
+  const descriptionId = await highlighted.first().getAttribute("aria-describedby")
+  assert(descriptionId)
+  assert.equal(await page.locator(`[id="${descriptionId}"]`).textContent(), "Unfilled drafting field · Payment due")
+  await page.goto(secondMarkerUrl)
+  await highlighted.first().waitFor()
+  assert.equal((await highlighted.allTextContents()).join(""), "[[Invoice reference]]")
+  assert.equal((await page.request.get(`${contract}?clause=${acceptance}&marker=2`)).status(), 404)
+  assert.equal((await page.request.get(secondMarkerUrl + "&marker=1")).status(), 404)
+
+  const reader = await browser.newPage()
+  const invitee = { email: "marker-reader@example.test", name: "Marker reader", role: "reader", password }
+  await page.goto(project + "/people")
+  await registerColleague(page, reader, invitee)
+  await enrolFirstSession(reader, { origin, ...invitee })
+  assert.equal((await reader.request.get(markerReport)).status(), 404)
+  await reader.goto(firstMarkerUrl)
+  await reader.getByTestId("canvas").getByText(/Then send/).waitFor()
+  assert.equal(await reader.locator(".saved-marker-highlight").count(), 0)
+  assert.equal(await reader.getByText("Unfilled drafting field · Payment due", { exact: true }).count(), 0)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
