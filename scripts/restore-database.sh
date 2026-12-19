@@ -16,6 +16,14 @@ volume=
 container=
 staged=false
 replay_work=
+journal_lock=
+release_journal_lock() {
+  if [[ -n "$journal_lock" ]]; then
+    rmdir -- "$journal_lock" || return 1
+    journal_lock=
+  fi
+}
+
 cleanup() {
   local result=$?
   if [[ "$container" =~ ^[0-9a-f]{64}$ ]] && ! docker rm --force "$container" >/dev/null 2>&1; then
@@ -27,6 +35,7 @@ cleanup() {
     result=1
   fi
   if [[ -n "$replay_work" ]]; then rm -rf -- "$replay_work" || result=1; fi
+  release_journal_lock || result=1
   exit "$result"
 }
 trap cleanup EXIT
@@ -74,11 +83,7 @@ fi
   "$version" =~ ^application_version=[0-9A-Za-z][0-9A-Za-z.+-]{0,80}$ ]] ||
   fail "The backup format, timestamp or application version is unsupported."
 
-replay_count=
-if [[ "$#" == 3 ]]; then
-  [[ -f "$3" && ! -L "$3" ]] || fail "The deletion journal must be a regular file."
-  umask 077
-  replay_work=$(mktemp -d)
+read_journal_file() {
   LC_ALL=C awk -F '\t' '
     function uuid(value) {
       return value ~ /^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$/
@@ -94,7 +99,56 @@ if [[ "$#" == 3 ]]; then
     }
     { exit 1 }
     END { if (NR == 0) exit 1 }
-  ' < "$3" > "$replay_work/entries.tsv" || fail "The deletion journal format or entries are invalid."
+  ' < "$1"
+}
+
+read_journal_directory() (
+  local journal=$1 record name
+  local uuid='[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+  [[ -f "$journal/.format" && ! -L "$journal/.format" ]] || return 1
+  printf '%s\n' 'crossclause-retention-directory-1' | cmp -s -- "$journal/.format" - || return 1
+
+  shopt -s dotglob nullglob
+  for record in "$journal"/*; do
+    name=${record##*/}
+    case "$name" in
+      .format|.lock) continue ;;
+    esac
+    [[ "$name" =~ ^$uuid\.tsv$ && -f "$record" && ! -L "$record" ]] || return 1
+    LC_ALL=C awk -F '\t' -v uuid="^${uuid}$" '
+      NR != 1 || NF != 6 || $1 !~ /^(pending|completed|cancelled)$/ || $2 != "integrity-run" ||
+        $3 !~ uuid || $4 !~ uuid || $5 !~ uuid || $6 !~ uuid { invalid = 1; exit }
+      { state = $1; entry = $3 "\t" $4 "\t" $5 "\t" $6 }
+      END {
+        if (invalid || NR != 1) exit 1
+        if (state == "pending") exit 3
+        if (state == "completed") print entry
+      }
+    ' < "$record" || return $?
+  done
+)
+
+replay_count=
+if [[ "$#" == 3 ]]; then
+  [[ ! -L "$3" ]] || fail "The deletion journal must be a regular file or directory."
+  umask 077
+  replay_work=$(mktemp -d)
+  if [[ -d "$3" ]]; then
+    journal=$(cd -- "$3" && pwd -P) || fail "Could not open the deletion journal directory."
+    mkdir -- "$journal/.lock" 2>/dev/null || fail "Could not lock the deletion journal directory."
+    journal_lock="$journal/.lock"
+    if read_journal_directory "$journal" > "$replay_work/entries.tsv"; then
+      :
+    elif [[ "$?" == 3 ]]; then
+      fail "The deletion journal contains a pending operation. Reconcile it before recovery."
+    else
+      fail "The deletion journal directory format or records are invalid."
+    fi
+  elif [[ -f "$3" ]]; then
+    read_journal_file "$3" > "$replay_work/entries.tsv" || fail "The deletion journal format or entries are invalid."
+  else
+    fail "The deletion journal must be a regular file or directory."
+  fi
 fi
 
 secrets=(CROSSCLAUSE_DB_ADMIN_PASSWORD CROSSCLAUSE_MIGRATOR_PASSWORD CROSSCLAUSE_AUTH_PASSWORD CROSSCLAUSE_APP_PASSWORD)
@@ -165,6 +219,7 @@ docker rm "$container" >/dev/null || fail "Could not remove the temporary recove
 container=
 final_installation_checksums=$(verified_installation_checksums) &&
   [[ "$final_installation_checksums" == "$installation_checksums" ]] || fail "The backup changed during recovery."
+release_journal_lock || fail "Could not release the deletion journal lock."
 printf 'Staged Crossclause %s from %s in %ss.\n' "${version#application_version=}" "${created#created_utc=}" \
   "$((SECONDS - started))" >&2
 if [[ -n "$replay_count" ]]; then
