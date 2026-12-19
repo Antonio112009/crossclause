@@ -650,8 +650,10 @@
   "editHistory": {
     "open": "Edit history",
     "individual": "Individual revisions",
-    "empty": "No editor saves in this history.",
+    "empty": "No entries in this edit history.",
     "origin": "Editor",
+    "restored": "Restored from revision {revision}",
+    "reversed": "Reversed revision {revision}",
     "you": "{name} (you)",
     "document": "Document edit",
     "revision": "Revision {number}",

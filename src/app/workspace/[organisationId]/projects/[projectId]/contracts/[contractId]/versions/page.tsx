@@ -352,7 +352,7 @@ export default async function VersionsPage({ params, searchParams }: {
       </ul> : <p className="projects-empty">No named snapshots yet.</p>}
     </section>
     {undoPreview}
-    {editHistory ? <ContractEditHistory history={editHistory} versionsHref={versionsHref} actorId={identity.actor.id}
+    {editHistory ? <ContractEditHistory history={editHistory} contractHref={contractHref} versionsHref={versionsHref} actorId={identity.actor.id}
       before={before} compare={compare} against={against} /> : <section className="workspace-projects" aria-labelledby="version-history-title">
       <h2 id="version-history-title">Version history</h2>
       <Link className="workspace-back" href={versionsHref + "?history=edits#edit-history-title"}>{editHistoryText("open")}</Link>

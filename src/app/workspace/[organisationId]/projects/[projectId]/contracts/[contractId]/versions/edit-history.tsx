@@ -2,10 +2,12 @@
 import Link from "next/link"
 import { getLocale, getTranslations } from "next-intl/server"
 import { sample, targetTitle } from "@/lib/contract"
+import { contractLink } from "@/lib/contract-links"
 import type { listContractEditGroups } from "@/server/contract-edit-history"
 
-export async function ContractEditHistory({ history, versionsHref, actorId, before, compare, against }: {
+export async function ContractEditHistory({ history, contractHref, versionsHref, actorId, before, compare, against }: {
   history: Awaited<ReturnType<typeof listContractEditGroups>>
+  contractHref: string
   versionsHref: string
   actorId: string
   before?: number
@@ -21,7 +23,9 @@ export async function ContractEditHistory({ history, versionsHref, actorId, befo
     {history.groups.length ? <ul className="organisation-list">
       {history.groups.map(group => {
         const previous = group.firstRevision - 1
-        const title = group.clauseId ? group.clauseTitle ?? targetTitle(group.clauseId, sample) : t("document")
+        const source = group.restoredFrom ?? group.undoesRevision
+        const title = source !== null ? t(group.restoredFrom !== null ? "restored" : "reversed", { revision: source }) :
+          group.clauseId ? group.clauseTitle ?? targetTitle(group.clauseId, sample) : t("document")
         const single = group.firstRevision === group.lastRevision
         const label = single ? t("revision", { number: group.lastRevision }) :
           t("range", { first: group.firstRevision, last: group.lastRevision })
@@ -29,7 +33,9 @@ export async function ContractEditHistory({ history, versionsHref, actorId, befo
           (before ? "&before=" + before : "") + "#version-comparison-title"
         return <li className="version-row" key={group.lastRevision}>
           <div className="organisation-title">
-            <strong>{title}</strong>
+            <strong>{source === null ? title :
+              <Link className="stored-project-link" href={contractLink(contractHref, { revision: source })}>{title}</Link>}
+            </strong>
             <span>{label} · {group.authorId === actorId ? t("you", { name: group.authorName }) : group.authorName} · {t("origin")}</span>
             <span><time dateTime={group.firstSavedAt.toISOString()}>{date.format(group.firstSavedAt)} UTC</time>
               {!single && <> – <time dateTime={group.lastSavedAt.toISOString()}>{date.format(group.lastSavedAt)} UTC</time></>}

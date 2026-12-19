@@ -13,6 +13,8 @@ type ContractEditGroup = {
   authorName: string
   clauseId: ClauseId | null
   clauseTitle: string | null
+  restoredFrom: number | null
+  undoesRevision: number | null
 }
 
 export function listContractEditGroups(pool: Pool, scope: ContractScope, before?: number) {
@@ -23,7 +25,8 @@ export function listContractEditGroups(pool: Pool, scope: ContractScope, before?
         SELECT DISTINCT revision FROM crossclause.contract_snapshot
         WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3
       ), changes AS (
-        SELECT saved.revision, saved.editor_session_id,
+        SELECT saved.revision,
+          (saved.editor_session_id IS NOT NULL OR saved.restored_from IS NOT NULL OR saved.undoes_revision IS NOT NULL) AS tracked,
           CASE WHEN saved.editor_clause_id IS NOT NULL
             AND saved.editor_clause_id = lag(saved.editor_clause_id) OVER revisions
             AND saved.created_by = lag(saved.created_by) OVER revisions
@@ -35,17 +38,18 @@ export function listContractEditGroups(pool: Pool, scope: ContractScope, before?
           AND ($4::integer IS NULL OR saved.revision < $4)
         WINDOW revisions AS (ORDER BY saved.revision)
       ), numbered AS (
-        SELECT revision, editor_session_id, sum(starts_group) OVER (ORDER BY revision) AS edit_group
+        SELECT revision, tracked, sum(starts_group) OVER (ORDER BY revision) AS edit_group
         FROM changes
       ), groups AS (
         SELECT min(revision) AS first_revision, max(revision) AS last_revision
-        FROM numbered WHERE editor_session_id IS NOT NULL
+        FROM numbered WHERE tracked
         GROUP BY edit_group ORDER BY last_revision DESC LIMIT $5
       )
       SELECT groups.first_revision AS "firstRevision", groups.last_revision AS "lastRevision",
         first_save.created_at AS "firstSavedAt", last_save.created_at AS "lastSavedAt",
         last_save.created_by AS "authorId", last_save.author_name AS "authorName", last_save.editor_clause_id AS "clauseId",
-        last_save.draft->'clauses'->last_save.editor_clause_id->'attrs'->>'title' AS "clauseTitle"
+        last_save.draft->'clauses'->last_save.editor_clause_id->'attrs'->>'title' AS "clauseTitle",
+        last_save.restored_from AS "restoredFrom", last_save.undoes_revision AS "undoesRevision"
       FROM groups
       JOIN crossclause.contract_revision AS first_save ON
         (first_save.organisation_id, first_save.project_id, first_save.contract_id, first_save.revision) =
