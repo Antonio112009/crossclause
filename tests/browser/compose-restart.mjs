@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
+import { writeFileSync } from "node:fs"
 import { PNG } from "pngjs"
 import { chromium } from "playwright"
 import { enrolFirstSession } from "./first-session.mjs"
@@ -89,6 +90,8 @@ try {
 
   execFileSync(docker, [...compose, "down"], { stdio: "inherit", timeout: 60_000 })
   execFileSync(docker, [...compose, "up", "-d", "--wait", "--wait-timeout", "90"], { stdio: "inherit", timeout: 105_000 })
+  const address = execFileSync(docker, [...compose, "port", "web", "3000"], { timeout: 10_000 })
+  writeFileSync(process.env.CROSSCLAUSE_SMOKE_UPSTREAM, address)
 
   const reopened = await context.newPage()
   reopened.setDefaultTimeout(10_000)

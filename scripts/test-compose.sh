@@ -21,18 +21,13 @@ if [[ "$mode" == "--benchmark" ]]; then
   fi
 fi
 project="crossclause-smoke-$$"
-port=${CROSSCLAUSE_SMOKE_PORT:-$(node --input-type=module -e '
-  import { createServer } from "node:net"
-  const listener = createServer().listen(0, "127.0.0.1", () => {
-    console.log(listener.address().port)
-    listener.close()
-  })
-')}
+port=${CROSSCLAUSE_SMOKE_PORT:-0}
 temporary=$(mktemp -d)
 fixture="$temporary/compose.env"
 key="$temporary/proxy.key"
 certificate="$temporary/proxy.crt"
 proxy_port="$temporary/proxy.port"
+upstream_address="$temporary/upstream.address"
 resource_limits="$temporary/limits.yaml"
 compose=(docker compose --env-file "$fixture" --project-name "$project" --file compose.yaml)
 services=(db migrate web integrity-worker)
@@ -54,7 +49,7 @@ clean_up() {
   fi
   if [[ -s "$fixture" ]]; then "${compose[@]}" down --volumes --remove-orphans; fi
   if [[ -n "$pdf_image" ]]; then docker image rm "$pdf_image" >/dev/null 2>&1 || true; fi
-  rm -f "$fixture" "$key" "$certificate" "$proxy_port" "$resource_limits"
+  rm -f "$fixture" "$key" "$certificate" "$proxy_port" "$upstream_address" "$resource_limits"
   rmdir "$temporary"
 }
 proxy_pid=""
@@ -64,7 +59,7 @@ trap 'exit 143' TERM
 
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' \
   -addext 'subjectAltName=IP:127.0.0.1' -keyout "$key" -out "$certificate" 2>/dev/null
-node tests/browser/compose-https-proxy.mjs "$port" "$key" "$certificate" "$proxy_port" &
+node tests/browser/compose-https-proxy.mjs "$upstream_address" "$key" "$certificate" "$proxy_port" &
 proxy_pid=$!
 for _ in {1..100}; do
   if [[ -s "$proxy_port" ]]; then break; fi
@@ -128,6 +123,7 @@ YAML
 fi
 "${compose[@]}" config --quiet
 "${compose[@]}" up -d --wait --wait-timeout 90
+"${compose[@]}" port web 3000 > "$upstream_address"
 test "$("${https[@]}" -fsS -o /dev/null -w '%{http_code}' "$origin/api/ready")" = 204
 if [[ -n "$pdf_image" ]]; then
   test "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$("${compose[@]}" ps -q pdf-renderer)")" = none
@@ -198,7 +194,8 @@ assert.deepEqual(await response.json(), { ok: true })
 assert(response.headers.getSetCookie().some(cookie => /;\s*httponly(?:;|$)/i.test(cookie) && /;\s*secure(?:;|$)/i.test(cookie)))
 JS
 "${compose[@]}" run --rm -T --no-deps migrate
-CROSSCLAUSE_URL="$origin" CROSSCLAUSE_SMOKE_PDF="$pdf_image" node tests/browser/compose-restart.mjs "${compose[@]}"
+CROSSCLAUSE_URL="$origin" CROSSCLAUSE_SMOKE_PDF="$pdf_image" CROSSCLAUSE_SMOKE_UPSTREAM="$upstream_address" \
+  node tests/browser/compose-restart.mjs "${compose[@]}"
 if printf '%s\n' "$CROSSCLAUSE_FIXTURE_PASSWORD" | "${compose[@]}" run --rm -T --no-deps owner provision-owner \
   second-owner@example.test "Synthetic Second Owner" "Unexpected Organisation"; then
   echo "Provisioning a second owner unexpectedly succeeded" >&2
