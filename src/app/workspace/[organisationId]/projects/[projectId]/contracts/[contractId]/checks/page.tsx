@@ -297,7 +297,7 @@ export default async function IntegrityPage({ params, searchParams }: {
           {runs.map(run => <li key={run.id} id={`check-run-${run.id}`} className="version-row">
             <div className="organisation-title">
               <strong className="capitalize" role="status">{run.status}</strong>
-              <p>Revision {run.revision} · Rules version {run.rulesVersion} · Executor version {run.executorVersion} ·{" "}
+              <p>Revision {run.revision} · Rules version {run.rulesVersion} · Executor version {run.executorVersion} · Parameter version {run.parametersVersion} ·{" "}
                 <time dateTime={run.requestedAt.toISOString()}>{entryDate.format(run.requestedAt)} UTC</time></p>
               <dl className="space-y-1">
                 {(Object.keys(savedCheckLabels) as SavedCheck[]).map(check => <div key={check} className="flex flex-wrap gap-x-2">

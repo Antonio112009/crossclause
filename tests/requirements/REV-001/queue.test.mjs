@@ -7,3 +7,7 @@ test("REV-001 a colleague queues selected checks, sees progress and the result, 
 
 test("REV-001 checks pinned schedules and retries failed runs or schedules under the original rules", () =>
   runBrowserFixture("tests/requirements/REV-001/schedule-run-browser.mjs"))
+
+
+test("REV-001 cancellation and revocation suppress worker outcomes and missing starter data is reported separately", () =>
+  runBrowserFixture("tests/requirements/REV-001/worker-boundaries-browser.mjs"))

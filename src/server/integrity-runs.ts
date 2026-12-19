@@ -65,6 +65,7 @@ export type IntegrityRun = {
   status: "queued" | "running" | "completed" | "failed" | "cancelled"
   revision: number
   rulesVersion: number
+  parametersVersion: number
   executorVersion: number
   retryOf: string | null
   retryOfSchedules: boolean
@@ -80,7 +81,7 @@ export function listIntegrityRuns(pool: Pool, scope: ContractScope, snapshotId: 
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<IntegrityRun>(`
       SELECT run_id AS id, checks, status, revision, rules_version AS "rulesVersion",
-        executor_version AS "executorVersion", result,
+        parameters_version AS "parametersVersion", executor_version AS "executorVersion", result,
         retry_of AS "retryOf",
         EXISTS (
           SELECT FROM crossclause.integrity_run AS source
