@@ -588,6 +588,16 @@
     "reopen": "Reopen security settings to review the latest requirement."
   },
   "snapshotCopy": {
+    "reviewOptions": "Review copy options",
+    "schedules": "Schedules for the new copy",
+    "schedulesHelp": "Choose saved versions in the destination project. Selected schedules are linked to the first saved revision of the copy.",
+    "loadSchedules": "Load available schedules",
+    "loadingSchedules": "Loading schedules…",
+    "reloadSchedules": "Reload available schedules",
+    "couldNotLoadSchedules": "Could not load schedules for this project. Check access and try again.",
+    "noSchedules": "There are no named snapshots in this project to use as schedules.",
+    "scheduleOption": "{title} · {name} · Revision {revision}",
+    "scheduleSelectionUnavailable": "Could not create the copy with these schedules. Reload the destination schedules and check access to both projects.",
     "destination": "Destination project",
     "unavailable": "Selected project unavailable",
     "refresh": "Refresh projects",
