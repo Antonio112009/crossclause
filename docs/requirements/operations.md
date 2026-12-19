@@ -85,6 +85,10 @@ When the isolated renderer is enabled in the walkthrough, read the saved-revisio
 
 Owners set retention by data type and explicitly confirm deletion after reviewing dependencies. Legal holds block purging. Clear indices, caches, derived data and files on deletion. Account for backup expiry.
 
+During isolated database recovery, accept an independently retained journal of confirmed integrity-run deletions. Validate the entire versioned journal before allocating the recovery volume. Each entry identifies the organisation, project, contract and run. Apply the journal in one transaction before returning the staged volume. Remove the matching runs and their notification receipts and detach retry links from surviving runs. Keep other runs, contract revisions, snapshots and audit events. Accept repeated entries and entries for records absent from the archive. A malformed journal or replay failure prevents the recovery volume from being returned.
+
+**Evidence.** [Confirmed integrity-run deletions replayed before recovery](../../tests/requirements/OPS-005/deletion-replay.test.mjs).
+
 In project settings, owners can review counts of contracts, saved revisions, named snapshots, internal notes and stored integrity runs for the selected project. Keep the same inventory available while the project is archived. Show a load failure separately from an empty project. Counts describe the primary database records in these categories. Files, indices and backups require their own verification before a purge.
 
 An organisation owner can place or release a preservation hold on a project, including an archived project. Require a reason and show the current state and its attributed history in project settings. Keep each decision as an immutable event. A retry preserves the event for that request and a competing change requires the owner to reopen the settings. A hold stays attached to the project across archive and restoration.

@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 set -euo pipefail
 
-if [[ "$#" != 1 || ! -d "$1" ]]; then
-  echo "Usage: bash scripts/restore-database.sh COMPLETED_BACKUP_DIRECTORY" >&2
+if ! [[ "$#" == 1 || ( "$#" == 3 && "$2" == --replay-deletions && -n "$3" ) ]] || [[ ! -d "$1" ]]; then
+  echo "Usage: bash scripts/restore-database.sh COMPLETED_BACKUP_DIRECTORY [--replay-deletions JOURNAL]" >&2
   exit 2
 fi
 
@@ -11,6 +11,27 @@ fail() {
   printf '%s\n' "$1" >&2
   exit 1
 }
+
+volume=
+container=
+staged=false
+replay_work=
+cleanup() {
+  local result=$?
+  if [[ "$container" =~ ^[0-9a-f]{64}$ ]] && ! docker rm --force "$container" >/dev/null 2>&1; then
+    printf 'Could not remove the recovery container %s.\n' "$container" >&2
+    result=1
+  fi
+  if [[ "$staged" == false && "$volume" =~ ^[0-9a-f]{64}$ ]] && ! docker volume rm "$volume" >/dev/null 2>&1; then
+    printf 'Could not remove the recovery volume %s.\n' "$volume" >&2
+    result=1
+  fi
+  if [[ -n "$replay_work" ]]; then rm -rf -- "$replay_work" || result=1; fi
+  exit "$result"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 archive=$(cd -- "$1" && pwd -P)
@@ -53,6 +74,29 @@ fi
   "$version" =~ ^application_version=[0-9A-Za-z][0-9A-Za-z.+-]{0,80}$ ]] ||
   fail "The backup format, timestamp or application version is unsupported."
 
+replay_count=
+if [[ "$#" == 3 ]]; then
+  [[ -f "$3" && ! -L "$3" ]] || fail "The deletion journal must be a regular file."
+  umask 077
+  replay_work=$(mktemp -d)
+  LC_ALL=C awk -F '\t' '
+    function uuid(value) {
+      return value ~ /^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$/
+    }
+    { sub(/\r$/, "") }
+    NR == 1 {
+      if ($0 != "crossclause-retention-deletions-1") exit 1
+      next
+    }
+    NF == 5 && $1 == "integrity-run" && uuid($2) && uuid($3) && uuid($4) && uuid($5) {
+      print $2 "\t" $3 "\t" $4 "\t" $5
+      next
+    }
+    { exit 1 }
+    END { if (NR == 0) exit 1 }
+  ' < "$3" > "$replay_work/entries.tsv" || fail "The deletion journal format or entries are invalid."
+fi
+
 secrets=(CROSSCLAUSE_DB_ADMIN_PASSWORD CROSSCLAUSE_MIGRATOR_PASSWORD CROSSCLAUSE_AUTH_PASSWORD CROSSCLAUSE_APP_PASSWORD)
 for name in "${secrets[@]}"; do
   [[ "${!name:-}" =~ ^[0-9a-f]{64}$ ]] || fail "Set $name to a separate 64-character hexadecimal database secret."
@@ -64,24 +108,6 @@ image=$(CROSSCLAUSE_IMAGE=unused CROSSCLAUSE_ORIGIN=https://localhost   docker c
   fail "The Compose database must use a pinned PostgreSQL image."
 
 started=$SECONDS
-volume=
-container=
-staged=false
-cleanup() {
-  local result=$?
-  if [[ "$container" =~ ^[0-9a-f]{64}$ ]] && ! docker rm --force "$container" >/dev/null 2>&1; then
-    printf 'Could not remove the recovery container %s.\n' "$container" >&2
-    result=1
-  fi
-  if [[ "$staged" == false && "$volume" =~ ^[0-9a-f]{64}$ ]] && ! docker volume rm "$volume" >/dev/null 2>&1; then
-    printf 'Could not remove the recovery volume %s.\n' "$volume" >&2
-    result=1
-  fi
-  exit "$result"
-}
-trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
 
 volume=$(docker volume create --driver local --label com.crossclause.purpose=recovery) ||
   fail "Could not allocate a recovery volume."
@@ -112,6 +138,26 @@ migrations=$(docker exec "$container" "${psql[@]}" -Atq -c 'SELECT count(*) FROM
   fail "Could not read the recovered Crossclause migration ledger."
 [[ "$migrations" =~ ^[1-9][0-9]*$ ]] || fail "The recovered Crossclause migration ledger is empty."
 
+if [[ -n "$replay_work" ]]; then
+  replay_count=$(
+    {
+      cat <<'SQL'
+CREATE TEMP TABLE integrity_deletions (
+  organisation_id uuid NOT NULL,
+  project_id uuid NOT NULL,
+  contract_id uuid NOT NULL,
+  run_id uuid NOT NULL
+);
+COPY pg_temp.integrity_deletions FROM STDIN;
+SQL
+      cat "$replay_work/entries.tsv" || exit 1
+      printf '%s\n' '\.'
+      cat "$root/deploy/replay-integrity-deletions.sql"
+    } | docker exec --interactive "$container" "${psql[@]}" --quiet -At --single-transaction --file - 2>/dev/null
+  ) || fail "Could not replay confirmed deletions in the recovery database."
+  [[ "$replay_count" =~ ^[0-9]+$ ]] || fail "The recovery database did not report the replay result."
+fi
+
 docker stop --time 60 "$container" >/dev/null || fail "Could not stop the recovery database."
 [[ $(docker inspect --format '{{.State.ExitCode}}' "$container") == 0 ]] ||
   fail "The recovery database did not shut down cleanly."
@@ -121,5 +167,8 @@ final_installation_checksums=$(verified_installation_checksums) &&
   [[ "$final_installation_checksums" == "$installation_checksums" ]] || fail "The backup changed during recovery."
 printf 'Staged Crossclause %s from %s in %ss.\n' "${version#application_version=}" "${created#created_utc=}" \
   "$((SECONDS - started))" >&2
+if [[ -n "$replay_count" ]]; then
+  printf 'Removed %s integrity runs while replaying confirmed deletions.\n' "$replay_count" >&2
+fi
 printf '%s\n' "$volume"
 staged=true
