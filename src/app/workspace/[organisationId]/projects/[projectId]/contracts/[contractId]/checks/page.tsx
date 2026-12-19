@@ -120,9 +120,9 @@ export default async function IntegrityPage({ params, searchParams }: {
   if (!checklist) return <IdentityUnavailable />
   const [report, runs] = checklist
   if (!report) notFound()
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, scheduleCoverage, previous, templateInputs, assignments } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, scheduleCoverage, previous, templateInputs, requiredSections, assignments } = report
   const questionPrompts = report.questionPrompts
-  const [questionDecisions, inspectionSources, removedNotes, questionText, assignmentText, colleagues, findingText] = await Promise.all([
+  const [questionDecisions, inspectionSources, removedNotes, questionText, assignmentText, colleagues, findingText, outlineText] = await Promise.all([
     questionPrompts?.length ? listDraftingDecisions(pool, scope, snapshot.revision).catch(() => null) : [],
     questionPrompts?.some(question => question.id === inspectionPeriodQuestion)
       ? listDraftingScheduleEvidence(pool, scope, snapshot.revision, { snapshotId: snapshot.id, includeInspection: true })
@@ -130,7 +130,7 @@ export default async function IntegrityPage({ params, searchParams }: {
     listNotesOnRemovedClauses(pool, scope, snapshot.revision).catch(() => null),
     getTranslations("draftingDecisions"), getTranslations("findingAssignment"),
     canDecide && findings.length ? listDiscussionColleagues(pool, scope).catch(() => null) : [],
-    getTranslations("findingStatus"),
+    getTranslations("findingStatus"), getTranslations("outlineCoverage"),
   ])
   const assignees = colleagues && [{ id: identity.actor.id, name: identity.actor.name }, ...colleagues]
   const assignmentLabels = {
@@ -189,6 +189,24 @@ export default async function IntegrityPage({ params, searchParams }: {
           </div>)}
         </dl> : <p>This template version has no required drafting inputs.</p>}
       </> : templateInputs === undefined && <p role="status">Required drafting inputs are unavailable. Reopen this report to check.</p>}
+      {requiredSections ? <section aria-labelledby="required-outline-heading">
+        <h3 id="required-outline-heading">{outlineText("title")}</h3>
+        <p>{outlineText("version", { name: requiredSections.name, version: requiredSections.version })}</p>
+        <ul className="list-disc ps-5">
+          {requiredSections.sections.map(section => {
+            const original = section.number + ". " + section.heading
+            return <li key={section.clause}>
+              {section.currentHeading === null ? original :
+                <Link className="underline" href={contractLink(contractHref, { revision: snapshot.revision, clause: section.clause })}>
+                  {original}
+                </Link>}
+              {" · "}{outlineText(section.currentHeading === null ? "missing" : "present")}
+              {section.currentHeading !== null && section.currentHeading !== section.heading &&
+                <>{" · "}{outlineText("renamed", { heading: section.currentHeading })}</>}
+            </li>
+          })}
+        </ul>
+      </section> : requiredSections === undefined && <p role="status">{outlineText("unavailable")}</p>}
       <h3>Linked schedules</h3>
       <p>{scheduleCoverage.summary}</p>
       {scheduleCoverage.schedules.length > 0 && <ul className="list-disc ps-5">

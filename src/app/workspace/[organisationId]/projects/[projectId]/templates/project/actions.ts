@@ -15,7 +15,8 @@ export async function publishProjectOutline(organisationId: string, projectId: s
   if (![organisationId, projectId, templateId, requestId].every(validUuid)) return t("unavailable")
   const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return t("unverified")
-  const outline = parseProjectTemplateOutline(form.get("name"), form.get("purpose"), form.get("headings"), form.getAll("requiredField"))
+  const outline = parseProjectTemplateOutline(form.get("name"), form.get("purpose"), form.get("headings"),
+    form.getAll("requiredField"), form.getAll("requiredSection"))
   if (!outline) return t("invalidOutline")
   const result = await publishProjectTemplateVersion(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,

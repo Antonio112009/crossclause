@@ -5,6 +5,7 @@ import type { Pool } from "pg"
 import { clausesAffectedByEdits } from "../lib/clause-impact.ts"
 import { noteText } from "../lib/clause-notes.ts"
 import { integrityDecisionOutcomes, isIntegrityDecisionOutcome, type IntegrityDecision } from "../lib/integrity-decisions.ts"
+import { targetTitle } from "../lib/contract.ts"
 import { contractLink } from "../lib/contract-links.ts"
 import {
   checkDraftIntegrity, checkStarterSections, findingSeverities, integrityClauseChecks, integrityCleanResult,
@@ -20,7 +21,7 @@ import { readContractSnapshot } from "./contract-snapshots.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
 import { readOrganisation, validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import { readProject } from "./projects.ts"
-import { readRequiredFieldsForContract } from "./project-templates.ts"
+import { readRequiredFieldsForContract, readRequiredOutlineForContract } from "./project-templates.ts"
 import { listLinkedScheduleSnapshots } from "./snapshot-schedules.ts"
 
 async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: string, rulesVersion: IntegrityRulesVersion) {
@@ -152,9 +153,18 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
   const requiredFields = report.canRun
     ? readRequiredFieldsForContract(pool, scope).catch(() => undefined)
     : null
-  const [history, register, template, assignments] = await Promise.all([
-    decisions, linked, requiredFields, listIntegrityAssignments(pool, scope, report.snapshot.revision, report.rulesVersion),
+  const [history, register, template, requiredOutline, assignments] = await Promise.all([
+    decisions, linked, requiredFields, readRequiredOutlineForContract(pool, scope).catch(() => undefined),
+    listIntegrityAssignments(pool, scope, report.snapshot.revision, report.rulesVersion),
   ])
+  const { draft } = report.contract
+  const requiredSections = requiredOutline && {
+    name: requiredOutline.name,
+    version: requiredOutline.version,
+    sections: requiredOutline.sections.map(section => ({
+      ...section, currentHeading: draft.order.includes(section.clause) ? targetTitle(section.clause, draft.clauses) : null,
+    })),
+  }
   const templateInputs = template && {
     name: template.name,
     version: template.version,
@@ -176,7 +186,7 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
   }
   const previous = register && !schedules.length ? await previousDecisions(pool, scope, report, history).catch(() => []) : []
   const { contract: _contract, ...scopeReport } = report
-  return { ...scopeReport, decisions: history, scheduleCoverage, previous, templateInputs, assignments }
+  return { ...scopeReport, decisions: history, scheduleCoverage, previous, templateInputs, requiredSections, assignments }
 }
 
 type DecisionInput = {
@@ -284,7 +294,7 @@ function markdownText(value: string) {
 }
 
 export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof readSnapshotIntegrity>>>, origin: string) {
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, scheduleCoverage, previous, templateInputs, assignments } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, scheduleCoverage, previous, templateInputs, requiredSections, assignments } = report
   const jurisdiction = governingLaw ? markdownText(governingLaw) : "To be selected"
   const evidenceLink = (clause?: typeof findings[number]["clause"]) =>
     new URL(contractLink(contractHref, { revision: snapshot.revision, clause }), origin).href
@@ -328,6 +338,19 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
         : ["This template version has no required drafting inputs."]),
       "",
     ] : templateInputs === undefined ? ["Required drafting inputs are unavailable. Reopen this report to check.", ""] : []),
+    ...(requiredSections ? [
+      "## Required outline sections",
+      "",
+      "- " + markdownText(requiredSections.name) + " · Version " + requiredSections.version,
+      "",
+      ...requiredSections.sections.map(section => {
+        const original = section.number + ". " + markdownText(section.heading)
+        if (section.currentHeading === null) return "- " + original + " · Missing"
+        const renamed = section.currentHeading === section.heading ? "" : " · Now " + markdownText(section.currentHeading)
+        return "- [" + original + "](" + evidenceLink(section.clause) + ") · Present" + renamed
+      }),
+      "",
+    ] : requiredSections === undefined ? ["Required outline sections are unavailable. Reopen this report to check.", ""] : []),
     "## Findings and evidence",
     "",
     ...(findings.length ? findings.flatMap(finding => [

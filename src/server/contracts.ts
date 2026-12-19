@@ -6,6 +6,7 @@ import { clauseWithParent } from "../lib/clause-hierarchy.ts"
 import { readDraft, remapDraftAnchors, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
 import { parseDraftingBrief, type DraftingBrief } from "../lib/drafting-brief.ts"
 import { governingLawName, parseGoverningLaw, type GoverningLaw } from "../lib/governing-law.ts"
+import { pinRequiredOutline } from "../lib/project-template-outlines.ts"
 import { parseReviewDates, type ReviewDates } from "../lib/review-dates.ts"
 import { findStarterTemplate, type StarterReference, type StarterTemplate } from "../lib/starter-templates.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
@@ -290,17 +291,18 @@ async function persistNewContract(client: PoolClient, scope: ContractScope, titl
   const requestId = copy?.requestId ?? contractId
   const sourceProjectId = copy?.sourceProjectId ?? null
   const reviewVariables = copy?.reviewVariables ?? []
+  const draft = copy?.draft ?? initialDraft(starter?.clauses ?? projectTemplate?.headings ?? ["Introduction"], projectTemplate?.headingDepths)
+  const requiredOutline = projectTemplate ? pinRequiredOutline(projectTemplate, draft.order) : null
   const result = await client.query<ContractSummary>(`
     INSERT INTO crossclause.contract (organisation_id, project_id, contract_id, created_by, title,
-      starter_template_id, starter_template_version, project_template_id, project_template_version)
-    SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8, $9
+      starter_template_id, starter_template_version, project_template_id, project_template_version, required_outline)
+    SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $12::jsonb
     WHERE crossclause.can_edit_project($1, $2) AND NOT $10::boolean
       AND ($11::uuid IS NULL OR crossclause.can_edit_project($1, $11))
     ON CONFLICT (organisation_id, project_id, contract_id) DO NOTHING
     RETURNING contract_id AS id, title
-  `, [...keys, projectTemplate?.withdrawn ?? false, sourceProjectId])
+  `, [...keys, projectTemplate?.withdrawn ?? false, sourceProjectId, requiredOutline])
   if (result.rows[0]) {
-    const draft = copy?.draft ?? initialDraft(starter?.clauses ?? projectTemplate?.headings ?? ["Introduction"], projectTemplate?.headingDepths)
     await client.query(`
       INSERT INTO crossclause.contract_revision
         (organisation_id, project_id, contract_id, revision, request_id, created_by, draft,

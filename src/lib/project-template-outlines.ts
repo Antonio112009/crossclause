@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { clauseTitleLimit } from "./contract.ts"
+import { clauseTitleLimit, type ClauseId } from "./contract.ts"
 import { draftingBriefFields, type DraftingBriefField } from "./drafting-brief.ts"
 
 export const projectTemplateNameLimit = 120
@@ -8,7 +8,12 @@ export const projectTemplateHeadingLimit = 40
 export const projectTemplateOutlineLimit = projectTemplateHeadingLimit * (clauseTitleLimit + projectTemplateHeadingLimit)
 
 export type ProjectTemplateHeadings = { headings: string[]; headingDepths?: number[] | null }
-export type ProjectTemplateOutline = ProjectTemplateHeadings & { name: string; purpose: string; requiredFields: DraftingBriefField[] }
+export type ProjectTemplateOutline = ProjectTemplateHeadings & {
+  name: string; purpose: string; requiredFields: DraftingBriefField[]; requiredSections?: number[]
+}
+export type RequiredProjectOutline = {
+  name: string; version: number; sections: { clause: ClauseId; heading: string; number: string }[]
+}
 
 function validHeadingDepths(depths: readonly number[], count: number) {
   return depths.length === count && depths.every((depth, index) =>
@@ -38,28 +43,57 @@ export function projectTemplateHeadingRows({ headings, headingDepths }: ProjectT
 
 export function validateProjectTemplateOutline(input: Omit<ProjectTemplateOutline, "requiredFields"> & { requiredFields?: DraftingBriefField[] }) {
   if (input.headingDepths != null && !validHeadingDepths(input.headingDepths, input.headings.length)) return null
-  return parseProjectTemplateOutline(input.name, input.purpose, projectTemplateOutlineText(input), input.requiredFields)
+  return parseProjectTemplateOutline(input.name, input.purpose, projectTemplateOutlineText(input), input.requiredFields, input.requiredSections)
 }
 
-export function parseProjectTemplateOutline(nameInput: unknown, purposeInput: unknown, outlineInput: unknown,
-  fieldInput: unknown = []): ProjectTemplateOutline | null {
-  if (typeof nameInput !== "string" || typeof purposeInput !== "string" || typeof outlineInput !== "string" ||
-    !Array.isArray(fieldInput) || fieldInput.length > draftingBriefFields.length) return null
-  const requested = new Set(fieldInput)
-  const requiredFields = draftingBriefFields.map(field => field.name).filter(name => requested.has(name))
-  if (requiredFields.length !== requested.size) return null
-  const outline = outlineInput.replace(/\r\n/g, "\n")
+export function parseProjectTemplateHeadings(input: unknown): ProjectTemplateHeadings | null {
+  if (typeof input !== "string") return null
+  const outline = input.replace(/\r\n/g, "\n")
   if (outline.length > projectTemplateOutlineLimit) return null
-  const name = nameInput.trim()
-  const purpose = purposeInput.trim()
   const lines = outline.split("\n").filter(line => line.trim())
   const headings = lines.map(line => line.trim())
   const margins = lines.map(line => /^ */.exec(line)![0].length)
   const headingDepths = margins.map(margin => margin <= 1 ? 0 : margin / 2)
-  if (!name || name.length > projectTemplateNameLimit || /[\0\r\n]/.test(name) ||
-    purpose.length > projectTemplatePurposeLimit || purpose.includes("\0") ||
-    !headings.length || headings.length > projectTemplateHeadingLimit ||
+  if (!headings.length || headings.length > projectTemplateHeadingLimit ||
     headings.some(heading => heading.length > clauseTitleLimit || /[\0\r]/.test(heading)) ||
     !validHeadingDepths(headingDepths, headings.length)) return null
-  return { name, purpose, headings, requiredFields, ...(headingDepths.some(depth => depth > 0) && { headingDepths }) }
+  return { headings, ...(headingDepths.some(depth => depth > 0) && { headingDepths }) }
+}
+
+function requiredPositions(input: unknown, count: number) {
+  if (!Array.isArray(input) || input.length > projectTemplateHeadingLimit) return null
+  const selected: number[] = []
+  for (const value of input) {
+    const position = typeof value === "string" && /^[1-9]\d?$/.test(value) ? Number(value) : value
+    if (typeof position !== "number" || !Number.isInteger(position) || position < 1 || position > count) return null
+    selected.push(position)
+  }
+  return [...new Set(selected)].sort((left, right) => left - right)
+}
+
+export function parseProjectTemplateOutline(nameInput: unknown, purposeInput: unknown, outlineInput: unknown,
+  fieldInput: unknown = [], sectionInput: unknown = []): ProjectTemplateOutline | null {
+  if (typeof nameInput !== "string" || typeof purposeInput !== "string" ||
+    !Array.isArray(fieldInput) || fieldInput.length > draftingBriefFields.length) return null
+  const name = nameInput.trim()
+  const purpose = purposeInput.trim()
+  if (!name || name.length > projectTemplateNameLimit || /[\0\r\n]/.test(name) ||
+    purpose.length > projectTemplatePurposeLimit || purpose.includes("\0")) return null
+  const requested = new Set(fieldInput)
+  const requiredFields = draftingBriefFields.map(field => field.name).filter(name => requested.has(name))
+  const outline = parseProjectTemplateHeadings(outlineInput)
+  if (!outline || requiredFields.length !== requested.size) return null
+  const requiredSections = requiredPositions(sectionInput, outline.headings.length)
+  if (!requiredSections) return null
+  return { ...outline, name, purpose, requiredFields, ...(requiredSections.length > 0 && { requiredSections }) }
+}
+
+export function pinRequiredOutline(template: ProjectTemplateOutline & { version: number }, order: readonly ClauseId[]): RequiredProjectOutline | null {
+  if (!template.requiredSections?.length) return null
+  const rows = projectTemplateHeadingRows(template)
+  const sections = template.requiredSections.map(position => {
+    const { heading, number } = rows[position - 1]
+    return { clause: order[position - 1], heading, number }
+  })
+  return { name: template.name, version: template.version, sections }
 }

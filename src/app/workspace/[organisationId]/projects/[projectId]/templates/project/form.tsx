@@ -4,13 +4,14 @@
 import { useActionState, useId, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { draftingBriefFields } from "@/lib/drafting-brief"
-import { projectTemplateHeadingLimit, projectTemplateHeadingRows, projectTemplateNameLimit, projectTemplateOutlineLimit,
+import { parseProjectTemplateHeadings, projectTemplateHeadingLimit, projectTemplateHeadingRows, projectTemplateNameLimit, projectTemplateOutlineLimit,
   projectTemplateOutlineText, projectTemplatePurposeLimit, type ProjectTemplateHeadings, type ProjectTemplateOutline } from "@/lib/project-template-outlines"
 
-export function TemplateOutlineForm({ action, sourceOutline, initial, indentation, submitLabel = "Save template outline" }: {
+export function TemplateOutlineForm({ action, sourceOutline, initial, indentation, requiredSectionLabels, submitLabel = "Save template outline" }: {
   sourceOutline?: ProjectTemplateHeadings
   initial?: ProjectTemplateOutline
   indentation: string
+  requiredSectionLabels: { title: string; instruction: string }
   submitLabel?: string
   action: (_previous: string | null, form: FormData) => Promise<string | null>
 }) {
@@ -23,6 +24,22 @@ export function TemplateOutlineForm({ action, sourceOutline, initial, indentatio
   const [headings, setHeadings] = useState(() => proposed ? projectTemplateOutlineText(proposed) : "")
   const [requiredFields, setRequiredFields] = useState(initial?.requiredFields ?? [])
   const [selected, setSelected] = useState<number[]>([])
+
+  const outline = parseProjectTemplateHeadings(headings)
+  const rows = outline ? projectTemplateHeadingRows(outline) : []
+  const [required, setRequired] = useState(() => new Map(
+    (initial?.requiredSections ?? []).map(position => {
+      const row = rows[position - 1]
+      return [row.number, row.heading] as const
+    }),
+  ))
+
+  function changeHeadings(value: string) {
+    const next = parseProjectTemplateHeadings(value)
+    if (next) setRequired(previous => new Map(projectTemplateHeadingRows(next).flatMap(({ number, heading }) =>
+      previous.get(number) === heading ? [[number, heading] as const] : [])))
+    setHeadings(value)
+  }
 
   return <form className="identity-form" action={submit}>
     <fieldset disabled={pending}>
@@ -47,16 +64,37 @@ export function TemplateOutlineForm({ action, sourceOutline, initial, indentatio
           </label></li>
         })}</ul>
         <Button type="button" variant="outline" disabled={!selected.length}
-          onClick={() => setHeadings(projectTemplateOutlineText(sourceOutline, selected))}>
+          onClick={() => changeHeadings(projectTemplateOutlineText(sourceOutline, selected))}>
           {headings ? "Replace outline with selected headings" : "Use selected headings"}
         </Button>
       </div>}
       <div className="identity-input">
         <label htmlFor={formId + "-headings"}>Clause headings, one per line</label>
-        <textarea id={formId + "-headings"} name="headings" value={headings} onChange={event => setHeadings(event.target.value)}
+        <textarea id={formId + "-headings"} name="headings" value={headings} onChange={event => changeHeadings(event.target.value)}
           rows={5} required maxLength={projectTemplateOutlineLimit} aria-describedby={formId + "-indentation"} />
         <p id={formId + "-indentation"}>{indentation}</p>
       </div>
+      {rows.length > 0 && <details className="space-y-2">
+        <summary>{requiredSectionLabels.title}</summary>
+        <p>{requiredSectionLabels.instruction}</p>
+        <div className="space-y-2" role="group" aria-label={requiredSectionLabels.title}>
+          {rows.map(({ number, heading, depth }, index) => <label key={number} className="flex items-center gap-2"
+            style={depth ? { marginInlineStart: Math.min(depth, 6) * 12 } : undefined}>
+            <input type="checkbox" name="requiredSection" value={index + 1} className="size-4" style={{ minHeight: 0, padding: 0 }}
+              checked={required.get(number) === heading}
+              onChange={event => {
+                const checked = event.target.checked
+                setRequired(previous => {
+                  const next = new Map(previous)
+                  if (checked) next.set(number, heading)
+                  else next.delete(number)
+                  return next
+                })
+              }} />
+            {number}. {heading}
+          </label>)}
+        </div>
+      </details>}
       <details className="space-y-2">
         <summary>Inputs to collect</summary>
         <div className="space-y-2" role="group" aria-label="Drafting brief inputs">
