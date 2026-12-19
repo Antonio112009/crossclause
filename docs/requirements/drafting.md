@@ -287,9 +287,9 @@ An editor can apply a conflict-free preview as a new revision. Bind the action t
 
 <a id="doc-018"></a>
 
-### DOC-018 · M1 · draft · Propose clause changes for decision
+### DOC-018 · M0 · draft · Propose clause changes for decision
 
-An editor, or the assistant within its [session scope](assistant.md#ast-005), can record a change proposal against a clause instead of editing the text. A proposal holds a short number that is unique within the contract and stays clear when dictated, the clause and base revision, the current and proposed wording as a diff, the reason, an optional risk scenario, the expected effect and its sources. Add the passages and documents found by [impact analysis](connections.md#lnk-002) and an optional translation and plain-language explanation in the conversation language ([UX-002](interface.md#ux-002)). Statuses are proposed, accepted, held, rejected, withdrawn and superseded. Show each open proposal beside its clause, with the proposed wording highlighted in context on the sheet before any decision.
+An editor can record a change proposal against a clause instead of editing the text. This works without a model or assistant. A proposal holds a short number that is unique within the contract and stays clear when [dictated](interface.md#ux-018), the clause and base revision, the current and proposed wording as a diff, the reason, an optional risk scenario, the expected effect and its sources. Record each source as a reference with a short note, and label a statement without a source as judgement. [LAW-012](evidence.md#law-012) later adds how each source was checked. Add the passages and documents found by [impact analysis](connections.md#lnk-002). The assistant can also create proposals under [AST-008](assistant.md#ast-008). Statuses are proposed, accepted, held, rejected, withdrawn and superseded. Show each open proposal beside its clause, with the proposed wording highlighted in context on the sheet before any decision.
 
 Editors decide proposals one at a time or as a batch and can accept only some of them. Before applying, repeat the chosen numbers with their clauses for confirmation. Apply accepted proposals as one attributed revision per decision and leave held proposals open. If the clause changed after the base revision, show the conflict and require a refreshed proposal. A rejection needs a reason. A proposal never changes the text by itself.
 
@@ -297,13 +297,13 @@ Editors decide proposals one at a time or as a batch and can accept only some of
 
 <a id="doc-019"></a>
 
-### DOC-019 · M1 · draft · Keep a rationale history for each clause
+### DOC-019 · M0 · draft · Keep a rationale history for each clause
 
-Each clause has a rationale history beside its text. An entry records a saved change to the clause ([DOC-014](#doc-014)) or a decision to keep its wording, with the reason, sources, originating proposal or decision, author and UTC time. An accepted [proposal](#doc-018) creates an entry. Editors can add an entry, correct it or mark it superseded, and a correction keeps the earlier wording. An entry can record a recommendation the team declined and why. Mark saved changes to the clause that have no recorded reason.
+Each clause has a rationale history beside its text. An entry records a saved change to the clause ([DOC-014](#doc-014)) or a decision to keep its wording, with the reason, sources, originating proposal or decision, author and UTC time. Editors write entries by hand, and no model or assistant is needed. An accepted [proposal](#doc-018) creates an entry. Editors can add an entry, correct it or mark it superseded, and a correction keeps the earlier wording. An entry can record a recommendation the team declined and why. Mark saved changes to the clause that have no recorded reason.
 
 Show the history in the Clause panel newest first, and beside each change in a version comparison. Follow the clause through moves and renumbering by its stable identity. The history is internal. Exclude it from client copies, shared links and ordinary exports. An editor can export a separate internal report listing each clause with its current wording, reasons and sources, under the same export permission as the [Markdown integrity report](#doc-006).
 
-**Acceptance.** Change a payment term from 14 to 30 days with the reason that the client prefers it. Asking why the term is 30 days returns that dated entry. Reverse a claim period after a later legal review and see both entries with their dates. A client PDF contains no rationale. An unexplained edit appears as missing a reason.
+**Acceptance.** Change a payment term from 14 to 30 days with the reason that the client prefers it. Opening the clause’s rationale shows that dated entry with its reason and source. Reverse a claim period after a later legal review and see both entries with their dates. A client PDF contains no rationale. An unexplained edit appears as missing a reason.
 
 <a id="doc-020"></a>
 

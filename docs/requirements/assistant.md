@@ -63,7 +63,7 @@ Provide an AI Actions History view over the [shared activity log](integrations.m
 
 ### AST-008 · M1 · draft · Turn discussion into proposals and rationale
 
-When the assistant suggests wording in chat, present it as a [proposal](drafting.md#doc-018) card with the diff, reason, scenario, effect, sources and affected passages rather than as free text. Offer to record the outcome of a discussion as a [rationale entry](drafting.md#doc-019) or an [open question](review.md#rev-020). Show the draft entry for editing and save it only after confirmation. Never record what the user did not confirm.
+When the assistant suggests wording in chat, present it as a [proposal](drafting.md#doc-018) card with the diff, reason, scenario, effect, sources and affected passages rather than as free text. Add an optional translation and plain-language explanation in the conversation language ([UX-002](interface.md#ux-002)). Offer to record the outcome of a discussion as a [rationale entry](drafting.md#doc-019) or an [open question](review.md#rev-020). Show the draft entry for editing and save it only after confirmation. Never record what the user did not confirm.
 
 When asked why a clause reads as it does, answer from its rationale history with dates and sources first, and label any new reasoning as new. Before proposing a change that contradicts a recorded decision, show that decision and its reason.
 
