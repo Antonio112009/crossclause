@@ -6,7 +6,8 @@ import { withOrganisationRead, type OrganisationScope } from "./organisations.ts
 
 type DraftingQuestionRow = {
   projectId: string; project: string; contractId: string; title: string
-  starterId: string | null; starterVersion: number | null; paymentTiming: string | null; recorded: { question: string; state: string; needsReview: boolean }[]
+  starterId: string | null; starterVersion: number | null; paymentTiming: string | null; ourRole: string | null
+  recorded: { question: string; state: string; needsReview: boolean }[]
 }
 
 export function openOrganisationDraftingQuestions(pool: Pool, scope: OrganisationScope, location: "workspace" | "home" = "workspace") {
@@ -22,7 +23,7 @@ export function openOrganisationDraftingQuestions(pool: Pool, scope: Organisatio
       SELECT draft.* FROM visible_organisation LEFT JOIN LATERAL (
         SELECT c.project_id AS "projectId", project.name AS project, c.contract_id AS "contractId", c.title,
           c.starter_template_id AS "starterId", c.starter_template_version AS "starterVersion",
-          head.drafting_brief->>'paymentTiming' AS "paymentTiming", coalesce((
+          head.drafting_brief->>'paymentTiming' AS "paymentTiming", head.drafting_brief->>'ourRole' AS "ourRole", coalesce((
             SELECT jsonb_agg(jsonb_build_object('question', decision.question, 'state', decision.state, 'needsReview', decision."needsReview"))
             FROM (${draftingDecisionRowsSql("directory")}) AS decision
           ), '[]'::jsonb) AS recorded
@@ -39,7 +40,9 @@ export function openOrganisationDraftingQuestions(pool: Pool, scope: Organisatio
     return rows.flatMap(row => {
       if (!row.projectId) return []
       const recorded = new Map(row.recorded.map(decision => [decision.question, decision]))
-      const questions = contractDraftingQuestions(row.starterId, row.starterVersion, row.paymentTiming).flatMap(question => {
+      const questions = contractDraftingQuestions(row.starterId, row.starterVersion, {
+        paymentTiming: row.paymentTiming ?? undefined, ourRole: row.ourRole ?? undefined,
+      }).flatMap(question => {
         const decision = recorded.get(question.id)
         return !decision || decision.state === "reopened" || decision.needsReview
           ? [{ ...question, needsReview: decision?.needsReview ?? false }] : []

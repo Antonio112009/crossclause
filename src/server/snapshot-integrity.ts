@@ -47,7 +47,7 @@ async function snapshotFindings(pool: Pool, scope: ContractScope, snapshotId: st
     reviewScope: localReviewScope(governingLaw, contract.reviewDates),
     starter, coveredClauses, rulesVersion, findings: integrityReviewFindings(findings, starter?.missing ?? []),
     questionPrompts: contract.canEdit ? draftingQuestions(
-      contractDraftingQuestions(contract.starterId, contract.starterVersion, contract.draftingBrief.paymentTiming, { deepReview: true }),
+      contractDraftingQuestions(contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true }),
       contract.draft, contract.draft.order[0],
     ) : null,
   }

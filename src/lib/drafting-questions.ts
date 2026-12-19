@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { targetTitle, type ClauseId, type OrderedDraft } from "./contract.ts"
+import type { DraftingBrief } from "./drafting-brief.ts"
 import { findStarterVersion, type StarterQuestion } from "./starter-templates.ts"
 
 const generalDraftingQuestions = [
@@ -33,9 +34,32 @@ const prepaidExitQuestion: StarterQuestion = {
   reason: "Agree how to charge for completed work and what happens to any remaining prepaid balance.",
 }
 
-type DraftingQuestion = StarterQuestion & { deepReview?: "precedence" | "support" }
+type DraftingQuestion = StarterQuestion & { deepReview?: "precedence" | "support"; roleSpecific?: true }
 
-export const conditionalPaymentQuestions: readonly DraftingQuestion[] = [...acceptancePaymentQuestions, prepaidExitQuestion]
+const changeControlClause = { clause: "Change control", otherClauseTitles: ["Changes", "Change requests", "Scope changes"] }
+const customerChangeQuestion: DraftingQuestion = {
+  ...changeControlClause, id: "customer-change-authorisation", material: true, roleSpecific: true,
+  text: "Who must authorise an increase in scope or price before the extra work starts?",
+  reason: "Agree who can approve the change and how the customer will receive the revised scope and cost.",
+}
+const supplierChangeQuestion: DraftingQuestion = {
+  ...changeControlClause, id: "supplier-change-approval", material: true, roleSpecific: true,
+  text: "How will you record approval of the revised price and timetable before starting extra work?",
+  reason: "Agree how the supplier can show that the customer accepted the new price and deadlines.",
+}
+
+export const conditionalDraftingQuestions: readonly DraftingQuestion[] = [
+  ...acceptancePaymentQuestions, prepaidExitQuestion, customerChangeQuestion, supplierChangeQuestion,
+]
+
+function questionForRole(role?: string) {
+  switch (role?.trim().toLowerCase()) {
+    case "customer": case "client": case "buyer": case "заказчик": case "клиент": case "покупатель":
+      return customerChangeQuestion
+    case "supplier": case "provider": case "service provider": case "поставщик": case "исполнитель":
+      return supplierChangeQuestion
+  }
+}
 
 export const schedulePrecedenceQuestion = "deep-schedule-precedence"
 
@@ -51,7 +75,8 @@ export const deepDraftingQuestions: readonly DraftingQuestion[] = [
 ]
 
 export function contractDraftingQuestions(
-  starterId: string | null, starterVersion: number | null, paymentTiming?: string | null,
+  starterId: string | null, starterVersion: number | null,
+  { paymentTiming, ourRole }: Pick<DraftingBrief, "paymentTiming" | "ourRole"> = {},
   { deepReview = false } = {},
 ): readonly DraftingQuestion[] {
   const base = starterId === null && starterVersion === null
@@ -59,7 +84,8 @@ export function contractDraftingQuestions(
     : findStarterVersion(starterId, starterVersion)?.questions ?? []
   const paymentQuestions = paymentTiming === "after-acceptance" ? acceptancePaymentQuestions
     : paymentTiming === "full-prepayment" ? [prepaidExitQuestion] : []
-  return [...paymentQuestions, ...base, ...(deepReview ? deepDraftingQuestions : [])]
+  const roleQuestion = questionForRole(ourRole)
+  return [...paymentQuestions, ...(roleQuestion ? [roleQuestion] : []), ...base, ...(deepReview ? deepDraftingQuestions : [])]
 }
 
 export const draftingDecisionLabels = {

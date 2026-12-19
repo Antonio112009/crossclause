@@ -65,7 +65,7 @@ export default async function ContractPage({ params, searchParams }: {
   const canEdit = !fixed && contract.canEdit
   const starter = canEdit ? findStarterVersion(contract.starterId, contract.starterVersion) : undefined
   const questions = canEdit ? contractDraftingQuestions(
-    contract.starterId, contract.starterVersion, contract.draftingBrief.paymentTiming, { deepReview: true },
+    contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true },
   ) : []
   const [decisions, scheduleEvidence] = await Promise.all([
     canEdit ? listDraftingDecisions(pool, scope).catch(() => undefined) : undefined,

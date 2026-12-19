@@ -38,12 +38,31 @@ test("REV-010 an unanswered material question from the active clause leads after
   const order = starter.clauses.map(() => `clause-${randomUUID()}`)
   const clauses = Object.fromEntries(order.map((id, index) => [id, { attrs: { title: starter.clauses[index] } }]))
   const draft = { order, clauses }
-  const ranked = draftingQuestions(contractDraftingQuestions("sow", 1, "after-acceptance"), draft, order[4])
+  const ranked = draftingQuestions(contractDraftingQuestions("sow", 1, { paymentTiming: "after-acceptance" }), draft, order[4])
   const answered = new Set(["payment-inspection-period", "payment-inspection-no-response"])
   const remaining = ranked.filter(question => !answered.has(question.id))
   assert.deepEqual(remaining.slice(0, 3).map(question => question.id),
     ["payment-inspection-start", "acceptance-evidence", "scope-exclusions"])
   assert.equal(remaining.find(question => question.material)?.id, "acceptance-evidence")
+})
+
+test("REV-010 explicit roles select one material question without guessing from ambiguous wording", () => {
+  const select = ourRole => contractDraftingQuestions(null, null, { ourRole }).filter(question => question.roleSpecific)
+  for (const role of ["Customer", " client ", "Заказчик"]) {
+    assert.deepEqual(select(role).map(question => question.id), ["customer-change-authorisation"])
+    assert.equal(select(role)[0].material, true)
+  }
+  for (const role of ["SUPPLIER", "Service provider", "Исполнитель"]) {
+    assert.deepEqual(select(role).map(question => question.id), ["supplier-change-approval"])
+  }
+  for (const role of [undefined, "", "Prospective client", "Customer and supplier"]) assert.deepEqual(select(role), [])
+
+  const first = "clause-" + randomUUID()
+  const second = "clause-" + randomUUID()
+  const clauses = { [first]: { attrs: { title: "Change control" } }, [second]: { attrs: { title: "Change requests" } } }
+  const options = select("Customer")
+  assert.equal(draftingQuestions(options, { order: [first], clauses }, first)[0].target, first)
+  assert.equal(draftingQuestions(options, { order: [first, second], clauses }, first)[0].target, undefined)
 })
 
 test("REV-010 the working editor surfaces the current starter question without taking focus in Chromium", () =>
