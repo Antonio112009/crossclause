@@ -60,10 +60,13 @@ export default async function IntegrityDeletionPage({ params, searchParams }: {
                 <p>{t("snapshot", { name: item.snapshotName, revision: item.revision })}</p>
                 <p>{t("completedAt")} <time dateTime={item.completedAt.toISOString()}>{date(item.completedAt)} UTC</time></p>
                 <p>{t("retries", { count: Number(item.retryCount) })}</p>
-                {item.requestedAt && item.author ? <p role="status">
-                  {t("recorded", { author: item.author })}{" "}
-                  <time dateTime={item.requestedAt.toISOString()}>{date(item.requestedAt)} UTC</time>
-                </p> : <IntegrityDeletionConfirmationForm
+                {item.requestedAt && item.author && item.requestId ? <>
+                  <p role="status">
+                    {t("recorded", { author: item.author })}{" "}
+                    <time dateTime={item.requestedAt.toISOString()}>{date(item.requestedAt)} UTC</time>
+                  </p>
+                  <p>{t("requestReference")} <code>{item.requestId}</code></p>
+                </> : <IntegrityDeletionConfirmationForm
                   action={confirmIntegrityDeletion.bind(null, organisationId, projectId, { contractId, runId, policyVersion, holdVersion },
                     randomUUID(), afterKey)}
                   confirm={t("confirm")} submitLabel={t("submit")} pendingLabel={t("saving")} />}

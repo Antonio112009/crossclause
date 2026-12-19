@@ -126,6 +126,7 @@ try {
     FROM crossclause.integrity_deletion_request WHERE project_id = $1
   `, [scope.projectId])).rows)
   const [record, ...otherRecords] = await readRequests(scope)
+  await ownerRow.getByText(record.requestId, { exact: true }).waitFor()
   assert.deepEqual(otherRecords, [])
   assert.deepEqual(record, { requestId: record.requestId, runId: dueRun, snapshotId: snapshot.id, revision: 1,
     policyVersion: 3, holdVersion: 2, recordedBy: actorId, author: "Browser Owner" })
