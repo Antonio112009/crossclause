@@ -207,6 +207,8 @@ bash scripts/report-integrity-backup-expiry.sh /mnt/crossclause-backups ORGANISA
 
 Run the report against the installation where the deletion completed. It reads the selected local archive directory and reports the last scheduled expiry in UTC. `overdue` means the archive is still present after its date. `unknown` means the directory changed during the scan, an archive could not be inspected, or a matching archive has no valid recorded date. `none` means the selected directory holds no matching archive. Retain the independent deletion journal and account for copies on other storage separately.
 
+Pass `--publish` immediately after the request identifier to share the aggregate result with the project owner. The completed deletions page in project settings shows the inspection time and reported expiry. A newer inspection supersedes an older one. The report retains no storage paths or archive contents.
+
 ### Schedule a daily backup on Linux
 
 Use the systemd user timer as the same operator who runs Compose. Set the installation directory to the directory containing `compose.yaml` and `.env`. Use separate encrypted backup storage and create the marker while it is mounted. A missing marker fails the job before the backup starts.

@@ -201,13 +201,27 @@ test "$(run_sql "SELECT count(*) FROM crossclause.integrity_run WHERE organisati
 test "$(run_sql 'SELECT count(*) FROM crossclause.integrity_deletion_request')" = 5
 
 report() {
-  bash scripts/report-integrity-backup-expiry.sh "$1" "$organisation" "$project" "${2:-$request}" "${options[@]}"
+  bash scripts/report-integrity-backup-expiry.sh "$1" "$organisation" "$project" "${2:-$request}" "${@:3}" "${options[@]}"
 }
 archived_after_purge=$(CROSSCLAUSE_BACKUP_RETENTION_DAYS=30 bash scripts/backup-database.sh "$work/after" "${options[@]}")
 test "$(report "$work/after")" = $'status=none\naffected_archives=0\nunknown_archives=0\ninventory_changed=false\nlast_expiry_utc=none'
 cp -R -- "$archived_after_purge" "$work/archives/"
 expected=$'status=scheduled\naffected_archives=2\nunknown_archives=0\ninventory_changed=false\nlast_expiry_utc='"$last_expiry_utc"
 test "$(report "$work/archives")" = "$expected"
+test "$(run_sql 'SELECT count(*) FROM crossclause.integrity_backup_expiry_report')" = 0
+test "$(report "$work/archives" "$request" --publish)" = "$expected"$'\npublication=published'
+report_value="SELECT state || ':' || affected_archives || ':' || extract(epoch FROM last_expiry_at)::bigint
+  FROM crossclause.integrity_backup_expiry_report WHERE organisation_id = '$organisation' AND request_id = '$request'"
+test "$(run_sql "$report_value")" = "dated:2:$last_expiry"
+run_sql "UPDATE crossclause.integrity_backup_expiry_report SET inspected_at = clock_timestamp() + interval '1 minute'
+  WHERE organisation_id = '$organisation' AND request_id = '$request'" >/dev/null
+none=$'status=none\naffected_archives=0\nunknown_archives=0\ninventory_changed=false\nlast_expiry_utc=none'
+test "$(report "$work/after" "$request" --publish)" = "$none"$'\npublication=superseded'
+test "$(run_sql "$report_value")" = "dated:2:$last_expiry"
+run_sql "UPDATE crossclause.integrity_backup_expiry_report SET inspected_at = '2000-01-01Z'
+  WHERE organisation_id = '$organisation' AND request_id = '$request'" >/dev/null
+test "$(report "$work/after" "$request" --publish)" = "$none"$'\npublication=published'
+test "$(run_sql "SELECT state FROM crossclause.integrity_backup_expiry_report WHERE request_id = '$request'")" = none
 
 mv -- "$legacy" "$work/archives/renamed-undated-archive"
 test "$(report "$work/archives")" = $'status=unknown\naffected_archives=3\nunknown_archives=1\ninventory_changed=false\nlast_expiry_utc=unknown'

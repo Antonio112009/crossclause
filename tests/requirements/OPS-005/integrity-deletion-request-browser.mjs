@@ -5,13 +5,13 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract } from "../../../src/server/contracts.ts"
-import { requestIntegrityDeletion } from "../../../src/server/integrity-deletion-requests.ts"
+import { listCompletedIntegrityDeletions, requestIntegrityDeletion } from "../../../src/server/integrity-deletion-requests.ts"
 import { enqueueIntegrityRun, integrityCheck, processIntegrityRun } from "../../../src/server/integrity-runs.ts"
 import { withOrganisationRead, withOrganisationWrite } from "../../../src/server/organisations.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { saveProjectHold } from "../../../src/server/project-holds.ts"
 import { saveProjectRetention } from "../../../src/server/project-retention.ts"
-import { createProject } from "../../../src/server/projects.ts"
+import { createProject, readProjectSettings, setProjectArchived } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -142,6 +142,65 @@ try {
 
   const { rows } = await fixtureAdmin.query(`SELECT status FROM crossclause.integrity_run WHERE run_id = $1`, [dueRun])
   assert.deepEqual(rows, [{ status: "completed" }])
+
+  const completed = review + "/completed"
+  await owner.getByRole("link", { name: "Completed deletions", exact: true }).click()
+  await owner.getByText("There are no completed deletions on this page.", { exact: true }).waitFor()
+  assert.equal((await editor.request.get(completed)).status(), 404)
+
+  const key = [organisationId, scope.projectId, record.requestId]
+  const result = await fixtureAdmin.query(`SELECT crossclause.complete_integrity_deletion($1, $2, $3) AS decision`, key)
+  assert.equal(result.rows[0].decision, "completed")
+  await owner.reload()
+  await owner.getByText("No backup expiry report has been published.", { exact: true }).waitFor()
+  await owner.getByText(record.requestId, { exact: true }).waitFor()
+
+  const inspectedAt = "2026-03-10T12:15:00.000Z"
+  const expiryAt = "2099-03-31T12:00:00.000Z"
+  await fixtureAdmin.query(`INSERT INTO crossclause.integrity_backup_expiry_report
+    (organisation_id, project_id, request_id, inspected_at, state, affected_archives, unknown_archives, inventory_changed, last_expiry_at)
+    VALUES ($1, $2, $3, $4, 'dated', 2, 0, false, $5)`, [...key, inspectedAt, expiryAt])
+  await owner.reload()
+  await owner.getByText("Last scheduled backup expiry", { exact: false }).waitFor()
+  await owner.locator(`time[datetime="${expiryAt}"]`).waitFor()
+  await owner.locator(`time[datetime="${inspectedAt}"]`).waitFor()
+  await owner.getByText("2 matching archives", { exact: true }).waitFor()
+  assert.equal(await listCompletedIntegrityDeletions(pool, editorScope, null), null)
+  assert.equal(await listCompletedIntegrityDeletions(pool, { ...scope, organisationId: randomUUID() }, null), null)
+  const editorReport = await withOrganisationRead(pool, editorScope, client => client.query(`
+    SELECT FROM crossclause.integrity_backup_expiry_report WHERE request_id = $1`, [record.requestId]))
+  assert.equal(editorReport.rowCount, 0)
+  await assert.rejects(withOrganisationWrite(pool, scope, client => client.query(`
+    UPDATE crossclause.integrity_backup_expiry_report SET affected_archives = 0 WHERE request_id = $1`, [record.requestId])), { code: "42501" })
+
+  await fixtureAdmin.query(`WITH fixture AS (
+    INSERT INTO crossclause.integrity_deletion_request
+      (organisation_id, project_id, contract_id, run_id, snapshot_id, revision, completed_at, policy_version, hold_version,
+       request_id, recorded_by, author_name)
+    SELECT organisation_id, project_id, contract_id, gen_random_uuid(), snapshot_id, revision, completed_at, policy_version,
+      hold_version, gen_random_uuid(), recorded_by, author_name
+    FROM crossclause.integrity_deletion_request CROSS JOIN generate_series(1, 25)
+    WHERE (organisation_id, project_id, request_id) = ($1, $2, $3)
+    RETURNING organisation_id, project_id, request_id
+  ) INSERT INTO crossclause.integrity_deletion_outcome (organisation_id, project_id, request_id, decision, recorded_at)
+    SELECT organisation_id, project_id, request_id, 'completed', clock_timestamp() + interval '1 minute' FROM fixture`, key)
+  await owner.reload()
+  const cards = owner.getByRole("article")
+  await cards.first().waitFor()
+  assert.equal(await cards.count(), 25)
+  await owner.getByRole("link", { name: "Older deletions", exact: true }).click()
+  await owner.locator(`time[datetime="${expiryAt}"]`).waitFor()
+  assert.equal(await cards.count(), 1)
+
+  const settings = await readProjectSettings(pool, scope)
+  assert(settings)
+  assert.equal(await setProjectArchived(pool, scope, settings.version, true), "saved")
+  await fixtureAdmin.query(`UPDATE crossclause.integrity_backup_expiry_report
+    SET state = 'unknown', last_expiry_at = NULL, unknown_archives = 1
+    WHERE (organisation_id, project_id, request_id) = ($1, $2, $3)`, key)
+  await owner.reload()
+  await owner.getByText("Backup expiry could not be established.", { exact: true }).waitFor()
+  assert.equal((await editor.request.get(completed)).status(), 404)
 } finally {
   await Promise.all([browser.close(), pool.end(), fixtureAdmin.end()])
 }
