@@ -710,6 +710,21 @@
     "failed": "Could not save the retention periods. Try again.",
     "loadFailed": "Retention settings are unavailable. Reopen project settings to try again."
   },
+  "contractLetterhead": {
+    "field": "Letterhead",
+    "plain": "Plain",
+    "plainLayout": "Plain layout",
+    "version": "{name} · Version {version}",
+    "open": "Preview layout",
+    "close": "Close layout preview",
+    "apply": "Apply layout",
+    "saving": "Saving…",
+    "revision": "Saved revision {revision}",
+    "saved": "Saved layout",
+    "proposed": "Selected layout",
+    "savedFrame": "Saved contract layout",
+    "proposedFrame": "Contract layout preview"
+  },
   "letterheadDesigner": {
     "title": "Letterheads",
     "newLetterhead": "New letterhead",

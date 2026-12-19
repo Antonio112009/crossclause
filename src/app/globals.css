@@ -791,6 +791,10 @@ button:not([disabled]) { cursor: pointer; }
 .letterhead-links [aria-current] { border-color: var(--primary); }
 .letterhead-version-list { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; color: var(--soft); }
 .letterhead-designer { display: grid; grid-template-columns: minmax(240px, 310px) minmax(0, 1fr); align-items: start; gap: 1rem; }
+.contract-layout-settings > div { margin-block-start: 1rem; }
+.contract-layout-settings > div > p { margin-block-end: .5rem; color: var(--soft); }
+.contract-layout-previews { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
+.contract-layout-previews h3 { font-weight: 650; }
 .letterhead-controls { width: 100%; }
 .letterhead-controls fieldset { display: grid; gap: 12px; }
 .letterhead-controls legend { font-weight: 700; margin-bottom: 12px; }
