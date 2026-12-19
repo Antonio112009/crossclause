@@ -13,11 +13,11 @@ When inserting a clause link, an editor can identify it as a cross-reference, de
 
 From an inline reference’s inspector, an editor can change its destination, relationship and displayed wording, or remove the link while retaining custom wording. An unresolved link always allows reselection of its destination. If headings repeat, show numbered destinations and ask the editor to choose by clause number. Apply the edit to the source reference as one undoable change. Reopen the link if the document has changed since the editor opened the form.
 
-In the selected clause, identify plain-text mentions of a single whole clause number. List their possible destinations separately from explicit links. Resolve each candidate against the displayed revision’s numbering. Omit ambiguous ranges, subclauses and numbers with no destination. Open a candidate in the inspector on request and leave the wording, selection and dependency graph unchanged.
+In the selected clause, recognise an English plain-text mention of a single clause or subclause by its complete number, such as `clause 2` or `clause 2.1.3`. Resolve the full number against the displayed revision and never substitute an ancestor for a missing descendant. Omit ranges, shorthand number lists, lettered suffixes and mentions expressly scoped to a different document or schedule. List each possible destination once, separately from explicit links. Open a candidate in the inspector on request. Returning to the source keeps the wording, selection and dependency graph unchanged.
 
-**Acceptance.** Navigate from payment to the business day definition and back without losing the cursor. Ask about ambiguous titles. Terminate cycles safely.
+**Acceptance.** Navigate from payment to the business day definition and back without losing the cursor. Ask about ambiguous titles. Terminate cycles safely. Inspect a typed subclause number before and after a structural move. The fixed revision resolves its original number, and the live revision resolves only the full number currently present. A range or an absent subclause creates no candidate for a parent or endpoint.
 
-**Evidence.** [Typed links, cycles and plain mentions](../../tests/requirements/LNK-001/link-types.test.mjs) and [nested inspection with cursor restoration](../../tests/requirements/LNK-007/inspector.test.mjs).
+**Evidence.** [Typed links, cycles and plain mentions across live and fixed outlines](../../tests/requirements/LNK-001/link-types.test.mjs) and [nested inspection with cursor restoration](../../tests/requirements/LNK-007/inspector.test.mjs).
 
 <a id="lnk-002"></a>
 ### LNK-002 · M0 · verified · Assess the impact of an edit
