@@ -744,7 +744,28 @@
     "reopen": "Reopen the variable form to use the current document.",
     "labelHelp": "The text value appears in the client copy."
   },
+  "deletionHistory": {
+    "back": "Back to deletion review",
+    "title": "Completed check deletions",
+    "scope": "Backup reports cover the directory inspected at the recorded time.",
+    "empty": "There are no completed deletions on this page.",
+    "unavailable": "The deletion history is unavailable. Reopen this page to try again.",
+    "contractUnavailable": "Contract unavailable",
+    "request": "Request reference",
+    "deleted": "Deleted",
+    "inspected": "Backup inventory checked",
+    "affected": "{count, plural, one {# matching archive} other {# matching archives}}",
+    "expiry": "Last scheduled backup expiry",
+    "pastExpiry": "Last scheduled backup expiry has passed",
+    "none": "The inspected directory held no matching backups.",
+    "unknown": "Backup expiry could not be established.",
+    "unpublished": "No backup expiry report has been published.",
+    "pages": "Pages of completed deletions",
+    "newest": "Newest deletions",
+    "older": "Older deletions"
+  },
   "integrityDeletion": {
+    "history": "Completed deletions",
     "open": "Review checks due for deletion",
     "back": "Back to project settings",
     "title": "Deletion requests for completed checks",

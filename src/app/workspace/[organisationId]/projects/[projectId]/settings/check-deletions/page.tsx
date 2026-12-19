@@ -45,6 +45,7 @@ export default async function IntegrityDeletionPage({ params, searchParams }: {
     <header className="workspace-intro">
       <h1>{t("title")}</h1>
       <p>{t("help")}</p>
+      <Link href={path + "/completed"} className="text-primary underline" prefetch={false}>{t("history")}</Link>
     </header>
     <div className="workspace-projects">
       {retention.held ? <p role="status">{t("held")}</p>
