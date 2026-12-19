@@ -26,6 +26,7 @@ export function hitHref(organisationId: string, hit: WorkspaceSearchHit, pinRevi
   if (!hit.contractId) return project
   const contract = `${project}/contracts/${hit.contractId}`
   if (hit.snapshotId) return `${contract}/versions#snapshot-${hit.snapshotId}`
+  if (hit.decision) return `${contract}/decisions?` + new URLSearchParams({ question: hit.decision.question, entry: hit.decision.id })
   if (hit.noteId) {
     const anchor = hit.replyId ? discussionReplyAnchor(hit.noteId, hit.replyId) : "note-" + hit.noteId
     return `${contract}/notes#${anchor}`
@@ -68,11 +69,11 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
             const href = hitHref(organisationId, hit)
             const projectName = hit.kind === "client" && !hit.projectId ? t("directory") : hit.projectName
             const source = [hit.kind !== "project" ? projectName : undefined, hit.archived ? t("archived") : undefined,
-              hit.clause || hit.snapshotId ? hit.contractTitle : undefined,
+              hit.clause || hit.snapshotId || hit.decision ? hit.contractTitle : undefined,
               hit.catalogueHeading ? t("catalogueHeading", { heading: hit.catalogueHeading }) : undefined,
               hit.template ? t("templateVersion", { number: hit.template.version }) : undefined,
               hit.starterVersion ? t("starterVersion", { number: hit.starterVersion }) : undefined,
-              hit.revision !== null && (hit.clause || hit.snapshotId || hit.approval || hit.partyRole || hit.starterVersion) ? t("revision", { number: hit.revision }) : undefined,
+              hit.revision !== null && (hit.clause || hit.snapshotId || hit.decision || hit.approval || hit.partyRole || hit.starterVersion) ? t("revision", { number: hit.revision }) : undefined,
               hit.approval ? t(`reviewStatus.${hit.approval}`) : undefined,
               hit.partyRole ? t("displayRole", { role: hit.partyRole }) : undefined,
               hit.matchedDate ? format.dateTime(new Date(hit.matchedDate + "T00:00:00Z"),
@@ -80,9 +81,9 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
             const value = comparisonValue(hit)
             const included = clauses.some(clause => clause.value === value)
             return <li className={value ? "clause-search-result" : undefined} key={href}>
-              <Link href={href} prefetch={hit.noteId ? false : undefined} className="organisation-link workspace-search-result">
+              <Link href={href} prefetch={hit.noteId || hit.decision ? false : undefined} className="organisation-link workspace-search-result">
                 <span className="organisation-title">
-                  <strong>{hit.kind === "note" || hit.kind === "reply" ? t(hit.kind) : hit.title}</strong>
+                  <strong>{hit.kind === "note" || hit.kind === "reply" || hit.kind === "decision" ? t(hit.kind) : hit.title}</strong>
                   {source && <span>{source}</span>}
                   {hit.snippet && <span className="workspace-search-snippet">{hit.snippet}</span>}
                 </span>

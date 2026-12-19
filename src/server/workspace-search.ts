@@ -17,8 +17,9 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
   contractTag: string | null = null, starter: string | null = null, purpose: CatalogueClausePurpose | null = null) {
   if (projectId !== null && !validUuid(projectId)) throw Error("Invalid project filter")
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<Omit<WorkspaceSearchHit, "template" | "replyId" | "starterVersion" | "catalogueHeading"> & {
-      template: WorkspaceSearchHit["template"] | null; replyId: string | null; starterVersion: number | null; catalogueHeading: string | null;
+    const { rows } = await client.query<Omit<WorkspaceSearchHit, "template" | "replyId" | "decision" | "starterVersion" | "catalogueHeading"> & {
+      template: WorkspaceSearchHit["template"] | null; replyId: string | null; decision: WorkspaceSearchHit["decision"] | null;
+      starterVersion: number | null; catalogueHeading: string | null;
     }>(`
       WITH visible_projects AS MATERIALIZED (
         SELECT project_id, name, created_at, archived_at IS NOT NULL AS archived FROM crossclause.project
@@ -128,6 +129,19 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
           ON (reply.organisation_id, reply.project_id, reply.contract_id, reply.note_id) =
             (note.organisation_id, note.project_id, note.contract_id, note.note_id)
         WHERE reply.kind = 'reply' AND $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL AND $14::text IS NULL
+        UNION ALL
+        SELECT 'decision', c.project_id, c.project_name, c.contract_id, c.title, decision.revision, decision.clause_id, NULL,
+          NULL, decision.body, NULL, NULL, NULL, NULL, decision.recorded_at,
+          jsonb_build_object('id', decision.decision_id, 'question', decision.question_key)
+        FROM visible_contracts AS c
+        JOIN LATERAL (
+          SELECT DISTINCT ON (question_key) decision_id, question_key, revision, clause_id, body, recorded_at
+          FROM crossclause.drafting_question_decision
+          WHERE (organisation_id, project_id, contract_id) = ($1, c.project_id, c.contract_id)
+          ORDER BY question_key, position DESC
+        ) AS decision ON TRUE
+        WHERE $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL AND $14::text IS NULL
+          AND $15::jsonb IS NULL AND crossclause.has_project_editor_grant($1, c.project_id)
       ), ranked AS (
         SELECT entries.*, search_query.value, row_number() OVER (PARTITION BY kind
           ORDER BY greatest(ts_rank(document.title, search_query.value), ts_rank(document.body, search_query.value)) DESC,
@@ -146,7 +160,8 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
       SELECT kind, project_id AS "projectId", project_name AS "projectName", contract_id AS "contractId",
         $10::boolean AND EXISTS (SELECT FROM visible_projects AS p WHERE p.project_id = ranked.project_id AND p.archived) AS archived,
         contract_title AS "contractTitle", revision, clause_id AS clause, note_id AS "noteId", client_id AS "clientId", folder_id AS "folderId",
-        coalesce(title, CASE WHEN kind = 'reply' THEN 'Discussion reply' ELSE 'Internal note' END) AS title,
+        coalesce(title, CASE kind WHEN 'reply' THEN 'Discussion reply' WHEN 'decision' THEN 'Drafting decision'
+          ELSE 'Internal note' END) AS title,
         ts_headline('pg_catalog.simple', body, value, 'StartSel="", StopSel="", MaxFragments=1, MinWords=6, MaxWords=18') AS snippet,
         $8::text AS approval, CASE WHEN $9::text IS NOT NULL THEN (
           SELECT matched.party_role FROM visible_contracts AS matched
@@ -156,6 +171,7 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
           THEN to_char(ranked.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') END AS "matchedDate",
         CASE WHEN kind = 'template' THEN details END AS template,
         CASE WHEN kind = 'reply' THEN details->>'id' END AS "replyId",
+        CASE WHEN kind = 'decision' THEN details END AS decision,
         CASE WHEN kind IN ('contract', 'clause') THEN (details->>'starterVersion')::integer END AS "starterVersion",
         CASE WHEN kind = 'clause' THEN details->>'catalogueHeading' END AS "catalogueHeading"
       FROM ranked WHERE position <= $5 ORDER BY kind, position
@@ -163,8 +179,8 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
       law === "unset" ? law : law?.code ?? null, law === "unset" ? null : law?.customName ?? null,
       approval, partyRole, includeArchived, dates?.start ?? null, dates?.end ?? null, contractTag, starter,
       purpose ? JSON.stringify(catalogueClausesForPurpose(purpose)) : null])
-    return rows.map(({ template, replyId, starterVersion, catalogueHeading, ...hit }) => ({
-      ...hit, ...(template && { template }), ...(replyId && { replyId }), ...(starterVersion && { starterVersion }),
+    return rows.map(({ template, replyId, decision, starterVersion, catalogueHeading, ...hit }) => ({
+      ...hit, ...(template && { template }), ...(replyId && { replyId }), ...(decision && { decision }), ...(starterVersion && { starterVersion }),
       ...(catalogueHeading && { catalogueHeading }),
     }))
   })

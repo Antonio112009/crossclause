@@ -23,3 +23,6 @@ test("LNK-009 dates require a real calendar date and an ordered range", () => {
 
 test("LNK-009 search locates exact saved clauses and hides internal notes from readers in Chromium", () =>
   runBrowserFixture("tests/requirements/LNK-009/search-browser.mjs"))
+
+test("LNK-009 private drafting decisions use the exact current event and respect the project grant", () =>
+  runBrowserFixture("tests/requirements/LNK-009/drafting-decision-search-browser.mjs"))
