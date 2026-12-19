@@ -256,3 +256,13 @@ Provide a dedicated page accessible from the document and project. Show the sele
 Each indicator opens its filtered supporting list and relevant passages, or the check record for operational measures. Identify missing clauses by the topic or rule that expected them. Keep unavailable, unchecked, stale and zero results distinct. Do not combine different currencies or treat contingent liabilities as payments due.
 
 **Acceptance.** Open an unreviewed revision and see structure counts without a false zero-risk result. After review, select an obligation, jump to its exact clause and return with the same filters. Editing a dependency marks affected results stale. Previously authorised costs or restricted findings must disappear after revocation. A failed check remains visible as a coverage gap.
+
+<a id="rev-020"></a>
+
+### REV-020 · M1 · draft · Track open questions with triggers
+
+Editors and the assistant can record an open question against a clause, contract or project. Record who must answer it: the team, the client, the counterparty or a specialist with a named jurisdiction. Add an optional trigger: reaching a section in a review, opening a related document, a project fact such as a first client in a new jurisdiction, or a date. When the trigger applies, show the question in the Clause panel and in the project's open list.
+
+A change in one document can create a follow-up for a matching clause in another, for example an obligation that must be mirrored in a subcontractor agreement. Link the follow-up to the originating change and show it when that document is opened. An answer links to a [rationale entry](drafting.md#doc-019) or [proposal](drafting.md#doc-018). List open and deferred questions before [approval](drafting.md#doc-005), alongside [drafting decisions](#rev-011).
+
+**Acceptance.** Changing where testers may work in one set of terms creates a follow-up in the subcontractor agreement and shows it there. A question deferred to section 15 appears when the review reaches that section. Questions for a lawyer export as one list without chat history or internal reasoning.

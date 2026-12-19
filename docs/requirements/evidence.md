@@ -100,3 +100,13 @@ On request let a specialist or model compare old and new provisions, dates, tran
 Accept feedback on specific rule or finding versions with correction, reasoning and reference. Store locally by default. External publication requires separate preview and confirmation of anonymised text. Distinguish community proposals, local specialist assessments and [validated publication](#law-003). Without a reviewer allow clearly labelled preliminary hypotheses only.
 
 **Acceptance.** Votes or model responses cannot publish rules. Default community messages exclude contracts, organisations, clients and private links. Show authors the outcome and reasons.
+
+<a id="law-012"></a>
+
+### LAW-012 · M1 · draft · Record how each source was checked
+
+Each source cited by a [rationale entry](drafting.md#doc-019), [proposal](drafting.md#doc-018) or assistant answer records its type and the passage relied on. Types are a statutory provision, a judgment with its neutral citation, a bill with its parliamentary stage, regulator guidance, market practice, vendor documentation, an internal position, counterparty or colleague input and a risk scenario. Record who or what checked it, when, against which primary source, and the result: in force, partly in force, prospective, repealed, at a stated bill stage or unverified. Label a statement without a source as judgement. Show a claim the team has referred to a specialist as needing review, with the jurisdiction.
+
+Set a recheck date or event, such as Royal Assent or commencement. When it arrives, list the entries and clauses that rely on the source, alongside [legal change alerts](#law-009). Correcting a source record keeps the earlier record and flags the entries that relied on it.
+
+**Acceptance.** Cite a bill at report stage. After enactment it appears with its dependent clauses. A market-practice note displays as practice, not law. An unverified quotation cannot be shown as verified. Correcting a misstated bill stage flags each entry that relied on it.
