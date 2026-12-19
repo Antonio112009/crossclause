@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
 import test from "node:test"
-import { parseProjectTemplateOutline, projectTemplateHeadingRows, projectTemplateOutlineText, validateProjectTemplateOutline } from "../../../src/lib/project-template-outlines.ts"
+import { parseProjectTemplateOutline, pinRequiredOutline, projectTemplateHeadingRows, projectTemplateOutlineText, validateProjectTemplateOutline } from "../../../src/lib/project-template-outlines.ts"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
 test("TPL-001 reusable outlines validate headings and normalise required brief fields", () => {
@@ -30,6 +30,23 @@ test("TPL-001 selected snapshot headings retain their nearest included ancestor"
   assert.equal(parseProjectTemplateOutline("Delivery", "", "Scope\n   Holiday cover"), null)
   assert.equal(validateProjectTemplateOutline({ ...outline, headingDepths: [0] }), null)
   assert.deepEqual(validateProjectTemplateOutline(outline), outline)
+})
+
+test("TPL-001 marks exact numbered headings even when titles repeat", () => {
+  const headings = "Definitions\n  Term\n  Term\nPrice"
+  const outline = parseProjectTemplateOutline("Supply", "", headings, [], ["4", "3", "3"])
+  assert.deepEqual(outline.requiredSections, [3, 4])
+  assert.deepEqual(validateProjectTemplateOutline(outline), outline)
+  assert.deepEqual(pinRequiredOutline({ ...outline, version: 7 }, ["clause-a", "clause-b", "clause-c", "clause-d"]), {
+    name: "Supply", version: 7, sections: [
+      { clause: "clause-c", heading: "Term", number: "1.2" },
+      { clause: "clause-d", heading: "Price", number: "2" },
+    ],
+  })
+  for (const invalid of ["0", "03", "5", 1.1, null]) {
+    assert.equal(parseProjectTemplateOutline("Supply", "", headings, [], [invalid]), null)
+  }
+  assert.equal(pinRequiredOutline({ ...outline, version: 7, requiredSections: [] }, []), null)
 })
 
 test("TPL-001 an editable project outline creates independent drafts with fixed provenance", () =>

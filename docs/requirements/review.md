@@ -40,11 +40,13 @@ In a named snapshot’s structural report, identify any directly linked schedule
 
 For a snapshot created from a project template, show its template version's required drafting inputs in the integrity coverage. Use the brief at the snapshot's exact revision and label each configured field Open, Recorded or Not applicable. Make the statuses available only to people who can edit that contract's brief. Include the same statuses in their internal Markdown report. Exclude the answers themselves and keep the checklist separate from findings on contractual text. Withdrawing the template from new use leaves this historical coverage available. A template with no required fields reports that state explicitly.
 
+For a named snapshot created from a project template with required headings, list each required heading as Present or Missing alongside its original number, title and template version. Check the original clause anchor in the selected saved revision. Renaming or moving the clause keeps it present. A newly created clause with the same heading does not stand in for a removed anchor. Link present entries to that revision and identify a changed heading. Show the same list in the internal Markdown report. A withdrawn or subsequently edited template leaves the original checklist available. Keep the checklist separate from the private drafting brief and available under the report's existing access rules.
+
 Detect an explicit unfilled drafting field written as `[[Price]]` in the body of a saved clause. A label starts with a letter or digit and may contain spaces and ordinary label punctuation. Match across formatting changes within one paragraph, including table cells and lists. Group repeating labels in that clause into one finding and identify the labels and saved clause. Ordinary brackets and empty signing lines remain outside this check. Show the finding in the editor, saved structural runs and the snapshot report, including its Markdown copy. Require the editor to fill or remove the marker before internal approval. In a version 3 schedule result, identify the unfilled labels and the exact schedule revision. Preserve version 2 results and their recorded coverage.
 
 **Acceptance.** Show a missing price and reference to absent clause 9 separately. Flag an omitted schedule as a coverage gap.
 
-**Evidence.** [Unfilled drafting fields, report history and queued rules compatibility](../../tests/requirements/REV-002/drafting-fields.test.mjs).
+**Evidence.** [Unfilled drafting fields, report history and queued rules compatibility](../../tests/requirements/REV-002/drafting-fields.test.mjs) and [required outline sections across saved revisions](../../tests/requirements/REV-002/required-outline.test.mjs).
 
 <a id="rev-003"></a>
 ### REV-003 · M0 · draft · Triage findings

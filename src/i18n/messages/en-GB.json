@@ -202,12 +202,23 @@
     "source": "Choose a source contract",
     "noSources": "Name a snapshot in this project to use it as a source."
   },
+  "outlineCoverage": {
+    "title": "Required outline sections",
+    "version": "{name} · Version {version}",
+    "present": "Present",
+    "missing": "Missing",
+    "renamed": "Now {heading}",
+    "unavailable": "Required outline sections are unavailable. Reopen this report to check."
+  },
   "projectTemplateVersion": {
     "version": "Version {number}",
     "edit": "Edit as a new version",
     "publish": "Publish new version",
     "unverified": "Could not verify this request.",
     "indentation": "Use two leading spaces per subclause level.",
+    "requiredSections": "Required sections",
+    "requiredSectionInstruction": "Choose headings to check for in agreements created from this template.",
+    "requiredSection": "Required",
     "invalidOutline": "Enter a template name and one to forty headings. Start at the top level and use two spaces per subclause level without skipping a level.",
     "conflict": "The template or its availability changed. Reopen the latest version before publishing.",
     "unavailable": "Could not publish this template version. Check that you can edit the project."

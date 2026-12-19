@@ -11,6 +11,8 @@ Inside an active project, owners and authorised editors can save a reusable outl
 
 Allow an editor to select which drafting brief fields to collect for a project outline. Store the field choices with the template version and show their labels in its preview before draft creation. Keep the values of those fields in the private drafting brief of each contract. Starting an outline from a snapshot offers the same choices with no values filled in. Existing outlines start with no suggested fields. A new draft can start before these details are supplied.
 
+Authors can mark individual headings in a project outline version as required. Show the numbered choices in the library preview. Duplicate headings can be selected independently by their outline positions. Changing the outline keeps selections for unchanged numbered headings and clears selections whose number or wording changed. A new draft records the original title, number and fresh clause anchor for each required heading from its exact template version. Subsequent template versions, renaming or moving clauses do not change that selection. Earlier templates and new copies without that source start with no required-outline entries.
+
 From a named snapshot, start an outline using its saved clause headings and subclause structure. Show the source revision and allow the editor to change the headings and nesting before saving. For a snapshot with more than 40 clauses, let the editor select up to 40 while keeping their original order. If a parent is omitted, place the selected heading beneath its nearest selected ancestor, or make it a top-level heading if no ancestor was selected.
 
 Each outline version records the clause hierarchy. Authors enter two leading spaces per level in the outline form. Require the first heading to be top-level and a child to follow an eligible ancestor. Explain invalid indentation and retain the entered outline for correction. The library preview shows the same numbered hierarchy as a new draft created from that version. Existing flat outline versions still produce top-level clauses. Creating a draft from a nested outline issues fresh identifiers for all headings and keeps their parent relationships, with empty clause bodies and no source-specific content.
@@ -21,7 +23,7 @@ In an active project, owners and authorised editors can open the latest version 
 
 **Acceptance.** Replace client details and prices with fields and preview before publication. Exclude profiles, attachments, discussions and history. Verify a new contract contains no previous client data. Template updates leave existing documents unchanged.
 
-**Evidence.** [Project outlines, saved snapshot headings and publication versions](../../tests/requirements/TPL-001/project-outlines.test.mjs) and [withdrawn versions, stale forms and preserved source revisions](../../tests/requirements/TPL-001/template-availability.test.mjs).
+**Evidence.** [Project outlines, saved snapshot headings and publication versions](../../tests/requirements/TPL-001/project-outlines.test.mjs), [withdrawn versions, stale forms and preserved source revisions](../../tests/requirements/TPL-001/template-availability.test.mjs), and [pinned required headings](../../tests/requirements/REV-002/required-outline.test.mjs).
 
 <a id="tpl-002"></a>
 ### TPL-002 · M0 · verified · Separate presentation from content

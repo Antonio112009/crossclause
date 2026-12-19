@@ -177,7 +177,8 @@ export async function saveProjectTemplate(organisationId: string, projectId: str
   if (![organisationId, projectId, templateId].every(validUuid)) return "This project is unavailable."
   const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return "Could not verify this request."
-  const template = parseProjectTemplateOutline(form.get("name"), form.get("purpose"), form.get("headings"), form.getAll("requiredField"))
+  const template = parseProjectTemplateOutline(form.get("name"), form.get("purpose"), form.get("headings"),
+    form.getAll("requiredField"), form.getAll("requiredSection"))
   if (!template) return (await getTranslations("projectTemplateVersion"))("invalidOutline")
   const saved = await createProjectTemplate(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,
