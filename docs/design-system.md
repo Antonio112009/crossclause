@@ -8,7 +8,8 @@ Implementation proposal for Next.js, Tailwind and shadcn/ui. Validate sample val
 
 | Semantic role | Light | Dark | Use |
 | --- | --- | --- | --- |
-| background | #F3F5F8 | #101724 | Workspace around the sheet |
+| surface | #E8F2FB | #111A2A | Workspace around the sheet |
+| selection | #DBEAFE | #2E4466 | Active tab, current clause and selected controls |
 | card, popover | #FFFFFF | #192333 | Panels, menus and dialogs |
 | foreground | #17243A | #F1F5FB | Main labels and controls |
 | muted-foreground | #52637B | #B1BED2 | Metadata and supporting text |

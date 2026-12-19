@@ -20,6 +20,7 @@ const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
 const extension = await mkdtemp(join(tmpdir(), "crossclause-zoom-"))
 let browser
+const background = locator => locator.evaluate(element => getComputedStyle(element).backgroundColor)
 
 try {
   await writeFile(join(extension, "manifest.json"), JSON.stringify({
@@ -71,6 +72,8 @@ try {
   const toggleOutline = page.getByRole("button", { name: "Toggle outline", exact: true })
   const reference = canvas.getByRole("button", { name: "completed delivery", exact: true })
   const inspector = page.locator(".inspector")
+  const activeTab = page.locator('.contract-tabs [data-active="true"]')
+  const paper = canvas.locator(".paper")
 
   for (const [width, height, zoom] of [[1440, 900, 1], [820, 850, 1], [1440, 900, 2]]) {
     await page.setViewportSize({ width, height })
@@ -90,6 +93,11 @@ try {
     if (needsOutline) await toggleOutline.click()
     assert.match(await clause.textContent(), /Scope of services/)
     assert(await clause.evaluate(item => Number(getComputedStyle(item).fontWeight) >= 600))
+    assert.equal(await background(page.locator("body")), "rgb(232, 242, 251)")
+    assert.equal(await background(paper), "rgb(255, 255, 255)")
+    for (const control of [activeTab, clause, page.getByRole("button", { name: "Write", exact: true })]) {
+      assert.equal(await background(control), "rgb(219, 234, 254)")
+    }
     if (needsOutline) await toggleOutline.click()
     await canvas.getByRole("table").waitFor()
     assert.equal(await canvas.getByRole("columnheader").count(), 8)
@@ -108,13 +116,15 @@ try {
   }
   await page.getByRole("button", { name: "Dark appearance", exact: true }).click()
   await page.locator('.workspace[data-appearance="dark"]').waitFor()
+  assert.equal(await background(activeTab), "rgb(46, 68, 102)")
+  assert.equal(await background(paper), "rgb(255, 255, 255)")
   await page.goto(contract + `/versions/${snapshot.id}/print/content`)
   await page.emulateMedia({ media: "print" })
   await page.getByText(brand, { exact: true }).waitFor()
   for (const item of [page.locator(".letterhead-line"), page.getByRole("heading", { level: 1, name: title, exact: true })]) {
     assert.equal(await item.evaluate(element => getComputedStyle(element).color), "rgb(30, 79, 113)")
   }
-  assert.equal(await page.locator("main").evaluate(element => getComputedStyle(element).backgroundColor), "rgb(255, 255, 255)")
+  assert.equal(await background(page.locator("main")), "rgb(255, 255, 255)")
 } finally {
   await Promise.all([browser?.close(), pool.end()])
   await rm(extension, { recursive: true, force: true })
