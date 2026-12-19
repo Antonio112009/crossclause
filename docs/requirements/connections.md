@@ -37,7 +37,7 @@ When a newer revision is saved after an in-editor integrity check, mark each dis
 **Evidence.** [Direct and indirect clause links and related findings](../../tests/requirements/LNK-002/impact.test.mjs) and [version-pinned routes and cycles through the schedule register](../../tests/requirements/LNK-002/schedules.test.mjs).
 
 <a id="lnk-003"></a>
-### LNK-003 · M0 · draft · Find comparable clauses
+### LNK-003 · M0 · verified · Find comparable clauses
 
 Search project words and exact phrases by default. Explicitly extend to authorised projects or [multiple organisations](#lnk-008). Find clauses by catalogue purpose regardless of heading. Filter by topic, date, approval status, party role and law. Show context, source, revision and approval.
 
@@ -53,13 +53,13 @@ Let a reader choose a bundled starter as a workspace search filter. Restrict res
 
 Filter keyword or phrase matches by the recorded purpose of a bundled starter clause. Offer payment and invoicing, acceptance and testing, and termination and exit. Match the original section of the exact bundled starter version even if an author renamed its heading. Show the original catalogue heading beside the current wording and open the exact saved revision. Apply the other selected search filters. Leave clauses without a recognised source section out of a purpose-filtered search.
 
-Select two saved clause matches from workspace search and open them side by side. Keep the saved revisions fixed when the live drafts change. Show the project, contract, governing law and exact source link for each clause. Preserve the wording, paragraphs, lists, cross-references and footnotes. Check both sources in the current organisation and active projects on every comparison load. If either source is unavailable, withhold the comparison.
+Select two saved clause matches from workspace search and open them side by side in a separate tab. Announce that the comparison opens a new tab. Keep the original search term, project, date filters, selection and results in the open search page so the editor can return to them. Keep the saved revisions fixed when the live drafts change. Show the project, contract, governing law and exact source link for each clause. Preserve the wording, paragraphs, lists, cross-references and footnotes. Check both sources in the current organisation and active projects on every comparison load. If either source is unavailable, withhold the comparison.
 
 Highlight wording that differs between the two saved clauses, including amounts and triggering events. Keep each passage in its existing order and preserve formatting, tables, lists, link labels and footnotes. If the passages exceed the bounded comparison, keep both complete passages available for manual comparison. Show the internal review status of each exact revision to owners, editors and reviewers with access to that review history. Readers see the permitted clause wording without internal review metadata. A newer draft or a review decision on another revision leaves the comparison’s source status and wording unchanged.
 
-**Acceptance.** Find tagged Fees and Invoicing clauses by payment deadline. Compare days and triggering events side by side. Suggest adjusting filters on empty results.
+**Acceptance.** Find tagged Fees and Invoicing clauses by payment deadline. Start in the project scope and extend to other authorised projects. Compare days and triggering events side by side, then return to the same search term, date filters and selection. Suggest adjusting filters on empty results.
 
-**Evidence.** [Saved clause comparisons, contract tags, law and internal approval filters](../../tests/requirements/LNK-003/compare.test.mjs) and [wording highlights across formatting and structures](../../tests/requirements/LNK-003/wording-diff.test.mjs).
+**Evidence.** [Scoped clause searches, combined filters and separate-tab comparisons](../../tests/requirements/LNK-003/compare.test.mjs), [wording highlights across formatting and structures](../../tests/requirements/LNK-003/wording-diff.test.mjs) and [explicit search across owned organisations](../../tests/requirements/LNK-008/owned-search.test.mjs).
 
 <a id="lnk-004"></a>
 ### LNK-004 · M1 · draft · Curate reusable wording
