@@ -14,6 +14,11 @@ import { accessEventLabels, listProjectAccessEvents, projectEventCursor } from "
 import { listDocumentExportEvents } from "@/server/document-export-events"
 import { ProjectInvitationForm, RemoveProjectAccessButton, RevokeInvitationButton } from "./invitation-form"
 
+const snapshotExportLabels = {
+  word: "Word copy prepared",
+  pdf: "PDF copy prepared",
+  "integrity-report": "Markdown integrity report prepared",
+}
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 
 export default async function ProjectPeoplePage({ params, searchParams }: {
@@ -106,7 +111,7 @@ export default async function ProjectPeoplePage({ params, searchParams }: {
       {exports.events.length > 0 ? <ol className="organisation-list">
         {exports.events.map(event => <li key={event.id} className="version-row access-event">
           <div className="organisation-title">
-            <strong>{event.snapshotId ? (event.format === "pdf" ? "PDF copy prepared" : "Word copy prepared") : "PDF preview prepared"}</strong>
+            <strong>{event.snapshotId ? snapshotExportLabels[event.format] : "PDF preview prepared"}</strong>
             <span>{event.actor} · <time dateTime={event.at.toISOString()}>{utcDate.format(event.at)} UTC</time></span>
             <Link href={`${projectHref}/contracts/${event.contractId}?revision=${event.revision}`}>Revision {event.revision}</Link>
           </div>

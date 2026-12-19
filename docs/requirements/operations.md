@@ -45,7 +45,11 @@ When a Word or PDF copy is ready to return, record its format, authenticated acc
 
 Record a completed PDF preparation for the editor's saved-revision page view in the same project history. Identify the exact revision and request, distinguish it from a named snapshot copy and omit the snapshot ID. Require the current session and project export permission before returning the completed file. A failed, incomplete or denied preparation records no successful event.
 
+Record an internal Markdown integrity report download in the same project history with a distinct report format. Keep the report's named snapshot and saved revision, and return the event's request ID with the download. Recheck the session and project export grant after preparing the report. Require the committed audit event before returning the file, including for archived projects. An unauthorised request, a failed preparation or a metadata-only request leaves no successful event.
+
 **Acceptance.** Trace an export to its initiator and revision without content, keys or full prompts. The ordinary application role cannot rewrite history.
+
+**Evidence.** [Attribution and access for Word and PDF preparations](../../tests/requirements/OPS-003/word-export.test.mjs) and [audit events for named-snapshot Markdown downloads](../../tests/requirements/OPS-003/integrity-export.test.mjs).
 
 <a id="ops-004"></a>
 ### OPS-004 · M0 · draft · Restore an installation

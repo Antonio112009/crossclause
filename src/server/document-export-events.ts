@@ -5,7 +5,7 @@ import { withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import { projectEventCursor } from "./project-access-events.ts"
 import type { ProjectScope } from "./projects.ts"
 
-type ExportFormat = "word" | "pdf"
+type ExportFormat = "word" | "pdf" | "integrity-report"
 
 export function recordDocumentExport(pool: Pool, scope: ContractScope, snapshot: { id: string; revision: number },
   requestId: string, format: ExportFormat) {
