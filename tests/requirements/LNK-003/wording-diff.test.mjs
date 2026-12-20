@@ -11,7 +11,12 @@ const variable = value => ({
   type: "textVariable", attrs: { id: "00000000-0000-4000-8000-000000000001", name: "Deadline", value },
 })
 
-test("LNK-003 wording highlights follow amounts across formatting and contract structures", () => {
+test("LNK-003 wording highlights follow amounts across formatting and contract structures", ({ mock }) => {
+  let time = 0
+  mock.method(Date, "now", () => {
+    time += 20
+    return time
+  })
   const opening = text("Payment follows after ")
   const tens = { ...text("3"), marks: [{ type: "bold" }] }
   const units = text("0 days.")

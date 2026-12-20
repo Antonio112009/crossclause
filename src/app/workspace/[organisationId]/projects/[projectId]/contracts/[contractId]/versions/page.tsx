@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { draftingQuestionCopy } from "@/lib/drafting-questions"
 import { randomUUID } from "node:crypto"
-import { diffWordsWithSpace, type ChangeObject } from "diff"
+import type { ChangeObject } from "diff"
+import { diffClauseWording } from "@/lib/clause-wording-diff"
 import Link from "next/link"
 import { integritySnapshotQuery, parseIntegrityRulesVersion } from "@/lib/draft-integrity"
 import { notFound } from "next/navigation"
@@ -503,8 +504,8 @@ export default async function VersionsPage({ params, searchParams }: {
         const rationale = rationalePreviews?.get(change.id)
         const previousTitle = earlier && before && after ? targetTitle(change.id, earlier.draft.clauses) : undefined
         const headingChanged = previousTitle !== undefined && previousTitle !== change.title
-        const parts = edited && before && after && before.text !== after.text && before.text.length + after.text.length <= 24_000
-          ? diffWordsWithSpace(before.text, after.text, { maxEditLength: 250, timeout: 15 }) : undefined
+        const parts = edited && before && after && before.text !== after.text
+          ? diffClauseWording(before.text, after.text) : undefined
         return <details key={change.id} open>
           <summary>{change.title} <span>{change.kinds.join(", ")}</span>
             {headingChanged && <span> · {comparisonText("headingChanged")}</span>}
