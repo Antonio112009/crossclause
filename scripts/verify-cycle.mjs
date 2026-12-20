@@ -59,17 +59,19 @@ function validCounts(counts) {
 }
 
 async function observe(row) {
-  const files = suiteFiles(row)
+  const files = row.assignedFiles ?? suiteFiles(row)
   const observation = {id:row.id, digest:row.digest, files}
   if (!files.length) return observation
   const dir = join(suites, row.id)
   const env = {...process.env, CROSSCLAUSE_REQUIREMENT_ID:row.id}
   delete env.NODE_TEST_CONTEXT
-  // Notification and retention files use separate databases and share only the compiled bundle.
-  const testFilesInParallel = ['COL-005', 'OPS-005'].includes(row.id) && env.CROSSCLAUSE_EXPECTED_BUILD_ID ? 2 : 1
+  const orderedNotifications = row.id === 'COL-005' && env.CROSSCLAUSE_EXPECTED_BUILD_ID
+  const retentionSlots = row.id === 'OPS-005' && env.CROSSCLAUSE_EXPECTED_BUILD_ID ? '2' : '1'
+  const runner = orderedNotifications
+    ? ['./scripts/run-notification-tests.mjs', '2']
+    : ['--test', '--test-concurrency=' + retentionSlots, '--test-reporter=./scripts/test-results.mjs']
   const result = await runRequirementSuite([
-    '--test', '--test-concurrency=' + testFilesInParallel, '--test-reporter=./scripts/test-results.mjs',
-    ...files.map(f => join(dir,f)),
+    ...runner, ...files.map(file => join(dir,file)),
   ], {cwd:root, env, timeout:row.id === 'OPS-001' ? 360_000 : 120_000, signal:cancellation.signal})
   let counts
   try { counts = JSON.parse(result.stdout) } catch { /* invalid reporter output fails closed */ }
@@ -83,15 +85,19 @@ async function observe(row) {
   return observation
 }
 
-function resultFor(row, observation) {
-  const expectedFiles = suiteFiles(row)
+function checkObservation(row, observation, expectedFiles) {
   if (observation?.id !== row.id || observation.digest !== row.digest || !Array.isArray(observation.files) ||
     observation.files.length !== expectedFiles.length || expectedFiles.some((file, index) => observation.files[index] !== file)) {
     throw Error('Mismatched verification observation for ' + row.id)
   }
-  const {files, counts, reason} = observation
+  const {counts, reason} = observation
   if (reason !== undefined && (typeof reason !== 'string' || reason.length > 100)) throw Error('Invalid suite error for ' + row.id)
   if (counts !== undefined && !validCounts(counts)) throw Error('Invalid suite counts for ' + row.id)
+}
+
+function resultFor(row, observation) {
+  checkObservation(row, observation, suiteFiles(row))
+  const {files, counts, reason} = observation
   if (row.status === 'retired') return {state:'retired'}
   if (!files.length) return {state:'untested'}
   const details = {files, ...(counts && {counts:{pass:counts.pass, fail:counts.fail, skipped:counts.skipped}})}
@@ -139,10 +145,20 @@ function groupRows(rows, group, total) {
   return rows.filter((_row, index) => index % total === group - 1)
 }
 
+function groupWork(rows, group, total) {
+  const notification = rows.find(row => row.id === 'COL-005')
+  const work = groupRows(rows, group, total)
+  const allFiles = notification ? suiteFiles(notification) : []
+  if (!allFiles.length) return work
+  const otherRows = work.filter(row => row !== notification)
+  const assignedFiles = groupRows(allFiles, group, total)
+  return assignedFiles.length ? [{...notification, assignedFiles}, ...otherRows] : otherRows
+}
+
 async function writeGroup(rows, group, total, directory) {
   const identity = workflowIdentity()
   requireProductionBuild()
-  const included = groupRows(rows, group, total)
+  const included = groupWork(rows, group, total)
   const started = new Date().toISOString()
   const observed = await observeRows(included, 1)
   const observations = included.map(row => observed.get(row.id))
@@ -150,6 +166,15 @@ async function writeGroup(rows, group, total, directory) {
   writeFileSync(join(directory, 'group-' + group + '.json'),
     JSON.stringify({...identity, group, total, started, observations}) + '\n', {flag:'wx'})
   if (observations.some(observation => observation.reason)) process.exitCode = 1
+}
+
+function combineNotificationPartitions(earlier, later) {
+  const counts = earlier.counts && later.counts && {
+    pass:earlier.counts.pass + later.counts.pass,
+    fail:earlier.counts.fail + later.counts.fail,
+    skipped:earlier.counts.skipped + later.counts.skipped,
+  }
+  return {...earlier, files:[...earlier.files, ...later.files].sort(), counts, reason:earlier.reason ?? later.reason}
 }
 
 function readGroups(rows, total, directory) {
@@ -164,14 +189,22 @@ function readGroups(rows, total, directory) {
   for (const [index, file] of files.entries()) {
     const group = index + 1
     const result = JSON.parse(read(join(directory, file)))
-    const included = groupRows(rows, group, total)
+    const included = groupWork(rows, group, total)
     if (result?.workflowRun !== workflowRun || result.commit !== commit || result.group !== group || result.total !== total ||
       !Array.isArray(result.observations) || result.observations.length !== included.length ||
       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(result.started ?? '') || !Number.isFinite(Date.parse(result.started))) {
       throw Error('Invalid verification group ' + group)
     }
     if (result.started < started) started = result.started
-    for (const [rowIndex, row] of included.entries()) observations.set(row.id, result.observations[rowIndex])
+    for (const [rowIndex, row] of included.entries()) {
+      let observation = result.observations[rowIndex]
+      checkObservation(row, observation, row.assignedFiles ?? suiteFiles(row))
+      if (row.assignedFiles && observation.counts?.pass === 0 && !observation.counts.skipped && !observation.reason) {
+        observation = {...observation, reason:'Notification partition produced no labelled results'}
+      }
+      const earlier = observations.get(row.id)
+      observations.set(row.id, earlier ? combineNotificationPartitions(earlier, observation) : observation)
+    }
   }
   return {observations, started, source:{workflowRun, commit}}
 }

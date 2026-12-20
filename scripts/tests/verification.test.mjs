@@ -77,6 +77,84 @@ test('empty, skipped, todo and mislabelled tests cannot pass',t=>{
   }
 })
 
+test('diagnostics show an independent finished scenario while an earlier scenario is still running', async t => {
+  const {cwd,put} = fixture(t)
+  const directory = 'tests/requirements/ABC-001'
+  put(directory + '/a.test.mjs', `import {test} from 'node:test'
+import {existsSync} from 'node:fs'
+import {setTimeout as wait} from 'node:timers/promises'
+test('ABC-001 waits for the diagnostic', async () => {
+  for (let attempt = 0; attempt < 120; attempt++) {
+    if (existsSync('diagnostic-seen')) return
+    await wait(25)
+  }
+  throw Error('The independent result was not reported during execution')
+})`)
+  put(directory + '/b.test.mjs', `import {test} from 'node:test'
+test('ABC-001 completes independently', () => {})`)
+  const env = {...process.env, CROSSCLAUSE_REQUIREMENT_ID: 'ABC-001', CROSSCLAUSE_REQUIREMENT_DIAGNOSTICS: '1'}
+  delete env.NODE_TEST_CONTEXT
+  const child = spawn(process.execPath, ['--test', '--test-concurrency=2', '--test-reporter=./scripts/test-results.mjs',
+    directory + '/a.test.mjs', directory + '/b.test.mjs'], {
+    cwd, env, stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let diagnostics = ''
+  let results = ''
+  child.stdout.setEncoding('utf8').on('data', chunk => { results += chunk })
+  child.stderr.setEncoding('utf8').on('data', chunk => {
+    diagnostics += chunk
+    if (diagnostics.includes('Passed ABC-001 completes independently')) put('diagnostic-seen', '')
+  })
+  const [status] = await once(child, 'close')
+  assert.equal(status, 0, diagnostics)
+  assert.deepEqual(JSON.parse(results), {pass:2, fail:0, skipped:0})
+  assert.match(diagnostics, /Started ABC-001 waits for the diagnostic/)
+  assert.match(diagnostics, /Passed ABC-001 completes independently \(\d+ ms\)[\s\S]+Passed ABC-001 waits for the diagnostic/)
+})
+
+test('grouped notification verification combines every assigned file and rejects mismatched fragments', t => {
+  const {cwd,put} = fixture(t)
+  const directory = 'tests/requirements/COL-005'
+  const files = ['a-added', 'check-attention', 'check-runs', 'colleague-edits', 'finding-assignments', 'replies']
+    .map(name => name + '.test.mjs')
+  mkdirSync(join(cwd,directory))
+  mkdirSync(join(cwd,'.next'))
+  put('.next/BUILD_ID','notification-build')
+  put('docs/requirements/README.md', '| ABC | [Test](one.md) |\n| COL | [Collaboration](collaboration.md) |')
+  put('docs/requirements/collaboration.md', '<a id="col-005"></a>\n### COL-005 · M0 · draft · Notification checks\n\n**Acceptance.** Run every scenario.')
+  for (const file of files) {
+    put(directory + '/' + file, `import {test} from 'node:test'\ntest('COL-005 runs ${file}', () => {})`)
+  }
+  const env = {...process.env, CROSSCLAUSE_EXPECTED_BUILD_ID:'notification-build', GITHUB_RUN_ID:'12345', GITHUB_SHA:'a'.repeat(40)}
+  function run(status, ...args) {
+    const cycle = spawnSync(process.execPath, ['scripts/verify-cycle.mjs', ...args], {cwd,env,encoding:'utf8'})
+    assert.equal(cycle.status, status, cycle.stdout + cycle.stderr)
+  }
+  const fragments = []
+  for (const group of [1, 2, 3]) {
+    run(0, '--group', String(group), '3', 'groups')
+    const fragment = JSON.parse(readFileSync(join(cwd, `groups/group-${group}.json`), 'utf8'))
+    const [notification] = fragment.observations
+    assert.equal(notification.id, 'COL-005')
+    assert.deepEqual(notification.files, [files[group - 1], files[group + 2]])
+    assert.deepEqual(notification.counts, {pass:2, fail:0, skipped:0})
+    fragments.push(fragment)
+  }
+  run(0, '--combine-groups', '3', 'groups')
+  const report = () => JSON.parse(readFileSync(join(cwd,'.verification/latest.json'),'utf8'))
+  const reportBeforeMismatch = report()
+  const notification = reportBeforeMismatch.rows.find(row => row.id === 'COL-005')
+  assert.deepEqual(notification.files, files)
+  assert.deepEqual(notification.counts, {pass:6, fail:0, skipped:0})
+  put('groups/group-2.json', JSON.stringify({...fragments[1], observations: [fragments[0].observations[0]]}))
+  run(2, '--combine-groups', '3', 'groups')
+  assert.deepEqual(report(), reportBeforeMismatch)
+  const failed = {...fragments[1].observations[0], counts: undefined, reason: 'ETIMEDOUT'}
+  put('groups/group-2.json', JSON.stringify({...fragments[1], observations: [failed]}))
+  run(1, '--combine-groups', '3', 'groups')
+  assert.deepEqual(report().blocked, ['COL-005'])
+})
+
 test('invalid inputs never replace the latest valid report',t=>{
   const {run,put,cwd,spec}=fixture(t)
   run()
