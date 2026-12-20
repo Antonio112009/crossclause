@@ -9,7 +9,7 @@ test("ORG-007 Companies House lookup uses a public number and a server credentia
   const malicious = await lookupCompaniesHouseProfile("https://example.test/other", fixtureKey, () => {
     throw Error("The invalid value must be rejected before requesting anything")
   })
-  assert(malicious.error.includes("eight-character company number"))
+  assert.equal(malicious.error, "invalidNumber")
   let calls = 0
   const result = await lookupCompaniesHouseProfile(" sc123456 ", fixtureKey, async (url, options) => {
     calls += 1
@@ -34,10 +34,11 @@ test("ORG-007 Companies House lookup uses a public number and a server credentia
   }, status: "active" } })
   const unknown = await lookupCompaniesHouseProfile("SC123456", fixtureKey, async () => new Response(null, { status: 404 }))
   assert.equal(unknown.match, null)
-  assert(unknown.error.includes("did not find"))
+  assert.equal(unknown.error, "notFound")
   const unexpected = await lookupCompaniesHouseProfile("SC123456", fixtureKey,
     async () => Response.json({ company_name: "Another company", company_number: "SC123457" }))
   assert.equal(unexpected.match, null)
+  assert.equal(unexpected.error, "registryUnavailable")
 })
 
 test("ORG-007 Companies House can fill a profile only after presenting the lookup", () =>

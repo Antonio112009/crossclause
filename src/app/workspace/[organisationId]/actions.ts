@@ -49,21 +49,21 @@ export async function markAllNotificationsRead(organisationId: string, projectId
 
 export async function saveOrganisationProfile(organisationId: string, base: number, requestId: string,
   _previous: string | null, form: FormData) {
-  if (![organisationId, requestId].every(validUuid)) return "This organisation is unavailable."
+  const t = await getTranslations("companyProfile")
+  if (![organisationId, requestId].every(validUuid)) return t("saveErrors.organisationUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("saveErrors.unverified")
   const details = readCompanyProfileForm(form)
-  if (!details) return "Enter at least one detail and check the field lengths."
+  if (!details) return t("saveErrors.invalidDetails")
   const saved = await saveCompanyProfile(identity.runtime.applicationPool, {
     organisationId, actorId: identity.actor.id,
   }, { base, requestId, details }).catch(() => undefined)
-  if (saved === "conflict") return "A newer profile was saved. Reload the company profile before saving your changes."
-  if (saved === "unavailable") return "This profile is only available to organisation owners."
+  if (saved === "conflict") return t("saveErrors.conflict")
+  if (saved === "unavailable") return t("saveErrors.ownersOnly")
   if (saved === "invalidVat") {
-    const t = await getTranslations("companyVat")
-    return t(isUkCompanyCountry(details.registrationCountry) ? "invalidUk" : "invalid")
+    return t(isUkCompanyCountry(details.registrationCountry) ? "vat.invalidUk" : "vat.invalid")
   }
-  if (saved !== "saved") return "Could not save the company profile. Try again."
+  if (saved !== "saved") return t("saveErrors.failed")
   revalidatePath(`/workspace/${organisationId}/profile`)
   return null
 }
