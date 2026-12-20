@@ -85,7 +85,7 @@ Run the isolated renderer walkthrough in the required verification cycle. Start 
 **Evidence.** [Backup publication and rollback on failure](../../tests/requirements/OPS-004/archive.test.mjs), [installation settings and failed-capture cleanup](../../tests/requirements/OPS-004/installation-backup.test.mjs), [host failure alerts and scoped delivery](../../tests/requirements/OPS-004/backup-alert.test.mjs), [scheduled catch-up and alert activation under a Linux user manager](../../tests/requirements/OPS-004/systemd-rehearsal.sh) and [staged recovery and failed-volume cleanup](../../tests/requirements/OPS-004/restore.test.mjs). The [Compose walkthrough](../../tests/requirements/OPS-001/compose.test.mjs) exercises the PostgreSQL restore in an isolated container.
 
 <a id="ops-005"></a>
-### OPS-005 · M0 · draft · Manage retention
+### OPS-005 · M0 · verified · Manage retention
 
 Owners set retention by data type and explicitly confirm deletion after reviewing dependencies. Legal holds block purging. Clear indices, caches, derived data and files on deletion. Account for backup expiry.
 
@@ -131,7 +131,7 @@ A Compose operator can execute one confirmed archived-project deletion by organi
 
 Use a third journal directory format for archived-project deletions alongside existing integrity-run and discussion entries. Match a project by organisation, project UUID and exact UTC creation time. Recovery must apply completed project entries even when the project was active in the archived copy. Preserve a replacement project with a different creation time. Replay a project once and accept repeated or already absent targets. Reject pending records, missing coverage for completed project outcomes already in the archive and unclassified project data before returning a staged volume. Preserve the existing journal formats and report project removals separately.
 
-**Evidence.** [Operator deletion, interrupted completion and restore of an earlier active project](../../tests/requirements/OPS-005/deletion-operator.test.mjs) and [project replay on an archive that predates the operator schema](../../tests/requirements/OPS-005/deletion-replay.test.mjs).
+**Evidence.** [Operator deletion, interrupted completion and scoped search before deletion and after recovery](../../tests/requirements/OPS-005/deletion-operator.test.mjs) and [project replay on an archive that predates the operator schema](../../tests/requirements/OPS-005/deletion-replay.test.mjs).
 
 A Compose operator can inspect one protected backup directory for a completed archived-project deletion and publish the aggregate result for that request. Match the archived project by its organisation, project UUID and exact creation time, including copies from before archiving. Use the existing expiry states and metadata checks. Treat an unreadable archive, incomplete inventory or matching copy with unknown expiry as incomplete evidence. Inspect archives without restoring them or exposing project contents. Store the inspection time, counts, result and latest scheduled expiry without paths or archive data. A later inspection supersedes an earlier report.
 
@@ -154,6 +154,8 @@ A Compose operator can inspect a protected backup directory for one completed in
 **Evidence.** [Archived discussion matching and uncertain inspection](../../tests/requirements/OPS-005/deletion-operator.test.mjs) and [owner-only discussion history, report states and pagination](../../tests/requirements/OPS-005/discussion-deletion-request.test.mjs).
 
 **Acceptance.** Archiving is reversible. Purged content disappears from search. Replay deletion records before reopening a restored installation. Show when the last affected backup expires.
+
+Search for the same clause wording in two organisations whose fixture projects share the same identifier. Before the purge, the owner can still find the archived project’s wording when they include archives. After the purge and after replaying its deletion against a pre-deletion backup, that wording stays absent from the affected organisation’s search. The other organisation’s matching clause remains searchable in both databases.
 
 **Evidence.** [Project inventory and exact owner confirmation across archive and restoration](../../tests/requirements/OPS-005/project-inventory.test.mjs), [owner-only hold history, conflicts and archive handling](../../tests/requirements/OPS-005/holds.test.mjs) and [retention periods, paginated discussion review and preservation holds](../../tests/requirements/OPS-005/retention-periods.test.mjs).
 

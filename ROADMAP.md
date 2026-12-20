@@ -80,22 +80,22 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**46 of 151 requirements verified.**
+**47 of 151 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 46 / 65 | 19 |
+| M0 | 47 / 65 | 18 |
 | M1 | 0 / 82 | 82 |
 | M2 | 0 / 4 | 4 |
 
 <details>
-<summary>M0 · A · Installation and identity — 3/10</summary>
+<summary>M0 · A · Installation and identity — 4/10</summary>
 
 - [x] [OPS-001](docs/requirements/operations.md#ops-001) Self-host the service · `verified` · `passed`
 - [ ] [OPS-002](docs/requirements/operations.md#ops-002) Protect data · `draft` · `partial`
 - [ ] [OPS-003](docs/requirements/operations.md#ops-003) Keep an audit trail · `draft` · `partial`
 - [ ] [OPS-004](docs/requirements/operations.md#ops-004) Restore an installation · `draft` · `partial`
-- [ ] [OPS-005](docs/requirements/operations.md#ops-005) Manage retention · `draft` · `partial`
+- [x] [OPS-005](docs/requirements/operations.md#ops-005) Manage retention · `verified` · `passed`
 - [x] [ORG-001](docs/requirements/workspace.md#org-001) Create and switch organisations · `verified` · `passed`
 - [ ] [ORG-002](docs/requirements/workspace.md#org-002) Manage membership and permissions · `draft` · `partial`
 - [x] [ORG-003](docs/requirements/workspace.md#org-003) Organise project material · `verified` · `passed`
