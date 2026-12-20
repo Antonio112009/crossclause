@@ -57,6 +57,11 @@ function TextValuePicker({ href, source, onChoose }: {
             id: field, value, description: t("companyDetails.option", { field: t(`companyDetails.${field}`), value, version }),
           }))
           break
+        case "companyPaymentTerms":
+          options = (data as CompanyVariableOption[]).map(({ field, value, version }) => ({
+            id: field, value, description: t("companyPaymentTerms.option", { version }),
+          }))
+          break
         case "partyNames":
         case "transactionTerms":
           options = (data as (PartyNameOption | TransactionTermOption)[]).map(({ field, value, revision }) => ({
@@ -234,6 +239,8 @@ export function TextVariableDialog({ editor, draft, triggerRef, variableSources 
             </div>
             {variableSources?.snapshotLabels && <TextValuePicker href={variableSources.snapshotLabels} source="snapshotLabels" onChoose={setNewValue} />}
             {variableSources?.companyDetails && <TextValuePicker href={variableSources.companyDetails} source="companyDetails" onChoose={setNewValue} />}
+            {variableSources?.companyPaymentTerms && <TextValuePicker href={variableSources.companyPaymentTerms}
+              source="companyPaymentTerms" onChoose={setNewValue} />}
             {variableSources?.partyNames && <TextValuePicker href={variableSources.partyNames} source="partyNames" onChoose={setNewValue} />}
             {variableSources?.transactionTerms && <TextValuePicker href={variableSources.transactionTerms}
               source="transactionTerms" onChoose={setNewValue} />}
