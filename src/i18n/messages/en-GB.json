@@ -835,6 +835,7 @@
     "empty": "No rationale has been recorded.",
     "pages": "Rationale pages",
     "newest": "Newest entries",
+    "allEntries": "All rationale entries for this clause",
     "older": "Older entries",
     "invalid": "Enter a reason and a reference for each source you include.",
     "conflict": "This entry has changed. Reopen its history before editing.",
@@ -1374,7 +1375,8 @@
       "note": "Internal notes",
       "question": "Clause questions",
       "reply": "Discussion replies",
-      "decision": "Drafting decisions"
+      "decision": "Drafting decisions",
+      "rationale": "Clause rationale"
     },
     "limited": "Showing the first {count} matches.",
     "archived": "Archived project",

@@ -20,13 +20,14 @@ import { RationaleForm } from "./form"
 
 export default async function ClauseRationalePage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
-  searchParams: Promise<{ clause?: string | string[]; revision?: string | string[]; before?: string | string[] }>
+  searchParams: Promise<{ clause?: string | string[]; revision?: string | string[]; before?: string | string[]; entry?: string | string[] }>
 }) {
   const { organisationId, projectId, contractId } = await params
-  const { clause, revision, before } = await searchParams
+  const { clause, revision, before, entry } = await searchParams
   const selectedRevision = contractRevisionNumber(revision)
   if (![organisationId, projectId, contractId].every(validUuid) || !isClauseId(clause) ||
     (revision !== undefined && !selectedRevision) || (before !== undefined && (typeof before !== "string" || !validUuid(before)))) notFound()
+  if (entry !== undefined && (typeof entry !== "string" || !validUuid(entry) || !selectedRevision || before)) notFound()
   const identity = await workspaceIdentity(organisationId)
   if (!identity) return <IdentityUnavailable />
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
@@ -40,8 +41,9 @@ export default async function ClauseRationalePage({ params, searchParams }: {
   if (saved === undefined) return <IdentityUnavailable />
   if (!saved || !saved.draft.clauses[clause]) notFound()
 
-  const detail = await readClauseRationale(pool, scope, { clause, revision: saved.revision, before }).catch(() => undefined)
+  const detail = await readClauseRationale(pool, scope, { clause, revision: saved.revision, before, entryId: entry }).catch(() => undefined)
   if (!detail) return <IdentityUnavailable />
+  if (entry && !detail.entries.length) notFound()
   const [t, format] = await Promise.all([getTranslations("clauseRationale"), getFormatter()])
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   const currentPage = contractLink(href + "/rationale", { clause, revision: saved.revision })
@@ -61,7 +63,8 @@ export default async function ClauseRationalePage({ params, searchParams }: {
       </section>
       <section className="workspace-projects" aria-labelledby="rationale-history">
         <h2 id="rationale-history">{t("history")}</h2>
-        {head.canEdit && <details className="snapshot-signing-form">
+        {entry && <Link href={currentPage} className="stored-project-link">{t("allEntries")}</Link>}
+        {head.canEdit && !entry && <details className="snapshot-signing-form">
           <summary>{t("add")}</summary>
           <RationaleForm changed={detail.changed} action={write.bind(null, randomUUID(), null)} />
         </details>}

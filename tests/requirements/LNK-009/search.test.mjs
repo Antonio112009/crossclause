@@ -29,3 +29,6 @@ test("LNK-009 private drafting decisions use the exact current event and respect
 
 test("LNK-009 linked definitions use the saved contract, scope and exact revision", () =>
   runBrowserFixture("tests/requirements/LNK-009/linked-definitions-browser.mjs"))
+
+test("LNK-009 clause rationale search opens the exact active entry under current access", () =>
+  runBrowserFixture("tests/requirements/LNK-009/clause-rationale-search-browser.mjs"))

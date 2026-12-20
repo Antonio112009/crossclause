@@ -21,8 +21,8 @@ type RationaleInput = {
 
 const pageSize = 30
 
-export function readClauseRationale(pool: Pool, scope: ContractScope, detail: { clause: ClauseId; revision: number; before?: string }) {
-  const { clause, revision, before } = detail
+export function readClauseRationale(pool: Pool, scope: ContractScope, detail: { clause: ClauseId; revision: number; before?: string; entryId?: string }) {
+  const { clause, revision, before, entryId } = detail
   return withOrganisationRead(pool, scope, async client => {
     const keys = [scope.organisationId, scope.projectId, scope.contractId, clause, revision]
     const { rows: [state] } = await client.query<{ changed: boolean; explained: boolean }>(`
@@ -53,9 +53,10 @@ export function readClauseRationale(pool: Pool, scope: ContractScope, detail: { 
       FROM crossclause.clause_rationale AS entry
       WHERE (entry.organisation_id, entry.project_id, entry.contract_id, entry.clause_id) = ($1, $2, $3, $4)
         AND entry.revision <= $5 AND ($6::uuid IS NULL OR (entry.recorded_at, entry.entry_id) < (SELECT recorded_at, entry_id FROM cursor))
+        AND ($8::uuid IS NULL OR (entry.entry_id = $8 AND entry.revision = $5))
       ORDER BY entry.recorded_at DESC, entry.entry_id DESC
       LIMIT $7
-    `, [...keys, before ?? null, pageSize + 1])
+    `, [...keys, before ?? null, pageSize + 1, entryId ?? null])
     const entries = rows.slice(0, pageSize)
     return { ...state, entries, next: rows.length > pageSize ? entries.at(-1)?.id : undefined }
   })

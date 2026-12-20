@@ -18,8 +18,9 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
   includeLinkedDefinitions = false) {
   if (projectId !== null && !validUuid(projectId)) throw Error("Invalid project filter")
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<Omit<WorkspaceSearchHit, "template" | "question" | "replyId" | "decision" | "starterVersion" | "catalogueHeading"> & {
+    const { rows } = await client.query<Omit<WorkspaceSearchHit, "template" | "question" | "replyId" | "decision" | "rationaleId" | "starterVersion" | "catalogueHeading"> & {
       template: WorkspaceSearchHit["template"] | null; replyId: string | null; decision: WorkspaceSearchHit["decision"] | null;
+      rationaleId: string | null;
       question: WorkspaceSearchHit["question"] | null; starterVersion: number | null; catalogueHeading: string | null;
     }>(`
       WITH visible_projects AS MATERIALIZED (
@@ -157,6 +158,26 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
         ) AS decision ON TRUE
         WHERE $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL AND $14::text IS NULL
           AND $15::jsonb IS NULL AND crossclause.has_project_editor_grant($1, c.project_id)
+        UNION ALL
+        SELECT 'rationale', c.project_id, c.project_name, c.contract_id, c.title, entry.revision, entry.clause_id, NULL,
+          saved.draft->'clauses'->entry.clause_id->'attrs'->>'title', entry.reason, NULL, NULL, ''::tsvector,
+          to_tsvector('pg_catalog.simple', entry.reason), entry.recorded_at, jsonb_build_object('id', entry.entry_id)
+        FROM visible_contracts AS c
+        JOIN crossclause.clause_rationale AS entry
+          ON (entry.organisation_id, entry.project_id, entry.contract_id) = ($1, c.project_id, c.contract_id)
+        JOIN crossclause.contract_revision AS saved
+          ON (saved.organisation_id, saved.project_id, saved.contract_id, saved.revision)
+            = (entry.organisation_id, entry.project_id, entry.contract_id, entry.revision)
+        CROSS JOIN search_query
+        WHERE $6::text IS NULL AND $8::text IS NULL AND $9::text IS NULL AND $13::text IS NULL AND $14::text IS NULL
+          AND $15::jsonb IS NULL AND entry.outcome <> 'superseded'
+          AND to_tsvector('pg_catalog.simple', entry.reason) @@ search_query.value
+          AND NOT EXISTS (
+            SELECT FROM crossclause.clause_rationale AS replacement
+            WHERE (replacement.organisation_id, replacement.project_id, replacement.contract_id, replacement.replaces_id)
+              = (entry.organisation_id, entry.project_id, entry.contract_id, entry.entry_id)
+              AND (replacement.clause_id, replacement.revision) = (entry.clause_id, entry.revision)
+          )
       ), ranked AS (
         SELECT entries.*, search_query.value, row_number() OVER (PARTITION BY kind
           ORDER BY greatest(ts_rank(document.title, search_query.value), ts_rank(document.body, search_query.value)) DESC,
@@ -176,6 +197,7 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
         $10::boolean AND EXISTS (SELECT FROM visible_projects AS p WHERE p.project_id = ranked.project_id AND p.archived) AS archived,
         contract_title AS "contractTitle", revision, clause_id AS clause, note_id AS "noteId", client_id AS "clientId", folder_id AS "folderId",
         coalesce(title, CASE kind WHEN 'reply' THEN 'Discussion reply' WHEN 'decision' THEN 'Drafting decision'
+          WHEN 'rationale' THEN 'Clause rationale'
           ELSE 'Internal note' END) AS title,
         ts_headline('pg_catalog.simple', CASE
           WHEN kind = 'question' AND NOT (to_tsvector('pg_catalog.simple', body) @@ value) THEN details->>'quote'
@@ -196,6 +218,7 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
           ORDER BY activity.position DESC LIMIT 1
         ), false)) END AS question,
         CASE WHEN kind = 'decision' THEN details END AS decision,
+        CASE WHEN kind = 'rationale' THEN details->>'id' END AS "rationaleId",
         CASE WHEN kind IN ('contract', 'clause', 'definition') THEN (details->>'starterVersion')::integer END AS "starterVersion",
         CASE WHEN kind = 'clause' THEN details->>'catalogueHeading' END AS "catalogueHeading"
       FROM ranked WHERE position <= $5 ORDER BY kind, position
@@ -203,8 +226,9 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
       law === "unset" ? law : law?.code ?? null, law === "unset" ? null : law?.customName ?? null,
       approval, partyRole, includeArchived, dates?.start ?? null, dates?.end ?? null, contractTag, starter,
       purpose ? JSON.stringify(catalogueClausesForPurpose(purpose)) : null, includeLinkedDefinitions && !purpose])
-    return rows.map(({ template, replyId, decision, question, starterVersion, catalogueHeading, ...hit }) => ({
-      ...hit, ...(template && { template }), ...(replyId && { replyId }), ...(decision && { decision }), ...(starterVersion && { starterVersion }),
+    return rows.map(({ template, replyId, decision, rationaleId, question, starterVersion, catalogueHeading, ...hit }) => ({
+      ...hit, ...(template && { template }), ...(replyId && { replyId }), ...(decision && { decision }),
+      ...(rationaleId && { rationaleId }), ...(starterVersion && { starterVersion }),
       ...(catalogueHeading && { catalogueHeading }), ...(question && { question }),
     }))
   })
