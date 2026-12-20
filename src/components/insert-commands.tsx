@@ -36,6 +36,7 @@ export function InsertCommands({ editor, draft, openClauseForm, variableSources 
   const variable = useRef<HTMLButtonElement>(null)
   const table = useRef<HTMLButtonElement>(null)
   const anchor = useRef<Anchor | null>(null)
+  const positionFrame = useRef<number | null>(null)
   const [query, setQuery] = useState("")
   const [definition, setDefinition] = useState<DefinitionLocation>()
   const heading = useId()
@@ -51,6 +52,25 @@ export function InsertCommands({ editor, draft, openClauseForm, variableSources 
       `/${command} ${t(command).toLowerCase()}`.includes(term))
     .sort((left, right) => Number(right === alias) - Number(left === alias))
 
+  const placeAtCaret = useCallback(() => {
+    const origin = anchor.current
+    const dialog = panel.current
+    if (!origin || !dialog || editor.isDestroyed || !editor.state.doc.eq(origin.doc)) return
+    const caret = editor.view.coordsAtPos(origin.position)
+    const above = window.innerHeight - caret.bottom < 185 && caret.top > window.innerHeight / 2
+    dialog.dataset.above = String(above)
+    dialog.style.setProperty("--insert-x", `${caret.left}px`)
+    dialog.style.setProperty("--insert-y", `${above ? window.innerHeight - caret.top + 6 : caret.bottom + 6}px`)
+  }, [editor])
+
+  const followCaret = useCallback(() => {
+    if (!panel.current?.open || positionFrame.current !== null) return
+    positionFrame.current = requestAnimationFrame(() => {
+      positionFrame.current = null
+      if (panel.current?.open) placeAtCaret()
+    })
+  }, [placeAtCaret])
+
   const open = useCallback((typed: boolean) => {
     const dialog = panel.current
     if (!dialog || dialog.open || !editor.isEditable) return false
@@ -61,17 +81,14 @@ export function InsertCommands({ editor, draft, openClauseForm, variableSources 
       const prefix = $from.parent.textBetween($from.parentOffset - 1, $from.parentOffset, undefined, "\uFFFC")
       if (!/\s$/.test(prefix)) return false
     }
-    const position = editor.view.coordsAtPos(from)
-    const above = window.innerHeight - position.bottom < 185 && position.top > window.innerHeight / 2
-    dialog.dataset.above = String(above)
-    dialog.style.setProperty("--insert-x", `${position.left}px`)
-    dialog.style.setProperty("--insert-y", `${above ? window.innerHeight - position.top + 6 : position.bottom + 6}px`)
     anchor.current = { doc, position: from, typed }
+    placeAtCaret()
     setQuery("")
     dialog.showModal()
     search.current?.focus({ preventScroll: true })
+    followCaret()
     return true
-  }, [editor])
+  }, [editor, followCaret, placeAtCaret])
 
   useEffect(() => {
     const target = editor.view.dom
@@ -84,8 +101,16 @@ export function InsertCommands({ editor, draft, openClauseForm, variableSources 
       }
     }
     target.addEventListener("keydown", onSlash, true)
-    return () => target.removeEventListener("keydown", onSlash, true)
-  }, [editor, open])
+    window.addEventListener("scroll", followCaret, { capture: true, passive: true })
+    window.addEventListener("resize", followCaret)
+    return () => {
+      target.removeEventListener("keydown", onSlash, true)
+      window.removeEventListener("scroll", followCaret, true)
+      window.removeEventListener("resize", followCaret)
+      if (positionFrame.current !== null) cancelAnimationFrame(positionFrame.current)
+      positionFrame.current = null
+    }
+  }, [editor, followCaret, open])
 
   function finish(action?: (position: number) => void) {
     const origin = anchor.current
