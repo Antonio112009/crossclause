@@ -58,7 +58,7 @@ async function reviewChoices(client: PoolClient, keys: string[], revision: numbe
       EXISTS (SELECT FROM crossclause.clause_proposal_decision AS decision
         WHERE (decision.organisation_id, decision.project_id, decision.contract_id, decision.proposal_id)
           = (proposal.organisation_id, proposal.project_id, proposal.contract_id, proposal.proposal_id)
-          AND decision.status IN ('accepted', 'rejected')) AS closed,
+          AND decision.status <> 'held') AS closed,
       EXISTS (SELECT FROM crossclause.contract_revision AS intermediate
         WHERE (intermediate.organisation_id, intermediate.project_id, intermediate.contract_id) = ($1, $2, $3)
           AND intermediate.revision > proposal.base_revision AND intermediate.revision <= $4

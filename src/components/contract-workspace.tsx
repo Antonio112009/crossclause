@@ -42,6 +42,7 @@ import { SavedPassageHighlight, showSavedPassageHighlight } from "@/components/s
 import { unfilledMarkerRange } from "@/lib/draft-integrity"
 import { IdentityShell } from "@/components/identity-shell"
 import { defaultInspectorWidth, InspectorWidth, storedInspectorWidth } from "@/components/inspector-width"
+import { OpenClauseProposals } from "@/components/open-clause-proposals"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { useDraftSave } from "@/components/use-draft-save"
 import { useDraftEvents } from "@/components/use-draft-events"
@@ -1259,6 +1260,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             <h3>{contextTitle}</h3>
             {rationaleHref && <a className="stored-project-link" href={rationaleHref}>{rationaleText("open")}</a>}
             {proposalsHref && <a className="stored-project-link" href={proposalsHref}>{proposalText("title")}</a>}
+            {stored?.proposalsHref && !stored.fixed &&
+              remote.confirmed.draft.clauses[context] && tool === "references" && <OpenClauseProposals
+                key={`${context}:${remote.confirmed.revision}:${reading}:${structure}`} href={stored.contractHref}
+                editor={editor} clause={context} revision={remote.confirmed.revision}
+                saved={!unsaved} sheetVisible={!structure && positionReady} reveal={() => setMobileInspector(false)} />}
             <div className="linked">
               <h4>Linked from this clause</h4>
               {related.length === 0 && <p className="empty-links">No outgoing references.</p>}
