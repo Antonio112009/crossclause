@@ -522,6 +522,18 @@ run_sql "INSERT INTO crossclause.project (organisation_id, project_id, name, cre
     conversation_id, request_id, revision, question, answer, passages)
   VALUES ('$organisation', '$project', '$contract', '$discussion_owner', '$private_conversation', gen_random_uuid(),
     1, 'Fictional private question', 'Fictional private answer', '[]');" >/dev/null
+run_sql "WITH assignments AS (
+  INSERT INTO crossclause.integrity_finding_assignment
+    (organisation_id, project_id, contract_id, revision, rules_version, finding, assignment_id,
+      assignee_id, assignee_name, recorded_by, author_name)
+  VALUES ('$organisation', '$project', '$contract', 1, 2, 'fictional-finding', gen_random_uuid(),
+      '$discussion_owner', 'Fixture owner', '$discussion_owner', 'Fixture owner'),
+    ('$other_organisation', '$project', '$contract', 1, 2, 'fictional-finding', gen_random_uuid(),
+      '$other_account', 'Other fixture owner', '$other_account', 'Other fixture owner')
+  RETURNING organisation_id, project_id, contract_id, notification_id, assignee_id
+)
+INSERT INTO crossclause.integrity_assignment_receipt (organisation_id, project_id, contract_id, notification_id, recipient_id)
+SELECT organisation_id, project_id, contract_id, notification_id, assignee_id FROM assignments;" >/dev/null
 mkdir "$work/project-before" "$work/project-after" "$work/incomplete-project-journal"
 run_sql "ALTER ROLE postgres IN DATABASE crossclause SET TimeZone TO 'Asia/Kolkata';" >/dev/null
 active_archive=$(CROSSCLAUSE_BACKUP_RETENTION_DAYS=7 bash scripts/backup-database.sh "$work/project-before" "${options[@]}")
@@ -606,12 +618,15 @@ test "$(purge_discussion "$organisation" "$discussion_request")" = completed
 check_removed_project() {
   local database=$1 table
   for table in project contract contract_revision contract_snapshot clause_note clause_note_activity clause_note_reaction \
-      document_conversation document_conversation_turn document_export_event integrity_run contract_clause_search project_client; do
+      document_conversation document_conversation_turn document_export_event integrity_run integrity_assignment_receipt \
+      integrity_finding_assignment contract_clause_search project_client; do
     test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.$table
       WHERE organisation_id = '$organisation' AND project_id = '$project'")" = 0
   done
   test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.project
     WHERE (organisation_id, project_id) IN (('$other_organisation', '$project'), ('$organisation', '$project_sibling'))")" = 2
+  test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.integrity_assignment_receipt
+    WHERE (organisation_id, project_id) = ('$other_organisation', '$project')")" = 1
   test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.organisation_client AS client
     JOIN crossclause.project_client AS link USING (organisation_id, client_id)
     WHERE (organisation_id, project_id, client_id) = ('$organisation', '$project_sibling', '$shared_client')")" = 1

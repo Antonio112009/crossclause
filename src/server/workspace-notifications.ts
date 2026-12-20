@@ -7,7 +7,7 @@ import {
 } from "./reply-notifications.ts"
 
 type CheckNotificationType = "check-completed" | "check-failed" | "check-action-required"
-export type WorkspaceNotificationType = DiscussionNotificationType | CheckNotificationType | "review-request" | "colleague-edit"
+export type WorkspaceNotificationType = DiscussionNotificationType | CheckNotificationType | "review-request" | "colleague-edit" | "finding-assignment"
 
 export type WorkspaceNotificationPriority = "attention" | "routine"
 
@@ -15,6 +15,7 @@ const priorities = {
   reply: "routine",
   mention: "routine",
   assignment: "attention",
+  "finding-assignment": "attention",
   "check-completed": "routine",
   "check-failed": "attention",
   "check-action-required": "attention",
@@ -46,7 +47,7 @@ export type WorkspaceNotificationKey = {
   contractId: string
   subjectId: string
   eventId: string
-  source: "discussion" | "check" | "review" | "edit"
+  source: "discussion" | "check" | "review" | "edit" | "finding"
 }
 
 type WorkspaceNotification = WorkspaceNotificationKey & {
@@ -58,6 +59,7 @@ type WorkspaceNotification = WorkspaceNotificationKey & {
   read: boolean
   editGroup?: { revision: number; count: number }
   actionCount?: number
+  findingReference?: { finding: string; rules: number }
 }
 
 type NotificationCursor = WorkspaceNotificationKey & { cursorAt: string }
@@ -71,7 +73,7 @@ export function workspaceNotificationCursor(value: unknown): NotificationCursor 
   const [cursorAt, projectId, contractId, subjectId, eventId, source] = parts
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(cursorAt) ||
     ![projectId, contractId, subjectId, eventId].every(validUuid) ||
-    (source !== "discussion" && source !== "check" && source !== "review" && source !== "edit")) return null
+    (source !== "discussion" && source !== "check" && source !== "review" && source !== "edit" && source !== "finding")) return null
   const milliseconds = cursorAt.slice(0, 23) + "Z"
   const date = new Date(milliseconds)
   if (!Number.isFinite(date.getTime()) || date.toISOString() !== milliseconds || cursorAt.startsWith("0000")) return null
@@ -87,29 +89,36 @@ export function listWorkspaceNotifications(pool: Pool, scope: OrganisationScope,
     const { before } = filter
     const { rows } = await client.query<InboxRow>(`
       WITH candidates AS (
-        SELECT discussion.*, 'discussion' AS source, NULL::jsonb AS edit_group, NULL::integer AS action_count FROM (${discussionInboxRows}) AS discussion
+        SELECT discussion.*, 'discussion' AS source, NULL::jsonb AS edit_group, NULL::integer AS action_count, NULL::jsonb AS finding_reference FROM (${discussionInboxRows}) AS discussion
         UNION ALL
         SELECT organisation_id, project_id, contract_id, snapshot_id, run_id, NULL::text, event_type,
-          occurred_at, receipt.read_at, 'check', NULL::jsonb, nullif(run.action_count, 0)
+          occurred_at, receipt.read_at, 'check', NULL::jsonb, nullif(run.action_count, 0), NULL::jsonb
         FROM crossclause.integrity_run_notification AS run
         LEFT JOIN crossclause.integrity_run_receipt AS receipt
           USING (organisation_id, project_id, contract_id, run_id, recipient_id)
         UNION ALL
         SELECT organisation_id, project_id, contract_id, snapshot_id, snapshot_id, author, event_type,
-          occurred_at, receipt.read_at, 'review', NULL::jsonb, NULL::integer
+          occurred_at, receipt.read_at, 'review', NULL::jsonb, NULL::integer, NULL::jsonb
         FROM crossclause.snapshot_review_notification
         LEFT JOIN crossclause.snapshot_review_receipt AS receipt
           USING (organisation_id, project_id, contract_id, revision, recipient_id)
         UNION ALL
         SELECT organisation_id, project_id, contract_id, event_id, event_id, author, event_type, occurred_at,
           CASE WHEN receipt.read_through_revision >= edits.latest_revision THEN receipt.read_at END, 'edit',
-          jsonb_build_object('revision', edits.latest_revision, 'count', edits.change_count), NULL::integer
+          jsonb_build_object('revision', edits.latest_revision, 'count', edits.change_count), NULL::integer, NULL::jsonb
         FROM crossclause.contract_edit_notification AS edits
         LEFT JOIN crossclause.contract_edit_receipt AS receipt
           USING (organisation_id, project_id, contract_id, event_id, recipient_id)
+        UNION ALL
+        SELECT organisation_id, project_id, contract_id, snapshot_id, notification_id, author, event_type, occurred_at,
+          receipt.read_at, 'finding', NULL::jsonb, NULL::integer,
+          jsonb_build_object('finding', assignment.finding, 'rules', assignment.rules_version)
+        FROM crossclause.integrity_assignment_notification AS assignment
+        LEFT JOIN crossclause.integrity_assignment_receipt AS receipt
+          USING (organisation_id, project_id, contract_id, notification_id, recipient_id)
       ), filtered AS (
         SELECT project_id, contract_id, subject_id, event_id, contract.title AS contract_title,
-          project.name AS project_title, author, source, occurred_at, event_type, read_at, edit_group, action_count
+          project.name AS project_title, author, source, occurred_at, event_type, read_at, edit_group, action_count, finding_reference
         FROM candidates
         JOIN crossclause.contract AS contract USING (organisation_id, project_id, contract_id)
         JOIN crossclause.project AS project USING (organisation_id, project_id)
@@ -124,7 +133,8 @@ export function listWorkspaceNotifications(pool: Pool, scope: OrganisationScope,
       )
       SELECT project_id AS "projectId", contract_id AS "contractId", subject_id AS "subjectId", event_id AS "eventId",
         contract_title AS "contractTitle", project_title AS "projectTitle", author, source, occurred_at AS at,
-        event_type AS type, read_at IS NOT NULL AS read, edit_group AS "editGroup", action_count AS "actionCount", unread,
+        event_type AS type, read_at IS NOT NULL AS read, edit_group AS "editGroup", action_count AS "actionCount",
+        finding_reference AS "findingReference", unread,
         to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorAt"
       FROM (SELECT count(*) FILTER (WHERE read_at IS NULL)::integer AS unread FROM filtered) AS totals
       LEFT JOIN page ON TRUE
@@ -136,8 +146,8 @@ export function listWorkspaceNotifications(pool: Pool, scope: OrganisationScope,
     const last = page.length > recentNotificationLimit ? page[recentNotificationLimit - 1] : undefined
     const next = last && [last.cursorAt, last.projectId, last.contractId, last.subjectId, last.eventId, last.source].join(",")
     const notifications: (WorkspaceNotification & { unread: number })[] = page.slice(0, recentNotificationLimit)
-      .map(({ cursorAt: _cursorAt, editGroup, actionCount, ...row }) => ({
-        ...row, ...(editGroup && { editGroup }), ...(actionCount && { actionCount }),
+      .map(({ cursorAt: _cursorAt, editGroup, actionCount, findingReference, ...row }) => ({
+        ...row, ...(editGroup && { editGroup }), ...(actionCount && { actionCount }), ...(findingReference && { findingReference }),
       }))
     return { notifications, unread: rows[0]?.unread ?? 0, more: next !== undefined, ...(next ? { next } : {}) }
   })
@@ -183,11 +193,14 @@ export function setWorkspaceNotificationRead(pool: Pool, scope: OrganisationScop
     projectId, contractId, noteId: subjectId, activityId: eventId,
   }, read)
   if (source === "edit") return setEditNotificationRead(pool, scope, key, read, observedRevision)
-  if (source !== "check" && source !== "review") return Promise.resolve(false)
-  const receipt = source === "review" ? "snapshot_review_receipt" : "integrity_run_receipt"
-  const notification = source === "review" ? "snapshot_review_notification" : "integrity_run_notification"
-  const recordId = source === "review" ? "revision" : "run_id"
-  const eventColumn = source === "review" ? "snapshot_id" : "run_id"
+  const sources = {
+    check: { receipt: "integrity_run_receipt", notification: "integrity_run_notification", recordId: "run_id", eventColumn: "run_id" },
+    review: { receipt: "snapshot_review_receipt", notification: "snapshot_review_notification", recordId: "revision", eventColumn: "snapshot_id" },
+    finding: { receipt: "integrity_assignment_receipt", notification: "integrity_assignment_notification",
+      recordId: "notification_id", eventColumn: "notification_id" },
+  } as const
+  if (source !== "check" && source !== "review" && source !== "finding") return Promise.resolve(false)
+  const { receipt, notification, recordId, eventColumn } = sources[source]
   const keyColumns = `organisation_id, project_id, contract_id, ${recordId}, recipient_id`
   const mutation = read
     ? `INSERT INTO crossclause.${receipt} (${keyColumns})
@@ -226,6 +239,14 @@ export function markWorkspaceNotificationsRead(pool: Pool, scope: OrganisationSc
       INSERT INTO crossclause.snapshot_review_receipt (organisation_id, project_id, contract_id, revision, recipient_id)
       SELECT organisation_id, project_id, contract_id, revision, recipient_id
       FROM crossclause.snapshot_review_notification
+      WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
+        AND ($3::text[] IS NULL OR event_type = ANY($3))
+      ON CONFLICT DO NOTHING
+    `, values)
+    await client.query(`
+      INSERT INTO crossclause.integrity_assignment_receipt (organisation_id, project_id, contract_id, notification_id, recipient_id)
+      SELECT organisation_id, project_id, contract_id, notification_id, recipient_id
+      FROM crossclause.integrity_assignment_notification
       WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
         AND ($3::text[] IS NULL OR event_type = ANY($3))
       ON CONFLICT DO NOTHING

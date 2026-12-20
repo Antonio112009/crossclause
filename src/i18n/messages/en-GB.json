@@ -1120,6 +1120,8 @@
     "replies": "Replies",
     "mentions": "Mentions",
     "assignments": "Assignments",
+    "findingAssignments": "Finding assignments",
+    "openFinding": "Open assigned finding",
     "reviewRequests": "Review requests",
     "completedChecks": "Completed checks",
     "failedChecks": "Failed checks",
@@ -1145,6 +1147,7 @@
     "changeFailed": "Could not update the notification. Try again.",
     "batchFailed": "Could not update the notifications. Try again.",
     "event": {
+      "finding-assignment": "{author} assigned you a finding.",
       "reply": "{author} replied to your note",
       "mention": "{author} mentioned you in a reply",
       "assignment": "{author} assigned a discussion to you",
