@@ -109,6 +109,7 @@ export default async function NotificationPage({ params, searchParams }: {
               <option value="reply">{t("replies")}</option>
               <option value="mention">{t("mentions")}</option>
               <option value="assignment">{t("assignments")}</option>
+              <option value="finding-assignment">{t("findingAssignments")}</option>
               <option value="review-request">{t("reviewRequests")}</option>
               <option value="check-completed">{t("completedChecks")}</option>
               <option value="colleague-edit">{t("colleagueEdits")}</option>
@@ -122,16 +123,19 @@ export default async function NotificationPage({ params, searchParams }: {
           action={markAllNotificationsRead.bind(null, organisationId, projectId, type, priority)} />}
       </div>
       {inbox.notifications.length > 0 ? <ol className="organisation-list">
-        {inbox.notifications.map(({ projectId, contractId, subjectId, eventId, source, contractTitle, projectTitle, author, at, read, type, editGroup, actionCount }) => {
+        {inbox.notifications.map(({ projectId, contractId, subjectId, eventId, source, contractTitle, projectTitle, author, at, read, type, editGroup, actionCount, findingReference }) => {
           const key = { projectId, contractId, subjectId, eventId, source }
           const contract = `${workspace}/projects/${projectId}/contracts/${contractId}`
           const check = source === "check"
           const review = type === "review-request"
           const destination = editGroup ? `${contract}?revision=${editGroup.revision}`
+            : findingReference ? `${contract}/checks?${new URLSearchParams({
+              snapshot: subjectId, rules: String(findingReference.rules),
+            })}#${encodeURIComponent("finding-" + findingReference.finding)}`
             : review ? `${contract}/versions#snapshot-${subjectId}`
             : check ? `${contract}/checks?snapshot=${subjectId}#check-run-${eventId}` : `${contract}/notes#note-${subjectId}`
           const message = t(`event.${type}`, { author: author ?? "", count: editGroup?.count ?? actionCount ?? 1 })
-          const openLabel = t(editGroup ? "openRevision" : review ? "openReview" : check ? "openCheck" : "openDiscussion")
+          const openLabel = t(editGroup ? "openRevision" : findingReference ? "openFinding" : review ? "openReview" : check ? "openCheck" : "openDiscussion")
           const needsAttention = workspaceNotificationPriority(type) === "attention"
           return <li key={`${source}/${projectId}/${contractId}/${subjectId}/${eventId}`} className="version-row">
             <div className="organisation-title">

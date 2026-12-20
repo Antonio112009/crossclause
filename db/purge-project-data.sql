@@ -10,7 +10,7 @@ DECLARE
     'clause_note_activity', 'clause_note_reaction', 'clause_reply_receipt', 'contract_clause_search',
     'contract_edit_receipt', 'contract_favourite', 'contract_tag', 'document_conversation_turn',
     'document_export_event', 'word_export_event', 'drafting_question_decision',
-    'integrity_finding_assignment', 'integrity_finding_decision', 'integrity_run_receipt',
+    'integrity_assignment_receipt', 'integrity_finding_assignment', 'integrity_finding_decision', 'integrity_run_receipt',
     'project_access_event', 'project_client', 'project_client_link_event', 'project_grant', 'project_invitation',
     'project_preservation_hold_event', 'project_retention_event', 'project_template_availability_event',
     'snapshot_display_label', 'snapshot_review_receipt', 'snapshot_review_return', 'snapshot_schedule_link',

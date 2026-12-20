@@ -958,4 +958,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (104);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 105
+) AS apply_finding_assignment_notifications \gset
+
+\if :apply_finding_assignment_notifications
+  \ir migrations/0105_finding_assignment_notifications.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (105);
+\endif
+
 COMMIT;

@@ -1120,6 +1120,8 @@
     "replies": "Ответы",
     "mentions": "Упоминания",
     "assignments": "Назначения",
+    "findingAssignments": "Назначенные замечания",
+    "openFinding": "Открыть назначенное замечание",
     "reviewRequests": "Запросы на проверку",
     "completedChecks": "Завершённые проверки",
     "failedChecks": "Сбои проверок",
@@ -1145,6 +1147,7 @@
     "changeFailed": "Не удалось обновить уведомление. Повторите попытку.",
     "batchFailed": "Не удалось обновить уведомления. Повторите попытку.",
     "event": {
+      "finding-assignment": "{author} назначил(-а) вам замечание.",
       "reply": "Ответ на вашу заметку · {author}",
       "mention": "Упоминание в ответе · {author}",
       "assignment": "Вам назначили обсуждение · {author}",
