@@ -139,13 +139,17 @@ An editor or reader can explicitly include named versions in workspace search. M
 
 <a id="lnk-010"></a>
 
-### LNK-010 · M0 · draft · Review the impact before moving a clause
+### LNK-010 · M0 · verified · Review the impact before moving a clause
 
 Editors can move a clause by dragging its outline row or its heading on the sheet, in addition to [move commands](drafting.md#doc-002). While dragging, show where the clause will land and its new number. Before the drop is applied, if any reference will display a different number, keep the clause in its new place as pending, show the review in the right panel and list the affected passages in this contract with their current and new numbers, using [impact analysis](#lnk-002). Keep the sheet visible during the review and mark each affected reference in it with its pending number. Apply and save the order and reference labels only after confirmation with Enter or the panel button. Cancel with Escape and ask the editor to reopen the review if the draft changes while it is open. A move without affected references applies at once. The keyboard route uses the same review.
+
+A drop before or after a heading places the entire branch alongside that heading, outside its descendants. Reject a drop inside the moving branch. Review each occurrence whose displayed label changes, including references in tables and references to other clauses displaced by the move. Preserve custom wording and defined terms whose displayed text stays the same.
 
 Moving a clause keeps its identifier, wording, links and discussions. One undo restores the order, numbers and references together.
 
 **Acceptance.** Drag clause 4 above clause 3. Before the drop is applied, see in the right panel that 8.2 will refer to 3 instead of 4 while the sheet stays readable. Confirm, find the new numbers in the sheet, outline and inspector, and undo both at once. Cancelling leaves the order unchanged. A screen reader user completes the same move with keyboard commands.
+
+**Evidence.** [Branch and label changes](../../tests/requirements/LNK-010/move.test.mjs) and [move review in Chromium](../../tests/requirements/LNK-010/review.test.mjs).
 
 <a id="lnk-011"></a>
 

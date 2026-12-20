@@ -104,6 +104,7 @@ try {
   await addFootnote(definitionNote)
   await section("Definitions").getByRole("button", { name: "Footnote 2", exact: true }).waitFor()
   await button("Move selected clause up").click()
+  await button("Move clause").click()
   await introduction.getByRole("button", { name: "Clause 1", exact: true }).waitFor()
   await introduction.getByRole("button", { name: "Footnote 2", exact: true }).waitFor()
   await section("Definitions").getByRole("button", { name: "Footnote 1", exact: true }).waitFor()

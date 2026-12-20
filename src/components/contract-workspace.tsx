@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { clauseOutline } from "@/lib/clause-hierarchy"
+import { useClauseDrag } from "./use-clause-drag"
+import { ClauseMoveReview, type PendingMove } from "./clause-move-review"
+import { changedMoveReferences } from "@/lib/clause-move"
+import { changeClauseDepth, clauseOutline, moveClauseBranch } from "@/lib/clause-hierarchy"
 import {
   useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent, type SyntheticEvent,
 } from "react"
@@ -52,7 +55,7 @@ import { pendingCopySubstitutions, type TextVariable } from "@/lib/text-variable
 import type { StoredDraft } from "@/lib/draft-save"
 import {
   addClauseInEditor, clauseAt, clauseTitleLimit, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
-  changeClauseDepthInEditor, initialOrder, moveClauseInEditor, readDraft, referenceRelationshipLabels, referenceRelationships, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
+  applyClauseMove, initialOrder, readDraft, referenceRelationshipLabels, referenceRelationships, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
   isClauseId, type ClauseId, type OrderedDraft, type Target,
 } from "@/lib/contract"
 
@@ -155,6 +158,7 @@ const DraftPageThumbnails = dynamic(() => import("@/components/draft-page-thumbn
 
 function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; recovered: boolean; stored?: StoredDraft }) {
   const t = useTranslations("outlineClause")
+  const [pendingMove, setPendingMove] = useState<PendingMove>()
   const pagesText = useTranslations("draftPages")
   const chatText = useTranslations("documentChat")
   const appearance = useTranslations("editorAppearance")
@@ -735,29 +739,45 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   }
 
   function reorder(direction: -1 | 1, changeDepth = false) {
-    const organise = changeDepth ? changeClauseDepthInEditor : moveClauseInEditor
-    if (!editor || !organise(editor, active, direction)) return
-    if (source.current) delete source.current.dataset.inspecting
-    source.current = null
-    setTrail([])
-    setFootnote(null)
-    setHint(null)
-    setOutlineVisible(false)
-    setMobileInspector(false)
-    editor.view.focus()
-    scrollToClause(editor, canvas.current, active)
+    moveInStructure(active, direction, changeDepth)
   }
 
   function moveInStructure(id: ClauseId, direction: -1 | 1, changeDepth = false) {
-    const organise = changeDepth ? changeClauseDepthInEditor : moveClauseInEditor
-    if (!canWrite || !editor || !organise(editor, id, direction)) return
+    if (!editor || !canWrite || pendingMove) return
+    const original = draftFromEditor(editor.state.doc)
+    const proposed = (changeDepth ? changeClauseDepth : moveClauseBranch)(original, id, direction)
+    if (proposed) requestMove(id, original, proposed)
+  }
+
+  function requestMove(id: ClauseId, original: OrderedDraft, proposed: OrderedDraft) {
+    if (!editor || !canWrite || pendingMove) return
+    const changes = changedMoveReferences(original, proposed)
+    const move = { id, original, proposed, source: editor.state.doc, changes }
+    if (changes.length) setPendingMove(move)
+    else confirmMove(move)
+  }
+
+  function confirmMove(move: PendingMove) {
+    if (!editor || !canWrite || !applyClauseMove(editor, move.id, move.source, move.proposed)) return
+    setPendingMove(undefined)
     if (source.current) delete source.current.dataset.inspecting
     source.current = null
     setTrail([])
     setFootnote(null)
-    setActive(id)
+    setActive(move.id)
+    setHint(null)
+    if (!structure) {
+      setOutlineVisible(false)
+      setMobileInspector(false)
+    }
     requestAnimationFrame(() => {
-      if (!editor.isDestroyed) scrollToClause(editor, canvas.current, id)
+      if (editor.isDestroyed) return
+      if (structure) {
+        canvas.current?.parentElement?.querySelector<HTMLButtonElement>('.structure-clause[aria-current="location"]')?.focus()
+      } else {
+        editor.view.focus()
+        scrollToClause(editor, canvas.current, move.id)
+      }
     })
   }
 
@@ -873,6 +893,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     ? remote.status === "retry" || remote.status === "conflict" || remote.status === "unavailable"
     : saveState === "failed" || saveState === "recover"
 
+  const drag = useClauseDrag(editor, editable && !pendingMove, requestMove)
   if (live.status === "unavailable") return <IdentityShell>
     <section className="identity-card">
       <h1>Draft unavailable</h1>
@@ -893,6 +914,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       }
       setHint(null)
     }}>
+    {pendingMove && <ClauseMoveReview move={pendingMove} stale={!canWrite || editor?.state.doc !== pendingMove.source}
+      cancel={() => setPendingMove(undefined)} apply={() => confirmMove(pendingMove)} />}
     <header className="topbar">
       <div className="brand"><span className="brand-mark" aria-hidden="true">C<span>.</span></span>Crossclause</div>
       {stored ? <div className="breadcrumbs">
@@ -1032,7 +1055,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       </div>
     </header>
 
-    <div className="work-area" data-inspector={inspectorVisible} data-reading={reading} data-outline-collapsed={outlineCollapsed}
+    <div {...drag} className="work-area" data-inspector={inspectorVisible} data-reading={reading} data-outline-collapsed={outlineCollapsed}
       style={{ "--inspector-width": `${inspectorWidth}px` } as CSSProperties}>
       <nav className="outline-pane" id={outlineId}
         aria-label={showingPages ? pagesText("navigation") : t("navigation")} data-open={outlineVisible}>
@@ -1059,7 +1082,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           <div className="outline-items" onKeyDown={navigateOutline} onBlur={event => {
             if (!event.currentTarget.contains(event.relatedTarget)) setOutlineFocus(null)
           }}>
-            {[...outline.values()].map(({ id, number, depth }) => <button key={id} type="button" className="outline-item"
+            {[...outline.values()].map(({ id, number, depth }) => <button key={id} type="button" className="outline-item" data-move-clause={editable ? id : undefined}
               data-clause-depth={depth || undefined} style={depth ? { marginInlineStart: Math.min(depth, 4) * 7 } : undefined}
               tabIndex={outlineTabStop === id ? 0 : -1}
               aria-current={active === id ? "location" : undefined}

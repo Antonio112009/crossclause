@@ -520,6 +520,9 @@
     }
   },
   "outlineClause": {
+    "reviewMove": "Review renumbered references",
+    "confirmMove": "Move clause",
+    "moveStale": "The draft or your editing access changed. Cancel and review the move again.",
     "promote": "Promote selected clause",
     "nest": "Nest selected clause under previous clause",
     "promoteNamed": "Promote {title}",
