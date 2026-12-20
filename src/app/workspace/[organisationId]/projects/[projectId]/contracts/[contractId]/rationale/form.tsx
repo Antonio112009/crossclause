@@ -9,18 +9,19 @@ import {
   type RationaleOutcome, type RationaleResult, type RationaleSource,
 } from "@/lib/clause-rationale"
 
-export function RationaleForm({ action, changed, previous }: {
+export function RationaleForm({ action, changed, previous, initialReason }: {
   action: (_previous: RationaleResult | null, form: FormData) => Promise<RationaleResult>
   changed: boolean
   previous?: { outcome: RationaleOutcome; reason: string; sources: RationaleSource[] }
+  initialReason?: string
 }) {
   const t = useTranslations("clauseRationale")
   const prefix = useId()
   const [result, submit, pending] = useActionState(action, null)
-  const [reason, setReason] = useState(previous?.reason ?? "")
+  const [reason, setReason] = useState(previous?.reason ?? initialReason ?? "")
   const blankSource = { reference: "", note: "" }
   const [sources, setSources] = useState<RationaleSource[]>(previous?.sources.length ? previous.sources : [blankSource])
-  const [outcome, setOutcome] = useState(previous?.outcome ?? (changed ? "change" : "keep"))
+  const [outcome, setOutcome] = useState(previous?.outcome ?? (changed && initialReason === undefined ? "change" : "keep"))
   const outcomes = previous ? [previous.outcome, "superseded"] as const
     : changed ? ["change", "keep", "declined"] as const : ["keep", "declined"] as const
 
