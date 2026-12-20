@@ -64,9 +64,11 @@ From an agreement’s named snapshot, editors can link a named snapshot of anoth
 
 Check actor, organisation, project, operation and resource server-side on every read and write, including files, indices, graph, cache, events and background results. Establish a fresh transaction context for protected database rows using the authenticated actor and selected organisation. Deny organisation rows when either context value is absent. Revocation applies from the next request. Derived content requires access to every restricted input.
 
+Recheck the export grant while a working draft is open using the authorised draft connection. When the actor loses the export grant or the authorised connection reports that access has ended, remove the export controls, close the client preview and release prepared page thumbnails. If read access remains, keep the saved draft readable and restore the controls if the export grant returns. A project archived with the grant intact still permits export. Before offering a locally prepared Word file for download from a stored draft or fixed revision, confirm the export grant for its saved revision with the server. An unavailable check or a redirect to sign-in leaves the download unavailable.
+
 **Acceptance.** An unauthorised ID looks absent. Revocation hides names, excerpts, counts and previously generated reports even via old links.
 
-**Evidence.** [Database role context, two-company boundaries and revocation](../../tests/requirements/ORG-004/postgres-access.test.mjs).
+**Evidence.** [Database role context, two-company boundaries and revocation](../../tests/requirements/ORG-004/postgres-access.test.mjs) and [changes to export access in open documents](../../tests/requirements/ORG-004/export-access.test.mjs).
 
 <a id="org-005"></a>
 ### ORG-005 · M1 · draft · Describe the parties

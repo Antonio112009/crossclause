@@ -150,14 +150,15 @@ export function readContract(pool: Pool, scope: ContractScope, revision?: number
 export function readContractUpdate(pool: Pool, scope: ContractScope, after: number) {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<{
-      revision: number; savedAt: Date | null; draft: unknown; canEdit: boolean
+      revision: number; savedAt: Date | null; draft: unknown; canEdit: boolean; canExport: boolean
       lawCode: string | null; lawCustomName: string | null; letterhead: RevisionLetterhead | null; reviewDates: ReviewDates; draftingBrief: unknown
     }>(`
       SELECT c.head_revision AS revision, r.created_at AS "savedAt", r.draft,
         r.governing_law_code AS "lawCode", r.governing_law_custom_name AS "lawCustomName", r.letterhead,
         jsonb_build_object('execution', to_char(r.intended_execution_date, 'YYYY-MM-DD'),
           'assessment', to_char(r.assessment_date, 'YYYY-MM-DD')) AS "reviewDates", r.drafting_brief AS "draftingBrief",
-        crossclause.can_edit_project(c.organisation_id, c.project_id) AS "canEdit"
+        crossclause.can_edit_project(c.organisation_id, c.project_id) AS "canEdit",
+        crossclause.has_project_editor_grant(c.organisation_id, c.project_id) AS "canExport"
       FROM crossclause.contract AS c LEFT JOIN crossclause.contract_revision AS r
         ON (c.organisation_id, c.project_id, c.contract_id) = (r.organisation_id, r.project_id, r.contract_id)
         AND r.revision = c.head_revision AND r.revision > $4
@@ -167,7 +168,7 @@ export function readContractUpdate(pool: Pool, scope: ContractScope, after: numb
     if (!current) return null
     const { revision, savedAt, draft, lawCode, lawCustomName } = current
     return {
-      revision, canEdit: current.canEdit,
+      revision, canEdit: current.canEdit, canExport: current.canExport,
       update: savedAt ? {
         revision, savedAt: savedAt.toISOString(), draft: readDraft(JSON.stringify(draft)),
         governingLaw: governingLawName(parseGoverningLaw(lawCode, lawCustomName) ?? null),
