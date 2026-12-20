@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 -- Install in the application schema for the operator, or temporarily during recovery.
-CREATE FUNCTION :"project_purge_schema".purge_project_data(target_organisation uuid, target_project uuid, source_created_at timestamptz)
+CREATE OR REPLACE FUNCTION :"project_purge_schema".purge_project_data(target_organisation uuid, target_project uuid, source_created_at timestamptz)
 RETURNS boolean LANGUAGE plpgsql
 SET search_path = pg_catalog, pg_temp
 AS $$
@@ -21,7 +21,7 @@ DECLARE
   retained constant text[] := ARRAY[
     'discussion_backup_expiry_report', 'discussion_deletion_outcome', 'discussion_deletion_request',
     'integrity_backup_expiry_report', 'integrity_deletion_outcome', 'integrity_deletion_request',
-    'project_deletion_request', 'project_deletion_operation'
+    'project_deletion_request', 'project_deletion_operation', 'project_backup_expiry_report'
   ];
   target_table text;
 BEGIN

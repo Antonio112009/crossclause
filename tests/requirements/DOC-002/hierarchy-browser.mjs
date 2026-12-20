@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { chooseDocumentView } from "../../browser/document-view.mjs"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
@@ -63,13 +64,13 @@ try {
   const firstRevision = await saved()
   assert.equal(firstRevision.draft.clauses.acceptance.attrs.parent, "services")
 
-  await button(page, "Structure").click()
+  await chooseDocumentView(page, "Structure")
   const structure = page.getByRole("region", { name: "Contract structure", exact: true })
   const move = button(structure, "Move Definitions down")
   await move.focus()
   await page.keyboard.press("Enter")
   await structure.getByRole("button", { name: "2.1.1 " + heading, exact: true }).waitFor()
-  await button(page, "Write").click()
+  await chooseDocumentView(page, "Write")
   await showNumber("2.1.1")
   assert.equal(await reference.textContent(), "Clause 2.1.1")
   await reference.click()

@@ -331,6 +331,14 @@
     "pinDenied": "This draft cannot be pinned with your current access.",
     "pinFailed": "Could not update the shared pin. Try again."
   },
+  "editorView": {
+    "current": "View · {view}",
+    "documentView": "Document view",
+    "write": "Write",
+    "read": "Read",
+    "structure": "Structure",
+    "darkSheet": "Dark sheet"
+  },
   "editorAppearance": {
     "dark": "Dark appearance",
     "toLight": "Switch to light appearance",
@@ -771,6 +779,15 @@
       "registeredAddress": "Registered address",
       "option": "{field} · {value} · Profile version {version}"
     },
+    "companyPaymentTerms": {
+      "load": "Load standard payment terms",
+      "loading": "Loading standard payment terms…",
+      "failed": "Could not load standard payment terms. Try again or enter a value manually.",
+      "empty": "This profile version has no standard payment terms.",
+      "source": "Company payment terms",
+      "choose": "Choose payment terms to copy",
+      "option": "Standard payment terms · Profile version {version}"
+    },
     "title": "Insert text variable",
     "close": "Close variable form",
     "variable": "Variable",
@@ -793,6 +810,9 @@
   },
   "deletionHistory": {
     "discussionTitle": "Completed discussion deletions",
+    "projectTitle": "Completed project deletions",
+    "projectBack": "Back to organisation",
+    "projectReference": "Project {id}",
     "back": "Back to deletion review",
     "title": "Completed check deletions",
     "scope": "Backup reports cover the directory inspected at the recorded time.",

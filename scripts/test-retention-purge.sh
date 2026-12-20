@@ -523,7 +523,9 @@ run_sql "INSERT INTO crossclause.project (organisation_id, project_id, name, cre
   VALUES ('$organisation', '$project', '$contract', '$discussion_owner', '$private_conversation', gen_random_uuid(),
     1, 'Fictional private question', 'Fictional private answer', '[]');" >/dev/null
 mkdir "$work/project-before" "$work/project-after" "$work/incomplete-project-journal"
-active_archive=$(bash scripts/backup-database.sh "$work/project-before" "${options[@]}")
+run_sql "ALTER ROLE postgres IN DATABASE crossclause SET TimeZone TO 'Asia/Kolkata';" >/dev/null
+active_archive=$(CROSSCLAUSE_BACKUP_RETENTION_DAYS=7 bash scripts/backup-database.sh "$work/project-before" "${options[@]}")
+run_sql "ALTER ROLE postgres IN DATABASE crossclause RESET TimeZone;" >/dev/null
 project_created=$(run_sql "SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')
   FROM crossclause.project WHERE (organisation_id, project_id) = ('$organisation', '$project')")
 
@@ -650,3 +652,43 @@ for ((attempt = 0; attempt < 50; attempt++)); do
 done
 [[ $attempt -lt 50 ]]
 check_removed_project "$recovered_db"
+
+report_project() {
+  bash scripts/report-project-backup-expiry.sh "$1" "$organisation" "$project" "${2:-$project_request}" "${@:3}" "${options[@]}"
+}
+if report_project "$work/project-before" "$stale_project_request" > "$work/output" 2> "$work/error"; then
+  echo 'Reported archive expiry for a cancelled project deletion.' >&2
+  exit 1
+fi
+test ! -s "$work/output"
+grep -Fxq 'No completed deletion matches the supplied identifiers.' "$work/error"
+test "$(report_project "$work/project-after")" = "$none"
+
+mkdir "$work/project-combined" "$work/project-uncertain" "$work/project-replacement"
+run_sql "INSERT INTO crossclause.project (organisation_id, project_id, name, created_by, created_at)
+  SELECT organisation_id, project_id, 'Replacement project fixture', '$discussion_owner',
+    source_created_at + interval '1 microsecond'
+  FROM crossclause.project_deletion_operation WHERE request_id = '$project_request';" >/dev/null
+replacement_project=$(CROSSCLAUSE_BACKUP_RETENTION_DAYS=45 bash scripts/backup-database.sh "$work/project-replacement" "${options[@]}")
+test "$(report_project "$work/project-replacement")" = "$none"
+cp -R -- "$active_archive" "$work/project-combined/original"
+cp -R -- "$replacement_project" "$work/project-combined/replacement"
+cp -R -- "$active_archive" "$work/project-uncertain/original"
+rm -- "$work/project-uncertain/original/retention-info.txt" "$work/project-uncertain/original/RETENTION-SHA256SUMS"
+test "$(report_project "$work/project-uncertain")" = $'status=unknown\naffected_archives=1\nunknown_archives=1\ninventory_changed=false\nlast_expiry_utc=unknown'
+
+project_expiry=$(sed -n 's/^expires_unix=//p' "$active_archive/retention-info.txt")
+project_expiry_utc=$(node -e 'console.log(new Date(Number(process.argv[1]) * 1000).toISOString().replace(".000Z", "Z"))' "$project_expiry")
+expected_project=$'status=scheduled\naffected_archives=1\nunknown_archives=0\ninventory_changed=false\nlast_expiry_utc='"$project_expiry_utc"
+test "$(report_project "$work/project-combined" "$project_request" --publish)" = "$expected_project"$'\npublication=published'
+project_report="SELECT state || ':' || affected_archives || ':' || extract(epoch FROM last_expiry_at)::bigint
+  FROM crossclause.project_backup_expiry_report WHERE (organisation_id, project_id, request_id) =
+    ('$organisation', '$project', '$project_request')"
+test "$(run_sql "$report_as_owner $project_report")" = "dated:1:$project_expiry"
+test -z "$(run_sql "SET crossclause.organisation_id = '$other_organisation'; SET crossclause.actor_id = '$other_account';
+  SET ROLE crossclause_app; $project_report")"
+test "$(run_sql "SELECT has_table_privilege('crossclause_app', 'crossclause.project_backup_expiry_report', 'UPDATE')")" = f
+run_sql "UPDATE crossclause.project_backup_expiry_report SET inspected_at = clock_timestamp() + interval '1 minute'
+  WHERE request_id = '$project_request';" >/dev/null
+test "$(report_project "$work/project-replacement" "$project_request" --publish)" = "$none"$'\npublication=superseded'
+test "$(run_sql "$project_report")" = "dated:1:$project_expiry"

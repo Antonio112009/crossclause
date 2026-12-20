@@ -249,6 +249,71 @@ try {
   assert.equal(restored.requestId, null)
   assert.equal(await requestArchivedProjectDeletion(pool, projectScope, current, randomUUID()), "unavailable")
 
+  const projectHistory = organisation + "/project-deletions"
+  const historyTitle = "Completed project deletions"
+  await owner.goto(organisation)
+  await owner.getByRole("link", { name: historyTitle, exact: true }).click()
+  await owner.getByRole("status").filter({ hasText: "There are no completed deletions on this page." }).waitFor()
+  await editor.goto(organisation)
+  assert.equal(await editor.getByRole("link", { name: historyTitle, exact: true }).count(), 0)
+  assert.equal((await editor.request.get(projectHistory)).status(), 404)
+
+  const deletedProjects = Array.from({ length: 27 }, () => ({ id: randomUUID(), operation: randomUUID() }))
+  const sharedRequestId = randomUUID()
+  const deletedIds = deletedProjects.map(item => item.id)
+  await admin.query(`
+    INSERT INTO crossclause.project_deletion_request
+      (organisation_id, project_id, settings_version, archived_at, policy_version, hold_version,
+       inventory, request_id, recorded_by, author_name)
+    SELECT $1, project_id, 1, '2000-02-01Z'::timestamptz, 1, 0,
+      '{}'::jsonb, $3, $4, 'Browser Owner'
+    FROM unnest($2::uuid[]) AS item(project_id)
+  `, [organisationId, deletedIds, sharedRequestId, actorId])
+  await admin.query(`
+    INSERT INTO crossclause.project_deletion_operation
+      (organisation_id, project_id, request_id, operation_id, source_created_at, decision, decided_at)
+    SELECT $1, project_id, $4, operation_id, '2000-01-01Z'::timestamptz, 'completed',
+      '2000-02-02Z'::timestamptz - position * interval '1 second'
+    FROM unnest($2::uuid[], $3::uuid[]) WITH ORDINALITY AS item(project_id, operation_id, position)
+  `, [organisationId, deletedIds, deletedProjects.map(item => item.operation), sharedRequestId])
+  await admin.query(`
+    INSERT INTO crossclause.project_backup_expiry_report
+      (organisation_id, project_id, request_id, inspected_at, state, affected_archives,
+       unknown_archives, inventory_changed, last_expiry_at)
+    VALUES ($1, $2, $6, '2000-02-03Z', 'dated', 2, 0, false, clock_timestamp() + interval '10 days'),
+           ($1, $3, $6, '2000-02-03Z', 'dated', 1, 0, false, '2000-02-10Z'),
+           ($1, $4, $6, '2000-02-03Z', 'none', 0, 0, false, NULL),
+           ($1, $5, $6, '2000-02-03Z', 'unknown', 1, 1, false, NULL)
+  `, [organisationId, ...deletedIds.slice(0, 4), sharedRequestId])
+  const { rows: editorReports } = await withOrganisationRead(pool, editorScope, connection =>
+    connection.query("SELECT FROM crossclause.project_backup_expiry_report"))
+  assert.equal(editorReports.length, 0)
+
+  await owner.reload()
+  const projectRows = owner.getByRole("article")
+  assert.deepEqual(await projectRows.getByRole("heading").allTextContents(),
+    deletedIds.slice(0, 25).map(id => "Project " + id))
+  const stateText = [
+    /^Last scheduled backup expiry /, /Last scheduled backup expiry has passed/,
+    /The inspected directory held no matching backups/, /Backup expiry could not be established/,
+    /No backup expiry report has been published/,
+  ]
+  for (const [index, label] of stateText.entries()) {
+    await projectRows.nth(index).getByText(label, { exact: false }).waitFor()
+  }
+  await projectRows.first().getByText("2 matching archives", { exact: true }).waitFor()
+  await projectRows.first().getByText(sharedRequestId, { exact: true }).waitFor()
+  assert.equal((await owner.request.get(`${organisation}/projects/${deletedIds[0]}`)).status(), 404)
+  const older = owner.getByRole("link", { name: "Older deletions", exact: true })
+  assert.match(await older.getAttribute("href"), new RegExp(deletedProjects[24].operation + "$"))
+  await older.click()
+  await projectRows.last().getByRole("heading", { name: "Project " + deletedIds.at(-1), exact: true }).waitFor()
+  assert.deepEqual(await projectRows.getByRole("heading").allTextContents(),
+    deletedIds.slice(25).map(id => "Project " + id))
+  await owner.getByRole("link", { name: "Newest deletions", exact: true }).click()
+  await projectRows.first().getByRole("heading", { name: "Project " + deletedIds[0], exact: true }).waitFor()
+  assert.equal((await owner.request.get(projectHistory + "?before=invalid")).status(), 404)
+
   await owner.goto(origin + "/workspace")
   await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
   await owner.getByRole("button", { name: "Apply language", exact: true }).click()
@@ -256,6 +321,9 @@ try {
   await owner.goto(deletionReview)
   await owner.getByRole("heading", { name: "Проверка перед удалением проекта", exact: true }).waitFor()
   assert.deepEqual(await owner.getByRole("region", { name: "Данные проекта", exact: true }).locator("dd").allTextContents(), projectCounts)
+  await owner.goto(projectHistory)
+  await owner.getByRole("heading", { name: "Удалённые проекты", exact: true }).waitFor()
+  await owner.getByText("Срок хранения резервных копий неизвестен.", { exact: true }).waitFor()
 
   const longProjectId = randomUUID()
   const longProjectName = "W".repeat(160)
