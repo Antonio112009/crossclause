@@ -18,19 +18,22 @@ import { readContract } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { saveClauseProposal } from "./actions"
 import { ProposalForm, ProposalWording } from "./form"
+import { reviewOrConfirmProposals } from "./decisions"
+import { ProposalDecisionFields, ProposalDecisionForm } from "./decision-form"
 
 export default async function ClauseProposalsPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
   searchParams: Promise<{ clause?: string | string[]; revision?: string | string[]; from?: string | string[];
-    to?: string | string[]; before?: string | string[] }>
+    to?: string | string[]; before?: string | string[]; proposal?: string | string[] }>
 }) {
   const { organisationId, projectId, contractId } = await params
-  const { clause, revision, from, to, before } = await searchParams
+  const { clause, revision, from, to, before, proposal } = await searchParams
   const selectedRevision = contractRevisionNumber(revision)
   const cursor = contractRevisionNumber(before)
   const range = proposalRange(from, to)
+  const focus = contractRevisionNumber(proposal)
   if (![organisationId, projectId, contractId].every(validUuid) || !isClauseId(clause) ||
-    (revision !== undefined && !selectedRevision) || (before !== undefined && !cursor) ||
+    (proposal !== undefined && (!focus || cursor || range)) || (revision !== undefined && !selectedRevision) || (before !== undefined && !cursor) ||
     ((from !== undefined || to !== undefined) && (!range || !selectedRevision))) notFound()
 
   const identity = await workspaceIdentity(organisationId)
@@ -47,8 +50,9 @@ export default async function ClauseProposalsPage({ params, searchParams }: {
   if (saved === undefined) return <IdentityUnavailable />
   if (!saved || !saved.draft.clauses[clause]) notFound()
 
-  const history = await readClauseProposals(pool, scope, { clause, before: cursor ?? undefined }).catch(() => undefined)
+  const history = await readClauseProposals(pool, scope, { clause, before: cursor ?? undefined, focus: focus ?? undefined }).catch(() => undefined)
   if (!history) return <IdentityUnavailable />
+  if (focus && !history.entries.length) notFound()
   const passage = range && readClauseProposalPassage(saved.draft, clause, range)
   const [t, rationale, format] = await Promise.all([getTranslations("clauseProposal"), getTranslations("clauseRationale"), getFormatter()])
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
@@ -69,6 +73,33 @@ export default async function ClauseProposalsPage({ params, searchParams }: {
     </details>
   }
 
+  const canDecide = head.canEdit && history.entries.some(entry => entry.status === "proposed" || entry.status === "held")
+  const entries = history.entries.length ? <ol className="clause-note-list">
+    {history.entries.map(entry => <li className="clause-note scroll-mt-6 space-y-3" id={"proposal-" + entry.number} key={entry.id}>
+      <div className="clause-note-heading"><h3>{t("number", { number: entry.number })}</h3><span>{t(entry.status === "proposed" ? "recorded" : entry.status)}</span></div>
+      <ProposalWording passage={entry.passage ?? { before: "", after: "", quote: entry.original }} replacement={entry.replacement} />
+      <dl className="space-y-2">
+        <div><dt className="font-medium">{t("reason")}</dt><dd className="clause-note-body">{entry.reason}</dd></div>
+        <div><dt className="font-medium">{t("expectedEffect")}</dt><dd className="clause-note-body">{entry.expectedEffect}</dd></div>
+        {entry.scenario && <div><dt className="font-medium">{t("scenario")}</dt><dd className="clause-note-body">{entry.scenario}</dd></div>}
+      </dl>
+      {entry.sources.length > 0 ? <ul className="discussion-history" aria-label={t("sources")}>
+        {entry.sources.map(({ reference, note }, index) => <li key={index}>
+          <strong className="break-all">{reference}</strong>{note && <p className="clause-note-body">{note}</p>}
+        </li>)}
+      </ul> : <p className="role-label">{rationale("judgement")}</p>}
+      {relatedLinks(entry.draft, entry.related, entry.revision)}
+      <footer>
+        <span>{entry.author} · <time dateTime={entry.recordedAt.toISOString()}>
+          {format.dateTime(entry.recordedAt, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC
+        </time></span>
+        <Link href={contractLink(href, { clause, revision: entry.revision })}>{t("basedOn", { revision: entry.revision })}</Link>
+      </footer>
+      {canDecide && (entry.status === "proposed" || entry.status === "held") &&
+        <ProposalDecisionFields id={entry.id} number={entry.number} />}
+    </li>)}
+  </ol> : <p className="projects-empty">{t("empty")}</p>
+
   return <RecheckOnRestore><IdentityShell wide actions={<SignOutButton />}>
     <Link href={contractLink(href, { clause: head.draft.clauses[clause] ? clause : undefined })} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {t("back")}
@@ -86,31 +117,10 @@ export default async function ClauseProposalsPage({ params, searchParams }: {
         <h2 id="proposal-history">{t("history")}</h2>
         {range && !passage && <p role="status">{t("conflict")}</p>}
         {head.canEdit && !range && <p>{t("select")}</p>}
-        {history.entries.length ? <ol className="clause-note-list">
-          {history.entries.map(entry => <li className="clause-note scroll-mt-6 space-y-3" id={"proposal-" + entry.number} key={entry.id}>
-            <div className="clause-note-heading"><h3>{t("number", { number: entry.number })}</h3><span>{t("recorded")}</span></div>
-            <ProposalWording passage={entry.passage ?? { before: "", after: "", quote: entry.original }} replacement={entry.replacement} />
-            <dl className="space-y-2">
-              <div><dt className="font-medium">{t("reason")}</dt><dd className="clause-note-body">{entry.reason}</dd></div>
-              <div><dt className="font-medium">{t("expectedEffect")}</dt><dd className="clause-note-body">{entry.expectedEffect}</dd></div>
-              {entry.scenario && <div><dt className="font-medium">{t("scenario")}</dt><dd className="clause-note-body">{entry.scenario}</dd></div>}
-            </dl>
-            {entry.sources.length > 0 ? <ul className="discussion-history" aria-label={t("sources")}>
-              {entry.sources.map(({ reference, note }, index) => <li key={index}>
-                <strong className="break-all">{reference}</strong>{note && <p className="clause-note-body">{note}</p>}
-              </li>)}
-            </ul> : <p className="role-label">{rationale("judgement")}</p>}
-            {relatedLinks(entry.draft, entry.related, entry.revision)}
-            <footer>
-              <span>{entry.author} · <time dateTime={entry.recordedAt.toISOString()}>
-                {format.dateTime(entry.recordedAt, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC
-              </time></span>
-              <Link href={contractLink(href, { clause, revision: entry.revision })}>{t("basedOn", { revision: entry.revision })}</Link>
-            </footer>
-          </li>)}
-        </ol> : <p className="projects-empty">{t("empty")}</p>}
-        {(cursor || history.next) && <nav className="revision-navigation" aria-label={t("pages")}>
-          {cursor && <Link href={currentPage}>{t("newest")}</Link>}
+        {canDecide ? <ProposalDecisionForm action={reviewOrConfirmProposals.bind(null,
+          organisationId, projectId, contractId, clause, head.revision, randomUUID())}>{entries}</ProposalDecisionForm> : entries}
+        {(cursor || history.next || focus) && <nav className="revision-navigation" aria-label={t("pages")}>
+          {(cursor || focus) && <Link href={currentPage}>{t("newest")}</Link>}
           {history.next && <Link href={currentPage + "&before=" + history.next}>{t("older")}</Link>}
         </nav>}
       </section>

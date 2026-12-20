@@ -13,6 +13,7 @@ import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organi
 type RationaleEntry = {
   id: string; revision: number; replaces: string | null; replaced: boolean; outcome: RationaleOutcome
   reason: string; sources: RationaleSource[]; author: string; recordedAt: Date
+  origin: { number: number; revision: number } | null
 }
 type RationaleInput = {
   id: string; revision: number; clause: ClauseId; replaces: string | null
@@ -45,13 +46,20 @@ export function readClauseRationale(pool: Pool, scope: ContractScope, detail: { 
           AND revision <= $5
       )
       SELECT entry.entry_id AS id, entry.revision, entry.replaces_id AS replaces, entry.outcome, entry.reason, entry.sources,
-        entry.author_name AS author, entry.recorded_at AS "recordedAt", EXISTS (
+        entry.author_name AS author, entry.recorded_at AS "recordedAt",
+        CASE WHEN origin.proposal_number IS NOT NULL
+          THEN jsonb_build_object('number', origin.proposal_number, 'revision', origin.base_revision) END AS origin,
+        EXISTS (
           SELECT FROM crossclause.clause_rationale AS later
           WHERE (later.organisation_id, later.project_id, later.contract_id, later.replaces_id)
             = (entry.organisation_id, entry.project_id, entry.contract_id, entry.entry_id)
         ) AS replaced
       FROM crossclause.clause_rationale AS entry
+      LEFT JOIN crossclause.clause_proposal_rationale AS origin
+        ON (origin.organisation_id, origin.project_id, origin.contract_id, origin.rationale_id)
+          = (entry.organisation_id, entry.project_id, entry.contract_id, entry.entry_id)
       WHERE (entry.organisation_id, entry.project_id, entry.contract_id, entry.clause_id) = ($1, $2, $3, $4)
+        AND (origin.reviewed_revision IS NULL OR origin.reviewed_revision <= $5)
         AND entry.revision <= $5 AND ($6::uuid IS NULL OR (entry.recorded_at, entry.entry_id) < (SELECT recorded_at, entry_id FROM cursor))
       ORDER BY entry.recorded_at DESC, entry.entry_id DESC
       LIMIT $7
@@ -61,7 +69,7 @@ export function readClauseRationale(pool: Pool, scope: ContractScope, detail: { 
   })
 }
 
-type RationalePreviewEntry = Pick<RationaleEntry, "id" | "outcome" | "reason" | "sources" | "author" | "recordedAt">
+type RationalePreviewEntry = Pick<RationaleEntry, "id" | "outcome" | "reason" | "sources" | "author" | "recordedAt" | "origin">
 export type ClauseRationalePreview = {
   revision: number; present: boolean; explained: boolean; entries: RationalePreviewEntry[]
 }
@@ -84,14 +92,20 @@ export function readComparisonRationale(pool: Pool, scope: ContractScope, earlie
       ), changes AS (
         SELECT DISTINCT ON (id) id AS clause, revision, clauses ? id AS present
         FROM revisions CROSS JOIN unnest($6::text[]) AS targets(id)
-        WHERE revision > $4 AND ((clauses -> id) #- '{attrs,parent}') IS DISTINCT FROM ((previous -> id) #- '{attrs,parent}')
+        WHERE revision > $4 AND crossclause.clause_wording(clauses -> id) IS DISTINCT FROM crossclause.clause_wording(previous -> id)
         ORDER BY id, revision DESC
       ), current_entries AS (
-        SELECT entry.clause_id, entry.entry_id, entry.outcome, entry.reason, entry.sources, entry.author_name, entry.recorded_at
+        SELECT entry.clause_id, entry.entry_id, entry.outcome, entry.reason, entry.sources, entry.author_name, entry.recorded_at,
+          CASE WHEN origin.proposal_number IS NOT NULL
+            THEN jsonb_build_object('number', origin.proposal_number, 'revision', origin.base_revision) END AS origin
         FROM crossclause.clause_rationale AS entry JOIN changes AS change
           ON (entry.clause_id, entry.revision) = (change.clause, change.revision)
+        LEFT JOIN crossclause.clause_proposal_rationale AS origin
+        ON (origin.organisation_id, origin.project_id, origin.contract_id, origin.rationale_id)
+          = (entry.organisation_id, entry.project_id, entry.contract_id, entry.entry_id)
         WHERE (entry.organisation_id, entry.project_id, entry.contract_id) = ($1, $2, $3)
           AND entry.outcome <> 'superseded'
+          AND (origin.reviewed_revision IS NULL OR origin.reviewed_revision <= $5)
           AND NOT EXISTS (
             SELECT FROM crossclause.clause_rationale AS replacement
             WHERE (replacement.organisation_id, replacement.project_id, replacement.contract_id, replacement.replaces_id)
@@ -103,7 +117,7 @@ export function readComparisonRationale(pool: Pool, scope: ContractScope, earlie
       ) AS explained, latest.entry
       FROM changes AS change LEFT JOIN LATERAL (
         SELECT jsonb_build_object('id', entry_id, 'outcome', outcome, 'reason', reason, 'sources', sources,
-          'author', author_name, 'recordedAt', recorded_at) AS entry, outcome = 'change' AS explains, recorded_at, entry_id
+          'author', author_name, 'recordedAt', recorded_at, 'origin', origin) AS entry, outcome = 'change' AS explains, recorded_at, entry_id
         FROM current_entries WHERE clause_id = change.clause
         ORDER BY (outcome = 'change') DESC, recorded_at DESC, entry_id DESC
         LIMIT $7

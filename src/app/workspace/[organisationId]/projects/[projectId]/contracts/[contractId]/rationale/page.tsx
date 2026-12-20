@@ -11,7 +11,7 @@ import { InspectorPassage } from "@/components/inspector-passage"
 import { RecheckOnRestore } from "@/components/recheck-on-restore"
 import { clauseOutline } from "@/lib/clause-hierarchy"
 import { isClauseId, targetTitle } from "@/lib/contract"
-import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
+import { contractLink, contractRevisionNumber, proposalHistoryLink } from "@/lib/contract-links"
 import { readClauseRationale } from "@/server/clause-rationale"
 import { readContract } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -42,7 +42,7 @@ export default async function ClauseRationalePage({ params, searchParams }: {
 
   const detail = await readClauseRationale(pool, scope, { clause, revision: saved.revision, before }).catch(() => undefined)
   if (!detail) return <IdentityUnavailable />
-  const [t, format] = await Promise.all([getTranslations("clauseRationale"), getFormatter()])
+  const [t, proposalText, format] = await Promise.all([getTranslations("clauseRationale"), getTranslations("clauseProposal"), getFormatter()])
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   const currentPage = contractLink(href + "/rationale", { clause, revision: saved.revision })
   const title = targetTitle(clause, saved.draft.clauses)
@@ -81,6 +81,9 @@ export default async function ClauseRationalePage({ params, searchParams }: {
               <span>{entry.author} · <time dateTime={entry.recordedAt.toISOString()}>
                 {format.dateTime(entry.recordedAt, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC
               </time></span>
+              {entry.origin && <Link href={proposalHistoryLink(href, clause, entry.origin.revision, entry.origin.number)}>
+                {proposalText("number", { number: entry.origin.number })}
+              </Link>}
               <Link href={contractLink(href, { clause, revision: entry.revision })}>{t("openRevision", { revision: entry.revision })}</Link>
             </footer>
             {head.canEdit && !entry.replaced && entry.outcome !== "superseded" && <details className="snapshot-signing-form">

@@ -18,26 +18,32 @@ type ProposalInput = {
 type ClauseProposal = {
   id: string; number: number; revision: number; from: number; to: number; original: string; replacement: string
   reason: string; expectedEffect: string; scenario: string | null; sources: RationaleSource[]
-  author: string; recordedAt: Date
+  author: string; recordedAt: Date; status: "proposed" | "held" | "accepted" | "rejected"
 }
 
 const pageSize = 15
 
-export function readClauseProposals(pool: Pool, scope: ContractScope, detail: { clause: ClauseId; before?: number }) {
+export function readClauseProposals(pool: Pool, scope: ContractScope, detail: { clause: ClauseId; before?: number; focus?: number }) {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<ClauseProposal & { draft: unknown }>(`
       SELECT proposal_id AS id, proposal_number AS number, base_revision AS revision,
         range_start AS "from", range_end AS "to", original_text AS original, replacement_text AS replacement,
         reason, expected_effect AS "expectedEffect", risk_scenario AS scenario, sources, proposal.author_name AS author,
-        recorded_at AS "recordedAt", saved.draft
+        recorded_at AS "recordedAt", saved.draft, coalesce(decision.status, 'proposed') AS status
       FROM crossclause.clause_change_proposal AS proposal
       JOIN crossclause.contract_revision AS saved
         ON (saved.organisation_id, saved.project_id, saved.contract_id, saved.revision)
           = (proposal.organisation_id, proposal.project_id, proposal.contract_id, proposal.base_revision)
+      LEFT JOIN LATERAL (
+        SELECT status FROM crossclause.clause_proposal_decision AS decision
+        WHERE (decision.organisation_id, decision.project_id, decision.contract_id, decision.proposal_id)
+          = (proposal.organisation_id, proposal.project_id, proposal.contract_id, proposal.proposal_id)
+        ORDER BY decision_order DESC LIMIT 1
+      ) AS decision ON true
       WHERE (proposal.organisation_id, proposal.project_id, proposal.contract_id, proposal.clause_id) = ($1, $2, $3, $4)
-        AND ($5::integer IS NULL OR proposal_number < $5)
-      ORDER BY proposal_number DESC LIMIT $6
-    `, [scope.organisationId, scope.projectId, scope.contractId, detail.clause, detail.before ?? null, pageSize + 1])
+        AND ($5::integer IS NULL OR proposal_number < $5) AND ($6::integer IS NULL OR proposal_number = $6)
+      ORDER BY proposal_number DESC LIMIT $7
+    `, [scope.organisationId, scope.projectId, scope.contractId, detail.clause, detail.before ?? null, detail.focus ?? null, pageSize + 1])
     const drafts = new Map<number, ReturnType<typeof readDraft>>()
     const entries = rows.slice(0, pageSize).map(({ draft, ...entry }) => {
       let saved = drafts.get(entry.revision)
