@@ -26,7 +26,7 @@ if [[ "$mode" == "--benchmark" ]]; then
   fi
   benchmark_limits=(--cpuset-cpus 0-3 --memory 7500000000 --memory-swap 7500000000)
 fi
-image=docker.io/library/postgres:19.0-trixie@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553
+image=$(bash "$root/scripts/prepare-verification-postgres.sh")
 container=$(docker run --detach --rm --network none ${benchmark_limits[@]+"${benchmark_limits[@]}"} \
   --env POSTGRES_DB=crossclause --env POSTGRES_PASSWORD=crossclause-synthetic-tests \
   --mount "type=bind,source=$root/db,target=/crossclause-db,readonly" "$image")
