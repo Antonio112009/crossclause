@@ -173,7 +173,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [x] [DOC-005](docs/requirements/drafting.md#doc-005) Approve a revision · `verified` · `passed`
 - [x] [DOC-015](docs/requirements/drafting.md#doc-015) Record external signing · `verified` · `passed`
 - [ ] [DOC-018](docs/requirements/drafting.md#doc-018) Propose clause changes for decision · `draft` · `untested`
-- [ ] [DOC-019](docs/requirements/drafting.md#doc-019) Keep a rationale history for each clause · `draft` · `untested`
+- [ ] [DOC-019](docs/requirements/drafting.md#doc-019) Keep a rationale history for each clause · `draft` · `partial`
 - [x] [LNK-001](docs/requirements/connections.md#lnk-001) Trace dependencies · `verified` · `passed`
 - [x] [LNK-002](docs/requirements/connections.md#lnk-002) Assess the impact of an edit · `verified` · `passed`
 - [x] [LNK-003](docs/requirements/connections.md#lnk-003) Find comparable clauses · `verified` · `passed`

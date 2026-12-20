@@ -23,6 +23,7 @@ import { listSchedulesOmittedFromCopy, type LinkedScheduleSnapshot } from "@/ser
 import { listContractSnapshots } from "@/server/contract-snapshots"
 import { listSnapshotDisplayLabels } from "@/server/snapshot-display-labels"
 import { listContractEditGroups } from "@/server/contract-edit-history"
+import { readComparisonRationale } from "@/server/clause-rationale"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { contractTitleLimit, listContractRevisions, readContract } from "@/server/contracts"
 import { readSnapshotDraftingQuestions, snapshotDraftingQuestionPrompts } from "@/server/drafting-decisions"
@@ -39,6 +40,7 @@ import { SigningForm } from "./signing-form"
 import { UndoPreview } from "./undo-preview"
 import { SnapshotCopyForm } from "./snapshot-copy-form"
 import { ContractEditHistory } from "./edit-history"
+import { ComparisonRationale } from "./comparison-rationale"
 
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 const calendarDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
@@ -167,10 +169,13 @@ export default async function VersionsPage({ params, searchParams }: {
   const comparisonRevisions = Array.from(new Set([
     head.revision, comparison.revision, ...revisions.map(item => item.revision), ...snapshots.map(item => item.revision),
   ])).sort((left, right) => right - left)
-  const [revisionSearch, labelText, comparisonText, decisionText, editHistoryText] = await Promise.all([
+  const rationaleClauses = changes.filter(change => change.kinds.some(kind => kind !== "Moved")).map(change => change.id)
+  const [revisionSearch, labelText, comparisonText, decisionText, editHistoryText, rationaleText, rationalePreviews] = await Promise.all([
     getTranslations("revisionSearch"), getTranslations("snapshotLabels"), getTranslations("revisionComparison"),
     getTranslations("draftingDecisions.history"),
-    getTranslations("editHistory"),
+    getTranslations("editHistory"), getTranslations("clauseRationale"),
+    earlier && organisation && organisation.role !== "reader" && rationaleClauses.length
+      ? readComparisonRationale(pool, scope, earlier.revision, later.revision, rationaleClauses).catch(() => null) : undefined,
   ])
   const [companyText, copyText] = await Promise.all([getTranslations("contractCompanyProfile"), getTranslations("snapshotCopy")])
   const revisionToName = selected?.revision ?? head.revision
@@ -338,6 +343,8 @@ export default async function VersionsPage({ params, searchParams }: {
               <Link href={`${versionsHref}/${snapshot.id}/schedules`} aria-label={`Schedules for snapshot ${label}`}>Schedules</Link>
               {head.canExport && <Link href={`${versionsHref}/${snapshot.id}/print`}
                 aria-label={`Print view for snapshot ${label}`}>Print view</Link>}
+              {head.canExport && <a href={`${versionsHref}/${snapshot.id}/rationale`} download
+                aria-label={rationaleText("downloadSnapshot", { name: label })}>{rationaleText("download")}</a>}
               {(head.canExport || organisation?.role === "reviewer") && <Link href={`${contractHref}/checks?snapshot=${snapshot.id}`}
                 aria-label={`Check integrity of snapshot ${label}`}>Check integrity</Link>}
               {head.canEdit && <Link href={`/workspace/${organisationId}/projects/${projectId}/templates/project?${new URLSearchParams({
@@ -487,11 +494,13 @@ export default async function VersionsPage({ params, searchParams }: {
           </li>)}
         </ul>
       </section>}
+      {rationalePreviews === null && <p role="status">{rationaleText("comparisonUnavailable")}</p>}
       {changes.length === 0 && <p className="projects-empty">The saved text matches.</p>}
       {changes.map(change => {
         const before = change.previous
         const after = change.current
         const edited = change.kinds.includes("Edited")
+        const rationale = rationalePreviews?.get(change.id)
         const previousTitle = earlier && before && after ? targetTitle(change.id, earlier.draft.clauses) : undefined
         const headingChanged = previousTitle !== undefined && previousTitle !== change.title
         const parts = edited && before && after && before.text !== after.text && before.text.length + after.text.length <= 24_000
@@ -508,6 +517,7 @@ export default async function VersionsPage({ params, searchParams }: {
               {headingChanged && <p className="compared-clause-heading"><ins>{change.title}</ins></p>}
               <p>{comparisonWording(after.text, parts, "later")}</p></div>}
           </div>
+          {rationale && <ComparisonRationale href={contractHref} clause={change.id} preview={rationale} />}
         </details>
       })}
     </section>}

@@ -2,6 +2,7 @@
 import { clauseOutline } from "../lib/clause-hierarchy.ts"
 import { isDeepStrictEqual } from "node:util"
 import type { Pool } from "pg"
+import { markdownText } from "../lib/markdown-text.ts"
 import { clausesAffectedByEdits } from "../lib/clause-impact.ts"
 import { noteText } from "../lib/clause-notes.ts"
 import { integrityDecisionOutcomes, isIntegrityDecisionOutcome, type IntegrityDecision } from "../lib/integrity-decisions.ts"
@@ -311,10 +312,6 @@ export async function recordIntegrityAssignment(pool: Pool, scope: ContractScope
     if (prior.exact) return "saved"
     return prior.headMatches ? "unavailable" : "conflict"
   })
-}
-
-function markdownText(value: string) {
-  return value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/[\\<>\[\]()*_~|&:`]/g, "\\$&")
 }
 
 export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof readSnapshotIntegrity>>>, origin: string) {

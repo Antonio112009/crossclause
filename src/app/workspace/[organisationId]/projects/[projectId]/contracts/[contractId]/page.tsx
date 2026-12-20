@@ -124,6 +124,7 @@ export default async function ContractPage({ params, searchParams }: {
     draftingGuidance,
     integrityStarter: starter && { title: starter.title, version: starter.version, clauses: starter.clauses },
     notesHref: !fixed && organisation.role !== "reader" ? contractHref + "/notes" : undefined,
+    rationaleHref: !fixed && organisation.role !== "reader" ? contractHref + "/rationale" : undefined,
     revision: contract.revision,
     savedAt: contract.savedAt.toISOString(),
     fixed,

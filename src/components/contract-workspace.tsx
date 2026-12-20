@@ -163,6 +163,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const chatText = useTranslations("documentChat")
   const appearance = useTranslations("editorAppearance")
   const inspectorText = useTranslations("editorInspector")
+  const rationaleText = useTranslations("clauseRationale")
   const copyReviewText = useTranslations("clientPreview.copyReview")
   const copyReviewDialog = useRef<HTMLDialogElement>(null)
   const copyReviewHeading = useId()
@@ -876,6 +877,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const notesHref = stored?.notesHref ? contractLink(stored.notesHref, {
     clause: remote.confirmed.draft.order.includes(active) ? active : undefined,
   }) : undefined
+  const rationaleHref = !unsaved && stored?.rationaleHref && remote.confirmed.draft.clauses[context]
+    ? contractLink(stored.rationaleHref, { clause: context, revision: remote.confirmed.revision }) : undefined
   const activeIndex = draft.order.indexOf(active)
   const activePlacement = outline.get(active)
   const outlineTabStop = outlineFocus && draft.clauses[outlineFocus] ? outlineFocus : draft.order[Math.max(activeIndex, 0)]
@@ -1251,6 +1254,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           </> : <>
             <p className="eyebrow">Current clause</p>
             <h3>{contextTitle}</h3>
+            {rationaleHref && <a className="stored-project-link" href={rationaleHref}>{rationaleText("open")}</a>}
             <div className="linked">
               <h4>Linked from this clause</h4>
               {related.length === 0 && <p className="empty-links">No outgoing references.</p>}

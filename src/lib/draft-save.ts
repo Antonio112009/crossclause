@@ -44,6 +44,7 @@ export type StoredDraft = {
   variableSources?: TextVariableSources
   copySubstitutions?: TextVariable[]
   notesHref?: string
+  rationaleHref?: string
   chatHref?: string
   draftingGuidance?: DraftingGuidance
   integrityStarter?: IntegrityStarter

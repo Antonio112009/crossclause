@@ -967,4 +967,22 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (105);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 106
+) AS apply_clause_rationale \gset
+
+\if :apply_clause_rationale
+  \ir migrations/0106_clause_rationale.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (106);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 107
+) AS apply_rationale_report_exports \gset
+
+\if :apply_rationale_report_exports
+  \ir migrations/0107_rationale_report_exports.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (107);
+\endif
+
 COMMIT;
