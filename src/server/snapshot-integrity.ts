@@ -5,12 +5,13 @@ import type { Pool } from "pg"
 import { clausesAffectedByEdits } from "../lib/clause-impact.ts"
 import { noteText } from "../lib/clause-notes.ts"
 import { integrityDecisionOutcomes, isIntegrityDecisionOutcome, type IntegrityDecision } from "../lib/integrity-decisions.ts"
+import { unresolvedReferenceExcerpts } from "../lib/integrity-reference-evidence.ts"
 import { targetTitle } from "../lib/contract.ts"
 import { contractLink } from "../lib/contract-links.ts"
 import {
   checkDraftIntegrity, checkStarterSections, findingSeverities, integrityClauseChecks, integrityCleanResult,
   integrityCoverageGaps, integrityReviewFindings, integrityRulesVersion, integritySnapshotQuery,
-  parseIntegrityRulesVersion, unfilledMarkerEvidence, type IntegrityRulesVersion,
+  parseIntegrityRulesVersion, structuralFindingEvidence, unfilledMarkerEvidence, type IntegrityRulesVersion,
 } from "../lib/draft-integrity.ts"
 import { draftingBriefFields, draftingBriefFieldState, draftingBriefStateLabels } from "../lib/drafting-brief.ts"
 import { governingLawName } from "../lib/governing-law.ts"
@@ -162,7 +163,8 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
   ])
   const { draft } = report.contract
   const findingsByClause = Map.groupBy(report.findings, finding => finding.clause)
-  const sectionCoverage = [...clauseOutline(draft).values()].filter(section => section.parent === null).map(section => {
+  const outline = clauseOutline(draft)
+  const sectionCoverage = [...outline.values()].filter(section => section.parent === null).map(section => {
     const clauseCount = section.end - section.start
     let findingCount = 0
     for (let position = section.start; position < section.end; position++) {
@@ -204,8 +206,11 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
   const markerExcerpts = new Map(report.findings.flatMap(finding => finding.kind === "unfilled-field" ? [[
     finding.id, unfilledMarkerEvidence(draft.clauses[finding.clause]).map(({ marker, text }) => ({ marker, text })),
   ] as const] : []))
+  const referenceExcerpts = new Map(report.findings.flatMap(finding => finding.kind === "broken-reference" ? [[
+    finding.id, unresolvedReferenceExcerpts(draft.clauses[finding.clause], outline, finding.missing),
+  ] as const] : []))
   const { contract: _contract, ...scopeReport } = report
-  return { ...scopeReport, decisions: history, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments, markerExcerpts }
+  return { ...scopeReport, decisions: history, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments, markerExcerpts, referenceExcerpts }
 }
 
 type DecisionInput = {
@@ -313,7 +318,7 @@ function markdownText(value: string) {
 }
 
 export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof readSnapshotIntegrity>>>, origin: string) {
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments, markerExcerpts } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments, markerExcerpts, referenceExcerpts } = report
   const jurisdiction = governingLaw ? markdownText(governingLaw) : "To be selected"
   const evidenceLink = (clause?: typeof findings[number]["clause"], marker?: number) =>
     new URL(contractLink(contractHref, { revision: snapshot.revision, clause, marker }), origin).href
@@ -376,20 +381,29 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
     ] : requiredSections === undefined ? ["Required outline sections are unavailable. Reopen this report to check.", ""] : []),
     "## Findings and evidence",
     "",
-    ...(findings.length ? findings.flatMap(finding => [
-      finding.clause
-        ? "- " + finding.label + " · [" + markdownText(finding.heading) + "](" + evidenceLink(finding.clause) + ")"
-        : "- " + finding.label + " · " + markdownText(finding.heading) + " · [Saved revision](" + evidenceLink() + ")",
-      "  - " + findingSeverities[finding.severity] + " · " + finding.consequence,
-      ...(finding.kind === "unfilled-field" ? [
-        "  - Unfilled fields: " + finding.fields.map(markdownText).join(", "),
-        ...(markerExcerpts.get(finding.id) ?? []).map(({ marker, text }) =>
-          `    - [${markdownText(text)}](${evidenceLink(finding.clause, marker)})`),
+    ...(findings.length ? findings.flatMap(finding => {
+      const evidence = structuralFindingEvidence(finding.kind)
+      return [
+        finding.clause
+          ? "- " + finding.label + " · [" + markdownText(finding.heading) + "](" + evidenceLink(finding.clause) + ")"
+          : "- " + finding.label + " · " + markdownText(finding.heading) + " · [Saved revision](" + evidenceLink() + ")",
+        "  - " + findingSeverities[finding.severity] + " · " + finding.consequence,
+        ...(finding.kind === "broken-reference" ? (referenceExcerpts.get(finding.id) ?? []).map(({ before, label, after }) =>
+          `  - Referring passage · ${markdownText(before)}**${markdownText(label)}**${markdownText(after)} · [Saved clause](${evidenceLink(finding.clause)})`
+        ) : []),
+        ...(finding.kind === "unfilled-field" ? [
+          "  - Unfilled fields: " + finding.fields.map(markdownText).join(", "),
+          ...(markerExcerpts.get(finding.id) ?? []).map(({ marker, text }) =>
+            `    - [${markdownText(text)}](${evidenceLink(finding.clause, marker)})`),
       ] : []),
       ...(finding.kind === "repeated-number" ? ["  - Other headings using " + finding.numbering.number + ":",
         ...finding.numbering.others.map(item => `    - [${markdownText(item.heading)}](${evidenceLink(item.clause)})`)] : []),
       "  - " + finding.next,
-    ]) : [integrityCleanResult(report.rulesVersion)]),
+      "  - Evidence checked · " + evidence.checked,
+      "  - What the check establishes · " + evidence.established,
+      "  - For the reviewer · " + evidence.reviewerJudgement,
+      ]
+    }) : [integrityCleanResult(report.rulesVersion)]),
     "",
     "## Decisions",
     "",

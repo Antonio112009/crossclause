@@ -14,7 +14,7 @@ import { contractLink } from "@/lib/contract-links"
 import { draftingQuestionCopy, inspectionPeriodQuestion, schedulePrecedenceQuestion } from "@/lib/drafting-questions"
 import {
   findingCategories, findingSeverities, integrityClauseChecks, integrityCleanResult, integrityCoverageGaps,
-  integrityRulesVersion, integritySnapshotQuery, parseIntegrityRulesVersion, supportedIntegrityRulesVersions, type RepeatedClauseNumber,
+  integrityRulesVersion, integritySnapshotQuery, parseIntegrityRulesVersion, structuralFindingEvidence, supportedIntegrityRulesVersions, type RepeatedClauseNumber,
 } from "@/lib/draft-integrity"
 import { listDiscussionColleagues, listNotesOnRemovedClauses } from "@/server/contract-notes"
 import { readSnapshotDraftingQuestions } from "@/server/drafting-decisions"
@@ -135,7 +135,7 @@ export default async function IntegrityPage({ params, searchParams }: {
   if (!checklist) return <IdentityUnavailable />
   const [report, runs] = checklist
   if (!report) notFound()
-  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments, markerExcerpts } = report
+  const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, canDecide, canRun, canExport, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments, markerExcerpts, referenceExcerpts } = report
   const questionState = readSnapshotDraftingQuestions(pool, scope, snapshot.revision, report.questionPrompts).catch(() => null)
   const [questions, inspectionSources, removedNotes, questionText, assignmentText, colleagues, findingText, outlineText, progressText] = await Promise.all([
     questionState,
@@ -383,11 +383,20 @@ export default async function IntegrityPage({ params, searchParams }: {
           const previousDecision = previousByFinding.get(finding.id)
           const assignmentHistory = assignments.get(finding.id) ?? []
           const currentAssignment = assignmentHistory[0]
+          const evidence = structuralFindingEvidence(finding.kind)
           return <li key={finding.id} id={"finding-" + finding.id} className="version-row">
             <div className="organisation-title">
               <strong>{finding.label}</strong>
               <span>{finding.heading}</span>
               <span className="integrity-finding-severity">{findingSeverities[finding.severity]}</span>
+              {finding.kind === "broken-reference" && <section aria-label="Referring passages" className="space-y-2">
+                {(referenceExcerpts.get(finding.id) ?? []).map(({ before, label, after }, index) =>
+                  <blockquote key={index} className="rounded-md border border-border bg-muted px-3 py-2 text-sm wrap-anywhere">
+                    <Link className="text-primary underline-offset-2 hover:underline" href={contractLink(contractHref, {
+                      revision: snapshot.revision, clause: finding.clause,
+                    })}>{before}<strong>{label}</strong>{after}</Link>
+                  </blockquote>)}
+              </section>}
               {finding.kind === "unfilled-field" && <>
                 <p>{finding.fields.join(", ")}</p>
                 <div className="flex flex-wrap gap-x-3 gap-y-1">
@@ -400,6 +409,14 @@ export default async function IntegrityPage({ params, searchParams }: {
               {finding.kind === "repeated-number" && <RepeatedNumberEvidence numbering={finding.numbering} href={contractHref} revision={snapshot.revision} />}
               <p>{finding.consequence}</p>
               <p>{finding.next}</p>
+              <details className="snapshot-signing-form">
+                <summary>Basis and certainty</summary>
+                <dl className="space-y-2 py-2 text-sm">
+                  <div><dt className="font-medium">Evidence checked</dt><dd>{evidence.checked}</dd></div>
+                  <div><dt className="font-medium">What the check establishes</dt><dd>{evidence.established}</dd></div>
+                  <div><dt className="font-medium">For the reviewer</dt><dd>{evidence.reviewerJudgement}</dd></div>
+                </dl>
+              </details>
               {currentAssignment && <p>{currentAssignment.assignee === null ? assignmentText("unassigned") :
                 assignmentText("assigned", { name: currentAssignment.assignee })}</p>}
               {assignmentHistory.length > 0 && <details className="snapshot-signing-form">
