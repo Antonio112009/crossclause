@@ -46,7 +46,13 @@ try {
   await owner.goto(contract)
   const canvas = owner.getByTestId("canvas")
   const paragraph = canvas.getByText(phrase, { exact: true })
+  await paragraph.click()
   await paragraph.selectText()
+  await owner.waitForFunction(text => {
+    const state = document.querySelector(".tiptap")?.editor?.state
+    return state && state.doc.textBetween(state.selection.from, state.selection.to) === text &&
+      document.getSelection()?.toString() === text
+  }, phrase)
   await chooseDocumentView(owner, "Structure")
   await structure(owner).getByRole("button", { name: /1 Engagement and main agreement 1 reference/ }).waitFor()
   assert.equal(await canvas.getAttribute("inert"), "")
