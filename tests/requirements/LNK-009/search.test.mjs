@@ -26,3 +26,6 @@ test("LNK-009 search opens exact clauses and questions while hiding private disc
 
 test("LNK-009 private drafting decisions use the exact current event and respect the project grant", () =>
   runBrowserFixture("tests/requirements/LNK-009/drafting-decision-search-browser.mjs"))
+
+test("LNK-009 linked definitions use the saved contract, scope and exact revision", () =>
+  runBrowserFixture("tests/requirements/LNK-009/linked-definitions-browser.mjs"))

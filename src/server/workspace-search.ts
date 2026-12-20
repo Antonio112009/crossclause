@@ -14,7 +14,8 @@ import { validUuid, withOrganisationRead, type OrganisationScope } from "./organ
 export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId: string | null,
   query: WorkspaceSearchQuery, law: WorkspaceSearchLaw | null = null, approval: WorkspaceSearchApproval | null = null,
   partyRole: string | null = null, includeArchived = false, dates?: WorkspaceSearchDates,
-  contractTag: string | null = null, starter: string | null = null, purpose: CatalogueClausePurpose | null = null) {
+  contractTag: string | null = null, starter: string | null = null, purpose: CatalogueClausePurpose | null = null,
+  includeLinkedDefinitions = false) {
   if (projectId !== null && !validUuid(projectId)) throw Error("Invalid project filter")
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<Omit<WorkspaceSearchHit, "template" | "question" | "replyId" | "decision" | "starterVersion" | "catalogueHeading"> & {
@@ -101,7 +102,8 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
         SELECT 'contract', project_id, project_name, contract_id, title, head_revision, NULL, NULL, title, NULL, NULL, NULL, NULL, NULL,
           saved_at, CASE WHEN $14::text IS NOT NULL THEN jsonb_build_object('starterVersion', starter_version) END FROM visible_contracts
         UNION ALL
-        SELECT 'clause', c.project_id, c.project_name, c.contract_id, c.title, passage.revision, passage.clause_id, NULL,
+        SELECT coalesce(definition.kind, 'clause'), c.project_id, c.project_name, c.contract_id, c.title,
+          passage.revision, passage.clause_id, NULL,
           passage.title, passage.body, NULL, NULL, passage.title_fts, passage.body_fts, c.saved_at,
           CASE WHEN $15::jsonb IS NOT NULL THEN jsonb_build_object('starterVersion', c.starter_version, 'catalogueHeading', catalogue.heading)
             WHEN $14::text IS NOT NULL THEN jsonb_build_object('starterVersion', c.starter_version) END
@@ -109,6 +111,15 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
           ON (passage.project_id, passage.contract_id, passage.revision) =
             (c.project_id, c.contract_id, c.head_revision)
         CROSS JOIN search_query
+        LEFT JOIN LATERAL (
+          SELECT 'definition' AS kind
+          FROM crossclause.contract_revision AS saved
+          WHERE $16::boolean AND (saved.organisation_id, saved.project_id, saved.contract_id, saved.revision) =
+            (passage.organisation_id, passage.project_id, passage.contract_id, passage.revision)
+            AND jsonb_path_exists(saved.draft -> 'clauses',
+              '$.*.** ? (@.type == "reference" && @.attrs.relationship == "definition" && @.attrs.target == $target)',
+              jsonb_build_object('target', passage.clause_id))
+        ) AS definition ON true
         LEFT JOIN jsonb_to_recordset($15::jsonb) AS catalogue(starter text, version integer, heading text)
           ON (catalogue.starter, catalogue.version, catalogue.heading) =
             (c.starter_id, c.starter_version, c.catalogue_draft -> 'clauses' -> passage.clause_id -> 'attrs' ->> 'title')
@@ -185,13 +196,13 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
           ORDER BY activity.position DESC LIMIT 1
         ), false)) END AS question,
         CASE WHEN kind = 'decision' THEN details END AS decision,
-        CASE WHEN kind IN ('contract', 'clause') THEN (details->>'starterVersion')::integer END AS "starterVersion",
+        CASE WHEN kind IN ('contract', 'clause', 'definition') THEN (details->>'starterVersion')::integer END AS "starterVersion",
         CASE WHEN kind = 'clause' THEN details->>'catalogueHeading' END AS "catalogueHeading"
       FROM ranked WHERE position <= $5 ORDER BY kind, position
     `, [scope.organisationId, projectId, query.text, query.phrase, searchResultLimit,
       law === "unset" ? law : law?.code ?? null, law === "unset" ? null : law?.customName ?? null,
       approval, partyRole, includeArchived, dates?.start ?? null, dates?.end ?? null, contractTag, starter,
-      purpose ? JSON.stringify(catalogueClausesForPurpose(purpose)) : null])
+      purpose ? JSON.stringify(catalogueClausesForPurpose(purpose)) : null, includeLinkedDefinitions && !purpose])
     return rows.map(({ template, replyId, decision, question, starterVersion, catalogueHeading, ...hit }) => ({
       ...hit, ...(template && { template }), ...(replyId && { replyId }), ...(decision && { decision }), ...(starterVersion && { starterVersion }),
       ...(catalogueHeading && { catalogueHeading }), ...(question && { question }),

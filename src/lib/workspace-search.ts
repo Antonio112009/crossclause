@@ -9,7 +9,7 @@ import { findStarterTemplate } from "./starter-templates.ts"
 
 export const searchQueryLimit = 160
 export const searchResultLimit = 20
-export const searchKinds = ["project", "client", "folder", "template", "contract", "snapshot", "clause", "note", "question", "reply", "decision"] as const
+export const searchKinds = ["project", "client", "folder", "template", "contract", "snapshot", "clause", "definition", "note", "question", "reply", "decision"] as const
 
 export type WorkspaceSearchLaw = GoverningLaw | "unset"
 
