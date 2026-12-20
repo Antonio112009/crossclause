@@ -230,7 +230,28 @@ try {
   assert.equal(await setProjectArchived(pool, scope, archived.version, false), "saved")
   const grant = (await listProjectAccess(pool, scope)).find(member => member.email === invitee.email)
   assert(grant)
+  const projectOption = reader.getByLabel("Project", { exact: true }).locator(`option[value="${scope.projectId}"]`)
+  const clientOption = readerClients.locator(`option[value="${selectedClient}"]`)
+  assert.equal(await projectOption.count(), 1)
+  assert.equal(await clientOption.count(), 1)
+  await reader.getByRole("status").getByText("1 match found.", { exact: true }).waitFor()
+
+  await reader.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })))
+  await readerHit.waitFor({ state: "hidden" })
+  await reader.getByRole("search").waitFor({ state: "hidden" })
   assert(await revokeProjectAccess(pool, scope, grant.id, grant.grantVersion))
+  const [restored] = await Promise.all([
+    reader.waitForResponse(item => item.url() === workspace + "/search" && item.request().isNavigationRequest()),
+    reader.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))),
+  ])
+  assert.equal(restored.status(), 200)
+  await reader.getByRole("search").waitFor()
+  assert.equal(await projectOption.count(), 0)
+  assert.equal(await clientOption.count(), 0)
+  assert.equal(await readerHit.count(), 0)
+  assert.equal(await reader.getByRole("status").getByText(/match found/).count(), 0)
+  assert.equal((await reader.request.get(history)).status(), 404)
+  await include(reader).check()
   await search(reader, '"copper delivery"')
   await none(reader)
 } finally {
