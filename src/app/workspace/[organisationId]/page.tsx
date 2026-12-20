@@ -11,6 +11,7 @@ import { ResumeContractTab } from "@/components/contract-tabs"
 import { contractTabStorageKey } from "@/lib/contract-tabs"
 import { buttonVariants } from "@/components/ui/button"
 import { workspaceIdentity } from "@/app/_identity"
+import { canReadCompanyBankDetails } from "@/server/company-bank-details"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { listProjects, projectNameLimit } from "@/server/projects"
 import { readOrganisationIsolation } from "@/server/organisation-isolation"
@@ -51,9 +52,10 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
     listProjects(pool, scope, true),
     organisation.role === "owner" ? readOrganisationIsolation(pool, scope) : null,
     recentOrganisationActivity(pool, scope).catch(() => null),
+    organisation.role !== "owner" ? canReadCompanyBankDetails(pool, scope).catch(() => false) : false,
   ]).catch(() => null)
   if (!content) return <IdentityUnavailable />
-  const [projects, archivedProjects, isolation, activity] = content
+  const [projects, archivedProjects, isolation, activity, showBankDetails] = content
 
   return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
     <Link href="/workspace" className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {home("heading")}</Link>
@@ -68,6 +70,8 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
         <Link className={buttonVariants({ variant: "outline" })} href={`/workspace/${organisationId}/notifications`}>{t("notifications")}</Link>
         {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
           href={`/workspace/${organisationId}/profile`}>{t("profile")}</Link>}
+        {showBankDetails && <Link className={buttonVariants({ variant: "outline" })}
+          href={`/workspace/${organisationId}/bank-details`} prefetch={false}>{t("bankDetails")}</Link>}
         {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
           href={`/workspace/${organisationId}/members`}>{t("members")}</Link>}
         {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
