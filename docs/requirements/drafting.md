@@ -82,7 +82,7 @@ When the selected revisions record different review dates, show the intended exe
 
 When two compared revisions differ in their drafting briefs, show the changed fields from each saved revision alongside its number. Mark an unanswered field as Open and preserve the value entered to record that a field does not apply. Show these private details only when the viewer is permitted to edit the brief. The client copy and the independent clause comparison exclude them.
 
-In a clause with edited wording, mark removed words on the earlier side and added words on the later side, even when the editor chooses the later revision first. Show the revision number on both sides. Keep unchanged wording readable and preserve each side’s text. If a change is too large for immediate highlighting, keep both passages available side by side. Keep a move without changed wording distinguishable.
+In a clause with edited wording, mark removed words on the earlier side and added words on the later side, even when the editor chooses the later revision first. Show the revision number on both sides. Keep unchanged wording readable and preserve each side’s text. Bound short wording comparisons by the size of the edit so brief delays do not hide their highlights. If a change is too large for immediate highlighting, keep both passages available side by side. Keep a move without changed wording distinguishable.
 
 If a clause heading changes, show both saved headings beside their revision numbers, even when the clause body is unchanged. Mark the earlier heading as removed and the later heading as added. A move alone leaves the heading unmarked.
 
@@ -90,7 +90,7 @@ In the comparison, list each added, removed or changed contract variable once, e
 
 **Acceptance.** Identify moves without edits separately. Restoring the first of three versions preserves the others and their attribution.
 
-**Evidence.** [Fixed-revision comparison and attributed restoration](../../tests/requirements/DOC-004/compare.test.mjs) and [pinned client layout](../../tests/requirements/TPL-002/pinned-letterhead.test.mjs).
+**Evidence.** [Fixed-revision comparison, short edits and attributed restoration](../../tests/requirements/DOC-004/compare.test.mjs) and [pinned client layout](../../tests/requirements/TPL-002/pinned-letterhead.test.mjs).
 
 <a id="doc-005"></a>
 ### DOC-005 · M0 · verified · Approve a revision

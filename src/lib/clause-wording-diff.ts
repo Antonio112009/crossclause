@@ -11,6 +11,17 @@ type InlineRange = PassageRange & { node: JSONContent }
 export type PassageHighlights = ReadonlyMap<JSONContent, readonly PassageRange[]>
 const wordingLimit = 24_000
 
+const shortComparisonLimit = 2_048
+const editLimit = 250
+
+export function diffClauseWording(before: string, after: string) {
+  const size = before.length + after.length
+  if (size > wordingLimit) return undefined
+  // Small comparisons have a bounded amount of work even if another task delays execution.
+  const timeout = size > shortComparisonLimit ? 15 : undefined
+  return diffWordsWithSpace(before, after, { maxEditLength: editLimit, timeout })
+}
+
 function indexPassage(source: PassageSource) {
   const chunks: string[] = []
   const inlines: InlineRange[] = []
@@ -52,7 +63,7 @@ export function comparePassageWording(left: PassageSource, right: PassageSource)
   if (!before || !after || before.text.length + after.text.length > wordingLimit) return { state: "manual" as const }
   if (before.text === after.text) return { state: "same" as const }
 
-  const parts = diffWordsWithSpace(before.text, after.text, { maxEditLength: 250, timeout: 15 })
+  const parts = diffClauseWording(before.text, after.text)
   if (!parts) return { state: "manual" as const }
 
   const leftChanges: PassageRange[] = []
