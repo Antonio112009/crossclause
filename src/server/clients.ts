@@ -16,6 +16,20 @@ export function listOrganisationClients(pool: Pool, scope: OrganisationScope) {
   })
 }
 
+export function listProjectClientFilters(pool: Pool, scope: OrganisationScope) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<Client & { hasActiveProject: boolean }>(`
+      SELECT oc.client_id AS id, oc.name, bool_or(p.archived_at IS NULL) AS "hasActiveProject"
+      FROM crossclause.organisation_client AS oc
+      JOIN crossclause.project_client AS link USING (organisation_id, client_id)
+      JOIN crossclause.project AS p USING (organisation_id, project_id)
+      WHERE oc.organisation_id = $1
+      GROUP BY oc.client_id, oc.name
+      ORDER BY oc.name, oc.client_id
+    `, [scope.organisationId])
+    return rows
+  })
+}
 
 type NameChange = { version: number; previousName: string; name: string; actorName: string; changedAt: string }
 
