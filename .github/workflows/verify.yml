@@ -35,6 +35,9 @@ jobs:
           pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
           pnpm exec playwright install --with-deps chromium
           sudo apt-get install -y --no-install-recommends poppler-utils
+      - name: Prepare the PostgreSQL verification image
+        timeout-minutes: 3
+        run: bash scripts/prepare-verification-postgres.sh --prepare
       - name: Build the production application
         run: pnpm build
         env:
