@@ -66,6 +66,8 @@ try {
   const move = button(structure(owner), "Move " + secondName + " up")
   await move.focus()
   await owner.keyboard.press("Enter")
+  await owner.getByRole("dialog", { name: "Review renumbered references" }).waitFor()
+  await owner.keyboard.press("Enter")
   const firstRow = structure(owner).getByRole("listitem").first()
   await firstRow.getByRole("button", { name: /1 Scope and deliverables/ }).waitFor()
   assert(await button(firstRow, "Move " + secondName + " up").isDisabled())

@@ -634,6 +634,11 @@ export function changeClauseDepthInEditor(editor: Editor, id: ClauseId, directio
   return reorganiseClauseInEditor(editor, id, draft => changeClauseDepth(draft, id, direction))
 }
 
+export function applyClauseMove(editor: Editor, id: ClauseId, source: ProseMirrorNode, proposed: OrderedDraft) {
+  if (editor.state.doc !== source) return false
+  return reorganiseClauseInEditor(editor, id, () => proposed)
+}
+
 function reorganiseClauseInEditor(editor: Editor, id: ClauseId, change: (draft: OrderedDraft) => OrderedDraft | undefined) {
   return editor.commands.command(({ state, tr }) => {
     const next = change(draftFromEditor(state.doc))

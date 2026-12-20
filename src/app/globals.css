@@ -947,3 +947,32 @@ button:not([disabled]) { cursor: pointer; }
 .workspace[data-appearance="dark"] :is(.document-chat-messages li[data-author="user"], .document-tools [aria-pressed="true"]) {
   background: #223b59; color: var(--foreground);
 }
+
+.move-review[open] {
+  display: grid; grid-template-columns: minmax(0, 1fr) clamp(18rem, 30vw, 25rem);
+  margin: auto; width: min(96vw, 80rem); height: 92dvh; padding: 0; border-radius: 12px;
+  background: var(--background); color: var(--foreground); border: 1px solid var(--border);
+}
+.move-review::backdrop { background: #142a4666; }
+.move-sheet { overflow: auto; padding: 1rem; background: #eaf1fa; }
+.move-sheet [data-moving] { box-shadow: -3px 0 #508ced; padding-inline-start: .7rem; }
+.move-sheet button[data-pending-number] { color: #123d77; background: #d6e9ff; outline: 1px solid #6399e4; opacity: 1; }
+.move-review aside { display: flex; flex-direction: column; min-height: 0; gap: .75rem; padding: 1rem; overflow-wrap: anywhere; }
+.move-review h2 { font-size: 1.15rem; font-weight: 650; }
+.move-review ol { overflow: auto; flex: 1; font-size: .9rem; }
+.move-review li { padding-block: 1rem; border-top: 1px solid var(--border); }
+.move-review li div { margin-block: .4rem; }
+.move-review ins { color: #154681; background: #d9eaff; padding: 2px 4px; border-radius: 4px; text-decoration: none; }
+.move-review footer { display: flex; gap: .5rem; flex-wrap: wrap; }
+@media (max-width: 680px) {
+  .move-review[open] { grid-template-columns: 1fr; grid-template-rows: 40% 60%; }
+}
+.workspace [contenteditable="true"] [data-clause-title], .workspace [data-move-clause] { cursor: grab; touch-action: none; user-select: none; }
+.workspace [data-drop-side] { position: relative; }
+.workspace [data-drop-side="before"] { box-shadow: inset 0 2px #3679c7; }
+.workspace [data-drop-side="after"] { box-shadow: inset 0 -2px #3679c7; }
+.workspace [data-drop-side]::after {
+  content: attr(data-drop-number); position: absolute; inset-inline-end: 0; top: 0;
+  background: #245c9e; color: white; border-radius: 5px; padding: 2px 6px; font: 600 13px/1.5 system-ui;
+  pointer-events: none;
+}
