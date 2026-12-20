@@ -1004,6 +1004,15 @@ SELECT NOT EXISTS (
 \endif
 
 SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 111
+) AS apply_contract_proposal_batch_origin \gset
+
+\if :apply_contract_proposal_batch_origin
+  \ir migrations/0111_contract_proposal_batch_origin.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (111);
+\endif
+
+SELECT NOT EXISTS (
   SELECT FROM crossclause.schema_migration WHERE version = 115
 ) AS apply_company_bank_details \gset
 

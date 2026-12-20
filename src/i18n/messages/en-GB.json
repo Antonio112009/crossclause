@@ -802,6 +802,7 @@
     "headingChanged": "Heading changed"
   },
   "editHistory": {
+    "acceptedProposals": "Accepted wording proposals",
     "open": "Edit history",
     "individual": "Individual revisions",
     "empty": "No entries in this edit history.",
