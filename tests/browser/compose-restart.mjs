@@ -58,9 +58,9 @@ try {
   await page.locator(".clause-body p").first().click()
   await page.keyboard.insertText(body)
   await page.getByText(body, { exact: true }).waitFor()
-  await page.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
+  await page.getByRole("status").filter({ hasText: /^Сохранено.*UTC/ }).waitFor()
   await page.goto(contract + "?revision=2")
-  await page.getByText("Revision 2 · Read only", { exact: true }).waitFor()
+  await page.getByRole("status").getByText("Редакция 2 · Только чтение", { exact: true }).waitFor()
   await page.getByText(body, { exact: true }).waitFor()
   const revision = page.url()
   const chatEnabled = process.env.CROSSCLAUSE_LOCAL_CHAT === "1"
