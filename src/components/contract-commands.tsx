@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { adjacentClauses, clauseSplitPoint, selectionForNote, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 import type { ContractTab } from "@/lib/contract-tabs"
 
-export function ContractCommands({ draft, editor, editable, selectClause, versionsHref, notesHref, noteRevision, openPreview,
+export function ContractCommands({ draft, editor, editable, selectClause, versionsHref, notesHref, proposalsHref, noteRevision, openPreview,
   searchHref, openSplit, openMerge, tabs, openTab }: {
   draft: OrderedDraft
   editor: Editor | null
@@ -16,6 +16,7 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   selectClause: (id: ClauseId) => void
   versionsHref?: string
   notesHref?: string
+  proposalsHref?: string
   noteRevision?: number
   openPreview?: () => void
   searchHref?: string
@@ -25,6 +26,7 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   openTab: (href: string) => void
 }) {
   const t = useTranslations("palette")
+  const proposalText = useTranslations("clauseProposal")
   const dialog = useRef<HTMLDialogElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState("")
@@ -64,16 +66,20 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   }
   if (versionsHref) actions.push({ id: "versions", label: t("versions"), run: () => window.location.assign(versionsHref) })
   if (notesHref) actions.push({ id: "notes", label: t("notes"), run: () => window.location.assign(notesHref) })
-  if (notesHref && noteRevision && noteSelection) actions.push({
-    id: "flag-selection", label: t("flagSelection"), run: () => {
-      const url = new URL(notesHref, window.location.origin)
+  if (noteRevision && noteSelection) {
+    const selectionLink = (href: string) => {
+      const url = new URL(href, window.location.origin)
       url.search = new URLSearchParams({
         clause: noteSelection.clause, revision: String(noteRevision),
         from: String(noteSelection.from), to: String(noteSelection.to),
       }).toString()
       window.location.assign(url)
-    },
-  })
+    }
+    if (notesHref) actions.push({ id: "flag-selection", label: t("flagSelection"), run: () => selectionLink(notesHref) })
+    if (proposalsHref && editable) actions.push({
+      id: "propose-wording", label: proposalText("command"), run: () => selectionLink(proposalsHref),
+    })
+  }
   if (searchHref) actions.push({ id: "search", label: t("searchProject"), run: () => window.location.assign(searchHref) })
   if (versionsHref && editable) actions.push({
     id: "snapshot", label: t("snapshot"), run: () => window.location.assign(versionsHref + "#item-name"),

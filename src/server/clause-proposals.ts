@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { Pool } from "pg"
+import { relatedClauseIds } from "../lib/clause-impact.ts"
+import { validClauseNoteRange, type ClauseNoteRange } from "../lib/clause-notes.ts"
+import { proposalExplanationLimit, proposalReplacement, type ProposalResult } from "../lib/clause-proposals.ts"
+import { normaliseRationaleText, readRationaleSources, type RationaleSource } from "../lib/clause-rationale.ts"
+import { isClauseId, readClauseProposalPassage, readDraft, type ClauseId } from "../lib/contract.ts"
+import { contractRevisionNumber } from "../lib/contract-links.ts"
+import type { ContractScope } from "./contracts.ts"
+import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
+
+type ProposalInput = {
+  id: string; clause: ClauseId; revision: number; range: ClauseNoteRange; original: string
+  replacement: unknown; reason: unknown; expectedEffect: unknown; scenario: unknown
+  sources: { reference: unknown; note: unknown }[]
+}
+
+type ClauseProposal = {
+  id: string; number: number; revision: number; from: number; to: number; original: string; replacement: string
+  reason: string; expectedEffect: string; scenario: string | null; sources: RationaleSource[]
+  author: string; recordedAt: Date
+}
+
+const pageSize = 15
+
+export function readClauseProposals(pool: Pool, scope: ContractScope, detail: { clause: ClauseId; before?: number }) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<ClauseProposal & { draft: unknown }>(`
+      SELECT proposal_id AS id, proposal_number AS number, base_revision AS revision,
+        range_start AS "from", range_end AS "to", original_text AS original, replacement_text AS replacement,
+        reason, expected_effect AS "expectedEffect", risk_scenario AS scenario, sources, proposal.author_name AS author,
+        recorded_at AS "recordedAt", saved.draft
+      FROM crossclause.clause_change_proposal AS proposal
+      JOIN crossclause.contract_revision AS saved
+        ON (saved.organisation_id, saved.project_id, saved.contract_id, saved.revision)
+          = (proposal.organisation_id, proposal.project_id, proposal.contract_id, proposal.base_revision)
+      WHERE (proposal.organisation_id, proposal.project_id, proposal.contract_id, proposal.clause_id) = ($1, $2, $3, $4)
+        AND ($5::integer IS NULL OR proposal_number < $5)
+      ORDER BY proposal_number DESC LIMIT $6
+    `, [scope.organisationId, scope.projectId, scope.contractId, detail.clause, detail.before ?? null, pageSize + 1])
+    const drafts = new Map<number, ReturnType<typeof readDraft>>()
+    const entries = rows.slice(0, pageSize).map(({ draft, ...entry }) => {
+      let saved = drafts.get(entry.revision)
+      if (!saved) {
+        saved = readDraft(JSON.stringify(draft))
+        drafts.set(entry.revision, saved)
+      }
+      const passage = readClauseProposalPassage(saved, detail.clause, entry)
+      return { ...entry, passage: passage?.quote === entry.original ? passage : null,
+        draft: saved, related: relatedClauseIds(saved, detail.clause) }
+    })
+    return { entries, next: rows.length > pageSize ? entries.at(-1)?.number : undefined }
+  })
+}
+
+export async function recordClauseProposal(pool: Pool, scope: ContractScope, input: ProposalInput): Promise<ProposalResult> {
+  const { clause, revision, id, range, original } = input
+  const replacement = proposalReplacement(input.replacement)
+  const reason = normaliseRationaleText(input.reason, proposalExplanationLimit)
+  const expectedEffect = normaliseRationaleText(input.expectedEffect, proposalExplanationLimit)
+  const scenario = normaliseRationaleText(input.scenario, proposalExplanationLimit)
+  const sources = readRationaleSources(input.sources)
+  if (!validUuid(id) || !isClauseId(clause) || !contractRevisionNumber(String(revision)) ||
+    !validClauseNoteRange(range) || !original || !replacement || original === replacement ||
+    !reason || !expectedEffect || scenario === null || !sources) return { status: "invalid" }
+
+  return withOrganisationWrite(pool, scope, async client => {
+    const keys = [scope.organisationId, scope.projectId, scope.contractId]
+    const lock = await client.query(`
+      SELECT FROM crossclause.contract
+      WHERE (organisation_id, project_id, contract_id) = ($1, $2, $3)
+        AND crossclause.can_edit_project($1, $2) AND crossclause.can_discuss_contract($1, $2, $3)
+      FOR UPDATE
+    `, keys)
+    if (!lock.rowCount) return { status: "unavailable" }
+
+    const { rows: [saved] } = await client.query<{ draft: unknown }>(`
+      SELECT draft FROM crossclause.contract_revision
+      WHERE (organisation_id, project_id, contract_id, revision) = ($1, $2, $3, $4)
+    `, [...keys, revision])
+    if (!saved) return { status: "unavailable" }
+    const passage = readClauseProposalPassage(readDraft(JSON.stringify(saved.draft)), clause, range)
+    if (passage?.quote !== original) return { status: "conflict" }
+
+    const values = [...keys, id, clause, revision, range.from, range.to, original, replacement, reason,
+      expectedEffect, scenario || null, JSON.stringify(sources), scope.actorId]
+    const { rows: [recorded] } = await client.query<{ id: string; number: number }>(`
+      INSERT INTO crossclause.clause_change_proposal
+        (organisation_id, project_id, contract_id, proposal_id, proposal_number, clause_id, base_revision,
+          range_start, range_end, original_text, replacement_text, reason, expected_effect, risk_scenario,
+          sources, author_id, author_name)
+      SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid,
+        coalesce((SELECT max(proposal_number) FROM crossclause.clause_change_proposal
+          WHERE (organisation_id, project_id, contract_id) = ($1, $2, $3)), 0) + 1,
+        $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::jsonb, actor.account_id, actor.display_name
+      FROM crossclause.account AS actor
+      WHERE actor.account_id = $15
+      ON CONFLICT DO NOTHING
+      RETURNING proposal_id AS id, proposal_number AS number
+    `, values)
+    if (recorded) return { status: "saved", ...recorded }
+
+    const { rows: [existing] } = await client.query<{ id: string; number: number; exact: boolean }>(`
+      SELECT proposal_id AS id, proposal_number AS number,
+        (clause_id, base_revision, range_start, range_end, original_text, replacement_text, reason, expected_effect, sources, author_id)
+          = ($5, $6, $7, $8, $9, $10, $11, $12, $14::jsonb, $15)
+        AND risk_scenario IS NOT DISTINCT FROM $13::text AS exact
+      FROM crossclause.clause_change_proposal
+      WHERE (organisation_id, project_id, contract_id, proposal_id) = ($1, $2, $3, $4)
+    `, values)
+    if (!existing) return { status: "unavailable" }
+    return existing.exact ? { status: "saved", id: existing.id, number: existing.number } : { status: "conflict" }
+  })
+}

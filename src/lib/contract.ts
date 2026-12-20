@@ -814,13 +814,33 @@ export function selectionForNote(selection: Selection) {
   return validClauseNoteRange(range) && noteSelectionQuote($from, $to) ? { clause, ...range } : null
 }
 
-export function readClauseNoteSelection(draft: OrderedDraft, clause: ClauseId, range: ClauseNoteRange) {
+function resolveClauseNoteSelection(draft: OrderedDraft, clause: ClauseId, range: ClauseNoteRange) {
   if (!validClauseNoteRange(range) || !draft.order.includes(clause)) return null
   const doc = schema.nodeFromJSON(editorDocument({ order: [clause], clauses: { [clause]: clauseWithParent(draft.clauses[clause], null) } as Draft }))
   if (range.to >= doc.content.size - 1) return null
-  const quote = noteSelectionQuote(doc.resolve(range.from + 1), doc.resolve(range.to + 1))
-  return quote ? { ...range, quote } : null
+  const from = doc.resolve(range.from + 1)
+  const to = doc.resolve(range.to + 1)
+  const quote = noteSelectionQuote(from, to)
+  return quote ? { from, to, quote } : null
 }
+
+export function readClauseNoteSelection(draft: OrderedDraft, clause: ClauseId, range: ClauseNoteRange) {
+  const resolved = resolveClauseNoteSelection(draft, clause, range)
+  return resolved ? { ...range, quote: resolved.quote } : null
+}
+
+export function readClauseProposalPassage(draft: OrderedDraft, clause: ClauseId, range: ClauseNoteRange) {
+  const resolved = resolveClauseNoteSelection(draft, clause, range)
+  if (!resolved) return null
+  const { from, to, quote } = resolved
+  const numbering = clauseOutline(draft)
+  return {
+    quote,
+    before: excerpt(from.parent.cut(0, from.parentOffset).toJSON(), numbering),
+    after: excerpt(to.parent.cut(to.parentOffset).toJSON(), numbering),
+  }
+}
+
 export const storageKey = "crossclause:local-editor:services-agreement:v1"
 
 export function readDraft(value: string | null): OrderedDraft {

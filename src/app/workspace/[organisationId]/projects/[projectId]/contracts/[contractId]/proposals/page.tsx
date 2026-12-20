@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from "node:crypto"
+import { ArrowLeft } from "lucide-react"
+import { getFormatter, getTranslations } from "next-intl/server"
+import Link from "next/link"
+import { notFound } from "next/navigation"
+import { workspaceIdentity } from "@/app/_identity"
+import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { SignOutButton } from "@/components/identity-forms"
+import { RecheckOnRestore } from "@/components/recheck-on-restore"
+import { relatedClauseIds } from "@/lib/clause-impact"
+import { clauseOutline } from "@/lib/clause-hierarchy"
+import { proposalRange } from "@/lib/clause-proposals"
+import { isClauseId, readClauseProposalPassage, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
+import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
+import { readClauseProposals } from "@/server/clause-proposals"
+import { readContract } from "@/server/contracts"
+import { readOrganisation, validUuid } from "@/server/organisations"
+import { saveClauseProposal } from "./actions"
+import { ProposalForm, ProposalWording } from "./form"
+
+export default async function ClauseProposalsPage({ params, searchParams }: {
+  params: Promise<{ organisationId: string; projectId: string; contractId: string }>
+  searchParams: Promise<{ clause?: string | string[]; revision?: string | string[]; from?: string | string[];
+    to?: string | string[]; before?: string | string[] }>
+}) {
+  const { organisationId, projectId, contractId } = await params
+  const { clause, revision, from, to, before } = await searchParams
+  const selectedRevision = contractRevisionNumber(revision)
+  const cursor = contractRevisionNumber(before)
+  const range = proposalRange(from, to)
+  if (![organisationId, projectId, contractId].every(validUuid) || !isClauseId(clause) ||
+    (revision !== undefined && !selectedRevision) || (before !== undefined && !cursor) ||
+    ((from !== undefined || to !== undefined) && (!range || !selectedRevision))) notFound()
+
+  const identity = await workspaceIdentity(organisationId)
+  if (!identity) return <IdentityUnavailable />
+  const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
+  const pool = identity.runtime.applicationPool
+  const context = await Promise.all([readContract(pool, scope), readOrganisation(pool, scope)]).catch(() => undefined)
+  if (!context) return <IdentityUnavailable />
+  const [head, organisation] = context
+  if (!head || !organisation || organisation.role === "reader") notFound()
+
+  const saved = selectedRevision && selectedRevision !== head.revision
+    ? await readContract(pool, scope, selectedRevision).catch(() => undefined) : head
+  if (saved === undefined) return <IdentityUnavailable />
+  if (!saved || !saved.draft.clauses[clause]) notFound()
+
+  const history = await readClauseProposals(pool, scope, { clause, before: cursor ?? undefined }).catch(() => undefined)
+  if (!history) return <IdentityUnavailable />
+  const passage = range && readClauseProposalPassage(saved.draft, clause, range)
+  const [t, rationale, format] = await Promise.all([getTranslations("clauseProposal"), getTranslations("clauseRationale"), getFormatter()])
+  const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
+  const currentPage = contractLink(href + "/proposals", { clause, revision: selectedRevision ?? undefined })
+
+  function relatedLinks(draft: OrderedDraft, related: ClauseId[], base: number) {
+    if (!related.length) return null
+    const order = clauseOutline(draft)
+    const limit = 6
+    return <details className="snapshot-signing-form">
+      <summary>{t("related", { revision: base })}</summary>
+      <ul className="discussion-history">
+        {related.slice(0, limit).map(id => <li key={id}><Link href={contractLink(href, { clause: id, revision: base })}>
+          {order.get(id)?.number} {targetTitle(id, draft.clauses)}
+        </Link></li>)}
+      </ul>
+      {related.length > limit && <p>{t("moreRelated")}</p>}
+    </details>
+  }
+
+  return <RecheckOnRestore><IdentityShell wide actions={<SignOutButton />}>
+    <Link href={contractLink(href, { clause: head.draft.clauses[clause] ? clause : undefined })} className="workspace-back">
+      <ArrowLeft size={16} aria-hidden="true" /> {t("back")}
+    </Link>
+    <header className="workspace-intro"><h1>{t("title")}</h1><p>{saved.title} · {targetTitle(clause, saved.draft.clauses)}</p></header>
+    <div className={passage && head.canEdit ? "grid items-start gap-6 lg:grid-cols-2" : "max-w-3xl"}>
+      {head.canEdit && passage && range && <section className="workspace-projects" aria-labelledby="create-clause-proposal">
+        <h2 id="create-clause-proposal">{t("create")}</h2>
+        <p>{t("basedOn", { revision: saved.revision })}</p>
+        {relatedLinks(saved.draft, relatedClauseIds(saved.draft, clause), saved.revision)}
+        <ProposalForm passage={passage} action={saveClauseProposal.bind(null, organisationId, projectId, contractId,
+          clause, saved.revision, range, passage.quote, randomUUID())} />
+      </section>}
+      <section className="workspace-projects" aria-labelledby="proposal-history">
+        <h2 id="proposal-history">{t("history")}</h2>
+        {range && !passage && <p role="status">{t("conflict")}</p>}
+        {head.canEdit && !range && <p>{t("select")}</p>}
+        {history.entries.length ? <ol className="clause-note-list">
+          {history.entries.map(entry => <li className="clause-note scroll-mt-6 space-y-3" id={"proposal-" + entry.number} key={entry.id}>
+            <div className="clause-note-heading"><h3>{t("number", { number: entry.number })}</h3><span>{t("recorded")}</span></div>
+            <ProposalWording passage={entry.passage ?? { before: "", after: "", quote: entry.original }} replacement={entry.replacement} />
+            <dl className="space-y-2">
+              <div><dt className="font-medium">{t("reason")}</dt><dd className="clause-note-body">{entry.reason}</dd></div>
+              <div><dt className="font-medium">{t("expectedEffect")}</dt><dd className="clause-note-body">{entry.expectedEffect}</dd></div>
+              {entry.scenario && <div><dt className="font-medium">{t("scenario")}</dt><dd className="clause-note-body">{entry.scenario}</dd></div>}
+            </dl>
+            {entry.sources.length > 0 ? <ul className="discussion-history" aria-label={t("sources")}>
+              {entry.sources.map(({ reference, note }, index) => <li key={index}>
+                <strong className="break-all">{reference}</strong>{note && <p className="clause-note-body">{note}</p>}
+              </li>)}
+            </ul> : <p className="role-label">{rationale("judgement")}</p>}
+            {relatedLinks(entry.draft, entry.related, entry.revision)}
+            <footer>
+              <span>{entry.author} · <time dateTime={entry.recordedAt.toISOString()}>
+                {format.dateTime(entry.recordedAt, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC
+              </time></span>
+              <Link href={contractLink(href, { clause, revision: entry.revision })}>{t("basedOn", { revision: entry.revision })}</Link>
+            </footer>
+          </li>)}
+        </ol> : <p className="projects-empty">{t("empty")}</p>}
+        {(cursor || history.next) && <nav className="revision-navigation" aria-label={t("pages")}>
+          {cursor && <Link href={currentPage}>{t("newest")}</Link>}
+          {history.next && <Link href={currentPage + "&before=" + history.next}>{t("older")}</Link>}
+        </nav>}
+      </section>
+    </div>
+  </IdentityShell></RecheckOnRestore>
+}

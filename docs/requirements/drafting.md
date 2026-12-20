@@ -293,9 +293,13 @@ An editor can apply a conflict-free preview as a new revision. Bind the action t
 
 An editor can record a change proposal against a clause instead of editing the text. This works without a model or assistant. A proposal holds a short number that is unique within the contract and stays clear when [dictated](interface.md#ux-018), the clause and base revision, the current and proposed wording as a diff, the reason, an optional risk scenario, the expected effect and its sources. Record each source as a reference with a short note, and label a statement without a source as judgement. [LAW-012](evidence.md#law-012) later adds how each source was checked. Add the passages and documents found by [impact analysis](connections.md#lnk-002). The assistant can also create proposals under [AST-008](assistant.md#ast-008). Statuses are proposed, accepted, held, rejected, withdrawn and superseded. Show each open proposal beside its clause, with the proposed wording highlighted in context on the sheet before any decision.
 
+An owner or project editor can propose a replacement for words selected within a saved paragraph. Verify the original wording against the exact saved revision, show the selected words with their surrounding text and save the proposed wording, reason, expected effect and optional scenario and source notes. Assign the next proposal number within the contract and keep it when the request is retried. Show the difference in context and the related clauses from the saved revision. Keep a proposal attached to the same clause after a move. Owners, editors and reviewers with access to the project can read the proposal history, including in an archived project. Require edit access to an active project to record a proposal.
+
 Editors decide proposals one at a time or as a batch and can accept only some of them. Before applying, repeat the chosen numbers with their clauses for confirmation. Apply accepted proposals as one attributed revision per decision and leave held proposals open. If the clause changed after the base revision, show the conflict and require a refreshed proposal. A rejection needs a reason. A proposal never changes the text by itself.
 
 **Acceptance.** Present four proposals for one section, accept the first, second and fourth and hold the third. Confirm the list, then find one new revision with three changes and the third proposal still open beside its clause. A proposal for a clause edited in the meantime cannot be applied until it is refreshed. A rejected proposal stays in the [clause rationale](#doc-019) with its reason.
+
+**Evidence.** [Record wording proposals against saved passages](../../tests/requirements/DOC-018/record-proposal.test.mjs).
 
 <a id="doc-019"></a>
 

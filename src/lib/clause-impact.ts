@@ -30,6 +30,14 @@ export function clauseImpact(draft: OrderedDraft, start: ClauseId): ClauseImpact
   return affected
 }
 
+export function relatedClauseIds(draft: OrderedDraft, clause: ClauseId) {
+  const body = draft.clauses[clause]
+  if (!body) return []
+  const related = new Set(references(body).map(targetClause))
+  for (const path of clauseImpact(draft, clause)) related.add(path.clause)
+  return draft.order.filter(id => id !== clause && related.has(id))
+}
+
 export function clausesAffectedByEdits(checked: OrderedDraft, current: OrderedDraft) {
   const all = new Set([...checked.order, ...current.order])
   const changed = [...all].filter(id => JSON.stringify(checked.clauses[id]) !== JSON.stringify(current.clauses[id]))

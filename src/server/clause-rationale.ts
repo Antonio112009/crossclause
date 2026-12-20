@@ -4,7 +4,7 @@ import type { ClauseId } from "../lib/contract.ts"
 import { isClauseId } from "../lib/contract.ts"
 import { contractRevisionNumber } from "../lib/contract-links.ts"
 import {
-  isRationaleOutcome, rationaleReasonLimit, rationaleReferenceLimit, rationaleSourceLimit, rationaleSourceNoteLimit,
+  isRationaleOutcome, normaliseRationaleText, rationaleReasonLimit, readRationaleSources,
   type RationaleOutcome, type RationaleResult, type RationaleSource,
 } from "../lib/clause-rationale.ts"
 import type { ContractScope } from "./contracts.ts"
@@ -123,25 +123,13 @@ export function readComparisonRationale(pool: Pool, scope: ContractScope, earlie
   })
 }
 
-function normaliseText(value: unknown, limit: number) {
-  if (typeof value !== "string") return null
-  const text = value.trim().replace(/\r\n?/g, "\n")
-  return text.length <= limit && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(text) ? text : null
-}
-
 export function recordClauseRationale(pool: Pool, scope: ContractScope, input: RationaleInput): Promise<RationaleResult> {
   const { clause, revision, id, replaces, outcome } = input
-  const reason = normaliseText(input.reason, rationaleReasonLimit)
+  const reason = normaliseRationaleText(input.reason, rationaleReasonLimit)
+  const sources = readRationaleSources(input.sources)
   if (!isClauseId(clause) || !contractRevisionNumber(String(revision)) || !validUuid(id) || !isRationaleOutcome(outcome) ||
     !reason || (replaces !== null && (!validUuid(replaces) || id.toLowerCase() === replaces.toLowerCase())) ||
-    (outcome === "superseded" && !replaces) || input.sources.length > rationaleSourceLimit) return Promise.resolve("invalid")
-  const sources: RationaleSource[] = []
-  for (const source of input.sources) {
-    const reference = normaliseText(source.reference, rationaleReferenceLimit)
-    const note = normaliseText(source.note, rationaleSourceNoteLimit)
-    if (reference === null || note === null || (!reference && note)) return Promise.resolve("invalid")
-    if (reference) sources.push({ reference, note })
-  }
+    (outcome === "superseded" && !replaces) || !sources) return Promise.resolve("invalid")
 
   return withOrganisationWrite(pool, scope, async client => {
     const values = [scope.organisationId, scope.projectId, scope.contractId, clause, revision, id, replaces, outcome,

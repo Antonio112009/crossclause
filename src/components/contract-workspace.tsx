@@ -164,6 +164,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const appearance = useTranslations("editorAppearance")
   const inspectorText = useTranslations("editorInspector")
   const rationaleText = useTranslations("clauseRationale")
+  const proposalText = useTranslations("clauseProposal")
   const copyReviewText = useTranslations("clientPreview.copyReview")
   const copyReviewDialog = useRef<HTMLDialogElement>(null)
   const copyReviewHeading = useId()
@@ -879,6 +880,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   }) : undefined
   const rationaleHref = !unsaved && stored?.rationaleHref && remote.confirmed.draft.clauses[context]
     ? contractLink(stored.rationaleHref, { clause: context, revision: remote.confirmed.revision }) : undefined
+  const proposalsHref = !unsaved && stored?.proposalsHref && remote.confirmed.draft.clauses[context]
+    ? contractLink(stored.proposalsHref, { clause: context, revision: stored.fixed ? stored.revision : undefined }) : undefined
   const activeIndex = draft.order.indexOf(active)
   const activePlacement = outline.get(active)
   const outlineTabStop = outlineFocus && draft.clauses[outlineFocus] ? outlineFocus : draft.order[Math.max(activeIndex, 0)]
@@ -941,7 +944,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         <ContractCommands draft={draft} editor={editor} editable={editable} selectClause={selectClause}
           tabs={contractTabs.tabs.filter(tab => tab.href !== stored?.tabs.current.href)} openTab={contractTabs.open}
           openSplit={() => splitTrigger.current?.click()} openMerge={() => mergeTrigger.current?.click()}
-          versionsHref={stored?.versionsHref} notesHref={notesHref} noteRevision={!unsaved ? remote.confirmed.revision : undefined}
+          versionsHref={stored?.versionsHref} notesHref={notesHref} proposalsHref={stored?.proposalsHref} noteRevision={!unsaved ? remote.confirmed.revision : undefined}
           openPreview={exportable ? () => {
             if (stored) previewTrigger.current?.click()
             else window.print()
@@ -1255,6 +1258,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             <p className="eyebrow">Current clause</p>
             <h3>{contextTitle}</h3>
             {rationaleHref && <a className="stored-project-link" href={rationaleHref}>{rationaleText("open")}</a>}
+            {proposalsHref && <a className="stored-project-link" href={proposalsHref}>{proposalText("title")}</a>}
             <div className="linked">
               <h4>Linked from this clause</h4>
               {related.length === 0 && <p className="empty-links">No outgoing references.</p>}
