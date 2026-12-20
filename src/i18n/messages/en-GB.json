@@ -48,6 +48,24 @@
     "failed": "Could not save this assignment. Try again."
   },
   "draftingDecisions": {
+    "templateInput": {
+      "questions": {
+        "ourParty": "Which legal entity will sign on our side?",
+        "otherParty": "Who is the other contracting party?",
+        "ourRole": "What role will our party have in this agreement?",
+        "transactionType": "What kind of transaction does this contract cover?",
+        "documentLanguage": "Which language should the parties use for the contract?",
+        "disputeForum": "Where and how will the parties resolve a dispute?",
+        "paymentBasis": "What amount will the parties pay, or how will they calculate it?",
+        "paymentTiming": "When does payment fall due under the agreed terms?",
+        "paymentCurrency": "Which currency will the parties use for payment?",
+        "commercialDates": "Which commercial dates or triggers have the parties agreed?",
+        "agreedTerms": "Which commercial terms have both parties already agreed?"
+      },
+      "reason": "The project template requires this input. Record the agreed value in the drafting brief so it is available for review.",
+      "earlier": "This required field is resolved in the current drafting brief.",
+      "openBrief": "Open drafting brief"
+    },
     "paymentPreparation": {
       "earlier": "Recorded under earlier payment details.",
       "basis": {

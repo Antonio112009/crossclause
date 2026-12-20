@@ -55,7 +55,9 @@ export function listDraftingDecisions(pool: Pool, scope: ContractScope, throughR
 
 export function snapshotDraftingQuestionPrompts(contract: NonNullable<Awaited<ReturnType<typeof readContract>>>) {
   return contract.canEdit ? draftingQuestions(
-    contractDraftingQuestions(contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true }),
+    contractDraftingQuestions(contract.starterId, contract.starterVersion, contract.draftingBrief, {
+      deepReview: true, requiredFields: contract.requiredTemplateFields,
+    }),
     contract.draft, contract.draft.order[0],
   ) : undefined
 }
@@ -86,7 +88,9 @@ export async function recordDraftingDecision(pool: Pool, scope: ContractScope, i
   const contract = await readContract(pool, scope, revision)
   if (!contract?.canEdit) return "unavailable"
   const selected = contractDraftingQuestions(
-    contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true },
+    contract.starterId, contract.starterVersion, contract.draftingBrief, {
+      deepReview: true, requiredFields: contract.requiredTemplateFields,
+    },
   ).find(item => item.id === question)
   if (!selected) return "unavailable"
   const [{ target }] = draftingQuestions([selected], contract.draft, contract.draft.order[0])
