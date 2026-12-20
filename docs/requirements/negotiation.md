@@ -23,4 +23,6 @@ Compare sent and received wording side by side. Separate insertions, deletions, 
 
 Editors accept, decline, request clarification or counter each proposal. Suggest compromises, internal reasoning and a separate plain-language reply. Preview it without private notes, client analysis, strategy or chat history. Merge accepted changes into a fresh draft, recheck and record decisions.
 
-**Acceptance.** Accept one edit, explain a rejection and offer a third option. Preserve the source version and message. Never overwrite conflicting local edits or send anything automatically.
+Record each counterparty edit as a [change proposal](drafting.md#doc-018) with counterparty input as its [source](evidence.md#law-012), so it is decided with the team’s own proposals. A counter becomes a superseding proposal. Each decision adds an entry to the clause’s [rationale](drafting.md#doc-019), and the reply never includes that rationale.
+
+**Acceptance.** Accept one edit, explain a rejection and offer a third option. Preserve the source version and message. Never overwrite conflicting local edits or send anything automatically. The rejected counterparty edit appears in the clause rationale with its reason and the source message.

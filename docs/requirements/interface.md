@@ -233,3 +233,13 @@ Let an author keep contracts from different projects of the same organisation op
 **Open question.** Whether tabs from different organisations may share one window. Option A keeps one organisation per window and asks the author to open another window for a second organisation. Option B allows mixed tabs, marks each with its organisation colour and name and asks for confirmation before pasting text from one organisation into another. Either option must preserve [isolation](workspace.md#org-006).
 
 **Acceptance.** Open contracts from two projects, move the caret in each and switch back and forth. Both keep their positions and panels. Revoking access to one project removes its tab and leaves the other open.
+
+<a id="ux-018"></a>
+
+### UX-018 · M1 · draft · Dictate messages and decisions
+
+Let an author dictate into the chat, a comment, a note, a [rationale entry](drafting.md#doc-019) or a [proposal](drafting.md#doc-018) reason. Show the transcript in the field for editing before anything is sent or saved. Recognise mixed Russian and English speech and the conversation language from [UX-002](#ux-002). Normalise spoken references into the forms the contract uses: proposal numbers such as №14, clause numbers such as 4.4, amounts, percentages, periods and dates. Mark a recognised reference so the author can check it, and keep the spoken words available until the message is sent.
+
+A dictated decision never takes effect from speech alone. Read back the recognised proposal numbers with their clauses, as in the [batch confirmation](drafting.md#doc-018), and apply them only after a visible confirmation. If a number is ambiguous or matches no open proposal, ask instead of guessing. Use only a speech service allowed by the organisation’s [external processing policy](operations.md#ops-008), show which service is active and keep no audio after transcription unless the author chooses to.
+
+**Acceptance.** Dictate “accept fourteen and eleven, hold thirteen” and see №14 and №11 with their clauses for confirmation and №13 left open. Dictating a number that matches no open proposal asks which one was meant. Dictate a reason mixing Russian and English with “four point four” and “thirty days”, and the saved text reads 4.4 and 30 days. With speech processing disallowed by policy, the dictation control is unavailable and says why. No audio remains after a message is sent.

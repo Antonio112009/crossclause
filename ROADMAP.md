@@ -80,12 +80,12 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**44 of 143 requirements verified.**
+**44 of 151 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 44 / 63 | 19 |
-| M1 | 0 / 76 | 76 |
+| M0 | 44 / 65 | 21 |
+| M1 | 0 / 82 | 82 |
 | M2 | 0 / 4 | 4 |
 
 <details>
@@ -168,10 +168,12 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · F · Local review and search — 9/14</summary>
+<summary>M0 · F · Local review and search — 9/16</summary>
 
 - [x] [DOC-005](docs/requirements/drafting.md#doc-005) Approve a revision · `verified` · `passed`
 - [x] [DOC-015](docs/requirements/drafting.md#doc-015) Record external signing · `verified` · `passed`
+- [ ] [DOC-018](docs/requirements/drafting.md#doc-018) Propose clause changes for decision · `draft` · `untested`
+- [ ] [DOC-019](docs/requirements/drafting.md#doc-019) Keep a rationale history for each clause · `draft` · `untested`
 - [x] [LNK-001](docs/requirements/connections.md#lnk-001) Trace dependencies · `verified` · `passed`
 - [x] [LNK-002](docs/requirements/connections.md#lnk-002) Assess the impact of an edit · `verified` · `passed`
 - [x] [LNK-003](docs/requirements/connections.md#lnk-003) Find comparable clauses · `verified` · `passed`
@@ -203,7 +205,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M1 · H · Model services — 0/11</summary>
+<summary>M1 · H · Model services — 0/12</summary>
 
 - [ ] [API-009](docs/requirements/integrations.md#api-009) Share agent activity between the app and MCP · `draft` · `untested`
 - [ ] [AST-001](docs/requirements/assistant.md#ast-001) Ask, suggest and draft within any session · `draft` · `untested`
@@ -216,11 +218,12 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [MDL-003](docs/requirements/models.md#mdl-003) Estimate and limit spending · `draft` · `untested`
 - [ ] [MDL-004](docs/requirements/models.md#mdl-004) Inspect consumption · `draft` · `untested`
 - [ ] [UX-016](docs/requirements/interface.md#ux-016) Switch the right panel between clause tools and chat · `draft` · `untested`
+- [ ] [UX-018](docs/requirements/interface.md#ux-018) Dictate messages and decisions · `draft` · `untested`
 
 </details>
 
 <details>
-<summary>M1 · I · Legal evidence — 0/9</summary>
+<summary>M1 · I · Legal evidence — 0/10</summary>
 
 - [ ] [LAW-002](docs/requirements/evidence.md#law-002) Register a source · `draft` · `untested`
 - [ ] [LAW-003](docs/requirements/evidence.md#law-003) Validate and publish a rule · `draft` · `untested`
@@ -231,6 +234,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [LAW-009](docs/requirements/evidence.md#law-009) Notify users of potential legal changes · `draft` · `untested`
 - [ ] [LAW-010](docs/requirements/evidence.md#law-010) Assess implications and prepare updates · `draft` · `untested`
 - [ ] [LAW-011](docs/requirements/evidence.md#law-011) Collect lawyer and user feedback · `draft` · `untested`
+- [ ] [LAW-012](docs/requirements/evidence.md#law-012) Record how each source was checked · `draft` · `untested`
 
 </details>
 
@@ -246,9 +250,11 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M1 · K · Contextual review — 0/18</summary>
+<summary>M1 · K · Contextual review — 0/21</summary>
 
 - [ ] [AST-004](docs/requirements/assistant.md#ast-004) Resolve contradictions on instruction · `draft` · `untested`
+- [ ] [AST-008](docs/requirements/assistant.md#ast-008) Turn discussion into proposals and rationale · `draft` · `untested`
+- [ ] [AST-009](docs/requirements/assistant.md#ast-009) Review a contract section by section · `draft` · `untested`
 - [ ] [LNK-005](docs/requirements/connections.md#lnk-005) Explore the link map · `draft` · `untested`
 - [ ] [LNK-011](docs/requirements/connections.md#lnk-011) Track references between contracts · `draft` · `untested`
 - [ ] [LNK-012](docs/requirements/connections.md#lnk-012) Explore reference chains on a link map · `draft` · `untested`
@@ -262,6 +268,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [REV-017](docs/requirements/review.md#rev-017) Check alignment with earlier agreements · `draft` · `untested`
 - [ ] [REV-018](docs/requirements/review.md#rev-018) Assess balance and compare alternatives · `draft` · `untested`
 - [ ] [REV-019](docs/requirements/review.md#rev-019) Inspect a revision in Contract Overview · `draft` · `untested`
+- [ ] [REV-020](docs/requirements/review.md#rev-020) Track open questions with triggers · `draft` · `untested`
 - [ ] [UX-002](docs/requirements/interface.md#ux-002) Discuss and translate independently of document language · `draft` · `untested`
 - [ ] [UX-009](docs/requirements/interface.md#ux-009) Explain suggestions in context · `draft` · `untested`
 - [ ] [UX-011](docs/requirements/interface.md#ux-011) Act on selected wording · `draft` · `untested`
@@ -287,9 +294,10 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M1 · M · Negotiations — 0/4</summary>
+<summary>M1 · M · Negotiations — 0/5</summary>
 
 - [ ] [DOC-016](docs/requirements/drafting.md#doc-016) Consolidate amendments as at a date · `draft` · `untested`
+- [ ] [DOC-020](docs/requirements/drafting.md#doc-020) Follow versions across a contract set · `draft` · `untested`
 - [ ] [NEG-001](docs/requirements/negotiation.md#neg-001) Record the sent version and receive a response · `draft` · `untested`
 - [ ] [NEG-002](docs/requirements/negotiation.md#neg-002) Assess client changes · `draft` · `untested`
 - [ ] [NEG-003](docs/requirements/negotiation.md#neg-003) Prepare a counterproposal and reply · `draft` · `untested`

@@ -175,7 +175,9 @@ From an open, deferred or reopened drafting question matched to a clause, editor
 
 From a recorded question, open its private decision history in a separate tab and leave the editing session in place. From version history, open the combined history for that contract. Show every recorded answer, deferral, inapplicability and reopening in reverse recording order. Include the authored answer or reason, author, UTC time and a link to the exact saved revision and recorded clause when present. Keep prior decisions visible when a question stops applying. Page through older events within the current question filter. Recheck the organisation’s session policy and current project editor grant whenever opening the history or requesting an older page. Owners and authorised editors can read the history of an archived project. Reviewers, readers and revoked accounts cannot open it. Distinguish an empty history from an unavailable load. Keep the timeline out of client copies.
 
-**Acceptance.** After “five business days”, ask about silence after expiry. Avoid repeating answered questions unless relevant inputs change. Explain why a changed trigger requires reconsideration. Declining insertion preserves answer and original. Deferred items stay listed without repeated pop-ups. Submit a revision with a deferred question and later submit a revision where it is settled. Before deciding either request, the owner sees the questions applicable to that revision. The reviewer can decide the request without seeing the private list.
+A deferred question can carry a [trigger](#rev-020) instead of a fixed point before signing, and then appears in the open list with the other triggered questions. An answer that calls for different wording can become a [change proposal](drafting.md#doc-018) for the matched clause instead of a direct insertion. When an answer settles the wording of a clause, offer to record it in that clause’s [rationale](drafting.md#doc-019) with the answer as the reason.
+
+**Acceptance.** After “five business days”, ask about silence after expiry. Avoid repeating answered questions unless relevant inputs change. Explain why a changed trigger requires reconsideration. Declining insertion preserves answer and original. Deferred items stay listed without repeated pop-ups. Submit a revision with a deferred question and later submit a revision where it is settled. Before deciding either request, the owner sees the questions applicable to that revision. The reviewer can decide the request without seeing the private list. A question deferred until a client in a new jurisdiction appears returns when that fact is recorded.
 
 **Evidence.** [Private drafting decisions, pending approval, follow-up flags and attributed history](../../tests/requirements/REV-011/decisions.test.mjs), [reconsideration after a changed inspection period](../../tests/requirements/REV-011/payment-period-change.test.mjs) and [confirmation, stale wording and undo](../../tests/requirements/REV-011/answer-wording.test.mjs).
 
@@ -230,7 +232,9 @@ Interpret short follow-ups in context. Offer specific variations behind “What 
 
 Editors optionally save a question and selected assumptions from chat or an attack to the project. Preview data and edit the suggested title. Show subquestions, clauses and reasons with statuses Covered, Partial, Not found, Conflict or Insufficient information. Navigate both ways. Identify affected interests. Coverage alone establishes neither favourable terms nor complete protection.
 
-**Acceptance.** Where clause 8 covers cancellation notice and payment covers only completed stages, explain partial coverage of unfinished work. Mark affected results stale after editing clause 8 and offer batch rechecks. Preserve previous results. Enforce [source access](workspace.md#org-004) and avoid overall protection percentages based on selected examples.
+A saved scenario can be cited as a risk-scenario source by a [proposal](drafting.md#doc-018) or [rationale entry](drafting.md#doc-019) under the [source rules](evidence.md#law-012). When its results become stale, flag the proposals and entries that cite it.
+
+**Acceptance.** Where clause 8 covers cancellation notice and payment covers only completed stages, explain partial coverage of unfinished work. Mark affected results stale after editing clause 8 and offer batch rechecks. Preserve previous results. Enforce [source access](workspace.md#org-004) and avoid overall protection percentages based on selected examples. A proposal citing the scenario shows it as stale after the clause 8 edit.
 
 <a id="rev-017"></a>
 ### REV-017 · M1 · draft · Check alignment with earlier agreements
@@ -262,3 +266,13 @@ Provide a dedicated page accessible from the document and project. Show the sele
 Each indicator opens its filtered supporting list and relevant passages, or the check record for operational measures. Identify missing clauses by the topic or rule that expected them. Keep unavailable, unchecked, stale and zero results distinct. Do not combine different currencies or treat contingent liabilities as payments due.
 
 **Acceptance.** Open an unreviewed revision and see structure counts without a false zero-risk result. After review, select an obligation, jump to its exact clause and return with the same filters. Editing a dependency marks affected results stale. Previously authorised costs or restricted findings must disappear after revocation. A failed check remains visible as a coverage gap.
+
+<a id="rev-020"></a>
+
+### REV-020 · M1 · draft · Track open questions with triggers
+
+Editors and the assistant can record an open question against a clause, contract or project. Record who must answer it: the team, the client, the counterparty or a specialist with a named jurisdiction. Add an optional trigger: reaching a section in a review, opening a related document, a project fact such as a first client in a new jurisdiction, or a date. When the trigger applies, show the question in the Clause panel and in the project's open list.
+
+A change in one document can create a follow-up for a matching clause in another, for example an obligation that must be mirrored in a subcontractor agreement. Link the follow-up to the originating change and show it when that document is opened. An answer links to a [rationale entry](drafting.md#doc-019) or [proposal](drafting.md#doc-018). List open and deferred questions before [approval](drafting.md#doc-005), alongside [drafting decisions](#rev-011).
+
+**Acceptance.** Changing where testers may work in one set of terms creates a follow-up in the subcontractor agreement and shows it there. A question deferred to section 15 appears when the review reaches that section. Questions for a lawyer export as one list without chat history or internal reasoning.
