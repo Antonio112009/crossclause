@@ -4,7 +4,7 @@ import type { Pool, PoolClient } from "pg"
 import { applyVariableValues, draftTextVariables, readTextVariable, type TextVariable } from "../lib/text-variables.ts"
 import { clauseWithParent } from "../lib/clause-hierarchy.ts"
 import { readDraft, remapDraftAnchors, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
-import { parseDraftingBrief, type DraftingBrief } from "../lib/drafting-brief.ts"
+import { parseDraftingBrief, type DraftingBrief, type DraftingBriefField } from "../lib/drafting-brief.ts"
 import { governingLawName, parseGoverningLaw, type GoverningLaw } from "../lib/governing-law.ts"
 import { pinRequiredOutline } from "../lib/project-template-outlines.ts"
 import { parseReviewDates, type ReviewDates } from "../lib/review-dates.ts"
@@ -29,6 +29,7 @@ type ContractRow = ContractSummary & Revision & {
   canExport: boolean
   starterId: string | null
   starterVersion: number | null
+  requiredTemplateFields: DraftingBriefField[]
   lawCode: string | null
   lawCustomName: string | null
   letterhead: RevisionLetterhead | null
@@ -123,6 +124,7 @@ export function readContract(pool: Pool, scope: ContractScope, revision?: number
         crossclause.can_edit_project(c.organisation_id, c.project_id) AS "canEdit",
         crossclause.has_project_editor_grant(c.organisation_id, c.project_id) AS "canExport",
         c.starter_template_id AS "starterId", c.starter_template_version AS "starterVersion",
+        coalesce(template.required_fields, ARRAY[]::text[]) AS "requiredTemplateFields",
         r.governing_law_code AS "lawCode", r.governing_law_custom_name AS "lawCustomName", r.letterhead,
         jsonb_build_object('execution', to_char(r.intended_execution_date, 'YYYY-MM-DD'),
           'assessment', to_char(r.assessment_date, 'YYYY-MM-DD')) AS "reviewDates", r.drafting_brief AS "draftingBrief",
@@ -134,6 +136,10 @@ export function readContract(pool: Pool, scope: ContractScope, revision?: number
       FROM crossclause.contract AS c JOIN crossclause.contract_revision AS r
         ON (c.organisation_id, c.project_id, c.contract_id) = (r.organisation_id, r.project_id, r.contract_id)
         AND r.revision = COALESCE($4::integer, c.head_revision)
+      LEFT JOIN crossclause.project_template AS template
+        ON (template.organisation_id, template.project_id, template.template_id, template.version) =
+          (c.organisation_id, c.project_id, c.project_template_id, c.project_template_version)
+        AND crossclause.can_edit_project(c.organisation_id, c.project_id)
       WHERE c.organisation_id = $1 AND c.project_id = $2 AND c.contract_id = $3
         AND (NOT $5::boolean OR crossclause.can_edit_project(c.organisation_id, c.project_id))
     `, [scope.organisationId, scope.projectId, scope.contractId, revision ?? null, requireEdit, scope.actorId])

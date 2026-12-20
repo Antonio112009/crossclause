@@ -13,7 +13,8 @@ import { noteLength } from "@/lib/clause-notes"
 import { appendDraftingWording, clauseStart, references, targetClause, targetLabel, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
 import { contractLink } from "@/lib/contract-links"
 import {
-  conditionalDraftingQuestions, draftingDecisionLabels, draftingQuestionCopy, draftingQuestions, inspectionPeriodQuestion, schedulePrecedenceQuestion,
+  conditionalDraftingQuestions, draftingDecisionLabels, draftingQuestionCopy, draftingQuestions, inspectionPeriodQuestion,
+  projectTemplateDraftingQuestions, schedulePrecedenceQuestion,
   type DraftingDecision, type DraftingGuidance, type DraftingScheduleEvidence,
 } from "@/lib/drafting-questions"
 
@@ -138,7 +139,8 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
   const { target, deepReview } = question
   const questionText = draftingQuestionCopy(question, "text", t)
   const reason = draftingQuestionCopy(question, "reason", t)
-  const pastReason = question.paymentPreparation ? t("paymentPreparation.earlier")
+  const pastReason = question.projectTemplateField ? t("templateInput.earlier")
+    : question.paymentPreparation ? t("paymentPreparation.earlier")
     : question.roleSpecific ? "Recorded under an earlier drafting role." : "Recorded under an earlier payment timing."
   const followUpHref = action && target && !past && (!decision || decision.state === "reopened" ||
     decision.state === "deferred" || decision.needsReview)
@@ -155,6 +157,10 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
     </Button>}
     {followUpHref && <a className={buttonVariants({ variant: "outline", size: "sm" })} href={followUpHref}
       target="_blank" rel="noopener noreferrer">{t("prepareFollowUp")}</a>}
+    {question.projectTemplateField && !past && <a className={buttonVariants({ variant: "outline", size: "sm" })}
+      href={contractHref + "/settings#drafting-brief-title"} target="_blank" rel="noopener">
+      {t("templateInput.openBrief")}
+    </a>}
     {!past && linked.length > 0 && <ul aria-label="Linked passages to review">
       {linked.map(reference => <li key={reference}>
         <Button type="button" variant="ghost" size="sm" className="h-auto whitespace-normal text-left"
@@ -262,7 +268,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
     if (question.deepReview && level !== "Deep Review") return Boolean(decision)
     return decision && decision.state !== "reopened" && (!decision.needsReview || !showOpen)
   })
-  const past = draftingQuestions(conditionalDraftingQuestions.filter(question =>
+  const past = draftingQuestions([...conditionalDraftingQuestions, ...projectTemplateDraftingQuestions].filter(question =>
     decisions.has(question.id) && !guidance.questions.some(current => current.id === question.id)), draft, active)
   const [first, ...others] = open
   const showAll = level === "Thorough" || level === "Deep Review"

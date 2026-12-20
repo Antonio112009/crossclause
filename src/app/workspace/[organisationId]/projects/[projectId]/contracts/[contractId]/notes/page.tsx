@@ -112,7 +112,9 @@ export default async function ContractNotesPage({ params, searchParams }: {
   const followUpRequested = requested.question !== undefined
   const followUp = typeof requested.question === "string" && contract.canEdit && selected && !rangeRequested
     ? draftingQuestions(contractDraftingQuestions(
-      contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true },
+      contract.starterId, contract.starterVersion, contract.draftingBrief, {
+        deepReview: true, requiredFields: contract.requiredTemplateFields,
+      },
     ), draft, selected).find(question => question.id === requested.question && question.target === selected)
     : undefined
   const questionText = followUpRequested ? await getTranslations("draftingDecisions") : undefined
