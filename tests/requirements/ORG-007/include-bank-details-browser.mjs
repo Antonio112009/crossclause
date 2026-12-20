@@ -101,6 +101,32 @@ try {
     await button(preview, "Confirm and add payment instructions").click()
   }
   assert.equal(await saveCompanyBankDetails(pool, scope, { base: 1, requestId: randomUUID(), instructions }), "saved")
+  const chat = data => editor.request.post(contract + "/chat", { data, headers: { origin } })
+  const opened = await chat({ action: "open" })
+  assert.equal(opened.status(), 200)
+  const [conversation] = await opened.json()
+  async function quotePayment(revision) {
+    const reply = await chat({ action: "send", id: randomUUID(), conversation: conversation.id,
+      text: "Show the saved payment clause", clause: payment, revision })
+    assert.equal(reply.status(), 200)
+    const answer = (await reply.json()).messages.at(-1)
+    assert.equal(answer.role, "assistant")
+    assert.deepEqual(answer.passages.map(passage => [passage.clause, passage.revision]), [[payment, revision]])
+    return answer.text
+  }
+  async function clientWord(snapshot) {
+    const word = await owner.request.get(`${contract}/versions/${snapshot.id}/print/word`)
+    assert.equal(word.status(), 200)
+    const file = join(output, snapshot.id + ".docx")
+    await writeFile(file, await word.body())
+    return execFileSync("unzip", ["-p", file, "word/document.xml"], { encoding: "utf8" })
+  }
+  const before = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Before payment instructions" })
+  assert(before)
+  for (const wording of [await quotePayment(2), await clientWord(before)]) {
+    assert.match(wording, /Payment is due on receipt/)
+    assert.doesNotMatch(wording, /RowanPreviousAccount|RowanCurrentAccount|Synthetic routing reference 0042/)
+  }
   await confirm()
   await preview.getByRole("alert").getByText(/The saved draft or bank details changed/).waitFor()
   assert.equal((await readContract(pool, scope)).revision, 2)
@@ -147,14 +173,11 @@ try {
   assert.equal((await saveContract(pool, editorScope, retry)).revision, 4)
   const mismatchedRetry = await saveContract(pool, editorScope, { ...retry, bankDetails: { ...retry.bankDetails, clause: first.draft.order[0] } })
   assert.deepEqual(mismatchedRetry, { status: "conflict", revision: 4 })
-  const word = await owner.request.get(`${contract}/versions/${snapshot.id}/print/word`)
-  assert.equal(word.status(), 200)
-  const file = join(output, "payment-agreement.docx")
-  await writeFile(file, await word.body())
-  const exported = execFileSync("unzip", ["-p", file, "word/document.xml"], { encoding: "utf8" })
-  assert.match(exported, /RowanCurrentAccount/)
-  assert.match(exported, /Synthetic routing reference 0042/)
-  assert.doesNotMatch(exported, /RowanPreviousAccount|RowanRotatedAccount/)
+  for (const wording of [await quotePayment(4), await clientWord(snapshot)]) {
+    assert.match(wording, /RowanCurrentAccount/)
+    assert.match(wording, /Synthetic routing reference 0042/)
+    assert.doesNotMatch(wording, /RowanPreviousAccount|RowanRotatedAccount/)
+  }
 
   assert.equal(await change("include", false), true)
   await assert.rejects(withOrganisationWrite(pool, editorScope, client => client.query(`
