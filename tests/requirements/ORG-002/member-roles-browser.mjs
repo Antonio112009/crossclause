@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { viewButton, viewMenu } from "../../browser/document-view.mjs"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
@@ -100,7 +101,9 @@ try {
   await editor.goto(contract)
   await editor.getByRole("heading", { name: "Synthetic role test agreement", exact: true, level: 1 }).waitFor()
   assert.equal((await editor.request.get(word)).status(), 404)
-  assert.equal(await button(editor, "Write").count(), 0)
+  await viewButton(editor, "Read").click()
+  assert.equal(await viewMenu(editor).getByRole("menuitemradio", { name: "Write", exact: true }).count(), 0)
+  await editor.keyboard.press("Escape")
   const readOnly = await readContract(pool, editorScope)
   assert.equal(readOnly.canEdit, false)
   assert.equal((await saveContract(pool, editorScope, { requestId: randomUUID(), base: readOnly.revision, draft: readOnly.draft })).status, "unavailable")

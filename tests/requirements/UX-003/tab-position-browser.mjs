@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { chooseDocumentView } from "../../browser/document-view.mjs"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
@@ -90,10 +91,10 @@ try {
   assert.equal((await inspector.boundingBox()).width, 342)
   await toggleInspector.click()
   await inspector.waitFor({ state: "hidden" })
-  await owner.getByRole("button", { name: "Read", exact: true }).click()
+  await chooseDocumentView(owner, "Read")
   await toggleInspector.click()
   await inspector.waitFor()
-  await owner.getByRole("button", { name: "Write", exact: true }).click()
+  await chooseDocumentView(owner, "Write")
   await inspector.waitFor({ state: "hidden" })
   await owner.reload()
   await owner.locator('.work-area[data-inspector="false"]').waitFor()

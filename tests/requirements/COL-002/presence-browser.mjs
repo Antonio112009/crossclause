@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { chooseDocumentView } from "../../browser/document-view.mjs"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { chromium } from "playwright"
@@ -94,9 +95,9 @@ async function exercise(browser) {
   await text(row(owner, readerName), "Viewing").waitFor()
   await text(editor, "2 colleagues").click()
   await editing(row(editor, ownerName)).waitFor()
-  await button(editor, "Read").click()
+  await chooseDocumentView(editor, "Read")
   await text(row(owner, editorName), "Viewing").waitFor()
-  await button(editor, "Write").click()
+  await chooseDocumentView(editor, "Write")
   await editing(row(owner, editorName)).waitFor()
 
   const fixed = await owner.context().newPage()
@@ -117,12 +118,12 @@ async function exercise(browser) {
     return route.abort("connectionreset")
   }, { times: 1 })
   const restored = editor.waitForResponse(isStream)
-  await button(editor, "Read").click()
+  await chooseDocumentView(editor, "Read")
   const restoredTab = new URL((await restored).url()).searchParams.get("tab")
   assert(interruptedTab)
   assert.equal(restoredTab, interruptedTab)
   await text(row(owner, editorName), "Viewing").waitFor()
-  await button(editor, "Write").click()
+  await chooseDocumentView(editor, "Write")
   await editing(row(owner, editorName)).waitFor()
   assert.equal(await row(owner, editorName).count(), 1)
   // The roster can close when a disconnected view temporarily has no colleagues.

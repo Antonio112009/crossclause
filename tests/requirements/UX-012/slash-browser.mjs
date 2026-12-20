@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { chooseDocumentView } from "../../browser/document-view.mjs"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
@@ -326,7 +327,7 @@ try {
   await button(page, "Undo").click()
   assert.deepEqual(await readDocument(), beforeDefinition)
 
-  await button(page, "Read").click()
+  await chooseDocumentView(page, "Read")
   assert.equal(await button(page, "Insert content").count(), 0)
   await reader.goto(contract)
   await reader.getByRole("heading", { name: "Synthetic insertion agreement", level: 1 }).waitFor()

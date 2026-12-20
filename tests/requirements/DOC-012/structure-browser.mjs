@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { chooseDocumentView, viewButton, viewMenu } from "../../browser/document-view.mjs"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
@@ -13,7 +14,7 @@ const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
 const browser = await chromium.launch()
 const button = (parent, name) => parent.getByRole("button", { name, exact: true })
-const modes = page => page.getByRole("group", { name: "Document view", exact: true })
+
 const structure = page => page.getByRole("region", { name: "Contract structure", exact: true })
 const firstName = "Engagement and main agreement"
 const secondName = "Scope and deliverables"
@@ -46,22 +47,22 @@ try {
   const canvas = owner.getByTestId("canvas")
   const paragraph = canvas.getByText(phrase, { exact: true })
   await paragraph.selectText()
-  await button(modes(owner), "Structure").click()
+  await chooseDocumentView(owner, "Structure")
   await structure(owner).getByRole("button", { name: /1 Engagement and main agreement 1 reference/ }).waitFor()
   assert.equal(await canvas.getAttribute("inert"), "")
-  await button(modes(owner), "Write").click()
+  await chooseDocumentView(owner, "Write")
   await paragraph.waitFor()
   await owner.waitForFunction(text => document.getSelection()?.toString() === text, phrase)
   assert.equal((await readContract(pool, scope)).revision, 2)
 
-  await button(modes(owner), "Read").click()
-  await button(modes(owner), "Structure").click()
+  await chooseDocumentView(owner, "Read")
+  await chooseDocumentView(owner, "Structure")
   await structure(owner).getByRole("button", { name: /2 Scope and deliverables/ }).click()
   await canvas.getByText("The scope is fixed.", { exact: true }).waitFor()
-  assert.equal(await button(modes(owner), "Read").getAttribute("aria-pressed"), "true")
+  await viewButton(owner, "Read").waitFor()
   assert.equal((await readContract(pool, scope)).revision, 2)
 
-  await button(modes(owner), "Structure").click()
+  await chooseDocumentView(owner, "Structure")
   const move = button(structure(owner), "Move " + secondName + " up")
   await move.focus()
   await owner.keyboard.press("Enter")
@@ -74,7 +75,7 @@ try {
   assert.equal(moved.revision, 3)
   assert.deepEqual(moved.draft.order.slice(0, 2), [second, first])
   assert.deepEqual(moved.draft.clauses, (await readContract(pool, scope, 2)).draft.clauses)
-  await button(modes(owner), "Write").click()
+  await chooseDocumentView(owner, "Write")
   const reference = canvas.locator("[data-reference]").filter({ hasText: /clause 1/i })
   await reference.waitFor()
   assert.equal(await reference.getAttribute("data-reference"), second)
@@ -88,12 +89,14 @@ try {
   await registerColleague(owner, reader, invitee)
   await enrolFirstSession(reader, { origin, ...invitee })
   await reader.goto(contract + "?revision=2")
-  await button(modes(reader), "Structure").click()
+  await chooseDocumentView(reader, "Structure")
   await structure(reader).getByRole("button", { name: /1 Engagement and main agreement/ }).waitFor()
   assert.equal(await structure(reader).getByRole("button", { name: /^Move / }).count(), 0)
-  assert.equal(await button(modes(reader), "Write").count(), 0)
+  await viewButton(reader, "Structure").click()
+  assert.equal(await viewMenu(reader).getByRole("menuitemradio", { name: "Write", exact: true }).count(), 0)
+  await reader.keyboard.press("Escape")
   await structure(reader).getByRole("button", { name: /2 Scope and deliverables/ }).click()
-  assert.equal(await button(modes(reader), "Read").getAttribute("aria-pressed"), "true")
+  await viewButton(reader, "Read").waitFor()
   await reader.getByTestId("canvas").getByText("The scope is fixed.", { exact: true }).waitFor()
 } finally {
   await Promise.all([browser.close(), pool.end()])

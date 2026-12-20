@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { chooseDocumentView, viewButton } from "../../browser/document-view.mjs"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
@@ -56,8 +57,7 @@ try {
   const editor = canvas.locator(".tiptap")
   const section = canvas.locator(`[data-clause="${active}"]`)
   const outline = page.getByRole("navigation", { name: "Document outline", exact: true })
-  const modes = page.getByRole("group", { name: "Document view", exact: true })
-  const mode = name => button(modes, name)
+
   const saved = () => page.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
   const selection = () => editor.evaluate(element => {
     const { from, to } = element.editor.state.selection
@@ -104,8 +104,8 @@ try {
   const selected = await selection()
   assert(selected.from < selected.to)
   await nextSave
-  await mode("Read").click()
-  assert.equal(await mode("Read").getAttribute("aria-pressed"), "true")
+  await chooseDocumentView(page, "Read")
+  await viewButton(page, "Read").waitFor()
   assert.equal(await editor.getAttribute("contenteditable"), "false")
   assert.equal(await button(page, "Bold").count(), 0)
   assert.deepEqual(await selection(), selected)
@@ -116,10 +116,10 @@ try {
   const after = await readContract(pool, scope)
   assert.equal(after.revision, before.revision + 1)
 
-  await mode("Structure").click()
+  await chooseDocumentView(page, "Structure")
   await page.getByRole("region", { name: "Contract structure", exact: true })
     .getByRole("button", { name: /Inspection criteria.*1 reference/ }).waitFor()
-  await mode("Read").click()
+  await chooseDocumentView(page, "Read")
   assert.deepEqual(await selection(), selected)
   assert.equal(await editor.getAttribute("contenteditable"), "false")
   const scroll = await canvas.evaluate(element => element.scrollTop)
@@ -137,10 +137,10 @@ try {
   assert.equal(await client.getByRole("link", { name: "Clause 1", exact: true }).getAttribute("href"), "#clause-" + first)
   await button(preview, "Close client preview").click()
   await preview.waitFor({ state: "hidden" })
-  assert.equal(await mode("Read").getAttribute("aria-pressed"), "true")
+  await viewButton(page, "Read").waitFor()
   assert.deepEqual(await selection(), selected)
   assert.equal(await canvas.evaluate(element => element.scrollTop), scroll)
-  await mode("Write").click()
+  await chooseDocumentView(page, "Write")
   await page.waitForFunction(text => document.getSelection()?.toString() === text, wording)
   assert.deepEqual(await selection(), selected)
   assert.equal(await page.evaluate(() => performance.timeOrigin), navigationStart)

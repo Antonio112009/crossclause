@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { viewButton } from "../../browser/document-view.mjs"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
@@ -88,14 +89,14 @@ try {
     const layoutWidth = await page.evaluate(() => window.innerWidth)
     assert.equal(await documentTab.getAttribute("aria-current"), "page")
     assert(await documentTab.evaluate(tab => Number(getComputedStyle(tab).fontWeight) >= 600))
-    assert.equal(await page.getByRole("button", { name: "Write", exact: true }).getAttribute("aria-pressed"), "true")
+    await viewButton(page, "Write").waitFor()
     const needsOutline = !(await outline.isVisible())
     if (needsOutline) await toggleOutline.click()
     assert.match(await clause.textContent(), /Scope of services/)
     assert(await clause.evaluate(item => Number(getComputedStyle(item).fontWeight) >= 600))
     assert.equal(await background(page.locator("body")), "rgb(232, 242, 251)")
     assert.equal(await background(paper), "rgb(255, 255, 255)")
-    for (const control of [activeTab, clause, page.getByRole("button", { name: "Write", exact: true })]) {
+    for (const control of [activeTab, clause, viewButton(page, "Write")]) {
       assert.equal(await background(control), "rgb(219, 234, 254)")
     }
     if (needsOutline) await toggleOutline.click()

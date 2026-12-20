@@ -331,6 +331,14 @@
     "pinDenied": "This draft cannot be pinned with your current access.",
     "pinFailed": "Could not update the shared pin. Try again."
   },
+  "editorView": {
+    "current": "View · {view}",
+    "documentView": "Document view",
+    "write": "Write",
+    "read": "Read",
+    "structure": "Structure",
+    "darkSheet": "Dark sheet"
+  },
   "editorAppearance": {
     "dark": "Dark appearance",
     "toLight": "Switch to light appearance",

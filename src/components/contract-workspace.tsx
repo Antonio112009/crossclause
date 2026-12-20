@@ -27,6 +27,7 @@ import { ContractPreview } from "@/components/contract-preview"
 import { CopySubstitutionList } from "@/components/copy-substitution-list"
 import { DocumentChat, documentChatSource, type ChatPassage } from "@/components/document-chat"
 import { ContractStructure } from "@/components/contract-structure"
+import { ContractViewMenu, type ContractView } from "@/components/contract-view-menu"
 import { DraftColleagues } from "@/components/draft-colleagues"
 import { SavedDraftCheck } from "@/components/saved-draft-check"
 import { DraftingQuestions } from "@/components/drafting-questions"
@@ -171,7 +172,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [reading, setReading] = useState(false)
   const [structure, setStructure] = useState(false)
   const [darkAppearance, setDarkAppearance] = useState(false)
+  const [darkSheet, setDarkSheet] = useState(false)
+  const workspace = useRef<HTMLDivElement>(null)
   const appearanceKey = stored?.appearanceKey ?? "crossclause:editor-appearance:sample"
+  const sheetPreferenceKey = appearanceKey + ":sheet"
   const inspectorPreferenceKey = appearanceKey + ":inspector"
   const inspectorWidthKey = inspectorPreferenceKey + ":width"
   const inspectorId = useId()
@@ -217,6 +221,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const renameControl = useRef<HTMLButtonElement>(null)
   const outlineControl = useRef<HTMLButtonElement>(null)
   const writePanes = useRef({ outline: false, inspector: true, overlay: false })
+  const structureSelection = useRef<Pick<Editor["state"], "doc" | "selection"> | null>(null)
   const layoutAnchor = useRef<{ position: number; offset: number; restoreFocus: boolean } | null>(null)
   const latest = useRef(initial)
   const source = useRef<HTMLElement | null>(null)
@@ -251,14 +256,16 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   useEffect(() => {
     try {
       setDarkAppearance(localStorage.getItem(appearanceKey) === "dark")
+      setDarkSheet(localStorage.getItem(sheetPreferenceKey) === "dark")
       setInspectorVisible(localStorage.getItem(inspectorPreferenceKey) !== "hidden")
       setInspectorWidth(storedInspectorWidth(localStorage.getItem(inspectorWidthKey)))
     } catch {
       setDarkAppearance(false)
+      setDarkSheet(false)
       setInspectorVisible(true)
       setInspectorWidth(defaultInspectorWidth)
     }
-  }, [appearanceKey, inspectorPreferenceKey, inspectorWidthKey])
+  }, [appearanceKey, inspectorPreferenceKey, inspectorWidthKey, sheetPreferenceKey])
 
   function saveInspectorWidth(width: number) {
     setInspectorWidth(width)
@@ -276,6 +283,15 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       localStorage.setItem(appearanceKey, next ? "dark" : "light")
     } catch {
       // The current editor can still use the chosen appearance.
+    }
+  }
+
+  function changeSheet(dark: boolean) {
+    setDarkSheet(dark)
+    try {
+      localStorage.setItem(sheetPreferenceKey, dark ? "dark" : "light")
+    } catch {
+      // Keep the new setting for this session when browser storage is unavailable.
     }
   }
 
@@ -310,9 +326,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     setReading(next)
   }
 
-  function changeDocumentView(next: "write" | "read" | "structure") {
+  function changeDocumentView(next: ContractView) {
     if (!editor) return
     if (next === "structure") {
+      if (!structure) structureSelection.current = { doc: editor.state.doc, selection: editor.state.selection }
       setHint(null)
       setStructure(true)
       return
@@ -324,6 +341,19 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   }
 
   useLayoutEffect(() => {
+    if (!structure && editor && structureSelection.current) {
+      const { doc, selection } = structureSelection.current
+      structureSelection.current = null
+      if (doc === editor.state.doc) {
+        if (!selection.eq(editor.state.selection)) editor.view.dispatch(editor.state.tr.setSelection(selection))
+        if (!editable) {
+          // Chromium clears the DOM range while the canvas is inert. Restore it before the editor reads it again.
+          const anchor = editor.view.domAtPos(selection.anchor)
+          const head = editor.view.domAtPos(selection.head)
+          window.getSelection()?.setBaseAndExtent(anchor.node, anchor.offset, head.node, head.offset)
+        }
+      }
+    }
     const anchor = layoutAnchor.current
     const scroller = canvas.current
     if (!anchor || !scroller || !editor) return
@@ -332,7 +362,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     const position = Math.min(anchor.position, editor.state.doc.content.size)
     const top = editor.view.coordsAtPos(position).top - scroller.getBoundingClientRect().top
     scroller.scrollTop += top - anchor.offset
-  }, [editor, reading, outlineCollapsed])
+  }, [editor, editable, reading, outlineCollapsed, structure])
 
   function applyConflictResolution(next: OrderedDraft, focus = true) {
     if (!editor) return
@@ -681,6 +711,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       scrollToClause(editor, canvas.current, id)
     }
     if (structure) {
+      structureSelection.current = null
       setStructure(false)
       requestAnimationFrame(reveal)
     } else reveal()
@@ -850,7 +881,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     </section>
   </IdentityShell>
 
-  return <div className="workspace" data-reading={reading} data-tabs={Boolean(stored)}
+  return <div ref={workspace} className="workspace" data-reading={reading} data-tabs={Boolean(stored)}
     data-annotated={Boolean(stored?.noteAnnotation || stored?.markerAnnotation)} data-appearance={darkAppearance ? "dark" : "light"}
     onKeyDown={event => {
       if (event.key !== "Escape") return
@@ -1070,14 +1101,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       <main className="editor-area" aria-label="Contract editor">
         <div className="editor-bar">
           <div className="editor-controls">
-            <div role="group" className="view-controls" aria-label="Document view">
-              {canWrite && <Button size="sm" variant="ghost" aria-pressed={!reading && !structure} disabled={!editor}
-                onClick={() => changeDocumentView("write")}>Write</Button>}
-              <Button size="sm" variant="ghost" aria-pressed={!structure && (!canWrite || reading)} disabled={!editor}
-                onClick={() => changeDocumentView("read")}>Read</Button>
-              <Button size="sm" variant="ghost" aria-pressed={structure} disabled={!editor}
-                onClick={() => changeDocumentView("structure")}>Structure</Button>
-            </div>
+            <ContractViewMenu view={structure ? "structure" : !canWrite || reading ? "read" : "write"}
+              canWrite={canWrite} ready={Boolean(editor)} darkSheet={darkSheet} changeView={changeDocumentView}
+              changeSheet={changeSheet} container={workspace} />
             {editable && <Toolbar editor={editor} draft={draft} openClauseForm={openClauseFormAtCursor} splitTrigger={splitTrigger}
               mergeTrigger={mergeTrigger} variableSources={stored?.variableSources} />}
           </div>
@@ -1101,7 +1127,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           const focused = document.activeElement
           showHint(focused instanceof HTMLButtonElement && canvas.current?.contains(focused) ? focused : null)
         }} data-testid="canvas">
-          <article className="paper"
+          <article className="paper" data-sheet-appearance={darkSheet ? "dark" : "light"}
             onMouseDown={event => { if (referenceButton(event) || footnoteButton(event)) event.preventDefault() }}
             onKeyDownCapture={event => {
               if (event.key !== "Enter" && event.key !== " ") return
