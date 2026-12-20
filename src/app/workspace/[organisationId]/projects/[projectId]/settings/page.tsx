@@ -31,12 +31,12 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
   const settings = await readProjectSettings(pool, scope).catch(() => undefined)
   if (settings === undefined) return <IdentityUnavailable />
   if (!settings) notFound()
-  const [inventory, holds, retention, t, format, { projectRetention }, deletionReview, deletion] = await Promise.all([
+  const [inventory, holds, retention, t, format, { projectRetention }, deletionReview, deletion, reviewHistory] = await Promise.all([
     readProjectInventory(pool, scope).catch(() => undefined),
     listProjectHolds(pool, scope).catch(() => undefined),
     readProjectRetention(pool, scope).catch(() => undefined),
     getTranslations("projectRetention"), getFormatter(), getMessages(),
-    getTranslations("projectDeletionReview"), getTranslations("integrityDeletion"),
+    getTranslations("projectDeletionReview"), getTranslations("integrityDeletion"), getTranslations("projectReviewHistory"),
   ])
   const currentHold = holds?.[0]
   const displayDate = (date: Date) => format.dateTime(date, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
@@ -52,7 +52,11 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
     <Link href={`/workspace/${organisationId}/projects/${projectId}`} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> Back to {settings.name}
     </Link>
-    <header className="workspace-intro"><h1>Project settings</h1></header>
+    <header className="workspace-intro">
+      <h1>Project settings</h1>
+      <Link href={`/workspace/${organisationId}/projects/${projectId}/settings/review-history`} prefetch={false}
+        className="text-sm font-medium text-primary underline underline-offset-2">{reviewHistory("title")}</Link>
+    </header>
     {!settings.archivedAt && <NameForm label="Project name" initialName={settings.name} nameLimit={projectNameLimit}
       createLabel="Save name" pendingLabel="Saving…"
       action={saveProjectName.bind(null, organisationId, projectId, settings.version)} />}
