@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export const companyProfileFields = [
-  { name: "legalName", label: "Legal name", limit: 200 },
-  { name: "tradingName", label: "Trading name", limit: 200 },
-  { name: "registrationCountry", label: "Country of registration", limit: 100 },
-  { name: "registrationNumber", label: "Company registration number", limit: 80 },
-  { name: "taxIdentifier", label: "Other tax identifier", limit: 80 },
-  { name: "vatNumber", label: "VAT registration number", limit: 80 },
-  { name: "registeredAddress", label: "Registered address", limit: 800, multiline: true },
-  { name: "paymentTerms", label: "Standard payment terms", limit: 800, multiline: true },
+  { name: "legalName", limit: 200 },
+  { name: "tradingName", limit: 200 },
+  { name: "registrationCountry", limit: 100 },
+  { name: "registrationNumber", limit: 80 },
+  { name: "taxIdentifier", limit: 80 },
+  { name: "vatNumber", limit: 80 },
+  { name: "registeredAddress", limit: 800, multiline: true },
+  { name: "paymentTerms", limit: 800, multiline: true },
 ] as const
 
 type FieldName = (typeof companyProfileFields)[number]["name"]

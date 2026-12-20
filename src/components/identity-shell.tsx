@@ -16,11 +16,14 @@ export function IdentityShell({ children, actions, wide = false, language = "en-
   </div>
 }
 
-export function IdentityUnavailable() {
-  return <IdentityShell>
+export function IdentityUnavailable({ language = "en-GB", heading = "Workspace unavailable",
+  description = "The sign-in service could not be reached. Try again or contact the installation operator." }: {
+  language?: string; heading?: string; description?: string
+} = {}) {
+  return <IdentityShell language={language}>
     <section className="identity-card">
-      <h1>Workspace unavailable</h1>
-      <p>The sign-in service could not be reached. Try again or contact the installation operator.</p>
+      <h1>{heading}</h1>
+      <p>{description}</p>
     </section>
   </IdentityShell>
 }

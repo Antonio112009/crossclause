@@ -1,11 +1,56 @@
 {
-  "companyVat": {
-    "label": "VAT registration number",
-    "otherTaxIdentifier": "Other tax identifier",
-    "ukHint": "Optional. Use nine digits with an optional GB or XI prefix, or GD followed by three digits.",
-    "genericHint": "Optional. Enter the VAT number issued in the country of registration.",
-    "invalidUk": "Check the VAT registration number. Use nine digits with an optional GB or XI prefix, or GD followed by three digits.",
-    "invalid": "Enter a VAT registration number without line breaks or control characters."
+  "companyProfile": {
+    "details": "Company details",
+    "version": "Version {version}",
+    "complete": "Complete",
+    "draft": "Draft",
+    "current": "Current profile",
+    "previous": "Previous version",
+    "save": "Save company profile",
+    "saving": "Saving…",
+    "unavailableTitle": "Company profile unavailable",
+    "unavailableDescription": "Try opening the company profile again. If the problem persists, contact the installation operator.",
+    "fields": {
+      "legalName": "Legal name",
+      "tradingName": "Trading name",
+      "registrationCountry": "Country of registration",
+      "registrationNumber": "Company registration number",
+      "taxIdentifier": "Other tax identifier",
+      "vatNumber": "VAT registration number",
+      "registeredAddress": "Registered address",
+      "paymentTerms": "Standard payment terms"
+    },
+    "saveErrors": {
+      "organisationUnavailable": "This organisation is unavailable.",
+      "unverified": "Could not verify this request.",
+      "invalidDetails": "Enter at least one detail and check the field lengths.",
+      "conflict": "A newer profile was saved. Reload the company profile before saving your changes.",
+      "ownersOnly": "This profile is only available to organisation owners.",
+      "failed": "Could not save the company profile. Try again."
+    },
+    "lookup": {
+      "heading": "Look up Companies House",
+      "number": "Public company registration number",
+      "submit": "Look up company",
+      "pending": "Looking up…",
+      "status": "Companies House status",
+      "apply": "Use these details",
+      "applied": "Details added to the form. Review and save the profile.",
+      "errors": {
+        "unverified": "Could not verify this lookup.",
+        "profileUnavailable": "This company profile is unavailable.",
+        "disabled": "Companies House lookup is unavailable for this installation.",
+        "invalidNumber": "Enter an eight-character company number, including any leading zero.",
+        "notFound": "Companies House did not find that number.",
+        "registryUnavailable": "Companies House is unavailable. Try again later."
+      }
+    },
+    "vat": {
+      "ukHint": "Optional. Use nine digits with an optional GB or XI prefix, or GD followed by three digits.",
+      "genericHint": "Optional. Enter the VAT number issued in the country of registration.",
+      "invalidUk": "Check the VAT registration number. Use nine digits with an optional GB or XI prefix, or GD followed by three digits.",
+      "invalid": "Enter a VAT registration number without line breaks or control characters."
+    }
   },
   "home": {
     "heading": "Organisations",
