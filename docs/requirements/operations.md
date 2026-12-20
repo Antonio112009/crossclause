@@ -60,7 +60,7 @@ Record an internal Markdown integrity report download in the same project histor
 **Evidence.** [Attribution and access for Word and PDF preparations](../../tests/requirements/OPS-003/word-export.test.mjs) and [audit events for named-snapshot Markdown downloads](../../tests/requirements/OPS-003/integrity-export.test.mjs).
 
 <a id="ops-004"></a>
-### OPS-004 · M0 · draft · Restore an installation
+### OPS-004 · M0 · verified · Restore an installation
 
 Automate daily consistent backups of database, files and configuration. Store keys independently. Pilot targets are at most 24 hours of data loss and four hours to recover. Take a separate pre-upgrade backup.
 
