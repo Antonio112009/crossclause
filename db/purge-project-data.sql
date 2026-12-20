@@ -7,7 +7,8 @@ AS $$
 DECLARE
   -- Delete foreign-key dependants first. Some tables are absent from earlier archives.
   delete_order constant text[] := ARRAY[
-    'clause_change_proposal', 'clause_note_activity', 'clause_note_reaction', 'clause_rationale', 'clause_reply_receipt', 'contract_clause_search',
+    'clause_proposal_decision', 'clause_change_proposal', 'clause_note_activity', 'clause_note_reaction',
+    'clause_rationale', 'clause_reply_receipt', 'contract_clause_search',
     'contract_edit_receipt', 'contract_favourite', 'contract_tag', 'document_conversation_turn',
     'document_export_event', 'word_export_event', 'drafting_question_decision',
     'integrity_assignment_receipt', 'integrity_finding_assignment', 'integrity_finding_decision', 'integrity_run_receipt',

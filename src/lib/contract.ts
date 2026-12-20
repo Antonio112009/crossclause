@@ -3,9 +3,10 @@ import { contractTableExtensions, validContractTables } from "./contract-tables.
 import { getSchema, Node, type Editor, type JSONContent } from "@tiptap/core"
 import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history"
 import { Fragment, type Node as ProseMirrorNode, type ResolvedPos } from "@tiptap/pm/model"
-import { Plugin, PluginKey, Selection, TextSelection, type Transaction } from "@tiptap/pm/state"
+import { EditorState, Plugin, PluginKey, Selection, TextSelection, type Transaction } from "@tiptap/pm/state"
 import StarterKit from "@tiptap/starter-kit"
 import { noteText, validClauseNoteRange, type ClauseNoteRange } from "./clause-notes.ts"
+import { proposalReplacement } from "./clause-proposals.ts"
 import { Footnote } from "./document-footnotes.ts"
 import { readTextVariable, textVariables, TextVariable } from "./text-variables.ts"
 import { buildClauseOutline, changeClauseDepth, clauseNumber, clauseOutline, clauseWithParent, draftClauseOutline,
@@ -839,6 +840,68 @@ export function readClauseProposalPassage(draft: OrderedDraft, clause: ClauseId,
     before: excerpt(from.parent.cut(0, from.parentOffset).toJSON(), numbering),
     after: excerpt(to.parent.cut(to.parentOffset).toJSON(), numbering),
   }
+}
+
+export type ClauseProposalEdit = ClauseNoteRange & {
+  number: number
+  clause: ClauseId
+  baseClause: JSONContent
+  original: string
+  replacement: string
+}
+
+type ProposalPreview =
+  | { status: "ready"; draft: OrderedDraft; numbers: number[] }
+  | { status: "invalid" }
+  | { status: "conflict"; changed: number[]; overlapping: number[] }
+
+export function previewClauseProposalEdits(current: OrderedDraft, proposals: ClauseProposalEdit[]): ProposalPreview {
+  const numbers = proposals.map(proposal => proposal.number).sort((a, b) => a - b)
+  if (!numbers.length || new Set(numbers).size !== numbers.length) return { status: "invalid" }
+
+  const doc = schema.nodeFromJSON(editorDocument(current))
+  const clauses = new Map<ClauseId, { start: number; size: number }>()
+  doc.forEach((node, offset) => clauses.set(node.attrs.id, { start: offset + 1, size: node.nodeSize }))
+  const edits: { from: number; to: number; number: number; replacement: string }[] = []
+  const changed: number[] = []
+  for (const proposal of proposals) {
+    const { clause, baseClause, original, number } = proposal
+    const node = clauses.get(clause)
+    const replacement = proposalReplacement(proposal.replacement)
+    if (!node || !validClauseNoteRange(proposal) || proposal.to >= node.size - 1 || !replacement || replacement === original ||
+      JSON.stringify(clauseWithParent(current.clauses[clause], null)) !== JSON.stringify(clauseWithParent(baseClause, null))) {
+      changed.push(number)
+      continue
+    }
+    const from = node.start + proposal.from
+    const to = node.start + proposal.to
+    if (noteSelectionQuote(doc.resolve(from), doc.resolve(to)) !== original) {
+      changed.push(number)
+      continue
+    }
+    edits.push({ from, to, number, replacement })
+  }
+
+  edits.sort((a, b) => a.from - b.from)
+  const overlapping = new Set<number>()
+  let furthest = edits[0]
+  for (const edit of edits.slice(1)) {
+    if (furthest.to > edit.from) {
+      overlapping.add(furthest.number)
+      overlapping.add(edit.number)
+    }
+    if (edit.to > furthest.to) furthest = edit
+  }
+  if (changed.length || overlapping.size) return {
+    status: "conflict",
+    changed: changed.sort((a, b) => a - b),
+    overlapping: [...overlapping].sort((a, b) => a - b),
+  }
+
+  const transaction = EditorState.create({ doc }).tr
+  for (const { from, to, replacement } of edits.reverse()) transaction.insertText(replacement, from, to)
+  transaction.doc.check()
+  return { status: "ready", draft: draftFromEditor(transaction.doc), numbers }
 }
 
 export const storageKey = "crossclause:local-editor:services-agreement:v1"

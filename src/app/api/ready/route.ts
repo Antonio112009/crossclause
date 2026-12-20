@@ -49,6 +49,7 @@ export async function GET() {
       applicationPool.query("SELECT FROM crossclause.integrity_assignment_receipt LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.clause_rationale LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.clause_change_proposal LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.clause_proposal_decision LIMIT 0"),
       applicationPool.query("SELECT status, result, retry_of, schedule_links, parameters_version FROM crossclause.integrity_run LIMIT 0"),
       applicationPool.query("SELECT event_type, action_count FROM crossclause.integrity_run_notification LIMIT 0"),
       applicationPool.query("SELECT format, snapshot_id FROM crossclause.document_export_event LIMIT 0"),

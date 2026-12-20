@@ -994,4 +994,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (108);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 109
+) AS apply_clause_proposal_decisions \gset
+
+\if :apply_clause_proposal_decisions
+  \ir migrations/0109_clause_proposal_decisions.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (109);
+\endif
+
 COMMIT;

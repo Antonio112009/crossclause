@@ -361,13 +361,17 @@ export type SaveResult =
   | { status: "conflict"; revision: number; current?: Revision & { draft: OrderedDraft; governingLaw: string | null; letterhead: RevisionLetterhead | null; reviewDates: ReviewDates; briefRole: string | null } }
   | { status: "unavailable" }
 
-export async function saveContract(
-  pool: Pool,
-  scope: ContractScope,
-  input: { requestId: string; base: number; draft: OrderedDraft; editorSessionId?: string },
-  provenance?: { kind: "restore" | "undo"; revision: number } | { kind: "law"; value: GoverningLaw | null } |
-    { kind: "letterhead"; value: RevisionLetterhead | null } | { kind: "review-dates"; value: ReviewDates } |
-    { kind: "drafting-brief"; value: DraftingBrief } | { kind: "company-profile"; value: number | null },
+type SaveInput = { requestId: string; base: number; draft: OrderedDraft; editorSessionId?: string }
+type SaveProvenance = { kind: "restore" | "undo"; revision: number } | { kind: "law"; value: GoverningLaw | null } |
+  { kind: "letterhead"; value: RevisionLetterhead | null } | { kind: "review-dates"; value: ReviewDates } |
+  { kind: "drafting-brief"; value: DraftingBrief } | { kind: "company-profile"; value: number | null }
+
+export function saveContract(pool: Pool, scope: ContractScope, input: SaveInput, provenance?: SaveProvenance): Promise<SaveResult> {
+  return withOrganisationWrite(pool, scope, client => saveContractInTransaction(client, scope, input, provenance))
+}
+
+export async function saveContractInTransaction(
+  client: PoolClient, scope: ContractScope, input: SaveInput, provenance?: SaveProvenance,
 ): Promise<SaveResult> {
   const { organisationId, projectId, contractId, actorId } = scope
   const { requestId, base, editorSessionId } = input
@@ -392,122 +396,120 @@ export async function saveContract(
     throw Error("Invalid contract revision")
   }
   const draft = { version: 3, ...readDraft(JSON.stringify({ version: 3, ...input.draft })) }
-  return withOrganisationWrite(pool, scope, async client => {
-    const keys = [organisationId, projectId, contractId]
-    const current = await client.query<{ revision: number }>(`
-      SELECT head_revision AS revision FROM crossclause.contract
-      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3
-        AND crossclause.can_edit_project(organisation_id, project_id)
-      FOR UPDATE
-    `, keys)
-    const head = current.rows[0]?.revision
-    if (!head || (selectsCompany && !await canSelectCompanyProfile(client, scope, companyVersion))) {
-      return { status: "unavailable" }
-    }
+  const keys = [organisationId, projectId, contractId]
+  const current = await client.query<{ revision: number }>(`
+    SELECT head_revision AS revision FROM crossclause.contract
+    WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3
+      AND crossclause.can_edit_project(organisation_id, project_id)
+    FOR UPDATE
+  `, keys)
+  const head = current.rows[0]?.revision
+  if (!head || (selectsCompany && !await canSelectCompanyProfile(client, scope, companyVersion))) {
+    return { status: "unavailable" }
+  }
 
-    const replay = await client.query<Revision & { exact: boolean }>(`
-      SELECT stored.revision, stored.created_at AS "savedAt",
-        (stored.revision = $5 AND stored.created_by = $6 AND stored.draft = $7::jsonb
-          AND stored.restored_from IS NOT DISTINCT FROM $8::integer
-          AND stored.undoes_revision IS NOT DISTINCT FROM $9::integer
-          AND stored.governing_law_code IS NOT DISTINCT FROM
-            CASE WHEN $10::boolean THEN $11::text ELSE source.governing_law_code END
-          AND stored.governing_law_custom_name IS NOT DISTINCT FROM
-            CASE WHEN $10::boolean THEN $12::text ELSE source.governing_law_custom_name END
-          AND stored.letterhead IS NOT DISTINCT FROM
-            CASE WHEN $14::boolean THEN $15::jsonb ELSE source.letterhead END
-          AND stored.intended_execution_date IS NOT DISTINCT FROM
-            CASE WHEN $16::boolean THEN $17::date ELSE source.intended_execution_date END
-          AND stored.assessment_date IS NOT DISTINCT FROM
-            CASE WHEN $16::boolean THEN $18::date ELSE source.assessment_date END
-          AND stored.drafting_brief IS NOT DISTINCT FROM
-            CASE WHEN $19::boolean THEN $20::jsonb ELSE source.drafting_brief END
-          AND stored.editor_session_id IS NOT DISTINCT FROM
-            CASE WHEN $7::jsonb IS DISTINCT FROM source.draft THEN $21::uuid END
-          AND stored.company_profile_version IS NOT DISTINCT FROM
-            CASE WHEN $22::boolean THEN $23::integer ELSE source.company_profile_version END) AS exact
-      FROM crossclause.contract_revision AS stored JOIN crossclause.contract_revision AS source
-        USING (organisation_id, project_id, contract_id)
-      WHERE stored.organisation_id = $1 AND stored.project_id = $2 AND stored.contract_id = $3
-        AND stored.request_id = $4 AND source.revision = COALESCE($8::integer, $13::integer)
-    `, [...keys, requestId, base + 1, actorId, draft, restoredFrom, undoesRevision, ...lawValues, base, ...presentationValues, ...reviewValues, ...briefValues, editorSessionId ?? null, ...companyValues])
-    const prior = replay.rows[0]
-    if (prior?.exact) return { status: "saved", revision: prior.revision, savedAt: prior.savedAt }
-    if (prior || head !== base) {
-      if (provenance) return { status: "conflict", revision: head }
-      const { rows } = await client.query<Revision & Pick<ContractRow, "draft" | "lawCode" | "lawCustomName" | "letterhead" | "reviewDates" | "draftingBrief">>(`
-        SELECT revision, created_at AS "savedAt", draft, governing_law_code AS "lawCode",
-          governing_law_custom_name AS "lawCustomName", letterhead,
-          jsonb_build_object('execution', to_char(intended_execution_date, 'YYYY-MM-DD'),
-            'assessment', to_char(assessment_date, 'YYYY-MM-DD')) AS "reviewDates", drafting_brief AS "draftingBrief"
-        FROM crossclause.contract_revision
-        WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = $4
-      `, [...keys, head])
-      const latest = rows[0]
-      return {
-        status: "conflict", revision: head,
-        current: latest && { revision: latest.revision, savedAt: latest.savedAt,
-          draft: readDraft(JSON.stringify(latest.draft)),
-          governingLaw: governingLawName(parseGoverningLaw(latest.lawCode, latest.lawCustomName) ?? null),
-          letterhead: readRevisionLetterhead(latest.letterhead),
-          reviewDates: latest.reviewDates,
-          briefRole: parseDraftingBrief(latest.draftingBrief)?.ourRole ?? null,
-        },
-      }
+  const replay = await client.query<Revision & { exact: boolean }>(`
+    SELECT stored.revision, stored.created_at AS "savedAt",
+      (stored.revision = $5 AND stored.created_by = $6 AND stored.draft = $7::jsonb
+        AND stored.restored_from IS NOT DISTINCT FROM $8::integer
+        AND stored.undoes_revision IS NOT DISTINCT FROM $9::integer
+        AND stored.governing_law_code IS NOT DISTINCT FROM
+          CASE WHEN $10::boolean THEN $11::text ELSE source.governing_law_code END
+        AND stored.governing_law_custom_name IS NOT DISTINCT FROM
+          CASE WHEN $10::boolean THEN $12::text ELSE source.governing_law_custom_name END
+        AND stored.letterhead IS NOT DISTINCT FROM
+          CASE WHEN $14::boolean THEN $15::jsonb ELSE source.letterhead END
+        AND stored.intended_execution_date IS NOT DISTINCT FROM
+          CASE WHEN $16::boolean THEN $17::date ELSE source.intended_execution_date END
+        AND stored.assessment_date IS NOT DISTINCT FROM
+          CASE WHEN $16::boolean THEN $18::date ELSE source.assessment_date END
+        AND stored.drafting_brief IS NOT DISTINCT FROM
+          CASE WHEN $19::boolean THEN $20::jsonb ELSE source.drafting_brief END
+        AND stored.editor_session_id IS NOT DISTINCT FROM
+          CASE WHEN $7::jsonb IS DISTINCT FROM source.draft THEN $21::uuid END
+        AND stored.company_profile_version IS NOT DISTINCT FROM
+          CASE WHEN $22::boolean THEN $23::integer ELSE source.company_profile_version END) AS exact
+    FROM crossclause.contract_revision AS stored JOIN crossclause.contract_revision AS source
+      USING (organisation_id, project_id, contract_id)
+    WHERE stored.organisation_id = $1 AND stored.project_id = $2 AND stored.contract_id = $3
+      AND stored.request_id = $4 AND source.revision = COALESCE($8::integer, $13::integer)
+  `, [...keys, requestId, base + 1, actorId, draft, restoredFrom, undoesRevision, ...lawValues, base, ...presentationValues, ...reviewValues, ...briefValues, editorSessionId ?? null, ...companyValues])
+  const prior = replay.rows[0]
+  if (prior?.exact) return { status: "saved", revision: prior.revision, savedAt: prior.savedAt }
+  if (prior || head !== base) {
+    if (provenance) return { status: "conflict", revision: head }
+    const { rows } = await client.query<Revision & Pick<ContractRow, "draft" | "lawCode" | "lawCustomName" | "letterhead" | "reviewDates" | "draftingBrief">>(`
+      SELECT revision, created_at AS "savedAt", draft, governing_law_code AS "lawCode",
+        governing_law_custom_name AS "lawCustomName", letterhead,
+        jsonb_build_object('execution', to_char(intended_execution_date, 'YYYY-MM-DD'),
+          'assessment', to_char(assessment_date, 'YYYY-MM-DD')) AS "reviewDates", drafting_brief AS "draftingBrief"
+      FROM crossclause.contract_revision
+      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = $4
+    `, [...keys, head])
+    const latest = rows[0]
+    return {
+      status: "conflict", revision: head,
+      current: latest && { revision: latest.revision, savedAt: latest.savedAt,
+        draft: readDraft(JSON.stringify(latest.draft)),
+        governingLaw: governingLawName(parseGoverningLaw(latest.lawCode, latest.lawCustomName) ?? null),
+        letterhead: readRevisionLetterhead(latest.letterhead),
+        reviewDates: latest.reviewDates,
+        briefRole: parseDraftingBrief(latest.draftingBrief)?.ourRole ?? null,
+      },
     }
+  }
 
-    if (updatesLaw || updatesLetterhead || updatesReviewDates || updatesBrief || selectsCompany) {
-      const existing = await client.query<Revision>(`
-        SELECT revision, created_at AS "savedAt" FROM crossclause.contract_revision
-        WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = $4
-          AND (NOT $5::boolean OR (governing_law_code IS NOT DISTINCT FROM $6::text
-            AND governing_law_custom_name IS NOT DISTINCT FROM $7::text))
-          AND (NOT $8::boolean OR letterhead IS NOT DISTINCT FROM $9::jsonb)
-          AND (NOT $10::boolean OR (intended_execution_date IS NOT DISTINCT FROM $11::date
-            AND assessment_date IS NOT DISTINCT FROM $12::date))
-          AND (NOT $13::boolean OR drafting_brief IS NOT DISTINCT FROM $14::jsonb)
-          AND (NOT $15::boolean OR company_profile_version IS NOT DISTINCT FROM $16::integer)
-      `, [...keys, head, ...lawValues, ...presentationValues, ...reviewValues, ...briefValues, ...companyValues])
-      if (existing.rows[0]) return { status: "saved", ...existing.rows[0] }
-    }
+  if (updatesLaw || updatesLetterhead || updatesReviewDates || updatesBrief || selectsCompany) {
+    const existing = await client.query<Revision>(`
+      SELECT revision, created_at AS "savedAt" FROM crossclause.contract_revision
+      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3 AND revision = $4
+        AND (NOT $5::boolean OR (governing_law_code IS NOT DISTINCT FROM $6::text
+          AND governing_law_custom_name IS NOT DISTINCT FROM $7::text))
+        AND (NOT $8::boolean OR letterhead IS NOT DISTINCT FROM $9::jsonb)
+        AND (NOT $10::boolean OR (intended_execution_date IS NOT DISTINCT FROM $11::date
+          AND assessment_date IS NOT DISTINCT FROM $12::date))
+        AND (NOT $13::boolean OR drafting_brief IS NOT DISTINCT FROM $14::jsonb)
+        AND (NOT $15::boolean OR company_profile_version IS NOT DISTINCT FROM $16::integer)
+    `, [...keys, head, ...lawValues, ...presentationValues, ...reviewValues, ...briefValues, ...companyValues])
+    if (existing.rows[0]) return { status: "saved", ...existing.rows[0] }
+  }
 
-    const revision = head + 1
-    const saved = await client.query<Revision>(`
-      INSERT INTO crossclause.contract_revision
-        (organisation_id, project_id, contract_id, revision, request_id, created_by, draft, restored_from, undoes_revision,
-          governing_law_code, governing_law_custom_name, letterhead, intended_execution_date, assessment_date, drafting_brief,
-          draft_edited, editor_session_id, editor_clause_id, company_profile_version)
-      SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9,
-        CASE WHEN $11::boolean THEN $12::text ELSE source.governing_law_code END,
-        CASE WHEN $11::boolean THEN $13::text ELSE source.governing_law_custom_name END,
-        CASE WHEN $14::boolean THEN $15::jsonb ELSE source.letterhead END,
-        CASE WHEN $16::boolean THEN $17::date ELSE source.intended_execution_date END,
-        CASE WHEN $16::boolean THEN $18::date ELSE source.assessment_date END,
-        CASE WHEN $19::boolean THEN $20::jsonb ELSE source.drafting_brief END,
-        $21::boolean AND $7::jsonb IS DISTINCT FROM source.draft,
-        CASE WHEN $7::jsonb IS DISTINCT FROM source.draft THEN $22::uuid END,
-        CASE WHEN $22::uuid IS NOT NULL AND source.draft->'order' = $7::jsonb->'order' THEN (
-          SELECT CASE WHEN count(*) = 1 THEN min(changed.key) END
-          FROM (
-            SELECT clause.key FROM jsonb_each($7::jsonb->'clauses') AS clause
-            WHERE clause.value IS DISTINCT FROM source.draft->'clauses'->clause.key
-            LIMIT 2
-          ) AS changed
-        ) END,
-        CASE WHEN $23::boolean THEN $24::integer ELSE source.company_profile_version END
-      FROM crossclause.contract_revision AS source
-      WHERE source.organisation_id = $1 AND source.project_id = $2 AND source.contract_id = $3
-        AND source.revision = COALESCE($8::integer, $10::integer)
-      RETURNING revision, created_at AS "savedAt"
-    `, [...keys, revision, requestId, actorId, draft, restoredFrom, undoesRevision, base, ...lawValues, ...presentationValues, ...reviewValues, ...briefValues, !provenance, editorSessionId ?? null, ...companyValues])
-    if (saved.rowCount !== 1) throw Error("Contract revision source is unavailable")
-    const updated = await client.query(`
-      UPDATE crossclause.contract SET head_revision = $4
-      WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3
-    `, [...keys, revision])
-    if (updated.rowCount !== 1) throw Error("Contract revision could not advance")
-    return { status: "saved", ...saved.rows[0] }
-  })
+  const revision = head + 1
+  const saved = await client.query<Revision>(`
+    INSERT INTO crossclause.contract_revision
+      (organisation_id, project_id, contract_id, revision, request_id, created_by, draft, restored_from, undoes_revision,
+        governing_law_code, governing_law_custom_name, letterhead, intended_execution_date, assessment_date, drafting_brief,
+        draft_edited, editor_session_id, editor_clause_id, company_profile_version)
+    SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9,
+      CASE WHEN $11::boolean THEN $12::text ELSE source.governing_law_code END,
+      CASE WHEN $11::boolean THEN $13::text ELSE source.governing_law_custom_name END,
+      CASE WHEN $14::boolean THEN $15::jsonb ELSE source.letterhead END,
+      CASE WHEN $16::boolean THEN $17::date ELSE source.intended_execution_date END,
+      CASE WHEN $16::boolean THEN $18::date ELSE source.assessment_date END,
+      CASE WHEN $19::boolean THEN $20::jsonb ELSE source.drafting_brief END,
+      $21::boolean AND $7::jsonb IS DISTINCT FROM source.draft,
+      CASE WHEN $7::jsonb IS DISTINCT FROM source.draft THEN $22::uuid END,
+      CASE WHEN $22::uuid IS NOT NULL AND source.draft->'order' = $7::jsonb->'order' THEN (
+        SELECT CASE WHEN count(*) = 1 THEN min(changed.key) END
+        FROM (
+          SELECT clause.key FROM jsonb_each($7::jsonb->'clauses') AS clause
+          WHERE clause.value IS DISTINCT FROM source.draft->'clauses'->clause.key
+          LIMIT 2
+        ) AS changed
+      ) END,
+      CASE WHEN $23::boolean THEN $24::integer ELSE source.company_profile_version END
+    FROM crossclause.contract_revision AS source
+    WHERE source.organisation_id = $1 AND source.project_id = $2 AND source.contract_id = $3
+      AND source.revision = COALESCE($8::integer, $10::integer)
+    RETURNING revision, created_at AS "savedAt"
+  `, [...keys, revision, requestId, actorId, draft, restoredFrom, undoesRevision, base, ...lawValues, ...presentationValues, ...reviewValues, ...briefValues, !provenance, editorSessionId ?? null, ...companyValues])
+  if (saved.rowCount !== 1) throw Error("Contract revision source is unavailable")
+  const updated = await client.query(`
+    UPDATE crossclause.contract SET head_revision = $4
+    WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3
+  `, [...keys, revision])
+  if (updated.rowCount !== 1) throw Error("Contract revision could not advance")
+  return { status: "saved", ...saved.rows[0] }
 }
 
 export async function changeContractCompanyProfile(pool: Pool, scope: ContractScope, input: {

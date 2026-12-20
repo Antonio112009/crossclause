@@ -35,6 +35,10 @@ export function contractLink(path: string, target: ContractLinkTarget = {}) {
   return query.size ? path + "?" + query.toString() : path
 }
 
+export function proposalHistoryLink(href: string, clause: ClauseId, revision: number, number: number) {
+  return contractLink(href + "/proposals", { clause, revision }) + "&proposal=" + number + "#proposal-" + number
+}
+
 export function contractContinuation(value: unknown) {
   if (typeof value !== "string" || value.length > 300 || !contractPath.test(value.split("?", 1)[0])) return undefined
   const destination = new URL(value, localOrigin)
