@@ -176,6 +176,38 @@ export const findingSeverities = {
 } as const
 
 type FindingCategory = keyof typeof findingCategories
+
+const evidenceByCategory: Record<FindingCategory, { checked: string; established: string; reviewerJudgement: string }> = {
+  "broken-reference": {
+    checked: "Explicit internal references and their destinations in this revision.",
+    established: "The referenced destination is absent.",
+    reviewerJudgement: "Identify the clause the parties intended to refer to.",
+  },
+  "empty-clause": {
+    checked: "Text, drafting fields and internal references in the saved clause body.",
+    established: "The clause body has none of the checked content.",
+    reviewerJudgement: "Decide whether the heading needs wording or can be removed.",
+  },
+  "missing-section": {
+    checked: "The saved headings compared with the recorded starter version.",
+    established: "The starter heading is absent from the draft.",
+    reviewerJudgement: "Check whether the draft covers the same subject elsewhere.",
+  },
+  "unfilled-field": {
+    checked: "Explicit drafting markers in the saved clause body.",
+    established: "A drafting marker remains in the clause.",
+    reviewerJudgement: "Confirm the agreed value or whether the field is needed.",
+  },
+  "repeated-number": {
+    checked: "Typed heading labels and generated clause numbers in this revision.",
+    established: "The same number appears against more than one clause.",
+    reviewerJudgement: "Confirm which heading each affected reference is meant to identify.",
+  },
+}
+
+export function structuralFindingEvidence(kind: FindingCategory) {
+  return evidenceByCategory[kind]
+}
 const findingGuidance: Record<FindingCategory, { severity: keyof typeof findingSeverities; consequence: string; next: string }> = {
   "broken-reference": {
     severity: "action",

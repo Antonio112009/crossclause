@@ -36,7 +36,15 @@ try {
   for (const id of content.order.filter(id => id !== blank)) {
     content.clauses[id].content = [{ type: "paragraph", content: [{ type: "text", text: "Synthetic terms." }] }]
   }
-  content.clauses[acceptance].content[0].content.push({ type: "reference", attrs: { target: payment } })
+  content.clauses[acceptance].content[0].content = [
+    { type: "text", text: "For <agreed terms> see " },
+    { type: "reference", attrs: { target: payment, wording: "agreed fees" } },
+    { type: "text", text: " before accepting the work." },
+  ]
+  content.clauses[acceptance].content.push({ type: "paragraph", content: [
+    { type: "text", text: "A second reference to the same destination " },
+    { type: "reference", attrs: { target: payment, wording: "invoice amount" } },
+  ] })
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft: content })).status, "saved")
   const snapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Structural snapshot" })
   assert(snapshot)
@@ -49,6 +57,17 @@ try {
   assert.equal(await rows.count(), 3)
   await rows.filter({ hasText: "Empty clause" }).getByText("Needs review", { exact: true }).waitFor()
   await rows.filter({ hasText: "Missing starter section" }).getByText("Needs review", { exact: true }).waitFor()
+  const brokenRow = rows.filter({ hasText: "unresolved internal reference" })
+  const missingRow = rows.filter({ hasText: "Missing starter section" })
+  await brokenRow.getByText("Basis and certainty", { exact: true }).click()
+  await brokenRow.getByText("Explicit internal references and their destinations in this revision.", { exact: true }).waitFor()
+  await brokenRow.getByText("The referenced destination is absent.", { exact: true }).waitFor()
+  await brokenRow.getByText("Identify the clause the parties intended to refer to.", { exact: true }).waitFor()
+  await missingRow.getByText("Basis and certainty", { exact: true }).click()
+  await missingRow.getByText("The saved headings compared with the recorded starter version.", { exact: true }).waitFor()
+  await missingRow.getByText("The starter heading is absent from the draft.", { exact: true }).waitFor()
+  await missingRow.getByText("Check whether the draft covers the same subject elsewhere.", { exact: true }).waitFor()
+
   const filter = findings.getByRole("button", { name: "Filter findings", exact: true })
   const severity = findings.getByRole("combobox", { name: "Severity", exact: true })
   const kind = findings.getByRole("combobox", { name: "Finding type", exact: true })
@@ -61,6 +80,16 @@ try {
   await rows.getByText("Restore the destination or update the reference to the intended clause.", { exact: true }).waitFor()
   const href = await rows.getByRole("link", { name: /Open .*Acceptance in revision 2/ }).getAttribute("href")
   assert.equal(new URL(href, origin).href, `${contract}?revision=2&clause=${acceptance}`)
+  const excerpts = findings.getByRole("region", { name: "Referring passages", exact: true })
+  const referringPassage = excerpts.getByRole("link", { name: "For <agreed terms> see agreed fees (unresolved reference) before accepting the work." })
+  await referringPassage.waitFor()
+  assert.equal(await referringPassage.getAttribute("href"), href)
+  assert.equal(await excerpts.getByRole("link").count(), 1)
+  await referringPassage.click()
+  await page.waitForURL(new URL(href, origin).href)
+  await page.getByTestId("canvas").getByText("before accepting the work.", { exact: false }).waitFor()
+  await page.goto(report + "&severity=action&responsibility=unassigned")
+  await referringPassage.waitFor()
   await kind.selectOption("missing-section")
   await filter.click()
   await page.waitForURL(/type=missing-section&severity=action&decision=&responsibility=unassigned$/)
@@ -71,6 +100,13 @@ try {
   for (const heading of ["unresolved internal reference", "Empty clause", "Missing starter section", "Action required", "Needs review"]) {
     assert(markdown.includes(heading))
   }
+  assert(markdown.includes("agreed fees"))
+  assert(markdown.includes("Evidence checked · Explicit internal references and their destinations in this revision."))
+  assert(markdown.includes("What the check establishes · The starter heading is absent from the draft."))
+  assert(markdown.includes("For the reviewer · Check whether the draft covers the same subject elsewhere."))
+  assert(!markdown.includes("A second reference to the same destination"))
+  assert(!markdown.includes("<agreed terms>"))
+  assert(markdown.includes(new URL(href, origin).href))
   await severity.selectOption("review")
   await filter.click()
   await page.waitForURL(/type=missing-section&severity=review&decision=&responsibility=unassigned$/)
@@ -172,6 +208,19 @@ try {
   await reader.getByTestId("canvas").getByText(/Then send/).waitFor()
   assert.equal(await reader.locator(".saved-marker-highlight").count(), 0)
   assert.equal(await reader.getByText("Unfilled drafting field · Payment due", { exact: true }).count(), 0)
+  assert.equal((await reader.request.get(new URL(markdownHref, origin).href)).status(), 404)
+
+  const repaired = structuredClone(content)
+  repaired.clauses[acceptance].content = [{ type: "paragraph", content: [{ type: "text", text: "The updated agreement includes the full fee." }] }]
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 4, draft: repaired })).revision, 5)
+  const repairedSnapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 5, name: "References resolved" })
+  assert(repairedSnapshot)
+  await page.goto(`${contract}/checks?snapshot=${repairedSnapshot.id}`)
+  await findings.waitFor()
+  assert.equal(await excerpts.count(), 0)
+  await page.goto(report)
+  await referringPassage.waitFor()
+  assert.equal(await referringPassage.getAttribute("href"), href)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
