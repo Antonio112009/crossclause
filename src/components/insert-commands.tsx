@@ -152,7 +152,7 @@ export function InsertCommands({ editor, draft, openClauseForm, variableSources 
     {definition && <DefinitionDialog editor={editor} location={definition} onClose={() => setDefinition(undefined)} />}
     <ClauseLinkDialog editor={editor} draft={draft} triggerRef={reference} />
     <FootnoteDialog editor={editor} triggerRef={footnote} />
-    <TextVariableDialog editor={editor} draft={draft} triggerRef={variable} variableSources={variableSources} />
+    <TextVariableDialog editor={editor} triggerRef={variable} variableSources={variableSources} />
     <TableInsert editor={editor} triggerRef={table} />
     <TableOptions editor={editor} />
     <Button size="icon-sm" variant="ghost" type="button" aria-label={t("open")} aria-haspopup="dialog"

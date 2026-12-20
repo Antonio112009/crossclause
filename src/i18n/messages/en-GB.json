@@ -838,6 +838,7 @@
     "variable": "Variable",
     "newVariable": "New text variable",
     "currentValue": "Current value · {value}",
+    "selectedSource": "Selected source · {source}",
     "newValue": "New text value",
     "currentUses": "Current uses",
     "useCount": " · {count} uses",

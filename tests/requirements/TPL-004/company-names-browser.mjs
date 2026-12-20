@@ -8,8 +8,9 @@ import { join } from "node:path"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { saveCompanyProfile } from "../../../src/server/company-profile.ts"
-import { changeContractCompanyProfile, createContract, readContract } from "../../../src/server/contracts.ts"
+import { changeContractCompanyProfile, createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, readProjectSettings, setProjectArchived } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -121,6 +122,23 @@ try {
   assert.deepEqual(latestFields.find(field => field.field === "registeredAddress"),
     { field: "registeredAddress", value: changed.registeredAddress, version: 2 })
   assert.deepEqual(await (await owner.request.get(payment)).json(), [{ field: "paymentTerms", value: changed.paymentTerms, version: 2 }])
+
+  await canvas.locator(".tiptap p").first().click()
+  await owner.keyboard.press("End")
+  await button(owner, "Insert text variable").click()
+  await dialog.getByLabel("Variable", { exact: true }).selectOption({ label: "Our legal name" })
+  await load.click()
+  await chooser.selectOption({ label: `Legal name · ${changed.legalName} · Profile version 2` })
+  await dialog.getByText("Current value · " + details.legalName, { exact: true }).waitFor()
+  await dialog.getByText(`Selected source · Legal name · ${changed.legalName} · Profile version 2`, { exact: true }).waitFor()
+  assert.equal(await dialog.getByLabel("New text value", { exact: true }).inputValue(), changed.legalName)
+  assert.equal((await readContract(pool, scope)).revision, saved.revision)
+  assert(await button(dialog, "Insert variable").isDisabled())
+  await dialog.getByLabel("Variable", { exact: true }).selectOption("")
+  await chooser.waitFor({ state: "hidden" })
+  assert.equal(await dialog.getByLabel("Text value", { exact: true }).inputValue(), "")
+  await button(dialog, "Close variable form").click()
+  await canvas.getByText(details.legalName, { exact: true }).waitFor()
   const pinned = await changeContractCompanyProfile(pool, scope, { requestId: randomUUID(), base: saved.revision, version: 1 })
   assert.equal(pinned.status, "saved")
   const selected = await owner.request.get(options)
@@ -236,6 +254,9 @@ try {
   await editorDialog.getByLabel("Variable name", { exact: true }).waitFor()
   assert.equal(await button(editorDialog, "Load company details").count(), 0)
   assert.equal(await button(editorDialog, "Load standard payment terms").count(), 0)
+  await editorDialog.getByLabel("Variable", { exact: true }).selectOption({ label: "Our legal name" })
+  assert.equal(await button(editorDialog, "Load company details").count(), 0)
+  assert.equal(await button(editorDialog, "Load standard payment terms").count(), 0)
   await owner.goto(origin + "/workspace")
   await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
   await button(owner, "Apply language").click()
@@ -260,6 +281,75 @@ try {
   const unpinned = await changeContractCompanyProfile(pool, scope, { requestId: randomUUID(), base: withTerms.revision, version: null })
   assert.equal(unpinned.status, "saved")
   assert.deepEqual(await (await owner.request.get(payment)).json(), [])
+
+  await owner.reload()
+  const legalName = canvas.locator("[data-text-variable]").filter({ hasText: details.legalName })
+  const legalNameId = await legalName.getAttribute("data-text-variable")
+  assert(legalNameId)
+  const occurrences = canvas.locator(`[data-text-variable="${legalNameId}"]`)
+  async function openExistingLegalName() {
+    await occurrences.first().click()
+    await owner.keyboard.press("ArrowLeft")
+    await owner.waitForFunction(() => getSelection()?.isCollapsed)
+    await button(owner, "Вставить текстовую переменную").click()
+    await translated.getByLabel("Переменная", { exact: true }).selectOption({ label: "Our legal name" })
+  }
+  await openExistingLegalName()
+  const copySave = owner.waitForResponse(response => response.url() === contract && response.request().method() === "POST")
+  await button(translated, "Вставить переменную").click()
+  assert((await copySave).ok())
+  await occurrences.nth(1).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, unpinned.revision + 1)
+  await openExistingLegalName()
+  await button(translated, "Загрузить данные компании").click()
+  await translated.getByLabel("Поле профиля компании", { exact: true }).selectOption({
+    label: `Юридическое наименование · ${changed.legalName} · Версия профиля 3`,
+  })
+  assert.deepEqual(await occurrences.allTextContents(), [details.legalName, details.legalName])
+  const refreshSave = owner.waitForResponse(response => response.url() === contract && response.request().method() === "POST")
+  await button(translated, "Обновить все вхождения").click()
+  assert((await refreshSave).ok())
+  await owner.reload()
+  await occurrences.filter({ hasText: changed.legalName }).nth(1).waitFor()
+  assert.deepEqual(await occurrences.allTextContents(), [changed.legalName, changed.legalName])
+  const refreshed = await readContract(pool, scope)
+  assert.equal(refreshed.revision, unpinned.revision + 2)
+  const previousClientCopy = await owner.request.get(print + "/content")
+  assert.match(await previousClientCopy.text(), /Fictional Studio Limited/)
+
+  await openExistingLegalName()
+  await button(translated, "Загрузить данные компании").click()
+  await translated.getByLabel("Поле профиля компании", { exact: true }).selectOption({ value: "tradingName" })
+  await translated.getByText(`Выбранный источник · Торговое наименование · ${furtherChange.tradingName} · Версия профиля 3`,
+    { exact: true }).waitFor()
+  const usageList = translated.getByRole("list", { name: "Места использования", exact: true })
+  const openUses = await usageList.getByRole("listitem").allTextContents()
+  assert(openUses.length > 0)
+
+  const colleague = (await listProjectAccess(pool, scope)).find(grant => grant.email === invited.email)
+  assert(colleague)
+  const replacementClause = "clause-" + randomUUID()
+  const competing = await saveContract(pool, { ...scope, actorId: colleague.id }, {
+    requestId: randomUUID(), base: refreshed.revision,
+    draft: {
+      order: [replacementClause],
+      clauses: {
+        [replacementClause]: {
+          type: "doc", attrs: { title: "Replacement clause" },
+          content: [{ type: "paragraph", content: [{ type: "text", text: "The colleague saved new wording." }] }],
+        },
+      },
+    },
+  })
+  assert.equal(competing.status, "saved")
+  await canvas.locator(`[data-clause="${replacementClause}"]`).waitFor({ state: "attached" })
+  assert.equal(await occurrences.count(), 0)
+  assert.deepEqual(await usageList.getByRole("listitem").allTextContents(), openUses)
+  await button(translated, "Обновить все вхождения").click()
+  await translated.getByRole("alert").getByText(/Откройте форму заново/).waitFor()
+  const afterCompetingSave = await readContract(pool, scope)
+  assert.equal(afterCompetingSave.revision, refreshed.revision + 1)
+  assert.deepEqual(afterCompetingSave.draft.order, [replacementClause])
 
   const settings = await readProjectSettings(pool, scope)
   assert.equal(await setProjectArchived(pool, scope, settings.version, true), "saved")

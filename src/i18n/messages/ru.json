@@ -838,6 +838,7 @@
     "variable": "Переменная",
     "newVariable": "Новая текстовая переменная",
     "currentValue": "Текущее значение · {value}",
+    "selectedSource": "Выбранный источник · {source}",
     "newValue": "Новое текстовое значение",
     "currentUses": "Места использования",
     "useCount": " · {count} вх.",
