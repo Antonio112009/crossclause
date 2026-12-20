@@ -86,7 +86,7 @@ export type WorkspaceSearchHit = {
   matchedDate: string | null
 }
 
-type SearchError = "unavailable" | "unverified" | "query" | "project" | "law" | "approval" |
+type SearchError = "unavailable" | "unverified" | "query" | "project" | "client" | "law" | "approval" |
   "role" | "tag" | "starter" | "purpose" | "dates" | "reviewAccess" | "roleAccess" | "failed"
 export type WorkspaceSearchState = { hits: WorkspaceSearchHit[] | null; error?: SearchError }
 

@@ -9,6 +9,7 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { starterTemplates } from "@/lib/starter-templates"
 import { WorkspaceSearch } from "@/components/workspace-search"
+import { listProjectClientFilters } from "@/server/clients"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { listProjects } from "@/server/projects"
 import { searchOrganisation } from "./actions"
@@ -24,10 +25,10 @@ export default async function SearchPage({ params, searchParams }: {
   const scope = { organisationId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool
   const workspace = await Promise.all([
-    readOrganisation(pool, scope), listProjects(pool, scope), listProjects(pool, scope, true),
+    readOrganisation(pool, scope), listProjects(pool, scope), listProjects(pool, scope, true), listProjectClientFilters(pool, scope),
   ]).catch(() => undefined)
   if (!workspace) return <IdentityUnavailable />
-  const [organisation, active, archived] = workspace
+  const [organisation, active, archived, clients] = workspace
   const projects = [...active.map(project => ({ ...project, archived: false })),
     ...archived.map(project => ({ ...project, archived: true }))]
   if (!organisation) notFound()
@@ -48,7 +49,7 @@ export default async function SearchPage({ params, searchParams }: {
         <Link className="workspace-back" href={`/workspace/${organisationId}/search/organisations`}>{t("acrossOrganisations")}</Link>}
     </header>
     <NextIntlClientProvider messages={{ workspaceSearch, editorInspector: { noteReasons: editorInspector.noteReasons } }}>
-      <WorkspaceSearch organisationId={organisationId} projects={projects} project={project?.id}
+      <WorkspaceSearch organisationId={organisationId} projects={projects} project={project?.id} clients={clients}
         starters={starterTemplates.map(({ id, title }) => ({ id, title }))} canFilterReview={organisation.role !== "reader"}
         canFilterRole={organisation.role === "owner" || organisation.role === "editor"} action={searchOrganisation.bind(null, organisationId)} />
     </NextIntlClientProvider>

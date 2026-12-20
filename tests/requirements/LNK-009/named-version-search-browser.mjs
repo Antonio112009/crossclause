@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
+import { createOrganisationClient, linkProjectClient } from "../../../src/server/clients.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { setContractTag } from "../../../src/server/contract-tags.ts"
 import { changeContractGoverningLaw, createContract } from "../../../src/server/contracts.ts"
@@ -20,6 +21,7 @@ const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
 const browser = await chromium.launch()
 const results = page => page.getByRole("region", { name: "Named versions", exact: true })
+const clientFilter = page => page.getByLabel("Project client", { exact: true })
 const include = page => page.getByRole("checkbox", { name: "Include named versions", exact: true })
 const searchButton = page => page.getByRole("button", { name: "Search", exact: true })
 const none = async page => {
@@ -54,7 +56,7 @@ try {
   const organisationId = new URL(workspace).pathname.split("/")[2]
   const scope = { organisationId, actorId, projectId: randomUUID(), contractId: randomUUID() }
   assert(await createProject(pool, scope, scope.projectId, "Visible versions"))
-  assert(await createContract(pool, scope, "Synthetic handover agreement", { id: "nda", version: 1 }, { code: "EW", customName: null }))
+  assert(await createContract(pool, scope, "Meridian visible agreement", { id: "nda", version: 1 }, { code: "EW", customName: null }))
   assert(await setContractTag(pool, scope, "Dispatch", true))
   const snapshot = await name(scope, "Original lantern handover")
   const editLabel = (label, base) => saveSnapshotDisplayLabel(pool, scope, {
@@ -71,13 +73,30 @@ try {
 
   const hidden = { ...scope, projectId: randomUUID(), contractId: randomUUID() }
   assert(await createProject(pool, hidden, hidden.projectId, "Restricted versions"))
-  assert(await createContract(pool, hidden, "Restricted agreement"))
+  assert(await createContract(pool, hidden, "Meridian restricted agreement"))
   await name(hidden, "Copper delivery restricted edition")
   const other = { ...scope, organisationId: randomUUID(), projectId: randomUUID(), contractId: randomUUID() }
   assert(await createOrganisation(pool, other, "Foreign version fixture"))
   assert(await createProject(pool, other, other.projectId, "Foreign versions"))
   assert(await createContract(pool, other, "Foreign agreement"))
   await name(other, "Copper delivery foreign edition")
+
+  const selectedClient = randomUUID()
+  const separateClient = randomUUID()
+  const foreignClient = randomUUID()
+  const separate = { ...scope, projectId: randomUUID(), contractId: randomUUID() }
+  assert(await createProject(pool, separate, separate.projectId, "Separate client project"))
+  assert(await createContract(pool, separate, "Meridian separate agreement"))
+  assert(await createOrganisationClient(pool, scope, selectedClient, "Meridian partner"))
+  assert(await createOrganisationClient(pool, scope, separateClient, "Meridian unrelated client"))
+  assert(await createOrganisationClient(pool, other, foreignClient, "Meridian foreign client"))
+  assert(await linkProjectClient(pool, scope, selectedClient))
+  assert(await linkProjectClient(pool, hidden, selectedClient))
+  assert(await linkProjectClient(pool, separate, separateClient))
+  assert(await linkProjectClient(pool, other, foreignClient))
+  await name(scope, "Meridian visible snapshot")
+  await name(hidden, "Meridian restricted snapshot")
+  await name(separate, "Meridian separate snapshot")
 
   const project = workspace + "/projects/" + scope.projectId
   const history = project + "/contracts/" + scope.contractId + "/versions"
@@ -140,8 +159,44 @@ try {
   await search(owner, '"copper delivery"')
   await none(owner)
 
+  await owner.goto(workspace + "/search")
+  await include(owner).check()
+  await clientFilter(owner).selectOption(selectedClient)
+  await search(owner, "meridian")
+  await owner.getByRole("status").getByText("5 matches found.", { exact: true }).waitFor()
+  const ownerMatches = await owner.locator(".workspace-search-results a").allTextContents()
+  assert.equal(ownerMatches.length, 5)
+  assert(ownerMatches.some(text => text.includes("Meridian restricted agreement")))
+  assert(ownerMatches.some(text => text.includes("Meridian restricted snapshot")))
+  assert(ownerMatches.some(text => text.includes("Meridian partner")))
+  assert(!ownerMatches.some(text => /unrelated|separate|foreign/.test(text)))
+  await owner.getByLabel("Project", { exact: true }).selectOption(scope.projectId)
+  await search(owner, "meridian")
+  await owner.getByRole("status").getByText("3 matches found.", { exact: true }).waitFor()
+  await owner.getByLabel("From date (UTC)", { exact: true }).fill("2099-01-01")
+  await search(owner, "meridian")
+  await none(owner)
+  await owner.getByLabel("From date (UTC)", { exact: true }).fill("")
+  await search(owner, "meridian")
+  await owner.getByRole("status").getByText("3 matches found.", { exact: true }).waitFor()
+  assert(!new URL(owner.url()).search)
+
   await reader.goto(workspace + "/search")
   await include(reader).check()
+  const readerClients = clientFilter(reader)
+  assert.deepEqual(await readerClients.locator("option").allTextContents(), ["Any project client", "Meridian partner"])
+  await readerClients.selectOption(selectedClient)
+  await search(reader, "meridian")
+  await reader.getByRole("status").getByText("3 matches found.", { exact: true }).waitFor()
+  assert(!(await reader.locator(".workspace-search-results").innerText()).includes("restricted"))
+  for (const unavailable of [separateClient, foreignClient]) {
+    await readerClients.evaluate((select, id) => { select.add(new Option("Unavailable client", id)) }, unavailable)
+    await readerClients.selectOption(unavailable)
+    await search(reader, "meridian")
+    await none(reader)
+    assert.equal(await reader.locator(".workspace-search-results").count(), 0)
+  }
+  await readerClients.selectOption(selectedClient)
   await search(reader, '"copper delivery"')
   const readerHit = results(reader).getByRole("link", { name: /Copper delivery handover/ })
   await readerHit.waitFor()
@@ -157,11 +212,20 @@ try {
   await include(reader).check()
   const settings = await readProjectSettings(pool, scope)
   assert.equal(await setProjectArchived(pool, scope, settings.version, true), "saved")
+  await reader.reload()
+  await include(reader).check()
   await search(reader, '"copper delivery"')
   await none(reader)
-  await reader.getByRole("checkbox", { name: "Include archived projects", exact: true }).check()
+  assert.deepEqual(await readerClients.locator("option").allTextContents(), ["Any project client"])
+  const includeArchived = reader.getByRole("checkbox", { name: "Include archived projects", exact: true })
+  await includeArchived.check()
+  await readerClients.selectOption(selectedClient)
   await search(reader, '"copper delivery"')
   await readerHit.getByText(/Archived project/).waitFor()
+  await includeArchived.uncheck()
+  assert.equal(await readerClients.inputValue(), "")
+  await includeArchived.check()
+  await readerClients.selectOption(selectedClient)
   const archived = await readProjectSettings(pool, scope)
   assert.equal(await setProjectArchived(pool, scope, archived.version, false), "saved")
   const grant = (await listProjectAccess(pool, scope)).find(member => member.email === invitee.email)
