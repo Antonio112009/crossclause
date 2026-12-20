@@ -18,6 +18,7 @@ const snapshotExportLabels = {
   word: "Word copy prepared",
   pdf: "PDF copy prepared",
   "integrity-report": "Markdown integrity report prepared",
+  "rationale-report": "Internal clause rationale report prepared",
 }
 const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 

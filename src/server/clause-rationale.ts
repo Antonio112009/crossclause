@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { Pool } from "pg"
+import type { ClauseId } from "../lib/contract.ts"
+import { isClauseId } from "../lib/contract.ts"
+import { contractRevisionNumber } from "../lib/contract-links.ts"
+import {
+  isRationaleOutcome, rationaleReasonLimit, rationaleReferenceLimit, rationaleSourceLimit, rationaleSourceNoteLimit,
+  type RationaleOutcome, type RationaleResult, type RationaleSource,
+} from "../lib/clause-rationale.ts"
+import type { ContractScope } from "./contracts.ts"
+import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
+
+type RationaleEntry = {
+  id: string; revision: number; replaces: string | null; replaced: boolean; outcome: RationaleOutcome
+  reason: string; sources: RationaleSource[]; author: string; recordedAt: Date
+}
+type RationaleInput = {
+  id: string; revision: number; clause: ClauseId; replaces: string | null
+  outcome: unknown; reason: unknown; sources: RationaleSource[]
+}
+
+const pageSize = 30
+
+export function readClauseRationale(pool: Pool, scope: ContractScope, detail: { clause: ClauseId; revision: number; before?: string }) {
+  const { clause, revision, before } = detail
+  return withOrganisationRead(pool, scope, async client => {
+    const keys = [scope.organisationId, scope.projectId, scope.contractId, clause, revision]
+    const { rows: [state] } = await client.query<{ changed: boolean; explained: boolean }>(`
+      SELECT crossclause.saved_clause_changed($1, $2, $3, $5, $4) AS changed,
+        EXISTS (
+          SELECT FROM crossclause.clause_rationale AS entry
+          WHERE (entry.organisation_id, entry.project_id, entry.contract_id, entry.clause_id, entry.revision)
+            = ($1, $2, $3, $4, $5) AND entry.outcome = 'change'
+            AND NOT EXISTS (
+              SELECT FROM crossclause.clause_rationale AS later
+              WHERE (later.organisation_id, later.project_id, later.contract_id, later.replaces_id)
+                = (entry.organisation_id, entry.project_id, entry.contract_id, entry.entry_id)
+            )
+        ) AS explained
+    `, keys)
+    const { rows } = await client.query<RationaleEntry>(`
+      WITH cursor AS (
+        SELECT entry_id, recorded_at FROM crossclause.clause_rationale
+        WHERE (organisation_id, project_id, contract_id, clause_id, entry_id) = ($1, $2, $3, $4, $6)
+          AND revision <= $5
+      )
+      SELECT entry.entry_id AS id, entry.revision, entry.replaces_id AS replaces, entry.outcome, entry.reason, entry.sources,
+        entry.author_name AS author, entry.recorded_at AS "recordedAt", EXISTS (
+          SELECT FROM crossclause.clause_rationale AS later
+          WHERE (later.organisation_id, later.project_id, later.contract_id, later.replaces_id)
+            = (entry.organisation_id, entry.project_id, entry.contract_id, entry.entry_id)
+        ) AS replaced
+      FROM crossclause.clause_rationale AS entry
+      WHERE (entry.organisation_id, entry.project_id, entry.contract_id, entry.clause_id) = ($1, $2, $3, $4)
+        AND entry.revision <= $5 AND ($6::uuid IS NULL OR (entry.recorded_at, entry.entry_id) < (SELECT recorded_at, entry_id FROM cursor))
+      ORDER BY entry.recorded_at DESC, entry.entry_id DESC
+      LIMIT $7
+    `, [...keys, before ?? null, pageSize + 1])
+    const entries = rows.slice(0, pageSize)
+    return { ...state, entries, next: rows.length > pageSize ? entries.at(-1)?.id : undefined }
+  })
+}
+
+type RationalePreviewEntry = Pick<RationaleEntry, "id" | "outcome" | "reason" | "sources" | "author" | "recordedAt">
+export type ClauseRationalePreview = {
+  revision: number; present: boolean; explained: boolean; entries: RationalePreviewEntry[]
+}
+type RationalePreviewRow = Omit<ClauseRationalePreview, "entries"> & {
+  clause: ClauseId
+  entry: (Omit<RationalePreviewEntry, "recordedAt"> & { recordedAt: string }) | null
+}
+const previewLimit = 3
+
+export function readComparisonRationale(pool: Pool, scope: ContractScope, earlier: number, later: number, clauses: ClauseId[]) {
+  if (earlier >= later || !clauses.length) return Promise.resolve(new Map<ClauseId, ClauseRationalePreview>())
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<RationalePreviewRow>(`
+      WITH revisions AS (
+        SELECT revision, draft -> 'clauses' AS clauses,
+          lag(draft -> 'clauses') OVER (ORDER BY revision) AS previous
+        FROM crossclause.contract_revision
+        WHERE (organisation_id, project_id, contract_id) = ($1, $2, $3) AND revision BETWEEN $4 AND $5
+          AND crossclause.can_discuss_contract($1, $2, $3)
+      ), changes AS (
+        SELECT DISTINCT ON (id) id AS clause, revision, clauses ? id AS present
+        FROM revisions CROSS JOIN unnest($6::text[]) AS targets(id)
+        WHERE revision > $4 AND ((clauses -> id) #- '{attrs,parent}') IS DISTINCT FROM ((previous -> id) #- '{attrs,parent}')
+        ORDER BY id, revision DESC
+      ), current_entries AS (
+        SELECT entry.clause_id, entry.entry_id, entry.outcome, entry.reason, entry.sources, entry.author_name, entry.recorded_at
+        FROM crossclause.clause_rationale AS entry JOIN changes AS change
+          ON (entry.clause_id, entry.revision) = (change.clause, change.revision)
+        WHERE (entry.organisation_id, entry.project_id, entry.contract_id) = ($1, $2, $3)
+          AND entry.outcome <> 'superseded'
+          AND NOT EXISTS (
+            SELECT FROM crossclause.clause_rationale AS replacement
+            WHERE (replacement.organisation_id, replacement.project_id, replacement.contract_id, replacement.replaces_id)
+              = (entry.organisation_id, entry.project_id, entry.contract_id, entry.entry_id)
+          )
+      )
+      SELECT change.*, EXISTS (
+        SELECT FROM current_entries AS entry WHERE entry.clause_id = change.clause AND entry.outcome = 'change'
+      ) AS explained, latest.entry
+      FROM changes AS change LEFT JOIN LATERAL (
+        SELECT jsonb_build_object('id', entry_id, 'outcome', outcome, 'reason', reason, 'sources', sources,
+          'author', author_name, 'recordedAt', recorded_at) AS entry, outcome = 'change' AS explains, recorded_at, entry_id
+        FROM current_entries WHERE clause_id = change.clause
+        ORDER BY (outcome = 'change') DESC, recorded_at DESC, entry_id DESC
+        LIMIT $7
+      ) AS latest ON true
+      ORDER BY change.clause, latest.explains DESC, latest.recorded_at DESC, latest.entry_id DESC
+    `, [scope.organisationId, scope.projectId, scope.contractId, earlier, later, clauses, previewLimit])
+    const previews = new Map<ClauseId, ClauseRationalePreview>()
+    for (const { clause, revision, present, explained, entry } of rows) {
+      let preview = previews.get(clause)
+      if (!preview) {
+        preview = { revision, present, explained, entries: [] }
+        previews.set(clause, preview)
+      }
+      if (entry) preview.entries.push({ ...entry, recordedAt: new Date(entry.recordedAt) })
+    }
+    return previews
+  })
+}
+
+function normaliseText(value: unknown, limit: number) {
+  if (typeof value !== "string") return null
+  const text = value.trim().replace(/\r\n?/g, "\n")
+  return text.length <= limit && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(text) ? text : null
+}
+
+export function recordClauseRationale(pool: Pool, scope: ContractScope, input: RationaleInput): Promise<RationaleResult> {
+  const { clause, revision, id, replaces, outcome } = input
+  const reason = normaliseText(input.reason, rationaleReasonLimit)
+  if (!isClauseId(clause) || !contractRevisionNumber(String(revision)) || !validUuid(id) || !isRationaleOutcome(outcome) ||
+    !reason || (replaces !== null && (!validUuid(replaces) || id.toLowerCase() === replaces.toLowerCase())) ||
+    (outcome === "superseded" && !replaces) || input.sources.length > rationaleSourceLimit) return Promise.resolve("invalid")
+  const sources: RationaleSource[] = []
+  for (const source of input.sources) {
+    const reference = normaliseText(source.reference, rationaleReferenceLimit)
+    const note = normaliseText(source.note, rationaleSourceNoteLimit)
+    if (reference === null || note === null || (!reference && note)) return Promise.resolve("invalid")
+    if (reference) sources.push({ reference, note })
+  }
+
+  return withOrganisationWrite(pool, scope, async client => {
+    const values = [scope.organisationId, scope.projectId, scope.contractId, clause, revision, id, replaces, outcome,
+      reason, JSON.stringify(sources), scope.actorId]
+    const result = await client.query(`
+      INSERT INTO crossclause.clause_rationale
+        (organisation_id, project_id, contract_id, clause_id, revision, entry_id, replaces_id, outcome, reason, sources,
+          author_id, author_name)
+      SELECT $1::uuid, $2::uuid, $3::uuid, $4, $5::integer, $6::uuid, $7::uuid, $8, $9, $10::jsonb,
+        actor.account_id, actor.display_name
+      FROM crossclause.account AS actor
+      JOIN crossclause.contract_revision AS saved
+        ON (saved.organisation_id, saved.project_id, saved.contract_id, saved.revision) = ($1, $2, $3, $5)
+      WHERE actor.account_id = $11 AND crossclause.can_edit_project($1, $2)
+        AND crossclause.can_discuss_contract($1, $2, $3)
+        AND (saved.draft -> 'clauses') ? $4
+        AND ($8 <> 'change' OR crossclause.saved_clause_changed($1, $2, $3, $5, $4))
+        AND ($7::uuid IS NULL OR EXISTS (
+          SELECT FROM crossclause.clause_rationale AS original
+          WHERE (original.organisation_id, original.project_id, original.contract_id, original.clause_id, original.revision, original.entry_id)
+            = ($1, $2, $3, $4, $5, $7) AND original.outcome <> 'superseded'
+            AND ($8 = 'superseded' OR original.outcome = $8)
+        ))
+      ON CONFLICT DO NOTHING
+    `, values)
+    if (result.rowCount) return "saved"
+
+    const { rows: [prior] } = await client.query<{ exact: boolean; occupied: boolean }>(`
+      SELECT coalesce(bool_or(entry_id = $6 AND (clause_id, revision, outcome, reason, sources, author_id)
+        = ($4, $5, $8, $9, $10::jsonb, $11) AND replaces_id IS NOT DISTINCT FROM $7::uuid), false) AS exact,
+        count(*) > 0 AS occupied
+      FROM crossclause.clause_rationale
+      WHERE (organisation_id, project_id, contract_id) = ($1, $2, $3) AND
+        (entry_id = $6 OR (clause_id, revision, replaces_id) = ($4, $5, $7))
+    `, values)
+    if (prior.exact) return "saved"
+    return prior.occupied ? "conflict" : "unavailable"
+  })
+}

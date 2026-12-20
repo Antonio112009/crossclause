@@ -734,6 +734,48 @@
       "failed": "Could not search this revision. Try again."
     }
   },
+  "clauseRationale": {
+    "title": "Clause rationale",
+    "back": "Back to clause",
+    "wording": "Saved wording · Revision {revision}",
+    "history": "Rationale history",
+    "missingReason": "This clause change has no recorded reason.",
+    "open": "Open clause rationale",
+    "add": "Add rationale",
+    "save": "Save rationale",
+    "saving": "Saving…",
+    "manage": "Correct or supersede",
+    "decision": "Decision",
+    "reason": "Reason",
+    "correct": "Correct entry",
+    "sourcesOptional": "Sources (optional)",
+    "source": "Source {number}",
+    "sources": "Sources",
+    "reference": "Source reference",
+    "note": "Source note",
+    "addSource": "Add another source",
+    "judgement": "Judgement",
+    "referenced": "Sources recorded",
+    "replaced": "Earlier entry",
+    "openRevision": "Open revision {revision}",
+    "empty": "No rationale has been recorded.",
+    "pages": "Rationale pages",
+    "newest": "Newest entries",
+    "older": "Older entries",
+    "invalid": "Enter a reason and a reference for each source you include.",
+    "conflict": "This entry has changed. Reopen its history before editing.",
+    "unavailable": "Could not save this entry. Reopen the clause and check your access.",
+    "comparisonRevision": "Reason for the change in revision {revision}",
+    "comparisonUnavailable": "Clause rationale is unavailable for this comparison.",
+    "download": "Download rationale report",
+    "downloadSnapshot": "Download rationale report for snapshot {name}",
+    "outcome": {
+      "change": "Clause changed",
+      "keep": "Wording kept",
+      "declined": "Recommendation declined",
+      "superseded": "Superseded"
+    }
+  },
   "textVariables": {
     "partyNames": {
       "load": "Load party names from the drafting brief",
