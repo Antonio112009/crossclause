@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from "node:crypto"
 import type { Pool } from "pg"
+import { readTextVariableValue } from "../lib/text-variables.ts"
+import type { ContractScope } from "./contracts.ts"
 import { organisationName, validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
 import type { ProjectScope } from "./projects.ts"
 
 type Client = { id: string; name: string }
+export type ProjectClientNameOption = { id: string; value: string; version: number }
 
 export function listOrganisationClients(pool: Pool, scope: OrganisationScope) {
   return withOrganisationRead(pool, scope, async client => {
@@ -61,6 +64,26 @@ export function listProjectClientLinks(pool: Pool, scope: ProjectScope) {
       WHERE pc.organisation_id = $1 AND pc.project_id = $2 ORDER BY oc.name, oc.client_id
     `, [scope.organisationId, scope.projectId])
     return rows
+  })
+}
+
+export function listInsertableProjectClientNames(pool: Pool, scope: ContractScope) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<ProjectClientNameOption | { id: null }>(`
+      SELECT directory.client_id AS id, directory.name AS value, directory.name_version AS version
+      FROM crossclause.contract AS contract
+      LEFT JOIN crossclause.project_client USING (organisation_id, project_id)
+      LEFT JOIN crossclause.organisation_client AS directory USING (organisation_id, client_id)
+      WHERE contract.organisation_id = $1 AND contract.project_id = $2 AND contract.contract_id = $3
+        AND crossclause.can_edit_project(contract.organisation_id, contract.project_id)
+      ORDER BY directory.name, directory.client_id
+    `, [scope.organisationId, scope.projectId, scope.contractId])
+    if (!rows.length) return null
+    return rows.flatMap(row => {
+      if (row.id === null) return []
+      const value = readTextVariableValue(row.value)
+      return value ? [{ ...row, value }] : []
+    })
   })
 }
 
