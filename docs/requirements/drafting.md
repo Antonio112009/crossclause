@@ -181,9 +181,9 @@ An editor can add a client footnote after selected text or at the caret. Number 
 **Evidence.** [Labelled links and numbered footnotes in Chromium, print and Word](../../tests/requirements/DOC-010/links.test.mjs).
 
 <a id="doc-011"></a>
-### DOC-011 · M0 · draft · Duplicate a contract
+### DOC-011 · M0 · verified · Duplicate a contract
 
-Create an independent draft from a snapshot. Offer to replace parties, dates, amounts and schedules. Remap internal references to new IDs. Exclude approvals, discussions and reviews. Apply [transfer rules](connections.md#lnk-008) across organisations.
+In M0 create an independent draft from a snapshot within the same organisation. Offer to replace stored party, date and amount variables and select replacement schedules. Remap internal references to new IDs. Exclude approvals, discussions and reviews. Transfer between organisations follows the M1 [transfer rules](connections.md#lnk-008).
 
 From a named snapshot, an editor can choose a title and create an independent draft in the same project. Start its history at revision 1. Copy the text, formatting and saved governing law from the selected snapshot, and issue fresh clause IDs while preserving the wording and destinations of references inside the copy. A link to a removed clause remains unresolved. Exclude snapshot labels, signing declarations and internal discussion.
 
@@ -197,9 +197,9 @@ The review form can select another active project in the source organisation. Us
 
 Track text variables carried forward with their original values when creating a copy. Before the editor downloads Word or opens the print and PDF controls in the workspace, show the matching variable names and values in an internal list. Use the displayed saved revision for Print Review and named snapshot exports, and the captured editor content for a draft Word download. An editor can dismiss the download review to revise the draft, or proceed once with the displayed values. A changed value or an omitted field drops from the list for that content. Returning to the carried value brings the field back. Keep the list outside the downloaded and printed content.
 
-**Acceptance.** Editing a copy leaves the original intact. Flag omitted schedules and list unconfirmed substitutions before export. Select a replacement schedule in another editable project and open its original revision from the new copy. Reject a schedule outside the destination without creating a draft.
+**Acceptance.** Editing a copy leaves the original intact. Flag omitted schedules and list unconfirmed substitutions before export. Select a replacement schedule in another editable project and open its original revision from the new copy. Reject a schedule outside the destination without creating a draft. Replace a party and date in the copy, carry an amount forward for review and preserve the original formatting and wording. Check that the copied history excludes the source's discussions, review decisions, checks and signing declaration.
 
-**Evidence.** [Copying variables and fixed schedule revisions with access checks, safe retries and pre-export review](../../tests/requirements/DOC-011/copy-variables.test.mjs).
+**Evidence.** [Copying variables, isolating history and selecting fixed schedule revisions](../../tests/requirements/DOC-011/copy-variables.test.mjs) and [external signing stays on the original snapshot](../../tests/requirements/DOC-015/signing.test.mjs).
 
 <a id="doc-012"></a>
 ### DOC-012 · M0 · verified · Switch document views
