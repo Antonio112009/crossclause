@@ -4,6 +4,7 @@ import { noteText } from "../lib/clause-notes.ts"
 import { readSnapshotIntegrity } from "./snapshot-integrity.ts"
 import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
+import type { ProjectScope } from "./projects.ts"
 
 type ApprovalException = { finding: string; decision: string; label: string; heading: string }
 
@@ -36,6 +37,53 @@ export function listSnapshotReviewRequests(pool: Pool, scope: ContractScope) {
       ORDER BY request.revision DESC
     `, [scope.organisationId, scope.projectId, scope.contractId, scope.actorId])
     return new Map(rows.map(row => [row.revision, row]))
+  })
+}
+
+type ProjectReviewCursor = { contractId: string; revision: number }
+type ProjectReviewEntry = ProjectReviewCursor & {
+  snapshotId: string; snapshotName: string; author: string; submittedAt: Date
+  decidedAt: Date | null; decidedBy: string | null; outcome: SnapshotReviewRequest["outcome"]
+}
+type ProjectReviewRow = { projectName: string } & (ProjectReviewEntry | { contractId: null })
+
+const projectReviewPageSize = 25
+
+export function listProjectReviewHistory(pool: Pool, scope: ProjectScope, before?: ProjectReviewCursor) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<ProjectReviewRow>(`
+      SELECT project.name AS "projectName", entry.*
+      FROM crossclause.project AS project
+      JOIN crossclause.membership AS owner ON owner.organisation_id = project.organisation_id
+        AND owner.account_id = $3 AND owner.revoked_at IS NULL AND owner.permission_role = 'owner'
+      LEFT JOIN LATERAL (
+        SELECT request.contract_id AS "contractId", request.revision, request.snapshot_id AS "snapshotId",
+          snapshot.name AS "snapshotName", request.author_name AS author, request.submitted_at AS "submittedAt",
+          decision.returned_at AS "decidedAt", decision.author_name AS "decidedBy", decision.outcome
+        FROM crossclause.snapshot_review_request AS request
+        JOIN crossclause.contract_snapshot AS snapshot USING (organisation_id, project_id, contract_id, snapshot_id)
+        LEFT JOIN crossclause.snapshot_review_return AS decision
+          ON (decision.organisation_id, decision.project_id, decision.contract_id, decision.revision) =
+            (request.organisation_id, request.project_id, request.contract_id, request.revision)
+        WHERE request.organisation_id = project.organisation_id AND request.project_id = project.project_id
+          AND ($4::uuid IS NULL OR (request.submitted_at, request.contract_id, request.revision) < (
+            SELECT cursor.submitted_at, cursor.contract_id, cursor.revision
+            FROM crossclause.snapshot_review_request AS cursor
+            WHERE cursor.organisation_id = project.organisation_id AND cursor.project_id = project.project_id
+              AND cursor.contract_id = $4 AND cursor.revision = $5
+          ))
+        ORDER BY request.submitted_at DESC, request.contract_id DESC, request.revision DESC
+        LIMIT $6
+      ) AS entry ON TRUE
+      WHERE project.organisation_id = $1 AND project.project_id = $2
+      ORDER BY entry."submittedAt" DESC, entry."contractId" DESC, entry.revision DESC
+    `, [scope.organisationId, scope.projectId, scope.actorId, before?.contractId ?? null,
+      before?.revision ?? null, projectReviewPageSize + 1])
+    if (!rows.length) return null
+    const entries = rows.filter(row => row.contractId !== null).slice(0, projectReviewPageSize)
+    const last = entries.at(-1)
+    const next = last && rows.length > projectReviewPageSize ? { contractId: last.contractId, revision: last.revision } : undefined
+    return { projectName: rows[0].projectName, entries, next }
   })
 }
 

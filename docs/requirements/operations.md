@@ -49,6 +49,8 @@ Record client links and removals with the project, client record, link identifie
 
 Record independent [client name copies](workspace.md#org-009) with their destination directory record.
 
+In project settings, give organisation owners a read-only history of [snapshot reviews](drafting.md#doc-005), including for archived projects. List submissions newest first with access to earlier entries. Show the original snapshot name, saved revision, submitter and UTC time. Show whether each request is awaiting review, approved internally or returned for revision, and for recorded decisions show the deciding account and UTC time. Link to the exact submitted snapshot. Keep reasons, finding exceptions and contract text in the individual review, outside the project history. Scope the first and all earlier pages to the same organisation and project.
+
 When a Word or PDF copy is ready to return, record its format, authenticated account, UTC time, scope, contract, snapshot, saved revision and a server-generated request ID. Recheck project edit access when committing the event. Organisation owners can read the project's document export history. An event records that the server prepared the copy. Contract content and authentication material stay outside this history.
 
 Record a completed PDF preparation for the editor's saved-revision page view in the same project history. Identify the exact revision and request, distinguish it from a named snapshot copy and omit the snapshot ID. Require the current session and project export permission before returning the completed file. A failed, incomplete or denied preparation records no successful event.
@@ -57,7 +59,9 @@ Record an internal Markdown integrity report download in the same project histor
 
 **Acceptance.** Trace an export to its initiator and revision without content, keys or full prompts. The ordinary application role cannot rewrite history. When an owner requires two-factor authentication and later permits password access again, show two attributed policy changes in reverse order. Another organisation’s history stays separate and a non-owner cannot read either page.
 
-**Evidence.** [Attribution and access for Word and PDF preparations](../../tests/requirements/OPS-003/word-export.test.mjs) and [audit events for named-snapshot Markdown downloads](../../tests/requirements/OPS-003/integrity-export.test.mjs).
+Submit two saved revisions for review and record different outcomes. A later edit and project archiving preserve both entries, and a retried submission adds no duplicate. Follow an earlier page to the exact submitted snapshot. A reviewer cannot open the project history, and a page reference from another project reveals no entries.
+
+**Evidence.** [Attribution and access for Word and PDF preparations](../../tests/requirements/OPS-003/word-export.test.mjs), [audit events for named-snapshot Markdown downloads](../../tests/requirements/OPS-003/integrity-export.test.mjs) and [project snapshot review history](../../tests/requirements/OPS-003/project-review-history.test.mjs).
 
 <a id="ops-004"></a>
 ### OPS-004 · M0 · verified · Restore an installation

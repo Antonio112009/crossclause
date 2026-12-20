@@ -1081,6 +1081,21 @@
     "firstPage": "First page",
     "nextPage": "Next page"
   },
+  "projectReviewHistory": {
+    "title": "Snapshot review history",
+    "back": "Back to project settings",
+    "revision": "Revision {revision}",
+    "submittedBy": "Submitted by {author}",
+    "decidedBy": "Decision by {author}",
+    "pending": "Awaiting review",
+    "approved": "Approved internally",
+    "returned": "Returned for revision",
+    "empty": "No snapshots have been submitted for review in this project.",
+    "noEarlier": "No earlier submissions are available.",
+    "pagination": "Review history pages",
+    "latest": "Latest submissions",
+    "earlier": "Earlier submissions"
+  },
   "projectRetention": {
     "title": "Retention periods",
     "help": "Enter days until review. Leave a field blank to keep that data indefinitely. Review is required before deletion.",
