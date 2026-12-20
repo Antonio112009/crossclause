@@ -203,3 +203,17 @@ export function draftingQuestions(questions: readonly DraftingQuestion[], draft:
     ...ranked.filter(question => question.target !== active),
   ]
 }
+
+type WorkspaceDecision = { question: string; state: string; needsReview: boolean }
+
+export function openWorkspaceDraftingQuestions(
+  questions: readonly DraftingQuestion[], decisions: readonly WorkspaceDecision[],
+) {
+  const latest = new Map(decisions.map(decision => [decision.question, decision]))
+  return questions.flatMap(question => {
+    const decision = latest.get(question.id)
+    if (question.deepReview && !decision) return []
+    if (decision && decision.state !== "reopened" && !decision.needsReview) return []
+    return [{ ...question, needsReview: decision?.needsReview ?? false }]
+  })
+}

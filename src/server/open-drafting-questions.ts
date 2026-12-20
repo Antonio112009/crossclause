@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
 import { parseDraftingBrief } from "../lib/drafting-brief.ts"
-import { contractDraftingQuestions } from "../lib/drafting-questions.ts"
+import { contractDraftingQuestions, openWorkspaceDraftingQuestions } from "../lib/drafting-questions.ts"
 import { draftingDecisionRowsSql } from "./drafting-decisions.ts"
 import { withOrganisationRead, type OrganisationScope } from "./organisations.ts"
 
@@ -44,12 +44,10 @@ export function openOrganisationDraftingQuestions(pool: Pool, scope: Organisatio
     if (!rows.length) return null
     return rows.flatMap(row => {
       if (!row.projectId) return []
-      const recorded = new Map(row.recorded.map(decision => [decision.question, decision]))
-      const questions = contractDraftingQuestions(row.starterId, row.starterVersion, parseDraftingBrief(row.brief)).flatMap(question => {
-        const decision = recorded.get(question.id)
-        return !decision || decision.state === "reopened" || decision.needsReview
-          ? [{ ...question, needsReview: decision?.needsReview ?? false }] : []
-      })
+      const candidates = contractDraftingQuestions(
+        row.starterId, row.starterVersion, parseDraftingBrief(row.brief), { deepReview: true },
+      )
+      const questions = openWorkspaceDraftingQuestions(candidates, row.recorded)
       return questions.length ? [{ projectId: row.projectId, project: row.project, contractId: row.contractId,
         title: row.title, questions }] : []
     })

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import test from "node:test"
-import { contractDraftingQuestions, draftingQuestions } from "../../../src/lib/drafting-questions.ts"
+import { contractDraftingQuestions, draftingQuestions, openWorkspaceDraftingQuestions, schedulePrecedenceQuestion } from "../../../src/lib/drafting-questions.ts"
 import { findStarterVersion, starterTemplates } from "../../../src/lib/starter-templates.ts"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
@@ -111,3 +111,18 @@ test("REV-010 the working editor surfaces the current starter question without t
 
 test("REV-010 Deep Review and inspection evidence stay attached to authorised saved schedules and decisions", () =>
   runBrowserFixture("tests/requirements/REV-010/schedule-sources-browser.mjs"))
+
+
+test("REV-010 open counts exclude untouched and deferred Deep Review prompts but include reopened ones", () => {
+  const candidates = contractDraftingQuestions(null, null, {}, { deepReview: true })
+  const ordinary = candidates.filter(question => !question.deepReview).map(question => question.id)
+  const open = decisions => openWorkspaceDraftingQuestions(candidates, decisions).map(question => question.id)
+  for (const state of ["answered", "inapplicable", "deferred"]) {
+    assert.deepEqual(open([{ question: schedulePrecedenceQuestion, state, needsReview: false }]), ordinary)
+  }
+  assert.deepEqual(open([]), ordinary)
+  assert.deepEqual(open([{ question: schedulePrecedenceQuestion, state: "reopened", needsReview: false }]),
+    [...ordinary, schedulePrecedenceQuestion])
+  assert.deepEqual(open([{ question: schedulePrecedenceQuestion, state: "answered", needsReview: true }]),
+    [...ordinary, schedulePrecedenceQuestion])
+})
