@@ -38,6 +38,11 @@ try {
   const [, , organisationId, , projectId, , contractId] = new URL(contract).pathname.split("/")
   const scope = { organisationId, projectId, contractId, actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID }
   const draft = readDraft(null)
+  // Keep the sheet scrollable after the selected clause even when the host uses compact font metrics.
+  const finalClause = draft.clauses[draft.order.at(-1)]
+  finalClause.content.push(...Array.from({ length: 24 }, (_, index) => ({
+    type: "paragraph", content: [{ type: "text", text: `Synthetic closing paragraph ${index + 1}.` }],
+  })))
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).status, "saved")
   await page.goto(contract + "?clause=services")
   const editor = page.getByTestId("canvas").locator(".tiptap")
@@ -58,6 +63,28 @@ try {
   const bounds = await menu.boundingBox()
   assert(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= 1440 && bounds.y + bounds.height <= 900)
   assert(Math.abs(bounds.y - caret.bottom) < 190 || Math.abs(bounds.y + bounds.height - caret.top) < 190)
+  const scrolled = await page.getByTestId("canvas").evaluate(canvas => {
+    const before = canvas.scrollTop
+    const remaining = canvas.scrollHeight - canvas.clientHeight - before
+    canvas.scrollTop += remaining >= 96 ? 96 : -96
+    return Math.abs(canvas.scrollTop - before)
+  })
+  assert(scrolled >= 48, "the open menu's caret moves with the sheet")
+  const menuFollowsCaret = ({ from, priorLeft }) => {
+    const editor = document.querySelector(".tiptap")?.editor
+    const menu = document.querySelector(".insert-commands[open]")?.getBoundingClientRect()
+    if (!editor || !menu) return false
+    const caret = editor.view.coordsAtPos(from)
+    const expectedLeft = Math.min(Math.max(caret.left, 8), window.innerWidth - menu.width - 8)
+    return (priorLeft === undefined || Math.abs(priorLeft - caret.left) >= 32) &&
+      Math.abs(menu.left - expectedLeft) < 4 &&
+      Math.min(Math.abs(menu.top - caret.bottom - 6), Math.abs(caret.top - menu.bottom - 6)) < 4
+  }
+  await page.waitForFunction(menuFollowsCaret, { from: position })
+  await page.setViewportSize({ width: 1150, height: 790 })
+  await page.waitForFunction(menuFollowsCaret, { from: position, priorLeft: caret.left })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.waitForFunction(menuFollowsCaret, { from: position })
   await search.fill("ref")
   assert.equal(await menu.getByRole("button", { name: /footnote/ }).count(), 0)
   await page.keyboard.press("ArrowDown")

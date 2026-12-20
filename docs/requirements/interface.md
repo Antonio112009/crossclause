@@ -167,6 +167,8 @@ At an insertion point, type / to open a searchable command menu. Support /headin
 
 The first commands open the existing clause reference and footnote forms at a caret in an editable paragraph. Open the menu on a slash at the start of a paragraph or after whitespace, or through the editing toolbar. Keep the document unchanged while searching and on cancelling a form. Escape from the slash search inserts the typed slash and query as text. Escape from the toolbar-opened menu cancels it. Ignore slashes inside words, dates, fractions and web addresses.
 
+While the menu is open, follow its original editing caret when the sheet scrolls or the viewport changes. Position the menu on a side with enough space for its search and close controls. Keep its results scrollable and retain the caret used for insertion.
+
 The /variable command opens the text-variable form at the same caret as the editing toolbar, with a choice of new and already used variables.
 
 The /table command opens the table insertion form from a clause paragraph. Choose a row and column count and whether to use the first row as headers. Insert the table after that paragraph. Cancelling leaves the paragraph and its cursor unchanged. The /page-break command inserts a manual break after the current clause paragraph. Move the caret to the next block and allow undo or selecting and deleting the break. Exclude the command from list items and table cells. From a clause paragraph, /signature adds an editable table for the party, name, signature and date, and puts the caret in the party’s blank field. The table survives saving and appears in client preview and editable Word. Undo removes the entire insertion.
@@ -177,9 +179,9 @@ From a caret inside a clause, /heading opens its title form with the saved or cu
 
 From a clause paragraph, /definition opens a term and meaning form. Saving adds a clause immediately after the current clause and inserts the term at the original caret as a link to the new definition. Undo reverses both changes together.
 
-**Acceptance.** Insert a definition and link to it with /reference. Undo the insertion as a single action. Escape permits a literal slash, and typing dates, fractions or URLs does not unexpectedly invoke a command. Hide unavailable actions and enforce permissions on execution.
+**Acceptance.** Insert a definition and link to it with /reference. Undo the insertion as a single action. Escape permits a literal slash, and typing dates, fractions or URLs does not unexpectedly invoke a command. Scroll the sheet while the menu is open and insert a reference at the original caret. Hide unavailable actions and enforce permissions on execution.
 
-**Evidence.** [Keyboard and touch insertion, permissions, literal slashes and undo](../../tests/requirements/UX-012/slash.test.mjs), [localised aliases](../../tests/requirements/UX-001/interface-language.test.mjs), [table insertion](../../tests/requirements/DOC-002/tables.test.mjs), [manual page breaks](../../tests/requirements/DOC-009/page-break.test.mjs) and [text variables](../../tests/requirements/TPL-004/text-variables.test.mjs).
+**Evidence.** [Placement after scrolling and resizing, keyboard and touch insertion, permissions, literal slashes and undo](../../tests/requirements/UX-012/slash.test.mjs), [localised aliases](../../tests/requirements/UX-001/interface-language.test.mjs), [table insertion](../../tests/requirements/DOC-002/tables.test.mjs), [manual page breaks](../../tests/requirements/DOC-009/page-break.test.mjs) and [text variables](../../tests/requirements/TPL-004/text-variables.test.mjs).
 
 <a id="ux-013"></a>
 ### UX-013 · M1 · draft · Use natural language in the Command Centre
