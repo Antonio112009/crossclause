@@ -563,6 +563,25 @@ WHERE original.organisation_id IN ('$organisation', '$other_organisation')
   AND (original.project_id, original.contract_id, original.proposal_number, successor.proposal_number) = ('$project', '$contract', 1, 2);" >/dev/null
 test "$(run_sql "SELECT count(*) FROM crossclause.clause_proposal_decision
   WHERE organisation_id IN ('$organisation', '$other_organisation') AND (project_id, contract_id) = ('$project', '$contract')")" = 2
+
+node_image=$(sed -n 's/^FROM \([^ ]*\) AS tools$/\1/p' Dockerfile)
+test -n "$node_image"
+check_project_search() {
+  local database=$1 phase=$2
+  PGPASSWORD=$3 docker run --rm --network "container:$database" \
+    --env PGHOST=127.0.0.1 --env PGDATABASE=crossclause --env PGUSER=crossclause_app --env PGPASSWORD \
+    --mount "type=bind,source=$root/node_modules,target=/workspace/node_modules,readonly" \
+    --mount "type=bind,source=$root/package.json,target=/workspace/package.json,readonly" \
+    --mount "type=bind,source=$root/src,target=/workspace/src,readonly" \
+    --mount "type=bind,source=$root/tests/requirements/OPS-005,target=/workspace/tests/requirements/OPS-005,readonly" \
+    --workdir /workspace "$node_image" node tests/requirements/OPS-005/project-deletion-search.mjs \
+    "$phase" "$project" "$contract" "$organisation" "$discussion_owner" "$other_organisation" "$other_account"
+}
+# Restore the other fixture's owner role after the earlier owner-revocation scenario.
+run_sql "UPDATE crossclause.membership SET permission_role = 'owner'
+  WHERE organisation_id = '$other_organisation' AND account_id = '$other_account';" >/dev/null
+check_project_search "$source_db" seed crossclause-adapter-fixture
+
 mkdir "$work/project-before" "$work/project-after" "$work/incomplete-project-journal"
 run_sql "ALTER ROLE postgres IN DATABASE crossclause SET TimeZone TO 'Asia/Kolkata';" >/dev/null
 active_archive=$(CROSSCLAUSE_BACKUP_RETENTION_DAYS=7 bash scripts/backup-database.sh "$work/project-before" "${options[@]}")
@@ -578,6 +597,7 @@ run_sql "UPDATE crossclause.project SET archived_at = now() - interval '100 hour
   INSERT INTO crossclause.project_preservation_hold_event (organisation_id, project_id, version, request_id,
     active, reason, recorded_by, author_name)
   VALUES ('$organisation', '$project', 4, gen_random_uuid(), false, 'Fixture hold released', '$discussion_owner', 'Account A');" >/dev/null
+check_project_search "$source_db" archived crossclause-adapter-fixture
 
 request_project() {
   run_sql "$report_as_owner INSERT INTO crossclause.project_deletion_request
@@ -668,6 +688,7 @@ check_removed_project() {
     WHERE (organisation_id, project_id, client_id) = ('$organisation', '$project_sibling', '$shared_client')")" = 1
 }
 check_removed_project "$source_db"
+check_project_search "$source_db" purged crossclause-adapter-fixture
 
 after_project=$(bash scripts/backup-database.sh "$work/project-after" "${options[@]}")
 cp -- "$work/journal/.format" "$work/journal/"*.tsv "$work/incomplete-project-journal/"
@@ -703,6 +724,7 @@ for ((attempt = 0; attempt < 50; attempt++)); do
 done
 [[ $attempt -lt 50 ]]
 check_removed_project "$recovered_db"
+check_project_search "$recovered_db" restored "$CROSSCLAUSE_APP_PASSWORD"
 
 report_project() {
   bash scripts/report-project-backup-expiry.sh "$1" "$organisation" "$project" "${2:-$project_request}" "${@:3}" "${options[@]}"
