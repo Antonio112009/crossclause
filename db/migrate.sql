@@ -1013,6 +1013,15 @@ SELECT NOT EXISTS (
 \endif
 
 SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 114
+) AS apply_organisation_ownership_transfers \gset
+
+\if :apply_organisation_ownership_transfers
+  \ir migrations/0114_organisation_ownership_transfers.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (114);
+\endif
+
+SELECT NOT EXISTS (
   SELECT FROM crossclause.schema_migration WHERE version = 115
 ) AS apply_company_bank_details \gset
 

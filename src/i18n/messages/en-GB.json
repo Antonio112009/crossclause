@@ -782,6 +782,54 @@
     "latest": "Back to latest events",
     "earlier": "Earlier events"
   },
+  "organisationOwnership": {
+    "title": "Ownership transfers",
+    "reviewOffer": "Review an ownership offer",
+    "current": "Current ownership offer",
+    "offer": "Offer ownership",
+    "offered": "{sender} offered ownership to {recipient} ({role}).",
+    "expires": "Expires",
+    "factorRequired": "Confirm two-factor authentication in this session to offer, accept, decline or withdraw a transfer.",
+    "verify": "Set up or verify your second factor",
+    "recipient": "Choose a member",
+    "offerConfirm": "I confirm that {sender} is offering ownership to the selected member. If they accept, they gain access to all projects and I become a reader with access only to projects already granted to me.",
+    "send": "Send ownership offer",
+    "failed": "The offer is unavailable or has changed. Reopen this page to check its current status.",
+    "noMembers": "Invite a colleague before offering ownership.",
+    "unavailable": "Ownership transfers are temporarily unavailable.",
+    "choices": {
+      "accepted": "Accept ownership",
+      "declined": "Decline offer",
+      "withdrawn": "Withdraw offer"
+    },
+    "confirm": {
+      "accepted": "You will become an owner with access to every project. The person who made the offer becomes a reader. Their project invitations and outstanding invitations addressed to either of you will close.",
+      "declined": "This closes the offer and keeps existing access.",
+      "withdrawn": "The named member will no longer be able to accept this offer. Existing access stays in place."
+    },
+    "submit": {
+      "accepted": "Confirm ownership transfer",
+      "declined": "Confirm decline",
+      "withdrawn": "Confirm withdrawal"
+    },
+    "history": "Ownership transfer history",
+    "outcome": {
+      "accepted": "Ownership transferred",
+      "declined": "Offer declined",
+      "withdrawn": "Offer withdrawn",
+      "expired": "Offer expired"
+    },
+    "offeredAt": "Offered",
+    "endedAt": "Ended",
+    "details": "Event details",
+    "senderId": "Offering account",
+    "recipientId": "Recipient account",
+    "offerId": "Offer request",
+    "decisionId": "Decision request",
+    "emptyHistory": "No completed or expired transfers.",
+    "latest": "Back to latest events",
+    "earlier": "Earlier events"
+  },
   "organisationSecurity": {
     "later": "Set up later",
     "title": "Security",
