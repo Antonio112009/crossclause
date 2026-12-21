@@ -76,7 +76,7 @@ try {
   await owner.getByLabel("Our party’s role", { exact: true }).fill(role)
   await button(owner, "Save drafting brief").click()
   await owner.waitForURL(first.contract)
-  await owner.getByRole("banner").getByText(`· Our role · ${role}`, { exact: true }).waitFor()
+  await owner.getByTestId("canvas").getByText(`· Our role · ${role}`, { exact: true }).waitFor()
   await button(owner.getByRole("banner"), "Switch organisation").getByText(firstName, { exact: true }).waitFor()
   await owner.getByRole("banner").getByText(projectName, { exact: true }).waitFor()
 

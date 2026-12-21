@@ -5,12 +5,13 @@ import { useRef, type RefObject } from "react"
 import { Menu } from "@base-ui/react/menu"
 import { Check, ChevronDown } from "lucide-react"
 import { useTranslations } from "next-intl"
+import type { DraftParticipant } from "@/lib/draft-save"
 import { Button } from "@/components/ui/button"
 
 const views = ["write", "read", "structure"] as const
 export type ContractView = typeof views[number]
 
-export function ContractViewMenu({ view, canWrite, ready, darkSheet, changeView, changeSheet, container }: {
+export function ContractViewMenu({ view, canWrite, ready, darkSheet, changeView, changeSheet, container, outline, inspector, compact }: {
   view: ContractView
   canWrite: boolean
   ready: boolean
@@ -18,8 +19,15 @@ export function ContractViewMenu({ view, canWrite, ready, darkSheet, changeView,
   changeView: (view: ContractView) => void
   changeSheet: (dark: boolean) => void
   container: RefObject<HTMLDivElement | null>
+  outline: { open: boolean; toggle: () => void }
+  inspector: { open: boolean; toggle: () => void }
+  compact?: {
+    revision: number; versionsHref: string; clause?: string; questions?: string
+    colleagues: DraftParticipant[]; showCursors: boolean; changeCursors: (value: boolean) => void
+  }
 }) {
   const t = useTranslations("editorView")
+  const status = useTranslations("editorStatus")
   const focusEditor = useRef(false)
   return <Menu.Root modal={false} onOpenChange={open => { if (open) focusEditor.current = false }}>
     <Menu.Trigger render={<Button className="contract-view-trigger" size="sm" variant="outline" />} disabled={!ready}>
@@ -43,7 +51,30 @@ export function ContractViewMenu({ view, canWrite, ready, darkSheet, changeView,
             <Menu.CheckboxItem checked={darkSheet} onCheckedChange={changeSheet} disabled={view === "structure"} closeOnClick>
               {t("darkSheet")}<Menu.CheckboxItemIndicator><Check size={14} aria-hidden="true" /></Menu.CheckboxItemIndicator>
             </Menu.CheckboxItem>
+            <Menu.CheckboxItem checked={outline.open} onCheckedChange={outline.toggle} closeOnClick>
+              {status("outline")}<Menu.CheckboxItemIndicator><Check size={14} aria-hidden="true" /></Menu.CheckboxItemIndicator>
+            </Menu.CheckboxItem>
+            <Menu.CheckboxItem checked={inspector.open} onCheckedChange={inspector.toggle} closeOnClick>
+              {status("inspector")}<Menu.CheckboxItemIndicator><Check size={14} aria-hidden="true" /></Menu.CheckboxItemIndicator>
+            </Menu.CheckboxItem>
           </Menu.Group>
+          {compact && <Menu.Group className="view-compact-status">
+            <Menu.Separator />
+            <Menu.LinkItem className="view-revision" href={compact.versionsHref}>
+              {status("revision", { number: compact.revision })}
+            </Menu.LinkItem>
+            {compact.clause && <Menu.GroupLabel>{compact.clause}</Menu.GroupLabel>}
+            {compact.questions && <Menu.GroupLabel>{compact.questions}</Menu.GroupLabel>}
+            {compact.colleagues.length > 0 && <>
+              <Menu.GroupLabel>{status("connected")}</Menu.GroupLabel>
+              <ul className="view-colleagues" aria-label={status("connected")}>
+                {compact.colleagues.map(person => <li key={person.id}>{person.name} · {status(person.mode)}</li>)}
+              </ul>
+              <Menu.CheckboxItem checked={compact.showCursors} onCheckedChange={compact.changeCursors} closeOnClick>
+                {status("cursors")}<Menu.CheckboxItemIndicator><Check size={14} aria-hidden="true" /></Menu.CheckboxItemIndicator>
+              </Menu.CheckboxItem>
+            </>}
+          </Menu.Group>}
         </Menu.Popup>
       </Menu.Positioner>
     </Menu.Portal>

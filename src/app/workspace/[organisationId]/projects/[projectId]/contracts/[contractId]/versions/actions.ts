@@ -28,7 +28,7 @@ async function writeScope(organisationId: string, projectId: string, contractId:
 }
 
 export async function nameSnapshot(organisationId: string, projectId: string, contractId: string,
-  id: string, revision: number, _previous: string | null, form: FormData) {
+  id: string, revision: number, showNamedFirst: boolean, _previous: string | null, form: FormData) {
   const identity = await writeScope(organisationId, projectId, contractId)
   if (!identity) return "Could not verify this request."
   const value = form.get("name")
@@ -36,7 +36,8 @@ export async function nameSnapshot(organisationId: string, projectId: string, co
   if (!validSnapshotName(name)) return "Enter a name for the snapshot."
   const saved = await nameContractSnapshot(identity.pool, identity.scope, { id, revision, name }).catch(() => null)
   if (!saved) return "Could not name this revision. Try again."
-  redirect(`${identity.href}/versions?compare=${saved.revision}`)
+  revalidatePath(identity.href + "/versions")
+  redirect(`${identity.href}/versions?compare=${saved.revision}${showNamedFirst ? "&history=named" : ""}`)
 }
 
 export async function changeSnapshotLabel(organisationId: string, projectId: string, contractId: string,

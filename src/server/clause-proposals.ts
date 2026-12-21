@@ -2,7 +2,7 @@
 import type { Pool } from "pg"
 import { relatedClauseIds } from "../lib/clause-impact.ts"
 import { validClauseNoteRange, type ClauseNoteRange } from "../lib/clause-notes.ts"
-import { proposalExplanationLimit, proposalReplacement, type ProposalResult } from "../lib/clause-proposals.ts"
+import { proposalExplanationLimit, proposalReplacement, type OpenClauseProposal, type OpenClauseProposals, type ProposalResult } from "../lib/clause-proposals.ts"
 import { normaliseRationaleText, readRationaleSources, type RationaleSource } from "../lib/clause-rationale.ts"
 import { isClauseId, readClauseProposalPassage, readDraft, type ClauseId } from "../lib/contract.ts"
 import { contractRevisionNumber } from "../lib/contract-links.ts"
@@ -18,7 +18,9 @@ type ProposalInput = {
 type ClauseProposal = {
   id: string; number: number; revision: number; from: number; to: number; original: string; replacement: string
   reason: string; expectedEffect: string; scenario: string | null; sources: RationaleSource[]
-  author: string; recordedAt: Date; status: "proposed" | "held" | "accepted" | "rejected"
+  author: string; recordedAt: Date; status: "proposed" | "held" | "accepted" | "rejected" | "withdrawn" | "superseded"
+  dispositionReason: string | null; dispositionAuthor: string | null; dispositionAt: Date | null
+  successorNumber: number | null; successorRevision: number | null
 }
 
 const pageSize = 15
@@ -26,23 +28,29 @@ const pageSize = 15
 export function readClauseProposals(pool: Pool, scope: ContractScope, detail: { clause: ClauseId; before?: number; focus?: number }) {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<ClauseProposal & { draft: unknown }>(`
-      SELECT proposal_id AS id, proposal_number AS number, base_revision AS revision,
-        range_start AS "from", range_end AS "to", original_text AS original, replacement_text AS replacement,
-        reason, expected_effect AS "expectedEffect", risk_scenario AS scenario, sources, proposal.author_name AS author,
-        recorded_at AS "recordedAt", saved.draft, coalesce(decision.status, 'proposed') AS status
+      SELECT proposal.proposal_id AS id, proposal.proposal_number AS number, proposal.base_revision AS revision,
+        proposal.range_start AS "from", proposal.range_end AS "to", proposal.original_text AS original, proposal.replacement_text AS replacement,
+        proposal.reason, proposal.expected_effect AS "expectedEffect", proposal.risk_scenario AS scenario, proposal.sources, proposal.author_name AS author,
+        proposal.recorded_at AS "recordedAt", saved.draft, coalesce(decision.status, 'proposed') AS status,
+        decision.reason AS "dispositionReason", decision.author_name AS "dispositionAuthor",
+        decision.decided_at AS "dispositionAt", successor.proposal_number AS "successorNumber",
+        successor.base_revision AS "successorRevision"
       FROM crossclause.clause_change_proposal AS proposal
       JOIN crossclause.contract_revision AS saved
         ON (saved.organisation_id, saved.project_id, saved.contract_id, saved.revision)
           = (proposal.organisation_id, proposal.project_id, proposal.contract_id, proposal.base_revision)
       LEFT JOIN LATERAL (
-        SELECT status FROM crossclause.clause_proposal_decision AS decision
+        SELECT status, reason, author_name, decided_at, successor_id FROM crossclause.clause_proposal_decision AS decision
         WHERE (decision.organisation_id, decision.project_id, decision.contract_id, decision.proposal_id)
           = (proposal.organisation_id, proposal.project_id, proposal.contract_id, proposal.proposal_id)
         ORDER BY decision_order DESC LIMIT 1
       ) AS decision ON true
+      LEFT JOIN crossclause.clause_change_proposal AS successor
+        ON (successor.organisation_id, successor.project_id, successor.contract_id, successor.proposal_id)
+          = (proposal.organisation_id, proposal.project_id, proposal.contract_id, decision.successor_id)
       WHERE (proposal.organisation_id, proposal.project_id, proposal.contract_id, proposal.clause_id) = ($1, $2, $3, $4)
-        AND ($5::integer IS NULL OR proposal_number < $5) AND ($6::integer IS NULL OR proposal_number = $6)
-      ORDER BY proposal_number DESC LIMIT $7
+        AND ($5::integer IS NULL OR proposal.proposal_number < $5) AND ($6::integer IS NULL OR proposal.proposal_number = $6)
+      ORDER BY proposal.proposal_number DESC LIMIT $7
     `, [scope.organisationId, scope.projectId, scope.contractId, detail.clause, detail.before ?? null, detail.focus ?? null, pageSize + 1])
     const drafts = new Map<number, ReturnType<typeof readDraft>>()
     const entries = rows.slice(0, pageSize).map(({ draft, ...entry }) => {
@@ -56,6 +64,52 @@ export function readClauseProposals(pool: Pool, scope: ContractScope, detail: { 
         draft: saved, related: relatedClauseIds(saved, detail.clause) }
     })
     return { entries, next: rows.length > pageSize ? entries.at(-1)?.number : undefined }
+  })
+}
+
+export function readOpenClauseProposals(pool: Pool, scope: ContractScope, detail: {
+  clause: ClauseId; revision: number; before: number | null
+}): Promise<OpenClauseProposals | null> {
+  const { clause, revision, before } = detail
+  return withOrganisationRead(pool, scope, async client => {
+    const keys = [scope.organisationId, scope.projectId, scope.contractId, clause, revision]
+    const { rowCount } = await client.query(`
+      SELECT FROM crossclause.contract AS contract
+      JOIN crossclause.contract_revision AS current
+        ON (current.organisation_id, current.project_id, current.contract_id, current.revision)
+          = (contract.organisation_id, contract.project_id, contract.contract_id, contract.head_revision)
+      WHERE (contract.organisation_id, contract.project_id, contract.contract_id) = ($1, $2, $3)
+        AND current.revision = $5 AND (current.draft -> 'clauses') ? $4
+        AND crossclause.can_discuss_contract($1, $2, $3)
+    `, keys)
+    if (!rowCount) return null
+    const { rows } = await client.query<OpenClauseProposal>(`
+      SELECT proposal_number AS number, base_revision AS "baseRevision",
+        coalesce(decision.status, 'proposed') AS status, original_text AS original, replacement_text AS replacement,
+        CASE WHEN NOT EXISTS (
+          SELECT FROM crossclause.contract_revision AS intermediate
+          WHERE (intermediate.organisation_id, intermediate.project_id, intermediate.contract_id) = ($1, $2, $3)
+            AND intermediate.revision > proposal.base_revision AND intermediate.revision <= $5
+            AND crossclause.clause_wording(intermediate.draft -> 'clauses' -> $4)
+              IS DISTINCT FROM crossclause.clause_wording(base.draft -> 'clauses' -> $4)
+        ) THEN jsonb_build_object('from', range_start, 'to', range_end) END AS range
+      FROM crossclause.clause_change_proposal AS proposal
+      JOIN crossclause.contract_revision AS base
+        ON (base.organisation_id, base.project_id, base.contract_id, base.revision)
+          = (proposal.organisation_id, proposal.project_id, proposal.contract_id, proposal.base_revision)
+      LEFT JOIN LATERAL (
+        SELECT status FROM crossclause.clause_proposal_decision AS decision
+        WHERE (decision.organisation_id, decision.project_id, decision.contract_id, decision.proposal_id)
+          = (proposal.organisation_id, proposal.project_id, proposal.contract_id, proposal.proposal_id)
+        ORDER BY decision_order DESC LIMIT 1
+      ) AS decision ON true
+      WHERE (proposal.organisation_id, proposal.project_id, proposal.contract_id, proposal.clause_id) = ($1, $2, $3, $4)
+        AND base_revision <= $5 AND ($6::integer IS NULL OR proposal_number < $6)
+        AND (decision.status IS NULL OR decision.status = 'held')
+      ORDER BY proposal_number DESC LIMIT $7
+    `, [...keys, before, pageSize + 1])
+    const entries = rows.slice(0, pageSize)
+    return { entries, next: rows.length > pageSize ? entries.at(-1)?.number ?? null : null }
   })
 }
 

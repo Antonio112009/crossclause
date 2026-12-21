@@ -1004,6 +1004,15 @@ SELECT NOT EXISTS (
 \endif
 
 SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 110
+) AS apply_clause_proposal_dispositions \gset
+
+\if :apply_clause_proposal_dispositions
+  \ir migrations/0110_clause_proposal_dispositions.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (110);
+\endif
+
+SELECT NOT EXISTS (
   SELECT FROM crossclause.schema_migration WHERE version = 111
 ) AS apply_contract_proposal_batch_origin \gset
 
@@ -1019,6 +1028,15 @@ SELECT NOT EXISTS (
 \if :apply_rationale_drafting_answers
   \ir migrations/0112_rationale_drafting_answers.sql
   INSERT INTO crossclause.schema_migration (version) VALUES (112);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 114
+) AS apply_organisation_ownership_transfers \gset
+
+\if :apply_organisation_ownership_transfers
+  \ir migrations/0114_organisation_ownership_transfers.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (114);
 \endif
 
 SELECT NOT EXISTS (

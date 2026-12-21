@@ -74,9 +74,11 @@ export function listContracts(pool: Pool, scope: ProjectScope): Promise<Contract
   })
 }
 
-export function listProjectContractEntries(pool: Pool, scope: ProjectScope) {
+export function listProjectContractEntries(pool: Pool, scope: ProjectScope, contractId: string | null = null) {
   return withOrganisationRead(pool, scope, async client => {
     const result = await client.query<ContractSummary & {
+      folderId: string | null
+      revision: number
       reviewStatus: ContractReviewStatus | null
       starterId: string | null
       fromProjectTemplate: boolean
@@ -87,6 +89,7 @@ export function listProjectContractEntries(pool: Pool, scope: ProjectScope) {
         SELECT crossclause.can_edit_project($1, $2) AS can_edit
       )
       SELECT contract.contract_id AS id, contract.title, contract.starter_template_id AS "starterId",
+        contract.folder_id AS "folderId", contract.head_revision AS revision,
         contract.project_template_id IS NOT NULL AS "fromProjectTemplate",
         CASE WHEN project_access.can_edit THEN revision.drafting_brief->>'transactionType' END AS "transactionType",
         CASE WHEN project_access.can_edit THEN array_remove(ARRAY[
@@ -110,8 +113,9 @@ export function listProjectContractEntries(pool: Pool, scope: ProjectScope) {
         ON (decision.organisation_id, decision.project_id, decision.contract_id, decision.revision)
           = (request.organisation_id, request.project_id, request.contract_id, request.revision)
       WHERE contract.organisation_id = $1 AND contract.project_id = $2
+      AND ($4::uuid IS NULL OR contract.contract_id = $4)
       ORDER BY contract.title, contract.contract_id
-    `, [scope.organisationId, scope.projectId, scope.actorId])
+    `, [scope.organisationId, scope.projectId, scope.actorId, contractId])
     return result.rows
   })
 }

@@ -178,6 +178,10 @@ export type DraftingGuidance = {
   actions?: Record<string, (previous: string | null, form: FormData) => Promise<string | null>>
 }
 
+export function draftingQuestionIsOpen(decision: Pick<DraftingDecision, "state" | "needsReview"> | undefined) {
+  return !decision || decision.state === "reopened" || decision.needsReview
+}
+
 export function isDraftingDecisionState(value: unknown): value is DraftingDecisionState {
   return typeof value === "string" && Object.hasOwn(draftingDecisionLabels, value)
 }
