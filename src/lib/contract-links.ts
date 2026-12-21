@@ -44,6 +44,11 @@ export function proposalHistoryLink(href: string, clause: ClauseId, revision: nu
   return contractLink(href + "/proposals", { clause, revision }) + "&proposal=" + number + "#proposal-" + number
 }
 
+export function draftingAnswerRationaleLink(path: string, answer: { revision: number; clause: ClauseId; question: string; id: string }) {
+  const rationale = contractLink(path + "/rationale", { revision: answer.revision, clause: answer.clause })
+  return rationale + "&" + new URLSearchParams({ question: answer.question, answer: answer.id })
+}
+
 export function contractContinuation(value: unknown) {
   if (typeof value !== "string" || value.length > 300 || !contractPath.test(value.split("?", 1)[0])) return undefined
   const destination = new URL(value, localOrigin)
