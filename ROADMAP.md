@@ -94,7 +94,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [x] [OPS-001](docs/requirements/operations.md#ops-001) Self-host the service · `verified` · `passed`
 - [ ] [OPS-002](docs/requirements/operations.md#ops-002) Protect data · `draft` · `partial`
 - [ ] [OPS-003](docs/requirements/operations.md#ops-003) Keep an audit trail · `draft` · `partial`
-- [ ] [OPS-004](docs/requirements/operations.md#ops-004) Restore an installation · `draft` · `partial`
+- [x] [OPS-004](docs/requirements/operations.md#ops-004) Restore an installation · `verified` · `passed`
 - [x] [OPS-005](docs/requirements/operations.md#ops-005) Manage retention · `verified` · `passed`
 - [x] [ORG-001](docs/requirements/workspace.md#org-001) Create and switch organisations · `verified` · `passed`
 - [ ] [ORG-002](docs/requirements/workspace.md#org-002) Manage membership and permissions · `draft` · `partial`
@@ -138,7 +138,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [x] [UX-007](docs/requirements/interface.md#ux-007) Inspect references alongside work in progress · `verified` · `passed`
 - [x] [UX-008](docs/requirements/interface.md#ux-008) Choose how to start a contract · `verified` · `passed`
 - [x] [UX-012](docs/requirements/interface.md#ux-012) Insert structured content with slash commands · `verified` · `passed`
-- [ ] [UX-014](docs/requirements/interface.md#ux-014) Work from one editor toolbar, menus and a status bar · `draft` · `untested`
+- [ ] [UX-014](docs/requirements/interface.md#ux-014) Work from one editor toolbar, menus and a status bar · `draft` · `partial`
 
 </details>
 

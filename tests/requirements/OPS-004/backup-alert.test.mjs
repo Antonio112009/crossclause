@@ -29,6 +29,13 @@ async function alertFixture(t) {
   }
 }
 
+test("OPS-004 the shipped timer configures one UTC backup per day with catch-up enabled", async () => {
+  const timer = await readFile(new URL("crossclause-backup.timer", deployment), "utf8")
+  assert.deepEqual(timer.match(/^OnCalendar=.*$/gm), ["OnCalendar=*-*-* 02:15:00 UTC"])
+  assert.match(timer, /^Persistent=true$/m)
+  assert.match(timer, /^WantedBy=timers\.target$/m)
+})
+
 test("OPS-004 a missing marker leaves the host failure alert available without a delivery hook", async t => {
   const fixture = await alertFixture(t)
   const backup = await readFile(new URL("crossclause-backup.service", deployment), "utf8")

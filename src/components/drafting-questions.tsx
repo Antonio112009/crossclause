@@ -11,9 +11,9 @@ import { DraftingScheduleLinks, DraftingScheduleSources } from "@/components/dra
 import { Button, buttonVariants } from "@/components/ui/button"
 import { noteLength } from "@/lib/clause-notes"
 import { appendDraftingWording, clauseStart, references, targetClause, targetLabel, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
-import { contractLink } from "@/lib/contract-links"
+import { contractLink, draftingAnswerRationaleLink } from "@/lib/contract-links"
 import {
-  conditionalDraftingQuestions, draftingDecisionLabels, draftingQuestionCopy, draftingQuestions, inspectionPeriodQuestion, schedulePrecedenceQuestion,
+  conditionalDraftingQuestions, draftingDecisionLabels, draftingQuestionCopy, draftingQuestionIsOpen, draftingQuestions, inspectionPeriodQuestion, schedulePrecedenceQuestion,
   type DraftingDecision, type DraftingGuidance, type DraftingScheduleEvidence,
 } from "@/lib/drafting-questions"
 
@@ -182,6 +182,9 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
           target="_blank" rel="noopener" aria-label={t("history.questionLink", { question: questionText })}>
           {t("history.link")}
         </a>
+        {action && decision.state === "answered" && decision.clause && !past && !decision.needsReview &&
+          <a className="stored-project-link" target="_blank" rel="noopener"
+            href={draftingAnswerRationaleLink(contractHref, { ...decision, clause: decision.clause })}>{t("useInRationale")}</a>}
       </div>
       {editor && action && target && !past && !decision.needsReview && decision.state === "answered" && decision.body &&
         <DraftingAnswerWording editor={editor} target={target} heading={question.heading} decision={decision} />}
@@ -252,7 +255,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   const unanswered = ranked.filter(question => {
     if (question.deepReview && level !== "Deep Review") return false
     const decision = decisions.get(question.id)
-    return !decision || decision.state === "reopened" || decision.needsReview
+    return draftingQuestionIsOpen(decision)
   })
   const open = unanswered.filter(question =>
     (interview?.scope !== "clause" || question.target === interview.anchor) &&

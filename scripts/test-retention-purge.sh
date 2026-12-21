@@ -546,12 +546,22 @@ test "$(run_sql "SELECT count(*) FROM crossclause.clause_rationale
 run_sql "INSERT INTO crossclause.clause_change_proposal
   (organisation_id, project_id, contract_id, proposal_id, proposal_number, clause_id, base_revision,
     range_start, range_end, original_text, replacement_text, reason, expected_effect, sources, author_id, author_name)
-SELECT organisation_id, project_id, contract_id, gen_random_uuid(), 1, 'fixture', revision,
+SELECT organisation_id, project_id, contract_id, gen_random_uuid(), number, 'fixture', revision,
   1, 7, 'Agreed', 'Updated', 'Fictional proposal reason', 'Fictional expected effect', '[]', created_by, 'Fixture author'
-FROM crossclause.contract_revision
+FROM crossclause.contract_revision CROSS JOIN generate_series(1, 2) AS sequence(number)
 WHERE organisation_id IN ('$organisation', '$other_organisation')
   AND (project_id, contract_id, revision) = ('$project', '$contract', 1);" >/dev/null
 test "$(run_sql "SELECT count(*) FROM crossclause.clause_change_proposal
+  WHERE organisation_id IN ('$organisation', '$other_organisation') AND (project_id, contract_id) = ('$project', '$contract')")" = 4
+run_sql "INSERT INTO crossclause.clause_proposal_decision
+  (organisation_id, project_id, contract_id, batch_id, proposal_id, reviewed_revision, status, reason, successor_id, author_id, author_name)
+SELECT original.organisation_id, original.project_id, original.contract_id, gen_random_uuid(), original.proposal_id,
+  original.base_revision, 'superseded', 'Fictional replacement', successor.proposal_id, original.author_id, original.author_name
+FROM crossclause.clause_change_proposal AS original
+JOIN crossclause.clause_change_proposal AS successor USING (organisation_id, project_id, contract_id)
+WHERE original.organisation_id IN ('$organisation', '$other_organisation')
+  AND (original.project_id, original.contract_id, original.proposal_number, successor.proposal_number) = ('$project', '$contract', 1, 2);" >/dev/null
+test "$(run_sql "SELECT count(*) FROM crossclause.clause_proposal_decision
   WHERE organisation_id IN ('$organisation', '$other_organisation') AND (project_id, contract_id) = ('$project', '$contract')")" = 2
 
 node_image=$(sed -n 's/^FROM \([^ ]*\) AS tools$/\1/p' Dockerfile)
@@ -656,7 +666,7 @@ test "$(purge_discussion "$organisation" "$discussion_request")" = completed
 
 check_removed_project() {
   local database=$1 table
-  for table in project contract contract_revision contract_snapshot clause_change_proposal clause_note \
+  for table in project contract contract_revision contract_snapshot clause_change_proposal clause_proposal_decision clause_note \
       clause_note_activity clause_note_reaction clause_rationale \
       document_conversation document_conversation_turn document_export_event integrity_run integrity_assignment_receipt \
       integrity_finding_assignment contract_clause_search project_client; do
@@ -666,6 +676,8 @@ check_removed_project() {
   test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.project
     WHERE (organisation_id, project_id) IN (('$other_organisation', '$project'), ('$organisation', '$project_sibling'))")" = 2
   test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.clause_change_proposal
+    WHERE (organisation_id, project_id) = ('$other_organisation', '$project')")" = 2
+  test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.clause_proposal_decision
     WHERE (organisation_id, project_id) = ('$other_organisation', '$project')")" = 1
   test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.clause_rationale
     WHERE (organisation_id, project_id) = ('$other_organisation', '$project')")" = 1
