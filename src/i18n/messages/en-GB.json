@@ -934,6 +934,15 @@
     }
   },
   "textVariables": {
+    "projectClientNames": {
+      "load": "Load project client names",
+      "loading": "Loading project client names…",
+      "failed": "Could not load client names. Try again or enter a value manually.",
+      "empty": "No linked client names are available in this project.",
+      "source": "Project client name",
+      "choose": "Choose a client name",
+      "option": "{value} · Client version {version}"
+    },
     "partyNames": {
       "load": "Load party names from the drafting brief",
       "loading": "Loading party names…",
