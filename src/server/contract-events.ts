@@ -69,11 +69,16 @@ export async function workingDraftEvents(runtime: AuthRuntime, request: Request,
     : undefined
   let lastColleagues: string | undefined
   let lastCanEdit: boolean | undefined
+  let lastCanExport: boolean | undefined
   function revisionFrame(current: NonNullable<typeof initial>) {
     let frame = current.update ? `id: ${current.revision}\nevent: revision\ndata: ${JSON.stringify(current.update)}\n\n` : ""
     if (lastCanEdit !== current.canEdit) {
       lastCanEdit = current.canEdit
       frame += `event: editing\ndata: ${current.canEdit}\n\n`
+    }
+    if (lastCanExport !== current.canExport) {
+      lastCanExport = current.canExport
+      frame += `event: export-access\ndata: ${current.canExport}\n\n`
     }
     if (presence) {
       const colleagues = JSON.stringify(presence.colleagues())

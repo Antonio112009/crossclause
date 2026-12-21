@@ -7,6 +7,7 @@ export function useDraftEvents(url: string | undefined, mode: DraftParticipant["
   const [status, setStatus] = useState<"connecting" | "connected" | "reconnecting" | "unavailable">("connecting")
   const [incoming, setIncoming] = useState<ConfirmedDraft>()
   const [canEdit, setCanEdit] = useState<boolean>()
+  const [canExport, setCanExport] = useState<boolean>()
   const [colleagues, setColleagues] = useState<DraftParticipant[]>([])
   const tab = useRef<string | undefined>(undefined)
   const seen = useRef<number | undefined>(undefined)
@@ -55,6 +56,10 @@ export function useDraftEvents(url: string | undefined, mode: DraftParticipant["
       stream.addEventListener("editing", (event: MessageEvent<string>) => {
         if (lifetime.signal.aborted || (event.data !== "true" && event.data !== "false")) return
         setCanEdit(event.data === "true")
+      })
+      stream.addEventListener("export-access", (event: MessageEvent<string>) => {
+        if (lifetime.signal.aborted || (event.data !== "true" && event.data !== "false")) return
+        setCanExport(event.data === "true")
       })
       stream.addEventListener("revision", (event: MessageEvent<string>) => {
         if (lifetime.signal.aborted) return
@@ -112,5 +117,5 @@ export function useDraftEvents(url: string | undefined, mode: DraftParticipant["
     }).catch(() => { if (sequence.current === serial) sentCursor.current = undefined })
   }, [mode, url])
 
-  return { status, incoming, canEdit, colleagues, publishCursor }
+  return { status, incoming, canEdit, canExport, colleagues, publishCursor }
 }

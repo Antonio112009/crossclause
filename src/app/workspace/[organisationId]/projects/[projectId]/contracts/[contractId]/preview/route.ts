@@ -25,6 +25,7 @@ export async function GET(request: Request, { params }: {
     if (showLogo && layout !== null) return new Response(null, { status: 404, headers })
     const source = await readClientRevision(pool, scope, revision, { requireEdit: layout !== null })
     if (!source) return new Response(null, { status: 404, headers })
+    if (request.method === "HEAD" && !showLogo && layout === null) return new Response(null, { headers })
     let letterhead = source.letterhead
     if (layout === "plain") letterhead = undefined
     else if (layout !== null) {
@@ -42,3 +43,5 @@ export async function GET(request: Request, { params }: {
     return new Response(null, { status: 503, headers })
   }
 }
+
+export const HEAD = GET
