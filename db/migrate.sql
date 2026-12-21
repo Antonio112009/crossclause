@@ -994,4 +994,67 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (108);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 109
+) AS apply_clause_proposal_decisions \gset
+
+\if :apply_clause_proposal_decisions
+  \ir migrations/0109_clause_proposal_decisions.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (109);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 110
+) AS apply_clause_proposal_dispositions \gset
+
+\if :apply_clause_proposal_dispositions
+  \ir migrations/0110_clause_proposal_dispositions.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (110);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 111
+) AS apply_contract_proposal_batch_origin \gset
+
+\if :apply_contract_proposal_batch_origin
+  \ir migrations/0111_contract_proposal_batch_origin.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (111);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 112
+) AS apply_rationale_drafting_answers \gset
+
+\if :apply_rationale_drafting_answers
+  \ir migrations/0112_rationale_drafting_answers.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (112);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 114
+) AS apply_organisation_ownership_transfers \gset
+
+\if :apply_organisation_ownership_transfers
+  \ir migrations/0114_organisation_ownership_transfers.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (114);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 115
+) AS apply_company_bank_details \gset
+
+\if :apply_company_bank_details
+  \ir migrations/0115_company_bank_details.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (115);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 116
+) AS apply_company_bank_details_insertion \gset
+
+\if :apply_company_bank_details_insertion
+  \ir migrations/0116_company_bank_details_insertion.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (116);
+\endif
+
 COMMIT;

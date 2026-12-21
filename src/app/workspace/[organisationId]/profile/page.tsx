@@ -47,7 +47,10 @@ export default async function CompanyProfilePage({ params, searchParams }: {
 
   return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
     <Link href={workspace} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
-    <header className="workspace-intro"><h1>{organisationText("profile")}</h1></header>
+    <header className="workspace-intro project-heading">
+      <h1>{organisationText("profile")}</h1>
+      <Link href={workspace + "/bank-details"} className="stored-project-link" prefetch={false}>{organisationText("bankDetails")}</Link>
+    </header>
     <section className="identity-card" aria-label={t("details")}>
       {profile && <p role="status">
         {t("version", { version: profile.version })} · {t(companyProfileComplete(profile) ? "complete" : "draft")} · <time dateTime={profile.createdAt.toISOString()}>

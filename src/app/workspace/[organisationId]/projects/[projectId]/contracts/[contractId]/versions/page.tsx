@@ -102,7 +102,7 @@ function revisionNumber(value: string | string[] | undefined) {
 
 export default async function VersionsPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
-  searchParams: Promise<{ before?: string | string[]; compare?: string | string[]; against?: string | string[]; undo?: string | string[]; copy?: string | string[]; history?: string | string[] }>
+  searchParams: Promise<{ nameRevision?: string | string[]; before?: string | string[]; compare?: string | string[]; against?: string | string[]; undo?: string | string[]; copy?: string | string[]; history?: string | string[] }>
 }) {
   const { organisationId, projectId, contractId } = await params
   const identity = await workspaceIdentity(organisationId)
@@ -110,8 +110,10 @@ export default async function VersionsPage({ params, searchParams }: {
   if (![organisationId, projectId, contractId].every(validUuid)) notFound()
 
   const query = await searchParams
+  const nameRevision = revisionNumber(query.nameRevision)
   const before = revisionNumber(query.before)
   const showingEdits = query.history === "edits"
+  const showNamedFirst = nameRevision !== undefined || query.history === "named"
   const copyId = query.copy
   if (copyId !== undefined && (typeof copyId !== "string" || !validUuid(copyId))) notFound()
   const compare = revisionNumber(query.compare)
@@ -134,6 +136,8 @@ export default async function VersionsPage({ params, searchParams }: {
   if (!history) return <IdentityUnavailable />
   const [head, { revisions, olderThan }, selected, snapshots, signing, target, reviewRequests, organisation, labels, editHistory] = history
   if (!head || (compare !== undefined && !selected) || (against !== undefined && !target)) notFound()
+  if (nameRevision !== undefined && (!head.canEdit || nameRevision > head.revision ||
+    compare !== undefined || undo !== undefined || copyId !== undefined || showingEdits || before !== undefined)) notFound()
   let undoPreview = null
   if (undo !== undefined) {
     if (!head.canEdit || undo > head.revision) notFound()
@@ -179,7 +183,7 @@ export default async function VersionsPage({ params, searchParams }: {
       ? readComparisonRationale(pool, scope, earlier.revision, later.revision, rationaleClauses).catch(() => null) : undefined,
   ])
   const [companyText, copyText] = await Promise.all([getTranslations("contractCompanyProfile"), getTranslations("snapshotCopy")])
-  const revisionToName = selected?.revision ?? head.revision
+  const revisionToName = nameRevision ?? selected?.revision ?? head.revision
   const starterName = findStarterVersion(head.starterId, head.starterVersion)?.title ?? head.starterId
   const defaultCopyTitle = head.title.length + copySuffix.length <= contractTitleLimit ? head.title + copySuffix : head.title
 
@@ -230,6 +234,8 @@ export default async function VersionsPage({ params, searchParams }: {
     getTranslations("draftingDecisions"),
   ])
 
+  const fileText = await getTranslations("editorFile")
+
   return <IdentityShell wide actions={<SignOutButton />}>
     <Link href={contractHref} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
     <header className="workspace-intro">
@@ -240,7 +246,7 @@ export default async function VersionsPage({ params, searchParams }: {
     <section className="workspace-projects" aria-labelledby="named-snapshots-title">
       <h2 id="named-snapshots-title">Named snapshots</h2>
       {head.canEdit && <NameForm
-        action={nameSnapshot.bind(null, organisationId, projectId, contractId, randomUUID(), revisionToName)}
+        action={nameSnapshot.bind(null, organisationId, projectId, contractId, randomUUID(), revisionToName, showNamedFirst)}
         label={`Snapshot name for revision ${revisionToName}`} createLabel="Save snapshot"
         nameLimit={snapshotNameLimit} inputId="item-name" />}
       {snapshots.length ? <ul className="organisation-list">
@@ -364,46 +370,49 @@ export default async function VersionsPage({ params, searchParams }: {
     {editHistory ? <ContractEditHistory history={editHistory} contractHref={contractHref} versionsHref={versionsHref} actorId={identity.actor.id}
       before={before} compare={compare} against={against} /> : <section className="workspace-projects" aria-labelledby="version-history-title">
       <h2 id="version-history-title">Version history</h2>
-      <Link className="workspace-back" href={versionsHref + "?history=edits#edit-history-title"}>{editHistoryText("open")}</Link>
-      {revisions.length > 0 ? <ul className="organisation-list">
-        {revisions.map(revision => <li key={revision.revision} id={"revision-" + revision.revision} className="version-row">
-          <div className="organisation-title">
-            <strong>Revision {revision.revision}{revision.revision === head.revision && " · Current"}</strong>
-            <span>
-              {revision.authorName}{revision.authorId === identity.actor.id && " (you)"} ·{" "}
-              <time dateTime={revision.savedAt.toISOString()}>{utcDate.format(revision.savedAt)} UTC</time>
-            </span>
-            {revision.restoredFrom !== null && <span>Restored from revision {revision.restoredFrom}</span>}
-            {revision.undoesRevision !== null &&
-              <Link href={contractLink(contractHref, { revision: revision.undoesRevision })}>
-                Reverses revision {revision.undoesRevision}
+      <details className="individual-revisions" open={!showNamedFirst}>
+        <summary>{fileText("savedRevisions")}</summary>
+        <Link className="workspace-back" href={versionsHref + "?history=edits#edit-history-title"}>{editHistoryText("open")}</Link>
+        {revisions.length > 0 ? <ul className="organisation-list">
+          {revisions.map(revision => <li key={revision.revision} id={"revision-" + revision.revision} className="version-row">
+            <div className="organisation-title">
+              <strong>Revision {revision.revision}{revision.revision === head.revision && " · Current"}</strong>
+              <span>
+                {revision.authorName}{revision.authorId === identity.actor.id && " (you)"} ·{" "}
+                <time dateTime={revision.savedAt.toISOString()}>{utcDate.format(revision.savedAt)} UTC</time>
+              </span>
+              {revision.restoredFrom !== null && <span>Restored from revision {revision.restoredFrom}</span>}
+              {revision.undoesRevision !== null &&
+                <Link href={contractLink(contractHref, { revision: revision.undoesRevision })}>
+                  Reverses revision {revision.undoesRevision}
+                </Link>}
+            </div>
+            <div className="version-actions">
+              <Link href={contractLink(contractHref, { revision: revision.revision })}
+                aria-label={`Open revision ${revision.revision}`}>Open</Link>
+              <Link href={`${versionsHref}/search?revision=${revision.revision}`} prefetch={false}
+                aria-label={revisionSearch("open", { revision: revision.revision })}>{revisionSearch("link")}</Link>
+              {revision.revision !== head.revision &&
+                <Link href={`${versionsHref}?compare=${revision.revision}${before ? "&before=" + before : ""}`}
+                  aria-current={compare === revision.revision && against === undefined ? "location" : undefined}
+                  aria-label={`Compare revision ${revision.revision}`}>Compare</Link>}
+              {revision.revision > 1 && <Link
+                href={`${versionsHref}?compare=${revision.revision - 1}&against=${revision.revision}${before ? "&before=" + before : ""}#version-comparison-title`}
+                aria-current={compare === revision.revision - 1 && against === revision.revision ? "location" : undefined}
+                aria-label={`View changes saved in revision ${revision.revision}`}>
+                Changes from previous save
               </Link>}
-          </div>
-          <div className="version-actions">
-            <Link href={contractLink(contractHref, { revision: revision.revision })}
-              aria-label={`Open revision ${revision.revision}`}>Open</Link>
-            <Link href={`${versionsHref}/search?revision=${revision.revision}`} prefetch={false}
-              aria-label={revisionSearch("open", { revision: revision.revision })}>{revisionSearch("link")}</Link>
-            {revision.revision !== head.revision &&
-              <Link href={`${versionsHref}?compare=${revision.revision}${before ? "&before=" + before : ""}`}
-                aria-current={compare === revision.revision && against === undefined ? "location" : undefined}
-                aria-label={`Compare revision ${revision.revision}`}>Compare</Link>}
-            {revision.revision > 1 && <Link
-              href={`${versionsHref}?compare=${revision.revision - 1}&against=${revision.revision}${before ? "&before=" + before : ""}#version-comparison-title`}
-              aria-current={compare === revision.revision - 1 && against === revision.revision ? "location" : undefined}
-              aria-label={`View changes saved in revision ${revision.revision}`}>
-              Changes from previous save
-            </Link>}
-            {head.canEdit && revision.revision > 1 &&
-              <Link href={versionsHref + "?undo=" + revision.revision + (before ? "&before=" + before : "") + "#historical-undo-title"}
-                aria-label={"Preview undo of revision " + revision.revision}>Preview undo</Link>}
-          </div>
-        </li>)}
-      </ul> : <p className="projects-empty">No older revisions.</p>}
-      {(before || olderThan) && <nav className="revision-navigation" aria-label="Revision pages">
-        {before && <Link href={versionsHref}>Newest revisions</Link>}
-        {olderThan && <Link href={`${versionsHref}?before=${olderThan}`}>Older revisions</Link>}
-      </nav>}
+              {head.canEdit && revision.revision > 1 &&
+                <Link href={versionsHref + "?undo=" + revision.revision + (before ? "&before=" + before : "") + "#historical-undo-title"}
+                  aria-label={"Preview undo of revision " + revision.revision}>Preview undo</Link>}
+            </div>
+          </li>)}
+        </ul> : <p className="projects-empty">No older revisions.</p>}
+        {(before || olderThan) && <nav className="revision-navigation" aria-label="Revision pages">
+          {before && <Link href={versionsHref}>Newest revisions</Link>}
+          {olderThan && <Link href={`${versionsHref}?before=${olderThan}`}>Older revisions</Link>}
+        </nav>}
+      </details>
     </section>}
 
     {selected && <section className="workspace-projects snapshot-comparison" aria-labelledby="version-comparison-title">

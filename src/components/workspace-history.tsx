@@ -7,7 +7,7 @@ export function RecheckWorkspaceHistory() {
   useEffect(() => {
     function reopenWorkspaceView(event: PopStateEvent) {
       const path = window.location.pathname
-      if (path !== "/workspace" && !/^\/workspace\/[^/]+\/notifications$/.test(path)) return
+      if (path !== "/workspace" && !/^\/workspace\/[^/]+\/(?:notifications|bank-details|projects\/[^/]+\/contracts\/[^/]+\/settings\/payment-instructions)$/.test(path)) return
       // Recheck the viewer's access before restoring a protected list from browser history.
       event.stopImmediatePropagation()
       window.setTimeout(() => window.location.reload(), 0)

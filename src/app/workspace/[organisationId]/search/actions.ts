@@ -24,6 +24,10 @@ export async function searchOrganisation(organisationId: string, _previous: Work
   if (project !== null && (typeof project !== "string" || !validUuid(project))) {
     return { hits: null, error: "project" }
   }
+  const projectClient = form.get("projectClient") || null
+  if (projectClient !== null && (typeof projectClient !== "string" || !validUuid(projectClient))) {
+    return { hits: null, error: "client" }
+  }
   const law = parseWorkspaceSearchLaw(form.get("law"), form.get("lawName"))
   if (law === undefined) return { hits: null, error: "law" }
   const approval = form.get("approval") || null
@@ -52,9 +56,9 @@ export async function searchOrganisation(organisationId: string, _previous: Work
     }
     const [hits, namedVersions] = await Promise.all([
       searchWorkspace(pool, scope, project, query, law, approval, partyRole,
-        includeArchived, dates, contractTag, starter, purpose, includeLinkedDefinitions),
+        includeArchived, dates, contractTag, starter, purpose, includeLinkedDefinitions, projectClient),
       includeNamedVersions && !purpose ? searchNamedVersions(pool, scope, {
-        projectId: project, query, law, approval, partyRole, includeArchived, dates, contractTag, starter,
+        projectId: project, projectClient, query, law, approval, partyRole, includeArchived, dates, contractTag, starter,
       }) : [],
     ])
     return { hits: [...hits, ...namedVersions] }

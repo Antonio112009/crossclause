@@ -7,3 +7,6 @@ test("ORG-002 owners remove and restore members without reopening old grants or 
 
 test("ORG-002 an owner changes non-owner roles without widening project grants or reusing older invitations", () =>
   runBrowserFixture("tests/requirements/ORG-002/member-roles-browser.mjs"))
+
+test("ORG-002 a verified ownership handover is atomic, retryable and restricted to the named accounts", () =>
+  runBrowserFixture("tests/requirements/ORG-002/ownership-browser.mjs"))

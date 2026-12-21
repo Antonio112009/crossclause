@@ -43,6 +43,8 @@ Record an organisation membership removal in the same transaction as the change.
 
 Record each [organisation role change](workspace.md#org-002) in the same transaction as the change and its invitation closures. Keep the affected membership period, account, previous and new roles, acting owner, UTC time and request identifier. Let the organisation's owners read the events in the members directory. Keep email addresses and invitation secrets outside the role history. An exact retry retains one event.
 
+Keep the request identifier, both accounts, their membership periods, the recipient’s offered role, UTC offer and decision times, and the attributed outcome of each [ownership transfer](workspace.md#org-002). Record the outcome in the same transaction as the role change and closures of outstanding invitations. Let current owners read the history for their organisation. A retry keeps the original event, and the record contains no authentication or invitation secrets.
+
 In organisation security, let owners read each change to their [two-factor authentication requirement](#ops-002) with its previous and new state, setting version, acting account and UTC time. Show the newest decisions first and provide access to earlier entries. Use the same organisation boundary for the first page and each subsequent page. Show the actor’s current directory name when available and keep the account identifier on the event. Keep account enrolment and authentication material out of this history.
 
 Record client links and removals with the project, client record, link identifier, acting owner, UTC time and request identifier. Keep a single result per request, including when a link already existed. Owners can read changes to the links in the project’s client history, including after archiving.
@@ -57,10 +59,10 @@ Record an internal Markdown integrity report download in the same project histor
 
 **Acceptance.** Trace an export to its initiator and revision without content, keys or full prompts. The ordinary application role cannot rewrite history. When an owner requires two-factor authentication and later permits password access again, show two attributed policy changes in reverse order. Another organisation’s history stays separate and a non-owner cannot read either page.
 
-**Evidence.** [Attribution and access for Word and PDF preparations](../../tests/requirements/OPS-003/word-export.test.mjs) and [audit events for named-snapshot Markdown downloads](../../tests/requirements/OPS-003/integrity-export.test.mjs).
+**Evidence.** [Attribution and access for Word and PDF preparations](../../tests/requirements/OPS-003/word-export.test.mjs) and [audit events for named-snapshot Markdown downloads](../../tests/requirements/OPS-003/integrity-export.test.mjs) and [ownership transfer attribution and retries](../../tests/requirements/ORG-002/members.test.mjs).
 
 <a id="ops-004"></a>
-### OPS-004 · M0 · draft · Restore an installation
+### OPS-004 · M0 · verified · Restore an installation
 
 Automate daily consistent backups of database, files and configuration. Store keys independently. Pilot targets are at most 24 hours of data loss and four hours to recover. Take a separate pre-upgrade backup.
 

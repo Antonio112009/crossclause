@@ -15,8 +15,9 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
   query: WorkspaceSearchQuery, law: WorkspaceSearchLaw | null = null, approval: WorkspaceSearchApproval | null = null,
   partyRole: string | null = null, includeArchived = false, dates?: WorkspaceSearchDates,
   contractTag: string | null = null, starter: string | null = null, purpose: CatalogueClausePurpose | null = null,
-  includeLinkedDefinitions = false) {
+  includeLinkedDefinitions = false, projectClient: string | null = null) {
   if (projectId !== null && !validUuid(projectId)) throw Error("Invalid project filter")
+  if (projectClient !== null && !validUuid(projectClient)) throw Error("Invalid project client filter")
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<Omit<WorkspaceSearchHit, "template" | "question" | "replyId" | "decision" | "rationaleId" | "starterVersion" | "catalogueHeading"> & {
       template: WorkspaceSearchHit["template"] | null; replyId: string | null; decision: WorkspaceSearchHit["decision"] | null;
@@ -24,8 +25,12 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
       question: WorkspaceSearchHit["question"] | null; starterVersion: number | null; catalogueHeading: string | null;
     }>(`
       WITH visible_projects AS MATERIALIZED (
-        SELECT project_id, name, created_at, archived_at IS NOT NULL AS archived FROM crossclause.project
+        SELECT project_id, name, created_at, archived_at IS NOT NULL AS archived FROM crossclause.project AS p
         WHERE organisation_id = $1 AND ($10::boolean OR archived_at IS NULL) AND ($2::uuid IS NULL OR project_id = $2)
+          AND ($17::uuid IS NULL OR EXISTS (
+            SELECT FROM crossclause.project_client AS link
+            WHERE (link.organisation_id, link.project_id, link.client_id) = (p.organisation_id, p.project_id, $17)
+          ))
       ), visible_contracts AS MATERIALIZED (
         SELECT c.project_id, project.name AS project_name, c.contract_id, c.title, c.head_revision,
           head.drafting_brief->>'ourRole' AS party_role, head.created_at AS saved_at,
@@ -72,10 +77,12 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
       ), visible_clients AS (
         SELECT DISTINCT ON (oc.client_id) oc.client_id, cp.project_id, coalesce(cp.name, 'Client directory') AS project_name, oc.name, oc.created_at
         FROM crossclause.organisation_client AS oc LEFT JOIN client_projects AS cp USING (client_id)
-        WHERE oc.organisation_id = $1 AND (cp.project_id IS NOT NULL OR ($2::uuid IS NULL AND EXISTS (
-          SELECT FROM crossclause.membership AS owner
-          WHERE owner.organisation_id = oc.organisation_id AND owner.permission_role = 'owner' AND owner.revoked_at IS NULL
-        )))
+        WHERE oc.organisation_id = $1
+          AND ($17::uuid IS NULL OR (oc.client_id = $17 AND cp.project_id IS NOT NULL))
+          AND (cp.project_id IS NOT NULL OR ($2::uuid IS NULL AND EXISTS (
+            SELECT FROM crossclause.membership AS owner
+            WHERE owner.organisation_id = oc.organisation_id AND owner.permission_role = 'owner' AND owner.revoked_at IS NULL
+          )))
         ORDER BY oc.client_id, cp.archived, cp.name, cp.project_id
       ), search_query AS (
         SELECT CASE WHEN $4::boolean THEN phraseto_tsquery('pg_catalog.simple', $3)
@@ -225,7 +232,7 @@ export function searchWorkspace(pool: Pool, scope: OrganisationScope, projectId:
     `, [scope.organisationId, projectId, query.text, query.phrase, searchResultLimit,
       law === "unset" ? law : law?.code ?? null, law === "unset" ? null : law?.customName ?? null,
       approval, partyRole, includeArchived, dates?.start ?? null, dates?.end ?? null, contractTag, starter,
-      purpose ? JSON.stringify(catalogueClausesForPurpose(purpose)) : null, includeLinkedDefinitions && !purpose])
+      purpose ? JSON.stringify(catalogueClausesForPurpose(purpose)) : null, includeLinkedDefinitions && !purpose, projectClient])
     return rows.map(({ template, replyId, decision, rationaleId, question, starterVersion, catalogueHeading, ...hit }) => ({
       ...hit, ...(template && { template }), ...(replyId && { replyId }), ...(decision && { decision }),
       ...(rationaleId && { rationaleId }), ...(starterVersion && { starterVersion }),

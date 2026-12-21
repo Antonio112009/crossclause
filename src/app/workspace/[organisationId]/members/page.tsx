@@ -35,14 +35,19 @@ export default async function OrganisationMembersPage({ params, searchParams }: 
   if (!data) return <IdentityUnavailable />
   const [organisation, members, history, roleHistory] = data
   if (organisation?.role !== "owner" || !members.length) notFound()
-  const [locale, t, home] = await Promise.all([getLocale(), getTranslations("organisation"), getTranslations("home")])
+  const [locale, t, home, ownership] = await Promise.all([
+    getLocale(), getTranslations("organisation"), getTranslations("home"), getTranslations("organisationOwnership"),
+  ])
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" })
   const timestamp = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
   const roleOptions = invitationRoles.map(value => ({ value, label: home(`roles.${value}`) }))
 
   return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
     <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
-    <header className="workspace-intro"><h1>{t("members")}</h1></header>
+    <header className="workspace-intro project-heading">
+      <h1>{t("members")}</h1>
+      <Link href={href + "/ownership"} className="stored-project-link" prefetch={false}>{ownership("title")}</Link>
+    </header>
     <section className="workspace-projects overflow-x-auto" aria-label={t("members")}>
       <table className="w-full text-left text-sm" aria-label={t("members")}>
         <thead><tr className="border-b">

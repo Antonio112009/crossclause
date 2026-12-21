@@ -55,6 +55,7 @@ export type StoredDraft = {
   linkedClause?: ClauseId
   noteAnnotation?: ClauseNoteRange & { reason: NoteReason; href: string }
   markerAnnotation?: UnfilledMarker
+  referenceAnnotation?: ClauseId
   canEdit: boolean
   canExport: boolean
   paginatedPreview?: boolean

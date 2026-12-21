@@ -2,7 +2,7 @@
 import type { Pool } from "pg"
 import { clauseOutline } from "../lib/clause-hierarchy.ts"
 import { excerpt, targetTitle, type ClauseId } from "../lib/contract.ts"
-import { contractLink } from "../lib/contract-links.ts"
+import { contractLink, proposalHistoryLink } from "../lib/contract-links.ts"
 import type { RationaleOutcome, RationaleSource } from "../lib/clause-rationale.ts"
 import { markdownText } from "../lib/markdown-text.ts"
 import { readContractSnapshot } from "./contract-snapshots.ts"
@@ -11,7 +11,7 @@ import { withOrganisationRead } from "./organisations.ts"
 
 type ReportEntry = {
   clause: ClauseId; revision: number; outcome: Exclude<RationaleOutcome, "superseded">; reason: string
-  sources: RationaleSource[]; author: string; recordedAt: Date
+  sources: RationaleSource[]; author: string; recordedAt: Date; proposalNumber: number | null; proposalRevision: number | null
 }
 
 const outcomes = {
@@ -27,9 +27,13 @@ export async function readRationaleReport(pool: Pool, scope: ContractScope, snap
   if (!contract?.canExport) return null
   const { rows } = await withOrganisationRead(pool, scope, client => client.query<ReportEntry>(`
     SELECT entry.clause_id AS clause, entry.revision, entry.outcome, entry.reason, entry.sources, entry.author_name AS author,
-      entry.recorded_at AS "recordedAt"
+      entry.recorded_at AS "recordedAt", origin.proposal_number AS "proposalNumber", origin.base_revision AS "proposalRevision"
     FROM crossclause.clause_rationale AS entry
+    LEFT JOIN crossclause.clause_proposal_rationale AS origin
+        ON (origin.organisation_id, origin.project_id, origin.contract_id, origin.rationale_id)
+          = (entry.organisation_id, entry.project_id, entry.contract_id, entry.entry_id)
     WHERE (entry.organisation_id, entry.project_id, entry.contract_id) = ($1, $2, $3)
+      AND (origin.reviewed_revision IS NULL OR origin.reviewed_revision <= $4)
       AND entry.revision <= $4 AND entry.clause_id = ANY ($5::text[])
       AND crossclause.has_project_editor_grant(entry.organisation_id, entry.project_id)
       AND entry.outcome <> 'superseded'
@@ -67,13 +71,15 @@ export function rationaleMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
         "",
         "Wording: " + markdownText(excerpt(draft.clauses[clause], outline) || "This clause has no text."),
         "",
-        ...current.flatMap(({ outcome, reason, sources, revision, author, recordedAt }) => [
+        ...current.flatMap(({ outcome, reason, sources, revision, author, recordedAt, proposalNumber, proposalRevision }) => [
           "### " + outcomes[outcome],
           "",
           "Reason: " + markdownText(reason),
           "",
           markdownText(author) + " · " + recordedAt.toISOString() + " · [Revision " + revision + "](" + exactClause(clause, revision) + ")",
           "",
+          ...(proposalNumber && proposalRevision ? ["[Proposal " + proposalNumber + "](" +
+            new URL(proposalHistoryLink(href, clause, proposalRevision, proposalNumber), origin).href + ")", ""] : []),
           ...(sources.length ? sources.map(({ reference, note }) =>
             "- " + markdownText(reference) + (note ? " · " + markdownText(note) : "")) : ["Judgement"]),
           "",
