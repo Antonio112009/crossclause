@@ -7,7 +7,7 @@ import { changeContractDraftingBrief, createContractFromProjectTemplate, readCon
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { withOrganisationRead } from "../../../src/server/organisations.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
-import { createProjectTemplate } from "../../../src/server/project-templates.ts"
+import { createProjectTemplate, listProjectTemplates } from "../../../src/server/project-templates.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -41,6 +41,12 @@ try {
   await owner.getByRole("link", { name: "Project templates", exact: true }).click()
   await owner.getByText("No project templates yet.", { exact: true }).waitFor()
   await owner.getByText("Create a template outline", { exact: true }).click()
+  const openPreview = owner.getByRole("button", { name: "Preview outline", exact: true })
+  const draftPreview = owner.getByRole("region", { name: "Unpublished outline preview", exact: true })
+  await openPreview.click()
+  await owner.getByRole("alert").getByText(/Check the template name, heading levels/).waitFor()
+  assert.equal(await draftPreview.count(), 0)
+  assert.deepEqual(await listProjectTemplates(pool, scope), [])
   await owner.getByLabel("Template name", { exact: true }).fill(outline)
   await owner.getByLabel("Purpose", { exact: true }).fill(purpose)
   await owner.getByLabel("Clause headings, one per line", { exact: true }).fill(headers.join("\n"))
@@ -50,6 +56,30 @@ try {
   await owner.getByText("Inputs to collect", { exact: true }).click()
   await owner.getByRole("checkbox", { name: "Currency", exact: true }).check()
   await owner.getByRole("checkbox", { name: "Other party", exact: true }).check()
+  await openPreview.click()
+  await draftPreview.waitFor()
+  await owner.waitForFunction(() => document.activeElement?.querySelector("h2")?.textContent === "Unpublished outline preview")
+  await draftPreview.getByText(outline, { exact: true }).waitFor()
+  await draftPreview.getByText(purpose, { exact: true }).waitFor()
+  const draftHeadings = draftPreview.getByRole("region", { name: "Clause outline", exact: true }).getByRole("listitem")
+  const reviewedHeadings = await draftHeadings.allTextContents()
+  assert.deepEqual(reviewedHeadings, [headers[0] + reusable, ...headers.slice(1)])
+  assert.deepEqual(await draftPreview.getByRole("region", { name: "Inputs to collect", exact: true }).getByRole("listitem").allTextContents(),
+    ["Other party", "Currency"])
+  assert.equal(owner.url(), library)
+  assert.deepEqual(await listProjectTemplates(pool, scope), [])
+
+  const authorHeadings = owner.getByLabel("Clause headings, one per line", { exact: true })
+  await authorHeadings.fill(headers.join("\n") + "\n  Draft-only note")
+  await owner.getByRole("status").getByText(/The outline changed/).waitFor()
+  await draftPreview.waitFor({ state: "hidden" })
+  await openPreview.click()
+  await draftPreview.getByText("3.1. Draft-only note", { exact: true }).waitFor()
+  await authorHeadings.fill(headers.join("\n"))
+  await draftPreview.waitFor({ state: "hidden" })
+  await openPreview.click()
+  await draftPreview.waitFor()
+  assert.deepEqual(await draftHeadings.allTextContents(), reviewedHeadings)
   await owner.getByRole("button", { name: "Save template outline", exact: true }).click()
   await owner.waitForURL(/\/templates\/project\?template=[a-f0-9-]+$/)
   const templateUrl = owner.url()
@@ -59,7 +89,7 @@ try {
   await owner.getByRole("region", { name: outline, exact: true }).getByRole("paragraph").filter({ hasText: purpose }).waitFor()
   const previewHeadings = owner.locator(".template-preview ol > li")
   assert.equal(await previewHeadings.nth(0).locator("p").textContent(), reusable)
-  assert.deepEqual(await previewHeadings.allTextContents(), [headers[0] + reusable, ...headers.slice(1)])
+  assert.deepEqual(await previewHeadings.allTextContents(), reviewedHeadings)
   const previewInputs = page => page.getByRole("region", { name: "Inputs to collect", exact: true }).getByRole("listitem")
   assert.deepEqual(await previewInputs(owner).allTextContents(), ["Other party", "Currency"])
   const template = { name: outline, purpose, headings: headers, requiredFields: ["paymentCurrency", "otherParty"],
@@ -196,6 +226,19 @@ try {
   assert.deepEqual(await owner.locator(".template-preview ol > li").allTextContents(),
     ["1. General scope", "1.1. Optional section 39", "1.1.1. Optional section 41"])
   assert.deepEqual((await readContract(pool, nestedScope)).draft, nested.draft)
+  const publishedVersion = owner.url()
+  await owner.goto(origin + "/workspace")
+  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
+  await owner.getByRole("button", { name: "Apply language", exact: true }).click()
+  await owner.getByLabel("Язык интерфейса", { exact: true }).waitFor()
+  await owner.goto(publishedVersion)
+  await owner.getByText("Редактировать как новую версию", { exact: true }).click()
+  await owner.getByRole("button", { name: "Предпросмотр структуры", exact: true }).click()
+  const russianPreview = owner.getByRole("region", { name: "Предпросмотр перед публикацией", exact: true })
+  await russianPreview.getByRole("heading", { name: "Структура пунктов", exact: true }).waitFor()
+  assert.equal(await owner.locator(".identity-shell").getAttribute("lang"), "ru")
+  assert.deepEqual(await russianPreview.locator("ol > li").allTextContents(),
+    ["1. General scope", "1.1. Optional section 39", "1.1.1. Optional section 41"])
 
   assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
   assert.equal((await editor.request.get(library)).status(), 404)

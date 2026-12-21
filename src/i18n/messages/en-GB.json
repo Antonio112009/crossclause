@@ -299,6 +299,14 @@
     "ourRole": "Default role for our party",
     "version": "Version {number}",
     "edit": "Edit as a new version",
+    "clauseOutline": "Clause outline",
+    "inputs": "Inputs to collect",
+    "preview": {
+      "title": "Unpublished outline preview",
+      "show": "Preview outline",
+      "invalid": "Check the template name, heading levels, drafting defaults and wording limits before previewing.",
+      "changed": "The outline changed. Preview again to review the latest version."
+    },
     "publish": "Publish new version",
     "unverified": "Could not verify this request.",
     "indentation": "Use two leading spaces per subclause level.",

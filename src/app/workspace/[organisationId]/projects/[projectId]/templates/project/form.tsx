@@ -1,28 +1,36 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useActionState, useId, useState } from "react"
+import { useActionState, useEffect, useId, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { draftingBriefFields } from "@/lib/drafting-brief"
-import { parseProjectTemplateHeadings, projectTemplateClauseTextLimit, projectTemplateDraftingFields, projectTemplateHeadingLimit, projectTemplateHeadingRows, projectTemplateNameLimit, projectTemplateOutlineLimit,
-  projectTemplateOutlineText, projectTemplatePurposeLimit, type ProjectTemplateDraftingField, type ProjectTemplateHeadings, type ProjectTemplateOutline } from "@/lib/project-template-outlines"
+import { parseProjectTemplateHeadings, parseProjectTemplateOutlineForm, projectTemplateClauseTextLimit, projectTemplateDraftingFields, projectTemplateHeadingLimit, projectTemplateHeadingRows, projectTemplateNameLimit, projectTemplateOutlineLimit,
+  projectTemplateOutlineText, projectTemplatePurposeLimit, type ProjectTemplateHeadings, type ProjectTemplateOutline } from "@/lib/project-template-outlines"
+
+import { ProjectOutlineSummary, type ProjectOutlineLabels } from "./outline-summary"
+
+type DraftPreview = { status: "closed" | "invalid" | "changed" } | { status: "ready"; outline: ProjectTemplateOutline }
 
 function wordingKey({ number, heading }: { number: string; heading: string }) {
   return `${number}:${heading}`
 }
 
-export function TemplateOutlineForm({ action, sourceOutline, initial, indentation, requiredSectionLabels, draftingDefaultLabels, wordingLabels, submitLabel = "Save template outline" }: {
+export function TemplateOutlineForm({ action, sourceOutline, initial, indentation, requiredSectionLabels, outlineLabels, previewLabels, wordingLabels, submitLabel = "Save template outline" }: {
   sourceOutline?: ProjectTemplateHeadings
   initial?: ProjectTemplateOutline
   indentation: string
   requiredSectionLabels: { title: string; instruction: string }
-  draftingDefaultLabels: Record<ProjectTemplateDraftingField, string>
+  outlineLabels: ProjectOutlineLabels
+  previewLabels: { show: string; title: string; invalid: string; changed: string }
   wordingLabels: { title: string; instruction: string; detached: string }
   submitLabel?: string
   action: (_previous: string | null, form: FormData) => Promise<string | null>
 }) {
   const [message, submit, pending] = useActionState(action, null)
   const formId = useId()
+  const previewId = formId + "-preview"
+  const previewRegion = useRef<HTMLElement>(null)
+  const [preview, setPreview] = useState<DraftPreview>({ status: "closed" })
   const [name, setName] = useState(initial?.name ?? "")
   const [purpose, setPurpose] = useState(initial?.purpose ?? "")
   const [draftingDefaults, setDraftingDefaults] = useState(initial?.draftingDefaults ?? {})
@@ -54,7 +62,21 @@ export function TemplateOutlineForm({ action, sourceOutline, initial, indentatio
     setHeadings(value)
   }
 
-  return <form className="identity-form" action={submit}>
+  useEffect(() => {
+    if (preview.status === "ready") previewRegion.current?.focus()
+  }, [preview])
+
+  function invalidatePreview() {
+    setPreview(current => current.status === "ready" || current.status === "invalid" ? { status: "changed" } : current)
+  }
+
+  function showPreview(form: HTMLFormElement | null) {
+    if (!form) return
+    const requested = parseProjectTemplateOutlineForm(new FormData(form))
+    setPreview(requested ? { status: "ready", outline: requested } : { status: "invalid" })
+  }
+
+  return <form className="identity-form" action={submit} onChange={invalidatePreview}>
     <fieldset disabled={pending}>
       <div className="identity-input">
         <label htmlFor={formId + "-name"}>Template name</label>
@@ -67,7 +89,7 @@ export function TemplateOutlineForm({ action, sourceOutline, initial, indentatio
           rows={2} maxLength={projectTemplatePurposeLimit} />
       </div>
       {projectTemplateDraftingFields.map(({ name: field, limit }) => <div key={field} className="identity-input">
-        <label htmlFor={formId + "-" + field}>{draftingDefaultLabels[field]}</label>
+        <label htmlFor={formId + "-" + field}>{outlineLabels.defaultFields[field]}</label>
         <input id={formId + "-" + field} name={field} value={draftingDefaults[field] ?? ""} maxLength={limit}
           onChange={event => {
             const value = event.target.value
@@ -85,7 +107,10 @@ export function TemplateOutlineForm({ action, sourceOutline, initial, indentatio
           </label></li>
         })}</ul>
         <Button type="button" variant="outline" disabled={!selected.length}
-          onClick={() => changeHeadings(projectTemplateOutlineText(sourceOutline, selected))}>
+          onClick={() => {
+            changeHeadings(projectTemplateOutlineText(sourceOutline, selected))
+            invalidatePreview()
+          }}>
           {headings ? "Replace outline with selected headings" : "Use selected headings"}
         </Button>
       </div>}
@@ -136,7 +161,7 @@ export function TemplateOutlineForm({ action, sourceOutline, initial, indentatio
         </div>
       </details>}
       <details className="space-y-2">
-        <summary>Inputs to collect</summary>
+        <summary>{outlineLabels.inputs}</summary>
         <div className="space-y-2" role="group" aria-label="Drafting brief inputs">
           {draftingBriefFields.map(({ name, label }) => <label key={name} className="flex items-center gap-2">
             <input type="checkbox" name="requiredField" value={name} className="size-4" style={{ minHeight: 0, padding: 0 }}
@@ -150,8 +175,21 @@ export function TemplateOutlineForm({ action, sourceOutline, initial, indentatio
         </div>
       </details>
       {message && <p className="identity-error" role="alert">{message}</p>}
-      <Button type="submit">{pending ? "Saving…" : submitLabel}</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" aria-controls={previewId}
+          onClick={event => showPreview(event.currentTarget.form)}>{previewLabels.show}</Button>
+        <Button type="submit">{pending ? "Saving…" : submitLabel}</Button>
+      </div>
     </fieldset>
+    <div id={previewId}>
+      {preview.status === "invalid" && <p className="identity-error" role="alert">{previewLabels.invalid}</p>}
+      {preview.status === "changed" && <p role="status">{previewLabels.changed}</p>}
+      {preview.status === "ready" && <section className="identity-card" tabIndex={-1} ref={previewRegion}
+        aria-labelledby={previewId + "-title"}>
+        <header><h2 id={previewId + "-title"}>{previewLabels.title}</h2><p>{preview.outline.name}</p></header>
+        <ProjectOutlineSummary outline={preview.outline} labels={outlineLabels} idPrefix={previewId} />
+      </section>}
+    </div>
   </form>
 }
 
