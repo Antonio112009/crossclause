@@ -6,7 +6,7 @@ import type { Draft, OrderedDraft } from "./contract.ts"
 export const variableNameLimit = 72
 export const variableValueLimit = 800
 
-export type TextVariableSources = Partial<Record<"snapshotLabels" | "companyDetails" | "companyPaymentTerms" | "partyNames" | "transactionTerms", string>>
+export type TextVariableSources = Partial<Record<"snapshotLabels" | "companyDetails" | "companyPaymentTerms" | "partyNames" | "transactionTerms" | "projectClientNames", string>>
 
 export type TextVariable = { id: string; name: string; value: string }
 const idPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i

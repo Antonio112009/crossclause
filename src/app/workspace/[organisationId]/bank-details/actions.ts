@@ -3,7 +3,7 @@
 
 import { revalidatePath } from "next/cache"
 import { writableOrganisationIdentity } from "@/app/_identity"
-import { changeCompanyBankView, saveCompanyBankDetails } from "@/server/company-bank-details"
+import { changeCompanyBankAccess, saveCompanyBankDetails, type BankDetailsPermission } from "@/server/company-bank-details"
 import { validUuid } from "@/server/organisations"
 
 type SaveError = "stale" | "invalid" | "unavailable"
@@ -20,14 +20,14 @@ export async function saveBankDetails(
   return null
 }
 
-export async function saveBankView(
-  organisationId: string, id: string, membership: string, event: string, allowed: boolean, requestId: string,
+export async function saveBankAccess(
+  organisationId: string, id: string, membership: string, event: string, allowed: boolean, permission: BankDetailsPermission, requestId: string,
   _previous: "failed" | null,
 ): Promise<"failed" | null> {
   const identity = validUuid(organisationId) ? await writableOrganisationIdentity(organisationId) : null
   if (!identity?.factorConfirmed) return "failed"
-  const saved = await changeCompanyBankView(identity.runtime.applicationPool, { organisationId, actorId: identity.actor.id },
-    { id, membership, event, allowed, requestId }).catch(() => false)
+  const saved = await changeCompanyBankAccess(identity.runtime.applicationPool, { organisationId, actorId: identity.actor.id },
+    { id, membership, event, allowed, permission, requestId }).catch(() => false)
   if (!saved) return "failed"
   revalidatePath(`/workspace/${organisationId}/bank-details`)
   return null

@@ -6,6 +6,7 @@ import { getLocale, getMessages, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { RecheckOnRestore } from "@/components/recheck-on-restore"
 import { SignOutButton } from "@/components/identity-forms"
 import { starterTemplates } from "@/lib/starter-templates"
 import { WorkspaceSearch } from "@/components/workspace-search"
@@ -39,7 +40,7 @@ export default async function SearchPage({ params, searchParams }: {
   const [locale, t, { workspaceSearch, editorInspector }, home] = await Promise.all([
     getLocale(), getTranslations("workspaceSearch"), getMessages(), getTranslations("home"),
   ])
-  return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
+  return <RecheckOnRestore><IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
     <Link href={`/workspace/${organisationId}`} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {organisation.name}
     </Link>
@@ -53,5 +54,5 @@ export default async function SearchPage({ params, searchParams }: {
         starters={starterTemplates.map(({ id, title }) => ({ id, title }))} canFilterReview={organisation.role !== "reader"}
         canFilterRole={organisation.role === "owner" || organisation.role === "editor"} action={searchOrganisation.bind(null, organisationId)} />
     </NextIntlClientProvider>
-  </IdentityShell>
+  </IdentityShell></RecheckOnRestore>
 }

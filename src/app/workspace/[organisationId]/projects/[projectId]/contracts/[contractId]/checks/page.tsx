@@ -390,10 +390,10 @@ export default async function IntegrityPage({ params, searchParams }: {
               <span>{finding.heading}</span>
               <span className="integrity-finding-severity">{findingSeverities[finding.severity]}</span>
               {finding.kind === "broken-reference" && <section aria-label="Referring passages" className="space-y-2">
-                {(referenceExcerpts.get(finding.id) ?? []).map(({ before, label, after }, index) =>
-                  <blockquote key={index} className="rounded-md border border-border bg-muted px-3 py-2 text-sm wrap-anywhere">
+                {(referenceExcerpts.get(finding.id) ?? []).map(({ missingReference, before, label, after }) =>
+                  <blockquote key={missingReference} className="rounded-md border border-border bg-muted px-3 py-2 text-sm wrap-anywhere">
                     <Link className="text-primary underline-offset-2 hover:underline" href={contractLink(contractHref, {
-                      revision: snapshot.revision, clause: finding.clause,
+                      revision: snapshot.revision, clause: finding.clause, missingReference,
                     })}>{before}<strong>{label}</strong>{after}</Link>
                   </blockquote>)}
               </section>}

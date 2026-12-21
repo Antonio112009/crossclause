@@ -6,8 +6,9 @@ import { workspaceIdentity } from "@/app/_identity"
 import { ContractWorkspace } from "@/components/contract-workspace"
 import { governingLawName } from "@/lib/governing-law"
 import { unfilledMarkerEvidence } from "@/lib/draft-integrity"
+import { references, targetClause } from "@/lib/contract"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { contractLink, parseContractLink } from "@/lib/contract-links"
+import { contractLink, parseContractLink, type ContractLinkQuery } from "@/lib/contract-links"
 import { contractTabStorageKey, readContractTab } from "@/lib/contract-tabs"
 import { findStarterVersion } from "@/lib/starter-templates"
 import { readClauseNote } from "@/server/contract-notes"
@@ -24,9 +25,7 @@ import { saveDraftingDecision, writeContract } from "../../actions"
 
 export default async function ContractPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
-  searchParams: Promise<{
-    revision?: string | string[]; clause?: string | string[]; note?: string | string[]; marker?: string | string[]
-  }>
+  searchParams: Promise<ContractLinkQuery>
 }) {
   const { organisationId, projectId, contractId } = await params
   if (![organisationId, projectId, contractId].every(validUuid)) notFound()
@@ -67,6 +66,10 @@ export default async function ContractPage({ params, searchParams }: {
   } : undefined
   const markerAnnotation = target.marker && target.clause && organisation.role !== "reader"
     ? unfilledMarkerEvidence(contract.draft.clauses[target.clause])[target.marker - 1] : undefined
+  const referenceAnnotation = target.missingReference && target.clause && organisation.role !== "reader" &&
+    !contract.draft.order.includes(target.missingReference) &&
+    references(contract.draft.clauses[target.clause]).some(reference => targetClause(reference) === target.missingReference)
+    ? target.missingReference : undefined
   const canEdit = !fixed && contract.canEdit
   const starter = canEdit ? findStarterVersion(contract.starterId, contract.starterVersion) : undefined
   const questions = canEdit ? contractDraftingQuestions(
@@ -120,6 +123,7 @@ export default async function ContractPage({ params, searchParams }: {
       companyPaymentTerms: organisation.role === "owner" ? contractHref + "/settings/company-names?include=payment" : undefined,
       partyNames: contractHref + "/settings/party-names",
       transactionTerms: contractHref + "/settings/transaction-terms",
+      projectClientNames: contractHref + "/settings/project-client-names",
     } : undefined,
     draftingGuidance,
     integrityStarter: starter && { title: starter.title, version: starter.version, clauses: starter.clauses },
@@ -132,6 +136,7 @@ export default async function ContractPage({ params, searchParams }: {
     linkedClause: target.clause,
     noteAnnotation: annotation,
     markerAnnotation,
+    referenceAnnotation,
     canEdit,
     canExport: contract.canExport,
     paginatedPreview: Boolean(pdfRendererSocket()),

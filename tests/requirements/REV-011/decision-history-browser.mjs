@@ -4,7 +4,8 @@ import { randomUUID } from "node:crypto"
 import { setTimeout as delay } from "node:timers/promises"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { changeContractDraftingBrief, createContract } from "../../../src/server/contracts.ts"
+import { readClauseRationale, recordClauseRationale } from "../../../src/server/clause-rationale.ts"
+import { changeContractDraftingBrief, createContract, readContract } from "../../../src/server/contracts.ts"
 import { readDraftingDecisionHistory, recordDraftingDecision } from "../../../src/server/drafting-decisions.ts"
 import { listProjectAccess, revokeProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
@@ -20,8 +21,12 @@ const earlierQuestion = "payment-inspection-period"
 const firstAnswer = "Initial private exclusions for the installation."
 const historicalReason = "A previously agreed inspection window."
 const latestAnswer = "Current exclusions agreed with the drafting editor."
+const longAnswer = "A detailed internal scope decision. ".repeat(65).trim()
+const confirmedReason = "The agreed scope excludes third-party installation."
 const events = page => page.getByRole("list", { name: "Recorded decisions", exact: true })
 const pageTitle = page => page.getByRole("heading", { name: "Drafting decision history", exact: true })
+const useAnswer = row => row.getByRole("link", { name: "Use answer in clause rationale", exact: true })
+const openSource = page => page.getByRole("link", { name: "Open source decision", exact: true })
 
 try {
   const owner = await browser.newPage({ viewport: { width: 1440, height: 900 } })
@@ -82,7 +87,7 @@ try {
     const last = index === 19
     assert.equal(await recordDraftingDecision(pool, last ? editorScope : scope, {
       id, replaces, revision: 3, question, state: states[index] ?? "answered",
-      body: last ? latestAnswer : "Intermediate private decision " + index,
+      body: last ? latestAnswer : index === 18 ? longAnswer : "Intermediate private decision " + index,
     }), "saved")
     replaces = id
   }
@@ -94,6 +99,15 @@ try {
   await card.getByText("Update decision", { exact: true }).click()
   const answer = card.getByLabel("Answer or reason", { exact: true })
   await answer.fill("Unfinished answer must stay in the working tab.")
+  const openingRationale = owner.waitForEvent("popup")
+  await useAnswer(card).click()
+  const directRationale = await openingRationale
+  directRationale.setDefaultTimeout(7500)
+  const directReason = directRationale.getByLabel("Reason", { exact: true })
+  await directReason.waitFor()
+  assert.equal(await directReason.inputValue(), latestAnswer)
+  assert.equal(await answer.inputValue(), "Unfinished answer must stay in the working tab.")
+  await directRationale.close()
   const opened = owner.waitForEvent("popup")
   await card.getByRole("link", { name: /^Decision history for What is outside scope/ }).click()
   const timeline = await opened
@@ -113,6 +127,16 @@ try {
   for (const status of ["Inapplicable", "Reopened", "Deferred"]) {
     await rows.filter({ hasText: new RegExp(status + " · Browser Owner") }).waitFor()
   }
+  assert.equal(await useAnswer(rows.filter({ hasText: /Deferred · Browser Owner/ })).count(), 0)
+  await useAnswer(rows.filter({ hasText: longAnswer })).click()
+  const reasonField = timeline.getByLabel("Reason", { exact: true })
+  await reasonField.waitFor()
+  assert.equal(await reasonField.inputValue(), "")
+  await timeline.getByText(longAnswer, { exact: true }).waitFor()
+  await timeline.getByRole("link", { name: "Cancel and return to rationale", exact: true }).click()
+  await timeline.getByText("No rationale has been recorded.", { exact: true }).waitFor()
+  await timeline.goto(questionHistory)
+
   const older = timeline.getByRole("link", { name: "Older decisions", exact: true })
   const oldHref = new URL(await older.getAttribute("href"), origin).href
   await older.click()
@@ -122,6 +146,54 @@ try {
   const clause = rows.first().getByRole("link", { name: "Open recorded clause in revision 1", exact: true })
   assert.match(await clause.getAttribute("href"), /\?revision=1&clause=clause-[a-f0-9-]+$/)
   assert.equal(await older.count(), 0)
+  const fromAnswer = new URL(await useAnswer(rows.first()).getAttribute("href"), origin)
+  const clauseId = fromAnswer.searchParams.get("clause")
+  assert(clauseId)
+  assert(!decodeURIComponent(fromAnswer.href).includes(firstAnswer))
+  assert.equal(fromAnswer.searchParams.get("answer"), first.id)
+  const forged = new URL(fromAnswer)
+  forged.searchParams.set("revision", "3")
+  assert.equal((await owner.request.get(forged.href)).status(), 404)
+  const current = await readContract(pool, scope)
+  const differentClause = current.draft.order.find(id => id !== clauseId)
+  assert(differentClause)
+  forged.searchParams.set("revision", "1")
+  forged.searchParams.set("clause", differentClause)
+  assert.equal((await owner.request.get(forged.href)).status(), 404)
+  const otherScope = { ...scope, contractId: randomUUID() }
+  assert(await createContract(pool, otherScope, "Unrelated synthetic contract", { id: "sow", version: 1 }))
+  const otherClause = (await readContract(pool, otherScope)).draft.order[0]
+
+  await useAnswer(rows.first()).click()
+  await timeline.getByRole("heading", { name: "Saved wording · Revision 1", exact: true }).waitFor()
+  await timeline.getByText(/including project reviewers/).waitFor()
+  assert.equal(await reasonField.inputValue(), firstAnswer)
+  await reasonField.fill(confirmedReason)
+  await timeline.getByRole("button", { name: "Save rationale", exact: true }).click()
+  await timeline.waitForURL(url => url.hash.startsWith("#rationale-"))
+  const rationaleUrl = timeline.url().split("#", 1)[0]
+  assert(!new URL(rationaleUrl).searchParams.has("answer"))
+  const id = new URL(timeline.url()).hash.slice("#rationale-".length)
+  const source = { question, id: first.id }
+  const savedReason = { id, clause: clauseId, revision: 1, replaces: null, reason: confirmedReason, outcome: "keep", sources: [], decision: source }
+  assert.equal(await recordClauseRationale(pool, scope, savedReason), "saved")
+  assert.equal(await recordClauseRationale(pool, scope, { ...savedReason, decision: undefined }), "conflict")
+  assert.equal(await recordClauseRationale(pool, scope, { ...savedReason, id: randomUUID(), revision: 3 }), "unavailable")
+  assert.equal(await recordClauseRationale(pool, scope, { ...savedReason, id: randomUUID(), clause: differentClause }), "unavailable")
+  assert.equal(await recordClauseRationale(pool, otherScope, { ...savedReason, id: randomUUID(), clause: otherClause }), "unavailable")
+  assert.equal(await recordClauseRationale(pool, scope, { ...savedReason, id: randomUUID(), decision: undefined, replaces: id }), "saved")
+  const rationale = await readClauseRationale(pool, scope, { clause: clauseId, revision: 1 })
+  assert.equal(rationale.entries.length, 2)
+  assert(rationale.entries.every(entry => entry.decision?.id === first.id && entry.decision.question === question))
+  assert.deepEqual(await readContract(pool, scope), current)
+  await editor.goto(rationaleUrl)
+  await editor.getByText(confirmedReason, { exact: true }).first().waitFor()
+  await openSource(editor).first().click()
+  await editor.waitForURL(url => url.searchParams.get("entry") === first.id)
+  await events(editor).getByText(firstAnswer, { exact: true }).waitFor()
+  assert.equal(await events(editor).getByText(latestAnswer, { exact: true }).count(), 0)
+
+  await timeline.goto(oldHref)
   await timeline.getByRole("link", { name: "Newest decisions", exact: true }).click()
   await timeline.waitForURL(questionHistory)
 
@@ -146,17 +218,26 @@ try {
   await enrolFirstSession(reviewer, { origin, ...reviewerAccount })
   assert.equal((await reader.request.get(history)).status(), 404)
   assert.equal((await reviewer.request.get(questionHistory)).status(), 404)
+  assert.equal((await reviewer.request.get(editor.url())).status(), 404)
+  assert.equal((await reviewer.request.get(fromAnswer.href)).status(), 404)
+  await reviewer.goto(rationaleUrl)
+  await reviewer.getByText(confirmedReason, { exact: true }).first().waitFor()
+  assert.equal(await openSource(reviewer).count(), 0)
+  assert.equal(await reviewer.getByText(firstAnswer, { exact: true }).count(), 0)
   assert.equal((await reader.request.get(oldHref)).status(), 404)
   assert.equal((await editor.request.get(oldHref)).status(), 200)
   assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
   assert.equal((await owner.request.get(oldHref)).status(), 200)
   assert.equal((await editor.request.get(oldHref)).status(), 200)
+  assert.equal((await owner.request.get(fromAnswer.href)).status(), 404)
+  assert.equal(await recordClauseRationale(pool, scope, { ...savedReason, id: randomUUID() }), "unavailable")
   assert(await revokeProjectAccess(pool, scope, grant.id, grant.grantVersion))
   assert.equal((await editor.request.get(oldHref)).status(), 404)
   assert.equal(await readDraftingDecisionHistory(pool, editorScope, {}), null)
   await owner.goto(history)
   await pageTitle(owner).waitFor()
   await events(owner).getByText(latestAnswer, { exact: true }).waitFor()
+  assert.equal(await useAnswer(events(owner)).count(), 0)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
