@@ -30,7 +30,7 @@ Allow a signed-in user to leave first-time enrolment and open Home. Before confi
 
 **Acceptance.** Revoked sessions cannot open files. Reject external writes without valid verification. Diagnostics contain no contract text.
 
-**Evidence.** [Current-session checks on a protected Word file](../../tests/requirements/OPS-002/protected-files.test.mjs), [password and enrolment controls](../../tests/requirements/OPS-002/password-controls.test.mjs), [authentication rate limits and retry controls](../../tests/requirements/OPS-002/auth-retry.test.mjs) and [trial access and organisation two-factor policy](../../tests/requirements/OPS-002/organisation-two-factor.test.mjs).
+**Evidence.** [Current-session, expiry and throttled second-factor checks on a protected Word file, with cross-site changes rejected and kept out of diagnostics](../../tests/requirements/OPS-002/protected-files.test.mjs), [HTTPS origin and first-owner password configuration](../../tests/requirements/OPS-002/configuration.test.mjs), [password and enrolment controls](../../tests/requirements/OPS-002/password-controls.test.mjs), [authentication rate limits and retry controls](../../tests/requirements/OPS-002/auth-retry.test.mjs) and [trial access and organisation two-factor policy](../../tests/requirements/OPS-002/organisation-two-factor.test.mjs).
 
 <a id="ops-003"></a>
 ### OPS-003 · M0 · draft · Keep an audit trail
