@@ -13,6 +13,7 @@ import { clauseAt, draftFromEditor, targetTitle, type ClauseId, type OrderedDraf
 import { readTextVariable, textVariables, variableNameLimit, variableValueLimit, type TextVariable, type TextVariableSources } from "@/lib/text-variables"
 import type { PartyNameOption } from "@/app/workspace/[organisationId]/projects/[projectId]/contracts/[contractId]/settings/party-names/route"
 import type { TransactionTermOption } from "@/app/workspace/[organisationId]/projects/[projectId]/contracts/[contractId]/settings/transaction-terms/route"
+import type { ProjectClientNameOption } from "@/server/clients"
 import type { CompanyVariableOption } from "@/server/company-profile"
 import type { SnapshotLabelOption } from "@/server/snapshot-display-labels"
 
@@ -71,6 +72,11 @@ function TextValuePicker({ href, source, onChoose }: {
         case "snapshotLabels":
           options = (data as SnapshotLabelOption[]).map(({ id, label, revision }) => ({
             id, value: label, description: t("snapshotLabels.option", { label, revision }),
+          }))
+          break
+        case "projectClientNames":
+          options = (data as ProjectClientNameOption[]).map(({ id, value, version }) => ({
+            id, value, description: t("projectClientNames.option", { value, version }),
           }))
           break
       }
@@ -248,6 +254,8 @@ export function TextVariableDialog({ editor, triggerRef, variableSources }: {
             {variableSources?.companyDetails && <TextValuePicker href={variableSources.companyDetails} source="companyDetails" onChoose={useSource} />}
             {variableSources?.companyPaymentTerms && <TextValuePicker href={variableSources.companyPaymentTerms}
               source="companyPaymentTerms" onChoose={useSource} />}
+            {variableSources?.projectClientNames && <TextValuePicker href={variableSources.projectClientNames}
+              source="projectClientNames" onChoose={useSource} />}
             {variableSources?.partyNames && <TextValuePicker href={variableSources.partyNames} source="partyNames" onChoose={useSource} />}
             {variableSources?.transactionTerms && <TextValuePicker href={variableSources.transactionTerms}
               source="transactionTerms" onChoose={useSource} />}

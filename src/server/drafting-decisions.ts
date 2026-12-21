@@ -121,6 +121,10 @@ export async function recordDraftingDecision(pool: Pool, scope: ContractScope, i
 type DecisionCursor = { question: string; id: string }
 type DecisionHistoryFilter = { question?: string; before?: DecisionCursor; entry?: string }
 
+export function isDraftingQuestionKey(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z0-9][a-z0-9-]{0,80}$/.test(value)
+}
+
 export function readDraftingDecisionHistory(pool: Pool, scope: ContractScope, filter: DecisionHistoryFilter) {
   const pageSize = 20
   return withOrganisationRead(pool, scope, async client => {
@@ -128,6 +132,7 @@ export function readDraftingDecisionHistory(pool: Pool, scope: ContractScope, fi
       title: string
       starterId: string | null
       starterVersion: number | null
+      canEdit: boolean
       event: Omit<DraftingDecision, "needsReview"> | null
     }>(`
       WITH visible_contract AS (
@@ -142,7 +147,9 @@ export function readDraftingDecisionHistory(pool: Pool, scope: ContractScope, fi
           AND ($4::text IS NULL OR decision.question_key = $4)
       )
       SELECT contract.title, contract.starter_template_id AS "starterId",
-        contract.starter_template_version AS "starterVersion", to_jsonb(entry) - 'position' AS event
+        contract.starter_template_version AS "starterVersion",
+        crossclause.can_edit_project(contract.organisation_id, contract.project_id) AS "canEdit",
+        to_jsonb(entry) - 'position' AS event
       FROM visible_contract AS contract
       LEFT JOIN LATERAL (
         SELECT decision_id AS id, question_key AS question, state, revision, clause_id AS clause, body,
@@ -164,7 +171,7 @@ export function readDraftingDecisionHistory(pool: Pool, scope: ContractScope, fi
     const entries = rows.slice(0, pageSize).flatMap(({ event }) => event ? [event] : [])
     const last = entries.at(-1)
     return {
-      title: head.title, starterId: head.starterId, starterVersion: head.starterVersion, entries,
+      title: head.title, starterId: head.starterId, starterVersion: head.starterVersion, canEdit: head.canEdit, entries,
       older: rows.length > pageSize && last ? { question: last.question, id: last.id } : undefined,
     }
   })

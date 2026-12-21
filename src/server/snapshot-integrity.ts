@@ -8,7 +8,7 @@ import { noteText } from "../lib/clause-notes.ts"
 import { integrityDecisionOutcomes, isIntegrityDecisionOutcome, type IntegrityDecision } from "../lib/integrity-decisions.ts"
 import { unresolvedReferenceExcerpts } from "../lib/integrity-reference-evidence.ts"
 import { targetTitle } from "../lib/contract.ts"
-import { contractLink } from "../lib/contract-links.ts"
+import { contractLink, type ContractLinkTarget } from "../lib/contract-links.ts"
 import {
   checkDraftIntegrity, checkStarterSections, findingSeverities, integrityClauseChecks, integrityCleanResult,
   integrityCoverageGaps, integrityReviewFindings, integrityRulesVersion, integritySnapshotQuery,
@@ -317,8 +317,8 @@ export async function recordIntegrityAssignment(pool: Pool, scope: ContractScope
 export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof readSnapshotIntegrity>>>, origin: string) {
   const { contractHref, snapshot, title, governingLaw, reviewScope, coveredClauses, findings, starter, decisions, sectionCoverage, scheduleCoverage, previous, templateInputs, requiredSections, assignments, markerExcerpts, referenceExcerpts } = report
   const jurisdiction = governingLaw ? markdownText(governingLaw) : "To be selected"
-  const evidenceLink = (clause?: typeof findings[number]["clause"], marker?: number) =>
-    new URL(contractLink(contractHref, { revision: snapshot.revision, clause, marker }), origin).href
+  const evidenceLink = (clause?: ContractLinkTarget["clause"], annotation?: Pick<ContractLinkTarget, "marker" | "missingReference">) =>
+    new URL(contractLink(contractHref, { revision: snapshot.revision, clause, ...annotation }), origin).href
   return [
     "# Contract integrity report",
     "",
@@ -385,13 +385,13 @@ export function integrityMarkdown(report: NonNullable<Awaited<ReturnType<typeof 
           ? "- " + finding.label + " · [" + markdownText(finding.heading) + "](" + evidenceLink(finding.clause) + ")"
           : "- " + finding.label + " · " + markdownText(finding.heading) + " · [Saved revision](" + evidenceLink() + ")",
         "  - " + findingSeverities[finding.severity] + " · " + finding.consequence,
-        ...(finding.kind === "broken-reference" ? (referenceExcerpts.get(finding.id) ?? []).map(({ before, label, after }) =>
-          `  - Referring passage · ${markdownText(before)}**${markdownText(label)}**${markdownText(after)} · [Saved clause](${evidenceLink(finding.clause)})`
+        ...(finding.kind === "broken-reference" ? (referenceExcerpts.get(finding.id) ?? []).map(({ missingReference, before, label, after }) =>
+          `  - Referring passage · ${markdownText(before)}**${markdownText(label)}**${markdownText(after)} · [Saved reference](${evidenceLink(finding.clause, { missingReference })})`
         ) : []),
         ...(finding.kind === "unfilled-field" ? [
           "  - Unfilled fields: " + finding.fields.map(markdownText).join(", "),
           ...(markerExcerpts.get(finding.id) ?? []).map(({ marker, text }) =>
-            `    - [${markdownText(text)}](${evidenceLink(finding.clause, marker)})`),
+            `    - [${markdownText(text)}](${evidenceLink(finding.clause, { marker })})`),
       ] : []),
       ...(finding.kind === "repeated-number" ? ["  - Other headings using " + finding.numbering.number + ":",
         ...finding.numbering.others.map(item => `    - [${markdownText(item.heading)}](${evidenceLink(item.clause)})`)] : []),

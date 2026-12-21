@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto"
 import type { Pool, PoolClient } from "pg"
 import { applyVariableValues, draftTextVariables, readTextVariable, type TextVariable } from "../lib/text-variables.ts"
 import { clauseWithParent } from "../lib/clause-hierarchy.ts"
-import { readDraft, remapDraftAnchors, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
+import { isClauseId, readDraft, remapDraftAnchors, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
 import { parseDraftingBrief, type DraftingBrief } from "../lib/drafting-brief.ts"
 import { governingLawName, parseGoverningLaw, type GoverningLaw } from "../lib/governing-law.ts"
 import { pinRequiredOutline } from "../lib/project-template-outlines.ts"
@@ -365,7 +365,10 @@ export type SaveResult =
   | { status: "conflict"; revision: number; current?: Revision & { draft: OrderedDraft; governingLaw: string | null; letterhead: RevisionLetterhead | null; reviewDates: ReviewDates; briefRole: string | null } }
   | { status: "unavailable" }
 
-type SaveInput = { requestId: string; base: number; draft: OrderedDraft; editorSessionId?: string }
+type SaveInput = { requestId: string; base: number } & (
+  { draft: OrderedDraft; editorSessionId?: string } |
+  { bankDetails: { version: number; clause: ClauseId }; editorSessionId?: never }
+)
 type SaveProvenance = { kind: "restore" | "undo"; revision: number } | { kind: "law"; value: GoverningLaw | null } |
   { kind: "letterhead"; value: RevisionLetterhead | null } | { kind: "review-dates"; value: ReviewDates } |
   { kind: "drafting-brief"; value: DraftingBrief } | { kind: "company-profile"; value: number | null }
@@ -379,6 +382,8 @@ export async function saveContractInTransaction(
 ): Promise<SaveResult> {
   const { organisationId, projectId, contractId, actorId } = scope
   const { requestId, base, editorSessionId } = input
+  const bankDetails = "bankDetails" in input ? input.bankDetails : null
+  const bankValues = [bankDetails?.version ?? null, bankDetails?.clause ?? null]
   const restoredFrom = provenance?.kind === "restore" ? provenance.revision : null
   const undoesRevision = provenance?.kind === "undo" ? provenance.revision : null
   const updatesLaw = provenance?.kind === "law"
@@ -396,11 +401,17 @@ export async function saveContractInTransaction(
   const companyVersion = selectsCompany ? provenance.value : null
   const companyValues = [selectsCompany, companyVersion]
   if (![projectId, contractId, requestId].every(validUuid) || !Number.isInteger(base) || base < 1 || base >= 2147483647 ||
-    (editorSessionId !== undefined && (provenance || typeof editorSessionId !== "string" || !validUuid(editorSessionId)))) {
+    (editorSessionId !== undefined && (provenance || typeof editorSessionId !== "string" || !validUuid(editorSessionId))) ||
+    (bankDetails && (provenance || !isClauseId(bankDetails.clause) || !Number.isInteger(bankDetails.version) ||
+      bankDetails.version < 1 || bankDetails.version > 2_147_483_647))) {
     throw Error("Invalid contract revision")
   }
-  const draft = { version: 3, ...readDraft(JSON.stringify({ version: 3, ...input.draft })) }
+  let draft = "draft" in input ? { version: 3, ...readDraft(JSON.stringify({ version: 3, ...input.draft })) } : null
   const keys = [organisationId, projectId, contractId]
+  if (bankDetails) {
+    // Bank versions and grants use the same lock, so they cannot change during inclusion.
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended('organisation-member-revocation:' || $1, 0))", [organisationId])
+  }
   const current = await client.query<{ revision: number }>(`
     SELECT head_revision AS revision FROM crossclause.contract
     WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3
@@ -411,10 +422,17 @@ export async function saveContractInTransaction(
   if (!head || (selectsCompany && !await canSelectCompanyProfile(client, scope, companyVersion))) {
     return { status: "unavailable" }
   }
+  if (bankDetails) {
+    const permission = await client.query("SELECT WHERE crossclause.can_include_company_bank_details($1)", [organisationId])
+    if (!permission.rowCount) return { status: "unavailable" }
+  }
 
   const replay = await client.query<Revision & { exact: boolean }>(`
     SELECT stored.revision, stored.created_at AS "savedAt",
-      (stored.revision = $5 AND stored.created_by = $6 AND stored.draft = $7::jsonb
+      (stored.revision = $5 AND stored.created_by = $6
+        AND ($24::integer IS NOT NULL OR stored.draft = $7::jsonb)
+        AND stored.bank_details_version IS NOT DISTINCT FROM $24::integer
+        AND stored.bank_details_clause IS NOT DISTINCT FROM $25::text
         AND stored.restored_from IS NOT DISTINCT FROM $8::integer
         AND stored.undoes_revision IS NOT DISTINCT FROM $9::integer
         AND stored.governing_law_code IS NOT DISTINCT FROM
@@ -437,11 +455,11 @@ export async function saveContractInTransaction(
       USING (organisation_id, project_id, contract_id)
     WHERE stored.organisation_id = $1 AND stored.project_id = $2 AND stored.contract_id = $3
       AND stored.request_id = $4 AND source.revision = COALESCE($8::integer, $13::integer)
-  `, [...keys, requestId, base + 1, actorId, draft, restoredFrom, undoesRevision, ...lawValues, base, ...presentationValues, ...reviewValues, ...briefValues, editorSessionId ?? null, ...companyValues])
+  `, [...keys, requestId, base + 1, actorId, draft, restoredFrom, undoesRevision, ...lawValues, base, ...presentationValues, ...reviewValues, ...briefValues, editorSessionId ?? null, ...companyValues, ...bankValues])
   const prior = replay.rows[0]
   if (prior?.exact) return { status: "saved", revision: prior.revision, savedAt: prior.savedAt }
   if (prior || head !== base) {
-    if (provenance) return { status: "conflict", revision: head }
+    if (provenance || bankDetails) return { status: "conflict", revision: head }
     const { rows } = await client.query<Revision & Pick<ContractRow, "draft" | "lawCode" | "lawCustomName" | "letterhead" | "reviewDates" | "draftingBrief">>(`
       SELECT revision, created_at AS "savedAt", draft, governing_law_code AS "lawCode",
         governing_law_custom_name AS "lawCustomName", letterhead,
@@ -478,12 +496,31 @@ export async function saveContractInTransaction(
     if (existing.rows[0]) return { status: "saved", ...existing.rows[0] }
   }
 
+  if (bankDetails) {
+    const { rows: [source] } = await client.query<{ version: number; instructions: string; draft: unknown }>(`
+      SELECT details.version, details.instructions, revision.draft
+      FROM crossclause.contract_revision AS revision
+      CROSS JOIN crossclause.read_current_company_bank_details($1) AS details
+      WHERE (revision.organisation_id, revision.project_id, revision.contract_id, revision.revision) = ($1, $2, $3, $4)
+    `, [...keys, base])
+    if (source?.version !== bankDetails.version) return { status: "conflict", revision: head }
+    const original = readDraft(JSON.stringify(source.draft))
+    const clause = original.clauses[bankDetails.clause]
+    if (!source.instructions || !clause) return { status: "unavailable" }
+    const appended = source.instructions.split("\n").map(line => ({
+      type: "paragraph", ...(line && { content: [{ type: "text", text: line }] }),
+    }))
+    const clauses = { ...original.clauses, [bankDetails.clause]: { ...clause, content: [...(clause.content ?? []), ...appended] } }
+    draft = { version: 3, ...readDraft(JSON.stringify({ ...original, version: 3, clauses })) }
+  }
+  if (!draft) return { status: "unavailable" }
+
   const revision = head + 1
   const saved = await client.query<Revision>(`
     INSERT INTO crossclause.contract_revision
       (organisation_id, project_id, contract_id, revision, request_id, created_by, draft, restored_from, undoes_revision,
         governing_law_code, governing_law_custom_name, letterhead, intended_execution_date, assessment_date, drafting_brief,
-        draft_edited, editor_session_id, editor_clause_id, company_profile_version)
+        draft_edited, editor_session_id, editor_clause_id, company_profile_version, bank_details_version, bank_details_clause)
     SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9,
       CASE WHEN $11::boolean THEN $12::text ELSE source.governing_law_code END,
       CASE WHEN $11::boolean THEN $13::text ELSE source.governing_law_custom_name END,
@@ -501,12 +538,12 @@ export async function saveContractInTransaction(
           LIMIT 2
         ) AS changed
       ) END,
-      CASE WHEN $23::boolean THEN $24::integer ELSE source.company_profile_version END
+      CASE WHEN $23::boolean THEN $24::integer ELSE source.company_profile_version END, $25, $26
     FROM crossclause.contract_revision AS source
     WHERE source.organisation_id = $1 AND source.project_id = $2 AND source.contract_id = $3
       AND source.revision = COALESCE($8::integer, $10::integer)
     RETURNING revision, created_at AS "savedAt"
-  `, [...keys, revision, requestId, actorId, draft, restoredFrom, undoesRevision, base, ...lawValues, ...presentationValues, ...reviewValues, ...briefValues, !provenance, editorSessionId ?? null, ...companyValues])
+  `, [...keys, revision, requestId, actorId, draft, restoredFrom, undoesRevision, base, ...lawValues, ...presentationValues, ...reviewValues, ...briefValues, !provenance, editorSessionId ?? null, ...companyValues, ...bankValues])
   if (saved.rowCount !== 1) throw Error("Contract revision source is unavailable")
   const updated = await client.query(`
     UPDATE crossclause.contract SET head_revision = $4

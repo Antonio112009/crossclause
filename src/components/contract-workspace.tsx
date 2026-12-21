@@ -42,6 +42,7 @@ import { MergeClauseDialog } from "@/components/merge-clause-dialog"
 import { DraftCursorOverlays, showDraftCursors } from "@/components/draft-cursors"
 import { SavedPassageHighlight, showSavedPassageHighlight } from "@/components/saved-passage-highlight"
 import { unfilledMarkerRange } from "@/lib/draft-integrity"
+import { unresolvedReferenceRange } from "@/lib/integrity-reference-evidence"
 import { IdentityShell } from "@/components/identity-shell"
 import { defaultInspectorWidth, InspectorWidth, storedInspectorWidth } from "@/components/inspector-width"
 import { InspectorPassage } from "@/components/inspector-passage"
@@ -482,18 +483,22 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         setActive(target)
         scrollToClause(editor, canvas.current, target)
         const selection = editor.state.doc.resolve(position)
-        const passage = stored?.noteAnnotation ?? (stored?.markerAnnotation && unfilledMarkerRange(selection.node(1), stored.markerAnnotation))
+        const passage = stored?.noteAnnotation ??
+          (stored?.markerAnnotation && unfilledMarkerRange(selection.node(1), stored.markerAnnotation)) ??
+          (stored?.referenceAnnotation && unresolvedReferenceRange(selection.node(1), stored.referenceAnnotation))
         if (passage) {
           const start = selection.start(1)
           const { from, to } = passage
           const textPosition = start + from
+          const kind = stored?.referenceAnnotation ? "reference" : stored?.noteAnnotation ? "note" : "marker"
           showSavedPassageHighlight(editor, {
             from: textPosition, to: start + to, descriptionId: passageDescriptionId,
-            kind: stored?.noteAnnotation ? "note" : "marker",
+            kind,
           })
           const scroller = canvas.current
           if (scroller) {
-            const text = editor.view.coordsAtPos(textPosition)
+            const reference = kind === "reference" ? editor.view.nodeDOM(textPosition) : null
+            const text = reference instanceof HTMLElement ? reference.getBoundingClientRect() : editor.view.coordsAtPos(textPosition)
             scroller.scrollTop += text.top - scroller.getBoundingClientRect().top - 24
           }
         }
@@ -501,7 +506,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       setPositionReady(true)
     })
     return () => cancelAnimationFrame(frame)
-  }, [editor, passageDescriptionId, positionKey, stored?.linkedClause, stored?.noteAnnotation, stored?.markerAnnotation])
+  }, [editor, passageDescriptionId, positionKey, stored?.linkedClause, stored?.noteAnnotation, stored?.markerAnnotation, stored?.referenceAnnotation])
 
   useEffect(() => {
     if (!positionKey || !positionReady || live.status === "unavailable" || !remote.confirmed.draft.order.includes(active)) return
@@ -1212,6 +1217,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               </a></>}
               {stored.markerAnnotation && <>{" · "}<span id={passageDescriptionId}>
                 {inspectorText("unfilledMarker", { field: stored.markerAnnotation.name })}
+              </span></>}
+              {stored.referenceAnnotation && <>{" · "}<span id={passageDescriptionId}>
+                {inspectorText("unresolvedReferenceEvidence")}
               </span></>}
               </p>}
               {!stored && <p className="parties">{agreement.supplier} <span>and</span> {agreement.client}</p>}
