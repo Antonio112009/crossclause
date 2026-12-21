@@ -107,6 +107,7 @@ export default async function ContractPage({ params, searchParams }: {
     letterhead: contract.letterhead,
     origin: identity.runtime.origin,
     contractHref,
+    actorId: identity.actor.id,
     tabs: {
       organisationId: tabOrganisation,
       storageKey: contractTabStorageKey(identity.actor.id, tabOrganisation),
@@ -140,6 +141,6 @@ export default async function ContractPage({ params, searchParams }: {
     canEdit,
     canExport: contract.canExport,
     paginatedPreview: Boolean(pdfRendererSocket()),
-    save: canEdit ? writeContract.bind(null, organisationId, projectId, contractId) : undefined,
+    save: canEdit ? writeContract.bind(null, organisationId, projectId, contractId, identity.actor.id) : undefined,
   }} />
 }

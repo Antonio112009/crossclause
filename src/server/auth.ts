@@ -22,6 +22,7 @@ export function createAuthRuntime(settings: ReturnType<typeof authSettings>) {
     emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: passwordMinLength, maxPasswordLength: passwordMaxLength },
     session: {
       expiresIn: 8 * 60 * 60,
+      updateAge: 10 * 60,
       cookieCache: { enabled: false },
       additionalFields: { factorVerified: { type: "boolean", defaultValue: false, input: false } },
     },
@@ -63,8 +64,13 @@ export function getAuthRuntime() {
 }
 
 
+// Open tabs poll the session, so reading it must not count as activity.
 export function readSession(runtime: AuthRuntime, headers: Headers) {
-  return runtime.auth.api.getSession({ headers, query: { disableCookieCache: true } })
+  return runtime.auth.api.getSession({ headers, query: { disableCookieCache: true, disableRefresh: true } })
+}
+
+export function extendSession(runtime: AuthRuntime, headers: Headers) {
+  return runtime.auth.api.getSession({ headers, query: { disableCookieCache: true }, returnHeaders: true })
 }
 
 export function hasConfirmedFactor(identity: NonNullable<Awaited<ReturnType<typeof readSession>>>) {

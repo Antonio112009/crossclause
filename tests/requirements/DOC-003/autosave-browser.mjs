@@ -32,11 +32,15 @@ try {
   const scope = { organisationId, projectId, contractId, actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID }
   let lostAcknowledgement = false
   let writeRequests = 0
+  const checked = Promise.withResolvers()
   await page.route(contract, async route => {
     const request = route.request()
     if (request.method() !== "POST" || !request.headers()["next-action"]) return route.continue()
     writeRequests += 1
-    if (lostAcknowledgement) return route.continue()
+    if (lostAcknowledgement) {
+      await checked.promise
+      return route.continue()
+    }
     const response = await route.fetch()
     assert(response.ok())
     lostAcknowledgement = true
@@ -56,6 +60,7 @@ try {
   assert.equal(before.draft.clauses[before.draft.order[0]].content[0].content[0].text, text)
 
   await button("Retry").click()
+  checked.resolve()
   await page.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
   assert.equal(writeRequests, 2)
   assert.equal(await warning(), false)

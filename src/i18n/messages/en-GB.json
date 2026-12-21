@@ -404,6 +404,11 @@
     "failed": "Could not save",
     "conflict": "Newer revision",
     "unavailable": "Access changed",
+    "signedOut": "Signed out",
+    "sessionEnded": "Your session has ended",
+    "sessionEndedSaved": "Everything in this draft was saved. Sign in again to continue.",
+    "sessionEndedUnsaved": "Your session has ended. Your unsaved text is still open here. <link>Sign in again in a new tab</link> and it will be saved automatically.",
+    "signIn": "Sign in again",
     "outline": "Show outline",
     "inspector": "Show inspector"
   },
@@ -654,6 +659,7 @@
     "errors": {
       "retry": "Could not save your edits. Try again before switching.",
       "conflict": "Resolve the revision conflict before switching.",
+      "signed-out": "Your session has ended. Return to the draft and sign in again.",
       "unavailable": "Editing access changed. Return to the draft to recover your text."
     }
   },

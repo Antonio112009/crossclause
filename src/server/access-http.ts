@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { authRetrySeconds } from "../lib/auth-retry.ts"
-import { readSession, type AuthRuntime } from "./auth.ts"
+import { extendSession, readSession, type AuthRuntime } from "./auth.ts"
 import { organisationSessionAccess } from "./organisation-two-factor.ts"
 import { readOrganisation, validUuid } from "./organisations.ts"
 
@@ -80,6 +80,15 @@ export async function authenticationRequest(runtime: AuthRuntime, request: Reque
   } catch {
     return identityUnavailable()
   }
+}
+
+export async function renewSession(runtime: AuthRuntime, request: Request) {
+  if (request.headers.get("origin") !== runtime.origin) return failure(403, "invalid_origin")
+  const renewed = await extendSession(runtime, request.headers)
+  if (!renewed.response) return failure(401, "sign_in_required")
+  const headers = new Headers(noStore)
+  for (const cookie of renewed.headers.getSetCookie()) headers.append("set-cookie", cookie)
+  return new Response(null, { status: 204, headers })
 }
 
 export async function organisationRequest(runtime: AuthRuntime, request: Request, organisationId: string) {
