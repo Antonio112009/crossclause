@@ -73,12 +73,14 @@ fixture_actor=$(
 )
 export CROSSCLAUSE_FIXTURE_ACTOR_ID="$fixture_actor"
 export CROSSCLAUSE_FIXTURE_APP_DATABASE_URL="postgresql://crossclause_app:crossclause-adapter-fixture@$address/crossclause"
+export CROSSCLAUSE_FIXTURE_AUTH_DATABASE_URL="postgresql://crossclause_auth_app:crossclause-auth-fixture@$address/crossclause"
+export CROSSCLAUSE_FIXTURE_SERVER_LOG="$work/server.log"
 
 CROSSCLAUSE_ORIGIN="$CROSSCLAUSE_URL" \
 CROSSCLAUSE_AUTH_SECRET=browser-fixture-secret-with-a-long-random-enough-test-value \
-CROSSCLAUSE_AUTH_DATABASE_URL="postgresql://crossclause_auth_app:crossclause-auth-fixture@$address/crossclause" \
+CROSSCLAUSE_AUTH_DATABASE_URL="$CROSSCLAUSE_FIXTURE_AUTH_DATABASE_URL" \
 CROSSCLAUSE_DATABASE_URL="$CROSSCLAUSE_FIXTURE_APP_DATABASE_URL" \
-  node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port "$port" >"$work/server.log" 2>&1 &
+  node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port "$port" >"$CROSSCLAUSE_FIXTURE_SERVER_LOG" 2>&1 &
 server_pid=$!
 for ((attempt = 0; attempt < 40; attempt++)); do
   if ! kill -0 "$server_pid" 2>/dev/null; then break; fi
