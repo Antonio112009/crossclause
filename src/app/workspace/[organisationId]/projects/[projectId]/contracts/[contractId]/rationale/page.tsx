@@ -22,16 +22,18 @@ import { RationaleForm } from "./form"
 export default async function ClauseRationalePage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
   searchParams: Promise<{
-    clause?: string | string[]; revision?: string | string[]; before?: string | string[]
+    clause?: string | string[]; revision?: string | string[]; before?: string | string[]; entry?: string | string[]
     question?: string | string[]; answer?: string | string[]
   }>
 }) {
   const { organisationId, projectId, contractId } = await params
-  const { clause, revision, before, question, answer } = await searchParams
+  const { clause, revision, before, entry, question, answer } = await searchParams
   const selectedRevision = contractRevisionNumber(revision)
   const decision = isDraftingQuestionKey(question) && typeof answer === "string" && validUuid(answer) ? { question, id: answer } : null
   if (![organisationId, projectId, contractId].every(validUuid) || !isClauseId(clause) ||
     (revision !== undefined && !selectedRevision) || (before !== undefined && (typeof before !== "string" || !validUuid(before)))) notFound()
+  if (entry !== undefined && (typeof entry !== "string" || !validUuid(entry) || !selectedRevision || before ||
+    question !== undefined || answer !== undefined)) notFound()
   if ((question !== undefined || answer !== undefined) && (!decision || !selectedRevision || before)) notFound()
   const identity = await workspaceIdentity(organisationId)
   if (!identity) return <IdentityUnavailable />
@@ -48,11 +50,12 @@ export default async function ClauseRationalePage({ params, searchParams }: {
   if (decision && !head.canEdit) notFound()
 
   const rationale = await Promise.all([
-    readClauseRationale(pool, scope, { clause, revision: saved.revision, before }),
+    readClauseRationale(pool, scope, { clause, revision: saved.revision, before, entryId: entry }),
     decision ? readRationaleDraftingAnswer(pool, scope, clause, saved.revision, decision) : null,
   ]).catch(() => undefined)
   if (!rationale) return <IdentityUnavailable />
   const [detail, draftAnswer] = rationale
+  if (entry && !detail.entries.length) notFound()
   if (decision && !draftAnswer) notFound()
   const [t, proposalText, format] = await Promise.all([
     getTranslations("clauseRationale"), getTranslations("clauseProposal"), getFormatter(),
@@ -75,6 +78,7 @@ export default async function ClauseRationalePage({ params, searchParams }: {
       </section>
       <section className="workspace-projects" aria-labelledby="rationale-history">
         <h2 id="rationale-history">{t("history")}</h2>
+        {entry && <Link href={currentPage} className="stored-project-link">{t("allEntries")}</Link>}
         {draftAnswer ? <section className="snapshot-signing-form" aria-labelledby="rationale-from-answer">
           <h3 id="rationale-from-answer">{t("fromAnswer")}</h3>
           <p>{t("answerVisibility")}</p>
