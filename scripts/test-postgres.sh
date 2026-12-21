@@ -95,6 +95,7 @@ fi
 run_sql postgres -f /crossclause-db/test/seed.sql
 run_sql crossclause_app -f /crossclause-db/test/access.sql
 run_sql postgres -f /crossclause-db/test/integrity-runs.sql
+run_sql postgres -f /crossclause-db/test/proposal-batch-origin.sql
 if [[ -n "$mode" ]]; then
   run_sql postgres -f /crossclause-db/test/projects.sql
   adapter_args=(--env PGHOST=127.0.0.1 --env PGDATABASE=crossclause --env PGUSER=crossclause_app

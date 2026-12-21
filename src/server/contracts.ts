@@ -371,7 +371,8 @@ type SaveInput = { requestId: string; base: number } & (
 )
 type SaveProvenance = { kind: "restore" | "undo"; revision: number } | { kind: "law"; value: GoverningLaw | null } |
   { kind: "letterhead"; value: RevisionLetterhead | null } | { kind: "review-dates"; value: ReviewDates } |
-  { kind: "drafting-brief"; value: DraftingBrief } | { kind: "company-profile"; value: number | null }
+  { kind: "drafting-brief"; value: DraftingBrief } | { kind: "company-profile"; value: number | null } |
+  { kind: "proposal-batch" }
 
 export function saveContract(pool: Pool, scope: ContractScope, input: SaveInput, provenance?: SaveProvenance): Promise<SaveResult> {
   return withOrganisationWrite(pool, scope, client => saveContractInTransaction(client, scope, input, provenance))
@@ -386,6 +387,7 @@ export async function saveContractInTransaction(
   const bankValues = [bankDetails?.version ?? null, bankDetails?.clause ?? null]
   const restoredFrom = provenance?.kind === "restore" ? provenance.revision : null
   const undoesRevision = provenance?.kind === "undo" ? provenance.revision : null
+  const acceptsProposals = provenance?.kind === "proposal-batch"
   const updatesLaw = provenance?.kind === "law"
   const law = updatesLaw ? provenance.value : null
   const lawValues = [updatesLaw, law?.code ?? null, law?.customName ?? null]
@@ -450,12 +452,14 @@ export async function saveContractInTransaction(
         AND stored.editor_session_id IS NOT DISTINCT FROM
           CASE WHEN $7::jsonb IS DISTINCT FROM source.draft THEN $21::uuid END
         AND stored.company_profile_version IS NOT DISTINCT FROM
-          CASE WHEN $22::boolean THEN $23::integer ELSE source.company_profile_version END) AS exact
+          CASE WHEN $22::boolean THEN $23::integer ELSE source.company_profile_version END
+        AND stored.proposal_batch = $26::boolean) AS exact
     FROM crossclause.contract_revision AS stored JOIN crossclause.contract_revision AS source
       USING (organisation_id, project_id, contract_id)
     WHERE stored.organisation_id = $1 AND stored.project_id = $2 AND stored.contract_id = $3
       AND stored.request_id = $4 AND source.revision = COALESCE($8::integer, $13::integer)
-  `, [...keys, requestId, base + 1, actorId, draft, restoredFrom, undoesRevision, ...lawValues, base, ...presentationValues, ...reviewValues, ...briefValues, editorSessionId ?? null, ...companyValues, ...bankValues])
+  `, [...keys, requestId, base + 1, actorId, draft, restoredFrom, undoesRevision, ...lawValues, base, ...presentationValues,
+    ...reviewValues, ...briefValues, editorSessionId ?? null, ...companyValues, ...bankValues, acceptsProposals])
   const prior = replay.rows[0]
   if (prior?.exact) return { status: "saved", revision: prior.revision, savedAt: prior.savedAt }
   if (prior || head !== base) {
@@ -520,7 +524,8 @@ export async function saveContractInTransaction(
     INSERT INTO crossclause.contract_revision
       (organisation_id, project_id, contract_id, revision, request_id, created_by, draft, restored_from, undoes_revision,
         governing_law_code, governing_law_custom_name, letterhead, intended_execution_date, assessment_date, drafting_brief,
-        draft_edited, editor_session_id, editor_clause_id, company_profile_version, bank_details_version, bank_details_clause)
+        draft_edited, editor_session_id, editor_clause_id, company_profile_version, bank_details_version, bank_details_clause,
+        proposal_batch)
     SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9,
       CASE WHEN $11::boolean THEN $12::text ELSE source.governing_law_code END,
       CASE WHEN $11::boolean THEN $13::text ELSE source.governing_law_custom_name END,
@@ -538,12 +543,14 @@ export async function saveContractInTransaction(
           LIMIT 2
         ) AS changed
       ) END,
-      CASE WHEN $23::boolean THEN $24::integer ELSE source.company_profile_version END, $25, $26
+      CASE WHEN $23::boolean THEN $24::integer ELSE source.company_profile_version END, $25, $26, $27::boolean
     FROM crossclause.contract_revision AS source
     WHERE source.organisation_id = $1 AND source.project_id = $2 AND source.contract_id = $3
       AND source.revision = COALESCE($8::integer, $10::integer)
     RETURNING revision, created_at AS "savedAt"
-  `, [...keys, revision, requestId, actorId, draft, restoredFrom, undoesRevision, base, ...lawValues, ...presentationValues, ...reviewValues, ...briefValues, !provenance, editorSessionId ?? null, ...companyValues, ...bankValues])
+  `, [...keys, revision, requestId, actorId, draft, restoredFrom, undoesRevision, base, ...lawValues, ...presentationValues,
+    ...reviewValues, ...briefValues, !provenance || acceptsProposals, editorSessionId ?? null, ...companyValues, ...bankValues,
+    acceptsProposals])
   if (saved.rowCount !== 1) throw Error("Contract revision source is unavailable")
   const updated = await client.query(`
     UPDATE crossclause.contract SET head_revision = $4
