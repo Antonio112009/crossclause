@@ -6,16 +6,10 @@ import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
-import { contractLink } from "@/lib/contract-links"
+import { contractLink, draftingAnswerRationaleLink } from "@/lib/contract-links"
 import { draftingQuestionCopy, conditionalDraftingQuestions, contractDraftingQuestions, deepDraftingQuestions } from "@/lib/drafting-questions"
-import { readDraftingDecisionHistory } from "@/server/drafting-decisions"
+import { isDraftingQuestionKey, readDraftingDecisionHistory } from "@/server/drafting-decisions"
 import { validUuid } from "@/server/organisations"
-
-const questionKey = /^[a-z0-9][a-z0-9-]{0,80}$/
-
-function isQuestionKey(value: unknown): value is string {
-  return typeof value === "string" && questionKey.test(value)
-}
 
 export default async function DraftingDecisionHistoryPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
@@ -25,8 +19,8 @@ export default async function DraftingDecisionHistoryPage({ params, searchParams
 }) {
   const { organisationId, projectId, contractId } = await params
   const { question, before: beforeId, beforeQuestion, entry } = await searchParams
-  if (![organisationId, projectId, contractId].every(validUuid) || (question !== undefined && !isQuestionKey(question))) notFound()
-  const before = typeof beforeId === "string" && validUuid(beforeId) && isQuestionKey(beforeQuestion)
+  if (![organisationId, projectId, contractId].every(validUuid) || (question !== undefined && !isDraftingQuestionKey(question))) notFound()
+  const before = typeof beforeId === "string" && validUuid(beforeId) && isDraftingQuestionKey(beforeQuestion)
     ? { id: beforeId, question: beforeQuestion } : undefined
   if (!before && (beforeId !== undefined || beforeQuestion !== undefined)) notFound()
   if (entry !== undefined && (typeof entry !== "string" || !validUuid(entry) || !question || before)) notFound()
@@ -88,6 +82,10 @@ export default async function DraftingDecisionHistoryPage({ params, searchParams
             href={contractLink(contract, { revision: entry.revision, clause: entry.clause ?? undefined })}>
             {entry.clause ? t("recordedClause", { revision: entry.revision }) : t("recordedRevision", { revision: entry.revision })}
           </Link>
+          {history.canEdit && entry.state === "answered" && entry.clause && <Link className="stored-project-link" prefetch={false}
+            href={draftingAnswerRationaleLink(contract, { ...entry, clause: entry.clause })}>
+            {questionText("useInRationale")}
+          </Link>}
         </div>
       </li>)}
     </ol> : <p className="projects-empty">{t("empty")}</p>}
