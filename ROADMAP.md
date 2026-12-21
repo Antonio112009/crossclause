@@ -80,11 +80,11 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**47 of 151 requirements verified.**
+**48 of 151 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 47 / 65 | 18 |
+| M0 | 48 / 65 | 17 |
 | M1 | 0 / 82 | 82 |
 | M2 | 0 / 4 | 4 |
 
@@ -105,10 +105,10 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · B · Workspace — 10/11</summary>
+<summary>M0 · B · Workspace — 11/11 ✓</summary>
 
 - [x] [OPS-006](docs/requirements/operations.md#ops-006) Support comfortable reading · `verified` · `passed`
-- [ ] [ORG-007](docs/requirements/workspace.md#org-007) Maintain company details · `draft` · `partial`
+- [x] [ORG-007](docs/requirements/workspace.md#org-007) Maintain company details · `verified` · `passed`
 - [x] [ORG-009](docs/requirements/workspace.md#org-009) Reuse client records · `verified` · `passed`
 - [x] [ORG-011](docs/requirements/workspace.md#org-011) Organise documents in nested project folders · `verified` · `passed`
 - [x] [ORG-012](docs/requirements/workspace.md#org-012) Browse, favourite and pin documents · `verified` · `passed`
