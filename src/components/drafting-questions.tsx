@@ -13,7 +13,7 @@ import { noteLength } from "@/lib/clause-notes"
 import { appendDraftingWording, clauseStart, references, targetClause, targetLabel, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
 import { contractLink, draftingAnswerRationaleLink } from "@/lib/contract-links"
 import {
-  conditionalDraftingQuestions, draftingDecisionLabels, draftingQuestionCopy, draftingQuestions, inspectionPeriodQuestion, schedulePrecedenceQuestion,
+  conditionalDraftingQuestions, draftingDecisionLabels, draftingQuestionCopy, draftingQuestionIsOpen, draftingQuestions, inspectionPeriodQuestion, schedulePrecedenceQuestion,
   type DraftingDecision, type DraftingGuidance, type DraftingScheduleEvidence,
 } from "@/lib/drafting-questions"
 
@@ -255,7 +255,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   const unanswered = ranked.filter(question => {
     if (question.deepReview && level !== "Deep Review") return false
     const decision = decisions.get(question.id)
-    return !decision || decision.state === "reopened" || decision.needsReview
+    return draftingQuestionIsOpen(decision)
   })
   const open = unanswered.filter(question =>
     (interview?.scope !== "clause" || question.target === interview.anchor) &&
