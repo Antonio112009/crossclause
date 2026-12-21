@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { readDraft } from "../../../src/lib/contract.ts"
-import { readClauseProposals, recordClauseProposal } from "../../../src/server/clause-proposals.ts"
+import { readClauseProposals, readOpenClauseProposals, recordClauseProposal } from "../../../src/server/clause-proposals.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { listProjectAccess, revokeProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, readProjectSettings, setProjectArchived } from "../../../src/server/projects.ts"
@@ -120,6 +120,16 @@ try {
   assert.equal((await recordClauseProposal(pool, readerScope, forNewProposal())).status, "unavailable")
   await assert.rejects(pool.query("DELETE FROM crossclause.clause_change_proposal"), { code: "42501" })
 
+  const openProposals = actor => readOpenClauseProposals(pool, actor, { clause, revision: 3, before: null })
+  assert.equal((await openProposals(reviewerScope)).entries.length, 4)
+  assert((await openProposals(reviewerScope)).entries.every(proposal => proposal.range === null))
+  assert.equal(await openProposals(readerScope), null)
+  const openResponse = await owner.request.get(proposals + "/open?clause=definitions&revision=3")
+  assert.equal(openResponse.status(), 200)
+  assert.equal(openResponse.headers()["cache-control"], "private, no-store")
+  assert.equal((await openResponse.json()).entries.length, 4)
+  assert.equal((await owner.request.get(proposals + "/open?clause=definitions&revision=2")).status(), 404)
+
   const settings = await readProjectSettings(pool, scope)
   assert.equal(await setProjectArchived(pool, scope, settings.version, true), "saved")
   assert.equal((await latest(reviewerScope)).entries.length, 4)
@@ -130,6 +140,7 @@ try {
   const grant = access.find(person => person.role === "reviewer")
   assert(await revokeProjectAccess(pool, scope, grant.id, grant.grantVersion))
   assert.equal((await latest(reviewerScope)).entries.length, 0)
+  assert.equal(await openProposals(reviewerScope), null)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

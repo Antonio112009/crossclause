@@ -317,6 +317,8 @@ button:not([disabled]) { cursor: pointer; }
     color: #ffe6aa;
     text-decoration-color: currentColor;
   }
+  .paper[data-sheet-appearance="dark"] .saved-proposal-highlight { background: #593a26; }
+  .paper[data-sheet-appearance="dark"] .saved-proposal-insertion { background: #184738; }
   .paper[data-sheet-appearance="dark"] ::selection { background: #3a5882; color: #f4f8ff; }
 }
 
@@ -713,8 +715,12 @@ button:not([disabled]) { cursor: pointer; }
 .clause-note-heading span { padding: 2px 6px; border-radius: 4px; background: #fff3cc; color: #674910; font-size: 11px; }
 .clause-note-body { margin-block: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .saved-note-highlight, .saved-marker-highlight, .saved-reference-highlight { background: #ffeda3; color: inherit; text-decoration: underline dotted #9e6d13; }
+.saved-proposal-highlight { background: #ffe8d7; color: inherit; text-decoration: line-through; }
+.saved-proposal-insertion { margin-inline: .25em; background: #d7f0e2; color: inherit; overflow-wrap: anywhere; white-space: pre-wrap; }
+
 @media print {
-  .saved-note-highlight, .saved-marker-highlight, .saved-reference-highlight { background: transparent; text-decoration: none; }
+  .saved-note-highlight, .saved-marker-highlight, .saved-reference-highlight, .saved-proposal-highlight { background: transparent; text-decoration: none; }
+  .saved-proposal-insertion { display: none; }
 }
 .clause-note footer { font-size: 12px; color: var(--soft); }
 .clause-note footer a { color: var(--primary); text-decoration: underline; }

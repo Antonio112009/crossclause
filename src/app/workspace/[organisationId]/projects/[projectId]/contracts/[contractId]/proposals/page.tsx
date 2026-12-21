@@ -12,7 +12,7 @@ import { relatedClauseIds } from "@/lib/clause-impact"
 import { clauseOutline } from "@/lib/clause-hierarchy"
 import { proposalRange } from "@/lib/clause-proposals"
 import { isClauseId, readClauseProposalPassage, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
-import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
+import { contractLink, contractRevisionNumber, proposalHistoryLink } from "@/lib/contract-links"
 import { readClauseProposals } from "@/server/clause-proposals"
 import { readContract } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -20,6 +20,8 @@ import { saveClauseProposal } from "./actions"
 import { ProposalForm, ProposalWording } from "./form"
 import { reviewOrConfirmProposals } from "./decisions"
 import { ProposalDecisionFields, ProposalDecisionForm } from "./decision-form"
+import { saveProposalDisposition } from "./dispositions"
+import { ProposalDispositionForm } from "./disposition-form"
 
 export default async function ClauseProposalsPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
@@ -73,6 +75,9 @@ export default async function ClauseProposalsPage({ params, searchParams }: {
     </details>
   }
 
+  const focusedOpenProposal = focus && head.canEdit ? history.entries.find(entry =>
+    entry.number === focus && (entry.status === "proposed" || entry.status === "held")) : undefined
+
   const canDecide = head.canEdit && history.entries.some(entry => entry.status === "proposed" || entry.status === "held")
   const entries = history.entries.length ? <ol className="clause-note-list">
     {history.entries.map(entry => <li className="clause-note scroll-mt-6 space-y-3" id={"proposal-" + entry.number} key={entry.id}>
@@ -95,6 +100,20 @@ export default async function ClauseProposalsPage({ params, searchParams }: {
         </time></span>
         <Link href={contractLink(href, { clause, revision: entry.revision })}>{t("basedOn", { revision: entry.revision })}</Link>
       </footer>
+      {(entry.status === "withdrawn" || entry.status === "superseded") && <section className="space-y-2">
+        {entry.dispositionReason && <p className="clause-note-body">{entry.dispositionReason}</p>}
+        {entry.dispositionAt && <p className="discussion-author">{entry.dispositionAuthor} · <time dateTime={entry.dispositionAt.toISOString()}>
+          {format.dateTime(entry.dispositionAt, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC
+        </time></p>}
+        {entry.successorNumber && entry.successorRevision && <Link className="stored-project-link"
+          href={proposalHistoryLink(href, clause, entry.successorRevision, entry.successorNumber)}>
+          {t("supersededBy", { number: entry.successorNumber })}
+        </Link>}
+      </section>}
+      {!focus && canDecide && (entry.status === "proposed" || entry.status === "held") &&
+        <Link className="stored-project-link" href={proposalHistoryLink(href, clause, entry.revision, entry.number)}>
+          {t("manageProposal", { number: entry.number })}
+        </Link>}
       {canDecide && (entry.status === "proposed" || entry.status === "held") &&
         <ProposalDecisionFields id={entry.id} number={entry.number} />}
     </li>)}
@@ -119,6 +138,10 @@ export default async function ClauseProposalsPage({ params, searchParams }: {
         {head.canEdit && !range && <p>{t("select")}</p>}
         {canDecide ? <ProposalDecisionForm action={reviewOrConfirmProposals.bind(null,
           organisationId, projectId, contractId, clause, head.revision, randomUUID())}>{entries}</ProposalDecisionForm> : entries}
+        {focusedOpenProposal && <ProposalDispositionForm number={focusedOpenProposal.number}
+          action={saveProposalDisposition.bind(null, organisationId, projectId, contractId, clause, {
+            id: focusedOpenProposal.id, number: focusedOpenProposal.number, revision: focusedOpenProposal.revision,
+          }, randomUUID())} />}
         {(cursor || history.next || focus) && <nav className="revision-navigation" aria-label={t("pages")}>
           {(cursor || focus) && <Link href={currentPage}>{t("newest")}</Link>}
           {history.next && <Link href={currentPage + "&before=" + history.next}>{t("older")}</Link>}
