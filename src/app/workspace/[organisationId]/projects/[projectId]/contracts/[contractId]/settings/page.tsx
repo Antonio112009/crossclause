@@ -11,6 +11,7 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { governingLawName } from "@/lib/governing-law"
 import { parseDraftingBrief } from "@/lib/drafting-brief"
 import { listProjectClients } from "@/server/clients"
+import { canIncludeCompanyBankDetails } from "@/server/company-bank-details"
 import { listCompleteCompanyProfiles } from "@/server/company-profile"
 import { readContract } from "@/server/contracts"
 import { listProjectLetterheads } from "@/server/letterheads"
@@ -35,7 +36,7 @@ export default async function ContractSettingsPage({ params }: {
   const contract = await readContract(pool, scope).catch(() => undefined)
   if (contract === undefined) return <IdentityUnavailable />
   if (!contract?.canEdit) notFound()
-  const [letterheads, clients, companyProfiles, companyText, { contractLetterhead, marginWarnings }] = await Promise.all([
+  const [letterheads, clients, companyProfiles, companyText, { contractLetterhead, marginWarnings }, bankAllowed, bankText] = await Promise.all([
     listProjectLetterheads(pool, scope).catch(() => undefined),
     listProjectClients(pool, scope).catch(() => null),
     readOrganisation(pool, scope)
@@ -43,6 +44,8 @@ export default async function ContractSettingsPage({ params }: {
       .catch(() => undefined),
     getTranslations("contractCompanyProfile"),
     getMessages(),
+    canIncludeCompanyBankDetails(pool, scope).catch(() => false),
+    getTranslations("bankDetailsInclusion"),
   ])
   const clientNames = clients && [...new Set(clients.flatMap(({ name }) => {
     const validName = parseDraftingBrief({ otherParty: name })?.otherParty
@@ -66,6 +69,11 @@ export default async function ContractSettingsPage({ params }: {
           options={companyProfiles.map(({ legalName, version }) => ({ version, label: companyText("option", { legalName, version }) }))}
           action={saveCompanyProfileSelection.bind(null, organisationId, projectId, contractId, randomUUID(), contract.revision)} />
           : <p>{companyText("noProfiles")} <Link href={"/workspace/" + organisationId + "/profile"}>{companyText("manage")}</Link></p>}
+    </section>}
+    {bankAllowed && <section className="workspace-projects" aria-labelledby="contract-payment-instructions-title">
+      <h2 id="contract-payment-instructions-title">{bankText("title")}</h2>
+      <Link href={href + "/settings/payment-instructions"} target="_blank" rel="noopener" prefetch={false}
+        className="stored-project-link">{bankText("open")}</Link>
     </section>}
     <section className="workspace-projects" aria-labelledby="governing-law-title">
       <h2 id="governing-law-title">Governing law</h2>

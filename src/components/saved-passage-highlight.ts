@@ -4,7 +4,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import type { ClauseNoteRange } from "@/lib/clause-notes"
 
-type HighlightRange = ClauseNoteRange & { descriptionId: string; kind: "note" | "marker" }
+type HighlightRange = ClauseNoteRange & { descriptionId: string; kind: "note" | "marker" | "reference" }
 const key = new PluginKey<DecorationSet>("savedPassageHighlight")
 
 export const SavedPassageHighlight = Extension.create({
@@ -19,12 +19,11 @@ export const SavedPassageHighlight = Extension.create({
           if (!selection) return transaction.docChanged ? DecorationSet.empty : previous
           const { from, to, descriptionId, kind } = selection
           if (from < 1 || from >= to || to >= transaction.doc.content.size) return DecorationSet.empty
-          return DecorationSet.create(transaction.doc, [
-            Decoration.inline(from, to, {
-              nodeName: "mark", class: kind === "note" ? "saved-note-highlight" : "saved-marker-highlight",
-              "aria-describedby": descriptionId,
-            }),
-          ])
+          const attrs = { class: `saved-${kind}-highlight`, "aria-describedby": descriptionId }
+          const highlight = kind === "reference"
+            ? Decoration.node(from, to, attrs)
+            : Decoration.inline(from, to, { ...attrs, nodeName: "mark" })
+          return DecorationSet.create(transaction.doc, [highlight])
         },
       },
       props: { decorations: state => key.getState(state) },

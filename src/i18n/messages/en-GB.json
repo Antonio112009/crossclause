@@ -158,6 +158,7 @@
       "clause": "Open clause in revision {revision}",
       "details": "Open questions in this snapshot’s integrity report"
     },
+    "useInRationale": "Use answer in clause rationale",
     "history": {
       "link": "Decision history",
       "questionLink": "Decision history for {question} (opens in a new tab)",
@@ -555,6 +556,7 @@
     "resize": "Resize reference inspector",
     "width": "{width} pixels",
     "unfilledMarker": "Unfilled drafting field · {field}",
+    "unresolvedReferenceEvidence": "The highlighted reference has no destination in this revision.",
     "flaggedWording": "Flagged wording · {reason}",
     "noteReasons": {
       "note": "Note",
@@ -663,7 +665,34 @@
       "symbol": "Symbol"
     }
   },
+  "bankDetailsInclusion": {
+    "title": "Payment instructions",
+    "open": "Preview and include bank details (opens in a new tab)",
+    "back": "Back to contract settings",
+    "verifyFirst": "Confirm your second factor in this session to preview bank details for inclusion.",
+    "verify": "Set up or verify your second factor",
+    "draft": "{title} · Saved revision {revision}",
+    "preview": "Bank details preview",
+    "version": "Bank details version {number}",
+    "clause": "Choose the receiving clause",
+    "confirmation": "I confirm that these bank details will be added to the selected clause and included in client copies.",
+    "insert": "Confirm and add payment instructions",
+    "changed": "The saved draft or bank details changed. Review the current versions before inserting.",
+    "unavailable": "The selected wording or permission is unavailable.",
+    "reopen": "Reopen preview",
+    "empty": "There are no current bank details to include."
+  },
   "companyBankDetails": {
+    "mayInsert": "Can include details with viewing access",
+    "mayNotInsert": "No permission to include details",
+    "allowInsertionFor": "Grant inclusion permission to {name}",
+    "removeInsertionFor": "Remove inclusion permission from {name}",
+    "confirmAllowInsertion": "{name} can include these details in contracts they can edit while they also have viewing access.",
+    "confirmRemoveInsertion": "{name} will lose permission to include these details on their next attempt.",
+    "allowInsertion": "Grant inclusion permission",
+    "removeInsertion": "Remove inclusion permission",
+    "insertionAllowed": "Granted inclusion permission to {name}",
+    "insertionRemoved": "Removed inclusion permission from {name}",
     "title": "Bank details",
     "verifyFirst": "Confirm your second factor in this session to open bank details.",
     "verify": "Set up or verify your second factor",
@@ -919,6 +948,11 @@
     "missingReason": "This clause change has no recorded reason.",
     "open": "Open clause rationale",
     "add": "Add rationale",
+    "fromAnswer": "Record rationale from an answer",
+    "answerVisibility": "Colleagues who can read the clause rationale, including project reviewers, will see the reason you save.",
+    "summariseAnswer": "Write a shorter reason using the recorded answer below.",
+    "cancelAnswer": "Cancel and return to rationale",
+    "openAnswer": "Open source decision",
     "save": "Save rationale",
     "saving": "Saving…",
     "manage": "Correct or supersede",
@@ -954,6 +988,15 @@
     }
   },
   "textVariables": {
+    "projectClientNames": {
+      "load": "Load project client names",
+      "loading": "Loading project client names…",
+      "failed": "Could not load client names. Try again or enter a value manually.",
+      "empty": "No linked client names are available in this project.",
+      "source": "Project client name",
+      "choose": "Choose a client name",
+      "option": "{value} · Client version {version}"
+    },
     "partyNames": {
       "load": "Load party names from the drafting brief",
       "loading": "Loading party names…",
