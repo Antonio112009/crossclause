@@ -555,6 +555,7 @@
     "resize": "Resize reference inspector",
     "width": "{width} pixels",
     "unfilledMarker": "Unfilled drafting field · {field}",
+    "unresolvedReferenceEvidence": "The highlighted reference has no destination in this revision.",
     "flaggedWording": "Flagged wording · {reason}",
     "noteReasons": {
       "note": "Note",

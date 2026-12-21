@@ -555,6 +555,7 @@
     "resize": "Изменить ширину панели ссылок",
     "width": "{width} пикс.",
     "unfilledMarker": "Незаполненное поле договора · {field}",
+    "unresolvedReferenceEvidence": "В этой редакции отсутствует пункт, на который ведёт выделенная ссылка.",
     "flaggedWording": "Пометка к тексту · {reason}",
     "noteReasons": {
       "note": "Заметка",
