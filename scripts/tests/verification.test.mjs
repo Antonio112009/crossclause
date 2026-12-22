@@ -146,6 +146,9 @@ test('grouped notification verification combines every assigned file and rejects
   const notification = reportBeforeMismatch.rows.find(row => row.id === 'COL-005')
   assert.deepEqual(notification.files, files)
   assert.deepEqual(notification.counts, {pass:6, fail:0, skipped:0})
+  const partitionTimes = fragments.map(fragment => fragment.observations[0].durationMs)
+  assert(partitionTimes.every(time => Number.isSafeInteger(time) && time > 0))
+  assert.equal(notification.durationMs, partitionTimes.reduce((sum, time) => sum + time))
   put('groups/group-2.json', JSON.stringify({...fragments[1], observations: [fragments[0].observations[0]]}))
   run(2, '--combine-groups', '3', 'groups')
   assert.deepEqual(report(), reportBeforeMismatch)
@@ -337,6 +340,8 @@ test('isolated verification groups combine one exact observation per requirement
     {...second, observations:first.observations},
     {...second, observations:[{...second.observations[0], files:[]}]},
     {...second, observations:[{...second.observations[0], digest:'different'}]},
+    {...second, observations:[{...second.observations[0], durationMs:-1}]},
+    {...second, observations:[{...second.observations[0], durationMs:undefined}]},
   ]) {
     put(secondPath, JSON.stringify(invalid))
     run(2, ['--combine-groups', '2', 'groups'])

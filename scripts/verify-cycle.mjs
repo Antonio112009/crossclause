@@ -70,9 +70,11 @@ async function observe(row) {
   const runner = orderedNotifications
     ? ['./scripts/run-notification-tests.mjs', '2']
     : ['--test', '--test-concurrency=' + retentionSlots, '--test-reporter=./scripts/test-results.mjs']
+  const began = performance.now()
   const result = await runRequirementSuite([
     ...runner, ...files.map(file => join(dir,file)),
   ], {cwd:root, env, timeout:row.id === 'OPS-001' ? 360_000 : 120_000, signal:cancellation.signal})
+  observation.durationMs = Math.round(performance.now() - began)
   let counts
   try { counts = JSON.parse(result.stdout) } catch { /* invalid reporter output fails closed */ }
   if (validCounts(counts)) observation.counts = counts
@@ -90,17 +92,20 @@ function checkObservation(row, observation, expectedFiles) {
     observation.files.length !== expectedFiles.length || expectedFiles.some((file, index) => observation.files[index] !== file)) {
     throw Error('Mismatched verification observation for ' + row.id)
   }
-  const {counts, reason} = observation
+  const {counts, reason, durationMs} = observation
   if (reason !== undefined && (typeof reason !== 'string' || reason.length > 100)) throw Error('Invalid suite error for ' + row.id)
   if (counts !== undefined && !validCounts(counts)) throw Error('Invalid suite counts for ' + row.id)
+  if (expectedFiles.length ? !Number.isSafeInteger(durationMs) || durationMs < 0 : durationMs !== undefined) {
+    throw Error('Invalid suite duration for ' + row.id)
+  }
 }
 
 function resultFor(row, observation) {
   checkObservation(row, observation, suiteFiles(row))
-  const {files, counts, reason} = observation
+  const {files, counts, reason, durationMs} = observation
   if (row.status === 'retired') return {state:'retired'}
   if (!files.length) return {state:'untested'}
-  const details = {files, ...(counts && {counts:{pass:counts.pass, fail:counts.fail, skipped:counts.skipped}})}
+  const details = {files, durationMs, ...(counts && {counts:{pass:counts.pass, fail:counts.fail, skipped:counts.skipped}})}
   if (reason || !counts || counts.fail) return {...details,state:'failed', reason:reason || 'suite or reporter error'}
   if (!counts.pass || counts.skipped) return {...details,state:'incomplete'}
   const digest = join(suites, row.id, 'spec.sha256')
@@ -174,7 +179,8 @@ function combineNotificationPartitions(earlier, later) {
     fail:earlier.counts.fail + later.counts.fail,
     skipped:earlier.counts.skipped + later.counts.skipped,
   }
-  return {...earlier, files:[...earlier.files, ...later.files].sort(), counts, reason:earlier.reason ?? later.reason}
+  return {...earlier, files:[...earlier.files, ...later.files].sort(), counts,
+    durationMs:earlier.durationMs + later.durationMs, reason:earlier.reason ?? later.reason}
 }
 
 function readGroups(rows, total, directory) {
@@ -257,7 +263,10 @@ async function run(rows, gate, workers, groups) {
     '| --- | --- | --- | --- | --- | --- | --- |',
     ...rows.map(r=>'| ['+r.id+'](../'+r.path+'#'+r.id.toLowerCase()+') | '+[
       r.title.replaceAll('|','&#124;'),r.stage,r.status,r.state,r.confirmed?'yes':'no',
-      (r.regression?'REGRESSION ':'')+r.changes.join(', ')].join(' | ')+' |'), ''
+      (r.regression?'REGRESSION ':'')+r.changes.join(', ')].join(' | ')+' |'),
+    '', '## Longest suites', '', '| ID | Seconds |', '| --- | ---: |',
+    ...rows.filter(r=>r.durationMs !== undefined).sort((a,b)=>b.durationMs-a.durationMs).slice(0,15)
+      .map(r=>'| '+r.id+' | '+Math.round(r.durationMs/1000)+' |'), ''
   ].join('\n')
   refreshProgress(root,rows)
   publish('history/'+runId+'.json',json)
