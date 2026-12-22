@@ -46,12 +46,12 @@ export default async function DraftingDecisionHistoryPage({ params, searchParams
     olderSearch.set("before", history.older.id)
     olderSearch.set("beforeQuestion", history.older.question)
   }
-  const questionText = await getTranslations("draftingDecisions")
+  const [questionText, catalogue] = await Promise.all([getTranslations("draftingDecisions"), getTranslations("questionCatalogue")])
   const questions = new Map([
     ...contractDraftingQuestions(history.starterId, history.starterVersion),
     ...conditionalDraftingQuestions,
     ...deepDraftingQuestions,
-  ].map(item => [item.id, draftingQuestionCopy(item, "text", questionText)]))
+  ].map(item => [item.id, draftingQuestionCopy(item, "text", questionText, catalogue)]))
   const questionTitle = (id: string) => questions.get(id) ?? t("unknownQuestion", { id })
 
   return <IdentityShell wide language={language} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>

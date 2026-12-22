@@ -51,6 +51,7 @@ import { useDraftSave } from "@/components/use-draft-save"
 import { useDraftEvents } from "@/components/use-draft-events"
 import { reconcileDraft, sameDraft } from "@/lib/draft-merge"
 import { contractLink, signInLocation } from "@/lib/contract-links"
+import { useTargetLabel } from "@/components/use-target-label"
 import { RemoveClauseControl } from "@/components/remove-clause-control"
 import { clauseImpact } from "@/lib/clause-impact"
 import { numberedClauseMentions } from "@/lib/numbered-clause-mentions"
@@ -59,7 +60,7 @@ import { pendingCopySubstitutions, type TextVariable } from "@/lib/text-variable
 import type { StoredDraft } from "@/lib/draft-save"
 import {
   addClauseInEditor, clauseAt, clauseTitleLimit, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
-  applyClauseMove, initialOrder, readDraft, referenceRelationshipLabels, referenceRelationships, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetLabel, targetTitle,
+  applyClauseMove, initialOrder, readDraft, referenceRelationships, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetTitle,
   isClauseId, type ClauseId, type OrderedDraft, type Target,
 } from "@/lib/contract"
 
@@ -103,6 +104,7 @@ function Toolbar({ editor, draft, openClauseForm, splitTrigger, mergeTrigger, va
   mergeTrigger: React.Ref<HTMLButtonElement>
   variableSources?: StoredDraft["variableSources"]
 }) {
+  const t = useTranslations("contractEditor.toolbar")
   const state = useEditorState({
     editor,
     selector: ({ editor }) => editor && ({
@@ -118,19 +120,19 @@ function Toolbar({ editor, draft, openClauseForm, splitTrigger, mergeTrigger, va
     editor.commands[action]()
   }
 
-  return <div className="toolbar-controls" aria-label="Editing controls">
-    <Button size="icon-sm" variant="ghost" aria-label="Undo" title="Undo" disabled={!state?.undo}
+  return <div className="toolbar-controls" aria-label={t("label")}>
+    <Button size="icon-sm" variant="ghost" aria-label={t("undo")} title={t("undo")} disabled={!state?.undo}
       onClick={() => runHistory("undo")}><Undo2 /></Button>
-    <Button size="icon-sm" variant="ghost" aria-label="Redo" title="Redo" disabled={!state?.redo}
+    <Button size="icon-sm" variant="ghost" aria-label={t("redo")} title={t("redo")} disabled={!state?.redo}
       onClick={() => runHistory("redo")}><Redo2 /></Button>
     <span className="tool-divider" />
-    <Button size="icon-sm" variant="ghost" aria-label="Bold" title="Bold" disabled={!editor}
+    <Button size="icon-sm" variant="ghost" aria-label={t("bold")} title={t("bold")} disabled={!editor}
       aria-pressed={state?.bold ?? false} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold /></Button>
-    <Button size="icon-sm" variant="ghost" aria-label="Italic" title="Italic" disabled={!editor}
+    <Button size="icon-sm" variant="ghost" aria-label={t("italic")} title={t("italic")} disabled={!editor}
       aria-pressed={state?.italic ?? false} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic /></Button>
-    <Button size="icon-sm" variant="ghost" aria-label="Bulleted list" title="Bulleted list" disabled={!editor}
+    <Button size="icon-sm" variant="ghost" aria-label={t("bulleted")} title={t("bulleted")} disabled={!editor}
       aria-pressed={state?.bulleted ?? false} onClick={() => editor?.chain().focus().toggleBulletList().run()}><List /></Button>
-    <Button size="icon-sm" variant="ghost" aria-label="Numbered list" title="Numbered list" disabled={!editor}
+    <Button size="icon-sm" variant="ghost" aria-label={t("numbered")} title={t("numbered")} disabled={!editor}
       aria-pressed={state?.numbered ?? false} onClick={() => editor?.chain().focus().toggleOrderedList().run()}><ListOrdered /></Button>
     {editor && <><InsertCommands editor={editor} draft={draft} openClauseForm={openClauseForm}
       variableSources={variableSources} /><SplitClauseDialog editor={editor} trigger={splitTrigger} />
@@ -139,6 +141,7 @@ function Toolbar({ editor, draft, openClauseForm, splitTrigger, mergeTrigger, va
 }
 
 function RestoreDraft({ children }: { children: (draft: OrderedDraft, recovered: boolean) => React.ReactNode }) {
+  const t = useTranslations("contractEditor")
   const [restored, setRestored] = useState<{ draft: OrderedDraft; recovered: boolean } | null>(null)
   useEffect(() => {
     try {
@@ -148,7 +151,7 @@ function RestoreDraft({ children }: { children: (draft: OrderedDraft, recovered:
     }
   }, [])
 
-  return restored ? children(restored.draft, restored.recovered) : <div className="loading" role="status">Opening agreement…</div>
+  return restored ? children(restored.draft, restored.recovered) : <div className="loading" role="status">{t("opening")}</div>
 }
 
 export function ContractWorkspace(props: { initial?: OrderedDraft; stored?: StoredDraft }) {
@@ -162,6 +165,9 @@ const DraftPageThumbnails = dynamic(() => import("@/components/draft-page-thumbn
 
 function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; recovered: boolean; stored?: StoredDraft }) {
   const t = useTranslations("outlineClause")
+  const text = useTranslations("contractEditor")
+  const linkText = useTranslations("clauseLink.relationships")
+  const targetLabel = useTargetLabel()
   const [pendingMove, setPendingMove] = useState<PendingMove>()
   const statusText = useTranslations("editorStatus")
   const pagesText = useTranslations("draftPages")
@@ -268,7 +274,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     extensions: editorExtensions,
     immediatelyRender: false,
     editable,
-    editorProps: { attributes: { "aria-label": "Agreement text", role: "textbox", "aria-multiline": "true" } },
+    editorProps: { attributes: { "aria-label": text("agreementText"), role: "textbox", "aria-multiline": "true" } },
     onUpdate: ({ editor }) => {
       latest.current = draftFromEditor(editor.state.doc)
       setDraft(latest.current)
@@ -570,7 +576,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         const response = await fetch(stored.contractHref + "/preview?revision=" + revision + "&asset=logo")
         const width = Number(response.headers.get("X-Crossclause-Logo-Width"))
         const height = Number(response.headers.get("X-Crossclause-Logo-Height"))
-        if (!response.ok || !width || !height) throw Error("Letterhead logo is unavailable")
+        if (!response.ok || !width || !height) throw Error()
         logo = { data: new Uint8Array(await response.arrayBuffer()), width, height }
       }
       const file = await writeDraftDocx(draft, letterhead ?? undefined, logo)
@@ -647,7 +653,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         const restored = inspector.current?.querySelector<HTMLButtonElement>(`[${attribute}="${card}"]`)
         restored?.focus({ preventScroll: true })
       } else {
-        document.querySelector<HTMLButtonElement>('[aria-label="Toggle inspector"]')?.focus({ preventScroll: true })
+        inspectorToggle.current?.focus({ preventScroll: true })
       }
     })
   }
@@ -941,6 +947,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     unavailable: statusText("unavailable"),
   }[remote.status]
   const guidance = stored?.draftingGuidance
+  const { execution, assessment } = remote.confirmed.reviewDates ?? {}
   const questions = useMemo(() => {
     if (!canWrite || live.status !== "connected" || live.canEdit !== true || !guidance?.actions) return undefined
     return openWorkspaceDraftingQuestions(guidance.questions, guidance.decisions).length
@@ -961,9 +968,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const drag = useClauseDrag(editor, editable && !pendingMove, requestMove)
   if (live.status === "unavailable") return <IdentityShell>
     <section className="identity-card">
-      <h1>Draft unavailable</h1>
-      <p>Access to this working draft has ended.</p>
-      <a className="workspace-back" href="/workspace">Return to workspace</a>
+      <h1>{text("unavailable")}</h1>
+      <p>{text("accessEnded")}</p>
+      <a className="workspace-back" href="/workspace">{text("returnToWorkspace")}</a>
     </section>
   </IdentityShell>
   if (closed && stored) return <IdentityShell>
@@ -997,16 +1004,16 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           save={remote.save} />
         <ChevronRight /><span>{stored.project}</span>
       </div>
-        : <div className="breadcrumbs"><span>Studio workspace</span><ChevronRight /><span>Contracts</span></div>}
+        : <div className="breadcrumbs"><span>{text("studio")}</span><ChevronRight /><span>{text("contracts")}</span></div>}
       <div className="header-end">{stored
         ? <>
-          <a href={stored.versionsHref} className="stored-project-link">Versions</a>
-          <a href={stored.contractHref + "/tags"} className="stored-project-link">Tags</a>
-          <a href={stored.projectHref} className="stored-project-link"><ArrowLeft size={15} aria-hidden="true" /> Project</a>
+          <a href={stored.versionsHref} className="stored-project-link">{text("versions")}</a>
+          <a href={stored.contractHref + "/tags"} className="stored-project-link">{text("tags")}</a>
+          <a href={stored.projectHref} className="stored-project-link"><ArrowLeft size={15} aria-hidden="true" /> {text("project")}</a>
           <ContractShare origin={stored.origin} href={stored.contractHref} revision={remote.confirmed.revision} fixed={stored.fixed}
             clause={remote.confirmed.draft.order.includes(active) ? active : undefined} />
         </>
-        : <><span className="sample-label">Sample workspace</span><span className="avatar" aria-label="Local workspace">CC</span></>}
+        : <><span className="sample-label">{text("sampleWorkspace")}</span><span className="avatar" aria-label={text("localWorkspace")}>CC</span></>}
         <ContractCommands draft={draft} editor={editor} editable={editable} selectClause={selectClause}
           tabs={contractTabs.tabs.filter(tab => tab.href !== stored?.tabs.current.href)} openTab={contractTabs.open}
           openSplit={() => splitTrigger.current?.click()} openMerge={() => mergeTrigger.current?.click()}
@@ -1048,8 +1055,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </Button>
         <span role="status" className="export-status" data-error={exportState === "failed"}>
           {exportState === "idle" ? ""
-            : exportState === "preparing" ? "Preparing DOCX…"
-            : exportState === "started" ? "DOCX download started" : "Could not export DOCX. Try again."}
+            : exportState === "preparing" ? text("preparingDocx")
+            : text(exportState === "started" ? "docxStarted" : "docxFailed")}
         </span>
 
       </div>
@@ -1058,7 +1065,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           clause={remote.confirmed.draft.order.includes(active) ? active : undefined}
           letterhead={remote.confirmed.letterhead ?? null} unsaved={unsaved} paginated={stored.paginatedPreview}
           savedDraft={remote.confirmed.draft} copySubstitutions={stored.copySubstitutions} />}
-        {exportable && <Button className="print-control" variant="outline" aria-label="Download DOCX draft" title="Download DOCX draft"
+        {exportable && <Button className="print-control" variant="outline" aria-label={text("downloadDocx")} title={text("downloadDocx")}
           disabled={!editor || exportState === "preparing"} onClick={reviewDocx}><Download /><span>DOCX</span></Button>
         }
         {exportable && Boolean(stored?.copySubstitutions?.length) &&
@@ -1079,8 +1086,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           </dialog>}
         {!stored && <SnapshotDialog draft={draft} capture={editor ? () => draftFromEditor(editor.state.doc) : undefined}
           download={downloadDocx} exportBusy={exportState === "preparing"} />}
-        {!stored && exportable && <Button className="print-control" variant="outline" aria-label="Print draft" title="Print draft"
-          disabled={!editor} onClick={() => window.print()}><Printer /><span>Print</span></Button>}
+        {!stored && exportable && <Button className="print-control" variant="outline" aria-label={text("printDraft")} title={text("printDraft")}
+          disabled={!editor} onClick={() => window.print()}><Printer /><span>{text("print")}</span></Button>}
         <Button ref={desktopOutlineToggle} className="outline-toggle" data-desktop variant="outline" size="icon" aria-label={t("toggle")}
           aria-controls={outlineId} aria-expanded={!outlineCollapsed} onClick={() => {
             rememberLayoutAnchor(false)
@@ -1106,7 +1113,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           }}><ListTree /></Button>
         {chat && <Button variant="outline" size="sm" aria-label={chatText("tab")} aria-controls={inspectorId}
           onClick={openChat}>{chatText("tab")}</Button>}
-        <Button ref={inspectorToggle} variant="outline" size="icon" aria-label="Toggle inspector" title="Toggle inspector" aria-controls={inspectorId}
+        <Button ref={inspectorToggle} variant="outline" size="icon" aria-label={text("toggleInspector")} title={text("toggleInspector")} aria-controls={inspectorId}
           onClick={event => {
             if (!reading && window.matchMedia("(min-width: 1050px)").matches) {
               const next = !inspectorVisible
@@ -1176,11 +1183,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           </form>}
           <div className="outline-footer">
             <span className="outline-count"><FileText size={15} />{t("count", { count: draft.order.length })}</span>
-            {editable && <div className="outline-move" aria-label="Move the selected clause">
+            {editable && <div className="outline-move" aria-label={text("moveSelected")}>
               <Button size="icon-sm" variant="ghost" disabled={!editor || !activePlacement?.previous}
-                aria-label="Move selected clause up" title="Move selected clause up" onClick={() => reorder(-1)}><ArrowUp /></Button>
+                aria-label={text("moveSelectedUp")} title={text("moveSelectedUp")} onClick={() => reorder(-1)}><ArrowUp /></Button>
               <Button size="icon-sm" variant="ghost" disabled={!editor || !activePlacement?.next}
-                aria-label="Move selected clause down" title="Move selected clause down" onClick={() => reorder(1)}><ArrowDown /></Button>
+                aria-label={text("moveSelectedDown")} title={text("moveSelectedDown")} onClick={() => reorder(1)}><ArrowDown /></Button>
               <Button size="icon-sm" variant="ghost" disabled={!editor || !activePlacement?.parent}
                 aria-label={t("promote")} title={t("promote")} onClick={() => reorder(-1, true)}><IndentDecrease aria-hidden="true" /></Button>
               <Button size="icon-sm" variant="ghost" disabled={!editor || !activePlacement?.previous}
@@ -1194,7 +1201,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           unsaved={unsaved} visible={showingPages} selectClause={selectClause} />}
       </nav>
 
-      <main className="editor-area" aria-label="Contract editor">
+      <main className="editor-area" aria-label={text("editor")}>
         {structure && <h1 className="sr-only">{agreement.title}</h1>}
         {structure && <ContractStructure draft={draft} active={active} editable={canWrite} open={selectClause} move={moveInStructure} />}
         <div className="canvas" ref={canvas} data-structure={structure || undefined} inert={structure} onScroll={() => {
@@ -1227,11 +1234,13 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               <p className="paper-kicker">Commercial agreement<span className="print-draft"> · Draft</span></p>
               <h1>{agreement.title}</h1>
               {stored && <p className="paper-metadata"><span>{appearance("law")} · {remote.confirmed.governingLaw ?? appearance("lawPending")}</span>
-              {remote.confirmed.briefRole && <span> · Our role · {remote.confirmed.briefRole}</span>}
-              {remote.confirmed.reviewDates?.execution && <>{" · "}Execution{" "}
-                <time dateTime={remote.confirmed.reviewDates.execution}>{remote.confirmed.reviewDates.execution}</time></>}
-              {remote.confirmed.reviewDates?.assessment && <>{" · "}Assessment{" "}
-                <time dateTime={remote.confirmed.reviewDates.assessment}>{remote.confirmed.reviewDates.assessment}</time></>}
+              {remote.confirmed.briefRole && <span> · {text("ourRole", { role: remote.confirmed.briefRole })}</span>}
+              {execution && <>{" · "}{text.rich("execution", {
+                date: execution, time: date => <time dateTime={execution}>{date}</time>,
+              })}</>}
+              {assessment && <>{" · "}{text.rich("assessment", {
+                date: assessment, time: date => <time dateTime={assessment}>{date}</time>,
+              })}</>}
               {canWrite && <>{" · "}<a className="stored-project-link" href={stored.contractHref + "/settings"}>{appearance("changeLaw")}</a></>}
               {stored.noteAnnotation && <>{" · "}<a id={passageDescriptionId} className="stored-project-link" href={stored.noteAnnotation.href}>
                 {inspectorText("flaggedWording", { reason: inspectorText(`noteReasons.${stored.noteAnnotation.reason}`) })}
@@ -1245,14 +1254,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               </p>}
               {!stored && <p className="parties">{agreement.supplier} <span>and</span> {agreement.client}</p>}
             </header>
-            {saveState === "recover" && <p className="recovery">The browser draft could not be opened. Editing this sample will replace the previous local draft.</p>}
+            {saveState === "recover" && <p className="recovery">{text("recovery")}</p>}
             {stored && remote.status === "conflict" && <div className="recovery">
-              <p role="alert">A newer revision exists. Your edits are still open.</p>
+              <p role="alert">{text("conflict")}</p>
               <div className="draft-conflict-actions">
                 {remote.conflict && <DraftConflict key={remote.conflict.revision} base={remote.confirmed.draft}
                   mine={draft} saved={remote.conflict.draft} revision={remote.conflict.revision} apply={applyConflictResolution} />}
                 <a href={remote.conflict ? `?revision=${remote.conflict.revision}` : "?"} target="_blank" rel="noopener">
-                  Open the saved revision in a new tab
+                  {text("openSaved")}
                 </a>
               </div>
             </div>}
@@ -1262,7 +1271,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               })}
             </p>}
             {stored && (remote.status === "unavailable" || (!canWrite && unsaved)) && <p className="recovery" role="alert">
-              Editing access has changed. Copy your unsaved text before leaving.
+              {text("accessChanged")}
             </p>}
             <EditorContent editor={editor} className="editor-document" />
             {footnotes.length > 0 && <section className="print-footnotes" aria-labelledby="print-footnotes-title">
@@ -1275,11 +1284,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
       {editable && inspectorVisible && <InspectorWidth width={inspectorWidth} panelId={inspectorId}
         preview={setInspectorWidth} save={saveInspectorWidth} />}
-      <aside className="inspector" id={inspectorId} ref={inspector} aria-label="Reference inspector" data-open={mobileInspector}>
+      <aside className="inspector" id={inspectorId} ref={inspector} aria-label={text("inspector")} data-open={mobileInspector}>
         <div className="pane-label">
-          <Link2 size={16} /><h2>References</h2>
-          {notesHref && <a className="stored-project-link" href={notesHref}>Internal notes</a>}
-          <Button ref={inspectorClose} size="icon-xs" variant="ghost" aria-label="Close inspector" onClick={() => closeInspector()}><X /></Button>
+          <Link2 size={16} /><h2>{text("references")}</h2>
+          {notesHref && <a className="stored-project-link" href={notesHref}>{text("internalNotes")}</a>}
+          <Button ref={inspectorClose} size="icon-xs" variant="ghost" aria-label={text("closeInspector")} onClick={() => closeInspector()}><X /></Button>
         </div>
         {chat && <div className="document-tools" role="group" aria-label={chatText("tools")}>
           <Button size="sm" variant="ghost" aria-pressed={tool === "references"} onClick={() => {
@@ -1302,17 +1311,17 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             contractHref={stored.contractHref}
             revision={remote.confirmed.revision} />}
           {footnote ? <>
-            <h3 ref={heading} tabIndex={-1}>Footnote {footnote.number}</h3>
+            <h3 ref={heading} tabIndex={-1}>{text("footnote", { number: footnote.number })}</h3>
             <p className="passage footnote-passage">{footnotes[footnote.number - 1] === footnote.text
-              ? footnote.text : "This footnote changed. Open its marker again."}</p>
+              ? footnote.text : text("footnoteChanged")}</p>
           </> : viewed ? <>
-            {trail.length > 1 && <Button className="-ml-2 mb-4" variant="ghost" size="sm" onClick={back}><ArrowLeft />Back</Button>}
+            {trail.length > 1 && <Button className="-ml-2 mb-4" variant="ghost" size="sm" onClick={back}><ArrowLeft />{text("back")}</Button>}
             <p className="eyebrow">{targetLabel(viewed, outline)}</p>
             <h3 ref={heading} tabIndex={-1}>{targetTitle(viewed, draft.clauses)}</h3>
             {contextBody ? <>
               <InspectorPassage body={contextBody} order={outline} open={openTarget} />
-              <Button variant="outline" onClick={() => selectClause(context)}><ArrowDown />Go to clause</Button>
-            </> : <p className="passage">The linked clause was removed.</p>}
+              <Button variant="outline" onClick={() => selectClause(context)}><ArrowDown />{text("goToClause")}</Button>
+            </> : <p className="passage">{text("clauseRemoved")}</p>}
             {editable && editor && documentReference && trail.length === 1 && <ClauseLinkDialog editor={editor} draft={draft}
               editing={{ source: documentReference, onChange: () => {
                 if (source.current) delete source.current.dataset.inspecting
@@ -1322,7 +1331,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                 setMobileInspector(false)
               } }} />}
           </> : <>
-            <p className="eyebrow">Current clause</p>
+            <p className="eyebrow">{text("currentClause")}</p>
             <h3>{contextTitle}</h3>
             {rationaleHref && <a className="stored-project-link" href={rationaleHref}>{rationaleText("open")}</a>}
             {proposalsHref && <a className="stored-project-link" href={proposalsHref}>{proposalText("title")}</a>}
@@ -1332,19 +1341,19 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                 editor={editor} clause={context} revision={remote.confirmed.revision}
                 saved={!unsaved} sheetVisible={!structure && positionReady} reveal={() => setMobileInspector(false)} />}
             <div className="linked">
-              <h4>Linked from this clause</h4>
-              {related.length === 0 && <p className="empty-links">No outgoing references.</p>}
+              <h4>{text("linkedFrom")}</h4>
+              {related.length === 0 && <p className="empty-links">{text("noOutgoing")}</p>}
               {related.map(([target, relationships]) => <button key={target} type="button" className="reference-card" data-target={target}
                 onClick={event => openTarget(target, event.currentTarget)}>
                 <span className="reference-card-label">{targetLabel(target, outline)}</span>
                 <span className="reference-card-title">{targetTitle(target, draft.clauses)}<ArrowRight size={16} /></span>
                 {[...relationships].some(type => type !== "cross-reference") && <span className="reference-card-label">
-                  {[...relationships].map(type => referenceRelationshipLabels[type]).join(" · ")}
+                  {[...relationships].map(type => linkText(type)).join(" · ")}
                 </span>}
               </button>)}
             </div>
-            {possibleTargets.length > 0 && <section className="linked" aria-label="Possible references from the wording">
-              <h4>Possible references from the wording</h4>
+            {possibleTargets.length > 0 && <section className="linked" aria-label={text("possible")}>
+              <h4>{text("possible")}</h4>
               {possibleTargets.map(target => <button key={target} type="button" className="reference-card" data-target={target}
                 onClick={event => openTarget(target, event.currentTarget)}>
                 <span className="reference-card-label">{targetLabel(target, outline)}</span>
@@ -1384,7 +1393,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     </footer>
     {hint && hint.target !== trail[0] && <div className="reference-hint" style={{ [hint.above ? "bottom" : "top"]: hint.edge, left: hint.left }} aria-hidden="true">
       <span className="reference-hint-label">{targetLabel(hint.target, outline)}</span>
-      <strong>{targetTitle(hint.target, draft.clauses)}</strong><p>{hintedBody ? excerpt(hintedBody, outline) : "The linked clause was removed."}</p>
+      <strong>{targetTitle(hint.target, draft.clauses)}</strong><p>{hintedBody ? excerpt(hintedBody, outline) : text("clauseRemoved")}</p>
     </div>}
   </div>
 }

@@ -33,7 +33,7 @@ export function IntegrityRunProgress({ href, watching, delayed }: { href: string
           next = recoveryInterval
           return
         }
-        if (!response.ok) throw Error("Run progress unavailable")
+        if (!response.ok) throw Error("run_progress_unavailable")
         const { changed } = await response.json()
         if (lifetime.signal.aborted || document.visibilityState !== "visible") return
         setUnavailable(false)

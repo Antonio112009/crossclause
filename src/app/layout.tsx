@@ -12,10 +12,10 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [messages, locale] = await Promise.all([getMessages(), getLocale()])
-  const { authentication, clauseProposal, clauseRationale, clientPreview, documentChat, draftCheck, draftConflict, draftPages, draftingDecisions, editorAppearance, editorFile, editorInspector, editorStatus, editorView, insertion, marginWarnings, organisationSwitch, outlineClause, palette, password, splitClause, textVariables } = messages
+  const { authentication, clauseImpact, clauseLink, clauseProposal, clauseRationale, clientPreview, contractEditor, contractShare, definitionDialog, documentChat, draftCheck, draftConflict, draftingDecisions, draftingQuestions, draftPages, editorAppearance, editorFile, editorFootnote, editorInspector, editorSnapshot, editorStatus, editorTable, editorTabs, editorView, insertion, marginWarnings, mergeClause, organisationSwitch, outlineClause, palette, password, questionCatalogue, removeClause, splitClause, textVariables } = messages
   return <html lang={locale}><body>
     <NextIntlClientProvider locale={locale}
-      messages={{ authentication, clauseProposal, clauseRationale, clientPreview, documentChat, draftCheck, draftConflict, draftPages, draftingDecisions, editorAppearance, editorFile, editorInspector, editorStatus, editorView, insertion, marginWarnings, organisationSwitch, outlineClause, palette, password, splitClause, textVariables }}>
+      messages={{ authentication, clauseImpact, clauseLink, clauseProposal, clauseRationale, clientPreview, contractEditor, contractShare, definitionDialog, documentChat, draftCheck, draftConflict, draftingDecisions, draftingQuestions, draftPages, editorAppearance, editorFile, editorFootnote, editorInspector, editorSnapshot, editorStatus, editorTable, editorTabs, editorView, insertion, marginWarnings, mergeClause, organisationSwitch, outlineClause, palette, password, questionCatalogue, removeClause, splitClause, textVariables }}>
       <RecheckWorkspaceHistory />
       {children}
     </NextIntlClientProvider>

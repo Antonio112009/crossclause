@@ -104,17 +104,18 @@ export async function addProject(organisationId: string, requestId: string, _pre
 }
 
 export async function addOrganisationClient(organisationId: string, requestId: string, _previous: string | null, form: FormData) {
-  if (![organisationId, requestId].every(validUuid)) return "This organisation is unavailable."
+  const t = await getTranslations("projectClients.errors")
+  if (![organisationId, requestId].every(validUuid)) return t("organisationUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const name = organisationName(form.get("name"))
-  if (!name) return "Enter a client name of up to " + organisationNameLimit + " characters."
+  if (!name) return t("invalidName", { count: organisationNameLimit })
 
   const client = await createOrganisationClient(identity.runtime.applicationPool, {
     organisationId, actorId: identity.actor.id,
   }, requestId, name).catch(() => undefined)
-  if (client === undefined) return "Could not create the client. Try again."
-  if (!client) return "This client could not be created for this organisation."
+  if (client === undefined) return t("createFailed")
+  if (!client) return t("createDenied")
   const directory = "/workspace/" + organisationId + "/clients"
   revalidatePath(directory)
   redirect(directory + "#client-" + client.id)
@@ -156,15 +157,16 @@ export async function confirmClientNameCopy(organisationId: string, input: Clien
 }
 
 export async function addClientLink(organisationId: string, projectId: string, requestId: string, _previous: string | null, form: FormData) {
+  const t = await getTranslations("projectClients.errors")
   const clientId = form.get("client")
-  if (typeof clientId !== "string" || ![organisationId, projectId, clientId, requestId].every(validUuid)) return "Choose a client."
+  if (typeof clientId !== "string" || ![organisationId, projectId, clientId, requestId].every(validUuid)) return t("invalidClient")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const saved = await linkProjectClient(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,
   }, clientId, requestId).catch(() => undefined)
-  if (saved === undefined) return "Could not link the client. Try again."
-  if (!saved) return "This client or project is unavailable."
+  if (saved === undefined) return t("linkFailed")
+  if (!saved) return t("linkUnavailable")
   const clients = "/workspace/" + organisationId + "/projects/" + projectId + "/clients"
   revalidatePath(clients)
   revalidatePath("/workspace/" + organisationId + "/clients")

@@ -23,7 +23,7 @@ export function documentChatSource(href: string): DocumentChatSource {
       method: "POST", cache: "no-store", redirect: "error", signal,
       headers: { "content-type": "application/json" }, body: JSON.stringify(body),
     })
-    if (!response.ok) throw Error("Chat unavailable")
+    if (!response.ok) throw Error("chat_unavailable")
     return response.json()
   }
   return {
@@ -150,7 +150,7 @@ export function DocumentChat({ source, hidden, revision, clause, browse }: {
       submissions.current.set(current.id, input)
       const updated = await source.send({ conversation: current.id, ...input }, request.signal)
       if (request.signal.aborted) return
-      if (updated.id !== current.id) throw Error("Unexpected conversation")
+      if (updated.id !== current.id) throw Error("unexpected_conversation")
       submissions.current.delete(current.id)
       setConversations(previous => previous?.map(conversation => conversation.id === current.id ? updated : conversation))
       setDrafts(previous => ({ ...previous, [current.id]: "" }))

@@ -1,25 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { clauseOutline } from "@/lib/clause-hierarchy"
+import { clauseNumber, clauseOutline } from "@/lib/clause-hierarchy"
 import { useActionState, useEffect, useId, useRef, useState, type FormEvent } from "react"
 import type { Editor } from "@tiptap/react"
-import { useTranslations } from "next-intl"
+import { useFormatter, useTranslations } from "next-intl"
 import { useRouter } from "next/navigation"
 import { ArrowDown, X } from "lucide-react"
 import { DraftingScheduleLinks, DraftingScheduleSources } from "@/components/drafting-schedule-sources"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { noteLength } from "@/lib/clause-notes"
-import { appendDraftingWording, clauseStart, references, targetClause, targetLabel, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
+import { appendDraftingWording, clauseStart, isClauseId, references, targetClause, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
 import { contractLink, draftingAnswerRationaleLink } from "@/lib/contract-links"
 import {
-  conditionalDraftingQuestions, draftingDecisionLabels, draftingQuestionCopy, draftingQuestionIsOpen, draftingQuestions, inspectionPeriodQuestion, schedulePrecedenceQuestion,
+  conditionalDraftingQuestions, draftingQuestionCopy, draftingQuestionIsOpen, draftingQuestions, inspectionPeriodQuestion, schedulePrecedenceQuestion,
   type DraftingDecision, type DraftingGuidance, type DraftingScheduleEvidence,
 } from "@/lib/drafting-questions"
 
 type Question = ReturnType<typeof draftingQuestions>[number]
 type DecisionAction = NonNullable<DraftingGuidance["actions"]>[string]
-const decisionTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 const levels = ["Silent", "Essential", "Balanced", "Thorough", "Deep Review"] as const
 type Level = typeof levels[number]
 
@@ -33,24 +32,25 @@ function DecisionForm({ action, decision, revision }: {
   decision?: DraftingDecision
   revision: number
 }) {
+  const t = useTranslations("draftingQuestions")
   const [message, submit, pending] = useActionState(action, null)
   const [body, setBody] = useState(decision?.body ?? "")
   const field = useId()
   return <details className="drafting-decision-form">
-    <summary>{decision && decision.state !== "reopened" ? "Update decision" : "Record a decision"}</summary>
+    <summary>{t(decision && decision.state !== "reopened" ? "updateDecision" : "recordDecision")}</summary>
     <form action={submit}>
       <fieldset disabled={pending}>
         <input type="hidden" name="replaces" value={decision?.id ?? ""} />
         <input type="hidden" name="revision" value={revision} />
-        <label htmlFor={field}>Answer or reason</label>
+        <label htmlFor={field}>{t("answerOrReason")}</label>
         <textarea id={field} name="body" maxLength={noteLength} value={body}
           onChange={event => setBody(event.target.value)} rows={3} />
         <div className="drafting-decision-actions">
-          <Button size="sm" type="submit" name="state" value="answered">Save answer</Button>
-          <Button size="sm" variant="outline" type="submit" name="state" value="deferred">Defer</Button>
-          <Button size="sm" variant="outline" type="submit" name="state" value="inapplicable">Mark inapplicable</Button>
+          <Button size="sm" type="submit" name="state" value="answered">{t("saveAnswer")}</Button>
+          <Button size="sm" variant="outline" type="submit" name="state" value="deferred">{t("defer")}</Button>
+          <Button size="sm" variant="outline" type="submit" name="state" value="inapplicable">{t("markInapplicable")}</Button>
           {decision && decision.state !== "reopened" &&
-            <Button size="sm" variant="ghost" type="submit" name="state" value="reopened">Reopen question</Button>}
+            <Button size="sm" variant="ghost" type="submit" name="state" value="reopened">{t("reopen")}</Button>}
         </div>
       </fieldset>
       {message && <p className="identity-error" role="alert">{message}</p>}
@@ -135,11 +135,14 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
   goToClause: (clause: ClauseId) => void
 }) {
   const t = useTranslations("draftingDecisions")
-  const { target, deepReview } = question
-  const questionText = draftingQuestionCopy(question, "text", t)
-  const reason = draftingQuestionCopy(question, "reason", t)
+  const label = useTranslations("draftingQuestions")
+  const catalogue = useTranslations("questionCatalogue")
+  const format = useFormatter()
+  const { target } = question
+  const questionText = draftingQuestionCopy(question, "text", t, catalogue)
+  const reason = draftingQuestionCopy(question, "reason", t, catalogue)
   const pastReason = question.paymentPreparation ? t("paymentPreparation.earlier")
-    : question.roleSpecific ? "Recorded under an earlier drafting role." : "Recorded under an earlier payment timing."
+    : label(question.roleSpecific ? "earlierRole" : "earlierTiming")
   const followUpHref = action && target && !past && (!decision || decision.state === "reopened" ||
     decision.state === "deferred" || decision.needsReview)
     ? `${contractHref}/notes?${new URLSearchParams({ clause: target, question: question.id })}` : undefined
@@ -151,15 +154,17 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
     <p>{questionText}</p>
     <p className="drafting-question-reason">{past ? pastReason : reason}</p>
     {target && !past && <Button variant="ghost" size="sm" onClick={() => goToClause(target)}>
-      <ArrowDown aria-hidden="true" /> Go to {question.heading}
+      <ArrowDown aria-hidden="true" /> {label("goTo", { heading: question.heading })}
     </Button>}
     {followUpHref && <a className={buttonVariants({ variant: "outline", size: "sm" })} href={followUpHref}
       target="_blank" rel="noopener noreferrer">{t("prepareFollowUp")}</a>}
-    {!past && linked.length > 0 && <ul aria-label="Linked passages to review">
+    {!past && linked.length > 0 && <ul aria-label={label("linkedPassages")}>
       {linked.map(reference => <li key={reference}>
         <Button type="button" variant="ghost" size="sm" className="h-auto whitespace-normal text-left"
           onClick={event => inspect(reference, event.currentTarget)}>
-          Inspect {targetLabel(reference, clauseOutline(draft))} · {targetTitle(reference, draft.clauses)}
+          {label(isClauseId(reference) ? "inspectClause" : "inspectTerm", {
+            number: String(clauseNumber(targetClause(reference), clauseOutline(draft))), title: targetTitle(reference, draft.clauses),
+          })}
         </Button>
       </li>)}
     </ul>}
@@ -171,13 +176,13 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
       : <Button type="button" size="sm" variant="outline" onClick={refreshSchedules}>{t("deepReview.refresh")}</Button>)}
     {decision?.needsReview && !past && <p className="drafting-question-reason">{t("inspectionPeriodChanged")}</p>}
     {decision && <div className="drafting-decision">
-      <p><strong>{draftingDecisionLabels[decision.state]}</strong> · {decision.author}</p>
-      <time dateTime={decision.recordedAt}>{decisionTime.format(new Date(decision.recordedAt))} UTC</time>
+      <p><strong>{t("history.states." + decision.state)}</strong> · {decision.author}</p>
+      <time dateTime={decision.recordedAt}>{format.dateTime(new Date(decision.recordedAt), { dateStyle: "medium", timeStyle: "short" })} UTC</time>
       {decision.body && <p className="clause-note-body">{decision.body}</p>}
       <div className="flex flex-wrap gap-x-3">
         <a className="stored-project-link" href={contractLink(contractHref, {
           revision: decision.revision, clause: decision.clause ?? undefined,
-        })}>Open recorded revision {decision.revision}</a>
+        })}>{t("history.recordedRevision", { revision: decision.revision })}</a>
         <a className="stored-project-link" href={contractHref + "/decisions?" + new URLSearchParams({ question: question.id })}
           target="_blank" rel="noopener" aria-label={t("history.questionLink", { question: questionText })}>
           {t("history.link")}
@@ -205,7 +210,9 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   inspect: (target: Target, origin: HTMLElement) => void
 }) {
   const t = useTranslations("draftingDecisions.interview")
+  const label = useTranslations("draftingQuestions")
   const questionText = useTranslations("draftingDecisions")
+  const catalogue = useTranslations("questionCatalogue")
   const router = useRouter()
   const [interview, setInterview] = useState<{ anchor: ClauseId; scope: "draft" | "clause" } | null>(null)
   const interviewControl = useRef<HTMLButtonElement>(null)
@@ -279,7 +286,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   if (!ranked.length && !past.length) return null
   return <details className="drafting-questions" hidden={hidden} open={expanded}
     onToggle={event => setExpanded(event.currentTarget.open)}>
-    <summary>Drafting questions</summary>
+    <summary>{label("title")}</summary>
     {interview ? <div className="drafting-question-settings">
       <Button ref={interviewControl} variant="outline" size="sm" type="button"
         onClick={() => switchInterview()}>{t("returnToList")}</Button>
@@ -288,38 +295,38 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
         ? t("clauseRemoved") : open.length ? t("remaining", { count: open.length }) : t("finished")}</p>
     </div> : <>
       <div className="drafting-question-settings">
-        <label htmlFor={levelField}>Guidance level</label>
+        <label htmlFor={levelField}>{label("level")}</label>
         <select ref={levelControl} id={levelField} value={level} onChange={event => changeLevel(event.currentTarget.value)}>
-          {levels.map(value => <option key={value} value={value}>{value === "Deep Review" ? questionText("deepReview.label") : value}</option>)}
+          {levels.map(value => <option key={value} value={value}>{value === "Deep Review" ? questionText("deepReview.label") : label("levels." + value.toLowerCase())}</option>)}
         </select>
       </div>
       {guidance.actions && unanswered.length > 0 && <div className="drafting-decision-actions">
-        <Button ref={interviewControl} variant="outline" size="sm" type="button"
+        <Button ref={interviewControl} variant="outline" size="sm" type="button" className="h-auto min-h-7 whitespace-normal text-start"
           onClick={() => switchInterview("draft")}>{t("startDraft")}</Button>
-        {unanswered.some(question => question.target === active) && <Button variant="outline" size="sm" type="button"
+        {unanswered.some(question => question.target === active) && <Button variant="outline" size="sm" type="button" className="h-auto min-h-7 whitespace-normal text-start"
           onClick={() => switchInterview("clause")}>{t("startClause")}</Button>}
       </div>}
     </>}
     {!interview && first && level === "Silent" && <Button variant="outline" size="sm" onClick={() => setRequested(!requested)}>
-      {requested ? "Hide open questions" : "Show open questions"}
+      {label(requested ? "hideOpen" : "showOpen")}
     </Button>}
     {first ? card(first, { hidden: !showOpen }) : !interview && <p className="projects-empty">
-      {unanswered.length ? "No essential questions remain. Choose Balanced or Thorough to see other open questions." : "Every question has a recorded decision."}
+      {label(unanswered.length ? "noEssential" : "allDecided")}
     </p>}
-    {!guidance.actions && <p className="projects-empty">Decision storage is unavailable. Reopen this draft to retry.</p>}
+    {!guidance.actions && <p className="projects-empty">{label("storageUnavailable")}</p>}
     {interview && others.length > 0 && <details className="drafting-questions-more">
       <summary>{t("upcoming", { count: others.length })}</summary>
       <ol>{others.map(question => <li key={question.id}>{
-        draftingQuestionCopy(question, "text", questionText)
+        draftingQuestionCopy(question, "text", questionText, catalogue)
       }</li>)}</ol>
     </details>}
     {!interview && others.length > 0 && <details className="drafting-questions-more" hidden={!showOpen} open={showAll || moreOpen}
       onToggle={event => { if (!showAll) setMoreOpen(event.currentTarget.open) }}>
-      <summary hidden={showAll}>Other questions ({others.length})</summary>
+      <summary hidden={showAll}>{label("others", { count: others.length })}</summary>
       <ul>{others.map(question => <li key={question.id}>{card(question)}</li>)}</ul>
     </details>}
     {stored.length + past.length > 0 && <details className="drafting-questions-more">
-      <summary>Saved decisions ({stored.length + past.length})</summary>
+      <summary>{label("saved", { count: stored.length + past.length })}</summary>
       <ul>
         {stored.map(question => <li key={question.id}>{card(question)}</li>)}
         {past.map(question => <li key={question.id}>{card(question, { past: true })}</li>)}

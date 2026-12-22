@@ -9,7 +9,6 @@ import { targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 import { reconcileDraft, type DraftSide } from "@/lib/draft-merge"
 
 const sides = ["mine", "saved"] as const
-const labels = { mine: "My version", saved: "Saved version" }
 
 export function DraftConflict({ base, mine, saved, revision, apply }: {
   base: OrderedDraft
@@ -40,20 +39,20 @@ export function DraftConflict({ base, mine, saved, revision, apply }: {
   }
 
   return <>
-    <Button size="sm" variant="outline" aria-haspopup="dialog" onClick={show}>Compare changes</Button>
+    <Button size="sm" variant="outline" aria-haspopup="dialog" onClick={show}>{t("compare")}</Button>
     <dialog className="snapshot-dialog draft-conflict-dialog" aria-labelledby="draft-conflict-title" ref={dialog}
       onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
       <header className="snapshot-header">
-        <h2 id="draft-conflict-title">Compare draft changes</h2>
-        <Button size="icon-sm" variant="ghost" aria-label="Close comparison" onClick={() => dialog.current?.close()}><X /></Button>
+        <h2 id="draft-conflict-title">{t("title")}</h2>
+        <Button size="icon-sm" variant="ghost" aria-label={t("close")} onClick={() => dialog.current?.close()}><X /></Button>
       </header>
       <div className="snapshot-body">
-        <p>Compare your edits with saved revision {revision}. Changes that do not conflict will be kept.</p>
+        <p>{t("help", { revision })}</p>
         {plan.orderConflict && <fieldset className="draft-conflict-field">
-          <legend>Clause order</legend>
+          <legend>{t("order")}</legend>
           <div className="draft-conflict-choices">
             {sides.map(side => <div key={side} className="draft-conflict-choice" data-chosen={order === side}>
-              <label><input type="radio" name="draft-order" checked={order === side} onChange={() => setOrder(side)} />{labels[side]}</label>
+              <label><input type="radio" name="draft-order" checked={order === side} onChange={() => setOrder(side)} />{t(side)}</label>
               <ul>{[...clauseOutline(alternatives[side]).values()].map(({ id, number, depth }) =>
                 <li key={id} style={depth ? { marginInlineStart: Math.min(depth, 4) * 10 } : undefined}>
                   {number}. {targetTitle(id, alternatives[side].clauses)}
@@ -62,11 +61,11 @@ export function DraftConflict({ base, mine, saved, revision, apply }: {
           </div>
         </fieldset>}
         {plan.variableConflicts.map(field => <fieldset key={field.id} className="draft-conflict-field">
-          <legend>Variable · {field.mine.name}</legend>
+          <legend>{t("variable", { name: field.mine.name })}</legend>
           <div className="draft-conflict-choices">
             {sides.map(side => <div key={side} className="draft-conflict-choice" data-chosen={variables[field.id] === side}>
               <label><input type="radio" name={"variable-" + field.id} checked={variables[field.id] === side}
-                onChange={() => setVariables(previous => ({ ...previous, [field.id]: side }))} />{labels[side]}</label>
+                onChange={() => setVariables(previous => ({ ...previous, [field.id]: side }))} />{t(side)}</label>
               <p>{field[side].value}</p>
             </div>)}
           </div>
@@ -82,7 +81,7 @@ export function DraftConflict({ base, mine, saved, revision, apply }: {
                 const { clauses: content } = alternatives[side]
                 return <div key={side} className="draft-conflict-choice" data-chosen={clauses[id] === side}>
                   <label><input type="radio" name={id} checked={clauses[id] === side}
-                    onChange={() => setClauses(previous => ({ ...previous, [id]: side }))} />{labels[side]}</label>
+                    onChange={() => setClauses(previous => ({ ...previous, [id]: side }))} />{t(side)}</label>
                   {(members ?? [id]).map(member => {
                     const body = members ? content[member] : plan.variants[member]?.[side] ?? content[member]
                     return <div key={member}>
@@ -97,10 +96,10 @@ export function DraftConflict({ base, mine, saved, revision, apply }: {
         })}
         {!plan.draft && !plan.conflicts.some(id => !clauses[id]) && (!plan.orderConflict || order) &&
           !plan.variableConflicts.some(field => !variables[field.id]) &&
-          <p role="status">These changes remove every clause. Keep a clause or close the comparison and add one.</p>}
+          <p role="status">{t("empty")}</p>}
         <div className="draft-conflict-actions">
-          <Button type="button" variant="ghost" onClick={() => dialog.current?.close()}>Cancel</Button>
-          <Button type="button" disabled={!plan.draft} onClick={finish}>Apply resolution</Button>
+          <Button type="button" variant="ghost" onClick={() => dialog.current?.close()}>{t("cancel")}</Button>
+          <Button type="button" disabled={!plan.draft} onClick={finish}>{t("apply")}</Button>
         </div>
       </div>
     </dialog>

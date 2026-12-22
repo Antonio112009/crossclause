@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-export const noteReasons = {
-  note: "Note",
-  unresolved: "Unresolved",
-  investigate: "Investigate",
-  client: "Check with client",
-  partner: "Discuss with partner",
-  legal: "Seek legal review",
-} as const
+export const noteReasons = ["note", "unresolved", "investigate", "client", "partner", "legal"] as const
 
-export type NoteReason = keyof typeof noteReasons
+export type NoteReason = typeof noteReasons[number]
 export const noteLength = 10000
 export const noteSelectionLimit = 500
 export type ClauseNoteRange = { from: number; to: number }
@@ -20,7 +13,7 @@ export function validClauseNoteRange(range: ClauseNoteRange) {
 }
 
 export function validNoteReason(value: unknown): value is NoteReason {
-  return typeof value === "string" && Object.hasOwn(noteReasons, value)
+  return noteReasons.some(reason => reason === value)
 }
 
 export function noteText(value: unknown) {
@@ -29,11 +22,11 @@ export function noteText(value: unknown) {
   return text && text.length <= noteLength && !text.includes("\0") ? text : null
 }
 
-export const noteReactions = { useful: "Useful", acknowledged: "Acknowledged" } as const
-export type NoteReaction = keyof typeof noteReactions
+export const noteReactions = ["useful", "acknowledged"] as const
+export type NoteReaction = typeof noteReactions[number]
 
 export function validNoteReaction(value: unknown): value is NoteReaction {
-  return typeof value === "string" && Object.hasOwn(noteReactions, value)
+  return noteReactions.some(reaction => reaction === value)
 }
 
 export function discussionReplyAnchor(noteId: string, replyId: string) {

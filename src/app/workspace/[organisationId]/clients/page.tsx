@@ -30,7 +30,9 @@ export default async function OrganisationClientsPage({ params }: {
   if (!directory) return <IdentityUnavailable />
   const [clients, copies] = directory
   const requestId = randomUUID()
-  const [locale, t, format] = await Promise.all([getLocale(), getTranslations("clientDirectory"), getFormatter()])
+  const [locale, t, format, home] = await Promise.all([
+    getLocale(), getTranslations("clientDirectory"), getFormatter(), getTranslations("home"),
+  ])
   const workspace = "/workspace/" + organisationId
 
   return <IdentityShell wide language={locale} actions={<SignOutButton />}>
@@ -41,7 +43,7 @@ export default async function OrganisationClientsPage({ params }: {
     <section className="workspace-projects" aria-labelledby="organisation-clients-title">
       <h2 id="organisation-clients-title">{t("organisationClients", { organisation: organisation.name })}</h2>
       <NameForm key={requestId} action={addOrganisationClient.bind(null, organisationId, requestId)}
-        label={t("name")} createLabel={t("create")} nameLimit={organisationNameLimit} />
+        label={t("name")} createLabel={t("create")} pendingLabel={home("creating")} nameLimit={organisationNameLimit} />
       {clients.length > 0 ? <ul className="organisation-list">
         {clients.map(({ id, name, projects, version, history }) => {
           const copy = copies.get(id)

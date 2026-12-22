@@ -30,12 +30,13 @@ async function writeScope(organisationId: string, projectId: string, contractId:
 export async function nameSnapshot(organisationId: string, projectId: string, contractId: string,
   id: string, revision: number, showNamedFirst: boolean, _previous: string | null, form: FormData) {
   const identity = await writeScope(organisationId, projectId, contractId)
-  if (!identity) return "Could not verify this request."
+  const errors = await getTranslations("versionActions.errors")
+  if (!identity) return errors("unverified")
   const value = form.get("name")
   const name = typeof value === "string" ? value.trim() : null
-  if (!validSnapshotName(name)) return "Enter a name for the snapshot."
+  if (!validSnapshotName(name)) return errors("snapshotName")
   const saved = await nameContractSnapshot(identity.pool, identity.scope, { id, revision, name }).catch(() => null)
-  if (!saved) return "Could not name this revision. Try again."
+  if (!saved) return errors("nameFailed")
   revalidatePath(identity.href + "/versions")
   redirect(`${identity.href}/versions?compare=${saved.revision}${showNamedFirst ? "&history=named" : ""}`)
 }
@@ -58,10 +59,11 @@ export async function changeSnapshotLabel(organisationId: string, projectId: str
 export async function restoreSnapshot(organisationId: string, projectId: string, contractId: string,
   id: string, requestId: string, base: number) {
   const identity = await writeScope(organisationId, projectId, contractId)
-  if (!identity) return "Could not verify this request."
+  const errors = await getTranslations("versionActions.errors")
+  if (!identity) return errors("unverified")
   const restored = await restoreContractSnapshot(identity.pool, identity.scope, id, { requestId, base }).catch(() => null)
-  if (restored?.status === "conflict") return "The draft changed before the restore. Reopen version history and review the current revision."
-  if (restored?.status !== "saved") return "Could not restore this snapshot. Try again."
+  if (restored?.status === "conflict") return errors("restoreConflict")
+  if (restored?.status !== "saved") return errors("restoreFailed")
   redirect(identity.href)
 }
 
@@ -75,14 +77,15 @@ export async function loadCopyScheduleCandidates(organisationId: string, project
 export async function duplicateSnapshot(organisationId: string, projectId: string, contractId: string,
   snapshotId: string, copyId: string, chooseDestination: boolean, _previous: string | null, form: FormData) {
   const identity = await writeScope(organisationId, projectId, contractId)
-  if (!identity) return "Could not verify this request."
+  const errors = await getTranslations("versionActions.errors")
+  if (!identity) return errors("unverified")
   const title = contractTitle(form.get("name"))
-  if (!title) return "Enter a title for the new draft."
+  if (!title) return errors("draftTitle")
   const variables = new Map<string, string>()
   for (const [name, value] of form) {
     if (!name.startsWith("copy-variable-")) continue
     const id = name.slice("copy-variable-".length).toLowerCase()
-    if (!validUuid(id) || typeof value !== "string" || variables.has(id)) return "Check the selected text fields."
+    if (!validUuid(id) || typeof value !== "string" || variables.has(id)) return errors("variables")
     variables.set(id, value)
   }
   const destination = chooseDestination ? form.get("destination") : projectId
@@ -109,37 +112,40 @@ export async function duplicateSnapshot(organisationId: string, projectId: strin
 export async function declareSnapshotSigned(organisationId: string, projectId: string, contractId: string,
   snapshot: string, id: string, corrects: string | null, _previous: string | null, form: FormData) {
   const identity = await writeScope(organisationId, projectId, contractId)
-  if (!identity) return "Could not verify this request."
+  const errors = await getTranslations("versionActions.errors")
+  if (!identity) return errors("unverified")
   const signedOn = signingDate(form.get("signedOn"))
   const explanation = noteText(form.get("explanation"))
-  if (!signedOn || !explanation) return "Enter the signing date and an explanation."
+  if (!signedOn || !explanation) return errors("signingDetails")
   const result = await recordSigningDeclaration(identity.pool, identity.scope, {
     snapshot, id, corrects, signedOn, explanation,
   }).catch(() => undefined)
-  if (result === "conflict") return "The signing declaration has changed. Reopen version history before trying again."
-  if (result === "unavailable") return "This snapshot is unavailable."
-  if (result !== "saved") return "Could not save the signing declaration. Try again."
+  if (result === "conflict") return errors("signingConflict")
+  if (result === "unavailable") return errors("snapshotUnavailable")
+  if (result !== "saved") return errors("signingFailed")
   redirect(`${identity.href}/versions#snapshot-${snapshot}`)
 }
 
 export async function undoRevision(organisationId: string, projectId: string, contractId: string,
   requestId: string, base: number, revision: number, _previous: string | null, _form: FormData) {
   const identity = await writeScope(organisationId, projectId, contractId)
-  if (!identity) return "Could not verify this request."
+  const errors = await getTranslations("versionActions.errors")
+  if (!identity) return errors("unverified")
   const result = await applyHistoricalUndo(identity.pool, identity.scope, { requestId, base, revision }).catch(() => undefined)
-  if (result?.status === "conflict") return "The draft advanced. Reopen version history and review a new undo preview."
-  if (result?.status === "blocked") return "This undo needs manual review. Reopen version history for the details."
-  if (result?.status !== "saved") return "Could not undo this revision. Try again."
+  if (result?.status === "conflict") return errors("undoConflict")
+  if (result?.status === "blocked") return errors("undoBlocked")
+  if (result?.status !== "saved") return errors("undoFailed")
   redirect(identity.href + "/versions#revision-" + result.revision)
 }
 
 export async function requestSnapshotReview(organisationId: string, projectId: string, contractId: string,
   snapshotId: string, _previous: string | null) {
   const identity = await writeScope(organisationId, projectId, contractId)
-  if (!identity) return "Could not verify this request."
+  const errors = await getTranslations("versionActions.errors")
+  if (!identity) return errors("unverified")
   const request = await submitSnapshotForReview(identity.pool, identity.scope, snapshotId).catch(() => undefined)
-  if (request === null) return "Review submission requires edit access to an active project and an available snapshot."
-  if (!request) return "Could not submit this snapshot. Try again."
+  if (request === null) return errors("reviewUnavailable")
+  if (!request) return errors("reviewFailed")
   revalidatePath("/workspace")
   revalidatePath(`/workspace/${organisationId}/reviews`)
   revalidatePath(`${identity.href}/versions`)
@@ -159,15 +165,16 @@ export async function approveSnapshotReview(organisationId: string, projectId: s
 async function saveSnapshotDecision(organisationId: string, projectId: string, contractId: string,
   snapshotId: string, mode: "approve" | "return", form: FormData) {
   const identity = await writeScope(organisationId, projectId, contractId)
-  if (!identity) return "Could not verify this request."
+  const errors = await getTranslations("versionActions.errors")
+  if (!identity) return errors("unverified")
   const reason = noteText(form.get("reason"))
-  if (!reason) return "Enter a reason for this review decision."
+  if (!reason) return errors("decisionReason")
   const decide = mode === "approve" ? approveSnapshot : returnSnapshotForRevision
   const result = await decide(identity.pool, identity.scope, snapshotId, reason).catch(() => undefined)
-  if (result === "conflict") return "A review decision has already been saved. Reopen version history before continuing."
-  if (result === "findings") return "Review the structural findings before approving. Action-required findings must be fixed and any review-level risk needs an accepted reason."
-  if (result === "unavailable") return "This decision requires review access to an active project."
-  if (result !== "saved") return "Could not save this decision. Try again."
+  if (result === "conflict") return errors("decisionConflict")
+  if (result === "findings") return errors("decisionFindings")
+  if (result === "unavailable") return errors("decisionUnavailable")
+  if (result !== "saved") return errors("decisionFailed")
   revalidatePath("/workspace")
   revalidatePath(`/workspace/${organisationId}/reviews`)
   revalidatePath(`${identity.href}/versions`)
@@ -177,15 +184,16 @@ async function saveSnapshotDecision(organisationId: string, projectId: string, c
 export async function changeSnapshotSchedule(organisationId: string, projectId: string, contractId: string,
   snapshotId: string, operation: "link" | "unlink", id: string, _previous: string | null, form: FormData) {
   const identity = await writeScope(organisationId, projectId, contractId)
-  if (!identity || !validUuid(snapshotId)) return "Could not verify this request."
+  const errors = await getTranslations("versionActions.errors")
+  if (!identity || !validUuid(snapshotId)) return errors("unverified")
   const scope = { ...identity.scope, snapshotId }
   const target = form.get("schedule")
   const operationResult = operation === "unlink" ? unlinkSnapshotSchedule(identity.pool, scope, id)
     : operation === "link" && typeof target === "string" && target
       ? linkSnapshotSchedule(identity.pool, scope, id, target) : null
-  if (!operationResult) return "Choose an available schedule."
+  if (!operationResult) return errors("schedule")
   const saved = await operationResult.catch(() => false)
-  if (!saved) return "Could not update the schedule link. Check your project access and try again."
+  if (!saved) return errors("scheduleFailed")
   const href = `${identity.href}/versions/${snapshotId}/schedules`
   revalidatePath(href)
   redirect(href)

@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
+import { useTranslations } from "next-intl"
 import { useActionState, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { contractPreparationFields, draftingBriefFieldState, draftingBriefStateLabels, draftingContextFields, paymentTimings, type DraftingBrief, type InapplicableBriefField } from "@/lib/drafting-brief"
+import { contractPreparationFields, draftingBriefFieldState, draftingContextFields, paymentTimings, type DraftingBrief, type InapplicableBriefField } from "@/lib/drafting-brief"
+
+const paymentTimingOptions = Object.keys(paymentTimings) as (keyof typeof paymentTimings)[]
 
 export function DraftingBriefForm({ brief, clientNames, action }: {
   brief: DraftingBrief
   clientNames: string[] | null
   action: (_previous: string | null, form: FormData) => Promise<string | null>
 }) {
+  const t = useTranslations("contractSettings")
+  const text = useTranslations("draftingBrief")
   const [message, submit, pending] = useActionState(action, null)
   const [otherParty, setOtherParty] = useState(brief.otherParty ?? "")
   const [inapplicable, setInapplicable] = useState(() => new Set(brief.notApplicable))
@@ -24,52 +29,52 @@ export function DraftingBriefForm({ brief, clientNames, action }: {
   }
   return <form className="identity-form" action={submit}>
     <fieldset disabled={pending}>
-      {draftingContextFields.map(({ name, label, limit }) => <div className="identity-input" key={name}>
-        <label htmlFor={`brief-${name}`}>{label}</label>
+      {draftingContextFields.map(({ name, limit }) => <div className="identity-input" key={name}>
+        <label htmlFor={`brief-${name}`}>{text(`fields.${name}`)}</label>
         {name === "otherParty" ? <>
           <input id="brief-otherParty" name={name} value={otherParty} maxLength={limit}
             onChange={event => setOtherParty(event.target.value)} />
-          {clientNames === null && <p role="status">Could not load linked client names.</p>}
+          {clientNames === null && <p role="status">{t("clientNamesUnavailable")}</p>}
           {clientNames && clientNames.length > 0 && <>
-            <label htmlFor="brief-linked-client">Copy a linked client name</label>
+            <label htmlFor="brief-linked-client">{t("copyClientName")}</label>
             <select id="brief-linked-client" value="" onChange={event => {
               if (event.currentTarget.value) setOtherParty(event.currentTarget.value)
             }}>
-              <option value="">Choose a client name</option>
+              <option value="">{t("chooseClientName")}</option>
               {clientNames.map(name => <option key={name}>{name}</option>)}
             </select>
           </>}
         </> : <input id={`brief-${name}`} name={name} defaultValue={brief[name] ?? ""} maxLength={limit} />}
       </div>)}
       <section className="mt-4 grid gap-3" aria-labelledby="preparation-checklist-title">
-        <h3 id="preparation-checklist-title">Preparation checklist</h3>
-        {contractPreparationFields.map(({ name, label, limit, hint }) => <div className="identity-input" key={name}>
+        <h3 id="preparation-checklist-title">{t("checklist")}</h3>
+        {contractPreparationFields.map(({ name, limit }) => <div className="identity-input" key={name}>
           <div className="flex flex-wrap justify-between gap-2">
-            <label htmlFor={`brief-${name}`}>{label}</label>
+            <label htmlFor={`brief-${name}`}>{text(`fields.${name}`)}</label>
             <p id={`brief-status-${name}`} className="text-muted-foreground font-normal">
-              {draftingBriefStateLabels[draftingBriefFieldState(brief, name)]} in this revision
+              {t(`fieldStatuses.${draftingBriefFieldState(brief, name)}`)}
             </p>
           </div>
-          <p id={`brief-hint-${name}`} className="text-muted-foreground font-normal">{hint}</p>
+          <p id={`brief-hint-${name}`} className="text-muted-foreground font-normal">{text(`help.${name}`)}</p>
           {name === "paymentTiming" ? <select id={`brief-${name}`} name={name} defaultValue={brief[name] ?? ""}
             aria-describedby={`brief-status-${name} brief-hint-${name}`}>
-            <option value="">Open</option>
-            {Object.entries(paymentTimings).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+            <option value="">{text("statuses.open")}</option>
+            {paymentTimingOptions.map(value => <option value={value} key={value}>{text(`paymentTimings.${value}`)}</option>)}
           </select> : <>
             <input id={`brief-${name}`} name={name} defaultValue={brief[name] ?? ""} maxLength={limit}
               disabled={inapplicable.has(name)} aria-describedby={`brief-status-${name} brief-hint-${name}`} />
             <label className="flex items-center gap-2 font-normal">
               <input type="checkbox" name="notApplicable" value={name} checked={inapplicable.has(name)}
                 className="size-4" style={{ minHeight: 0, padding: 0 }}
-                aria-label={`Mark ${label} as not applicable`}
+                aria-label={t("markInapplicable", { field: text(`fields.${name}`) })}
                 onChange={event => setFieldInapplicable(name, event.target.checked)} />
-              Not applicable
+              {text("statuses.inapplicable")}
             </label>
           </>}
         </div>)}
       </section>
       {message && <p className="identity-error" role="alert">{message}</p>}
-      <Button type="submit">{pending ? "Saving…" : "Save drafting brief"}</Button>
+      <Button type="submit">{t(pending ? "saving" : "saveBrief")}</Button>
     </fieldset>
   </form>
 }

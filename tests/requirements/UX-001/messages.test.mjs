@@ -10,10 +10,17 @@ const read = path => readFileSync(new URL(path, root), "utf8")
 const english = JSON.parse(read("src/i18n/messages/en-GB.json"))
 const russian = JSON.parse(read("src/i18n/messages/ru.json"))
 
-// These files show text with no signed-in account, or show text that belongs to the document.
+// These files show text before the account is known.
 const notInterface = new Map([
   ["src/app/layout.tsx", "browser metadata before sign-in"],
   ["src/components/identity-forms.tsx", "sign-in form before the account is known"],
+])
+// This wording is printed on the contract sheet or inserted into the contract.
+const documentText = new Map([
+  ["src/components/contract-workspace.tsx", ["Commercial agreement", "Draft", "and", "Footnotes"]],
+  ["src/app/workspace/[organisationId]/letterheads/designer.tsx", ["Sample services agreement", "The services and deliverables are described in",
+    "The supplier will provide an initial report in the agreed format", "An example client-facing footnote", "Include the agreed delivery dates"]],
+  ["src/components/insert-commands.tsx", ["For and on behalf of"]],
 ])
 const productNames = /^(Crossclause|DOCX|PDF|UTC|Word|Markdown|AI|CC|C)$/
 const textAttributes = /^(aria-label|aria-description|placeholder|title|label|alt|description|heading|failureLabel)$/
@@ -112,7 +119,8 @@ test("UX-001 pages and controls take their wording from the message files", () =
         if (/^[A-Z][a-z’]+ [a-z]/.test(value)) text = value
       }
       const phrase = text?.replace(/&\w+;/g, " ").replace(/\s+/g, " ").replace(/^[\s·.,:()–—-]+|[\s·.,:()–—-]+$/g, "")
-      if (phrase && /[A-Za-z]{2}/.test(phrase) && !productNames.test(phrase)) found.push(`${source.file}:${node.loc.start.line} ${phrase}`)
+      if (phrase && /[A-Za-z]{2}/.test(phrase) && !productNames.test(phrase) &&
+        !documentText.get(source.file)?.includes(phrase)) found.push(`${source.file}:${node.loc.start.line} ${phrase}`)
     }
   }
   assert.deepEqual(found, [])

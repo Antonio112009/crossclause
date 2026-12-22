@@ -2,13 +2,14 @@
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getTranslations } from "next-intl/server"
+import { NextIntlClientProvider, useFormatter, useTranslations } from "next-intl"
+import { getMessages, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { SignOutButton } from "@/components/identity-forms"
 import { clauseOutline } from "@/lib/clause-hierarchy"
-import { discussionReplyAnchor, noteReasons } from "@/lib/clause-notes"
+import { discussionReplyAnchor } from "@/lib/clause-notes"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { isClauseId, readClauseNoteSelection, targetTitle, type OrderedDraft } from "@/lib/contract"
 import { draftingQuestionCopy, contractDraftingQuestions, draftingQuestions } from "@/lib/drafting-questions"
@@ -22,10 +23,9 @@ import { DiscussionForm } from "./discussion-form"
 import { NoteForm } from "./note-form"
 import { NoteReactions } from "./note-reactions"
 
-const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
-
 function DiscussionTime({ date }: { date: Date }) {
-  return <time dateTime={date.toISOString()}>{utcDate.format(date)} UTC</time>
+  const format = useFormatter()
+  return <time dateTime={date.toISOString()}>{format.dateTime(date, { dateStyle: "medium", timeStyle: "short" })} UTC</time>
 }
 
 function Notes({ notes, reactions, draft, href, scope, writable, colleagues, viewer, removed = false }: {
@@ -39,6 +39,8 @@ function Notes({ notes, reactions, draft, href, scope, writable, colleagues, vie
   viewer: DiscussionColleague
   removed?: boolean
 }) {
+  const t = useTranslations("clauseNotes")
+  const reasons = useTranslations("editorInspector.noteReasons")
   return <ul className="clause-note-list">
     {notes.map(note => {
       const lastState = note.activity.findLast(activity => activity.kind === "resolve" || activity.kind === "reopen")
@@ -48,30 +50,25 @@ function Notes({ notes, reactions, draft, href, scope, writable, colleagues, vie
       const replyId = randomUUID()
       return <li key={note.id} id={`note-${note.id}`} className="clause-note">
         <div className="clause-note-heading">
-          <h3>{removed ? "Removed clause" : targetTitle(note.clause, draft.clauses)}</h3>
-          <span>{noteReasons[note.reason]} · {resolved ? "Resolved" : "Open"}</span>
+          <h3>{removed ? t("removedClause") : targetTitle(note.clause, draft.clauses)}</h3>
+          <span>{reasons(note.reason)} · {t(resolved ? "resolved" : "open")}</span>
         </div>
-        {assignee && <p className="discussion-author">Assigned to {assignee.name}</p>}
-        {note.selection && <blockquote aria-label="Saved wording" className="clause-note-body">{note.selection.quote}</blockquote>}
+        {assignee && <p className="discussion-author">{t("assigned", { name: assignee.name })}</p>}
+        {note.selection && <blockquote aria-label={t("savedWording")} className="clause-note-body">{note.selection.quote}</blockquote>}
         <p className="clause-note-body">{note.body}</p>
         <footer>
           <span>{note.author} · <DiscussionTime date={note.createdAt} /></span>
-          {!removed && <Link href={contractLink(href, { clause: note.clause })}>Current clause</Link>}
-          <Link href={contractLink(href, { revision: note.revision, clause: note.clause, note: note.selection ? note.id : undefined })}>Original revision {note.revision}</Link>
+          {!removed && <Link href={contractLink(href, { clause: note.clause })}>{t("currentClause")}</Link>}
+          <Link href={contractLink(href, { revision: note.revision, clause: note.clause, note: note.selection ? note.id : undefined })}>{t("originalRevision", { revision: note.revision })}</Link>
         </footer>
-        {note.activity.length > 0 && <ol className="discussion-history" aria-label="Discussion history">
+        {note.activity.length > 0 && <ol className="discussion-history" aria-label={t("history")}>
           {note.activity.map(event => <li key={event.id}
             id={event.kind === "reply" ? discussionReplyAnchor(note.id, event.id) : undefined}
             tabIndex={event.kind === "reply" ? -1 : undefined}>
             <p className="discussion-author">{event.author} · <DiscussionTime date={new Date(event.createdAt)} /></p>
-            {event.mention && <p className="discussion-author">Mentioned @{event.mention}</p>}
-            <p className="clause-note-body">{event.body ?? {
-              reply: "",
-              resolve: "Resolved the discussion.",
-              reopen: "Reopened the discussion.",
-              assign: "Assigned to " + event.assignee?.name + ".",
-              unassign: "Cleared the assignment.",
-            }[event.kind]}</p>
+            {event.mention && <p className="discussion-author">{t("mentioned", { name: event.mention })}</p>}
+            <p className="clause-note-body">{event.body ?? (event.kind === "reply" ? ""
+              : t(`events.${event.kind}`, { name: event.assignee?.name ?? "" }))}</p>
           </li>)}
         </ol>}
         <NoteReactions reactions={reactions.get(note.id) ?? []}
@@ -115,6 +112,9 @@ export default async function ContractNotesPage({ params, searchParams }: {
       contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true },
     ), draft, selected).find(question => question.id === requested.question && question.target === selected)
     : undefined
+  const [t, catalogue, { clauseNotes, editorInspector: { noteReasons } }] = await Promise.all([
+    getTranslations("clauseNotes"), getTranslations("questionCatalogue"), getMessages(),
+  ])
   const questionText = followUpRequested ? await getTranslations("draftingDecisions") : undefined
   const followUpMessage = followUpRequested && !followUp ? questionText?.("followUpUnavailable") : undefined
   let anchor = null
@@ -130,7 +130,7 @@ export default async function ContractNotesPage({ params, searchParams }: {
     const selection = readClauseNoteSelection(source.draft, requested.clause, { from, to })
     if (!selection) notFound()
     anchor = { clause: requested.clause, revision: sourceRevision, range: { from, to }, quote: selection.quote }
-    anchorLabel = targetTitle(anchor.clause, source.draft.clauses) + " · Revision " + sourceRevision
+    anchorLabel = t("wordingSource", { heading: targetTitle(anchor.clause, source.draft.clauses), revision: sourceRevision })
   }
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   const current = new Set(draft.order)
@@ -138,26 +138,26 @@ export default async function ContractNotesPage({ params, searchParams }: {
   const removed = notes.filter(note => !current.has(note.clause))
   const requestId = randomUUID()
 
-  return <IdentityShell wide actions={<SignOutButton />}>
+  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ clauseNotes, editorInspector: { noteReasons } }}>
     <Link href={contractLink(href, { clause: selected })} className="workspace-back">
-      <ArrowLeft size={16} aria-hidden="true" /> Back to contract
+      <ArrowLeft size={16} aria-hidden="true" /> {t("back")}
     </Link>
-    <header className="workspace-intro"><h1>Internal notes</h1><p>{title}</p></header>
+    <header className="workspace-intro"><h1>{t("title")}</h1><p>{title}</p></header>
     {followUpMessage && <p role="status">{followUpMessage}</p>}
     {writable && (!followUpRequested || followUp) && <NoteForm key={requestId}
       action={addClauseNote.bind(null, organisationId, projectId, contractId, requestId, anchor?.revision ?? revision,
         anchor && { clause: anchor.clause, range: anchor.range })}
       clauses={anchor ? [{ id: anchor.clause, label: anchorLabel ?? "" }] :
         [...clauseOutline(draft).values()].flatMap(({ id, number }) => !followUp || id === followUp.target ? [{ id, label: `${number}. ${targetTitle(id, draft.clauses)}` }] : [])}
-      selected={anchor?.clause ?? selected} wording={anchor?.quote} followUp={followUp && questionText ? draftingQuestionCopy(followUp, "text", questionText) : undefined}
+      selected={anchor?.clause ?? selected} wording={anchor?.quote} followUp={followUp && questionText ? draftingQuestionCopy(followUp, "text", questionText, catalogue) : undefined}
     />}
     <section className="workspace-projects" aria-labelledby="clause-notes-title">
-      <h2 id="clause-notes-title">Current clauses</h2>
-      {attached.length ? <Notes notes={attached} reactions={byNote} draft={draft} href={href} scope={scope} writable={writable} colleagues={colleagues} viewer={viewer} /> : <p className="projects-empty">No notes on current clauses.</p>}
+      <h2 id="clause-notes-title">{t("currentClauses")}</h2>
+      {attached.length ? <Notes notes={attached} reactions={byNote} draft={draft} href={href} scope={scope} writable={writable} colleagues={colleagues} viewer={viewer} /> : <p className="projects-empty">{t("empty")}</p>}
     </section>
     {removed.length > 0 && <section className="workspace-projects" aria-labelledby="removed-notes-title">
-      <h2 id="removed-notes-title">Removed clauses</h2>
+      <h2 id="removed-notes-title">{t("removedClauses")}</h2>
       <Notes notes={removed} reactions={byNote} draft={draft} href={href} scope={scope} writable={writable} colleagues={colleagues} viewer={viewer} removed />
     </section>}
-  </IdentityShell>
+  </NextIntlClientProvider></IdentityShell>
 }

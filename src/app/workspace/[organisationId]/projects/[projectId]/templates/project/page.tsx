@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getTranslations } from "next-intl/server"
+import { NextIntlClientProvider } from "next-intl"
+import { getMessages, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { DraftCreationForm } from "@/components/draft-creation-form"
 import { SignOutButton } from "@/components/identity-forms"
@@ -74,29 +75,31 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
   const library = projectHref + "/templates/project"
   const formId = randomUUID()
   const save = saveProjectTemplate.bind(null, organisationId, projectId, formId)
-  const t = await getTranslations("projectTemplateVersion")
+  const [t, text, brief, { draftingBrief, governingLawFields, project: projectMessages, projectTemplates }] = await Promise.all([
+    getTranslations("projectTemplateVersion"), getTranslations("projectTemplates"), getTranslations("draftingBrief.fields"), getMessages(),
+  ])
   const requiredSectionLabels = { title: t("requiredSections"), instruction: t("requiredSectionInstruction") }
   const draftingDefaultLabels = { transactionType: t("transactionType"), ourRole: t("ourRole") }
   const wordingLabels = { title: t("clauseWording"),
     instruction: t("wordingInstruction", { perClause: projectTemplateClauseTextLimit, total: projectTemplateWordingLimit }),
     detached: t("detachedWording") }
-  if (source) return <IdentityShell wide actions={<SignOutButton />}>
+  if (source) return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ draftingBrief, governingLawFields, project: projectMessages, projectTemplates }}>
     <Link href={library} className="workspace-back">
-      <ArrowLeft size={16} aria-hidden="true" /> Project templates
+      <ArrowLeft size={16} aria-hidden="true" /> {text("title")}
     </Link>
-    <header className="workspace-intro"><h1>Create an outline from a snapshot</h1>
-      <p>{source.name} · Revision {source.revision}</p>
+    <header className="workspace-intro"><h1>{text("fromSnapshot")}</h1>
+      <p>{source.name} · {text("revision", { revision: source.revision })}</p>
     </header>
     <TemplateOutlineForm key={source.id} action={save} sourceOutline={source} indentation={t("indentation")} requiredSectionLabels={requiredSectionLabels} draftingDefaultLabels={draftingDefaultLabels} wordingLabels={wordingLabels} />
-  </IdentityShell>
+  </NextIntlClientProvider></IdentityShell>
   const nested = selected?.headingDepths?.some(depth => depth > 0)
-  return <IdentityShell wide actions={<SignOutButton />}>
+  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ draftingBrief, governingLawFields, project: projectMessages, projectTemplates }}>
     <Link href={projectHref + "/templates"} className="workspace-back">
-      <ArrowLeft size={16} aria-hidden="true" /> Starter templates
+      <ArrowLeft size={16} aria-hidden="true" /> {text("starters")}
     </Link>
-    <header className="workspace-intro"><h1>Project templates</h1><p>{project.name}</p></header>
+    <header className="workspace-intro"><h1>{text("title")}</h1><p>{project.name}</p></header>
     {selected ? <div className="template-library">
-      <nav aria-label="Project template list">
+      <nav aria-label={text("list")}>
         <ul className="template-list">{available.map(template => <li key={`${template.id}:${template.version}`}>
           <Link href={`${library}?${new URLSearchParams({ template: template.id, version: String(template.version) })}`}
             aria-current={template.id === selected.id && template.version === selected.version ? "page" : undefined}>
@@ -115,7 +118,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
               return value && <div key={name}><dt>{draftingDefaultLabels[name]}</dt><dd>{value}</dd></div>
             })}</dl>
           </section>}
-        <section aria-labelledby="project-template-outline"><h3 id="project-template-outline">Clause outline</h3>
+        <section aria-labelledby="project-template-outline"><h3 id="project-template-outline">{text("outline")}</h3>
           <ol className={nested ? "template-numbered-outline" : undefined} role="list">
             {projectTemplateHeadingRows(selected).map(({ heading, depth, number }, index) =>
               <li key={number} style={depth ? { marginInlineStart: Math.min(depth, 6) * 12 } : undefined}>
@@ -126,13 +129,13 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
           </ol>
         </section>
         {selected.requiredFields.length > 0 && <section aria-labelledby="project-template-inputs">
-          <h3 id="project-template-inputs">Inputs to collect</h3>
+          <h3 id="project-template-inputs">{text("inputs")}</h3>
           <ul>{draftingBriefFields.filter(field => selected.requiredFields.includes(field.name))
-            .map(({ name, label }) => <li key={name}>{label}</li>)}</ul>
+            .map(({ name }) => <li key={name}>{brief(name)}</li>)}</ul>
         </section>}
         {selected.withdrawn
-          ? <p role="status">This template version is withdrawn. Existing contracts keep their saved source.</p>
-          : <DraftCreationForm key={`${selected.id}:${selected.version}`} createLabel="Create from this outline" nameLimit={contractTitleLimit}
+          ? <p role="status">{text("withdrawn")}</p>
+          : <DraftCreationForm key={`${selected.id}:${selected.version}`} createLabel={text("createFromOutline")} nameLimit={contractTitleLimit}
             action={addProjectTemplateContract.bind(null, organisationId, projectId, randomUUID(), selected.id, selected.version)} />}
         {!selected.withdrawn && selected.latestVersion === selected.version && <details className="workspace-projects">
           <summary>{t("edit")}</summary>
@@ -144,19 +147,19 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
           withdrawn={selected.withdrawn} action={changeProjectTemplateAvailability.bind(null, organisationId, projectId,
             selected.id, selected.version, selected.availabilityVersion, randomUUID(), !selected.withdrawn)} />}
       </section>
-    </div> : <p className="projects-empty">{withdrawn.length ? "No active project template versions." : "No project templates yet."}</p>}
+    </div> : <p className="projects-empty">{text(withdrawn.length ? "noActive" : "empty")}</p>}
     {canManage && withdrawn.length > 0 && <section className="workspace-projects" aria-labelledby="withdrawn-template-title">
-      <h2 id="withdrawn-template-title">Withdrawn versions</h2>
+      <h2 id="withdrawn-template-title">{text("withdrawnVersions")}</h2>
       <ul className="template-list">{withdrawn.map(template => <li key={`${template.id}:${template.version}`}>
         <Link href={`${library}?${new URLSearchParams({ template: template.id, version: String(template.version), manage: "withdrawn" })}`}
           aria-current={selected?.id === template.id && selected.version === template.version ? "page" : undefined}>
-          {template.name} · Version {template.version}
+          {template.name} · {t("version", { number: template.version })}
         </Link>
       </li>)}</ul>
     </section>}
     <details className="workspace-projects">
-      <summary>Create a template outline</summary>
+      <summary>{text("create")}</summary>
       <TemplateOutlineForm key={formId} action={save} indentation={t("indentation")} requiredSectionLabels={requiredSectionLabels} draftingDefaultLabels={draftingDefaultLabels} wordingLabels={wordingLabels} />
     </details>
-  </IdentityShell>
+  </NextIntlClientProvider></IdentityShell>
 }

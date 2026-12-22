@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
+import { useTranslations } from "next-intl"
 import { useActionState, useEffect, useId, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { useContractDrop } from "./folder-drag"
@@ -10,6 +11,7 @@ export function MoveContractForm({ contract, destinations, action }: {
   destinations: { id: string; path: string }[]
   action: (_previous: string | null, form: FormData) => Promise<string | null>
 }) {
+  const t = useTranslations("projectFolders")
   const field = useId()
   const [selected, setSelected] = useState("")
   const [message, submit, pending] = useActionState(action, null)
@@ -36,20 +38,20 @@ export function MoveContractForm({ contract, destinations, action }: {
 
 
   return <details ref={details} className="folder-move-form">
-    <summary ref={summary}>Move</summary>
+    <summary ref={summary}>{t("move")}</summary>
     <form className="identity-form" action={submit}>
       <fieldset disabled={pending}>
         <div className="identity-input">
-          <label htmlFor={field}>Destination folder</label>
+          <label htmlFor={field}>{t("destinationFolder")}</label>
           <select ref={select} id={field} name="folder" value={selected} onChange={event => setSelected(event.currentTarget.value)} required>
-            <option value="" disabled>Choose a destination</option>
+            <option value="" disabled>{t("chooseDestination")}</option>
             {destinations.map(option => <option key={option.id} value={option.id}>{option.path}</option>)}
           </select>
         </div>
-        {destination && <p>Destination · {destination.path}</p>}
+        {destination && <p>{t("destination", { path: destination.path })}</p>}
         <div className="folder-move-actions">
-          <Button type="submit" disabled={!destination}>{pending ? "Moving…" : "Move contract"}</Button>
-          <Button type="button" variant="ghost" onClick={cancel}>Cancel</Button>
+          <Button type="submit" disabled={!destination}>{t(pending ? "moving" : "moveContract")}</Button>
+          <Button type="button" variant="ghost" onClick={cancel}>{t("cancel")}</Button>
         </div>
       </fieldset>
       {message && <p className="identity-error" role="alert">{message}</p>}
