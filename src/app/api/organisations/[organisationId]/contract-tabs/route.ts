@@ -3,6 +3,7 @@ import { identityUnavailable } from "@/server/access-http"
 import { getAuthRuntime, readSession } from "@/server/auth"
 import { organisationSessionAccess } from "@/server/organisation-two-factor"
 import { readVisibleContractTabs } from "@/server/contract-tabs"
+import { reportFailure } from "@/server/diagnostics"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { contractTabLimit, readContractTab } from "@/lib/contract-tabs"
 
@@ -35,7 +36,8 @@ export async function GET(request: Request, context: { params: Promise<{ organis
     const unique = new Map(targets.flatMap(target => target ? [[target.href, target]] : []))
     const tabs = await readVisibleContractTabs(runtime.applicationPool, scope, [...unique.values()])
     return Response.json({ tabs }, { headers })
-  } catch {
+  } catch (error) {
+    reportFailure("request", error)
     return identityUnavailable()
   }
 }

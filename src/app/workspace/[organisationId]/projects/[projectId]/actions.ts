@@ -29,6 +29,7 @@ import { createProjectTemplate, setProjectTemplateAvailability } from "@/server/
 import { parseGoverningLaw } from "@/lib/governing-law"
 import { projectFoldersHref } from "@/lib/project-folders"
 import { createProjectFolder, moveContractToFolder, renameProjectFolder } from "@/server/project-folders"
+import { reportFailure } from "@/server/diagnostics"
 
 
 
@@ -344,7 +345,8 @@ export async function writeContract(organisationId: string, projectId: string, c
       current: result.current && { ...result.current, savedAt: result.current.savedAt.toISOString() },
     }
     return result
-  } catch {
+  } catch (error) {
+    reportFailure("request", error)
     return { status: "retry" } as const
   }
 }

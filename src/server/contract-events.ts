@@ -8,6 +8,7 @@ import { readContractUpdate, type ContractScope } from "./contracts.ts"
 import { joinDraft, recordDraftCursor } from "./draft-presence.ts"
 import { organisationSessionAccess } from "./organisation-two-factor.ts"
 import { validUuid } from "./organisations.ts"
+import { reportFailure } from "./diagnostics.ts"
 
 const noCache = { "cache-control": "private, no-store" }
 
@@ -125,7 +126,8 @@ export async function workingDraftEvents(runtime: AuthRuntime, request: Request,
         latest = current.revision
         presence?.renew(mode(current.canEdit))
         controller.enqueue(revisionFrame(current))
-      } catch {
+      } catch (error) {
+        reportFailure("request", error)
         presence?.close()
         if (!cancelled) controller.close()
       }

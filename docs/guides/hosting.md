@@ -78,6 +78,16 @@ The content-free `/api/ready` endpoint returns HTTP 204 when both database login
 
 Open a project as its organisation owner and choose **Manage access**. Copy the invitation link and share it privately with the nominated recipient. The link opens the invitation on the configured Crossclause origin. The recipient can accept while signed in or create an account with the invited address. The project follows its organisation’s two-factor requirement. Remove a colleague's access from the same page. This also cancels their pending invitations to that project.
 
+## Find the cause of a failure
+
+When a page reports that a service is unavailable, read the web service log.
+
+```sh
+docker compose logs web | grep internal_failure
+```
+
+Each line names the affected area, the error type and code, the code location and any missing database object. For example, code `42P01` means that a table is missing, `42501` that a database role lacks a permission and `ECONNREFUSED` that PostgreSQL cannot be reached. An identical failure is recorded [at most once a minute](../requirements/operations.md#ops-002). The records leave out error messages, account details and contract text. Read `docker compose logs db` for PostgreSQL’s own message. Treat that log as confidential, because PostgreSQL can quote saved values in it.
+
 ## Optional Companies House lookup
 
 Create a REST API key for the public Companies House data service and place it in the private `.env` file as `CROSSCLAUSE_COMPANIES_HOUSE_API_KEY`. The Compose override mounts it for the web service. Apply the same override whenever you recreate that service with registry lookup enabled. [Companies House authentication](https://developer.company-information.service.gov.uk/authentication/).

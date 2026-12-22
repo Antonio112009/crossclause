@@ -8,6 +8,7 @@ import {
 import { findStarterVersion } from "../lib/starter-templates.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
+import { reportFailure } from "./diagnostics.ts"
 
 export const integrityCheck = { clauses: 1, starter: 2 } as const
 export const integrityRunHistoryLimit = 20
@@ -223,7 +224,8 @@ async function checkRunSchedules(pool: Pool, job: ClaimedRun, rulesVersion: Inte
           ...(finding.kind === "repeated-number" && { numbering: finding.numbering }),
         })),
       })
-    } catch {
+    } catch (error) {
+      reportFailure("integrity-check", error)
       results.push({ linkId, status: "failed" })
     }
   }

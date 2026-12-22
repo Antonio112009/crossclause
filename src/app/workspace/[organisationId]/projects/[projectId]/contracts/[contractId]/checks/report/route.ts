@@ -7,6 +7,7 @@ import { getAuthRuntime, readSession } from "@/server/auth"
 import { recordDocumentExport } from "@/server/document-export-events"
 import { validUuid } from "@/server/organisations"
 import { integrityMarkdown, readSnapshotIntegrity } from "@/server/snapshot-integrity"
+import { reportFailure } from "@/server/diagnostics"
 
 export const runtime = "nodejs"
 
@@ -56,7 +57,8 @@ export async function GET(request: Request, { params }: {
       return Response.json({ error: "not_found" }, { status: 404, headers: noStore })
     }
     return new Response(markdown, { headers: { ...headers, "x-request-id": requestId } })
-  } catch {
+  } catch (error) {
+    reportFailure("request", error)
     return identityUnavailable()
   }
 }

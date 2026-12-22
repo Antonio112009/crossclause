@@ -6,6 +6,7 @@ import { letterheadLogoDataUrl, letterheadLogoResponse, resolveClientLogo } from
 import { listProjectLetterheads } from "@/server/letterheads"
 import { validUuid } from "@/server/organisations"
 import { printDocumentHeaders as headers, printDocumentResponse } from "@/server/print-response"
+import { reportFailure } from "@/server/diagnostics"
 
 export async function GET(request: Request, { params }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
@@ -38,7 +39,8 @@ export async function GET(request: Request, { params }: {
     const logo = await resolveClientLogo(pool, scope, letterhead?.logoSha256, layout === null ? undefined : projectId)
     if (showLogo) return logo ? letterheadLogoResponse(logo) : new Response(null, { status: 404, headers })
     return printDocumentResponse(source.draft, letterhead, logo && letterheadLogoDataUrl(logo))
-  } catch {
+  } catch (error) {
+    reportFailure("request", error)
     return new Response(null, { status: 503, headers })
   }
 }

@@ -10,6 +10,7 @@ import {
 import { searchNamedVersions } from "@/server/named-version-search"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { searchWorkspace } from "@/server/workspace-search"
+import { reportFailure } from "@/server/diagnostics"
 
 export async function searchOrganisation(organisationId: string, _previous: WorkspaceSearchState,
   form: FormData): Promise<WorkspaceSearchState> {
@@ -62,7 +63,8 @@ export async function searchOrganisation(organisationId: string, _previous: Work
       }) : [],
     ])
     return { hits: [...hits, ...namedVersions] }
-  } catch {
+  } catch (error) {
+    reportFailure("request", error)
     return { hits: null, error: "failed" }
   }
 }

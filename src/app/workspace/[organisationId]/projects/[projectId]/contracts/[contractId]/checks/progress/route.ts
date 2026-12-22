@@ -4,6 +4,7 @@ import { getAuthRuntime, readSession } from "@/server/auth"
 import { integrityRunHistoryLimit, integrityRunProgressChanged, isPendingIntegrityRun } from "@/server/integrity-runs"
 import { organisationSessionAccess } from "@/server/organisation-two-factor"
 import { validUuid } from "@/server/organisations"
+import { reportFailure } from "@/server/diagnostics"
 
 export const runtime = "nodejs"
 
@@ -38,7 +39,8 @@ export async function GET(request: Request, { params }: {
     const scope = { organisationId, projectId, contractId, actorId: session.user.id }
     const changed = await integrityRunProgressChanged(auth.applicationPool, scope, snapshots[0], expected)
     return changed === null ? notFound() : Response.json({ changed }, { headers: privateStatus })
-  } catch {
+  } catch (error) {
+    reportFailure("request", error)
     return identityUnavailable()
   }
 }

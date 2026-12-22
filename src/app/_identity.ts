@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation"
 import { signInLocation } from "@/lib/contract-links"
 import { getAuthRuntime, hasConfirmedFactor, readSession } from "@/server/auth"
 import { organisationSessionAccess, permitsAccountSession } from "@/server/organisation-two-factor"
+import { reportFailure } from "@/server/diagnostics"
 
 export const pageIdentity = cache(async function pageIdentity() {
   const requestHeaders = await headers()
@@ -12,7 +13,8 @@ export const pageIdentity = cache(async function pageIdentity() {
     const runtime = getAuthRuntime()
     const session = await readSession(runtime, requestHeaders)
     return { runtime, session }
-  } catch {
+  } catch (error) {
+    reportFailure("authentication", error)
     return null
   }
 })

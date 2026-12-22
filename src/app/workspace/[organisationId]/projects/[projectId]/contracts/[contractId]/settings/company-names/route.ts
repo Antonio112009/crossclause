@@ -2,6 +2,7 @@
 import { workspaceIdentity } from "@/app/_identity"
 import { validUuid } from "@/server/organisations"
 import { listInsertableCompanyDetails } from "@/server/company-profile"
+import { reportFailure } from "@/server/diagnostics"
 
 const headers = { "cache-control": "private, no-store" }
 
@@ -20,7 +21,8 @@ export async function GET(request: Request, { params }: {
       organisationId, projectId, contractId, actorId: identity.actor.id,
     }, selection)
     return options ? Response.json(options, { headers }) : new Response(null, { status: 404, headers })
-  } catch {
+  } catch (error) {
+    reportFailure("request", error)
     return new Response(null, { status: 503, headers })
   }
 }

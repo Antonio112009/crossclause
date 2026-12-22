@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { getAuthRuntime } from "@/server/auth"
+import { reportFailure } from "@/server/diagnostics"
 
 export const dynamic = "force-dynamic"
 
@@ -70,7 +71,8 @@ export async function GET() {
       applicationPool.query("SELECT outcome, rules_version FROM crossclause.snapshot_review_return LIMIT 0"),
     ])
     return new Response(null, { status: 204, headers })
-  } catch {
+  } catch (error) {
+    reportFailure("readiness", error)
     return new Response(null, { status: 503, headers })
   }
 }
