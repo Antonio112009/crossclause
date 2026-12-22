@@ -4,6 +4,7 @@ import type { DraftingBrief } from "@/lib/drafting-brief"
 import { readTextVariableValue } from "@/lib/text-variables"
 import { readContract } from "@/server/contracts"
 import { validUuid } from "@/server/organisations"
+import { reportFailure } from "@/server/diagnostics"
 
 const headers = { "cache-control": "private, no-store" }
 type BriefTextField = Exclude<keyof DraftingBrief, "notApplicable">
@@ -28,7 +29,8 @@ export async function readBriefTextOptions<Field extends BriefTextField>(
       return value ? [{ field, value, revision: contract.revision }] : []
     })
     return Response.json(options, { headers })
-  } catch {
+  } catch (error) {
+    reportFailure("request", error)
     return new Response(null, { status: 503, headers })
   }
 }

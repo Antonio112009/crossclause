@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { passwordMinLength, passwordMaxLength } from "../lib/account-password.ts"
-import { betterAuth } from "better-auth"
+import { APIError, betterAuth } from "better-auth"
 import { twoFactor } from "better-auth/plugins"
 import { Pool } from "pg"
 import { authSettings } from "./config.ts"
+import { reportFailure } from "./diagnostics.ts"
 
 export function createAuthRuntime(settings: ReturnType<typeof authSettings>) {
   const authConnection = new URL(settings.authDatabaseUrl)
@@ -19,6 +20,11 @@ export function createAuthRuntime(settings: ReturnType<typeof authSettings>) {
     secret: settings.secret,
     database: authPool,
     logger: { disabled: true },
+    onAPIError: {
+      onError: error => {
+        if (!(error instanceof APIError) || error.statusCode >= 500) reportFailure("authentication", error)
+      },
+    },
     emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: passwordMinLength, maxPasswordLength: passwordMaxLength },
     session: {
       expiresIn: 8 * 60 * 60,
@@ -67,7 +73,10 @@ export function getAuthRuntime() {
 
 // Open tabs poll the session, so reading it must not count as activity.
 export function readSession(runtime: AuthRuntime, headers: Headers) {
-  return runtime.auth.api.getSession({ headers, query: { disableCookieCache: true, disableRefresh: true } })
+  return runtime.auth.api.getSession({ headers, query: { disableCookieCache: true, disableRefresh: true } }).catch(error => {
+    reportFailure("authentication", error)
+    throw error
+  })
 }
 
 export function extendSession(runtime: AuthRuntime, headers: Headers) {

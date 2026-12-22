@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { request } from "node:http"
 import { isAbsolute } from "node:path"
+import { reportFailure } from "./diagnostics.ts"
 
 export const pdfInputLimit = 8 * 1024 * 1024
 export const pdfOutputLimit = 32 * 1024 * 1024
@@ -17,6 +18,11 @@ export function renderClientPdf(html: string, socketPath: string, signal?: Abort
   const timeout = AbortSignal.timeout(pdfRenderTimeout)
 
   return new Promise(resolve => {
+    function fail(error: unknown = new Error("Unexpected PDF renderer response")) {
+      // A person who leaves the page cancels the request. That is not a renderer failure.
+      if (!signal?.aborted) reportFailure("pdf-renderer", error)
+      resolve(null)
+    }
     const output = request({
       socketPath,
       method: "POST",
@@ -24,12 +30,12 @@ export function renderClientPdf(html: string, socketPath: string, signal?: Abort
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       headers: { "content-type": "text/html; charset=utf-8", "content-length": content.length },
     }, response => {
-      response.on("error", () => resolve(null))
+      response.on("error", fail)
       const length = Number(response.headers["content-length"])
       if (response.statusCode !== 200 || response.headers["content-type"] !== "application/pdf" ||
           !Number.isSafeInteger(length) || length < 10 || length > pdfOutputLimit) {
         response.destroy()
-        resolve(null)
+        fail()
         return
       }
       const chunks: Buffer[] = []
@@ -38,21 +44,22 @@ export function renderClientPdf(html: string, socketPath: string, signal?: Abort
         received += chunk.length
         if (received > length) {
           response.destroy()
-          resolve(null)
+          fail()
         } else chunks.push(chunk)
       })
       response.once("end", () => {
         if (received !== length) {
-          resolve(null)
+          fail()
           return
         }
         const document = Buffer.concat(chunks, received)
         const complete = document.subarray(0, 5).toString() === "%PDF-" &&
           document.subarray(-32).toString().trimEnd().endsWith("%%EOF")
-        resolve(complete ? new Uint8Array(document) : null)
+        if (complete) resolve(new Uint8Array(document))
+        else fail()
       })
     })
-    output.once("error", () => resolve(null))
+    output.once("error", fail)
     output.end(content)
   })
 }

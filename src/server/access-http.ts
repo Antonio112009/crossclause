@@ -2,6 +2,7 @@
 import { authRetrySeconds } from "../lib/auth-retry.ts"
 import { attemptSource } from "./auth-attempt-source.ts"
 import { extendSession, readSession, type AuthRuntime } from "./auth.ts"
+import { reportFailure } from "./diagnostics.ts"
 import { organisationSessionAccess } from "./organisation-two-factor.ts"
 import { readOrganisation, validUuid } from "./organisations.ts"
 
@@ -77,7 +78,8 @@ export async function authenticationRequest(runtime: AuthRuntime, request: Reque
     const outputHeaders = new Headers(response.headers)
     outputHeaders.delete("content-length")
     return Response.json(challenge ? { twoFactorRedirect: true } : { ok: true }, { headers: outputHeaders })
-  } catch {
+  } catch (error) {
+    reportFailure("authentication", error)
     return identityUnavailable()
   }
 }
@@ -105,7 +107,8 @@ export async function organisationRequest(runtime: AuthRuntime, request: Request
     })
     if (!organisation) return failure(404, "not_found")
     return Response.json(organisation, { headers: noStore })
-  } catch {
+  } catch (error) {
+    reportFailure("authentication", error)
     return identityUnavailable()
   }
 }

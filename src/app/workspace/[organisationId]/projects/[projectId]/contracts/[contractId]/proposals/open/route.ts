@@ -4,6 +4,7 @@ import { isClauseId } from "@/lib/contract"
 import { contractRevisionNumber } from "@/lib/contract-links"
 import { readOpenClauseProposals } from "@/server/clause-proposals"
 import { validUuid } from "@/server/organisations"
+import { reportFailure } from "@/server/diagnostics"
 
 const headers = { "cache-control": "private, no-store" }
 
@@ -24,7 +25,8 @@ export async function GET(request: Request, { params }: {
     const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
     const result = await readOpenClauseProposals(identity.runtime.applicationPool, scope, { clause, revision, before })
     return result ? Response.json(result, { headers }) : new Response(null, { status: 404, headers })
-  } catch {
+  } catch (error) {
+    reportFailure("request", error)
     return new Response(null, { status: 503, headers })
   }
 }

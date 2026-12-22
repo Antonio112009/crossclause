@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool, PoolClient } from "pg"
+import { reportFailure } from "./diagnostics.ts"
 
 type DatabasePool = Pick<Pool, "connect">
 
@@ -36,7 +37,10 @@ async function withContext<T>(
   if (!uuid.test(actorId) || (organisationId !== null && !uuid.test(organisationId))) {
     throw Error("Invalid organisation scope")
   }
-  const client = await pool.connect()
+  const client = await pool.connect().catch(error => {
+    reportFailure("database", error)
+    throw error
+  })
   let destroy = false
   try {
     await client.query(mode === "read" ? "BEGIN READ ONLY" : "BEGIN READ WRITE")
@@ -48,6 +52,7 @@ async function withContext<T>(
     await client.query("COMMIT")
     return result
   } catch (error) {
+    reportFailure("database", error)
     try {
       await client.query("ROLLBACK")
     } catch {

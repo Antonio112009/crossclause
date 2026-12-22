@@ -5,6 +5,7 @@ import { writableOrganisationIdentity } from "@/app/_identity"
 import { parseWorkspaceSearch, type RevisionSearchState } from "@/lib/workspace-search"
 import { validUuid } from "@/server/organisations"
 import { searchSavedRevision } from "@/server/workspace-search"
+import { reportFailure } from "@/server/diagnostics"
 
 export async function searchRevision(organisationId: string, projectId: string, contractId: string, revision: number,
   _previous: RevisionSearchState, form: FormData): Promise<RevisionSearchState> {
@@ -18,7 +19,8 @@ export async function searchRevision(organisationId: string, projectId: string, 
   try {
     const hits = await searchSavedRevision(identity.runtime.applicationPool, scope, revision, query)
     return hits ? { hits } : { hits: null, error: "unavailable" }
-  } catch {
+  } catch (error) {
+    reportFailure("request", error)
     return { hits: null, error: "failed" }
   }
 }
