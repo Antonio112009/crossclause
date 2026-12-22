@@ -80,11 +80,11 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**46 of 151 requirements verified.**
+**48 of 151 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 46 / 65 | 19 |
+| M0 | 48 / 65 | 17 |
 | M1 | 0 / 82 | 82 |
 | M2 | 0 / 4 | 4 |
 
@@ -122,11 +122,11 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · C · Document core — 12/15</summary>
+<summary>M0 · C · Document core — 13/15</summary>
 
 - [x] [DOC-001](docs/requirements/drafting.md#doc-001) Start a draft · `verified` · `passed`
 - [x] [DOC-002](docs/requirements/drafting.md#doc-002) Edit structure · `verified` · `passed`
-- [ ] [DOC-003](docs/requirements/drafting.md#doc-003) Save without losing work · `verified` · `stale`
+- [x] [DOC-003](docs/requirements/drafting.md#doc-003) Save without losing work · `verified` · `passed`
 - [x] [DOC-004](docs/requirements/drafting.md#doc-004) Compare and restore snapshots · `verified` · `passed`
 - [x] [DOC-010](docs/requirements/drafting.md#doc-010) Explain terms and abbreviations · `verified` · `passed`
 - [x] [DOC-011](docs/requirements/drafting.md#doc-011) Duplicate a contract · `verified` · `passed`
@@ -143,11 +143,11 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · D · Collaboration — 5/6</summary>
+<summary>M0 · D · Collaboration — 6/6 ✓</summary>
 
 - [x] [COL-001](docs/requirements/collaboration.md#col-001) Share an internal document link · `verified` · `passed`
 - [x] [COL-002](docs/requirements/collaboration.md#col-002) See who is working in the document · `verified` · `passed`
-- [ ] [COL-003](docs/requirements/collaboration.md#col-003) Co-edit a shared draft · `verified` · `stale`
+- [x] [COL-003](docs/requirements/collaboration.md#col-003) Co-edit a shared draft · `verified` · `passed`
 - [x] [COL-004](docs/requirements/collaboration.md#col-004) Discuss clauses in threads · `verified` · `passed`
 - [x] [COL-005](docs/requirements/collaboration.md#col-005) Use the in-app Notification Centre · `verified` · `passed`
 - [x] [DOC-013](docs/requirements/drafting.md#doc-013) Flag text for colleagues · `verified` · `passed`
