@@ -501,7 +501,18 @@
   "draftConflict": {
     "merged": "Merged clauses · {title}",
     "chooseTogether": "Choose the wording and structure of these clauses together.",
-    "removed": "Clause removed."
+    "removed": "Clause removed.",
+    "mine": "My version",
+    "saved": "Saved version",
+    "compare": "Compare changes",
+    "title": "Compare draft changes",
+    "close": "Close comparison",
+    "help": "Compare your edits with saved revision {revision}. Changes that do not conflict will be kept.",
+    "order": "Clause order",
+    "variable": "Variable · {name}",
+    "empty": "These changes remove every clause. Keep a clause or close the comparison and add one.",
+    "cancel": "Cancel",
+    "apply": "Apply resolution"
   },
   "draftPages": {
     "switch": "Document navigation",
@@ -706,7 +717,31 @@
   },
   "authentication": {
     "tooManyAttempts": "Too many attempts.",
-    "retryIn": "Try again in {seconds, plural, one {# second} other {# seconds}}."
+    "retryIn": "Try again in {seconds, plural, one {# second} other {# seconds}}.",
+    "workspaceUnavailable": "Workspace unavailable",
+    "workspaceUnavailableHelp": "The sign-in service could not be reached. Try again or contact the installation operator.",
+    "waitAndRetry": "Too many attempts. Wait a minute and try again.",
+    "serviceUnavailable": "The sign-in service is temporarily unavailable.",
+    "serviceUnreachable": "The sign-in service could not be reached. Try again.",
+    "setupFailed": "Could not start setup. Check your password.",
+    "setupUnreadable": "Could not read the setup information. Try again.",
+    "setupCodeRejected": "That code could not be verified. Check your authenticator and try again.",
+    "setupTitle": "Set up two-factor authentication",
+    "setupPassword": "Confirm your password to set up an authenticator app.",
+    "setupKey": "Setup key",
+    "setupKeyHelp": "Add this key to your authenticator app under Crossclause.",
+    "recoveryCodes": "Recovery codes",
+    "recoveryCodesHelp": "Save these somewhere secure before continuing. Each code works once.",
+    "authenticatorCode": "Authenticator code",
+    "password": "Password",
+    "verifying": "Verifying…",
+    "confirm": "Confirm and continue",
+    "continue": "Continue",
+    "cancelSetup": "Cancel setup",
+    "signOut": "Sign out",
+    "signOutFailed": "Could not sign out. Try again.",
+    "newSession": "Verify a new session",
+    "newSessionHelp": "Sign out and sign in again to verify this session with your second factor."
   },
   "password": {
     "hidePassword": "Hide password",
@@ -906,7 +941,6 @@
   },
   "revisionComparison": {
     "variablesChanged": "Contract variables changed",
-    "revision": "Revision {revision}",
     "variableAbsent": "Not present in this revision",
     "headingChanged": "Heading changed"
   },
@@ -1358,7 +1392,11 @@
     "removeLogo": "Remove logo",
     "invalidLogo": "Choose a static PNG no larger than 256 KiB.",
     "watermark": "Watermark",
-    "watermarks": { "none": "None", "draft": "Draft", "confidential": "Confidential" },
+    "watermarks": {
+      "none": "None",
+      "draft": "Draft",
+      "confidential": "Confidential"
+    },
     "undo": "Undo last change"
   },
   "clientLinks": {
@@ -1635,5 +1673,1226 @@
       "roleAccess": "The role filter requires access to edit drafting briefs.",
       "failed": "Could not search this organisation. Try again."
     }
+  },
+  "invitation": {
+    "title": "Project invitation",
+    "opening": "Opening invitation…",
+    "fullLink": "Open the full invitation link shared by the project owner.",
+    "finishSignIn": "<link>Finish signing in</link> in the new tab, then return here.",
+    "acceptAs": "Accept as <strong>{email}</strong>.",
+    "haveAccount": "Have an account? <link>Sign in</link> in the new tab, then return here.",
+    "email": "Invited email address",
+    "name": "Name",
+    "password": "New password",
+    "accepting": "Accepting…",
+    "accept": "Accept invitation",
+    "createAndAccept": "Create account and accept",
+    "errors": {
+      "unverified": "Could not verify this invitation.",
+      "factorRequired": "Finish signing in before accepting the invitation.",
+      "unavailable": "This invitation could not be accepted. Check the email address or ask the owner for a new link.",
+      "details": "Enter your invited email and name.",
+      "password": "Use {min}–{max} characters with an uppercase letter, a lowercase letter, a digit and a symbol."
+    }
+  },
+  "projectPeople": {
+    "title": "Project access",
+    "colleagues": "Colleagues with access",
+    "ownersOnly": "Only organisation owners have access to this project.",
+    "invite": "Invite a colleague",
+    "pending": "Pending invitations",
+    "noPending": "No pending invitations.",
+    "utcTime": "{time} UTC",
+    "expires": "Expires {time}",
+    "expiresSentence": "Expires {time}.",
+    "activity": "Access activity",
+    "eventDetails": "Event details",
+    "accountId": "Account ID",
+    "resourceId": "Resource ID",
+    "requestReference": "Request reference",
+    "noActivity": "No access activity on this page.",
+    "latestActivity": "Latest activity",
+    "olderActivity": "Older activity",
+    "events": {
+      "invited": "Invitation created",
+      "accepted": "Invitation accepted",
+      "invitation_revoked": "Invitation revoked",
+      "access_removed": "Project access removed"
+    },
+    "exports": "Document export history",
+    "exportFormats": {
+      "word": "Word copy prepared",
+      "pdf": "PDF copy prepared",
+      "integrity-report": "Markdown integrity report prepared",
+      "rationale-report": "Internal clause rationale report prepared",
+      "preview": "PDF preview prepared"
+    },
+    "revision": "Revision {revision}",
+    "contractId": "Contract ID",
+    "snapshotId": "Snapshot ID",
+    "requestId": "Request ID",
+    "noExports": "No document exports on this page.",
+    "latestExports": "Latest exports",
+    "olderExports": "Older exports",
+    "email": "Email address",
+    "role": "Project role",
+    "roleOptions": {
+      "reader": "Reader",
+      "reviewer": "Reviewer",
+      "editor": "Editor"
+    },
+    "creating": "Creating…",
+    "create": "Create invitation",
+    "invitationFor": "Invitation for {email}",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied.",
+    "sharePrivately": "Share this link privately.",
+    "revoking": "Revoking…",
+    "revoke": "Revoke",
+    "removeFor": "Remove access for {name}",
+    "removing": "Removing…",
+    "remove": "Remove access",
+    "errors": {
+      "unverifiedInvitation": "Could not verify this invitation.",
+      "invalid": "Enter an email address and choose a role.",
+      "createFailed": "Could not create this invitation.",
+      "revokeFailed": "This invitation could not be revoked. Refresh the list and try again.",
+      "unverified": "Could not verify this request.",
+      "removeFailed": "Could not remove this access. Refresh the list and try again."
+    }
+  },
+  "integrityReport": {
+    "openRules": "Open rules version {version}",
+    "download": "Download Markdown report",
+    "revision": "Revision {revision}",
+    "structureOnly": "Contract structure · Legal pack unavailable",
+    "coverage": "Coverage",
+    "checked": {
+      "v2": "{count, plural, one {# clause} other {# clauses}} checked for empty bodies and unresolved internal references.",
+      "v3": "{count, plural, one {# clause} other {# clauses}} checked for empty bodies, unresolved internal references and unfilled drafting fields.",
+      "v4": "{count, plural, one {# clause} other {# clauses}} checked for empty bodies, unresolved internal references, unfilled drafting fields and repeated clause numbers."
+    },
+    "bySection": "Coverage by section",
+    "section": "Checked {clauses, plural, one {# clause} other {# clauses}} · {findings, plural, one {# finding} other {# findings}}",
+    "starter": "Starter structure · {title} · Version {version}",
+    "starterUnavailable": "Starter structure is unavailable for this snapshot.",
+    "gaps": "Coverage gaps include schedule contents and structured fields.",
+    "inputs": {
+      "title": "Required drafting inputs",
+      "help": "These statuses describe the drafting brief for revision {revision}.",
+      "empty": "This template version has no required drafting inputs.",
+      "unavailable": "Required drafting inputs are unavailable. Reopen this report to check."
+    },
+    "schedules": {
+      "title": "Linked schedules",
+      "unavailable": "The schedule register is unavailable. Reopen this report to check its coverage.",
+      "linked": "These schedules are linked to this snapshot. Their contents are outside this check.",
+      "none": "No schedules are linked to this snapshot."
+    },
+    "notes": {
+      "title": "Notes on clauses missing from this revision",
+      "unavailable": "Could not load notes. Refresh this page to try again.",
+      "open": "Open discussion",
+      "original": "Original clause"
+    },
+    "clean": {
+      "v2": "All checked clauses contain content and all internal references resolve.",
+      "v3": "All checked clauses contain content, all internal references resolve and no drafting markers remain.",
+      "v4": "All checked clauses contain content, internal references resolve and no drafting markers or repeated clause numbers were found."
+    }
+  },
+  "integrityActions": {
+    "unverified": "Could not verify this request.",
+    "decision": {
+      "invalid": "Select a decision and enter a reason.",
+      "unavailable": "This finding requires review access to an active project.",
+      "conflict": "This finding has changed. Reopen the report to review the current decision.",
+      "failed": "Could not save this decision. Try again."
+    },
+    "run": {
+      "tooManySchedules": "Select up to {limit} available linked schedules.",
+      "noChecks": "Select at least one check.",
+      "schedulesChanged": "The schedule selection is no longer available. Reopen this report to review the current links.",
+      "queueUnavailable": "This snapshot requires edit access to an active project.",
+      "cancelUnavailable": "This run can no longer be cancelled.",
+      "retryUnavailable": "This run can no longer be retried. You can queue new checks on a supported snapshot.",
+      "failed": "Could not update this check run. Try again."
+    }
+  },
+  "integrityRuns": {
+    "title": "Saved check runs",
+    "help": "Run structural checks on this fixed revision or its linked schedules. The checks run locally.",
+    "newRules": "New runs use rules version {version}.",
+    "refresh": "Refresh run status",
+    "revision": "Revision {revision}",
+    "versions": "Revision {revision} · Rules version {rules} · Executor version {executor} · Parameter version {parameters}",
+    "statuses": {
+      "queued": "queued",
+      "running": "running",
+      "completed": "completed",
+      "failed": "failed",
+      "cancelled": "cancelled"
+    },
+    "checks": {
+      "clauses": "Clause integrity",
+      "starter": "Starter structure"
+    },
+    "progress": {
+      "queued": "Waiting for worker",
+      "running": "Run in progress",
+      "failed": "Run failed",
+      "cancelled": "Cancelled"
+    },
+    "outcomes": {
+      "notSelected": "Not selected",
+      "completed": "Completed",
+      "unavailable": "Result unavailable",
+      "starterUnavailable": "Starter result unavailable",
+      "no-starter": "Not applicable · No bundled starter",
+      "version-unavailable": "Missing data · Saved starter version unavailable"
+    },
+    "clausesChecked": "Clauses checked · {count}",
+    "findings": "{count, plural, one {# finding} other {# findings}}",
+    "retryOf": {
+      "schedules": "Retry of failed schedule checks",
+      "run": "Retry of failed run",
+      "previous": "Retry of a previous failed run"
+    },
+    "schedules": {
+      "results": "Schedule check results",
+      "selected": "Selected schedules",
+      "failed": "Check failed",
+      "unavailable": "Schedule result unavailable",
+      "linkUnavailable": "Linked schedule unavailable",
+      "showingFirst": "Showing the first {count} findings.",
+      "openReport": "Open full schedule report"
+    },
+    "form": {
+      "checks": "Checks to run",
+      "clauses": "Empty clauses, unresolved references, unfilled fields and repeated numbers",
+      "starter": "Missing starter sections",
+      "schedules": "Linked schedules",
+      "schedulesHelp": "Select up to {limit} schedules to check for empty clauses, unresolved references and unfilled drafting fields.",
+      "revision": "Revision {revision}",
+      "operations": {
+        "queue": "Queue selected checks",
+        "cancel": "Cancel run",
+        "retry": "Retry failed run",
+        "retry-schedules": "Retry failed schedule checks"
+      }
+    }
+  },
+  "integrityFindings": {
+    "title": "Findings",
+    "filters": {
+      "type": "Finding type",
+      "allTypes": "All types",
+      "severity": "Severity",
+      "allSeverities": "All severities",
+      "submit": "Filter findings"
+    },
+    "severity": {
+      "action": "Action required",
+      "review": "Needs review"
+    },
+    "passages": "Referring passages",
+    "evidence": {
+      "title": "Basis and certainty",
+      "checked": "Evidence checked",
+      "established": "What the check establishes",
+      "reviewer": "For the reviewer"
+    },
+    "earlierUnchanged": "Earlier decision on unchanged evidence",
+    "earlier": "Earlier decisions",
+    "missingLink": "Open revision {revision} for missing section {heading}",
+    "noMatches": "No findings match these filters.",
+    "outcomes": {
+      "confirmed": "Confirmed",
+      "dismissed": "Dismissed",
+      "risk-accepted": "Risk accepted",
+      "referred": "Referred for review",
+      "reopened": "Reopened"
+    },
+    "decision": {
+      "change": "Change decision",
+      "record": "Record decision",
+      "label": "Decision",
+      "choose": "Choose a decision",
+      "reason": "Reason for this decision",
+      "saving": "Saving…",
+      "save": "Save decision"
+    },
+    "broken-reference": {
+      "category": "Unresolved reference",
+      "label": "{count, plural, one {# unresolved internal reference} other {# unresolved internal references}}",
+      "checked": "Explicit internal references and their destinations in this revision.",
+      "established": "The referenced destination is absent.",
+      "reviewer": "Identify the clause the parties intended to refer to.",
+      "consequence": "The cited destination is absent from the saved revision. A reader cannot follow the reference.",
+      "next": "Restore the destination or update the reference to the intended clause."
+    },
+    "empty-clause": {
+      "category": "Empty clause",
+      "label": "Empty clause",
+      "checked": "Text, drafting fields and internal references in the saved clause body.",
+      "established": "The clause body has none of the checked content.",
+      "reviewer": "Decide whether the heading needs wording or can be removed.",
+      "consequence": "The saved heading has no body text. The reader cannot tell what the parties intended here.",
+      "next": "Add the agreed wording or decide whether to remove the heading."
+    },
+    "missing-section": {
+      "category": "Missing starter section",
+      "label": "Missing starter section",
+      "checked": "The saved headings compared with the recorded starter version.",
+      "established": "The starter heading is absent from the draft.",
+      "reviewer": "Check whether the draft covers the same subject elsewhere.",
+      "consequence": "This saved revision omits a heading from its starter outline. Check whether the agreement covers its subject elsewhere.",
+      "next": "Restore the section or record why the agreement omits it."
+    },
+    "unfilled-field": {
+      "category": "Unfilled drafting field",
+      "label": "{count, plural, one {Unfilled drafting field} other {# unfilled drafting fields}}",
+      "checked": "Explicit drafting markers in the saved clause body.",
+      "established": "A drafting marker remains in the clause.",
+      "reviewer": "Confirm the agreed value or whether the field is needed.",
+      "consequence": "The saved wording still contains a drafting marker and the reader cannot tell what value belongs there.",
+      "next": "Replace the marker with the agreed value or remove it if the clause no longer needs it."
+    },
+    "repeated-number": {
+      "category": "Repeated clause number",
+      "label": "Repeated clause number {number}",
+      "checked": "Typed heading labels and generated clause numbers in this revision.",
+      "established": "The same number appears against more than one clause.",
+      "reviewer": "Confirm which heading each affected reference is meant to identify.",
+      "consequence": "More than one heading claims the same clause number. A reader may follow the wrong heading.",
+      "next": "Remove the pasted number or revise the headings so each number identifies one clause."
+    }
+  },
+  "clauseNotes": {
+    "title": "Internal notes",
+    "back": "Back to contract",
+    "currentClauses": "Current clauses",
+    "empty": "No notes on current clauses.",
+    "removedClauses": "Removed clauses",
+    "removedClause": "Removed clause",
+    "resolved": "Resolved",
+    "open": "Open",
+    "assigned": "Assigned to {name}",
+    "savedWording": "Saved wording",
+    "wordingSource": "{heading} · Revision {revision}",
+    "currentClause": "Current clause",
+    "originalRevision": "Original revision {revision}",
+    "history": "Discussion history",
+    "mentioned": "Mentioned @{name}",
+    "events": {
+      "resolve": "Resolved the discussion.",
+      "reopen": "Reopened the discussion.",
+      "assign": "Assigned to {name}.",
+      "unassign": "Cleared the assignment."
+    },
+    "form": {
+      "clause": "Clause",
+      "reason": "Reason",
+      "body": "Internal note",
+      "saving": "Saving…",
+      "add": "Add note"
+    },
+    "reactions": {
+      "form": "React to note",
+      "kinds": {
+        "useful": "Useful",
+        "acknowledged": "Acknowledged"
+      },
+      "details": "Reaction details",
+      "count": "{count, plural, one {# reaction} other {# reactions}}"
+    },
+    "discussion": {
+      "reply": "Reply",
+      "mention": "Mention a colleague",
+      "chooseColleague": "Choose a colleague",
+      "posting": "Posting…",
+      "post": "Post reply",
+      "saving": "Saving…",
+      "reopen": "Reopen discussion",
+      "resolve": "Resolve discussion",
+      "assign": "Assign discussion",
+      "assignee": "Assignee",
+      "unassigned": "Unassigned",
+      "accessEnded": "{name} · Access ended",
+      "saveAssignee": "Save assignee"
+    }
+  },
+  "draftingQuestions": {
+    "title": "Drafting questions",
+    "updateDecision": "Update decision",
+    "recordDecision": "Record a decision",
+    "answerOrReason": "Answer or reason",
+    "saveAnswer": "Save answer",
+    "defer": "Defer",
+    "markInapplicable": "Mark inapplicable",
+    "reopen": "Reopen question",
+    "earlierRole": "Recorded under an earlier drafting role.",
+    "earlierTiming": "Recorded under an earlier payment timing.",
+    "goTo": "Go to {heading}",
+    "linkedPassages": "Linked passages to review",
+    "inspectClause": "Inspect Clause {number} · {title}",
+    "inspectTerm": "Inspect Defined term · {title}",
+    "level": "Guidance level",
+    "levels": {
+      "silent": "Silent",
+      "essential": "Essential",
+      "balanced": "Balanced",
+      "thorough": "Thorough"
+    },
+    "hideOpen": "Hide open questions",
+    "showOpen": "Show open questions",
+    "noEssential": "No essential questions remain. Choose Balanced or Thorough to see other open questions.",
+    "allDecided": "Every question has a recorded decision.",
+    "storageUnavailable": "Decision storage is unavailable. Reopen this draft to retry.",
+    "others": "Other questions ({count})",
+    "saved": "Saved decisions ({count})"
+  },
+  "questionCatalogue": {
+    "general-agreed-scope": {
+      "text": "What have the parties agreed to deliver?",
+      "reason": "Describe the work and its limits so both parties can identify what is included."
+    },
+    "general-completion-evidence": {
+      "text": "How will the parties show the work is complete?",
+      "reason": "Agree the evidence and who checks it so completion can be confirmed."
+    },
+    "general-missed-deadline": {
+      "text": "What should happen if a deadline is missed?",
+      "reason": "Agree how each party gives notice and what happens to dependent dates or payments."
+    },
+    "payment-inspection-period": {
+      "text": "How long does the client have to inspect the work?",
+      "reason": "When payment follows acceptance, the inspection window affects when payment becomes due."
+    },
+    "payment-inspection-no-response": {
+      "text": "What should happen if the client gives no response before the inspection period ends?",
+      "reason": "Agree whether silence should count as acceptance, trigger a reminder or keep acceptance open."
+    },
+    "payment-inspection-start": {
+      "text": "What starts the inspection period and how will the parties prove it?",
+      "reason": "Identify the triggering event and its evidence so both parties can establish when the window starts."
+    },
+    "payment-prepaid-early-exit": {
+      "text": "If the agreement ends before delivery, how should the parties account for the advance payment?",
+      "reason": "Agree how to charge for completed work and what happens to any remaining prepaid balance."
+    },
+    "customer-change-authorisation": {
+      "text": "Who must authorise an increase in scope or price before the extra work starts?",
+      "reason": "Agree who can approve the change and how the customer will receive the revised scope and cost."
+    },
+    "supplier-change-approval": {
+      "text": "How will you record approval of the revised price and timetable before starting extra work?",
+      "reason": "Agree how the supplier can show that the customer accepted the new price and deadlines."
+    },
+    "mutual-disclosure": {
+      "text": "Will both parties disclose information?",
+      "reason": "This determines which party takes on the confidentiality duties for each disclosure."
+    },
+    "permitted-access": {
+      "text": "Who needs access to it?",
+      "reason": "Naming the recipients gives each party a clear basis for granting access."
+    },
+    "retained-copies": {
+      "text": "What should happen to retained copies?",
+      "reason": "Decide who can keep archival copies and how long the confidentiality duties continue."
+    },
+    "order-precedence": {
+      "text": "Which terms can an individual order vary?",
+      "reason": "This resolves which wording controls if an order and the agreement say different things."
+    },
+    "change-authority": {
+      "text": "Who can approve a change?",
+      "reason": "Name the approvers so each party knows who can change scope, dates or fees."
+    },
+    "open-orders": {
+      "text": "How should open orders be handled on exit?",
+      "reason": "This determines which deliveries and payments continue when the agreement ends."
+    },
+    "scope-exclusions": {
+      "text": "What is outside scope?",
+      "reason": "Explicit exclusions give both parties a basis for deciding whether extra work needs a change request."
+    },
+    "acceptance-evidence": {
+      "text": "What evidence will confirm acceptance?",
+      "reason": "Acceptance evidence makes it easier to establish when the inspection period ends and any related payment becomes due."
+    },
+    "work-change-authority": {
+      "text": "Who decides on changes and extra work?",
+      "reason": "Name the approvers so an informal request can be distinguished from an agreed change to scope, time or fees."
+    },
+    "testing-resources": {
+      "text": "Who supplies hosting and test data?",
+      "reason": "Identify who provides the test environment and what happens if test access is late."
+    },
+    "handover-rights": {
+      "text": "Which rights should transfer at handover?",
+      "reason": "The answer determines what the customer can use, modify and pass to another supplier."
+    },
+    "post-acceptance-support": {
+      "text": "What maintenance is expected after acceptance?",
+      "reason": "Specify how defects and new requests are handled once ordinary delivery and acceptance are complete."
+    },
+    "expected-outputs": {
+      "text": "What outputs are expected?",
+      "reason": "Explicit outputs help both parties tell whether the agreed services have been delivered."
+    },
+    "expense-authority": {
+      "text": "Which expenses need prior approval?",
+      "reason": "Define who can approve an expense and the evidence required before reimbursement."
+    },
+    "substitution": {
+      "text": "Can a substitute or subcontractor assist?",
+      "reason": "This determines whether a substitute can work on the engagement and whose approval is needed."
+    },
+    "service-clock": {
+      "text": "When does each service clock start or pause?",
+      "reason": "Starting and pausing events determine how response and resolution times are measured."
+    },
+    "planned-maintenance": {
+      "text": "Who manages planned maintenance?",
+      "reason": "Specify who schedules downtime and how it affects service measurements."
+    },
+    "transition-support": {
+      "text": "What support continues during transition?",
+      "reason": "This sets expectations for handover work and its charges when ongoing support ends."
+    },
+    "instructions": {
+      "text": "Which party issues instructions?",
+      "reason": "Both parties need a clear contact and a record of what instructions were given."
+    },
+    "processing-locations": {
+      "text": "Where will the data be handled?",
+      "reason": "Identify the locations and service providers that the processing arrangements need to cover."
+    },
+    "return-and-deletion": {
+      "text": "How should incidents and end-of-service deletion be coordinated?",
+      "reason": "Decide who coordinates final deletion and how to confirm that the agreed steps are complete."
+    },
+    "contributors": {
+      "text": "Who contributed to the work?",
+      "reason": "An identified contributor helps the parties trace the ownership and scope of each work."
+    },
+    "third-party-licences": {
+      "text": "Which materials need a separate licence?",
+      "reason": "List excluded or separately licensed material so the recipient knows what rights it can use."
+    },
+    "registrations": {
+      "text": "Are there registrations or records to update?",
+      "reason": "Allocate responsibility and timing for any records that need to be updated."
+    },
+    "usage-metrics": {
+      "text": "How will usage be measured?",
+      "reason": "An agreed measure determines whether usage stays within the plan or generates extra fees."
+    },
+    "renewal-changes": {
+      "text": "When can terms or fees change?",
+      "reason": "This decides how much notice each party has before revised pricing or terms take effect."
+    },
+    "data-export": {
+      "text": "How can the subscriber retrieve its data on exit?",
+      "reason": "Specify the export format and period so the subscriber can plan the transfer."
+    },
+    "exclusive-use": {
+      "text": "Is the permission exclusive?",
+      "reason": "The answer determines whether the licensor can grant overlapping permission to another party."
+    },
+    "third-party-use": {
+      "text": "Who else can use the material?",
+      "reason": "Identify permitted affiliates, subcontractors and other users before drafting access limits."
+    },
+    "continued-use": {
+      "text": "What use can continue after termination?",
+      "reason": "This determines whether copies, work in progress or supplied products may continue to be used."
+    },
+    "replacement-text": {
+      "text": "Which text is replaced and which text is added?",
+      "reason": "Precise anchors distinguish complete replacements from additions and reduce overlap with existing terms."
+    },
+    "retroactive-date": {
+      "text": "Do any changes apply from an earlier date?",
+      "reason": "The effective date determines which earlier deliveries, invoices or events the changes cover."
+    },
+    "related-schedules": {
+      "text": "Which related schedules need attention?",
+      "reason": "Review linked schedules that might still refer to the wording or obligations being changed."
+    },
+    "remaining-payments": {
+      "text": "What remains due at the end date?",
+      "reason": "Document what is already due and which work or evidence is needed before a final payment."
+    },
+    "return-of-property": {
+      "text": "What records or property must be returned?",
+      "reason": "Agree who will return each item, in which format and by when."
+    },
+    "open-matters": {
+      "text": "Which matters remain open after termination?",
+      "reason": "Identify the issues each party means to settle or keep open after termination."
+    }
+  },
+  "contractEditor": {
+    "opening": "Opening agreement…",
+    "agreementText": "Agreement text",
+    "editor": "Contract editor",
+    "toolbar": {
+      "label": "Editing controls",
+      "undo": "Undo",
+      "redo": "Redo",
+      "bold": "Bold",
+      "italic": "Italic",
+      "bulleted": "Bulleted list",
+      "numbered": "Numbered list"
+    },
+    "unavailable": "Draft unavailable",
+    "accessEnded": "Access to this working draft has ended.",
+    "returnToWorkspace": "Return to workspace",
+    "studio": "Studio workspace",
+    "contracts": "Contracts",
+    "versions": "Versions",
+    "tags": "Tags",
+    "project": "Project",
+    "sampleWorkspace": "Sample workspace",
+    "localWorkspace": "Local workspace",
+    "preparingDocx": "Preparing DOCX…",
+    "docxStarted": "DOCX download started",
+    "docxFailed": "Could not export DOCX. Try again.",
+    "downloadDocx": "Download DOCX draft",
+    "printDraft": "Print draft",
+    "print": "Print",
+    "toggleInspector": "Toggle inspector",
+    "moveSelected": "Move the selected clause",
+    "moveSelectedUp": "Move selected clause up",
+    "moveSelectedDown": "Move selected clause down",
+    "ourRole": "Our role · {role}",
+    "execution": "Execution <time>{date}</time>",
+    "assessment": "Assessment <time>{date}</time>",
+    "recovery": "The browser draft could not be opened. Editing this sample will replace the previous local draft.",
+    "conflict": "A newer revision exists. Your edits are still open.",
+    "openSaved": "Open the saved revision in a new tab",
+    "accessChanged": "Editing access has changed. Copy your unsaved text before leaving.",
+    "inspector": "Reference inspector",
+    "references": "References",
+    "internalNotes": "Internal notes",
+    "closeInspector": "Close inspector",
+    "footnote": "Footnote {number}",
+    "footnoteChanged": "This footnote changed. Open its marker again.",
+    "back": "Back",
+    "goToClause": "Go to clause",
+    "clauseRemoved": "The linked clause was removed.",
+    "currentClause": "Current clause",
+    "linkedFrom": "Linked from this clause",
+    "noOutgoing": "No outgoing references.",
+    "possible": "Possible references from the wording",
+    "emptyClause": "This clause has no text.",
+    "clause": "Clause {number}",
+    "definedTerm": "Defined term",
+    "unresolved": "Unresolved reference",
+    "structure": {
+      "title": "Contract structure",
+      "references": "{count, plural, one {# reference} other {# references}}",
+      "moveUp": "Move clause up",
+      "moveDown": "Move clause down",
+      "moveNamedUp": "Move {title} up",
+      "moveNamedDown": "Move {title} down"
+    }
+  },
+  "editorSnapshot": {
+    "unreadable": "Some saved versions could not be opened.",
+    "unavailable": "Saved versions are unavailable in this browser.",
+    "nameRequired": "Enter a version name.",
+    "saved": "Version saved.",
+    "saveFailed": "Could not save this version. Try again.",
+    "preparing": "Preparing DOCX…",
+    "started": "DOCX download started.",
+    "exportFailed": "Could not export this version. Try again.",
+    "versions": "Versions",
+    "title": "Saved versions",
+    "close": "Close versions",
+    "name": "Version name",
+    "save": "Save version",
+    "list": "Saved snapshots",
+    "empty": "Save a version to compare it with the current draft.",
+    "comparison": "Changes since the selected version",
+    "download": "Download DOCX",
+    "changes": "Changes in current draft",
+    "unchanged": "The current draft matches this version.",
+    "savedClause": "Saved clause {number}",
+    "currentClause": "Current clause {number}",
+    "kinds": {
+      "Added": "Added",
+      "Removed": "Removed",
+      "Moved": "Moved",
+      "Edited": "Edited"
+    }
+  },
+  "clauseLink": {
+    "reopenReference": "Open this reference again to edit its current source.",
+    "cursor": "Place the cursor or select words within one paragraph.",
+    "reopen": "Reopen the link picker to use the current document.",
+    "unchanged": "The reference has no changes to save.",
+    "insertFailed": "Could not insert a link at this selection.",
+    "destinationRequired": "Choose a destination clause.",
+    "invalidWording": "Enter link wording on a single line.",
+    "edit": "Edit this reference",
+    "insertTitle": "Insert clause reference",
+    "close": "Close clause reference",
+    "destination": "Destination clause",
+    "choose": "Choose a clause",
+    "repeated": "Use clause numbers to distinguish clauses with the same heading.",
+    "type": "Link type",
+    "wording": "Link wording",
+    "keepWording": "Keep “{wording}” as the link text",
+    "save": "Save reference",
+    "insert": "Insert reference",
+    "remove": "Remove link",
+    "relationships": {
+      "cross-reference": "Cross-reference",
+      "definition": "Definition",
+      "exception": "Exception",
+      "precedence": "Rule of precedence",
+      "obligation": "Obligation dependency"
+    }
+  },
+  "editorTable": {
+    "reopen": "Reopen the table form to use the current document.",
+    "invalid": "Choose a valid number of rows and columns.",
+    "failed": "Could not insert a table here.",
+    "title": "Insert table",
+    "close": "Close table form",
+    "rows": "Rows",
+    "columns": "Columns",
+    "header": "First row contains headings",
+    "insert": "Insert",
+    "options": "Table options",
+    "commands": "Table commands",
+    "addRowAfter": "Insert row below",
+    "addColumnAfter": "Insert column to the right",
+    "deleteRow": "Remove row",
+    "deleteColumn": "Remove column",
+    "deleteTable": "Remove table"
+  },
+  "contractShare": {
+    "copied": "Link copied.",
+    "copyManually": "Select the link and copy it.",
+    "title": "Share contract",
+    "share": "Share",
+    "close": "Close sharing",
+    "help": "Recipients sign in with their existing project access.",
+    "draft": "Copy live draft link",
+    "revision": "Copy fixed revision {revision} link",
+    "fixedClause": "Copy fixed clause link",
+    "liveClause": "Copy live clause link",
+    "link": "Share link"
+  },
+  "mergeClause": {
+    "stale": "The clauses or their links changed. Close this dialogue and review the current wording.",
+    "title": "Merge with next clause",
+    "close": "Close merge dialogue",
+    "description": "Append the body of <strong>{second}</strong> to <strong>{first}</strong> and keep the first heading.",
+    "links": "{count, plural, one {# link points to the second clause} other {# links point to the second clause}}",
+    "unresolved": "Leave links unresolved for review",
+    "redirect": "Redirect clause links to the combined clause",
+    "definedTerms": "Defined-term links to the second clause need review after merging.",
+    "submit": "Merge clauses"
+  },
+  "removeClause": {
+    "trigger": "Remove selected clause",
+    "title": "Review links before removing a clause",
+    "close": "Close removal warning",
+    "affects": "Removing <strong>{title}</strong> affects these clauses.",
+    "direct": "Direct reference will remain unresolved",
+    "stale": "The draft changed. Close this dialogue and review the current links.",
+    "cancel": "Cancel",
+    "submit": "Remove clause"
+  },
+  "editorFootnote": {
+    "cursor": "Place the cursor in a paragraph to add a footnote.",
+    "reopen": "Reopen the footnote form to use the current selection.",
+    "required": "Enter the footnote text.",
+    "failed": "Could not insert a footnote at this selection.",
+    "title": "Add footnote",
+    "close": "Close footnote form",
+    "text": "Footnote text",
+    "insert": "Insert footnote"
+  },
+  "definitionDialog": {
+    "stale": "The clause changed. Reopen this dialogue at the intended place.",
+    "caret": "Choose a caret in a clause paragraph.",
+    "required": "Enter a term and its meaning.",
+    "title": "Create a definition",
+    "close": "Close definition",
+    "help": "The meaning goes in a new clause after this one. The term links to it from the caret.",
+    "term": "Term or abbreviation",
+    "meaning": "Meaning",
+    "submit": "Insert definition and link"
+  },
+  "editorTabs": {
+    "label": "Open contracts",
+    "revision": "Revision {revision}",
+    "compare": "Compare with {title}",
+    "compareNewTab": "Compare with {title} in a new tab",
+    "close": "Close {title}"
+  },
+  "clauseImpact": {
+    "title": "Affected clauses ({count})",
+    "direct": "Direct reference",
+    "via": "Via {path}",
+    "empty": "No explicit references point to this clause."
+  },
+  "draftingBrief": {
+    "fields": {
+      "ourParty": "Our party",
+      "otherParty": "Other party",
+      "ourRole": "Our party’s role",
+      "transactionType": "Transaction type",
+      "documentLanguage": "Document language",
+      "disputeForum": "Dispute forum or process",
+      "paymentBasis": "Payment amounts or basis",
+      "paymentTiming": "When payment is due",
+      "paymentCurrency": "Currency",
+      "commercialDates": "Key commercial dates or triggers",
+      "agreedTerms": "Agreed terms"
+    },
+    "help": {
+      "paymentBasis": "Record the amounts, rate, cap or that no fee applies.",
+      "paymentTiming": "Record the agreed timing to guide questions about acceptance and payment.",
+      "paymentCurrency": "Record the currency, currencies or that none applies.",
+      "commercialDates": "Record dates or triggers for delivery, payment or renewal.",
+      "agreedTerms": "Summarise the commercial terms both parties have agreed."
+    },
+    "paymentTimings": {
+      "after-acceptance": "After acceptance",
+      "full-prepayment": "Full prepayment",
+      "other": "Other agreed timing"
+    },
+    "statuses": {
+      "open": "Open",
+      "recorded": "Recorded",
+      "inapplicable": "Not applicable"
+    }
+  },
+  "projectActions": {
+    "projectUnavailable": "This project is unavailable.",
+    "unverified": "Could not verify this request.",
+    "draftUnavailable": "This draft is unavailable.",
+    "invalidProjectName": "Enter a project name of up to {count} characters.",
+    "projectConflict": "The project changed. Reload the page before renaming it.",
+    "projectRenameFailed": "Could not rename the project. Try again.",
+    "archiveConflict": "The project changed. Reload settings before changing its archive state.",
+    "archiveFailed": "Could not update the project archive. Try again.",
+    "invalidHoldReason": "Enter a reason of up to {count} characters.",
+    "holdConflict": "The hold changed. Reopen project settings before changing it again.",
+    "holdFailed": "Could not update the preservation hold. Try again.",
+    "invalidTag": "Enter a tag of up to {count} characters.",
+    "tagDenied": "Tags require edit access to this draft.",
+    "tagFailed": "Could not update tags. Try again.",
+    "templateFailed": "Could not save this template. Check that you can edit the project and try again.",
+    "templateUnavailable": "This template is unavailable.",
+    "availabilityConflict": "Availability changed. Reopen the template before trying again.",
+    "availabilityFailed": "Could not change availability. Check your project access and try again.",
+    "invalidDecision": "Choose a decision for a saved revision.",
+    "missingDecision": "Enter an answer or reason for this decision.",
+    "decisionConflict": "This question changed. Reopen the draft to see the latest decision.",
+    "questionUnavailable": "This drafting question is unavailable.",
+    "decisionFailed": "Could not save your decision. Try again.",
+    "invalidLaw": "Choose a governing law, enter another legal system or leave it open.",
+    "settingsConflict": "The draft changed. Reopen these settings to review the current revision.",
+    "lawDenied": "Changing governing law requires edit access to an active project.",
+    "lawFailed": "Could not save the governing law. Try again.",
+    "invalidDates": "Enter valid calendar dates or leave the fields open.",
+    "datesDenied": "Changing review dates requires edit access to an active project.",
+    "datesFailed": "Could not save the review dates. Try again.",
+    "invalidBrief": "Shorten the drafting brief fields or leave them open. Fields marked not applicable must be empty.",
+    "briefDenied": "Changing the drafting brief requires edit access to an active project.",
+    "briefFailed": "Could not save the drafting brief. Try again.",
+    "invalidLetterhead": "Choose an available letterhead.",
+    "letterheadUnavailable": "The letterhead is unavailable in this project.",
+    "layoutFailed": "Could not save the layout. Try again.",
+    "invalidNote": "Choose a clause and reason, and enter a note.",
+    "selectionRequired": "Open the saved selection before flagging its wording.",
+    "noteFailed": "Could not save your note. Try again.",
+    "noteDenied": "This note could not be saved for the selected clause.",
+    "discussionUnavailable": "This discussion is unavailable.",
+    "missingReply": "Enter a reply.",
+    "invalidMention": "Choose a colleague with access to this discussion.",
+    "invalidAssignee": "Choose an eligible colleague.",
+    "discussionActionUnavailable": "This discussion action is unavailable.",
+    "discussionFailed": "Could not update the discussion. Try again.",
+    "parentFolderUnavailable": "This project or parent folder is unavailable.",
+    "invalidFolderName": "Enter a folder name of up to {count} characters.",
+    "folderFailed": "Could not create the folder. Try again.",
+    "folderDenied": "This folder could not be created in this project.",
+    "folderUnavailable": "This folder is unavailable.",
+    "folderConflict": "The folder changed. Reopen it before renaming.",
+    "folderRenameFailed": "Could not rename the folder. Try again.",
+    "invalidDestination": "Choose a destination folder.",
+    "moveConflict": "The contract moved. Reopen this folder and choose a destination again.",
+    "moveUnavailable": "This contract or destination is unavailable.",
+    "moveFailed": "Could not move the contract. Try again.",
+    "invalidReaction": "Choose an available reaction.",
+    "reactionFailed": "Could not change your reaction. Refresh the discussion and try again."
+  },
+  "projectClients": {
+    "errors": {
+      "organisationUnavailable": "This organisation is unavailable.",
+      "unverified": "Could not verify this request.",
+      "invalidName": "Enter a client name of up to {count} characters.",
+      "createFailed": "Could not create the client. Try again.",
+      "createDenied": "This client could not be created for this organisation.",
+      "invalidClient": "Choose a client.",
+      "linkFailed": "Could not link the client. Try again.",
+      "linkUnavailable": "This client or project is unavailable."
+    },
+    "title": "Project clients",
+    "linked": "Linked clients",
+    "openRecord": "Open client record",
+    "empty": "No clients linked to this project.",
+    "linkHeading": "Link a client",
+    "openDirectory": "Open client directory",
+    "client": "Client record",
+    "choose": "Choose a client",
+    "linking": "Linking…",
+    "link": "Link client"
+  },
+  "contractTags": {
+    "back": "Back to contract",
+    "title": "Contract tags",
+    "tags": "Tags",
+    "label": "Tag label",
+    "add": "Add tag",
+    "adding": "Adding…",
+    "empty": "No tags on this contract.",
+    "removeTag": "Remove tag {tag}",
+    "removing": "Removing…",
+    "remove": "Remove"
+  },
+  "projectFolders": {
+    "title": "Project folders",
+    "root": "Project root",
+    "path": "Folder path",
+    "newName": "New folder name",
+    "create": "Create folder",
+    "noFolders": "No folders here.",
+    "emptyTag": "No contracts match the selected tag in this folder.",
+    "empty": "No contracts in this folder.",
+    "rename": "Rename folder",
+    "name": "Folder name",
+    "saveName": "Save name",
+    "saving": "Saving…",
+    "drag": "Drag contract",
+    "move": "Move",
+    "destinationFolder": "Destination folder",
+    "chooseDestination": "Choose a destination",
+    "destination": "Destination · {path}",
+    "moving": "Moving…",
+    "moveContract": "Move contract",
+    "cancel": "Cancel"
+  },
+  "contractSettings": {
+    "back": "Back to contract",
+    "title": "Contract settings",
+    "revision": "Revision {revision}",
+    "brief": "Drafting brief",
+    "law": "Governing law",
+    "currentLaw": "Current selection · {law}",
+    "lawPending": "To be selected",
+    "dates": "Legal review dates",
+    "layout": "Client layout",
+    "letterheadsUnavailable": "Letterheads could not be loaded. Reopen these settings to try again.",
+    "clientNamesUnavailable": "Could not load linked client names.",
+    "copyClientName": "Copy a linked client name",
+    "chooseClientName": "Choose a client name",
+    "checklist": "Preparation checklist",
+    "fieldStatuses": {
+      "open": "Open in this revision",
+      "recorded": "Recorded in this revision",
+      "inapplicable": "Not applicable in this revision"
+    },
+    "markInapplicable": "Mark {field} as not applicable",
+    "execution": "Intended execution date",
+    "assessment": "Assessment date",
+    "saving": "Saving…",
+    "saveBrief": "Save drafting brief",
+    "saveLaw": "Save governing law",
+    "saveDates": "Save review dates"
+  },
+  "organisationCompare": {
+    "workspace": "Workspace",
+    "title": "Compare contracts",
+    "revision": "Revision {revision}",
+    "law": "Governing law · {law}"
+  },
+  "organisationQuestions": {
+    "back": "Back to {organisation}",
+    "title": "Open drafting questions",
+    "questions": "Drafting questions",
+    "questionsUnavailable": "Open drafting questions are unavailable.",
+    "noQuestions": "No open drafting questions in your editable drafts.",
+    "flags": "Open clause flags",
+    "flagsUnavailable": "Open clause flags are unavailable.",
+    "removedClause": "Removed clause",
+    "assigned": "Assigned to {name}",
+    "noFlags": "No open flags in your visible active projects."
+  },
+  "organisationReviews": {
+    "back": "Back to {organisation}",
+    "title": "Contracts awaiting my review",
+    "unavailable": "The review queue is unavailable.",
+    "revision": "Revision {revision}",
+    "ownSubmission": "Submitted by you",
+    "empty": "No contracts are awaiting your review."
+  },
+  "projectSettings": {
+    "back": "Back to {project}",
+    "name": "Project name",
+    "saveName": "Save name",
+    "saving": "Saving…",
+    "archiveHeading": "Project archive",
+    "active": "Active",
+    "archive": "Archive project",
+    "restore": "Restore project",
+    "inventory": "Data held in this project",
+    "inventoryUnavailable": "The project inventory is unavailable. Reopen settings to try again.",
+    "hold": "Preservation hold",
+    "holdActive": "Hold active",
+    "noHold": "No active hold",
+    "holdHistory": "Hold history",
+    "holdPlaced": "Hold placed",
+    "holdReleased": "Hold released",
+    "holdsUnavailable": "The hold history is unavailable. Reopen settings to try again.",
+    "holdReason": "Hold reason",
+    "placeHold": "Place hold",
+    "releaseHold": "Release hold"
+  },
+  "governingLawFields": {
+    "starterMismatch": "This starter is scoped to {starter}. The draft will record {selected} as the governing law."
+  },
+  "projectTemplates": {
+    "title": "Project templates",
+    "starters": "Starter templates",
+    "starterList": "Starter template list",
+    "list": "Project template list",
+    "parties": "Intended parties",
+    "jurisdiction": "Jurisdiction",
+    "version": "Version",
+    "reviewStatus": "Review status",
+    "unreviewed": "Unreviewed structure",
+    "outline": "Clause outline",
+    "requiredInputs": "Required inputs",
+    "questions": "Questions to consider",
+    "createFromStarter": "Create from this template",
+    "fromSnapshot": "Create an outline from a snapshot",
+    "revision": "Revision {revision}",
+    "inputs": "Inputs to collect",
+    "briefInputs": "Drafting brief inputs",
+    "withdrawn": "This template version is withdrawn. Existing contracts keep their saved source.",
+    "createFromOutline": "Create from this outline",
+    "noActive": "No active project template versions.",
+    "empty": "No project templates yet.",
+    "withdrawnVersions": "Withdrawn versions",
+    "create": "Create a template outline",
+    "name": "Template name",
+    "purpose": "Purpose",
+    "chooseHeadings": "Choose up to {count} saved headings",
+    "replaceHeadings": "Replace outline with selected headings",
+    "useHeadings": "Use selected headings",
+    "headings": "Clause headings, one per line",
+    "saving": "Saving…",
+    "save": "Save template outline",
+    "restore": "Restore this version",
+    "withdraw": "Withdraw this version"
+  },
+  "versionHistory": {
+    "back": "Back to contract",
+    "title": "Version history",
+    "starter": "Starter template {name} · Version {version}",
+    "revision": "Revision {revision}",
+    "currentRevision": "Revision {revision} · Current",
+    "snapshots": "Named snapshots",
+    "snapshotName": "Snapshot name for revision {revision}",
+    "saveSnapshot": "Save snapshot",
+    "noSnapshots": "No named snapshots yet.",
+    "declaredSigned": "Declared signed externally on <time>{date}</time>",
+    "earlierDeclarations": "Earlier declarations",
+    "sourceSchedules": "Source schedules",
+    "sourceSchedulesHelp": "These links stay with the source snapshot. Choose schedules for the new copy below.",
+    "omittedSchedules": "Schedules left out of the copy",
+    "omittedSchedulesHelp": "These schedules will stay linked to the source snapshot. Link the schedules you need after naming a snapshot in the new draft.",
+    "schedulesUnavailable": "Schedule information is unavailable. Reopen version history before copying.",
+    "createCopy": "Create a copy",
+    "createDraft": "Create a draft from this snapshot",
+    "createDraftFrom": "Create a draft from this snapshot ({name})",
+    "createDraftHelp": "The new draft starts at revision 1. Review the parties, dates and amounts carried over from this snapshot.",
+    "open": "Open",
+    "openSnapshot": "Open snapshot {name}",
+    "openRevision": "Open revision {revision}",
+    "compare": "Compare",
+    "compareSnapshot": "Compare snapshot {name}",
+    "compareRevision": "Compare revision {revision}",
+    "schedules": "Schedules",
+    "schedulesFor": "Schedules for snapshot {name}",
+    "printView": "Print view",
+    "printViewFor": "Print view for snapshot {name}",
+    "checkIntegrity": "Check integrity",
+    "checkIntegrityOf": "Check integrity of snapshot {name}",
+    "useOutline": "Use outline",
+    "outlineFrom": "Create a template outline from {name}",
+    "reverses": "Reverses revision {revision}",
+    "changes": "Changes from previous save",
+    "changesIn": "View changes saved in revision {revision}",
+    "previewUndo": "Preview undo",
+    "previewUndoOf": "Preview undo of revision {revision}",
+    "noRevisions": "No older revisions.",
+    "pages": "Revision pages",
+    "newest": "Newest revisions",
+    "older": "Older revisions",
+    "clauseUnavailable": {
+      "title": "Clause unavailable",
+      "revision": "This clause is absent from this revision.",
+      "draft": "This clause is absent from the current draft.",
+      "openRevision": "Open the revision",
+      "openDraft": "Open the live draft"
+    }
+  },
+  "versionActions": {
+    "creating": "Creating…",
+    "copy": {
+      "title": "New draft title",
+      "submit": "Create copy",
+      "variables": "Text variables",
+      "noVariables": "This snapshot contains no text variables."
+    },
+    "restore": {
+      "snapshot": "Restore {name} as a new revision",
+      "submit": "Restore as new revision",
+      "pending": "Restoring…"
+    },
+    "signing": {
+      "record": "Record external signing",
+      "correct": "Correct signing declaration",
+      "date": "Signing date",
+      "explanation": "Explanation",
+      "save": "Save declaration",
+      "saving": "Recording…"
+    },
+    "errors": {
+      "unverified": "Could not verify this request.",
+      "snapshotName": "Enter a name for the snapshot.",
+      "nameFailed": "Could not name this revision. Try again.",
+      "restoreConflict": "The draft changed before the restore. Reopen version history and review the current revision.",
+      "restoreFailed": "Could not restore this snapshot. Try again.",
+      "draftTitle": "Enter a title for the new draft.",
+      "variables": "Check the selected text fields.",
+      "signingDetails": "Enter the signing date and an explanation.",
+      "signingConflict": "The signing declaration has changed. Reopen version history before trying again.",
+      "snapshotUnavailable": "This snapshot is unavailable.",
+      "signingFailed": "Could not save the signing declaration. Try again.",
+      "undoConflict": "The draft advanced. Reopen version history and review a new undo preview.",
+      "undoBlocked": "This undo needs manual review. Reopen version history for the details.",
+      "undoFailed": "Could not undo this revision. Try again.",
+      "reviewUnavailable": "Review submission requires edit access to an active project and an available snapshot.",
+      "reviewFailed": "Could not submit this snapshot. Try again.",
+      "decisionReason": "Enter a reason for this review decision.",
+      "decisionConflict": "A review decision has already been saved. Reopen version history before continuing.",
+      "decisionFindings": "Review the structural findings before approving. Action-required findings must be fixed and any review-level risk needs an accepted reason.",
+      "decisionUnavailable": "This decision requires review access to an active project.",
+      "decisionFailed": "Could not save this decision. Try again.",
+      "schedule": "Choose an available schedule.",
+      "scheduleFailed": "Could not update the schedule link. Check your project access and try again."
+    }
+  },
+  "versionReview": {
+    "submit": "Submit for review",
+    "submitting": "Submitting…",
+    "submittedBy": "Submitted by {author}",
+    "submittedByYou": "You submitted this revision.",
+    "approvedBy": "Approved by {author}",
+    "returnedBy": "Returned by {author}",
+    "rulesVersion": "Integrity rules version {version}",
+    "acceptedRisks": "Accepted risks at approval ({count})",
+    "requestFor": "Review request for revision {revision}",
+    "saving": "Saving…",
+    "approve": {
+      "summary": "Approve internally",
+      "reason": "Reason for approving this snapshot",
+      "submit": "Approve snapshot"
+    },
+    "return": {
+      "summary": "Return for revision",
+      "reason": "Reason for returning this snapshot",
+      "submit": "Return snapshot"
+    }
+  },
+  "versionUndo": {
+    "title": "Preview undo of revision {revision}",
+    "basedOn": "Based on saved revision {revision}",
+    "noClauses": "Reversing this revision would leave the draft without clauses.",
+    "conflict": "Review the conflicting changes manually.",
+    "orderConflict": "The clause order changed again after this revision.",
+    "variable": "Variable · {name}",
+    "before": "Before revision {revision}",
+    "current": "Current revision {revision}",
+    "clauseAbsent": "Clause absent",
+    "dependencies": "Review the references that would lose their targets.",
+    "currentClause": "Current clause {number}",
+    "proposedClause": "Proposed clause {number}",
+    "unchanged": "The current draft already contains the earlier wording.",
+    "apply": "Apply undo as a new revision",
+    "applying": "Creating revision…",
+    "integrity": {
+      "title": "Integrity impact",
+      "unchanged": "No structural findings would change.",
+      "introduced": "New finding · {finding} · {heading}",
+      "cleared": "Cleared finding · {finding} · {heading}",
+      "changed": {
+        "unfilled-field": "Would change unfilled drafting fields · {heading} · {before} before, {after} proposed",
+        "repeated-number": "Would change repeated clause numbers · {heading} · {before} before, {after} proposed",
+        "broken-reference": "Would change unresolved destinations · {heading} · {before} before, {after} proposed"
+      }
+    }
+  },
+  "versionCompare": {
+    "title": "Revision {revision} compared with {other}",
+    "against": "Compare against",
+    "revision": "Revision {revision}",
+    "currentRevision": "Revision {revision} · Current when opened",
+    "submit": "Compare revisions",
+    "otherLaw": "{name} · Other legal system",
+    "letterhead": "{name} · Version {version}",
+    "datePending": "To be decided",
+    "matches": "The saved text matches.",
+    "clause": "Clause {number} in revision {revision}",
+    "kinds": {
+      "Added": "Added",
+      "Removed": "Removed",
+      "Moved": "Moved",
+      "Edited": "Edited"
+    }
+  },
+  "snapshotSchedules": {
+    "title": "Linked schedules",
+    "schedules": "Schedules for this snapshot",
+    "snapshot": "{name} · Revision {revision}",
+    "newer": "Newer working revision {revision}",
+    "via": "Via {path}",
+    "openItem": "Open {title}, revision {revision}",
+    "openRevision": "Open revision",
+    "openSchedule": "Open schedule",
+    "openAgreement": "Open agreement",
+    "remove": "Remove schedule",
+    "link": "Link schedule",
+    "saving": "Saving…",
+    "noSchedules": "No schedules linked to this snapshot.",
+    "field": "Schedule snapshot",
+    "choose": "Choose a named snapshot",
+    "noCandidates": "No other named snapshots are available in this project.",
+    "indirectSchedules": "Indirect schedules",
+    "agreements": "Agreements using this snapshot",
+    "noAgreements": "No agreements link to this snapshot.",
+    "indirectAgreements": "Indirect agreements"
   }
 }

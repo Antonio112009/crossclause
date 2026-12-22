@@ -4,6 +4,7 @@
 import { useId, useRef, useState, type FormEvent, type Ref } from "react"
 import { useEditorState, type Editor } from "@tiptap/react"
 import { Combine, X } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { adjacentClauses, clauseMergeLinks, mergeClausesInEditor, targetTitle, type OrderedDraft } from "@/lib/contract"
 
@@ -13,6 +14,7 @@ type MergeSelection = {
 }
 
 export function MergeClauseDialog({ editor, draft, trigger }: { editor: Editor; draft: OrderedDraft; trigger: Ref<HTMLButtonElement> }) {
+  const t = useTranslations("mergeClause")
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const [selection, setSelection] = useState<MergeSelection>()
@@ -32,7 +34,7 @@ export function MergeClauseDialog({ editor, draft, trigger }: { editor: Editor; 
     if (!selection) return
     const redirect = new FormData(event.currentTarget).get("links") === "redirect"
     if (!mergeClausesInEditor(editor, selection.pair, selection.links, redirect)) {
-      setError("The clauses or their links changed. Close this dialogue and review the current wording.")
+      setError(t("stale"))
       return
     }
     dialog.current?.close()
@@ -40,27 +42,30 @@ export function MergeClauseDialog({ editor, draft, trigger }: { editor: Editor; 
   }
 
   return <>
-    <Button ref={trigger} size="icon-sm" variant="ghost" type="button" aria-label="Merge with next clause" title="Merge with next clause"
+    <Button ref={trigger} size="icon-sm" variant="ghost" type="button" aria-label={t("title")} title={t("title")}
       disabled={!available} aria-haspopup="dialog" onClick={open}><Combine /></Button>
     <dialog ref={dialog} className="snapshot-dialog contract-commands" aria-labelledby={heading}
       onClose={() => setSelection(undefined)} onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
       <header className="snapshot-header">
-        <h2 id={heading}>Merge with next clause</h2>
-        <Button size="icon-sm" variant="ghost" aria-label="Close merge dialogue" onClick={() => dialog.current?.close()}><X /></Button>
+        <h2 id={heading}>{t("title")}</h2>
+        <Button size="icon-sm" variant="ghost" aria-label={t("close")} onClick={() => dialog.current?.close()}><X /></Button>
       </header>
       {selection && <form className="snapshot-body identity-form" onSubmit={merge}>
-        <p>Append the body of <strong>{targetTitle(selection.pair.second.attrs.id, draft.clauses)}</strong> to{" "}
-          <strong>{targetTitle(selection.pair.first.attrs.id, draft.clauses)}</strong> and keep the first heading.</p>
+        <p>{t.rich("description", {
+          second: targetTitle(selection.pair.second.attrs.id, draft.clauses),
+          first: targetTitle(selection.pair.first.attrs.id, draft.clauses),
+          strong: text => <strong>{text}</strong>,
+        })}</p>
         {selection.links.direct > 0 && <fieldset className="space-y-2">
-          <legend>{selection.links.direct} {selection.links.direct === 1 ? "link points" : "links point"} to the second clause</legend>
+          <legend>{t("links", { count: selection.links.direct })}</legend>
           <label className="flex items-center gap-2"><input type="radio" name="links" value="unresolved" defaultChecked />
-            Leave links unresolved for review</label>
+            {t("unresolved")}</label>
           <label className="flex items-center gap-2"><input type="radio" name="links" value="redirect" />
-            Redirect clause links to the combined clause</label>
+            {t("redirect")}</label>
         </fieldset>}
-        {selection.links.definedTerms > 0 && <p>Defined-term links to the second clause need review after merging.</p>}
+        {selection.links.definedTerms > 0 && <p>{t("definedTerms")}</p>}
         {error && <p className="identity-error" role="alert">{error}</p>}
-        <Button type="submit">Merge clauses</Button>
+        <Button type="submit">{t("submit")}</Button>
       </form>}
     </dialog>
   </>

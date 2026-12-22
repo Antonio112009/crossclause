@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
@@ -22,23 +23,24 @@ export default async function OrganisationReviewsPage({ params }: { params: Prom
   if (!organisation || (organisation.role !== "owner" && organisation.role !== "reviewer")) notFound()
   const contracts = await pendingOrganisationSnapshotReviews(pool, scope).catch(() => undefined)
   if (contracts === null) notFound()
+  const t = await getTranslations("organisationReviews")
 
   return <IdentityShell wide actions={<SignOutButton />}>
-    <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to {organisation.name}</Link>
-    <header className="workspace-intro"><h1>Contracts awaiting my review</h1><p>{organisation.name}</p></header>
-    {contracts === undefined ? <p role="status">The review queue is unavailable.</p> : contracts.length ?
+    <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {t("back", { organisation: organisation.name })}</Link>
+    <header className="workspace-intro"><h1>{t("title")}</h1><p>{organisation.name}</p></header>
+    {contracts === undefined ? <p role="status">{t("unavailable")}</p> : contracts.length ?
       <ul className="organisation-list">
         {contracts.map(contract => <li key={`${contract.projectId}/${contract.contractId}`} className="version-row">
           <div className="organisation-title">
             <h2>{contract.title}</h2><p>{contract.project}</p>
             <ul>{contract.snapshots.map(snapshot => <li key={snapshot.snapshotId}>
               <Link className="stored-project-link" href={`${href}/projects/${contract.projectId}/contracts/${contract.contractId}/versions#snapshot-${snapshot.snapshotId}`}>
-                Revision {snapshot.revision} · {snapshot.snapshotName}
+                {t("revision", { revision: snapshot.revision })} · {snapshot.snapshotName}
               </Link>
-              {snapshot.submittedByViewer && <span className="role-label"> · Submitted by you</span>}
+              {snapshot.submittedByViewer && <span className="role-label"> · {t("ownSubmission")}</span>}
             </li>)}</ul>
           </div>
         </li>)}
-      </ul> : <p className="projects-empty">No contracts are awaiting your review.</p>}
+      </ul> : <p className="projects-empty">{t("empty")}</p>}
   </IdentityShell>
 }

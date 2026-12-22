@@ -19,8 +19,6 @@ import { ProjectHoldForm } from "./hold-form"
 import { ProjectRetentionForm } from "./retention-form"
 import { saveRetentionPeriods } from "./retention-actions"
 
-const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
-
 export default async function ProjectSettingsPage({ params }: { params: Promise<{ organisationId: string; projectId: string }> }) {
   const { organisationId, projectId } = await params
   const identity = await workspaceIdentity(organisationId)
@@ -31,64 +29,65 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
   const settings = await readProjectSettings(pool, scope).catch(() => undefined)
   if (settings === undefined) return <IdentityUnavailable />
   if (!settings) notFound()
-  const [inventory, holds, retention, t, format, { projectRetention }, deletionReview, deletion] = await Promise.all([
+  const [inventory, holds, retention, t, format, { projectRetention, projectSettings }, deletionReview, deletion, text, projectText] = await Promise.all([
     readProjectInventory(pool, scope).catch(() => undefined),
     listProjectHolds(pool, scope).catch(() => undefined),
     readProjectRetention(pool, scope).catch(() => undefined),
     getTranslations("projectRetention"), getFormatter(), getMessages(),
     getTranslations("projectDeletionReview"), getTranslations("integrityDeletion"),
+    getTranslations("projectSettings"), getTranslations("project"),
   ])
   const currentHold = holds?.[0]
   const displayDate = (date: Date) => format.dateTime(date, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
   const reviewCount = (value: string | null) => value === null ? t("unscheduled") : t("reviewCount", { count: Number(value) })
   if (inventory === null) notFound()
   const categories = [
-    ["Contracts", inventory?.contracts], ["Saved revisions", inventory?.revisions],
-    ["Named snapshots", inventory?.snapshots], ["Internal notes", inventory?.notes],
-    ["Stored integrity runs", inventory?.checks],
+    [deletionReview("contracts"), inventory?.contracts], [deletionReview("revisions"), inventory?.revisions],
+    [deletionReview("snapshots"), inventory?.snapshots], [deletionReview("notes"), inventory?.notes],
+    [deletionReview("checks"), inventory?.checks],
   ]
 
-  return <IdentityShell wide actions={<SignOutButton />}>
+  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ projectRetention, projectSettings }}>
     <Link href={`/workspace/${organisationId}/projects/${projectId}`} className="workspace-back">
-      <ArrowLeft size={16} aria-hidden="true" /> Back to {settings.name}
+      <ArrowLeft size={16} aria-hidden="true" /> {text("back", { project: settings.name })}
     </Link>
-    <header className="workspace-intro"><h1>Project settings</h1></header>
-    {!settings.archivedAt && <NameForm label="Project name" initialName={settings.name} nameLimit={projectNameLimit}
-      createLabel="Save name" pendingLabel="Saving…"
+    <header className="workspace-intro"><h1>{projectText("settings")}</h1></header>
+    {!settings.archivedAt && <NameForm label={text("name")} initialName={settings.name} nameLimit={projectNameLimit}
+      createLabel={text("saveName")} pendingLabel={text("saving")}
       action={saveProjectName.bind(null, organisationId, projectId, settings.version)} />}
     <section className="workspace-projects" aria-labelledby="project-archive-title">
-      <h2 id="project-archive-title">Project archive</h2>
-      <p role="status">{settings.archivedAt ? "Archived · Read only" : "Active"}</p>
+      <h2 id="project-archive-title">{text("archiveHeading")}</h2>
+      <p role="status">{settings.archivedAt ? projectText("archived") : text("active")}</p>
       <ProjectArchiveForm key={settings.version} archived={Boolean(settings.archivedAt)}
         action={saveProjectArchive.bind(null, organisationId, projectId, settings.version, !settings.archivedAt)} />
     </section>
     <section className="workspace-projects" aria-labelledby="project-inventory-title">
-      <h2 id="project-inventory-title">Data held in this project</h2>
+      <h2 id="project-inventory-title">{text("inventory")}</h2>
       {inventory ? <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {categories.map(([label, count]) => <div key={label}>
           <dt className="text-sm text-muted-foreground">{label}</dt>
           <dd className="text-lg font-semibold tabular-nums">{count}</dd>
         </div>)}
-      </dl> : <p role="status">The project inventory is unavailable. Reopen settings to try again.</p>}
+      </dl> : <p role="status">{text("inventoryUnavailable")}</p>}
       <Link href={`/workspace/${organisationId}/projects/${projectId}/settings/deletion-review`} prefetch={false}
         className="text-sm font-medium text-primary underline underline-offset-2">{deletionReview("open")}</Link>
     </section>
     <section className="workspace-projects" aria-labelledby="project-hold-title">
-      <h2 id="project-hold-title">Preservation hold</h2>
+      <h2 id="project-hold-title">{text("hold")}</h2>
       {holds ? <>
-        <p role="status">{currentHold?.active ? "Hold active" : "No active hold"}</p>
+        <p role="status">{text(currentHold?.active ? "holdActive" : "noHold")}</p>
         <ProjectHoldForm key={currentHold?.version ?? 0} active={Boolean(currentHold?.active)} reasonLimit={holdReasonLimit}
           action={savePreservationHold.bind(null, organisationId, projectId, currentHold?.version ?? 0, randomUUID(), !currentHold?.active)} />
-        {holds.length > 0 && <ol className="organisation-list" aria-label="Hold history">
+        {holds.length > 0 && <ol className="organisation-list" aria-label={text("holdHistory")}>
           {holds.map(event => <li key={event.version} className="version-row">
             <div className="organisation-title">
-              <strong>{event.active ? "Hold placed" : "Hold released"}</strong>
-              <span>{event.author} · <time dateTime={event.recordedAt.toISOString()}>{utcDate.format(event.recordedAt)} UTC</time></span>
+              <strong>{text(event.active ? "holdPlaced" : "holdReleased")}</strong>
+              <span>{event.author} · <time dateTime={event.recordedAt.toISOString()}>{displayDate(event.recordedAt)} UTC</time></span>
               <p className="whitespace-pre-wrap">{event.reason}</p>
             </div>
           </li>)}
         </ol>}
-      </> : <p role="status">The hold history is unavailable. Reopen settings to try again.</p>}
+      </> : <p role="status">{text("holdsUnavailable")}</p>}
     </section>
     <section className="workspace-projects" aria-labelledby="project-retention-title">
       <h2 id="project-retention-title">{t("title")}</h2>
@@ -100,10 +99,8 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
       </div>
       {retention ? <>
         <p id="project-retention-help">{t("help")}</p>
-        <NextIntlClientProvider messages={{ projectRetention }}>
-          <ProjectRetentionForm key={retention.version} periods={retention}
-            action={saveRetentionPeriods.bind(null, organisationId, projectId, retention.version, randomUUID())} />
-        </NextIntlClientProvider>
+        <ProjectRetentionForm key={retention.version} periods={retention}
+          action={saveRetentionPeriods.bind(null, organisationId, projectId, retention.version, randomUUID())} />
         {retention.recordedAt && retention.author && <p className="text-sm text-muted-foreground">
           {t("savedBy", { author: retention.author })} · <time dateTime={retention.recordedAt.toISOString()}>{displayDate(retention.recordedAt)} UTC</time>
         </p>}
@@ -126,5 +123,5 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
         </dl>}
       </> : <p role="status">{t("loadFailed")}</p>}
     </section>
-  </IdentityShell>
+  </NextIntlClientProvider></IdentityShell>
 }

@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto"
 import { notFound } from "next/navigation"
 import Link from "next/link"
+import { getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { ContractWorkspace } from "@/components/contract-workspace"
 import { governingLawName } from "@/lib/governing-law"
@@ -49,12 +50,13 @@ export default async function ContractPage({ params, searchParams }: {
   if (!contract || !project || !organisation) notFound()
   const fixed = target.revision !== undefined
   if (target.clause && !contract.draft.order.includes(target.clause)) {
+    const t = await getTranslations("versionHistory.clauseUnavailable")
     return <IdentityShell>
       <section className="identity-card">
-        <h1>Clause unavailable</h1>
-        <p>This clause is absent from {fixed ? "this revision" : "the current draft"}.</p>
+        <h1>{t("title")}</h1>
+        <p>{t(fixed ? "revision" : "draft")}</p>
         <p><Link className="stored-project-link" href={contractLink(contractHref, { revision: target.revision })}>
-          Open {fixed ? "the revision" : "the live draft"}
+          {t(fixed ? "openRevision" : "openDraft")}
         </Link></p>
       </section>
     </IdentityShell>

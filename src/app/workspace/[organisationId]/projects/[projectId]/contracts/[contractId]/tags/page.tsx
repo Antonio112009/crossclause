@@ -2,6 +2,8 @@
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { NextIntlClientProvider } from "next-intl"
+import { getMessages, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -27,23 +29,24 @@ export default async function ContractTagsPage({ params }: {
   const [contract, tags] = result
   if (!contract) notFound()
   const labels = tags.get(contractId) ?? []
+  const [t, { contractTags }] = await Promise.all([getTranslations("contractTags"), getMessages()])
   const contractHref = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
 
-  return <IdentityShell wide actions={<SignOutButton />}>
-    <Link href={contractHref} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
-    <header className="workspace-intro"><h1>Contract tags</h1><p>{contract.title}</p></header>
+  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ contractTags }}>
+    <Link href={contractHref} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {t("back")}</Link>
+    <header className="workspace-intro"><h1>{t("title")}</h1><p>{contract.title}</p></header>
     <section className="workspace-projects" aria-labelledby="contract-tags-heading">
-      <h2 id="contract-tags-heading">Tags</h2>
+      <h2 id="contract-tags-heading">{t("tags")}</h2>
       {contract.canEdit && <NameForm key={JSON.stringify(labels)}
         action={updateContractTag.bind(null, organisationId, projectId, contractId, null)}
-        label="Tag label" nameLimit={contractTagLimit} createLabel="Add tag" pendingLabel="Adding…" />}
+        label={t("label")} nameLimit={contractTagLimit} createLabel={t("add")} pendingLabel={t("adding")} />}
       {labels.length > 0 ? <ul className="organisation-list">
         {labels.map(label => <li key={label} className="version-row">
           <strong>{label}</strong>
           {contract.canEdit && <RemoveTagForm label={label}
             action={updateContractTag.bind(null, organisationId, projectId, contractId, label)} />}
         </li>)}
-      </ul> : <p className="projects-empty">No tags on this contract.</p>}
+      </ul> : <p className="projects-empty">{t("empty")}</p>}
     </section>
-  </IdentityShell>
+  </NextIntlClientProvider></IdentityShell>
 }

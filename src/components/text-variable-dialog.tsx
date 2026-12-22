@@ -49,7 +49,7 @@ function TextValuePicker({ href, source, onChoose }: {
     setState({ status: "loading" })
     try {
       const response = await fetch(href, { signal: controller.signal, redirect: "error" })
-      if (!response.ok) throw Error("Text values unavailable")
+      if (!response.ok) throw Error()
       const data = await response.json()
       let options: TextValueOption[]
       switch (source) {

@@ -219,13 +219,14 @@ export function ContractTabs({ scope, navigation }: {
   navigation: ReturnType<typeof useContractTabs>
 }) {
   const t = useTranslations("palette")
+  const text = useTranslations("editorTabs")
   const { current, organisationId } = scope
   const { tabs, open, close, blockedAction } = navigation
 
-  return <nav className="contract-tabs" aria-label="Open contracts">
+  return <nav className="contract-tabs" aria-label={text("label")}>
     <ul>
       {tabs.map(tab => {
-        const label = tab.revision ? `${tab.title}, revision ${tab.revision}` : tab.title
+        const label = tab.revision ? t("tabRevision", { title: tab.title, revision: tab.revision }) : tab.title
         return <li key={tab.href} data-active={tab.href === current.href}>
           <a href={tab.href} aria-current={tab.href === current.href ? "page" : undefined} aria-label={label} title={label}
             onClick={event => {
@@ -234,15 +235,15 @@ export function ContractTabs({ scope, navigation }: {
               open(tab.href)
             }}>
             <span>{tab.title}</span>
-            {tab.revision && <small>Revision {tab.revision}</small>}
+            {tab.revision && <small>{text("revision", { revision: tab.revision })}</small>}
           </a>
           {tab.href.split("?", 1)[0] !== current.href.split("?", 1)[0] &&
             <a className={buttonVariants({ size: "icon-xs", variant: "ghost" })}
               href={contractComparisonHref(organisationId, current.href, tab.href)} target="_blank" rel="noopener"
-              aria-label={`Compare with ${label} in a new tab`} title={`Compare with ${label}`}>
+              aria-label={text("compareNewTab", { title: label })} title={text("compare", { title: label })}>
               <Columns2 aria-hidden="true" />
             </a>}
-          <Button size="icon-xs" type="button" variant="ghost" aria-label={`Close ${label}`} onClick={event => close(tab.href, event.currentTarget)}>
+          <Button size="icon-xs" type="button" variant="ghost" aria-label={text("close", { title: label })} onClick={event => close(tab.href, event.currentTarget)}>
             <X aria-hidden="true" />
           </Button>
         </li>

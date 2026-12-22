@@ -35,32 +35,34 @@ import { reportFailure } from "@/server/diagnostics"
 
 export async function saveProjectName(organisationId: string, projectId: string, version: number,
   _previous: string | null, form: FormData) {
-  if (![organisationId, projectId].every(validUuid)) return "This project is unavailable."
+  const t = await getTranslations("projectActions")
+  if (![organisationId, projectId].every(validUuid)) return t("projectUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const name = projectName(form.get("name"))
-  if (!name) return `Enter a project name of up to ${projectNameLimit} characters.`
+  if (!name) return t("invalidProjectName", { count: projectNameLimit })
 
   const renamed = await renameProject(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,
   }, version, name).catch(() => undefined)
-  if (renamed === "conflict") return "The project changed. Reload the page before renaming it."
-  if (renamed === "unavailable") return "This project is unavailable."
-  if (!renamed) return "Could not rename the project. Try again."
+  if (renamed === "conflict") return t("projectConflict")
+  if (renamed === "unavailable") return t("projectUnavailable")
+  if (!renamed) return t("projectRenameFailed")
   redirect(`/workspace/${organisationId}/projects/${projectId}`)
 }
 
 export async function saveProjectArchive(organisationId: string, projectId: string, version: number,
   archived: boolean, _previous: string | null) {
-  if (![organisationId, projectId].every(validUuid)) return "This project is unavailable."
+  const t = await getTranslations("projectActions")
+  if (![organisationId, projectId].every(validUuid)) return t("projectUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const result = await setProjectArchived(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,
   }, version, archived).catch(() => undefined)
-  if (result === "conflict") return "The project changed. Reload settings before changing its archive state."
-  if (result === "unavailable") return "This project is unavailable."
-  if (result !== "saved") return "Could not update the project archive. Try again."
+  if (result === "conflict") return t("archiveConflict")
+  if (result === "unavailable") return t("projectUnavailable")
+  if (result !== "saved") return t("archiveFailed")
   const workspace = `/workspace/${organisationId}`
   revalidatePath("/workspace")
   revalidatePath(workspace)
@@ -71,16 +73,17 @@ export async function saveProjectArchive(organisationId: string, projectId: stri
 
 export async function savePreservationHold(organisationId: string, projectId: string, base: number,
   requestId: string, active: boolean, _previous: string | null, form: FormData) {
-  if (![organisationId, projectId].every(validUuid)) return "This project is unavailable."
+  const t = await getTranslations("projectActions")
+  if (![organisationId, projectId].every(validUuid)) return t("projectUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const result = await saveProjectHold(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,
   }, { base, requestId, active, reason: form.get("reason") }).catch(() => undefined)
-  if (result === "invalid") return `Enter a reason of up to ${holdReasonLimit} characters.`
-  if (result === "conflict") return "The hold changed. Reopen project settings before changing it again."
-  if (result === "unavailable") return "This project is unavailable."
-  if (result !== "saved") return "Could not update the preservation hold. Try again."
+  if (result === "invalid") return t("invalidHoldReason", { count: holdReasonLimit })
+  if (result === "conflict") return t("holdConflict")
+  if (result === "unavailable") return t("projectUnavailable")
+  if (result !== "saved") return t("holdFailed")
   const path = `/workspace/${organisationId}/projects/${projectId}/settings`
   revalidatePath(path)
   redirect(path)
@@ -142,16 +145,17 @@ export async function updateContractPin(organisationId: string, projectId: strin
 
 export async function updateContractTag(organisationId: string, projectId: string, contractId: string,
   removeLabel: string | null, _previous: string | null, form: FormData) {
-  if (![organisationId, projectId, contractId].every(validUuid)) return "This draft is unavailable."
+  const t = await getTranslations("projectActions")
+  if (![organisationId, projectId, contractId].every(validUuid)) return t("draftUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const label = contractTagLabel(removeLabel ?? form.get("name"))
-  if (!label) return `Enter a tag of up to ${contractTagLimit} characters.`
+  if (!label) return t("invalidTag", { count: contractTagLimit })
   const result = await setContractTag(identity.runtime.applicationPool, {
     organisationId, projectId, contractId, actorId: identity.actor.id,
   }, label, removeLabel === null).catch(() => undefined)
-  if (result === false) return "Tags require edit access to this draft."
-  if (!result) return "Could not update tags. Try again."
+  if (result === false) return t("tagDenied")
+  if (!result) return t("tagFailed")
   const project = `/workspace/${organisationId}/projects/${projectId}`
   revalidatePath(project)
   revalidatePath(project + "/folders")
@@ -175,15 +179,16 @@ export async function addProjectTemplateContract(organisationId: string, project
 
 export async function saveProjectTemplate(organisationId: string, projectId: string, templateId: string,
   _previous: string | null, form: FormData) {
-  if (![organisationId, projectId, templateId].every(validUuid)) return "This project is unavailable."
+  const t = await getTranslations("projectActions")
+  if (![organisationId, projectId, templateId].every(validUuid)) return t("projectUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const template = parseProjectTemplateOutlineForm(form)
   if (!template) return (await getTranslations("projectTemplateVersion"))("invalidOutline")
   const saved = await createProjectTemplate(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,
   }, templateId, template).catch(() => undefined)
-  if (!saved) return "Could not save this template. Check that you can edit the project and try again."
+  if (!saved) return t("templateFailed")
   const library = `/workspace/${organisationId}/projects/${projectId}/templates/project`
   revalidatePath(library)
   redirect(library + "?template=" + saved.id)
@@ -191,14 +196,15 @@ export async function saveProjectTemplate(organisationId: string, projectId: str
 
 export async function changeProjectTemplateAvailability(organisationId: string, projectId: string, templateId: string,
   version: number, base: number, requestId: string, withdrawn: boolean, _previous: string | null) {
-  if (![organisationId, projectId, templateId, requestId].every(validUuid)) return "This template is unavailable."
+  const t = await getTranslations("projectActions")
+  if (![organisationId, projectId, templateId, requestId].every(validUuid)) return t("templateUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const result = await setProjectTemplateAvailability(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,
   }, { id: templateId, version }, { base, requestId, withdrawn }).catch(() => undefined)
-  if (result === "conflict") return "Availability changed. Reopen the template before trying again."
-  if (result !== "saved") return "Could not change availability. Check your project access and try again."
+  if (result === "conflict") return t("availabilityConflict")
+  if (result !== "saved") return t("availabilityFailed")
   const project = `/workspace/${organisationId}/projects/${projectId}`
   const library = project + "/templates/project"
   revalidatePath(library)
@@ -210,23 +216,24 @@ export async function changeProjectTemplateAvailability(organisationId: string, 
 
 export async function saveDraftingDecision(organisationId: string, projectId: string, contractId: string,
   question: string, id: string, _previous: string | null, form: FormData) {
-  if (![organisationId, projectId, contractId, id].every(validUuid)) return "This draft is unavailable."
+  const t = await getTranslations("projectActions")
+  if (![organisationId, projectId, contractId, id].every(validUuid)) return t("draftUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const revision = contractRevisionNumber(form.get("revision"))
   const replaces = form.get("replaces") || null
   const state = form.get("state")
   const body = form.get("body")
   if (revision === null || (replaces !== null && typeof replaces !== "string") || !isDraftingDecisionState(state) ||
-    (body !== null && typeof body !== "string")) return "Choose a decision for a saved revision."
+    (body !== null && typeof body !== "string")) return t("invalidDecision")
 
   const result = await recordDraftingDecision(identity.runtime.applicationPool, {
     organisationId, projectId, contractId, actorId: identity.actor.id,
   }, { question, id, replaces, revision, state, body }).catch(() => undefined)
-  if (result === "invalid") return "Enter an answer or reason for this decision."
-  if (result === "conflict") return "This question changed. Reopen the draft to see the latest decision."
-  if (result === "unavailable") return "This drafting question is unavailable."
-  if (result !== "saved") return "Could not save your decision. Try again."
+  if (result === "invalid") return t("missingDecision")
+  if (result === "conflict") return t("decisionConflict")
+  if (result === "unavailable") return t("questionUnavailable")
+  if (result !== "saved") return t("decisionFailed")
   revalidatePath("/workspace")
   revalidatePath(`/workspace/${organisationId}/questions`)
   revalidatePath(`/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`)
@@ -235,17 +242,18 @@ export async function saveDraftingDecision(organisationId: string, projectId: st
 
 export async function saveContractGoverningLaw(organisationId: string, projectId: string, contractId: string,
   requestId: string, base: number, _previous: string | null, form: FormData) {
-  if (![organisationId, projectId, contractId, requestId].every(validUuid)) return "This draft is unavailable."
+  const t = await getTranslations("projectActions")
+  if (![organisationId, projectId, contractId, requestId].every(validUuid)) return t("draftUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const law = parseGoverningLaw(form.get("governingLaw"), form.get("customLaw"))
-  if (law === undefined) return "Choose a governing law, enter another legal system or leave it open."
+  if (law === undefined) return t("invalidLaw")
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
   const result = await changeContractGoverningLaw(identity.runtime.applicationPool, scope, { requestId, base, law })
     .catch(() => undefined)
-  if (result?.status === "conflict") return "The draft changed. Reopen these settings to review the current revision."
-  if (result?.status === "unavailable") return "Changing governing law requires edit access to an active project."
-  if (result?.status !== "saved") return "Could not save the governing law. Try again."
+  if (result?.status === "conflict") return t("settingsConflict")
+  if (result?.status === "unavailable") return t("lawDenied")
+  if (result?.status !== "saved") return t("lawFailed")
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   revalidatePath(href)
   redirect(href)
@@ -253,17 +261,18 @@ export async function saveContractGoverningLaw(organisationId: string, projectId
 
 export async function saveContractReviewDates(organisationId: string, projectId: string, contractId: string,
   requestId: string, base: number, _previous: string | null, form: FormData) {
-  if (![organisationId, projectId, contractId, requestId].every(validUuid)) return "This draft is unavailable."
+  const t = await getTranslations("projectActions")
+  if (![organisationId, projectId, contractId, requestId].every(validUuid)) return t("draftUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const dates = parseReviewDates(form.get("execution"), form.get("assessment"))
-  if (!dates) return "Enter valid calendar dates or leave the fields open."
+  if (!dates) return t("invalidDates")
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
   const result = await changeContractReviewDates(identity.runtime.applicationPool, scope, { requestId, base, dates })
     .catch(() => undefined)
-  if (result?.status === "conflict") return "The draft changed. Reopen these settings to review the current revision."
-  if (result?.status === "unavailable") return "Changing review dates requires edit access to an active project."
-  if (result?.status !== "saved") return "Could not save the review dates. Try again."
+  if (result?.status === "conflict") return t("settingsConflict")
+  if (result?.status === "unavailable") return t("datesDenied")
+  if (result?.status !== "saved") return t("datesFailed")
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   revalidatePath(href)
   redirect(href)
@@ -271,18 +280,19 @@ export async function saveContractReviewDates(organisationId: string, projectId:
 
 export async function saveContractDraftingBrief(organisationId: string, projectId: string, contractId: string,
   requestId: string, base: number, _previous: string | null, form: FormData) {
-  if (![organisationId, projectId, contractId, requestId].every(validUuid)) return "This draft is unavailable."
+  const t = await getTranslations("projectActions")
+  if (![organisationId, projectId, contractId, requestId].every(validUuid)) return t("draftUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const fields = Object.fromEntries(draftingBriefFields.map(({ name }) => [name, form.get(name) ?? ""]))
   const brief = parseDraftingBrief({ ...fields, notApplicable: form.getAll("notApplicable") })
-  if (!brief) return "Shorten the drafting brief fields or leave them open. Fields marked not applicable must be empty."
+  if (!brief) return t("invalidBrief")
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
   const result = await changeContractDraftingBrief(identity.runtime.applicationPool, scope, { requestId, base, brief })
     .catch(() => undefined)
-  if (result?.status === "conflict") return "The draft changed. Reopen these settings to review the current revision."
-  if (result?.status === "unavailable") return "Changing the drafting brief requires edit access to an active project."
-  if (result?.status !== "saved") return "Could not save the drafting brief. Try again."
+  if (result?.status === "conflict") return t("settingsConflict")
+  if (result?.status === "unavailable") return t("briefDenied")
+  if (result?.status !== "saved") return t("briefFailed")
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   revalidatePath(href)
   redirect(href)
@@ -312,20 +322,21 @@ export async function saveCompanyProfileSelection(organisationId: string, projec
 
 export async function saveContractPresentation(organisationId: string, projectId: string, contractId: string,
   requestId: string, base: number, _previous: string | null, form: FormData) {
-  if (![organisationId, projectId, contractId, requestId].every(validUuid)) return "This draft is unavailable."
+  const t = await getTranslations("projectActions")
+  if (![organisationId, projectId, contractId, requestId].every(validUuid)) return t("draftUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const value = form.get("letterhead")
   const [id, version, ...extra] = typeof value === "string" ? value.split(":") : []
   if (value !== "plain" && (!id || !validUuid(id) || !/^[1-9]\d{0,9}$/.test(version ?? "") ||
-    Number(version) > 2_147_483_647 || extra.length)) return "Choose an available letterhead."
+    Number(version) > 2_147_483_647 || extra.length)) return t("invalidLetterhead")
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
   const selection = value === "plain" ? null : { id, version: Number(version) }
   const result = await changeContractLetterhead(identity.runtime.applicationPool, scope, { requestId, base, selection })
     .catch(() => undefined)
-  if (result?.status === "conflict") return "The draft changed. Reopen these settings to review the current revision."
-  if (result?.status === "unavailable") return "The letterhead is unavailable in this project."
-  if (result?.status !== "saved") return "Could not save the layout. Try again."
+  if (result?.status === "conflict") return t("settingsConflict")
+  if (result?.status === "unavailable") return t("letterheadUnavailable")
+  if (result?.status !== "saved") return t("layoutFailed")
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   revalidatePath(href)
   redirect(href)
@@ -353,20 +364,21 @@ export async function writeContract(organisationId: string, projectId: string, c
 
 export async function addClauseNote(organisationId: string, projectId: string, contractId: string, id: string, revision: number,
   anchor: { clause: ClauseId; range: ClauseNoteRange } | null, _previous: string | null, form: FormData) {
-  if (![organisationId, projectId, contractId, id].every(validUuid)) return "This draft is unavailable."
+  const t = await getTranslations("projectActions")
+  if (![organisationId, projectId, contractId, id].every(validUuid)) return t("draftUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const clause = form.get("clause")
   const reason = form.get("reason")
   const body = noteText(form.get("body"))
-  if (!isClauseId(clause) || !validNoteReason(reason) || !body) return "Choose a clause and reason, and enter a note."
-  if (anchor && anchor.clause !== clause) return "Open the saved selection before flagging its wording."
+  if (!isClauseId(clause) || !validNoteReason(reason) || !body) return t("invalidNote")
+  if (anchor && anchor.clause !== clause) return t("selectionRequired")
 
   const note = await createClauseNote(identity.runtime.applicationPool, {
     organisationId, projectId, contractId, actorId: identity.actor.id,
   }, { id, revision, clause, reason, body, range: anchor?.range }).catch(() => undefined)
-  if (note === undefined) return "Could not save your note. Try again."
-  if (!note) return "This note could not be saved for the selected clause."
+  if (note === undefined) return t("noteFailed")
+  if (!note) return t("noteDenied")
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/notes`
   revalidatePath(href)
   redirect(`${href}?clause=${note.clause}#note-${note.id}`)
@@ -374,29 +386,30 @@ export async function addClauseNote(organisationId: string, projectId: string, c
 
 export async function writeClauseDiscussion(organisationId: string, projectId: string, contractId: string,
   noteId: string, id: string, kind: ClauseActivityInput["kind"], _previous: string | null, form: FormData) {
-  if (![organisationId, projectId, contractId, noteId, id].every(validUuid)) return "This discussion is unavailable."
+  const t = await getTranslations("projectActions")
+  if (![organisationId, projectId, contractId, noteId, id].every(validUuid)) return t("discussionUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   let input: ClauseActivityInput
   if (kind === "reply") {
     const body = noteText(form.get("body"))
-    if (!body) return "Enter a reply."
+    if (!body) return t("missingReply")
     const mention = form.get("mention")
-    if (mention !== null && mention !== "" && (typeof mention !== "string" || !validUuid(mention))) return "Choose a colleague with access to this discussion."
+    if (mention !== null && mention !== "" && (typeof mention !== "string" || !validUuid(mention))) return t("invalidMention")
     input = { noteId, id, kind, body, mentionId: typeof mention === "string" && mention ? mention : undefined }
   } else if (kind === "assign") {
     const recipient = form.get("assignee")
-    if (typeof recipient !== "string" || (recipient && !validUuid(recipient))) return "Choose an eligible colleague."
+    if (typeof recipient !== "string" || (recipient && !validUuid(recipient))) return t("invalidAssignee")
     input = recipient ? { noteId, id, kind, assigneeId: recipient } : { noteId, id, kind: "unassign" }
   } else {
-    if (kind !== "resolve" && kind !== "reopen") return "This discussion action is unavailable."
+    if (kind !== "resolve" && kind !== "reopen") return t("discussionActionUnavailable")
     input = { noteId, id, kind }
   }
   const result = await recordClauseActivity(identity.runtime.applicationPool, {
     organisationId, projectId, contractId, actorId: identity.actor.id,
   }, input).catch(() => undefined)
-  if (result === undefined) return "Could not update the discussion. Try again."
-  if (!result) return "This discussion is unavailable."
+  if (result === undefined) return t("discussionFailed")
+  if (!result) return t("discussionUnavailable")
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/notes`
   revalidatePath(href)
   redirect(`${href}#note-${noteId}`)
@@ -404,19 +417,20 @@ export async function writeClauseDiscussion(organisationId: string, projectId: s
 
 export async function addProjectFolder(organisationId: string, projectId: string, parentId: string | null, requestId: string,
   _previous: string | null, form: FormData) {
+  const t = await getTranslations("projectActions")
   if (![organisationId, projectId, requestId].every(validUuid) || (parentId !== null && !validUuid(parentId))) {
-    return "This project or parent folder is unavailable."
+    return t("parentFolderUnavailable")
   }
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const title = projectName(form.get("name"))
-  if (!title) return "Enter a folder name of up to " + projectNameLimit + " characters."
+  if (!title) return t("invalidFolderName", { count: projectNameLimit })
 
   const folder = await createProjectFolder(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,
   }, requestId, parentId, title).catch(() => undefined)
-  if (folder === undefined) return "Could not create the folder. Try again."
-  if (!folder) return "This folder could not be created in this project."
+  if (folder === undefined) return t("folderFailed")
+  if (!folder) return t("folderDenied")
   const project = "/workspace/" + organisationId + "/projects/" + projectId
   revalidatePath(projectFoldersHref(project))
   redirect(projectFoldersHref(project, folder.id))
@@ -424,18 +438,19 @@ export async function addProjectFolder(organisationId: string, projectId: string
 
 export async function updateProjectFolderName(organisationId: string, projectId: string, folderId: string, version: number,
   _previous: string | null, form: FormData) {
-  if (![organisationId, projectId, folderId].every(validUuid)) return "This folder is unavailable."
+  const t = await getTranslations("projectActions")
+  if (![organisationId, projectId, folderId].every(validUuid)) return t("folderUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const name = projectName(form.get("name"))
-  if (!name) return "Enter a folder name of up to " + projectNameLimit + " characters."
+  if (!name) return t("invalidFolderName", { count: projectNameLimit })
 
   const result = await renameProjectFolder(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,
   }, folderId, version, name).catch(() => undefined)
-  if (result === "conflict") return "The folder changed. Reopen it before renaming."
-  if (result === "unavailable") return "This folder is unavailable."
-  if (result !== "saved") return "Could not rename the folder. Try again."
+  if (result === "conflict") return t("folderConflict")
+  if (result === "unavailable") return t("folderUnavailable")
+  if (result !== "saved") return t("folderRenameFailed")
   const project = "/workspace/" + organisationId + "/projects/" + projectId
   revalidatePath(projectFoldersHref(project))
   redirect(projectFoldersHref(project, folderId))
@@ -443,20 +458,21 @@ export async function updateProjectFolderName(organisationId: string, projectId:
 
 export async function moveProjectContract(organisationId: string, projectId: string, contractId: string, version: number,
   _previous: string | null, form: FormData) {
+  const t = await getTranslations("projectActions")
   const selected = form.get("folder")
   const folderId = selected === "root" ? null : selected
   if (![organisationId, projectId, contractId].every(validUuid) ||
     (folderId !== null && (typeof folderId !== "string" || !validUuid(folderId))) || selected === null) {
-    return "Choose a destination folder."
+    return t("invalidDestination")
   }
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const moved = await moveContractToFolder(identity.runtime.applicationPool, {
     organisationId, projectId, actorId: identity.actor.id,
   }, { contractId, folderId, version }).catch(() => undefined)
-  if (moved === "conflict") return "The contract moved. Reopen this folder and choose a destination again."
-  if (moved === "unavailable") return "This contract or destination is unavailable."
-  if (moved !== "saved") return "Could not move the contract. Try again."
+  if (moved === "conflict") return t("moveConflict")
+  if (moved === "unavailable") return t("moveUnavailable")
+  if (moved !== "saved") return t("moveFailed")
   const projectHref = "/workspace/" + organisationId + "/projects/" + projectId
   revalidatePath(projectFoldersHref(projectHref))
   redirect(projectFoldersHref(projectHref, folderId ?? undefined))
@@ -464,16 +480,17 @@ export async function moveProjectContract(organisationId: string, projectId: str
 
 export async function writeNoteReaction(organisationId: string, projectId: string, contractId: string,
   noteId: string, _previous: string | null, form: FormData) {
-  if (![organisationId, projectId, contractId, noteId].every(validUuid)) return "This discussion is unavailable."
+  const t = await getTranslations("projectActions")
+  if (![organisationId, projectId, contractId, noteId].every(validUuid)) return t("discussionUnavailable")
   const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return "Could not verify this request."
+  if (!identity) return t("unverified")
   const value = form.get("reaction")
   const [kind, state, ...extra] = typeof value === "string" ? value.split(":") : []
-  if (!validNoteReaction(kind) || (state !== "true" && state !== "false") || extra.length) return "Choose an available reaction."
+  if (!validNoteReaction(kind) || (state !== "true" && state !== "false") || extra.length) return t("invalidReaction")
   const result = await setClauseReaction(identity.runtime.applicationPool, {
     organisationId, projectId, contractId, actorId: identity.actor.id,
   }, { noteId, kind, active: state === "true" }).catch(() => undefined)
-  if (result !== "saved") return "Could not change your reaction. Refresh the discussion and try again."
+  if (result !== "saved") return t("reactionFailed")
   revalidatePath(`/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/notes`)
   return null
 }

@@ -6,8 +6,8 @@ import { diffClauseWording } from "@/lib/clause-wording-diff"
 import Link from "next/link"
 import { integritySnapshotQuery, parseIntegrityRulesVersion } from "@/lib/draft-integrity"
 import { notFound } from "next/navigation"
-import { NextIntlClientProvider } from "next-intl"
-import { getMessages, getTranslations } from "next-intl/server"
+import { NextIntlClientProvider, useFormatter, useTranslations } from "next-intl"
+import { getFormatter, getMessages, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -17,7 +17,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { targetTitle, type OrderedDraft } from "@/lib/contract"
 import type { RevisionLetterhead } from "@/lib/letterheads"
 import { governingLawName, type GoverningLaw } from "@/lib/governing-law"
-import { draftingBriefFields, draftingBriefFieldState, draftingBriefValue } from "@/lib/drafting-brief"
+import { draftingBriefFields, draftingBriefFieldState, type DraftingBrief, type DraftingBriefField } from "@/lib/drafting-brief"
 import { compareSnapshots, snapshotNameLimit } from "@/lib/snapshots"
 import { findStarterVersion } from "@/lib/starter-templates"
 import { listSchedulesOmittedFromCopy, type LinkedScheduleSnapshot } from "@/server/snapshot-schedules"
@@ -41,14 +41,14 @@ import { SigningForm } from "./signing-form"
 import { UndoPreview } from "./undo-preview"
 import { SnapshotCopyForm } from "./snapshot-copy-form"
 import { ContractEditHistory } from "./edit-history"
+import { FindingLabel } from "../finding-label"
 import { ComparisonRationale } from "./comparison-rationale"
 
-const utcDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
-const calendarDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
+// The copied title is saved with the contract, so it does not follow the interface language.
 const copySuffix = " (copy)"
 
-function comparisonWording(text: string, parts: readonly ChangeObject<string>[] | undefined, side: "earlier" | "later") {
-  if (!text) return "Empty clause"
+function comparisonWording(text: string, parts: readonly ChangeObject<string>[] | undefined, side: "earlier" | "later", empty: string) {
+  if (!text) return empty
   if (!parts) return text
   return parts.map((part, index) => {
     if (part.removed) return side === "earlier" ? <del key={index}>{part.value}</del> : null
@@ -68,29 +68,30 @@ function changedDraftVariables(before: OrderedDraft, after: OrderedDraft) {
 }
 
 function SigningDetails({ item }: { item: SigningDeclaration }) {
+  const t = useTranslations("versionHistory")
+  const format = useFormatter()
   return <>
-    <p>Declared signed externally on <time dateTime={item.signedOn}>{calendarDate.format(new Date(item.signedOn))}</time></p>
+    <p>{t.rich("declaredSigned", {
+      date: format.dateTime(new Date(item.signedOn), { dateStyle: "medium" }),
+      time: text => <time dateTime={item.signedOn}>{text}</time>,
+    })}</p>
     <p className="clause-note-body">{item.explanation}</p>
     <span className="discussion-author">{item.author} · <time dateTime={item.declaredAt.toISOString()}>
-      {utcDate.format(item.declaredAt)} UTC
+      {format.dateTime(item.declaredAt, { dateStyle: "medium", timeStyle: "short" })} UTC
     </time></span>
   </>
 }
 
 function OmittedSchedules({ entries, review = false }: { entries: readonly LinkedScheduleSnapshot[]; review?: boolean }) {
+  const t = useTranslations("versionHistory")
+  const copyText = useTranslations("snapshotCopy")
   if (!entries.length) return null
-  return <section aria-label={review ? "Source schedules" : "Schedules left out of the copy"}>
-    <p>{review ? "These links stay with the source snapshot. Choose schedules for the new copy below."
-      : "These schedules will stay linked to the source snapshot. Link the schedules you need after naming a snapshot in the new draft."}</p>
+  return <section aria-label={t(review ? "sourceSchedules" : "omittedSchedules")}>
+    <p>{t(review ? "sourceSchedulesHelp" : "omittedSchedulesHelp")}</p>
     <ul className="list-disc ps-5">{entries.map(schedule => <li key={`${schedule.contractId}:${schedule.snapshotId}`}>
-      {schedule.title} · {schedule.name} · Revision {schedule.revision}
+      {copyText("scheduleOption", schedule)}
     </li>)}</ul>
   </section>
-}
-
-function lawForComparison(law: GoverningLaw | null) {
-  const name = governingLawName(law) ?? "To be selected"
-  return law?.code === "other" ? `${name} · Other legal system` : name
 }
 
 function revisionNumber(value: string | string[] | undefined) {
@@ -160,8 +161,6 @@ export default async function VersionsPage({ params, searchParams }: {
     selected.letterhead?.version !== comparison.letterhead?.version)
   const reviewDatesChanged = selected && (selected.reviewDates.execution !== comparison.reviewDates.execution ||
     selected.reviewDates.assessment !== comparison.reviewDates.assessment)
-  const layoutName = (letterhead: RevisionLetterhead | null) => letterhead
-    ? letterhead.name + " · Version " + letterhead.version : "Plain"
   const changedBriefFields = selected?.canEdit && comparison.canEdit
     ? draftingBriefFields.filter(({ name }) => selected.draftingBrief[name] !== comparison.draftingBrief[name] ||
       draftingBriefFieldState(selected.draftingBrief, name) !== draftingBriefFieldState(comparison.draftingBrief, name))
@@ -182,7 +181,24 @@ export default async function VersionsPage({ params, searchParams }: {
     earlier && organisation && organisation.role !== "reader" && rationaleClauses.length
       ? readComparisonRationale(pool, scope, earlier.revision, later.revision, rationaleClauses).catch(() => null) : undefined,
   ])
-  const [companyText, copyText] = await Promise.all([getTranslations("contractCompanyProfile"), getTranslations("snapshotCopy")])
+  const [companyText, copyText, t, actionText, reviewText, compareText, checkText, letterheadText, briefText, statusText, format] = await Promise.all([
+    getTranslations("contractCompanyProfile"), getTranslations("snapshotCopy"), getTranslations("versionHistory"),
+    getTranslations("versionActions"), getTranslations("versionReview"), getTranslations("versionCompare"),
+    getTranslations("draftCheck"), getTranslations("contractLetterhead"), getTranslations("draftingBrief"),
+    getTranslations("workspaceSearch.reviewStatus"), getFormatter(),
+  ])
+  const savedTime = (at: Date) => format.dateTime(at, { dateStyle: "medium", timeStyle: "short" }) + " UTC"
+  const reviewDate = (date: string | null) => date
+    ? <time dateTime={date}>{format.dateTime(new Date(date), { dateStyle: "medium" })}</time> : compareText("datePending")
+  const layoutName = (letterhead: RevisionLetterhead | null) => letterhead
+    ? compareText("letterhead", { name: letterhead.name, version: letterhead.version }) : letterheadText("plain")
+  const lawForComparison = (law: GoverningLaw | null) => law?.code === "other"
+    ? compareText("otherLaw", { name: law.customName }) : governingLawName(law) ?? checkText("lawPending")
+  const briefValue = (brief: DraftingBrief, name: DraftingBriefField) => {
+    const state = draftingBriefFieldState(brief, name)
+    if (state !== "recorded") return briefText(`statuses.${state}`)
+    return name === "paymentTiming" ? briefText(`paymentTimings.${brief[name]}`) : brief[name]
+  }
   const revisionToName = nameRevision ?? selected?.revision ?? head.revision
   const starterName = findStarterVersion(head.starterId, head.starterVersion)?.title ?? head.starterId
   const defaultCopyTitle = head.title.length + copySuffix.length <= contractTitleLimit ? head.title + copySuffix : head.title
@@ -198,30 +214,30 @@ export default async function VersionsPage({ params, searchParams }: {
       readContract(pool, scope, source.revision), listEditableProjects(pool, scope), getMessages(),
     ]).catch(() => undefined)
     if (!copyDetails) return <IdentityUnavailable />
-    const [saved, projects, { snapshotCopy }] = copyDetails
+    const [saved, projects, { snapshotCopy, versionActions }] = copyDetails
     if (!saved?.canEdit) notFound()
     const sourceProject = projects.find(project => project.id === projectId.toLowerCase())
     if (!sourceProject) notFound()
     const copyRequestId = randomUUID()
     return <IdentityShell wide actions={<SignOutButton />}>
       <Link href={versionsHref + "#snapshot-" + source.id} className="workspace-back">
-        <ArrowLeft size={16} aria-hidden="true" /> Back to version history
+        <ArrowLeft size={16} aria-hidden="true" /> {decisionText("back")}
       </Link>
-      <header className="workspace-intro"><h1>Create a copy</h1><p>{source.name} · Revision {source.revision}</p></header>
+      <header className="workspace-intro"><h1>{t("createCopy")}</h1><p>{source.name} · {t("revision", { revision: source.revision })}</p></header>
       {copySchedules ? <>
         <OmittedSchedules entries={copySchedules.get(source.id) ?? []} review />
-        <NextIntlClientProvider messages={{ snapshotCopy }}>
+        <NextIntlClientProvider messages={{ snapshotCopy, versionActions }}>
           <SnapshotCopyForm key={source.id} initialName={defaultCopyTitle} nameLimit={contractTitleLimit}
             projects={projects} defaultProject={sourceProject.id} requestId={copyRequestId}
             variables={Array.from(draftTextVariables(saved.draft).values())}
             loadSchedules={loadCopyScheduleCandidates.bind(null, organisationId, projectId, contractId, source.id)}
             action={duplicateSnapshot.bind(null, organisationId, projectId, contractId, source.id, copyRequestId, true)} />
         </NextIntlClientProvider>
-      </> : <p role="status">Schedule information is unavailable. Reopen version history before copying.</p>}
+      </> : <p role="status">{t("schedulesUnavailable")}</p>}
     </IdentityShell>
   }
 
-  const [questionsByRevision, questionText] = await Promise.all([
+  const [questionsByRevision, questionText, catalogue] = await Promise.all([
     head.canEdit && organisation?.role === "owner"
       ? Promise.all([...reviewRequests.values()].filter(request => request.canDecide && request.outcome === null).map(async request => {
         const saved = head.revision === request.revision ? Promise.resolve(head)
@@ -231,24 +247,24 @@ export default async function VersionsPage({ params, searchParams }: {
           .catch(() => null)
         return [request.revision, questions] as const
       })).then(entries => new Map(entries)) : undefined,
-    getTranslations("draftingDecisions"),
+    getTranslations("draftingDecisions"), getTranslations("questionCatalogue"),
   ])
 
-  const fileText = await getTranslations("editorFile")
+  const [fileText, { versionActions, versionReview, versionUndo }] = await Promise.all([getTranslations("editorFile"), getMessages()])
 
-  return <IdentityShell wide actions={<SignOutButton />}>
-    <Link href={contractHref} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
+  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ versionActions, versionReview, versionUndo }}>
+    <Link href={contractHref} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {t("back")}</Link>
     <header className="workspace-intro">
       <h1>{head.title}</h1>
-      {starterName && <p>Starter template {starterName} · Version {head.starterVersion}</p>}
+      {starterName && <p>{t("starter", { name: starterName, version: head.starterVersion ?? "" })}</p>}
       {head.canExport && <a className="stored-project-link" href={contractHref + "/decisions"}>{decisionText("title")}</a>}
     </header>
     <section className="workspace-projects" aria-labelledby="named-snapshots-title">
-      <h2 id="named-snapshots-title">Named snapshots</h2>
+      <h2 id="named-snapshots-title">{t("snapshots")}</h2>
       {head.canEdit && <NameForm
         action={nameSnapshot.bind(null, organisationId, projectId, contractId, randomUUID(), revisionToName, showNamedFirst)}
-        label={`Snapshot name for revision ${revisionToName}`} createLabel="Save snapshot"
-        nameLimit={snapshotNameLimit} inputId="item-name" />}
+        label={t("snapshotName", { revision: revisionToName })} createLabel={t("saveSnapshot")}
+        pendingLabel={actionText("creating")} nameLimit={snapshotNameLimit} inputId="item-name" />}
       {snapshots.length ? <ul className="organisation-list">
         {snapshots.map(snapshot => {
           const [current, ...earlier] = signing.get(snapshot.id) ?? []
@@ -263,7 +279,7 @@ export default async function VersionsPage({ params, searchParams }: {
             <div className="organisation-title">
               <strong>{label}</strong>
               {label !== snapshot.name && <span>{labelText("original", { name: snapshot.name })}</span>}
-              <span>Revision {snapshot.revision} · <time dateTime={snapshot.namedAt.toISOString()}>{utcDate.format(snapshot.namedAt)} UTC</time></span>
+              <span>{t("revision", { revision: snapshot.revision })} · <time dateTime={snapshot.namedAt.toISOString()}>{savedTime(snapshot.namedAt)}</time></span>
               {head.canEdit && <details className="snapshot-copy-form">
                 <summary>{labelText("change")}</summary>
                 <NameForm key={labelVersion} label={labelText("field")} initialName={label} nameLimit={snapshotNameLimit}
@@ -275,29 +291,29 @@ export default async function VersionsPage({ params, searchParams }: {
                 <ol className="discussion-history">
                   {history.map((item, index) => <li key={item.version}>
                     <p><strong>{item.label}</strong> · {item.author} ·{" "}
-                      <time dateTime={item.recordedAt.toISOString()}>{utcDate.format(item.recordedAt)} UTC</time>
+                      <time dateTime={item.recordedAt.toISOString()}>{savedTime(item.recordedAt)}</time>
                     </p>
                     <p>{labelText("previous", { label: history[index + 1]?.label ?? snapshot.name })}</p>
                   </li>)}
                 </ol>
               </details>}
               {review?.snapshotId === snapshot.id && <>
-                <p><strong>{approved ? "Approved internally" : review.outcome === "returned" ? "Returned for revision" : "Awaiting review"}</strong>
-                  {" · "}Submitted by {review.author} ·{" "}
-                  <time dateTime={review.submittedAt.toISOString()}>{utcDate.format(review.submittedAt)} UTC</time>
+                <p><strong>{statusText(review.outcome ?? "pending")}</strong>
+                  {" · "}{reviewText("submittedBy", { author: review.author })} ·{" "}
+                  <time dateTime={review.submittedAt.toISOString()}>{savedTime(review.submittedAt)}</time>
                 </p>
-                {review.submittedByViewer && <p>You submitted this revision.</p>}
+                {review.submittedByViewer && <p>{reviewText("submittedByYou")}</p>}
                 {review.decidedAt ? <>
                   <p className="clause-note-body">{review.reason}</p>
-                  <span className="discussion-author">{approved ? "Approved by" : "Returned by"} {review.decidedBy} ·{" "}
-                    <time dateTime={review.decidedAt.toISOString()}>{utcDate.format(review.decidedAt)} UTC</time>
+                  <span className="discussion-author">{reviewText(approved ? "approvedBy" : "returnedBy", { author: review.decidedBy ?? "" })} ·{" "}
+                    <time dateTime={review.decidedAt.toISOString()}>{savedTime(review.decidedAt)}</time>
                   </span>
-                  {approved && <p>Integrity rules version {review.rulesVersion}</p>}
+                  {approved && <p>{reviewText("rulesVersion", { version: review.rulesVersion ?? "" })}</p>}
                   {approved && review.exceptions.length > 0 && <details>
-                    <summary>Accepted risks at approval ({review.exceptions.length})</summary>
+                    <summary>{reviewText("acceptedRisks", { count: review.exceptions.length })}</summary>
                     <ul>{review.exceptions.map(exception => <li key={exception.finding}>
                       <Link href={`${contractHref}/checks?${integritySnapshotQuery(snapshot.id, parseIntegrityRulesVersion(review.rulesVersion) ?? undefined)}#${encodeURIComponent("finding-" + exception.finding)}`}>
-                        {exception.label} · {exception.heading}
+                        <FindingLabel finding={{ id: exception.finding, label: exception.label }} /> · {exception.heading}
                       </Link>
                     </li>)}</ul>
                   </details>}
@@ -309,7 +325,7 @@ export default async function VersionsPage({ params, searchParams }: {
                       <summary>{questionText("review.summary", { count: questions.outstanding.length })}</summary>
                       <ul className="discussion-history">
                         {questions.outstanding.map(question => <li key={question.id}>
-                          <p><strong>{draftingQuestionCopy(question, "text", questionText)}</strong></p>
+                          <p><strong>{draftingQuestionCopy(question, "text", questionText, catalogue)}</strong></p>
                           <p>{questionText(question.status === "needsReview" ? "needsReview" : `review.${question.status}`)} · {question.heading}</p>
                         </li>)}
                       </ul>
@@ -322,10 +338,10 @@ export default async function VersionsPage({ params, searchParams }: {
                 </>}
               </>}
               {review && review.snapshotId !== snapshot.id &&
-                <Link href={`${versionsHref}#snapshot-${review.snapshotId}`}>Review request for revision {review.revision}</Link>}
+                <Link href={`${versionsHref}#snapshot-${review.snapshotId}`}>{reviewText("requestFor", { revision: review.revision })}</Link>}
               {current && <SigningDetails item={current} />}
               {earlier.length > 0 && <details className="snapshot-signing-form">
-                <summary>Earlier declarations</summary>
+                <summary>{t("earlierDeclarations")}</summary>
                 <ol className="discussion-history">
                   {earlier.map(item => <li key={item.id}><SigningDetails item={item} /></li>)}
                 </ol>
@@ -333,30 +349,30 @@ export default async function VersionsPage({ params, searchParams }: {
               {head.canEdit && <SigningForm key={current?.id ?? snapshot.id} declaration={current}
                 action={declareSnapshotSigned.bind(null, organisationId, projectId, contractId, snapshot.id, declarationId, current?.id ?? null)} />}
               {head.canEdit && <details className="snapshot-copy-form">
-                <summary aria-label={`Create a draft from this snapshot (${label})`}>Create a draft from this snapshot</summary>
-                <p>The new draft starts at revision 1. Review the parties, dates and amounts carried over from this snapshot.</p>
+                <summary aria-label={t("createDraftFrom", { name: label })}>{t("createDraft")}</summary>
+                <p>{t("createDraftHelp")}</p>
                 {copySchedules ? <>
                   <OmittedSchedules entries={copySchedules.get(snapshot.id) ?? []} />
                   <NameForm action={duplicateSnapshot.bind(null, organisationId, projectId, contractId, snapshot.id, randomUUID(), false)}
-                    label="New draft title" createLabel="Create copy" nameLimit={contractTitleLimit}
-                    initialName={defaultCopyTitle} />
-                </> : <p role="status">Schedule information is unavailable. Reopen version history before copying.</p>}
+                    label={actionText("copy.title")} createLabel={actionText("copy.submit")} pendingLabel={actionText("creating")}
+                    nameLimit={contractTitleLimit} initialName={defaultCopyTitle} />
+                </> : <p role="status">{t("schedulesUnavailable")}</p>}
                 <Link className="workspace-back" href={versionsHref + "?copy=" + snapshot.id}>{copyText("reviewOptions")}</Link>
               </details>}
             </div>
             <div className="version-actions">
-              <Link href={contractLink(contractHref, { revision: snapshot.revision })} aria-label={`Open snapshot ${label}`}>Open</Link>
-              <Link href={`${versionsHref}?compare=${snapshot.revision}`} aria-label={`Compare snapshot ${label}`}>Compare</Link>
-              <Link href={`${versionsHref}/${snapshot.id}/schedules`} aria-label={`Schedules for snapshot ${label}`}>Schedules</Link>
+              <Link href={contractLink(contractHref, { revision: snapshot.revision })} aria-label={t("openSnapshot", { name: label })}>{t("open")}</Link>
+              <Link href={`${versionsHref}?compare=${snapshot.revision}`} aria-label={t("compareSnapshot", { name: label })}>{t("compare")}</Link>
+              <Link href={`${versionsHref}/${snapshot.id}/schedules`} aria-label={t("schedulesFor", { name: label })}>{t("schedules")}</Link>
               {head.canExport && <Link href={`${versionsHref}/${snapshot.id}/print`}
-                aria-label={`Print view for snapshot ${label}`}>Print view</Link>}
+                aria-label={t("printViewFor", { name: label })}>{t("printView")}</Link>}
               {head.canExport && <a href={`${versionsHref}/${snapshot.id}/rationale`} download
                 aria-label={rationaleText("downloadSnapshot", { name: label })}>{rationaleText("download")}</a>}
               {(head.canExport || organisation?.role === "reviewer") && <Link href={`${contractHref}/checks?snapshot=${snapshot.id}`}
-                aria-label={`Check integrity of snapshot ${label}`}>Check integrity</Link>}
+                aria-label={t("checkIntegrityOf", { name: label })}>{t("checkIntegrity")}</Link>}
               {head.canEdit && <Link href={`/workspace/${organisationId}/projects/${projectId}/templates/project?${new URLSearchParams({
                 contract: contractId, snapshot: snapshot.id,
-              })}`} aria-label={`Create a template outline from ${label}`}>Use outline</Link>}
+              })}`} aria-label={t("outlineFrom", { name: label })}>{t("useOutline")}</Link>}
               {head.canEdit && !review && <ReviewRequestForm
                 action={requestSnapshotReview.bind(null, organisationId, projectId, contractId, snapshot.id)} />}
               {head.canEdit && <RestoreSnapshotForm name={label}
@@ -364,85 +380,85 @@ export default async function VersionsPage({ params, searchParams }: {
             </div>
           </li>
         })}
-      </ul> : <p className="projects-empty">No named snapshots yet.</p>}
+      </ul> : <p className="projects-empty">{t("noSnapshots")}</p>}
     </section>
     {undoPreview}
     {editHistory ? <ContractEditHistory history={editHistory} contractHref={contractHref} versionsHref={versionsHref} actorId={identity.actor.id}
       before={before} compare={compare} against={against} /> : <section className="workspace-projects" aria-labelledby="version-history-title">
-      <h2 id="version-history-title">Version history</h2>
+      <h2 id="version-history-title">{t("title")}</h2>
       <details className="individual-revisions" open={!showNamedFirst}>
         <summary>{fileText("savedRevisions")}</summary>
         <Link className="workspace-back" href={versionsHref + "?history=edits#edit-history-title"}>{editHistoryText("open")}</Link>
         {revisions.length > 0 ? <ul className="organisation-list">
           {revisions.map(revision => <li key={revision.revision} id={"revision-" + revision.revision} className="version-row">
             <div className="organisation-title">
-              <strong>Revision {revision.revision}{revision.revision === head.revision && " · Current"}</strong>
+              <strong>{t(revision.revision === head.revision ? "currentRevision" : "revision", { revision: revision.revision })}</strong>
               <span>
-                {revision.authorName}{revision.authorId === identity.actor.id && " (you)"} ·{" "}
-                <time dateTime={revision.savedAt.toISOString()}>{utcDate.format(revision.savedAt)} UTC</time>
+                {revision.authorId === identity.actor.id ? editHistoryText("you", { name: revision.authorName }) : revision.authorName} ·{" "}
+                <time dateTime={revision.savedAt.toISOString()}>{savedTime(revision.savedAt)}</time>
               </span>
-              {revision.restoredFrom !== null && <span>Restored from revision {revision.restoredFrom}</span>}
+              {revision.restoredFrom !== null && <span>{editHistoryText("restored", { revision: revision.restoredFrom })}</span>}
               {revision.undoesRevision !== null &&
                 <Link href={contractLink(contractHref, { revision: revision.undoesRevision })}>
-                  Reverses revision {revision.undoesRevision}
+                  {t("reverses", { revision: revision.undoesRevision })}
                 </Link>}
             </div>
             <div className="version-actions">
               <Link href={contractLink(contractHref, { revision: revision.revision })}
-                aria-label={`Open revision ${revision.revision}`}>Open</Link>
+                aria-label={t("openRevision", { revision: revision.revision })}>{t("open")}</Link>
               <Link href={`${versionsHref}/search?revision=${revision.revision}`} prefetch={false}
                 aria-label={revisionSearch("open", { revision: revision.revision })}>{revisionSearch("link")}</Link>
               {revision.revision !== head.revision &&
                 <Link href={`${versionsHref}?compare=${revision.revision}${before ? "&before=" + before : ""}`}
                   aria-current={compare === revision.revision && against === undefined ? "location" : undefined}
-                  aria-label={`Compare revision ${revision.revision}`}>Compare</Link>}
+                  aria-label={t("compareRevision", { revision: revision.revision })}>{t("compare")}</Link>}
               {revision.revision > 1 && <Link
                 href={`${versionsHref}?compare=${revision.revision - 1}&against=${revision.revision}${before ? "&before=" + before : ""}#version-comparison-title`}
                 aria-current={compare === revision.revision - 1 && against === revision.revision ? "location" : undefined}
-                aria-label={`View changes saved in revision ${revision.revision}`}>
-                Changes from previous save
+                aria-label={t("changesIn", { revision: revision.revision })}>
+                {t("changes")}
               </Link>}
               {head.canEdit && revision.revision > 1 &&
                 <Link href={versionsHref + "?undo=" + revision.revision + (before ? "&before=" + before : "") + "#historical-undo-title"}
-                  aria-label={"Preview undo of revision " + revision.revision}>Preview undo</Link>}
+                  aria-label={t("previewUndoOf", { revision: revision.revision })}>{t("previewUndo")}</Link>}
             </div>
           </li>)}
-        </ul> : <p className="projects-empty">No older revisions.</p>}
-        {(before || olderThan) && <nav className="revision-navigation" aria-label="Revision pages">
-          {before && <Link href={versionsHref}>Newest revisions</Link>}
-          {olderThan && <Link href={`${versionsHref}?before=${olderThan}`}>Older revisions</Link>}
+        </ul> : <p className="projects-empty">{t("noRevisions")}</p>}
+        {(before || olderThan) && <nav className="revision-navigation" aria-label={t("pages")}>
+          {before && <Link href={versionsHref}>{t("newest")}</Link>}
+          {olderThan && <Link href={`${versionsHref}?before=${olderThan}`}>{t("older")}</Link>}
         </nav>}
       </details>
     </section>}
 
     {selected && <section className="workspace-projects snapshot-comparison" aria-labelledby="version-comparison-title">
-      <h2 id="version-comparison-title">Revision {selected.revision} compared with {comparison.revision}</h2>
+      <h2 id="version-comparison-title">{compareText("title", { revision: selected.revision, other: comparison.revision })}</h2>
       <form className="version-comparison-form">
         <input type="hidden" name="compare" value={selected.revision} />
         {showingEdits && <input type="hidden" name="history" value="edits" />}
         {before && <input type="hidden" name="before" value={before} />}
         <div className="identity-input">
-          <label htmlFor="compare-against">Compare against</label>
+          <label htmlFor="compare-against">{compareText("against")}</label>
           <select id="compare-against" name="against" defaultValue={against ?? head.revision}>
             {comparisonRevisions.map(revision => <option key={revision} value={revision}>
-              Revision {revision}{revision === head.revision ? " · Current when opened" : ""}
+              {compareText(revision === head.revision ? "currentRevision" : "revision", { revision })}
             </option>)}
           </select>
         </div>
-        <button type="submit" className={buttonVariants({ variant: "outline" })}>Compare revisions</button>
+        <button type="submit" className={buttonVariants({ variant: "outline" })}>{compareText("submit")}</button>
       </form>
       {lawChanged && <section aria-labelledby="comparison-governing-law">
-        <h3 id="comparison-governing-law">Governing law changed</h3>
+        <h3 id="comparison-governing-law">{editHistoryText("settings.governingLaw")}</h3>
         <dl className="snapshot-text">
-          <div><dt>Revision {selected.revision}</dt><dd>{lawForComparison(selected.governingLaw)}</dd></div>
-          <div><dt>Revision {comparison.revision}</dt><dd>{lawForComparison(comparison.governingLaw)}</dd></div>
+          <div><dt>{compareText("revision", { revision: selected.revision })}</dt><dd>{lawForComparison(selected.governingLaw)}</dd></div>
+          <div><dt>{compareText("revision", { revision: comparison.revision })}</dt><dd>{lawForComparison(comparison.governingLaw)}</dd></div>
         </dl>
       </section>}
       {letterheadChanged && <section aria-labelledby="comparison-client-layout">
-        <h3 id="comparison-client-layout">Client layout changed</h3>
+        <h3 id="comparison-client-layout">{editHistoryText("settings.letterhead")}</h3>
         <dl className="snapshot-text">
-          <div><dt>Revision {selected.revision}</dt><dd>{layoutName(selected.letterhead)}</dd></div>
-          <div><dt>Revision {comparison.revision}</dt><dd>{layoutName(comparison.letterhead)}</dd></div>
+          <div><dt>{compareText("revision", { revision: selected.revision })}</dt><dd>{layoutName(selected.letterhead)}</dd></div>
+          <div><dt>{compareText("revision", { revision: comparison.revision })}</dt><dd>{layoutName(comparison.letterhead)}</dd></div>
         </dl>
       </section>}
       {selected && organisation?.role === "owner" && selected.companyProfileVersion !== comparison.companyProfileVersion &&
@@ -457,27 +473,27 @@ export default async function VersionsPage({ params, searchParams }: {
           </dl>
         </section>}
       {reviewDatesChanged && <section aria-labelledby="comparison-review-dates">
-        <h3 id="comparison-review-dates">Review dates changed</h3>
+        <h3 id="comparison-review-dates">{editHistoryText("settings.reviewDates")}</h3>
         <div className="snapshot-text">
           {[selected, comparison].map(({ revision, reviewDates }) => <div key={revision}>
-            <h4>Revision {revision}</h4>
+            <h4>{compareText("revision", { revision })}</h4>
             <dl>
-              <dt>Intended execution date</dt>
-              <dd>{reviewDates.execution ? <time dateTime={reviewDates.execution}>{calendarDate.format(new Date(reviewDates.execution))}</time> : "To be decided"}</dd>
-              <dt>Assessment date</dt>
-              <dd>{reviewDates.assessment ? <time dateTime={reviewDates.assessment}>{calendarDate.format(new Date(reviewDates.assessment))}</time> : "To be decided"}</dd>
+              <dt>{checkText("execution")}</dt>
+              <dd>{reviewDate(reviewDates.execution)}</dd>
+              <dt>{checkText("assessment")}</dt>
+              <dd>{reviewDate(reviewDates.assessment)}</dd>
             </dl>
           </div>)}
         </div>
       </section>}
       {changedBriefFields.length > 0 && <section aria-labelledby="comparison-drafting-brief">
-        <h3 id="comparison-drafting-brief">Drafting brief changed</h3>
+        <h3 id="comparison-drafting-brief">{editHistoryText("settings.draftingBrief")}</h3>
         <div className="snapshot-text">
           {[selected, comparison].map(({ revision, draftingBrief }) => <div key={revision}>
-            <h4>Revision {revision}</h4>
+            <h4>{compareText("revision", { revision })}</h4>
             <dl>
-              {changedBriefFields.map(({ name, label }) => <div key={name}>
-                <dt>{label}</dt><dd>{draftingBriefValue(draftingBrief, name) ?? "Open"}</dd>
+              {changedBriefFields.map(({ name }) => <div key={name}>
+                <dt>{briefText(`fields.${name}`)}</dt><dd>{briefValue(draftingBrief, name)}</dd>
               </div>)}
             </dl>
           </div>)}
@@ -489,13 +505,13 @@ export default async function VersionsPage({ params, searchParams }: {
           {variableChanges.map(({ id, earlier: previous, later: current }) => <li key={id}>
             <div className="snapshot-text">
               <div>
-                <h4>{comparisonText("revision", { revision: earlier.revision })}</h4>
+                <h4>{compareText("revision", { revision: earlier.revision })}</h4>
                 {previous
                   ? <dl><dt>{previous.name}</dt><dd>{previous.value}</dd></dl>
                   : <p>{comparisonText("variableAbsent")}</p>}
               </div>
               <div>
-                <h4>{comparisonText("revision", { revision: later.revision })}</h4>
+                <h4>{compareText("revision", { revision: later.revision })}</h4>
                 {current
                   ? <dl><dt>{current.name}</dt><dd>{current.value}</dd></dl>
                   : <p>{comparisonText("variableAbsent")}</p>}
@@ -505,7 +521,7 @@ export default async function VersionsPage({ params, searchParams }: {
         </ul>
       </section>}
       {rationalePreviews === null && <p role="status">{rationaleText("comparisonUnavailable")}</p>}
-      {changes.length === 0 && <p className="projects-empty">The saved text matches.</p>}
+      {changes.length === 0 && <p className="projects-empty">{compareText("matches")}</p>}
       {changes.map(change => {
         const before = change.previous
         const after = change.current
@@ -516,20 +532,20 @@ export default async function VersionsPage({ params, searchParams }: {
         const parts = edited && before && after && before.text !== after.text
           ? diffClauseWording(before.text, after.text) : undefined
         return <details key={change.id} open>
-          <summary>{change.title} <span>{change.kinds.join(", ")}</span>
+          <summary>{change.title} <span>{change.kinds.map(kind => compareText(`kinds.${kind}`)).join(", ")}</span>
             {headingChanged && <span> · {comparisonText("headingChanged")}</span>}
           </summary>
           <div className="snapshot-text">
-            {before && <div><h3>Clause {before.number} in revision {earlier?.revision}</h3>
+            {before && <div><h3>{compareText("clause", { number: before.number, revision: earlier?.revision ?? "" })}</h3>
               {headingChanged && <p className="compared-clause-heading"><del>{previousTitle}</del></p>}
-              <p>{comparisonWording(before.text, parts, "earlier")}</p></div>}
-            {after && <div><h3>Clause {after.number} in revision {later.revision}</h3>
+              <p>{comparisonWording(before.text, parts, "earlier", checkText("emptyClause"))}</p></div>}
+            {after && <div><h3>{compareText("clause", { number: after.number, revision: later.revision })}</h3>
               {headingChanged && <p className="compared-clause-heading"><ins>{change.title}</ins></p>}
-              <p>{comparisonWording(after.text, parts, "later")}</p></div>}
+              <p>{comparisonWording(after.text, parts, "later", checkText("emptyClause"))}</p></div>}
           </div>
           {rationale && <ComparisonRationale href={contractHref} clause={change.id} preview={rationale} />}
         </details>
       })}
     </section>}
-  </IdentityShell>
+  </NextIntlClientProvider></IdentityShell>
 }

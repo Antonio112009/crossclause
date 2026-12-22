@@ -8,9 +8,10 @@ import type { Editor } from "@tiptap/react"
 import { closeHistory } from "@tiptap/pm/history"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import { Link2, X } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { isClauseId, isTarget, referenceRelationship, referenceRelationshipLabels, referenceWording, referenceWordingLimit,
-  targetClause, targetTitle, type OrderedDraft, type Target } from "@/lib/contract"
+  targetClause, targetTitle, type OrderedDraft, type ReferenceRelationship, type Target } from "@/lib/contract"
 
 type LinkSelection = {
   doc: ProseMirrorNode; from: number; to: number; wording?: string; target?: Target
@@ -23,6 +24,7 @@ export function ClauseLinkDialog({ editor, draft, triggerRef, editing }: {
   triggerRef?: Ref<HTMLButtonElement>
   editing?: { source: HTMLButtonElement; onChange: () => void }
 }) {
+  const t = useTranslations("clauseLink")
   const dialog = useRef<HTMLDialogElement>(null)
   const [selection, setSelection] = useState<LinkSelection | null>(null)
   const [shown, setShown] = useState(false)
@@ -45,7 +47,7 @@ export function ClauseLinkDialog({ editor, draft, triggerRef, editing }: {
       const target = reference?.attrs.target
       if (position === null || reference?.type.name !== "reference" || !isTarget(target) || source.dataset.reference !== target) {
         setSelection(null)
-        setMessage("Open this reference again to edit its current source.")
+        setMessage(t("reopenReference"))
       } else {
         setSelection({ doc, from: position, to: position + reference.nodeSize, target,
           wording: referenceWording(reference.attrs.wording), relationship: referenceRelationship(reference.attrs.relationship),
@@ -53,7 +55,7 @@ export function ClauseLinkDialog({ editor, draft, triggerRef, editing }: {
       }
     } else if (!$from.sameParent($to) || !$from.parent.inlineContent) {
       setSelection(null)
-      setMessage("Place the cursor or select words within one paragraph.")
+      setMessage(t("cursor"))
     } else {
       let containsInlineNode = false
       doc.nodesBetween(from, to, node => { if (node.isInline && !node.isText) containsInlineNode = true })
@@ -66,14 +68,14 @@ export function ClauseLinkDialog({ editor, draft, triggerRef, editing }: {
   function apply(content: JSONContent | null) {
     const chosen = selection
     if (!editor.isEditable || !chosen || !editor.state.doc.eq(chosen.doc)) {
-      setMessage("Reopen the link picker to use the current document.")
+      setMessage(t("reopen"))
       return
     }
     const range = { from: chosen.from, to: chosen.to }
     const transaction = editor.chain().command(({ tr }) => { closeHistory(tr); return true })
     const changed = content ? transaction.insertContentAt(range, content).run() : transaction.deleteRange(range).run()
     if (!changed || editor.state.doc.eq(chosen.doc)) {
-      setMessage(editing ? "The reference has no changes to save." : "Could not insert a link at this selection.")
+      setMessage(t(editing ? "unchanged" : "insertFailed"))
       return
     }
     editor.view.dispatch(closeHistory(editor.state.tr))
@@ -87,7 +89,7 @@ export function ClauseLinkDialog({ editor, draft, triggerRef, editing }: {
     const form = new FormData(event.currentTarget)
     const destination = form.get("target")
     if (!isClauseId(destination) || !draft.order.includes(destination)) {
-      setMessage("Choose a destination clause.")
+      setMessage(t("destinationRequired"))
       return
     }
 
@@ -96,7 +98,7 @@ export function ClauseLinkDialog({ editor, draft, triggerRef, editing }: {
     const inputWording = form.get("wording")
     const wording = editing ? referenceWording(inputWording) : form.get("keepWording") === "on" ? selection?.wording : undefined
     if (editing && typeof inputWording === "string" && inputWording.trim() && !wording) {
-      setMessage("Enter link wording on a single line.")
+      setMessage(t("invalidWording"))
       return
     }
     apply({ type: "reference", attrs: { target, relationship: referenceRelationship(form.get("relationship")), wording },
@@ -104,7 +106,7 @@ export function ClauseLinkDialog({ editor, draft, triggerRef, editing }: {
   }
 
   const wording = selection?.wording
-  const label = editing ? "Edit this reference" : "Insert clause reference"
+  const label = t(editing ? "edit" : "insertTitle")
   const destination = selection?.target ? targetClause(selection.target) : null
   const destinations = selection ? [...clauseOutline(draft).values()].map(({ id: clause, number }) => ({ clause, number, title: targetTitle(clause, draft.clauses) })) : []
   const repeatedHeading = new Set(destinations.map(({ title }) => title.toLocaleLowerCase("en-GB"))).size < destinations.length
@@ -121,35 +123,35 @@ export function ClauseLinkDialog({ editor, draft, triggerRef, editing }: {
       onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
       <header className="snapshot-header">
         <h2 id={`${id}-title`}>{label}</h2>
-        <Button size="icon-sm" variant="ghost" type="button" aria-label="Close clause reference" onClick={() => dialog.current?.close()}><X /></Button>
+        <Button size="icon-sm" variant="ghost" type="button" aria-label={t("close")} onClick={() => dialog.current?.close()}><X /></Button>
       </header>
       <form className="contract-share-body clause-link-form" onSubmit={save}>
         {selection && <>
           <div className="identity-input">
-            <label htmlFor={`${id}-target`}>Destination clause</label>
+            <label htmlFor={`${id}-target`}>{t("destination")}</label>
             <select id={`${id}-target`} name="target" defaultValue={destination && draft.order.includes(destination) ? destination : ""}
               aria-describedby={repeatedHeading ? `${id}-duplicate` : undefined} required autoFocus>
-              <option value="" disabled>Choose a clause</option>
+              <option value="" disabled>{t("choose")}</option>
               {destinations.map(({ clause, number, title }) => <option key={clause} value={clause}>{number}. {title}</option>)}
             </select>
-            {repeatedHeading && <p id={`${id}-duplicate`}>Use clause numbers to distinguish clauses with the same heading.</p>}
+            {repeatedHeading && <p id={`${id}-duplicate`}>{t("repeated")}</p>}
           </div>
           <div className="identity-input">
-            <label htmlFor={`${id}-relationship`}>Link type</label>
+            <label htmlFor={`${id}-relationship`}>{t("type")}</label>
             <select id={`${id}-relationship`} name="relationship" defaultValue={selection.relationship ?? "cross-reference"}>
-              {Object.entries(referenceRelationshipLabels).map(([relation, label]) =>
-                <option key={relation} value={relation}>{label}</option>)}
+              {(Object.keys(referenceRelationshipLabels) as ReferenceRelationship[]).map(relation =>
+                <option key={relation} value={relation}>{t(`relationships.${relation}`)}</option>)}
             </select>
           </div>
           {editing ? <div className="identity-input">
-            <label htmlFor={`${id}-wording`}>Link wording</label>
+            <label htmlFor={`${id}-wording`}>{t("wording")}</label>
             <input id={`${id}-wording`} name="wording" defaultValue={wording} maxLength={referenceWordingLimit} />
           </div> : wording && <label className="clause-link-wording">
-            <input type="checkbox" name="keepWording" defaultChecked /> Keep “{wording}” as the link text
+            <input type="checkbox" name="keepWording" defaultChecked /> {t("keepWording", { wording })}
           </label>}
-          <Button type="submit">{editing ? "Save reference" : "Insert reference"}</Button>
+          <Button type="submit">{t(editing ? "save" : "insert")}</Button>
           {editing && <Button type="button" variant="outline" onClick={() =>
-            apply(wording ? { type: "text", text: wording, marks: selection.marks } : null)}>Remove link</Button>}
+            apply(wording ? { type: "text", text: wording, marks: selection.marks } : null)}>{t("remove")}</Button>}
         </>}
         {message && <p role="alert" className="identity-error">{message}</p>}
       </form>

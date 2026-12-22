@@ -2,7 +2,8 @@
 import { createHash, randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getLocale, getTranslations } from "next-intl/server"
+import { NextIntlClientProvider } from "next-intl"
+import { getLocale, getMessages, getTranslations } from "next-intl/server"
 import { ArrowLeft, ArrowRight, FileText } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
 import { ContractListLayout } from "@/components/contract-list-layout"
@@ -63,7 +64,9 @@ export default async function ProjectPage({ params, searchParams }: {
   const parent = await Promise.all([readProject(pool, scope, projectId), readOrganisation(pool, scope)]).catch(() => null)
   if (!parent) return <IdentityUnavailable />
   const [project, organisation] = parent
-  const [locale, t, home] = await Promise.all([getLocale(), getTranslations("project"), getTranslations("home")])
+  const [locale, t, home, { governingLawFields, project: projectMessages }] = await Promise.all([
+    getLocale(), getTranslations("project"), getTranslations("home"), getMessages(),
+  ])
   if (!project || !organisation) notFound()
   const projectScope = { ...scope, projectId }
   const results = await Promise.all([
@@ -128,7 +131,7 @@ export default async function ProjectPage({ params, searchParams }: {
     return query.size ? projectHref + "?" + query : projectHref
   }
 
-  return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
+  return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}><NextIntlClientProvider messages={{ governingLawFields, project: projectMessages }}>
     <Link href={`/workspace/${organisationId}`} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {organisation.name}
     </Link>
@@ -151,10 +154,7 @@ export default async function ProjectPage({ params, searchParams }: {
       <h2 id="project-contracts-title">{t("contracts")}</h2>
       {canCreate && <div className="contract-create-actions">
         <DraftCreationForm action={addContract.bind(null, organisationId, projectId, randomUUID())}
-          createLabel={t("createBlank")} nameLimit={contractTitleLimit}
-          labels={{ title: t("contractTitle"), creating: t("creating"), lawFields: {
-            law: t("governingLaw"), later: t("chooseLawLater"), other: t("otherLaw"), custom: t("customLaw"),
-          } }} />
+          createLabel={t("createBlank")} nameLimit={contractTitleLimit} />
         <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/templates"}>{t("browseStarters")}</Link>
       </div>}
       <nav className="revision-navigation" aria-label={t("contractList")}>
@@ -163,7 +163,6 @@ export default async function ProjectPage({ params, searchParams }: {
       </nav>
       <ContractTagFilter key={`[${reviewFilter ?? ""},${contractType ?? ""},${recordedParty ?? ""},${tagFilter.selected ?? ""}]`}
         action={projectHref} choices={tagFilter.choices} selected={tagFilter.selected}
-        labels={{ tag: t("tag"), all: t("allTags"), apply: t("applyFilters") }}
         context={favouritesOnly ? { name: "view", value: "favourites" } : undefined}>
         {canSeeReview && <div className="identity-input">
           <label htmlFor="contract-review-filter">{t("reviewStatus")}</label>
@@ -177,7 +176,7 @@ export default async function ProjectPage({ params, searchParams }: {
         <ProjectListFacet name="party" label={t("recordedParty")} all={t("allRecordedParties")}
           choices={sortedFacets(parties)} selected={recordedParty} />
       </ContractTagFilter>
-      <ContractListLayout key={projectId} labels={{ group: t("layout"), list: t("list"), cards: t("cards") }} storageKey={`crossclause:contract-layout:${identity.actor.id}:${projectId}`}>
+      <ContractListLayout key={projectId} storageKey={`crossclause:contract-layout:${identity.actor.id}:${projectId}`}>
         {visible.length ? groups.filter(group => group.items.length > 0).map(group => <section key={group.title} className="contract-layout-group"
           aria-label={group.title || (favouritesOnly ? t("otherFavourites") : t("otherContracts"))}>
           {group.title && <h3>{group.title}</h3>}
@@ -214,5 +213,5 @@ export default async function ProjectPage({ params, searchParams }: {
           favouritesOnly ? t("emptyFavourites") : t("empty")}</p>}
       </ContractListLayout>
     </section>
-  </IdentityShell>
+  </NextIntlClientProvider></IdentityShell>
 }

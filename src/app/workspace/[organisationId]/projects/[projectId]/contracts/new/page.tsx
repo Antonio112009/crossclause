@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto"
 import { ArrowLeft, ArrowRight, Copy, FilePlus2, FileText, FileUp, LayoutTemplate, MessageSquare } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getLocale, getTranslations } from "next-intl/server"
+import { NextIntlClientProvider } from "next-intl"
+import { getLocale, getMessages, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { DraftCreationForm } from "@/components/draft-creation-form"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -66,8 +67,8 @@ export default async function NewContractPage({ params, searchParams }: {
   const sources = method === "copy" ? await projectSnapshotSources(pool, scope).catch(() => undefined) : []
   if (!recent || !sources) return <IdentityUnavailable />
 
-  const [locale, t, projectText, home] = await Promise.all([
-    getLocale(), getTranslations("creationChooser"), getTranslations("project"), getTranslations("home"),
+  const [locale, t, projectText, home, { governingLawFields, project: projectMessages }] = await Promise.all([
+    getLocale(), getTranslations("creationChooser"), getTranslations("project"), getTranslations("home"), getMessages(),
   ])
   return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
     <Link href={method === undefined ? projectHref : href} className="workspace-back">
@@ -97,11 +98,10 @@ export default async function NewContractPage({ params, searchParams }: {
       </section>}
     </>}
     {method === "blank" && <div className="contract-create-actions">
-      <DraftCreationForm action={addContract.bind(null, organisationId, projectId, randomUUID())}
-        createLabel={projectText("createBlank")} nameLimit={contractTitleLimit}
-        labels={{ title: projectText("contractTitle"), creating: projectText("creating"), lawFields: {
-          law: projectText("governingLaw"), later: projectText("chooseLawLater"), other: projectText("otherLaw"), custom: projectText("customLaw"),
-        } }} />
+      <NextIntlClientProvider messages={{ governingLawFields, project: projectMessages }}>
+        <DraftCreationForm action={addContract.bind(null, organisationId, projectId, randomUUID())}
+          createLabel={projectText("createBlank")} nameLimit={contractTitleLimit} />
+      </NextIntlClientProvider>
       <Link href={projectHref} className="workspace-back">{t("cancel")}</Link>
     </div>}
     {method === "copy" && <section className="workspace-projects" aria-labelledby="copy-source-title">

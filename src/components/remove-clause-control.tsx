@@ -6,9 +6,11 @@ import { useId, useRef, useState, type FormEvent } from "react"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import type { Editor } from "@tiptap/react"
 import { Trash2, X } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
+import { useTargetLabel } from "@/components/use-target-label"
 import { clauseImpact, type ClauseImpactPath } from "@/lib/clause-impact"
-import { clauseAt, draftFromEditor, removeClauseInEditor, targetLabel, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
+import { clauseAt, draftFromEditor, removeClauseInEditor, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 
 type Removal = { clause: ClauseId; doc: ProseMirrorNode; draft: OrderedDraft; impact: ClauseImpactPath[] }
 
@@ -18,6 +20,9 @@ export function RemoveClauseControl({ clause, disabled, editor, selectClause }: 
   editor: Editor | null
   selectClause: (clause: ClauseId) => void
 }) {
+  const t = useTranslations("removeClause")
+  const impactText = useTranslations("clauseImpact")
+  const targetLabel = useTargetLabel()
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const [removal, setRemoval] = useState<Removal>()
@@ -56,26 +61,28 @@ export function RemoveClauseControl({ clause, disabled, editor, selectClause }: 
 
   return <>
     <Button size="icon-sm" variant="ghost" type="button" disabled={disabled} aria-haspopup="dialog"
-      aria-label="Remove selected clause" title="Remove selected clause" onClick={open}><Trash2 /></Button>
+      aria-label={t("trigger")} title={t("trigger")} onClick={open}><Trash2 /></Button>
     <dialog ref={dialog} className="snapshot-dialog contract-commands" aria-labelledby={heading}
       onClose={() => setRemoval(undefined)} onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
       <header className="snapshot-header">
-        <h2 id={heading}>Review links before removing a clause</h2>
-        <Button size="icon-sm" variant="ghost" aria-label="Close removal warning" onClick={() => dialog.current?.close()}><X /></Button>
+        <h2 id={heading}>{t("title")}</h2>
+        <Button size="icon-sm" variant="ghost" aria-label={t("close")} onClick={() => dialog.current?.close()}><X /></Button>
       </header>
       {removal && <form className="snapshot-body identity-form" onSubmit={confirm}>
-        <p>Removing <strong>{targetTitle(removal.clause, removal.draft.clauses)}</strong> affects these clauses.</p>
+        <p>{t.rich("affects", {
+          title: targetTitle(removal.clause, removal.draft.clauses), strong: text => <strong>{text}</strong>,
+        })}</p>
         <ul className="list-disc space-y-2 pl-5">
           {removal.impact.map(({ clause: id, via }) => <li key={id}>
             <strong>{targetLabel(id, clauseOutline(removal.draft))} · {targetTitle(id, removal.draft.clauses)}</strong>
-            <p>{via.length ? `Via ${via.map(link => targetTitle(link, removal.draft.clauses)).join(" → ")}`
-              : "Direct reference will remain unresolved"}</p>
+            <p>{via.length ? impactText("via", { path: via.map(link => targetTitle(link, removal.draft.clauses)).join(" → ") })
+              : t("direct")}</p>
           </li>)}
         </ul>
-        {error && <p className="identity-error" role="alert">The draft changed. Close this dialogue and review the current links.</p>}
+        {error && <p className="identity-error" role="alert">{t("stale")}</p>}
         <div className="flex gap-2">
-          <Button type="button" variant="outline" autoFocus onClick={() => dialog.current?.close()}>Cancel</Button>
-          <Button type="submit" variant="destructive" disabled={error}>Remove clause</Button>
+          <Button type="button" variant="outline" autoFocus onClick={() => dialog.current?.close()}>{t("cancel")}</Button>
+          <Button type="submit" variant="destructive" disabled={error}>{t("submit")}</Button>
         </div>
       </form>}
     </dialog>

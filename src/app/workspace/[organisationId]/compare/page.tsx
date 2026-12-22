@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { notFound, redirect } from "next/navigation"
+import { getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
@@ -32,16 +33,17 @@ export default async function ContractComparisonPage({ params, searchParams }: {
     redirect(contractComparisonHref(organisationId, comparison[0].href, comparison[1].href))
   }
 
+  const [t, text] = await Promise.all([getTranslations("organisationCompare"), getTranslations("clauseComparison")])
   return <IdentityShell wide actions={<SignOutButton />}>
-    <a href={`/workspace/${organisationId}`} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Workspace</a>
-    <header className="workspace-intro"><h1>Compare contracts</h1></header>
+    <a href={`/workspace/${organisationId}`} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {t("workspace")}</a>
+    <header className="workspace-intro"><h1>{t("title")}</h1></header>
     <RecheckOnRestore><div className="clause-comparison">
       {comparison.map((source, position) => <section key={source.href} className="clause-comparison-card"
         aria-labelledby={`compared-contract-${position}`}>
         <h2 id={`compared-contract-${position}`}>{source.title}</h2>
-        <p>{source.project} · Revision {source.revision}</p>
-        <p>{source.law ? `Governing law · ${source.law}` : "Governing law to be selected"}</p>
-        <a className="stored-project-link" href={source.href}>Open source revision</a>
+        <p>{source.project} · {t("revision", { revision: source.revision })}</p>
+        <p>{source.law ? t("law", { law: source.law }) : text("lawPending")}</p>
+        <a className="stored-project-link" href={source.href}>{text("openSource")}</a>
         {[...clauseOutline(source.draft).values()].map(({ id, number }) => <section className="mt-5" key={id}>
           <h3 className="text-base font-semibold">{number}. {targetTitle(id, source.draft.clauses)}</h3>
           <InspectorPassage body={source.draft.clauses[id]} order={clauseOutline(source.draft)} />

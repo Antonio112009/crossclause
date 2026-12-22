@@ -11,6 +11,7 @@ export function DraftColleagues({ people, locations, showCursors, setShowCursors
   setShowCursors: (value: boolean) => void
 }) {
   const t = useTranslations("editorStatus")
+  const text = useTranslations("contractEditor")
   if (!people.length) return null
 
   return <details className="draft-colleagues">
@@ -22,7 +23,7 @@ export function DraftColleagues({ people, locations, showCursors, setShowCursors
         {people.map(person => <li key={person.id}>
           <strong>{person.name}</strong>
           <span>{t(person.mode)}
-            {locations.has(person.id) && <small className="draft-cursor-location">Clause {locations.get(person.id)}</small>}
+            {locations.has(person.id) && <small className="draft-cursor-location">{text("clause", { number: locations.get(person.id)! })}</small>}
           </span>
         </li>)}
       </ul>

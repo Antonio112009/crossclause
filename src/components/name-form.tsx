@@ -4,13 +4,13 @@
 import { useActionState, useId, useState } from "react"
 import { Button } from "@/components/ui/button"
 
-export function NameForm({ action, label, createLabel, nameLimit, initialName = "", pendingLabel = "Creating…", inputId }: {
+export function NameForm({ action, label, createLabel, nameLimit, initialName = "", pendingLabel, inputId }: {
   action: (_previous: string | null, form: FormData) => Promise<string | null>
   label: string
   createLabel: string
   nameLimit: number
   initialName?: string
-  pendingLabel?: string
+  pendingLabel: string
   inputId?: string
 }) {
   const [message, submit, pending] = useActionState(action, null)

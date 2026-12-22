@@ -36,7 +36,7 @@ export default async function ContractSettingsPage({ params }: {
   const contract = await readContract(pool, scope).catch(() => undefined)
   if (contract === undefined) return <IdentityUnavailable />
   if (!contract?.canEdit) notFound()
-  const [letterheads, clients, companyProfiles, companyText, { contractLetterhead, marginWarnings }, bankAllowed, bankText] = await Promise.all([
+  const [letterheads, clients, companyProfiles, companyText, { contractLetterhead, contractSettings, draftingBrief, marginWarnings, project }, bankAllowed, bankText, t] = await Promise.all([
     listProjectLetterheads(pool, scope).catch(() => undefined),
     listProjectClients(pool, scope).catch(() => null),
     readOrganisation(pool, scope)
@@ -46,17 +46,18 @@ export default async function ContractSettingsPage({ params }: {
     getMessages(),
     canIncludeCompanyBankDetails(pool, scope).catch(() => false),
     getTranslations("bankDetailsInclusion"),
+    getTranslations("contractSettings"),
   ])
   const clientNames = clients && [...new Set(clients.flatMap(({ name }) => {
     const validName = parseDraftingBrief({ otherParty: name })?.otherParty
     return validName ? [validName] : []
   }))]
 
-  return <IdentityShell wide actions={<SignOutButton />}>
-    <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> Back to contract</Link>
-    <header className="workspace-intro"><h1>Contract settings</h1><p>{contract.title} · Revision {contract.revision}</p></header>
+  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ contractLetterhead, contractSettings, draftingBrief, marginWarnings, project }}>
+    <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {t("back")}</Link>
+    <header className="workspace-intro"><h1>{t("title")}</h1><p>{contract.title} · {t("revision", { revision: contract.revision })}</p></header>
     <section className="workspace-projects" aria-labelledby="drafting-brief-title">
-      <h2 id="drafting-brief-title">Drafting brief</h2>
+      <h2 id="drafting-brief-title">{t("brief")}</h2>
       <DraftingBriefForm key={contract.revision} brief={contract.draftingBrief} clientNames={clientNames}
         action={saveContractDraftingBrief.bind(null, organisationId, projectId, contractId, randomUUID(), contract.revision)} />
     </section>
@@ -76,23 +77,22 @@ export default async function ContractSettingsPage({ params }: {
         className="stored-project-link">{bankText("open")}</Link>
     </section>}
     <section className="workspace-projects" aria-labelledby="governing-law-title">
-      <h2 id="governing-law-title">Governing law</h2>
-      <p>Current selection · {governingLawName(contract.governingLaw) ?? "To be selected"}</p>
+      <h2 id="governing-law-title">{t("law")}</h2>
+      <p>{t("currentLaw", { law: governingLawName(contract.governingLaw) ?? t("lawPending") })}</p>
       <GoverningLawForm law={contract.governingLaw} action={saveContractGoverningLaw.bind(null,
         organisationId, projectId, contractId, randomUUID(), contract.revision)} />
     </section>
     <section className="workspace-projects" aria-labelledby="review-dates-heading">
-      <h2 id="review-dates-heading">Legal review dates</h2>
+      <h2 id="review-dates-heading">{t("dates")}</h2>
       <ReviewDatesForm dates={contract.reviewDates} action={saveContractReviewDates.bind(null,
         organisationId, projectId, contractId, randomUUID(), contract.revision)} />
     </section>
     <section className="workspace-projects" aria-labelledby="contract-layout-title">
-      <h2 id="contract-layout-title">Client layout</h2>
-      {letterheads ? <NextIntlClientProvider messages={{ contractLetterhead, marginWarnings }}>
-        <LetterheadForm key={contract.revision}
-          selected={contract.letterhead} letterheads={letterheads} previewHref={href + "/preview"} revision={contract.revision}
-          action={saveContractPresentation.bind(null, organisationId, projectId, contractId, randomUUID(), contract.revision)} />
-      </NextIntlClientProvider> : <p role="status">Letterheads could not be loaded. Reopen these settings to try again.</p>}
+      <h2 id="contract-layout-title">{t("layout")}</h2>
+      {letterheads ? <LetterheadForm key={contract.revision}
+        selected={contract.letterhead} letterheads={letterheads} previewHref={href + "/preview"} revision={contract.revision}
+        action={saveContractPresentation.bind(null, organisationId, projectId, contractId, randomUUID(), contract.revision)} />
+        : <p role="status">{t("letterheadsUnavailable")}</p>}
     </section>
-  </IdentityShell>
+  </NextIntlClientProvider></IdentityShell>
 }

@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto"
 import { ArrowLeft, ArrowRight, Folder } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { NextIntlClientProvider } from "next-intl"
+import { getMessages, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { SignOutButton } from "@/components/identity-forms"
 import { ContractListLayout } from "@/components/contract-list-layout"
@@ -56,27 +58,30 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
   const tagFilter = contractTagFilter(tags, tag)
   const contracts = folderContracts.filter(contract => tagFilter.matches(contract.id))
   const previews = contracts.length ? await listContractCardPreviews(pool, scope, contracts.map(contract => contract.id)).catch(() => null) : null
+  const [t, text, { project: projectMessages, projectFolders }] = await Promise.all([
+    getTranslations("projectFolders"), getTranslations("project"), getMessages(),
+  ])
   const destinations = [
-    { id: "root", path: "Project root" },
-    ...paths.map(option => ({ id: option.id, path: ["Project root", ...option.path].join(" / ") })),
+    { id: "root", path: t("root") },
+    ...paths.map(option => ({ id: option.id, path: [t("root"), ...option.path].join(" / ") })),
   ].filter(option => option.id !== (current?.id ?? "root"))
 
-  return <IdentityShell wide actions={<SignOutButton />}><FolderDragProvider>
+  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ project: projectMessages, projectFolders }}><FolderDragProvider>
     <Link href={projectHref} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {project.name}
     </Link>
-    <header className="workspace-intro"><h1>{current?.name ?? "Project folders"}</h1></header>
-    {current && <nav className="revision-navigation" aria-label="Folder path">
-      <FolderDropLink folder="root" canMove={canEdit} href={projectFoldersHref(projectHref)}>Folders</FolderDropLink>
+    <header className="workspace-intro"><h1>{current?.name ?? t("title")}</h1></header>
+    {current && <nav className="revision-navigation" aria-label={t("path")}>
+      <FolderDropLink folder="root" canMove={canEdit} href={projectFoldersHref(projectHref)}>{text("folders")}</FolderDropLink>
       {path.slice(0, -1).map(ancestor => <FolderDropLink key={ancestor.id} folder={ancestor.id} canMove={canEdit}
         href={projectFoldersHref(projectHref, ancestor.id)}>{ancestor.name}</FolderDropLink>)}
       <span aria-current="location">{current.name}</span>
     </nav>}
     <section className="workspace-projects" aria-labelledby="child-folders-title">
-      <h2 id="child-folders-title">Folders</h2>
+      <h2 id="child-folders-title">{text("folders")}</h2>
       {canEdit && <NameForm
         action={addProjectFolder.bind(null, organisationId, projectId, current?.id ?? null, randomUUID())}
-        label="New folder name" nameLimit={projectNameLimit} createLabel="Create folder" />}
+        label={t("newName")} nameLimit={projectNameLimit} createLabel={t("create")} pendingLabel={text("creating")} />}
       {folders.length ? <ul className="organisation-list">
         {folders.map(child => <li key={child.id}>
           <FolderDropLink folder={child.id} canMove={canEdit} className="organisation-link" href={projectFoldersHref(projectHref, child.id)}>
@@ -85,10 +90,10 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
             <ArrowRight size={18} aria-hidden="true" />
           </FolderDropLink>
         </li>)}
-      </ul> : <p className="projects-empty">No folders here.</p>}
+      </ul> : <p className="projects-empty">{t("noFolders")}</p>}
     </section>
     <section className="workspace-projects" aria-labelledby="folder-contracts-title">
-      <h2 id="folder-contracts-title">Contracts</h2>
+      <h2 id="folder-contracts-title">{text("contracts")}</h2>
       <ContractTagFilter action={projectFoldersHref(projectHref)} choices={tagFilter.choices} selected={tagFilter.selected}
         context={current ? { name: "folder", value: current.id } : undefined} />
       <ContractListLayout key={projectId} storageKey={`crossclause:contract-layout:${identity.actor.id}:${projectId}`}>
@@ -109,15 +114,14 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
             {canEdit && destinations.length > 0 && <MoveContractForm contract={contract.id} destinations={destinations}
               action={moveProjectContract.bind(null, organisationId, projectId, contract.id, contract.folderVersion)} />}
           </li>)}
-        </ul> : <p className="projects-empty">{tagFilter.selected ? "No contracts match the selected tag in this folder." :
-          "No contracts in this folder."}</p>}
+        </ul> : <p className="projects-empty">{t(tagFilter.selected ? "emptyTag" : "empty")}</p>}
       </ContractListLayout>
     </section>
     {canEdit && current && <section className="workspace-projects" aria-labelledby="folder-rename-title">
-      <h2 id="folder-rename-title">Rename folder</h2>
-      <NameForm key={current.version} label="Folder name" nameLimit={projectNameLimit}
-        initialName={current.name} createLabel="Save name" pendingLabel="Saving…"
+      <h2 id="folder-rename-title">{t("rename")}</h2>
+      <NameForm key={current.version} label={t("name")} nameLimit={projectNameLimit}
+        initialName={current.name} createLabel={t("saveName")} pendingLabel={t("saving")}
         action={updateProjectFolderName.bind(null, organisationId, projectId, current.id, current.version)} />
     </section>}
-  </FolderDragProvider></IdentityShell>
+  </FolderDragProvider></NextIntlClientProvider></IdentityShell>
 }

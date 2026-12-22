@@ -174,6 +174,7 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
     return {
       clause: section.id,
       heading: `${section.number}. ${targetTitle(section.id, draft.clauses)}`,
+      clauseCount, findingCount,
       summary: `Checked ${clauseCount} ${clauseCount === 1 ? "clause" : "clauses"} · ${findingCount} ${findingCount === 1 ? "finding" : "findings"}`,
     }
   })
@@ -187,9 +188,10 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
   const templateInputs = template && {
     name: template.name,
     version: template.version,
-    fields: draftingBriefFields.filter(({ name }) => template.requiredFields.includes(name)).map(({ name, label }) => ({
-      name, label, status: draftingBriefStateLabels[draftingBriefFieldState(report.contract.draftingBrief, name)],
-    })),
+    fields: draftingBriefFields.filter(({ name }) => template.requiredFields.includes(name)).map(({ name, label }) => {
+      const state = draftingBriefFieldState(report.contract.draftingBrief, name)
+      return { name, label, state, status: draftingBriefStateLabels[state] }
+    }),
   }
   const schedules = (register?.get(report.snapshot.id) ?? []).map(schedule => ({
     ...schedule,
@@ -199,6 +201,7 @@ export async function readSnapshotIntegrity(pool: Pool, scope: ContractScope, sn
   }))
   const scheduleCoverage = {
     schedules,
+    state: register === null ? "unavailable" as const : schedules.length ? "linked" as const : "none" as const,
     summary: register === null ? "The schedule register is unavailable. Reopen this report to check its coverage."
       : schedules.length ? "These schedules are linked to this snapshot. Their contents are outside this check."
       : "No schedules are linked to this snapshot.",

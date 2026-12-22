@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Fragment, type ReactNode } from "react"
 import type { JSONContent } from "@tiptap/core"
+import { useTranslations } from "next-intl"
 import type { ClauseNumbering } from "@/lib/clause-hierarchy"
 import type { PassageHighlights, PassageRange } from "@/lib/clause-wording-diff"
 import { contractParagraphs, isTarget, listNumbering, type Target } from "@/lib/contract"
@@ -35,8 +36,9 @@ export function InspectorPassage({ body, order, open, highlights }: {
   open?: (target: Target) => void
   highlights?: PassageHighlights
 }) {
+  const t = useTranslations("contractEditor")
   if (!contractParagraphs(body).some(paragraph => paragraph.content?.length)) {
-    return <p className="passage">This clause has no text.</p>
+    return <p className="passage">{t("emptyClause")}</p>
   }
 
   function renderBlock(block: JSONContent, index: number): ReactNode {
