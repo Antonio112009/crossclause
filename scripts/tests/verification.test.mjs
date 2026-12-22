@@ -184,7 +184,7 @@ test('every group count runs each suite file once and separates the longest suit
     const cycle = spawnSync(process.execPath, ['scripts/verify-cycle.mjs', ...args], {cwd, env, encoding:'utf8'})
     assert.equal(cycle.status, 0, cycle.stdout + cycle.stderr)
   }
-  for (const total of [2, 3, 6]) {
+  for (const total of [2, 3, 8]) {
     const directory = 'groups-' + total
     const groups = Array.from({length:total}, (_, index) => {
       run('--group', String(index + 1), String(total), directory)

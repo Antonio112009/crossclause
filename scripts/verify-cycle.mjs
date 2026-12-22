@@ -300,9 +300,9 @@ async function run(rows, gate, workers, groups) {
 async function main() {
   if (process.exitCode) throw Error('Invalid requirements catalogue.')
   const [mode, first, second, third] = args
-  const outputGroup = mode === '--group' && args.length === 4 && /^[1-6]$/.test(first) &&
-    /^[2-6]$/.test(second) && Number(first) <= Number(second) && third
-  const combineGroups = mode === '--combine-groups' && args.length === 3 && /^[2-6]$/.test(first) && second
+  const outputGroup = mode === '--group' && args.length === 4 && /^[1-8]$/.test(first) &&
+    /^[2-8]$/.test(second) && Number(first) <= Number(second) && third
+  const combineGroups = mode === '--combine-groups' && args.length === 3 && /^[2-8]$/.test(first) && second
   const gate = mode === '--gate' && args.length === 2 && ['M0','M1','M2','all'].includes(first) ? first : null
   if (args.length && !outputGroup && !combineGroups && !gate) {
     throw Error('Invalid arguments. Use --gate M0|M1|M2|all or no arguments. GitHub Actions may use --group or --combine-groups.')

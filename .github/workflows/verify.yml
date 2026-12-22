@@ -8,13 +8,18 @@ on:
 permissions:
   contents: read
 
+# A newer commit in a pull request replaces its unfinished run. Every push to main keeps its own run.
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   groups:
     name: Requirements group ${{ matrix.group }}
     strategy:
       fail-fast: false
       matrix:
-        group: [1, 2, 3, 4, 5, 6]
+        group: [1, 2, 3, 4, 5, 6, 7, 8]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -53,7 +58,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           CROSSCLAUSE_EXPECTED_BUILD_ID="$(cat .next/BUILD_ID)"
           export CROSSCLAUSE_EXPECTED_BUILD_ID
-          node scripts/verify-cycle.mjs --group "$GROUP" 6 "$RUNNER_TEMP/verification-groups"
+          node scripts/verify-cycle.mjs --group "$GROUP" 8 "$RUNNER_TEMP/verification-groups"
         env:
           GROUP: ${{ matrix.group }}
           NEXT_TELEMETRY_DISABLED: '1'
@@ -91,7 +96,7 @@ jobs:
       - name: Verify requirements and regenerate public progress
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          node scripts/verify-cycle.mjs --combine-groups 6 "$RUNNER_TEMP/verification-groups"
+          node scripts/verify-cycle.mjs --combine-groups 8 "$RUNNER_TEMP/verification-groups"
       - name: Require each runner to succeed
         if: always() && needs.groups.result != 'success'
         run: exit 1
