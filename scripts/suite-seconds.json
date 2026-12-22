@@ -1,6 +1,9 @@
 {
   "firstGroupSeconds": 40,
   "unmeasuredSeconds": 20,
+  "runsAfter": {
+    "OPS-007": "OPS-001"
+  },
   "seconds": {
     "AST-005": 8,
     "COL-001": 11,

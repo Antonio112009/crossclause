@@ -149,7 +149,7 @@ function workflowIdentity() {
 // Hosted runner times decide only which group runs a suite. The split must depend on the checkout alone, because
 // the combining job repeats it to check that every suite ran exactly once.
 function balancedGroups(rows, total) {
-  const {seconds, firstGroupSeconds, unmeasuredSeconds} = JSON.parse(read(join(root, 'scripts/suite-seconds.json')))
+  const {seconds, firstGroupSeconds, unmeasuredSeconds, runsAfter = {}} = JSON.parse(read(join(root, 'scripts/suite-seconds.json')))
   const groups = Array.from({length:total}, (_, index) => ({seconds:index ? 0 : firstGroupSeconds, rows:[]}))
   const notification = rows.find(row => row.id === 'COL-005')
   const notificationFiles = notification ? suiteFiles(notification) : []
@@ -161,11 +161,17 @@ function balancedGroups(rows, total) {
   }
   const withSuite = rows.filter(row => suiteFiles(row).length)
   groups[0].rows.push(...rows.filter(row => !withSuite.includes(row)))
-  const longestFirst = withSuite.filter(row => row !== notification)
-    .map(row => ({row, time:seconds[row.id] ?? unmeasuredSeconds})).sort((a, b) => b.time - a.time)
-  for (const {row, time} of longestFirst) {
+  const expected = row => seconds[row.id] ?? unmeasuredSeconds
+  const partitioned = withSuite.filter(row => row !== notification)
+  const follows = row => partitioned.some(earlier => earlier.id === runsAfter[row.id])
+  // A suite that reuses another suite's Docker layers stays on the same runner and starts after it.
+  const longestFirst = partitioned.filter(row => !follows(row)).map(row => {
+    const together = [row, ...partitioned.filter(later => runsAfter[later.id] === row.id)]
+    return {together, time:together.reduce((sum, member) => sum + expected(member), 0)}
+  }).sort((a, b) => b.time - a.time)
+  for (const {together, time} of longestFirst) {
     const group = groups.reduce((lightest, candidate) => candidate.seconds < lightest.seconds ? candidate : lightest)
-    group.rows.push(row)
+    group.rows.push(...together)
     group.seconds += time
   }
   return groups

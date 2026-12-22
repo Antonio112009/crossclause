@@ -177,7 +177,7 @@ test('every group count runs each suite file once and separates the longest suit
   }
   mkdirSync(join(cwd, '.next'))
   put('.next/BUILD_ID', 'balanced-build')
-  put('scripts/suite-seconds.json', JSON.stringify({firstGroupSeconds:10, unmeasuredSeconds:5,
+  put('scripts/suite-seconds.json', JSON.stringify({firstGroupSeconds:10, unmeasuredSeconds:5, runsAfter:{'ABC-003':'ABC-004'},
     seconds:{'ABC-001':90, 'ABC-002':80, 'COL-005':6}}))
   const env = {...process.env, CROSSCLAUSE_EXPECTED_BUILD_ID:'balanced-build', GITHUB_RUN_ID:'12345', GITHUB_SHA:'a'.repeat(40)}
   const run = (...args) => {
@@ -192,6 +192,9 @@ test('every group count runs each suite file once and separates the longest suit
     })
     assert.deepEqual(groups.flat().flatMap(({id, files}) => files.map(file => id + '/' + file)).sort(), expected.toSorted())
     assert(!groups.some(group => ['ABC-001', 'ABC-002'].every(id => group.some(row => row.id === id))))
+    const together = groups.map(group => group.map(row => row.id)).find(group => group.includes('ABC-003'))
+    assert.equal(together.indexOf('ABC-003'), together.indexOf('ABC-004') + 1)
+    assert(together.includes('ABC-004'))
     run('--combine-groups', String(total), directory)
   }
 })
