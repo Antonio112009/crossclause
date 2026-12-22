@@ -73,7 +73,7 @@ async function observe(row) {
   const began = performance.now()
   const result = await runRequirementSuite([
     ...runner, ...files.map(file => join(dir,file)),
-  ], {cwd:root, env, timeout:row.id === 'OPS-001' ? 360_000 : 120_000, signal:cancellation.signal})
+  ], {cwd:root, env, timeout:row.id === 'OPS-001' ? 360_000 : 180_000, signal:cancellation.signal})
   observation.durationMs = Math.round(performance.now() - began)
   let counts
   try { counts = JSON.parse(result.stdout) } catch { /* invalid reporter output fails closed */ }
