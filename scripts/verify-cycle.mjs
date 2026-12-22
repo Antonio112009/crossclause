@@ -73,7 +73,7 @@ async function observe(row) {
   const began = performance.now()
   const result = await runRequirementSuite([
     ...runner, ...files.map(file => join(dir,file)),
-  ], {cwd:root, env, timeout:row.id === 'OPS-001' ? 360_000 : 180_000, signal:cancellation.signal})
+  ], {cwd:root, env, timeout:row.id === 'OPS-001' ? 360_000 : 120_000, signal:cancellation.signal})
   observation.durationMs = Math.round(performance.now() - began)
   let counts
   try { counts = JSON.parse(result.stdout) } catch { /* invalid reporter output fails closed */ }
@@ -125,23 +125,10 @@ function currentRows() {
 
 async function observeRows(rows, workers) {
   const observations = new Map()
-  const waiting = [...rows]
-  const running = new Map()
-  // A suite that reuses another suite's Docker layers starts only after that suite has finished.
-  const {runsAfter = {}} = suiteSchedule()
-  const blocked = row => running.has(runsAfter[row.id]) || waiting.some(other => other.id === runsAfter[row.id])
+  let next = 0
   async function checkRows() {
-    while (waiting.length && !cancellation.signal.aborted) {
-      const index = waiting.findIndex(row => !blocked(row))
-      if (index < 0) {
-        if (!running.size) throw Error('Suites wait for each other in scripts/suite-seconds.json.')
-        await Promise.race(running.values())
-        continue
-      }
-      const [row] = waiting.splice(index, 1)
-      const observing = observe(row)
-      running.set(row.id, observing)
-      try { observations.set(row.id, await observing) } finally { running.delete(row.id) }
+    for (let row = rows[next++]; row && !cancellation.signal.aborted; row = rows[next++]) {
+      observations.set(row.id, await observe(row))
     }
   }
   const outcomes = await Promise.allSettled(Array.from({length:workers}, checkRows))
@@ -159,14 +146,10 @@ function workflowIdentity() {
   return {workflowRun, commit}
 }
 
-function suiteSchedule() {
-  return JSON.parse(read(join(root, 'scripts/suite-seconds.json')))
-}
-
 // Hosted runner times decide only which group runs a suite. The split must depend on the checkout alone, because
 // the combining job repeats it to check that every suite ran exactly once.
 function balancedGroups(rows, total) {
-  const {seconds, firstGroupSeconds, unmeasuredSeconds, runsAfter = {}} = suiteSchedule()
+  const {seconds, firstGroupSeconds, unmeasuredSeconds, runsAfter = {}} = JSON.parse(read(join(root, 'scripts/suite-seconds.json')))
   const groups = Array.from({length:total}, (_, index) => ({seconds:index ? 0 : firstGroupSeconds, rows:[]}))
   const notification = rows.find(row => row.id === 'COL-005')
   const notificationFiles = notification ? suiteFiles(notification) : []
@@ -203,7 +186,7 @@ async function writeGroup(rows, group, total, directory) {
   requireProductionBuild()
   const included = groupWork(rows, group, total)
   const started = new Date().toISOString()
-  const observed = await observeRows(included, suiteWorkers())
+  const observed = await observeRows(included, 1)
   const observations = included.map(row => observed.get(row.id))
   mkdirSync(directory, {recursive:true})
   writeFileSync(join(directory, 'group-' + group + '.json'),
@@ -317,9 +300,9 @@ async function run(rows, gate, workers, groups) {
 async function main() {
   if (process.exitCode) throw Error('Invalid requirements catalogue.')
   const [mode, first, second, third] = args
-  const outputGroup = mode === '--group' && args.length === 4 && /^[1-6]$/.test(first) &&
-    /^[2-6]$/.test(second) && Number(first) <= Number(second) && third
-  const combineGroups = mode === '--combine-groups' && args.length === 3 && /^[2-6]$/.test(first) && second
+  const outputGroup = mode === '--group' && args.length === 4 && /^[1-8]$/.test(first) &&
+    /^[2-8]$/.test(second) && Number(first) <= Number(second) && third
+  const combineGroups = mode === '--combine-groups' && args.length === 3 && /^[2-8]$/.test(first) && second
   const gate = mode === '--gate' && args.length === 2 && ['M0','M1','M2','all'].includes(first) ? first : null
   if (args.length && !outputGroup && !combineGroups && !gate) {
     throw Error('Invalid arguments. Use --gate M0|M1|M2|all or no arguments. GitHub Actions may use --group or --combine-groups.')

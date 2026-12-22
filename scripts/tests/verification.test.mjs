@@ -184,7 +184,7 @@ test('every group count runs each suite file once and separates the longest suit
     const cycle = spawnSync(process.execPath, ['scripts/verify-cycle.mjs', ...args], {cwd, env, encoding:'utf8'})
     assert.equal(cycle.status, 0, cycle.stdout + cycle.stderr)
   }
-  for (const total of [2, 3, 6]) {
+  for (const total of [2, 3, 8]) {
     const directory = 'groups-' + total
     const groups = Array.from({length:total}, (_, index) => {
       run('--group', String(index + 1), String(total), directory)
@@ -197,38 +197,6 @@ test('every group count runs each suite file once and separates the longest suit
     assert(together.includes('ABC-004'))
     run('--combine-groups', String(total), directory)
   }
-})
-
-test('parallel suites wait for the suite they depend on without blocking the others', t => {
-  const {cwd, put, suite} = fixture(t)
-  const ids = ['ABC-001', 'ABC-002', 'ABC-003']
-  put('docs/requirements/one.md', ids.map(id =>
-    `<a id="${id.toLowerCase()}"></a>\n### ${id} · M0 · draft · Example\n\n**Acceptance.** Test\n`).join('\n'))
-  for (const id of ids.slice(1)) mkdirSync(join(cwd, 'tests/requirements', id))
-  mkdirSync(join(cwd, '.next'))
-  put('.next/BUILD_ID', 'fixture-build')
-  put('scripts/suite-seconds.json', JSON.stringify({runsAfter:{'ABC-001':'ABC-002'}}))
-  suite(`import {existsSync} from 'node:fs'
-    test('ABC-001 starts after its dependency', () => { if (!existsSync('second-finished')) throw Error('started early') })`)
-  put('tests/requirements/ABC-002/unit.test.mjs', `import {test} from 'node:test'
-    import {existsSync, writeFileSync} from 'node:fs'
-    test('ABC-002 overlaps the independent suite', async () => {
-      for (let attempt = 0; attempt < 80 && !existsSync('third-started'); attempt++) await new Promise(done => setTimeout(done, 25))
-      if (!existsSync('third-started')) throw Error('the independent suite was blocked')
-      writeFileSync('second-finished', '')
-    })`)
-  put('tests/requirements/ABC-003/unit.test.mjs', `import {test} from 'node:test'
-    import {writeFileSync} from 'node:fs'
-    test('ABC-003 is independent', () => writeFileSync('third-started', ''))`)
-  const run = (expected, message) => {
-    const cycle = spawnSync(process.execPath, ['scripts/verify-cycle.mjs'], {cwd, encoding:'utf8',
-      env:{...process.env, CROSSCLAUSE_VERIFY_WORKERS:'2', CROSSCLAUSE_EXPECTED_BUILD_ID:'fixture-build'}})
-    assert.equal(cycle.status, expected, cycle.stdout + cycle.stderr)
-    if (message) assert.match(cycle.stderr, message)
-  }
-  run(0)
-  put('scripts/suite-seconds.json', JSON.stringify({runsAfter:{'ABC-001':'ABC-002', 'ABC-002':'ABC-001'}}))
-  run(2, /wait for each other/)
 })
 
 test('invalid inputs never replace the latest valid report',t=>{

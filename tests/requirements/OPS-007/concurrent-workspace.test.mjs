@@ -8,7 +8,7 @@ const run = promisify(execFile)
 
 async function runSmoke(script, { seconds, warmup }) {
   const { stdout } = await run("bash", [script, "--benchmark"], {
-    timeout: 150_000,
+    timeout: 95_000,
     maxBuffer: 1024 * 1024,
     env: { ...process.env, CROSSCLAUSE_BENCHMARK_SECONDS: String(seconds), CROSSCLAUSE_BENCHMARK_WARMUP: String(warmup),
       CROSSCLAUSE_BENCHMARK_CONTRACTS: "10", CROSSCLAUSE_BENCHMARK_REVIEW: "1" },
