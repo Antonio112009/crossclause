@@ -26,7 +26,28 @@ node scripts/verify-cycle.mjs --gate all
 node --test scripts/tests/*.test.mjs
 ```
 
-The ordinary cycle permits unfinished drafts. It fails on a failing suite, a regression from a previously passing check, an unsupported verified claim or an invalid run. A gate additionally requires every active ID through the selected milestone to be confirmed. M1 includes M0. Use the same command after each automatic iteration and immediately before claiming completion. No background timer is required.
+The ordinary cycle permits unfinished drafts. It fails on a failing suite, a regression from a previously passing check, an unsupported verified claim or an invalid run. A gate additionally requires every active ID through the selected milestone to be confirmed. M1 includes M0. Require a passing full cycle on the final commit before claiming completion. No background timer is required.
+
+<a id="local-checks-and-the-full-cycle"></a>
+### Local checks and the full cycle
+
+GitHub Actions runs the full cycle for every pull request. Merge only after its required `verify` job passes on the final commit. Running the same full cycle locally is optional, except in the cases listed below.
+
+Before opening or updating a pull request, build the application and run the affected suites:
+
+```sh
+pnpm build
+CROSSCLAUSE_EXPECTED_BUILD_ID="$(cat .next/BUILD_ID)" node --test --test-concurrency=1 tests/requirements/DOC-006/*.test.mjs
+```
+
+Choose the suites as follows:
+
+1. Run the suite of every requirement whose behaviour, text or tests changed, and the suites that depend on a changed shared module. When the effect of a shared change is unclear, run the full cycle locally or wait for GitHub Actions before requesting review.
+2. Run OPS-001 when a change touches a Dockerfile, a Compose file, the migrations, dependencies, or the start-up, worker and renderer scripts. Run it too when `src/server/client-pdf.ts` or one of its imports changes, because the PDF renderer image copies those files individually.
+3. Run `bash scripts/test-postgres.sh --with-http` when a change touches the database, permissions or HTTP routes.
+4. For documentation without a requirement change, run `node scripts/check-requirements.mjs`.
+
+Run the full cycle locally when evidence or a requirement's status, title or stage changes, because it regenerates the public progress. Also run it when GitHub Actions is unavailable. Name the suites run locally and the run ID of the full cycle in the pull request or handover. A passing local selection never confirms the whole catalogue.
 
 The mapped browser suites use Docker, `curl`, `unzip`, Poppler’s `pdftotext`, the pinned pnpm version and Playwright's Chromium. Install the project and browser packages before running the verification cycle. Docker must support Chromium’s sandbox for the isolated renderer.
 
