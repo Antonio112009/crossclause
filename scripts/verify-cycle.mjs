@@ -70,9 +70,11 @@ async function observe(row) {
   const runner = orderedNotifications
     ? ['./scripts/run-notification-tests.mjs', '2']
     : ['--test', '--test-concurrency=' + retentionSlots, '--test-reporter=./scripts/test-results.mjs']
+  const began = performance.now()
   const result = await runRequirementSuite([
     ...runner, ...files.map(file => join(dir,file)),
   ], {cwd:root, env, timeout:row.id === 'OPS-001' ? 360_000 : 120_000, signal:cancellation.signal})
+  observation.durationMs = Math.round(performance.now() - began)
   let counts
   try { counts = JSON.parse(result.stdout) } catch { /* invalid reporter output fails closed */ }
   if (validCounts(counts)) observation.counts = counts
@@ -90,17 +92,20 @@ function checkObservation(row, observation, expectedFiles) {
     observation.files.length !== expectedFiles.length || expectedFiles.some((file, index) => observation.files[index] !== file)) {
     throw Error('Mismatched verification observation for ' + row.id)
   }
-  const {counts, reason} = observation
+  const {counts, reason, durationMs} = observation
   if (reason !== undefined && (typeof reason !== 'string' || reason.length > 100)) throw Error('Invalid suite error for ' + row.id)
   if (counts !== undefined && !validCounts(counts)) throw Error('Invalid suite counts for ' + row.id)
+  if (expectedFiles.length ? !Number.isSafeInteger(durationMs) || durationMs < 0 : durationMs !== undefined) {
+    throw Error('Invalid suite duration for ' + row.id)
+  }
 }
 
 function resultFor(row, observation) {
   checkObservation(row, observation, suiteFiles(row))
-  const {files, counts, reason} = observation
+  const {files, counts, reason, durationMs} = observation
   if (row.status === 'retired') return {state:'retired'}
   if (!files.length) return {state:'untested'}
-  const details = {files, ...(counts && {counts:{pass:counts.pass, fail:counts.fail, skipped:counts.skipped}})}
+  const details = {files, durationMs, ...(counts && {counts:{pass:counts.pass, fail:counts.fail, skipped:counts.skipped}})}
   if (reason || !counts || counts.fail) return {...details,state:'failed', reason:reason || 'suite or reporter error'}
   if (!counts.pass || counts.skipped) return {...details,state:'incomplete'}
   const digest = join(suites, row.id, 'spec.sha256')
@@ -141,18 +146,39 @@ function workflowIdentity() {
   return {workflowRun, commit}
 }
 
-function groupRows(rows, group, total) {
-  return rows.filter((_row, index) => index % total === group - 1)
+// Hosted runner times decide only which group runs a suite. The split must depend on the checkout alone, because
+// the combining job repeats it to check that every suite ran exactly once.
+function balancedGroups(rows, total) {
+  const {seconds, firstGroupSeconds, unmeasuredSeconds, runsAfter = {}} = JSON.parse(read(join(root, 'scripts/suite-seconds.json')))
+  const groups = Array.from({length:total}, (_, index) => ({seconds:index ? 0 : firstGroupSeconds, rows:[]}))
+  const notification = rows.find(row => row.id === 'COL-005')
+  const notificationFiles = notification ? suiteFiles(notification) : []
+  for (const [index, group] of groups.entries()) {
+    const assignedFiles = notificationFiles.filter((_file, position) => position % total === index)
+    if (!assignedFiles.length) continue
+    group.rows.push({...notification, assignedFiles})
+    group.seconds += (seconds['COL-005'] ?? unmeasuredSeconds) * assignedFiles.length / notificationFiles.length
+  }
+  const withSuite = rows.filter(row => suiteFiles(row).length)
+  groups[0].rows.push(...rows.filter(row => !withSuite.includes(row)))
+  const expected = row => seconds[row.id] ?? unmeasuredSeconds
+  const partitioned = withSuite.filter(row => row !== notification)
+  const follows = row => partitioned.some(earlier => earlier.id === runsAfter[row.id])
+  // A suite that reuses another suite's Docker layers stays on the same runner and starts after it.
+  const longestFirst = partitioned.filter(row => !follows(row)).map(row => {
+    const together = [row, ...partitioned.filter(later => runsAfter[later.id] === row.id)]
+    return {together, time:together.reduce((sum, member) => sum + expected(member), 0)}
+  }).sort((a, b) => b.time - a.time)
+  for (const {together, time} of longestFirst) {
+    const group = groups.reduce((lightest, candidate) => candidate.seconds < lightest.seconds ? candidate : lightest)
+    group.rows.push(...together)
+    group.seconds += time
+  }
+  return groups
 }
 
 function groupWork(rows, group, total) {
-  const notification = rows.find(row => row.id === 'COL-005')
-  const work = groupRows(rows, group, total)
-  const allFiles = notification ? suiteFiles(notification) : []
-  if (!allFiles.length) return work
-  const otherRows = work.filter(row => row !== notification)
-  const assignedFiles = groupRows(allFiles, group, total)
-  return assignedFiles.length ? [{...notification, assignedFiles}, ...otherRows] : otherRows
+  return balancedGroups(rows, total)[group - 1].rows
 }
 
 async function writeGroup(rows, group, total, directory) {
@@ -174,7 +200,8 @@ function combineNotificationPartitions(earlier, later) {
     fail:earlier.counts.fail + later.counts.fail,
     skipped:earlier.counts.skipped + later.counts.skipped,
   }
-  return {...earlier, files:[...earlier.files, ...later.files].sort(), counts, reason:earlier.reason ?? later.reason}
+  return {...earlier, files:[...earlier.files, ...later.files].sort(), counts,
+    durationMs:earlier.durationMs + later.durationMs, reason:earlier.reason ?? later.reason}
 }
 
 function readGroups(rows, total, directory) {
@@ -257,7 +284,10 @@ async function run(rows, gate, workers, groups) {
     '| --- | --- | --- | --- | --- | --- | --- |',
     ...rows.map(r=>'| ['+r.id+'](../'+r.path+'#'+r.id.toLowerCase()+') | '+[
       r.title.replaceAll('|','&#124;'),r.stage,r.status,r.state,r.confirmed?'yes':'no',
-      (r.regression?'REGRESSION ':'')+r.changes.join(', ')].join(' | ')+' |'), ''
+      (r.regression?'REGRESSION ':'')+r.changes.join(', ')].join(' | ')+' |'),
+    '', '## Longest suites', '', '| ID | Seconds |', '| --- | ---: |',
+    ...rows.filter(r=>r.durationMs !== undefined).sort((a,b)=>b.durationMs-a.durationMs).slice(0,15)
+      .map(r=>'| '+r.id+' | '+Math.round(r.durationMs/1000)+' |'), ''
   ].join('\n')
   refreshProgress(root,rows)
   publish('history/'+runId+'.json',json)
@@ -270,9 +300,9 @@ async function run(rows, gate, workers, groups) {
 async function main() {
   if (process.exitCode) throw Error('Invalid requirements catalogue.')
   const [mode, first, second, third] = args
-  const outputGroup = mode === '--group' && args.length === 4 && /^[1-4]$/.test(first) &&
-    /^[2-4]$/.test(second) && Number(first) <= Number(second) && third
-  const combineGroups = mode === '--combine-groups' && args.length === 3 && /^[2-4]$/.test(first) && second
+  const outputGroup = mode === '--group' && args.length === 4 && /^[1-6]$/.test(first) &&
+    /^[2-6]$/.test(second) && Number(first) <= Number(second) && third
+  const combineGroups = mode === '--combine-groups' && args.length === 3 && /^[2-6]$/.test(first) && second
   const gate = mode === '--gate' && args.length === 2 && ['M0','M1','M2','all'].includes(first) ? first : null
   if (args.length && !outputGroup && !combineGroups && !gate) {
     throw Error('Invalid arguments. Use --gate M0|M1|M2|all or no arguments. GitHub Actions may use --group or --combine-groups.')
