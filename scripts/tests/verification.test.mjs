@@ -158,6 +158,44 @@ test('grouped notification verification combines every assigned file and rejects
   assert.deepEqual(report().blocked, ['COL-005'])
 })
 
+test('every group count runs each suite file once and separates the longest suites', t => {
+  const {cwd, put} = fixture(t)
+  const ids = Array.from({length:8}, (_, index) => 'ABC-00' + (index + 1))
+  put('docs/requirements/README.md', '| ABC | [Test](one.md) |\n| COL | [Collaboration](two.md) |')
+  const section = id => `<a id="${id.toLowerCase()}"></a>\n### ${id} · M0 · draft · Example\n\n**Acceptance.** Test\n`
+  put('docs/requirements/one.md', ids.map(section).join('\n'))
+  put('docs/requirements/two.md', section('COL-005'))
+  const expected = []
+  // The last requirement has no suite.
+  for (const [id, files] of [...ids.slice(0, -1).map(id => [id, ['unit.test.mjs']]),
+    ['COL-005', ['a.test.mjs', 'b.test.mjs', 'c.test.mjs']]]) {
+    mkdirSync(join(cwd, 'tests/requirements', id), {recursive:true})
+    for (const file of files) {
+      put(`tests/requirements/${id}/${file}`, `import {test} from 'node:test'\ntest('${id} passes', () => {})`)
+      expected.push(id + '/' + file)
+    }
+  }
+  mkdirSync(join(cwd, '.next'))
+  put('.next/BUILD_ID', 'balanced-build')
+  put('scripts/suite-seconds.json', JSON.stringify({firstGroupSeconds:10, unmeasuredSeconds:5,
+    seconds:{'ABC-001':90, 'ABC-002':80, 'COL-005':6}}))
+  const env = {...process.env, CROSSCLAUSE_EXPECTED_BUILD_ID:'balanced-build', GITHUB_RUN_ID:'12345', GITHUB_SHA:'a'.repeat(40)}
+  const run = (...args) => {
+    const cycle = spawnSync(process.execPath, ['scripts/verify-cycle.mjs', ...args], {cwd, env, encoding:'utf8'})
+    assert.equal(cycle.status, 0, cycle.stdout + cycle.stderr)
+  }
+  for (const total of [2, 3, 6]) {
+    const directory = 'groups-' + total
+    const groups = Array.from({length:total}, (_, index) => {
+      run('--group', String(index + 1), String(total), directory)
+      return JSON.parse(readFileSync(join(cwd, directory, `group-${index + 1}.json`), 'utf8')).observations
+    })
+    assert.deepEqual(groups.flat().flatMap(({id, files}) => files.map(file => id + '/' + file)).sort(), expected.toSorted())
+    assert(!groups.some(group => ['ABC-001', 'ABC-002'].every(id => group.some(row => row.id === id))))
+    run('--combine-groups', String(total), directory)
+  }
+})
+
 test('invalid inputs never replace the latest valid report',t=>{
   const {run,put,cwd,spec}=fixture(t)
   run()
@@ -312,6 +350,7 @@ test('isolated verification groups combine one exact observation per requirement
   mkdirSync(join(cwd, 'tests/requirements/ABC-002'))
   mkdirSync(join(cwd, '.next'))
   put('.next/BUILD_ID', 'exact-build')
+  put('scripts/suite-seconds.json', JSON.stringify({firstGroupSeconds:0, unmeasuredSeconds:1, seconds:{}}))
   suite("test('ABC-001 passes', () => {})")
   put('tests/requirements/ABC-002/unit.test.mjs', "import { test } from 'node:test'\ntest('ABC-002 fails', () => { throw Error('failed check') })\n")
   const identity = {GITHUB_RUN_ID:'12345', GITHUB_SHA:'a'.repeat(40), CROSSCLAUSE_EXPECTED_BUILD_ID:'exact-build'}

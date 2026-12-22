@@ -146,18 +146,33 @@ function workflowIdentity() {
   return {workflowRun, commit}
 }
 
-function groupRows(rows, group, total) {
-  return rows.filter((_row, index) => index % total === group - 1)
+// Hosted runner times decide only which group runs a suite. The split must depend on the checkout alone, because
+// the combining job repeats it to check that every suite ran exactly once.
+function balancedGroups(rows, total) {
+  const {seconds, firstGroupSeconds, unmeasuredSeconds} = JSON.parse(read(join(root, 'scripts/suite-seconds.json')))
+  const groups = Array.from({length:total}, (_, index) => ({seconds:index ? 0 : firstGroupSeconds, rows:[]}))
+  const notification = rows.find(row => row.id === 'COL-005')
+  const notificationFiles = notification ? suiteFiles(notification) : []
+  for (const [index, group] of groups.entries()) {
+    const assignedFiles = notificationFiles.filter((_file, position) => position % total === index)
+    if (!assignedFiles.length) continue
+    group.rows.push({...notification, assignedFiles})
+    group.seconds += (seconds['COL-005'] ?? unmeasuredSeconds) * assignedFiles.length / notificationFiles.length
+  }
+  const withSuite = rows.filter(row => suiteFiles(row).length)
+  groups[0].rows.push(...rows.filter(row => !withSuite.includes(row)))
+  const longestFirst = withSuite.filter(row => row !== notification)
+    .map(row => ({row, time:seconds[row.id] ?? unmeasuredSeconds})).sort((a, b) => b.time - a.time)
+  for (const {row, time} of longestFirst) {
+    const group = groups.reduce((lightest, candidate) => candidate.seconds < lightest.seconds ? candidate : lightest)
+    group.rows.push(row)
+    group.seconds += time
+  }
+  return groups
 }
 
 function groupWork(rows, group, total) {
-  const notification = rows.find(row => row.id === 'COL-005')
-  const work = groupRows(rows, group, total)
-  const allFiles = notification ? suiteFiles(notification) : []
-  if (!allFiles.length) return work
-  const otherRows = work.filter(row => row !== notification)
-  const assignedFiles = groupRows(allFiles, group, total)
-  return assignedFiles.length ? [{...notification, assignedFiles}, ...otherRows] : otherRows
+  return balancedGroups(rows, total)[group - 1].rows
 }
 
 async function writeGroup(rows, group, total, directory) {
@@ -279,9 +294,9 @@ async function run(rows, gate, workers, groups) {
 async function main() {
   if (process.exitCode) throw Error('Invalid requirements catalogue.')
   const [mode, first, second, third] = args
-  const outputGroup = mode === '--group' && args.length === 4 && /^[1-4]$/.test(first) &&
-    /^[2-4]$/.test(second) && Number(first) <= Number(second) && third
-  const combineGroups = mode === '--combine-groups' && args.length === 3 && /^[2-4]$/.test(first) && second
+  const outputGroup = mode === '--group' && args.length === 4 && /^[1-6]$/.test(first) &&
+    /^[2-6]$/.test(second) && Number(first) <= Number(second) && third
+  const combineGroups = mode === '--combine-groups' && args.length === 3 && /^[2-6]$/.test(first) && second
   const gate = mode === '--gate' && args.length === 2 && ['M0','M1','M2','all'].includes(first) ? first : null
   if (args.length && !outputGroup && !combineGroups && !gate) {
     throw Error('Invalid arguments. Use --gate M0|M1|M2|all or no arguments. GitHub Actions may use --group or --combine-groups.')
