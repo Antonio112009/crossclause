@@ -33,7 +33,8 @@ export function createAuthRuntime(settings: ReturnType<typeof authSettings>) {
             const path = context?.path
             // These plugin handlers create the replacement session after verification.
             const factorVerified = path === "/two-factor/verify-totp" || path === "/two-factor/verify-backup-code"
-            return { data: { ...session, factorVerified } }
+            // The attempt source is a derived rate-limit key, not the address of the person signing in.
+            return { data: { ...session, ipAddress: null, factorVerified } }
           },
         },
       },
@@ -41,7 +42,7 @@ export function createAuthRuntime(settings: ReturnType<typeof authSettings>) {
     plugins: [twoFactor({ issuer: "Crossclause", trustDeviceMaxAge: 0 })],
     advanced: {
       database: { generateId: "uuid" },
-      ipAddress: { ipAddressHeaders: ["x-crossclause-auth-source"] },
+      ipAddress: { ipAddressHeaders: ["x-crossclause-auth-source"], ipv6Subnet: 128 },
       useSecureCookies: settings.origin.startsWith("https:"),
     },
     rateLimit: {

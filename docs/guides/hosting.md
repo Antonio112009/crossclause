@@ -46,6 +46,8 @@ docker build --tag crossclause:local .
 
 The web port is bound to the host loopback address. Point a host HTTPS reverse proxy at `127.0.0.1:3000` or the configured port, and retain the original request host. PostgreSQL uses an internal Docker network and a named volume.
 
+Limit `POST` requests to `/api/auth/` per client address at the reverse proxy. Crossclause counts [sign-in attempts per account](../requirements/operations.md#ops-002) and does not read client address headers, so it cannot slow down one client that tries many different email addresses.
+
 Forward the working draft's event stream on the same origin. Disable response buffering for contract paths ending in `/events` and set a proxy idle timeout above the stream heartbeat. Enable HTTP/2 between the browser and the proxy so multiple open drafts can keep their event streams active. Check two browser sessions on the deployed HTTPS origin after configuring the proxy. See the [Next.js self-hosting guide](https://nextjs.org/docs/app/guides/self-hosting#streaming-and-suspense).
 
 The Compose web process keeps the list of connected collaborators in memory. Keep a single web instance for a shared presence list. Draft revisions are stored in PostgreSQL.

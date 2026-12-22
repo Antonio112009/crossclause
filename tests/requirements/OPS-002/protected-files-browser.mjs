@@ -96,20 +96,25 @@ try {
   await owner.goto(contract)
   await owner.getByRole("heading", { name: contractText }).first().waitFor()
 
-  // A password-only challenge is throttled by the server after repeated wrong authenticator codes.
+  // Five wrong codes cancel a password-only challenge. Later requests carry no challenge and are throttled.
   const challenged = await browser.newContext()
   const challenge = await challenged.request.post(origin + "/api/auth/sign-in/email", { headers: { origin }, data: credentials })
   assert.equal(challenge.status(), 200)
   assert.equal((await challenge.json()).twoFactorRedirect, true)
   let throttled
-  for (let attempt = 1; attempt <= 13 && !throttled; attempt++) {
+  let checkedCodes = 0
+  for (let attempt = 1; attempt <= 19 && !throttled; attempt++) {
     const wrong = await challenged.request.post(origin + "/api/auth/two-factor/verify-totp", {
       headers: { origin }, data: { code: "000000" },
     })
     if (wrong.status() === 429) throttled = { attempt, headers: wrong.headers() }
-    else assert.notEqual(wrong.status(), 200)
+    else {
+      assert.notEqual(wrong.status(), 200)
+      if ((await wrong.json()).code === "INVALID_CODE") checkedCodes++
+    }
   }
-  assert(throttled && throttled.attempt >= 12, "the server throttles wrong authenticator codes after the allowed attempts")
+  assert.equal(checkedCodes, 5, "a challenge allows five authenticator codes")
+  assert(throttled && throttled.attempt > 12, "the server throttles requests after the allowed attempts")
   assert.equal(throttled.headers["cache-control"], "private, no-store")
   assert.match(throttled.headers["retry-after"], /^[1-9]\d*$/)
   assert(!(await challenged.cookies()).some(cookie => cookie.name.endsWith("session_token")))
