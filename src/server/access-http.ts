@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { authRetrySeconds } from "../lib/auth-retry.ts"
+import { attemptSource } from "./auth-attempt-source.ts"
 import { extendSession, readSession, type AuthRuntime } from "./auth.ts"
 import { organisationSessionAccess } from "./organisation-two-factor.ts"
 import { readOrganisation, validUuid } from "./organisations.ts"
@@ -62,9 +63,8 @@ export async function authenticationRequest(runtime: AuthRuntime, request: Reque
 
   const headers = new Headers(request.headers)
   headers.delete("content-length")
-  // Use one database-backed budget per endpoint until a trusted ingress supplies client identity.
-  headers.set("x-crossclause-auth-source", "127.0.0.1")
   try {
+    headers.set("x-crossclause-auth-source", await attemptSource(runtime, path, request.headers, body))
     const response = await runtime.auth.handler(new Request(request.url, { method: request.method, headers, body }))
     response.headers.set("cache-control", noStore["cache-control"])
     if (response.status === 429) {
