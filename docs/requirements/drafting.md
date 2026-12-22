@@ -57,11 +57,15 @@ Record clause origins with the saved structure. A split records the original anc
 
 Show autosave state and last confirmed save time. Check the base revision on write. On disconnection retain unsynchronised text in the open tab, warn before leaving and allow retry and manual comparison.
 
+While a save remains unconfirmed, repeat the same request automatically at short intervals and when the network returns. Keep editing available, show the unsaved state throughout and leave manual retry in place. Send later edits after the pending request is confirmed.
+
+If the sign-in session ends while edits are unsaved, keep the text editable in the open tab, keep the leave warning and offer sign-in in a new tab. Save the edits once the same account signs in again. Never save them under another account. Without unsaved edits, replace the draft with a sign-in prompt.
+
 Store each accepted save as an attributed revision and advance the document head atomically. Serialise competing saves for the same document. If an authorised editor submits a stale base, report the current head while retaining their edits. A repeated save request with the same base and content returns the original revision.
 
-**Acceptance.** During [live co-editing](collaboration.md#col-003), merge independent changes. For incompatible edits show both versions and prevent silent overwrites. Retrying with the same key creates no duplicate.
+**Acceptance.** During [live co-editing](collaboration.md#col-003), merge independent changes. For incompatible edits show both versions and prevent silent overwrites. Retrying with the same key creates no duplicate. After a failed save, restoring the connection saves the original and later edits without further action. Ending the session during editing keeps the text, and signing in again as the same person saves it once. Signing in as a colleague saves nothing.
 
-**Evidence.** [Lost acknowledgement and autosave retry in Chromium](../../tests/requirements/DOC-003/autosave.test.mjs) and [co-editing recovery](../../tests/requirements/COL-003/co-edit.test.mjs).
+**Evidence.** [Lost acknowledgement and autosave retry in Chromium](../../tests/requirements/DOC-003/autosave.test.mjs), [automatic retry and session recovery](../../tests/requirements/DOC-003/session-recovery.test.mjs) and [co-editing recovery](../../tests/requirements/COL-003/co-edit.test.mjs).
 
 <a id="doc-004"></a>
 ### DOC-004 · M0 · verified · Compare and restore snapshots

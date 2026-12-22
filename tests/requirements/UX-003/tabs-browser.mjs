@@ -91,7 +91,6 @@ try {
   await tabs(page).getByText("Save your changes before closing this tab.", { exact: true }).waitFor()
   assert.equal(page.url(), main.href)
   await page.unroute(main.href)
-  await button(page, "Retry").click()
   await page.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
   await link(tabs(page), appendixTitle).tap()
   await page.waitForURL(appendix.href)

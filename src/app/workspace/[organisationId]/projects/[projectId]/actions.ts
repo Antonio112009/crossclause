@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache"
 import { getTranslations } from "next-intl/server"
 import { redirect } from "next/navigation"
-import { writableOrganisationIdentity } from "@/app/_identity"
+import { draftWriteIdentity, writableOrganisationIdentity } from "@/app/_identity"
 import { setContractPin } from "@/server/contract-pins"
 import { setContractFavourite } from "@/server/contract-favourites"
 import { setContractTag } from "@/server/contract-tags"
@@ -330,13 +330,13 @@ export async function saveContractPresentation(organisationId: string, projectId
   redirect(href)
 }
 
-export async function writeContract(organisationId: string, projectId: string, contractId: string, input: DraftSave) {
+export async function writeContract(organisationId: string, projectId: string, contractId: string, actorId: string, input: DraftSave) {
   if (![organisationId, projectId, contractId].every(validUuid)) return { status: "unavailable" } as const
-  const identity = await writableOrganisationIdentity(organisationId)
-  if (!identity) return { status: "unavailable" } as const
+  const identity = await draftWriteIdentity(organisationId, actorId)
+  if (identity.status !== "allowed") return { status: identity.status }
   try {
     const result = await saveContract(identity.runtime.applicationPool, {
-      organisationId, projectId, contractId, actorId: identity.actor.id,
+      organisationId, projectId, contractId, actorId,
     }, input)
     if (result.status === "saved") return { ...result, savedAt: result.savedAt.toISOString() }
     if (result.status === "conflict") return {

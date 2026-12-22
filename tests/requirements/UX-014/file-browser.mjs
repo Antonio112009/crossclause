@@ -168,7 +168,6 @@ try {
   assert.equal(await item(owner, "Save version").getAttribute("aria-disabled"), "true")
   await owner.keyboard.press("Escape")
   await owner.unroute(contract)
-  await owner.getByRole("button", { name: "Retry", exact: true }).click()
   await owner.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
   await file(owner).click()
   assert.match(await item(owner, "Save version").getAttribute("href"), /nameRevision=4#item-name$/)

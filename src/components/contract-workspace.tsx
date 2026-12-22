@@ -50,7 +50,7 @@ import { InspectorPassage } from "@/components/inspector-passage"
 import { useDraftSave } from "@/components/use-draft-save"
 import { useDraftEvents } from "@/components/use-draft-events"
 import { reconcileDraft, sameDraft } from "@/lib/draft-merge"
-import { contractLink } from "@/lib/contract-links"
+import { contractLink, signInLocation } from "@/lib/contract-links"
 import { RemoveClauseControl } from "@/components/remove-clause-control"
 import { clauseImpact } from "@/lib/clause-impact"
 import { numberedClauseMentions } from "@/lib/numbered-clause-mentions"
@@ -193,7 +193,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const outlineId = useId()
   const passageDescriptionId = useId()
   const [showCursors, setShowCursors] = useState(true)
-  const live = useDraftEvents(stored && !stored.fixed ? `${stored.contractHref}/events?after=${stored.revision}` : undefined,
+  const live = useDraftEvents(stored && !stored.fixed ? `${stored.contractHref}/events?after=${stored.revision}&actor=${stored.actorId}` : undefined,
     initialCanWrite && (!reading || structure) ? "editing" : "viewing")
   const canWrite = initialCanWrite && live.canEdit !== false
   const chatAvailable = canWrite && live.status !== "unavailable"
@@ -458,6 +458,18 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   }, [editor, positions, showCursors])
 
   const unsaved = stored ? remote.status !== "saved" && live.status !== "unavailable" : saveState === "failed"
+  const unsavedNow = useRef(unsaved)
+  unsavedNow.current = unsaved
+  const [closed, setClosed] = useState(false)
+  useEffect(() => {
+    if (live.status === "signed-out" && !unsavedNow.current) setClosed(true)
+    else if (closed && live.status === "connected") window.location.reload()
+  }, [closed, live.status])
+  const resumeSave = useRef<(() => void) | undefined>(undefined)
+  resumeSave.current = remote.status === "signed-out" ? remote.repeat : undefined
+  useEffect(() => {
+    if (live.status === "connected") resumeSave.current?.()
+  }, [live.status])
   const contractTabs = useContractTabs(stored?.tabs, stored?.projectHref, unsaved)
   useEffect(() => {
     if (!unsaved) return
@@ -925,6 +937,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     saving: statusText("saving"),
     retry: statusText("failed"),
     conflict: statusText("conflict"),
+    "signed-out": statusText("signedOut"),
     unavailable: statusText("unavailable"),
   }[remote.status]
   const guidance = stored?.draftingGuidance
@@ -942,7 +955,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     {lastSaved.slice(11, 16)} UTC
   </time>
   const saveError = stored
-    ? remote.status === "retry" || remote.status === "conflict" || remote.status === "unavailable"
+    ? remote.status === "retry" || remote.status === "conflict" || remote.status === "signed-out" || remote.status === "unavailable"
     : saveState === "failed" || saveState === "recover"
 
   const drag = useClauseDrag(editor, editable && !pendingMove, requestMove)
@@ -951,6 +964,13 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       <h1>Draft unavailable</h1>
       <p>Access to this working draft has ended.</p>
       <a className="workspace-back" href="/workspace">Return to workspace</a>
+    </section>
+  </IdentityShell>
+  if (closed && stored) return <IdentityShell>
+    <section className="identity-card">
+      <h1>{statusText("sessionEnded")}</h1>
+      <p>{statusText("sessionEndedSaved")}</p>
+      <a className="workspace-back" href={signInLocation("sign-in", stored.contractHref)}>{statusText("signIn")}</a>
     </section>
   </IdentityShell>
 
@@ -973,7 +993,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       {stored ? <div className="breadcrumbs">
         <OrganisationSwitch organisationId={stored.tabs.organisationId} organisationName={stored.organisation}
           unsaved={unsaved} saving={remote.status === "saving"} canSave={canWrite && remote.status !== "conflict" && remote.status !== "unavailable"}
-          saveError={remote.status === "retry" || remote.status === "conflict" || remote.status === "unavailable" ? remote.status : undefined}
+          saveError={remote.status === "retry" || remote.status === "conflict" || remote.status === "signed-out" || remote.status === "unavailable" ? remote.status : undefined}
           save={remote.save} />
         <ChevronRight /><span>{stored.project}</span>
       </div>
@@ -1236,6 +1256,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                 </a>
               </div>
             </div>}
+            {stored && unsaved && (remote.status === "signed-out" || live.status === "signed-out") && <p className="recovery" role="alert">
+              {statusText.rich("sessionEndedUnsaved", {
+                link: content => <a href={signInLocation("sign-in", stored.contractHref)} target="_blank" rel="noopener">{content}</a>,
+              })}
+            </p>}
             {stored && (remote.status === "unavailable" || (!canWrite && unsaved)) && <p className="recovery" role="alert">
               Editing access has changed. Copy your unsaved text before leaving.
             </p>}
@@ -1342,7 +1367,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           {remote.status === "saved" && confirmTime}
         </span>
         {remote.status !== "saved" && confirmTime}
-        {stored && canWrite && (remote.status === "retry" || remote.status === "unavailable") &&
+        {stored && canWrite && (remote.status === "retry" || remote.status === "signed-out" || remote.status === "unavailable") &&
           <Button size="sm" variant="outline" onClick={remote.save}>{statusText("retry")}</Button>}
         {!stored && saveState === "failed" && <Button size="sm" variant="outline" onClick={() => save(latest.current)}>{statusText("retry")}</Button>}
       </div>

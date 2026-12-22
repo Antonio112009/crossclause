@@ -23,7 +23,7 @@ export function validDraftCursor(value: unknown): value is DraftCursor {
 type DraftSaveResult =
   | { status: "saved"; revision: number; savedAt: string }
   | { status: "conflict"; revision: number; current?: ConfirmedDraft }
-  | { status: "unavailable" | "retry" }
+  | { status: "unavailable" | "retry" | "signed-out" }
 
 export type StoredDraft = {
   appearanceKey?: string
@@ -37,6 +37,7 @@ export type StoredDraft = {
   briefRole?: string | null
   origin: string
   contractHref: string
+  actorId: string
   tabs: ContractTabScope
   projectHref: string
   projectSearchHref?: string

@@ -6,7 +6,12 @@ import type { OrderedDraft } from "@/lib/contract"
 import { sameDraft } from "@/lib/draft-merge"
 import type { ConfirmedDraft, DraftSave, StoredDraft } from "@/lib/draft-save"
 
-type Status = "saved" | "pending" | "saving" | "retry" | "conflict" | "unavailable"
+type Status = "saved" | "pending" | "saving" | "retry" | "conflict" | "signed-out" | "unavailable"
+
+function retryDelay(status: Status, failures: number) {
+  // A signed-out tab resumes when its connection returns, so the timer is only a fallback.
+  return status === "signed-out" || failures > 10 ? 15_000 : 3000
+}
 
 export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, stored: StoredDraft | undefined, writeAllowed: boolean) {
   const [status, setStatus] = useState<Status>("saved")
@@ -15,6 +20,7 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
     reviewDates: stored?.reviewDates,
     briefRole: stored?.briefRole,
   })
+  const [failures, setFailures] = useState(0)
   const [conflict, setConflict] = useState<ConfirmedDraft>()
   const latest = useRef(initial)
   const acknowledged = useRef(initial)
@@ -28,8 +34,12 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
     setStatus(value => value === "saved" ? "pending" : value)
   }
 
-  const save = useCallback(async () => {
-    if (!writeAllowed || !stored?.save || inFlight.current || (latest.current === acknowledged.current && !attempt.current)) return
+  const send = useCallback(async (automatic: boolean) => {
+    if (!writeAllowed || !stored?.save || (latest.current === acknowledged.current && !attempt.current)) return
+    if (inFlight.current) {
+      if (!automatic) setStatus("saving")
+      return
+    }
 
     editorSession.current ??= crypto.randomUUID()
     const request = attempt.current ?? {
@@ -37,16 +47,19 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
     }
     attempt.current = request
     inFlight.current = true
-    setStatus("saving")
+    // Keep the failure visible while repeating the request in the background.
+    if (!automatic) setStatus("saving")
     try {
       const result = await stored.save(request)
       if (result.status !== "saved") {
         if (result.status === "conflict") setConflict(result.current)
         setStatus(result.status)
+        setFailures(count => count + 1)
         return
       }
 
       attempt.current = undefined
+      setFailures(0)
       revision.current = result.revision
       acknowledged.current = request.draft
       setConfirmed(previous => ({ ...previous, savedAt: result.savedAt, revision: result.revision, draft: request.draft }))
@@ -54,10 +67,13 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
     } catch {
       // The server may have committed the write before the response was lost.
       setStatus("retry")
+      setFailures(count => count + 1)
     } finally {
       inFlight.current = false
     }
   }, [stored, writeAllowed])
+  const save = useCallback(() => send(false), [send])
+  const repeat = useCallback(() => void send(true), [send])
 
   useEffect(() => {
     if (!writeAllowed || !stored?.canEdit || status !== "pending") return
@@ -66,10 +82,14 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
   }, [stored, current, save, status, writeAllowed])
 
   useEffect(() => {
-    if (!writeAllowed || status !== "retry") return
-    window.addEventListener("online", save)
-    return () => window.removeEventListener("online", save)
-  }, [save, status, writeAllowed])
+    if (!writeAllowed || (status !== "retry" && status !== "signed-out")) return
+    const timer = window.setTimeout(repeat, retryDelay(status, failures))
+    window.addEventListener("online", repeat)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener("online", repeat)
+    }
+  }, [failures, repeat, status, writeAllowed])
 
   function follow(next: ConfirmedDraft) {
     if (inFlight.current || attempt.current || revision.current >= next.revision ||
@@ -92,5 +112,5 @@ export function useDraftSave(initial: OrderedDraft, current: OrderedDraft, store
     setStatus(unchanged ? "saved" : "pending")
   }
 
-  return { status, confirmed, conflict, save, edited, resolve, follow }
+  return { status, confirmed, conflict, save, repeat, edited, resolve, follow }
 }
