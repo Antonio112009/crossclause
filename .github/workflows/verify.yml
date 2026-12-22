@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A newer commit in a pull request replaces its unfinished run. Every push to main keeps its own run.
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   groups:
     name: Requirements group ${{ matrix.group }}
@@ -58,6 +63,7 @@ jobs:
           GROUP: ${{ matrix.group }}
           NEXT_TELEMETRY_DISABLED: '1'
           CROSSCLAUSE_REQUIREMENT_DIAGNOSTICS: '1'
+          CROSSCLAUSE_VERIFY_WORKERS: '2'
       - name: Retain group observations
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

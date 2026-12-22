@@ -125,10 +125,23 @@ function currentRows() {
 
 async function observeRows(rows, workers) {
   const observations = new Map()
-  let next = 0
+  const waiting = [...rows]
+  const running = new Map()
+  // A suite that reuses another suite's Docker layers starts only after that suite has finished.
+  const {runsAfter = {}} = suiteSchedule()
+  const blocked = row => running.has(runsAfter[row.id]) || waiting.some(other => other.id === runsAfter[row.id])
   async function checkRows() {
-    for (let row = rows[next++]; row && !cancellation.signal.aborted; row = rows[next++]) {
-      observations.set(row.id, await observe(row))
+    while (waiting.length && !cancellation.signal.aborted) {
+      const index = waiting.findIndex(row => !blocked(row))
+      if (index < 0) {
+        if (!running.size) throw Error('Suites wait for each other in scripts/suite-seconds.json.')
+        await Promise.race(running.values())
+        continue
+      }
+      const [row] = waiting.splice(index, 1)
+      const observing = observe(row)
+      running.set(row.id, observing)
+      try { observations.set(row.id, await observing) } finally { running.delete(row.id) }
     }
   }
   const outcomes = await Promise.allSettled(Array.from({length:workers}, checkRows))
@@ -146,10 +159,14 @@ function workflowIdentity() {
   return {workflowRun, commit}
 }
 
+function suiteSchedule() {
+  return JSON.parse(read(join(root, 'scripts/suite-seconds.json')))
+}
+
 // Hosted runner times decide only which group runs a suite. The split must depend on the checkout alone, because
 // the combining job repeats it to check that every suite ran exactly once.
 function balancedGroups(rows, total) {
-  const {seconds, firstGroupSeconds, unmeasuredSeconds, runsAfter = {}} = JSON.parse(read(join(root, 'scripts/suite-seconds.json')))
+  const {seconds, firstGroupSeconds, unmeasuredSeconds, runsAfter = {}} = suiteSchedule()
   const groups = Array.from({length:total}, (_, index) => ({seconds:index ? 0 : firstGroupSeconds, rows:[]}))
   const notification = rows.find(row => row.id === 'COL-005')
   const notificationFiles = notification ? suiteFiles(notification) : []
@@ -186,7 +203,7 @@ async function writeGroup(rows, group, total, directory) {
   requireProductionBuild()
   const included = groupWork(rows, group, total)
   const started = new Date().toISOString()
-  const observed = await observeRows(included, 1)
+  const observed = await observeRows(included, suiteWorkers())
   const observations = included.map(row => observed.get(row.id))
   mkdirSync(directory, {recursive:true})
   writeFileSync(join(directory, 'group-' + group + '.json'),
