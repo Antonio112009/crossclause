@@ -49,4 +49,4 @@ Use the dependency column to schedule independent work. A package can develop ag
 
 ## Iteration handover
 
-Choose one dependency-ready package and one testable behaviour. Record owned paths and fixture contracts, then update the canonical requirement before product edits. Add evidence, implement, run targeted tests and the full cycle, inspect regressions and report the run ID, changed IDs, remaining blockers and next dependency. Never count this plan or a completed design as feature evidence.
+Choose one dependency-ready package and one testable behaviour. Record owned paths and fixture contracts, then update the canonical requirement before product edits. Add evidence, implement, run the affected suites locally and the full cycle in GitHub Actions, inspect regressions and report the run ID, changed IDs, remaining blockers and next dependency. Never count this plan or a completed design as feature evidence.

@@ -4,7 +4,7 @@
 
 ## Evidence
 
-<!-- Tests, verification run ID, known gaps and regressions. -->
+<!-- Suites run locally, full cycle run ID from GitHub Actions, known gaps and regressions. -->
 
 ## Compatibility and recovery
 
