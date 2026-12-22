@@ -10,6 +10,7 @@ import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { setContractTag } from "../../../src/server/contract-tags.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { enqueueIntegrityRun, integrityCheck, processIntegrityRun } from "../../../src/server/integrity-runs.ts"
+import { changeOrganisationIsolation, readOrganisationIsolation } from "../../../src/server/organisation-isolation.ts"
 import { createProjectFolder } from "../../../src/server/project-folders.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
@@ -112,6 +113,10 @@ try {
   paths.push("/compare?" + new URLSearchParams({
     left: new URL(workspace).pathname + contract, right: new URL(workspace).pathname + project + "/contracts/" + other,
   }))
+  // Search across owned organisations opens only when isolation is off.
+  const isolation = await readOrganisationIsolation(pool, scope)
+  if (isolation.isolated) assert.equal(await changeOrganisationIsolation(pool, scope, isolation.version, false), "saved")
+  paths.push("/search/organisations")
   const problems = []
   page.on("console", message => {
     if (/MISSING_MESSAGE|FORMATTING_ERROR|INVALID_/.test(message.text())) problems.push(page.url() + " " + message.text().slice(0, 200))
