@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ReactNode } from "react"
+import { useTranslations } from "next-intl"
 
-export function IdentityShell({ children, actions, wide = false, language = "en-GB" }: {
+export function IdentityShell({ children, actions, wide = false, language }: {
   children: ReactNode
   actions?: ReactNode
   wide?: boolean
@@ -16,14 +17,14 @@ export function IdentityShell({ children, actions, wide = false, language = "en-
   </div>
 }
 
-export function IdentityUnavailable({ language = "en-GB", heading = "Workspace unavailable",
-  description = "The sign-in service could not be reached. Try again or contact the installation operator." }: {
+export function IdentityUnavailable({ language, heading, description }: {
   language?: string; heading?: string; description?: string
 } = {}) {
+  const t = useTranslations("authentication")
   return <IdentityShell language={language}>
     <section className="identity-card">
-      <h1>{heading}</h1>
-      <p>{description}</p>
+      <h1>{heading ?? t("workspaceUnavailable")}</h1>
+      <p>{description ?? t("workspaceUnavailableHelp")}</p>
     </section>
   </IdentityShell>
 }

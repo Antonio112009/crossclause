@@ -706,7 +706,31 @@
   },
   "authentication": {
     "tooManyAttempts": "Too many attempts.",
-    "retryIn": "Try again in {seconds, plural, one {# second} other {# seconds}}."
+    "retryIn": "Try again in {seconds, plural, one {# second} other {# seconds}}.",
+    "workspaceUnavailable": "Workspace unavailable",
+    "workspaceUnavailableHelp": "The sign-in service could not be reached. Try again or contact the installation operator.",
+    "waitAndRetry": "Too many attempts. Wait a minute and try again.",
+    "serviceUnavailable": "The sign-in service is temporarily unavailable.",
+    "serviceUnreachable": "The sign-in service could not be reached. Try again.",
+    "setupFailed": "Could not start setup. Check your password.",
+    "setupUnreadable": "Could not read the setup information. Try again.",
+    "setupCodeRejected": "That code could not be verified. Check your authenticator and try again.",
+    "setupTitle": "Set up two-factor authentication",
+    "setupPassword": "Confirm your password to set up an authenticator app.",
+    "setupKey": "Setup key",
+    "setupKeyHelp": "Add this key to your authenticator app under Crossclause.",
+    "recoveryCodes": "Recovery codes",
+    "recoveryCodesHelp": "Save these somewhere secure before continuing. Each code works once.",
+    "authenticatorCode": "Authenticator code",
+    "password": "Password",
+    "verifying": "Verifying…",
+    "confirm": "Confirm and continue",
+    "continue": "Continue",
+    "cancelSetup": "Cancel setup",
+    "signOut": "Sign out",
+    "signOutFailed": "Could not sign out. Try again.",
+    "newSession": "Verify a new session",
+    "newSessionHelp": "Sign out and sign in again to verify this session with your second factor."
   },
   "password": {
     "hidePassword": "Hide password",
@@ -1358,7 +1382,11 @@
     "removeLogo": "Remove logo",
     "invalidLogo": "Choose a static PNG no larger than 256 KiB.",
     "watermark": "Watermark",
-    "watermarks": { "none": "None", "draft": "Draft", "confidential": "Confidential" },
+    "watermarks": {
+      "none": "None",
+      "draft": "Draft",
+      "confidential": "Confidential"
+    },
     "undo": "Undo last change"
   },
   "clientLinks": {
@@ -1634,6 +1662,93 @@
       "dates": "Enter a valid date range with the start on or before the end.",
       "roleAccess": "The role filter requires access to edit drafting briefs.",
       "failed": "Could not search this organisation. Try again."
+    }
+  },
+  "invitation": {
+    "title": "Project invitation",
+    "opening": "Opening invitation…",
+    "fullLink": "Open the full invitation link shared by the project owner.",
+    "finishSignIn": "<link>Finish signing in</link> in the new tab, then return here.",
+    "acceptAs": "Accept as <strong>{email}</strong>.",
+    "haveAccount": "Have an account? <link>Sign in</link> in the new tab, then return here.",
+    "email": "Invited email address",
+    "name": "Name",
+    "password": "New password",
+    "accepting": "Accepting…",
+    "accept": "Accept invitation",
+    "createAndAccept": "Create account and accept",
+    "errors": {
+      "unverified": "Could not verify this invitation.",
+      "factorRequired": "Finish signing in before accepting the invitation.",
+      "unavailable": "This invitation could not be accepted. Check the email address or ask the owner for a new link.",
+      "details": "Enter your invited email and name.",
+      "password": "Use {min}–{max} characters with an uppercase letter, a lowercase letter, a digit and a symbol."
+    }
+  },
+  "projectPeople": {
+    "title": "Project access",
+    "colleagues": "Colleagues with access",
+    "ownersOnly": "Only organisation owners have access to this project.",
+    "invite": "Invite a colleague",
+    "pending": "Pending invitations",
+    "noPending": "No pending invitations.",
+    "utcTime": "{time} UTC",
+    "expires": "Expires {time}",
+    "expiresSentence": "Expires {time}.",
+    "activity": "Access activity",
+    "eventDetails": "Event details",
+    "accountId": "Account ID",
+    "resourceId": "Resource ID",
+    "requestReference": "Request reference",
+    "noActivity": "No access activity on this page.",
+    "latestActivity": "Latest activity",
+    "olderActivity": "Older activity",
+    "events": {
+      "invited": "Invitation created",
+      "accepted": "Invitation accepted",
+      "invitation_revoked": "Invitation revoked",
+      "access_removed": "Project access removed"
+    },
+    "exports": "Document export history",
+    "exportFormats": {
+      "word": "Word copy prepared",
+      "pdf": "PDF copy prepared",
+      "integrity-report": "Markdown integrity report prepared",
+      "rationale-report": "Internal clause rationale report prepared",
+      "preview": "PDF preview prepared"
+    },
+    "revision": "Revision {revision}",
+    "contractId": "Contract ID",
+    "snapshotId": "Snapshot ID",
+    "requestId": "Request ID",
+    "noExports": "No document exports on this page.",
+    "latestExports": "Latest exports",
+    "olderExports": "Older exports",
+    "email": "Email address",
+    "role": "Project role",
+    "roleOptions": {
+      "reader": "Reader",
+      "reviewer": "Reviewer",
+      "editor": "Editor"
+    },
+    "creating": "Creating…",
+    "create": "Create invitation",
+    "invitationFor": "Invitation for {email}",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied.",
+    "sharePrivately": "Share this link privately.",
+    "revoking": "Revoking…",
+    "revoke": "Revoke",
+    "removeFor": "Remove access for {name}",
+    "removing": "Removing…",
+    "remove": "Remove access",
+    "errors": {
+      "unverifiedInvitation": "Could not verify this invitation.",
+      "invalid": "Enter an email address and choose a role.",
+      "createFailed": "Could not create this invitation.",
+      "revokeFailed": "This invitation could not be revoked. Refresh the list and try again.",
+      "unverified": "Could not verify this request.",
+      "removeFailed": "Could not remove this access. Refresh the list and try again."
     }
   }
 }

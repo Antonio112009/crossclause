@@ -21,6 +21,8 @@ Use the selected interface language in organisation search for filters, result l
 
 Use the selected language for the organisation’s [letterhead designer](templates.md#tpl-008), version history, controls, validation and save feedback. Display saved times in the interface language with UTC stated. Keep saved letterhead names and text as entered, and render the same client layout and sample document in either language.
 
+Once a user signs in, use their selected language on every workspace page and in the contract editor, including dialogs, form feedback and saved times. Sign-in and invitations opened before sign-in stay in British English because no account is known at that point. Starter template titles, descriptions and clauses, contract wording, conversation answers, exported documents and downloaded reports keep their own language. Show error messages for internal faults to operators in English.
+
 **Acceptance.** Switching to Russian and dark mode preserves the English original, jurisdiction, print colours, DOCX, PDF and reading position.
 
 **Evidence.** [Account language, translated workspace controls and saved wording in Chromium](../../tests/requirements/UX-001/interface-language.test.mjs), [theme, reading position and client PDF and Word output in both languages](../../tests/requirements/UX-001/appearance.test.mjs), [authorised search in both languages](../../tests/requirements/LNK-009/search.test.mjs) and [translated letterhead history with unchanged client rendering](../../tests/requirements/UX-001/letterheads.test.mjs).
