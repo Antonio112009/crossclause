@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { Pool } from "pg"
+import { chromium } from "playwright"
+import { createContract } from "../../../src/server/contracts.ts"
+import { createProject } from "../../../src/server/projects.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { registerColleague } from "../../browser/invite-colleague.mjs"
+
+const origin = process.env.CROSSCLAUSE_URL
+const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
+const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
+const screenshots = process.env.CROSSCLAUSE_MENU_SCREENSHOTS
+const browser = await chromium.launch()
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const studio = "Browser Fixture Studio"
+const projectName = "Menu fixture project"
+const menu = page => page.getByRole("navigation", { name: "Workspace menu", exact: true })
+const toggle = page => page.getByRole("button", { name: "Workspace menu", exact: true })
+const labels = async page => (await menu(page).getByRole("link").allTextContents()).map(label => label.trim())
+const capture = (page, name) => screenshots && page.screenshot({ path: `${screenshots}/${name}.png` })
+
+async function openEach(page, base, sections) {
+  for (const [label, path] of sections) {
+    await menu(page).getByRole("link", { name: label, exact: true }).click()
+    await page.waitForURL(base + path)
+    await menu(page).locator('[aria-current="page"]').getByText(label, { exact: true }).waitFor()
+    assert.equal(await menu(page).locator("[aria-current]").count(), 1)
+    assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1)
+  }
+}
+
+try {
+  const owner = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  owner.setDefaultTimeout(7500)
+  await owner.goto(origin + "/sign-in")
+  assert.equal(await menu(owner).count(), 0)
+  await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
+  assert.equal(await menu(owner).count(), 0)
+  await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await owner.getByRole("heading", { name: studio, exact: true }).waitFor()
+  const organisation = owner.url()
+  const organisationId = new URL(organisation).pathname.split("/")[2]
+  const project = { organisationId, projectId: randomUUID(), actorId }
+  assert(await createProject(pool, { organisationId, actorId }, project.projectId, projectName))
+  const contractId = randomUUID()
+  assert(await createContract(pool, { ...project, contractId }, "Menu fixture agreement"))
+  const projectUrl = organisation + "/projects/" + project.projectId
+
+  const shared = ["Organisations", "Projects", "Search organisation"]
+  assert.deepEqual(await labels(owner), [...shared, "Contracts awaiting my review", "Open drafting questions", "Notifications",
+    "Client directory", "Letterheads", "Company profile", "Members", "Security"])
+  await capture(owner, "organisation")
+  await openEach(owner, organisation, [["Search organisation", "/search"], ["Contracts awaiting my review", "/reviews"],
+    ["Open drafting questions", "/questions"], ["Notifications", "/notifications"], ["Client directory", "/clients"],
+    ["Letterheads", "/letterheads"], ["Company profile", "/profile"], ["Members", "/members"], ["Security", "/security"],
+    ["Projects", ""]])
+
+  await owner.goto(projectUrl)
+  const projectSections = [studio, "Contracts", "Folders", "Templates", "Search project", "Clients"]
+  assert.deepEqual(await labels(owner), [...projectSections, "Manage access", "Project settings"])
+  await owner.getByRole("banner").getByText(projectName, { exact: true }).waitFor()
+  await capture(owner, "project")
+  await openEach(owner, projectUrl, [["Folders", "/folders"], ["Templates", "/templates"], ["Clients", "/clients"],
+    ["Manage access", "/people"], ["Project settings", "/settings"], ["Contracts", ""]])
+  await menu(owner).getByRole("link", { name: "Search project", exact: true }).click()
+  await owner.waitForURL(organisation + "/search?project=" + project.projectId)
+  assert.deepEqual(await labels(owner), [...projectSections, "Manage access", "Project settings"])
+  await owner.goto(projectUrl + "/contracts/" + contractId + "/versions")
+  assert.equal(await menu(owner).locator('[aria-current="true"]').textContent(), "Contracts")
+  await owner.getByRole("banner").getByRole("link", { name: "Notifications", exact: true }).click()
+  await owner.waitForURL(organisation + "/notifications")
+
+  await owner.goto(projectUrl)
+  assert.equal(await toggle(owner).getAttribute("aria-expanded"), "true")
+  await toggle(owner).click()
+  await menu(owner).waitFor({ state: "hidden" })
+  await owner.reload()
+  await owner.getByRole("heading", { level: 1, name: projectName }).waitFor()
+  assert.equal(await menu(owner).count(), 0)
+  assert.equal(await toggle(owner).getAttribute("aria-expanded"), "false")
+  await toggle(owner).click()
+  await menu(owner).waitFor()
+
+  await owner.setViewportSize({ width: 390, height: 800 })
+  assert.equal(await menu(owner).count(), 0)
+  await toggle(owner).focus()
+  await owner.keyboard.press("Enter")
+  await menu(owner).waitFor()
+  await capture(owner, "narrow")
+  await menu(owner).getByRole("link", { name: "Folders", exact: true }).focus()
+  await owner.keyboard.press("Enter")
+  await owner.waitForURL(projectUrl + "/folders")
+  await menu(owner).waitFor({ state: "hidden" })
+  assert(await owner.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
+  await owner.setViewportSize({ width: 1280, height: 800 })
+
+  await owner.emulateMedia({ media: "print" })
+  assert.equal(await menu(owner).count(), 0)
+  await owner.emulateMedia({ media: null })
+  await owner.goto(projectUrl + "/contracts/" + contractId)
+  await owner.getByRole("textbox").first().waitFor()
+  assert.equal(await menu(owner).count(), 0)
+
+  const colleagues = [
+    ["reader", ["Notifications"], ["Contracts", "Folders", "Search project", "Clients"]],
+    ["reviewer", ["Contracts awaiting my review", "Open drafting questions", "Notifications"],
+      ["Contracts", "Folders", "Search project", "Clients"]],
+    ["editor", ["Open drafting questions", "Notifications"], ["Contracts", "Folders", "Templates", "Search project", "Clients"]],
+  ]
+  for (const [role, organisationSections, sections] of colleagues) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+    const page = await context.newPage()
+    page.setDefaultTimeout(7500)
+    const email = `menu-${role}@example.test`
+    await owner.goto(projectUrl + "/people")
+    await registerColleague(owner, page, { name: "Menu " + role, email, role, password })
+    await enrolFirstSession(page, { origin, email, password })
+    await page.goto(organisation)
+    assert.deepEqual(await labels(page), [...shared, ...organisationSections])
+    await page.goto(projectUrl)
+    assert.deepEqual(await labels(page), [studio, ...sections])
+    assert.equal((await page.goto(projectUrl + "/settings")).status(), 404)
+    await context.close()
+  }
+} finally {
+  await browser.close()
+  await pool.end()
+}

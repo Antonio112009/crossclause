@@ -6,8 +6,8 @@ import { NextIntlClientProvider, useFormatter, useTranslations } from "next-intl
 import { getMessages, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { SignOutButton } from "@/components/identity-forms"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { clauseOutline } from "@/lib/clause-hierarchy"
 import { discussionReplyAnchor } from "@/lib/clause-notes"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
@@ -138,7 +138,7 @@ export default async function ContractNotesPage({ params, searchParams }: {
   const removed = notes.filter(note => !current.has(note.clause))
   const requestId = randomUUID()
 
-  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ clauseNotes, editorInspector: { noteReasons } }}>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}><NextIntlClientProvider messages={{ clauseNotes, editorInspector: { noteReasons } }}>
     <Link href={contractLink(href, { clause: selected })} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {t("back")}
     </Link>
@@ -159,5 +159,5 @@ export default async function ContractNotesPage({ params, searchParams }: {
       <h2 id="removed-notes-title">{t("removedClauses")}</h2>
       <Notes notes={removed} reactions={byNote} draft={draft} href={href} scope={scope} writable={writable} colleagues={colleagues} viewer={viewer} removed />
     </section>}
-  </NextIntlClientProvider></IdentityShell>
+  </NextIntlClientProvider></WorkspaceShell>
 }

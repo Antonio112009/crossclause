@@ -2,10 +2,9 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
-import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { pendingOrganisationSnapshotReviews } from "@/server/pending-snapshot-reviews"
 
@@ -25,8 +24,7 @@ export default async function OrganisationReviewsPage({ params }: { params: Prom
   if (contracts === null) notFound()
   const t = await getTranslations("organisationReviews")
 
-  return <IdentityShell wide actions={<SignOutButton />}>
-    <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {t("back", { organisation: organisation.name })}</Link>
+  return <WorkspaceShell organisationId={organisationId}>
     <header className="workspace-intro"><h1>{t("title")}</h1><p>{organisation.name}</p></header>
     {contracts === undefined ? <p role="status">{t("unavailable")}</p> : contracts.length ?
       <ul className="organisation-list">
@@ -42,5 +40,5 @@ export default async function OrganisationReviewsPage({ params }: { params: Prom
           </div>
         </li>)}
       </ul> : <p className="projects-empty">{t("empty")}</p>}
-  </IdentityShell>
+  </WorkspaceShell>
 }

@@ -5,8 +5,8 @@ import { notFound } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
 import { getMessages, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { NameForm } from "@/components/name-form"
 import { contractTagLimit } from "@/lib/contract-tags"
 import { listContractTags } from "@/server/contract-tags"
@@ -32,7 +32,7 @@ export default async function ContractTagsPage({ params }: {
   const [t, { contractTags }] = await Promise.all([getTranslations("contractTags"), getMessages()])
   const contractHref = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
 
-  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ contractTags }}>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}><NextIntlClientProvider messages={{ contractTags }}>
     <Link href={contractHref} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {t("back")}</Link>
     <header className="workspace-intro"><h1>{t("title")}</h1><p>{contract.title}</p></header>
     <section className="workspace-projects" aria-labelledby="contract-tags-heading">
@@ -48,5 +48,5 @@ export default async function ContractTagsPage({ params }: {
         </li>)}
       </ul> : <p className="projects-empty">{t("empty")}</p>}
     </section>
-  </NextIntlClientProvider></IdentityShell>
+  </NextIntlClientProvider></WorkspaceShell>
 }

@@ -4,18 +4,17 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
 import { getLocale, getMessages, getTranslations } from "next-intl/server"
-import { ArrowLeft, ArrowRight, FileText } from "lucide-react"
-import { SignOutButton } from "@/components/identity-forms"
+import { ArrowRight, FileText } from "lucide-react"
 import { ContractListLayout } from "@/components/contract-list-layout"
 import { ContractCardThumbnail } from "@/components/contract-card-thumbnail"
 import { ContractTagFilter } from "@/components/contract-tag-filter"
 import { ContractTagLabels } from "@/components/contract-tag-labels"
 import { listContractCardPreviews } from "@/server/contract-card-previews"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { DraftCreationForm } from "@/components/draft-creation-form"
 import { buttonVariants } from "@/components/ui/button"
 import { contractTagFilter } from "@/lib/contract-tags"
-import { projectFoldersHref } from "@/lib/project-folders"
 import { findStarterTemplate } from "@/lib/starter-templates"
 import { workspaceIdentity } from "@/app/_identity"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -64,8 +63,8 @@ export default async function ProjectPage({ params, searchParams }: {
   const parent = await Promise.all([readProject(pool, scope, projectId), readOrganisation(pool, scope)]).catch(() => null)
   if (!parent) return <IdentityUnavailable />
   const [project, organisation] = parent
-  const [locale, t, home, { governingLawFields, project: projectMessages }] = await Promise.all([
-    getLocale(), getTranslations("project"), getTranslations("home"), getMessages(),
+  const [locale, t, { governingLawFields, project: projectMessages }] = await Promise.all([
+    getLocale(), getTranslations("project"), getMessages(),
   ])
   if (!project || !organisation) notFound()
   const projectScope = { ...scope, projectId }
@@ -131,24 +130,11 @@ export default async function ProjectPage({ params, searchParams }: {
     return query.size ? projectHref + "?" + query : projectHref
   }
 
-  return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}><NextIntlClientProvider messages={{ governingLawFields, project: projectMessages }}>
-    <Link href={`/workspace/${organisationId}`} className="workspace-back">
-      <ArrowLeft size={16} aria-hidden="true" /> {organisation.name}
-    </Link>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}><NextIntlClientProvider messages={{ governingLawFields, project: projectMessages }}>
     <header className="workspace-intro project-heading">
       <h1>{project.name}</h1>
       {project.archivedAt && <span className="role-label">{t("archived")}</span>}
-      <div className="project-heading-actions">
-        {canCreate && <Link className={buttonVariants()} href={projectHref + "/contracts/new"}>{t("newContract")}</Link>}
-        {!project.archivedAt && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/search?project=${projectId}`}>{t("search")}</Link>}
-        <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/clients"}>{t("clients")}</Link>
-        <Link className={buttonVariants({ variant: "outline" })} href={projectFoldersHref(projectHref)}>{t("folders")}</Link>
-        {organisation.role === "owner" && <>
-          <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/people"}>{t("access")}</Link>
-          <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/settings"}>{t("settings")}</Link>
-        </>}
-      </div>
+      {canCreate && <Link className={buttonVariants()} href={projectHref + "/contracts/new"}>{t("newContract")}</Link>}
     </header>
     <section className="workspace-projects" aria-labelledby="project-contracts-title">
       <h2 id="project-contracts-title">{t("contracts")}</h2>
@@ -213,5 +199,5 @@ export default async function ProjectPage({ params, searchParams }: {
           favouritesOnly ? t("emptyFavourites") : t("empty")}</p>}
       </ContractListLayout>
     </section>
-  </NextIntlClientProvider></IdentityShell>
+  </NextIntlClientProvider></WorkspaceShell>
 }

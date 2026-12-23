@@ -4,8 +4,8 @@ import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { governingLawName } from "@/lib/governing-law"
 import { projectFoldersHref } from "@/lib/project-folders"
 import { listContractTags } from "@/server/contract-tags"
@@ -47,7 +47,7 @@ export default async function ContractDetails({ params }: {
   if (entry.reviewStatus) fields.push([labels("reviewStatus"), labels(`reviewStatuses.${entry.reviewStatus}`)])
   fields.push([t("tags"), tags.get(contractId)?.join(" · ")])
 
-  return <IdentityShell wide actions={<SignOutButton />}>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}>
     <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" />{t("back")}</Link>
     <header className="workspace-intro">
       <h1 className="wrap-anywhere">{contract.title}</h1>
@@ -67,5 +67,5 @@ export default async function ContractDetails({ params }: {
         <Link className="workspace-back" href={projectFoldersHref(project, entry.folderId ?? undefined)}>{t("folders")}</Link>
       </nav>}
     </section>
-  </IdentityShell>
+  </WorkspaceShell>
 }

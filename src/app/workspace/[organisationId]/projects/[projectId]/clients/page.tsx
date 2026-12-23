@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from "node:crypto"
-import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
 import { getLocale, getMessages, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { listOrganisationClients, listProjectClientHistory, listProjectClientLinks } from "@/server/clients"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
@@ -50,10 +49,7 @@ export default async function ProjectClientsPage({ params, searchParams }: {
   const directoryHref = organisationHref + "/clients"
   const clientsHref = projectHref + "/clients"
 
-  return <IdentityShell wide actions={<SignOutButton />}>
-    <Link href={projectHref} className="workspace-back">
-      <ArrowLeft size={16} aria-hidden="true" /> {project.name}
-    </Link>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}>
     <header className="workspace-intro"><h1>{text("title")}</h1><p>{organisation.name} · {project.name}</p></header>
     <section className="workspace-projects" aria-labelledby="project-clients-title">
       <h2 id="project-clients-title">{text("linked")}</h2>
@@ -97,5 +93,5 @@ export default async function ProjectClientsPage({ params, searchParams }: {
         {t("earlier")}
       </Link>}
     </section>}
-  </IdentityShell>
+  </WorkspaceShell>
 }

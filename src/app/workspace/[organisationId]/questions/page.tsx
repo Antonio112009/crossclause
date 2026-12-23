@@ -3,10 +3,9 @@ import { draftingQuestionCopy } from "@/lib/drafting-questions"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
-import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { listOpenClauseFlags } from "@/server/open-clause-flags"
 import { openOrganisationDraftingQuestions } from "@/server/open-drafting-questions"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -30,8 +29,7 @@ export default async function OrganisationQuestionsPage({ params }: { params: Pr
   ])
   const byContract = Map.groupBy(flags ?? [], flag => `${flag.projectId}/${flag.contractId}`)
 
-  return <IdentityShell wide actions={<SignOutButton />}>
-    <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {t("back", { organisation: organisation.name })}</Link>
+  return <WorkspaceShell organisationId={organisationId}>
     <header className="workspace-intro"><h1>{t("title")}</h1><p>{organisation.name}</p></header>
     {drafts !== null && <section aria-label={t("questions")}>
       {drafts === undefined ? <p role="status">{t("questionsUnavailable")}</p> : drafts.length ?
@@ -68,5 +66,5 @@ export default async function OrganisationQuestionsPage({ params }: { params: Pr
           </li>)}
         </ul> : <p className="projects-empty">{t("noFlags")}</p>}
     </section>
-  </IdentityShell>
+  </WorkspaceShell>
 }

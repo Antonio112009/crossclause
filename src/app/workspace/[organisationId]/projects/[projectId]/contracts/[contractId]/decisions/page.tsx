@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getFormatter, getLocale, getTranslations } from "next-intl/server"
+import { getFormatter, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { SignOutButton } from "@/components/identity-forms"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { contractLink, draftingAnswerRationaleLink } from "@/lib/contract-links"
 import { draftingQuestionCopy, conditionalDraftingQuestions, contractDraftingQuestions, deepDraftingQuestions } from "@/lib/drafting-questions"
 import { isDraftingQuestionKey, readDraftingDecisionHistory } from "@/server/drafting-decisions"
@@ -33,8 +33,8 @@ export default async function DraftingDecisionHistoryPage({ params, searchParams
   if (history === undefined) return <IdentityUnavailable />
   if (!history) notFound()
 
-  const [t, format, language, home] = await Promise.all([
-    getTranslations("draftingDecisions.history"), getFormatter(), getLocale(), getTranslations("home"),
+  const [t, format] = await Promise.all([
+    getTranslations("draftingDecisions.history"), getFormatter(),
   ])
   const contract = "/workspace/" + organisationId + "/projects/" + projectId + "/contracts/" + contractId
   const href = contract + "/decisions"
@@ -54,7 +54,7 @@ export default async function DraftingDecisionHistoryPage({ params, searchParams
   ].map(item => [item.id, draftingQuestionCopy(item, "text", questionText, catalogue)]))
   const questionTitle = (id: string) => questions.get(id) ?? t("unknownQuestion", { id })
 
-  return <IdentityShell wide language={language} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}>
     <Link href={contract + "/versions"} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {t("back")}
     </Link>
@@ -93,5 +93,5 @@ export default async function DraftingDecisionHistoryPage({ params, searchParams
       {before && <a className="stored-project-link" href={currentQuestionHref}>{t("newest")}</a>}
       {history.older && <a className="stored-project-link" href={href + "?" + olderSearch}>{t("older")}</a>}
     </nav>}
-  </IdentityShell>
+  </WorkspaceShell>
 }

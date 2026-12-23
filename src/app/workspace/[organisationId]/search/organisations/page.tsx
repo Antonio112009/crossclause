@@ -2,10 +2,10 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
-import { getLocale, getMessages, getTranslations } from "next-intl/server"
+import { getMessages, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { SignOutButton } from "@/components/identity-forms"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { OwnedWorkspaceSearch } from "@/components/owned-workspace-search"
 import { validUuid } from "@/server/organisations"
 import { listOwnedSearchOrganisations } from "@/server/owned-workspace-search"
@@ -24,10 +24,10 @@ export default async function OwnedOrganisationsSearchPage({ params }: { params:
   if (organisations === undefined) return <IdentityUnavailable />
   if (!organisations) notFound()
 
-  const [locale, t, { workspaceSearch }, home] = await Promise.all([
-    getLocale(), getTranslations("workspaceSearch"), getMessages(), getTranslations("home"),
+  const [t, { workspaceSearch }] = await Promise.all([
+    getTranslations("workspaceSearch"), getMessages(),
   ])
-  return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
+  return <WorkspaceShell organisationId={organisationId}>
     <Link href={`/workspace/${originId}/search`} className="workspace-back">{t("ownedBack")}</Link>
     <header className="workspace-intro">
       <h1>{t("acrossOrganisations")}</h1>
@@ -38,5 +38,5 @@ export default async function OwnedOrganisationsSearchPage({ params }: { params:
         action={searchAcrossOwnOrganisations.bind(null, originId)}
         recheck={recheckSearchAcrossOwnOrganisations.bind(null, originId)} />
     </NextIntlClientProvider>
-  </IdentityShell>
+  </WorkspaceShell>
 }

@@ -6,8 +6,8 @@ import { NextIntlClientProvider } from "next-intl"
 import { getMessages, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { governingLawName } from "@/lib/governing-law"
 import { parseDraftingBrief } from "@/lib/drafting-brief"
 import { listProjectClients } from "@/server/clients"
@@ -53,7 +53,7 @@ export default async function ContractSettingsPage({ params }: {
     return validName ? [validName] : []
   }))]
 
-  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ contractLetterhead, contractSettings, draftingBrief, marginWarnings, project }}>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}><NextIntlClientProvider messages={{ contractLetterhead, contractSettings, draftingBrief, marginWarnings, project }}>
     <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {t("back")}</Link>
     <header className="workspace-intro"><h1>{t("title")}</h1><p>{contract.title} · {t("revision", { revision: contract.revision })}</p></header>
     <section className="workspace-projects" aria-labelledby="drafting-brief-title">
@@ -94,5 +94,5 @@ export default async function ContractSettingsPage({ params }: {
         action={saveContractPresentation.bind(null, organisationId, projectId, contractId, randomUUID(), contract.revision)} />
         : <p role="status">{t("letterheadsUnavailable")}</p>}
     </section>
-  </NextIntlClientProvider></IdentityShell>
+  </NextIntlClientProvider></WorkspaceShell>
 }

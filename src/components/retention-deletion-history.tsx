@@ -2,11 +2,12 @@
 import Link from "next/link"
 import { getFormatter, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import type { RetentionExpiryReport } from "@/server/retention-deletion-history"
 
-export async function RetentionDeletionHistory({ title, back, backLabel, path, before, next, items }: {
+export async function RetentionDeletionHistory({ organisationId, projectId, title, back, backLabel, path, before, next, items }: {
+  organisationId: string
+  projectId?: string
   title: string
   back: string
   backLabel: string
@@ -19,7 +20,7 @@ export async function RetentionDeletionHistory({ title, back, backLabel, path, b
   const date = (value: Date) => format.dateTime(value, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
   const checkedAt = Date.now()
 
-  return <IdentityShell wide actions={<SignOutButton />}>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}>
     <Link href={back} className="workspace-back" prefetch={false}>
       <ArrowLeft size={16} aria-hidden="true" /> {backLabel}
     </Link>
@@ -55,5 +56,5 @@ export async function RetentionDeletionHistory({ title, back, backLabel, path, b
         {next && <Link href={path + "?before=" + encodeURIComponent(next)} className="text-primary underline" prefetch={false}>{t("older")}</Link>}
       </nav>}
     </div>
-  </IdentityShell>
+  </WorkspaceShell>
 }

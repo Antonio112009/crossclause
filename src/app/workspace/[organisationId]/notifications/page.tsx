@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getFormatter, getLocale, getTranslations } from "next-intl/server"
+import { getFormatter, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { buttonVariants } from "@/components/ui/button"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { RecheckOnRestore } from "@/components/recheck-on-restore"
 import { listOrganisations, readOrganisation, validUuid } from "@/server/organisations"
 import { listWorkspaceNotifications, validWorkspaceNotificationPriority, validWorkspaceNotificationType,
@@ -44,8 +43,8 @@ export default async function NotificationPage({ params, searchParams }: {
   const projects = [...active, ...archived]
   if (!organisation || (projectId && !projects.some(project => project.id === projectId))) notFound()
   const workspace = `/workspace/${organisationId}`
-  const [t, format, locale, home] = await Promise.all([
-    getTranslations("notificationInbox"), getFormatter(), getLocale(), getTranslations("home"),
+  const [t, format] = await Promise.all([
+    getTranslations("notificationInbox"), getFormatter(),
   ])
   const otherOrganisations = organisations?.filter(item => item.id !== organisation.id)
   function inboxHref(cursor?: string) {
@@ -59,9 +58,7 @@ export default async function NotificationPage({ params, searchParams }: {
     return `${workspace}/notifications${query ? "?" + query : ""}`
   }
 
-  return <RecheckOnRestore><IdentityShell wide language={locale}
-    actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
-    <Link href={workspace} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
+  return <RecheckOnRestore><WorkspaceShell organisationId={organisationId}>
     <header className="workspace-intro project-heading">
       <div><h1>{t("title")}</h1><p role="status">{t("unreadCount", { count: inbox.unread })}</p></div>
       {!!otherOrganisations?.length && <details>
@@ -156,5 +153,5 @@ export default async function NotificationPage({ params, searchParams }: {
         {inbox.next && <Link href={inboxHref(inbox.next)} prefetch={false}>{t("older")}</Link>}
       </nav>}
     </section>
-  </IdentityShell></RecheckOnRestore>
+  </WorkspaceShell></RecheckOnRestore>
 }

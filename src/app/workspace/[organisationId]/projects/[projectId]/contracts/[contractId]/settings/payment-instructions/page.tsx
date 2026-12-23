@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
-import { getLocale, getTranslations } from "next-intl/server"
+import { getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { SignOutButton } from "@/components/identity-forms"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { clauseOutline } from "@/lib/clause-hierarchy"
 import { targetTitle } from "@/lib/contract"
 import { signInLocation } from "@/lib/contract-links"
@@ -33,20 +33,19 @@ export default async function PaymentInstructionsPage({ params }: {
   if (allowed === undefined) return <IdentityUnavailable />
   if (!allowed) notFound()
 
-  const [locale, t, home] = await Promise.all([getLocale(), getTranslations("bankDetailsInclusion"), getTranslations("home")])
+  const t = await getTranslations("bankDetailsInclusion")
   const back = <Link href={settings} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {t("back")}</Link>
-  const signOut = <SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />
   if (!identity.factorConfirmed) {
     const contract = await readContract(pool, scope, undefined, { requireEdit: true }).catch(() => undefined)
     if (contract === undefined) return <IdentityUnavailable />
     if (!contract) notFound()
-    return <IdentityShell wide language={locale} actions={signOut}>
+    return <WorkspaceShell organisationId={organisationId} projectId={projectId}>
       {back}
       <header className="workspace-intro"><h1>{t("title")}</h1></header>
       <p>{t("verifyFirst")}{" "}
         <Link href={signInLocation("sign-in/second-factor", route)} className="stored-project-link">{t("verify")}</Link>
       </p>
-    </IdentityShell>
+    </WorkspaceShell>
   }
 
   const details = await readBankDetailsForInclusion(pool, scope).catch(() => undefined)
@@ -58,7 +57,7 @@ export default async function PaymentInstructionsPage({ params }: {
 
   const outline = clauseOutline(draft.draft)
   const clauses = draft.draft.order.map(id => ({ id, label: `${outline.get(id)?.number}. ${targetTitle(id, draft.draft.clauses)}` }))
-  return <IdentityShell wide language={locale} actions={signOut}>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}>
     {back}
     <header className="workspace-intro">
       <h1>{t("title")}</h1>
@@ -75,5 +74,5 @@ export default async function PaymentInstructionsPage({ params }: {
           errors={{ unavailable: t("unavailable"), changed: t("changed") }} route={route} reopen={t("reopen")} />
       </> : <p>{t("empty")}</p>}
     </section>
-  </IdentityShell>
+  </WorkspaceShell>
 }

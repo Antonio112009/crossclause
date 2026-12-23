@@ -7,8 +7,8 @@ import { NextIntlClientProvider } from "next-intl"
 import { getMessages, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { DraftCreationForm } from "@/components/draft-creation-form"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { clauseOutline } from "@/lib/clause-hierarchy"
 import { targetTitle } from "@/lib/contract"
 import { contractRevisionNumber } from "@/lib/contract-links"
@@ -83,7 +83,7 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
   const wordingLabels = { title: t("clauseWording"),
     instruction: t("wordingInstruction", { perClause: projectTemplateClauseTextLimit, total: projectTemplateWordingLimit }),
     detached: t("detachedWording") }
-  if (source) return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ draftingBrief, governingLawFields, project: projectMessages, projectTemplates }}>
+  if (source) return <WorkspaceShell organisationId={organisationId} projectId={projectId}><NextIntlClientProvider messages={{ draftingBrief, governingLawFields, project: projectMessages, projectTemplates }}>
     <Link href={library} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {text("title")}
     </Link>
@@ -91,9 +91,9 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
       <p>{source.name} · {text("revision", { revision: source.revision })}</p>
     </header>
     <TemplateOutlineForm key={source.id} action={save} sourceOutline={source} indentation={t("indentation")} requiredSectionLabels={requiredSectionLabels} draftingDefaultLabels={draftingDefaultLabels} wordingLabels={wordingLabels} />
-  </NextIntlClientProvider></IdentityShell>
+  </NextIntlClientProvider></WorkspaceShell>
   const nested = selected?.headingDepths?.some(depth => depth > 0)
-  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ draftingBrief, governingLawFields, project: projectMessages, projectTemplates }}>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}><NextIntlClientProvider messages={{ draftingBrief, governingLawFields, project: projectMessages, projectTemplates }}>
     <Link href={projectHref + "/templates"} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {text("starters")}
     </Link>
@@ -161,5 +161,5 @@ export default async function ProjectOutlineLibrary({ params, searchParams }: {
       <summary>{text("create")}</summary>
       <TemplateOutlineForm key={formId} action={save} indentation={t("indentation")} requiredSectionLabels={requiredSectionLabels} draftingDefaultLabels={draftingDefaultLabels} wordingLabels={wordingLabels} />
     </details>
-  </NextIntlClientProvider></IdentityShell>
+  </NextIntlClientProvider></WorkspaceShell>
 }

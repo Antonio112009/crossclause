@@ -58,6 +58,10 @@ Row actions in the outline appear on hover and focus: a drag handle and a menu w
 
 Status chips without their own role use a neutral surface: #EFF2F7 in light and #2A3A55 in dark. The warning surface is #FFF6E5 in light and #3A2E14 in dark. Check text contrast on both.
 
+## Workspace shell
+
+Decision of 22 December 2026: organisation and project pages share one 240 px side menu that shows a single level at a time ([UX-019](requirements/interface.md#ux-019)). The rejected alternative listed organisation sections and the open project together, which made the menu nearly twice as long.
+
 ## Component recipes
 
 | Surface | shadcn/ui building blocks | Behaviour contract |

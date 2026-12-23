@@ -7,8 +7,8 @@ import { getFormatter, getMessages, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
 import { DraftingScheduleLinks, DraftingScheduleSources } from "@/components/drafting-schedule-sources"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { SignOutButton } from "@/components/identity-forms"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { buttonVariants } from "@/components/ui/button"
 import { contractLink } from "@/lib/contract-links"
 import { draftingQuestionCopy, inspectionPeriodQuestion, schedulePrecedenceQuestion } from "@/lib/drafting-questions"
@@ -174,7 +174,7 @@ export default async function IntegrityPage({ params, searchParams }: {
       (!decision || status === decision) && matchesResponsibility
   })
 
-  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}><NextIntlClientProvider
     messages={{ integrityRuns, integrityFindings: { decision: decisionForm, outcomes } }}>
     <Link href={`${contractHref}/versions#snapshot-${snapshot.id}`} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {questionText("history.back")}
@@ -467,5 +467,5 @@ export default async function IntegrityPage({ params, searchParams }: {
         ? findingCopy("noMatches")
         : t(`clean.v${rulesVersion}`)}</p>}
     </section>
-  </NextIntlClientProvider></IdentityShell>
+  </NextIntlClientProvider></WorkspaceShell>
 }

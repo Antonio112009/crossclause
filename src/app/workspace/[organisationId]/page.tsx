@@ -2,10 +2,10 @@
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getLocale, getTranslations } from "next-intl/server"
-import { ArrowLeft, ArrowRight, Folder } from "lucide-react"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { getTranslations } from "next-intl/server"
+import { ArrowRight, Folder } from "lucide-react"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { NameForm } from "@/components/name-form"
 import { ResumeContractTab } from "@/components/contract-tabs"
 import { contractTabStorageKey } from "@/lib/contract-tabs"
@@ -39,8 +39,8 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
   if (!identity) return <IdentityUnavailable />
   if (!validUuid(organisationId)) notFound()
 
-  const [locale, t, home, security, deletionHistory, ownership] = await Promise.all([
-    getLocale(), getTranslations("organisation"), getTranslations("home"), getTranslations("organisationSecurity"),
+  const [t, home, deletionHistory, ownership] = await Promise.all([
+    getTranslations("organisation"), getTranslations("home"),
     getTranslations("deletionHistory"), getTranslations("organisationOwnership"),
   ])
   const pool = identity.runtime.applicationPool
@@ -59,30 +59,11 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
   if (!content) return <IdentityUnavailable />
   const [projects, archivedProjects, isolation, activity, ownershipOffer, showBankDetails] = content
 
-  return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
-    <Link href="/workspace" className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {home("heading")}</Link>
+  return <WorkspaceShell organisationId={organisationId}>
     <header className="workspace-intro project-heading">
       <h1>{organisation.name}</h1>
-      <div className="project-heading-actions">
-        <Link className={buttonVariants({ variant: "outline" })} href={`/workspace/${organisationId}/search`}>{t("search")}</Link>
-        {(organisation.role === "owner" || organisation.role === "reviewer") && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/reviews`}>{t("reviews")}</Link>}
-        {organisation.role !== "reader" && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/questions`}>{t("questions")}</Link>}
-        <Link className={buttonVariants({ variant: "outline" })} href={`/workspace/${organisationId}/notifications`}>{t("notifications")}</Link>
-        {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/profile`}>{t("profile")}</Link>}
-        {showBankDetails && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/bank-details`} prefetch={false}>{t("bankDetails")}</Link>}
-        {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/members`}>{t("members")}</Link>}
-        {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/security`}>{security("title")}</Link>}
-        {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
-          href={"/workspace/" + organisationId + "/clients"}>{t("clients")}</Link>}
-        {organisation.role === "owner" && <Link className={buttonVariants({ variant: "outline" })}
-          href={"/workspace/" + organisationId + "/letterheads"}>{t("letterheads")}</Link>}
-      </div>
+      {showBankDetails && <Link className={buttonVariants({ variant: "outline" })}
+        href={`/workspace/${organisationId}/bank-details`} prefetch={false}>{t("bankDetails")}</Link>}
     </header>
     {ownershipOffer && <p role="status" className="mb-4">
       <Link href={`/workspace/${organisationId}/ownership`} className="stored-project-link" prefetch={false}>
@@ -116,5 +97,5 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
       <ProjectLinks organisationId={organisationId} projects={archivedProjects} />
     </details>}
     <RecentActivity organisationId={organisationId} activity={activity} />
-  </IdentityShell>
+  </WorkspaceShell>
 }

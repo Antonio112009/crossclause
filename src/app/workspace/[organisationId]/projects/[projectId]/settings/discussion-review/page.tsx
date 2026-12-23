@@ -5,8 +5,8 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getFormatter, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { validUuid } from "@/server/organisations"
 import { discussionReviewCursor, listDueDiscussions } from "@/server/project-retention"
 import { DeletionConfirmationForm } from "../deletion-confirmation-form"
@@ -39,7 +39,7 @@ export default async function DiscussionReviewPage({ params, searchParams }: {
       {format.dateTime(at, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC
     </time>
   }
-  return <IdentityShell wide actions={<SignOutButton />}>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}>
     <Link href={settingsHref + "#project-retention-title"} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {t("back")}
     </Link>
@@ -78,5 +78,5 @@ export default async function DiscussionReviewPage({ params, searchParams }: {
           {review.next && <Link className="workspace-back" href={reviewHref + "?before=" + review.next}>{t("nextPage")}</Link>}
         </nav>}
       </section>}
-  </IdentityShell>
+  </WorkspaceShell>
 }

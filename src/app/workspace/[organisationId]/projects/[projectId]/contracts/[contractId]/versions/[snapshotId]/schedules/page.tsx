@@ -6,8 +6,8 @@ import { NextIntlClientProvider, useTranslations } from "next-intl"
 import { getMessages, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { SignOutButton } from "@/components/identity-forms"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { contractLink } from "@/lib/contract-links"
 import { validUuid } from "@/server/organisations"
 import { readSnapshotScheduleRegister, type ScheduleDependency } from "@/server/snapshot-schedules"
@@ -54,7 +54,7 @@ export default async function ScheduleRegisterPage({ params }: {
     getTranslations("snapshotSchedules"), getTranslations("snapshotCopy"), getTranslations("draftingDecisions.history"), getMessages(),
   ])
 
-  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ snapshotSchedules }}>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}><NextIntlClientProvider messages={{ snapshotSchedules }}>
     <Link href={`${versionsHref}#snapshot-${snapshotId}`} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {historyText("back")}
     </Link>
@@ -107,5 +107,5 @@ export default async function ScheduleRegisterPage({ params }: {
       </ul> : <p className="projects-empty">{t("noAgreements")}</p>}
     </section>
     <IndirectLinks items={indirectAgreements} projectHref={projectHref} id="indirect-agreements-title" heading={t("indirectAgreements")} />
-  </NextIntlClientProvider></IdentityShell>
+  </NextIntlClientProvider></WorkspaceShell>
 }
