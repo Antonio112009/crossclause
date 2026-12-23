@@ -258,7 +258,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [AST-008](docs/requirements/assistant.md#ast-008) Turn discussion into proposals and rationale · `draft` · `untested`
 - [ ] [AST-009](docs/requirements/assistant.md#ast-009) Review a contract section by section · `draft` · `untested`
 - [ ] [LNK-005](docs/requirements/connections.md#lnk-005) Explore the link map · `draft` · `untested`
-- [ ] [LNK-011](docs/requirements/connections.md#lnk-011) Track references between contracts · `draft` · `untested`
+- [ ] [LNK-011](docs/requirements/connections.md#lnk-011) Track references between contracts · `draft` · `partial`
 - [ ] [LNK-012](docs/requirements/connections.md#lnk-012) Explore reference chains on a link map · `draft` · `partial`
 - [ ] [LNK-013](docs/requirements/connections.md#lnk-013) Mark wording that depends on another clause · `draft` · `untested`
 - [ ] [LNK-014](docs/requirements/connections.md#lnk-014) Identify a clause by a short ID · `draft` · `partial`

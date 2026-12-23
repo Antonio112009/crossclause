@@ -564,7 +564,8 @@
     "variable": "Insert a text variable",
     "table": "Insert a table",
     "page-break": "Insert a page break",
-    "signature": "Insert a printable signature block"
+    "signature": "Insert a printable signature block",
+    "contract-reference": "Link to another contract"
   },
   "draftCheck": {
     "relatedEdit": "Recheck after related edit",
@@ -2960,5 +2961,52 @@
     "contractCount": "{count, plural, =0 {No contracts} one {# contract} other {# contracts}}",
     "lastSaved": "Last saved {date}",
     "waiting": "{count, plural, one {# needs} other {# need}} attention"
+  },
+  "contractReferences": {
+    "insertTitle": "Link to a clause in another contract",
+    "close": "Close contract link",
+    "loading": "Loading contracts…",
+    "loadingClauses": "Loading clauses…",
+    "loadFailed": "Could not load the contracts. Close this window and try again.",
+    "none": "There are no other contracts you can open.",
+    "contract": "Contract",
+    "chooseContract": "Choose a contract",
+    "clause": "Clause",
+    "chooseClause": "Choose a clause",
+    "type": "Link type",
+    "wording": "Wording in this contract",
+    "wordingHelp": "Everyone who can read this contract sees this wording.",
+    "defaultWording": "clause {number} of {contract}",
+    "insert": "Insert link",
+    "saveFailed": "Could not save the link. The other contract or your access may have changed. Choose the clause again.",
+    "cursor": "Place the cursor or select words within one paragraph.",
+    "reopen": "The document changed. Reopen this window and choose the clause again.",
+    "invalidWording": "Enter wording on a single line.",
+    "thisContract": "In this contract · {title}",
+    "outgoing": "To other contracts",
+    "inaccessible": "The linked contract is not available to you.",
+    "location": "{contract} · {project}",
+    "clauseLabel": "Clause {number}",
+    "removedClause": "Removed clause",
+    "incoming": "From other contracts",
+    "incomingRemoved": "Other contracts refer to clauses removed from this one",
+    "failed": "Could not check references to and from other contracts.",
+    "retry": "Check again",
+    "review": "Needs review",
+    "reviewLabel": "Current number, needs review:",
+    "storedLabel": "Stored wording:",
+    "changes": {
+      "number": "Now clause {number}, was clause {previous}.",
+      "heading": "The heading changed.",
+      "wording": "The wording changed.",
+      "removed": "The clause was removed from that contract. Delete this link or link to another clause.",
+      "stale": "This passage shows an earlier clause number."
+    },
+    "confirm": "Confirm and update wording",
+    "confirmUnchanged": "Confirm as checked",
+    "confirming": "Saving…",
+    "confirmFailed": "Could not confirm the change. Check the current clause and try again.",
+    "moveIntro": "These contracts refer to clauses that change number. Their editors will see a review mark.",
+    "moveFailed": "Could not check references from other contracts. Some may be affected by this move."
   }
 }

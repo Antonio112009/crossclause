@@ -6,8 +6,10 @@ import type { Editor } from "@tiptap/react"
 import { useTranslations } from "next-intl"
 import { useId, useLayoutEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
+import { IncomingContractReferences } from "@/components/contract-reference-lists"
 import { clauseOutline } from "@/lib/clause-hierarchy"
 import type { changedMoveReferences } from "@/lib/clause-move"
+import type { IncomingReference } from "@/lib/contract-references"
 import { editorDocument, isTarget, referenceText, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 
 export type PendingMove = {
@@ -16,12 +18,15 @@ export type PendingMove = {
   proposed: OrderedDraft
   id: ClauseId
   changes: ReturnType<typeof changedMoveReferences>
+  incoming: readonly IncomingReference[]
+  unchecked: boolean
 }
 
 export function ClauseMoveReview({ move, stale, apply, cancel }: {
   move: PendingMove; stale: boolean; apply: () => void; cancel: () => void
 }) {
   const t = useTranslations("outlineClause")
+  const contractText = useTranslations("contractReferences")
   const dialog = useRef<HTMLDialogElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
   const heading = useId()
@@ -65,13 +70,18 @@ export function ClauseMoveReview({ move, stale, apply, cancel }: {
       <h2 id={heading}>{t("reviewMove")}</h2>
       <p>{outline.get(move.id)?.number}. {targetTitle(move.id, move.proposed.clauses)}</p>
       {stale && <p role="alert">{t("moveStale")}</p>}
-      <ol tabIndex={0}>
+      {move.unchecked && <p role="alert">{contractText("moveFailed")}</p>}
+      {move.incoming.length > 0 && <div className="move-contracts" tabIndex={0}>
+        <p>{contractText("moveIntro")}</p>
+        <IncomingContractReferences references={move.incoming} heading={contractText("incoming")} newTab />
+      </div>}
+      {move.changes.length > 0 && <ol tabIndex={0}>
         {move.changes.map((change, index) => <li key={index}>
           <strong>{outline.get(change.source)?.number}. {targetTitle(change.source, move.proposed.clauses)}</strong>
           <div><del>{change.before}</del> → <ins>{change.after}</ins></div>
           <p>{change.passage}</p>
         </li>)}
-      </ol>
+      </ol>}
       <footer>
         <Button autoFocus disabled={stale} onClick={apply}>{t("confirmMove")}</Button>
         <Button variant="outline" onClick={cancel}>{t("cancel")}</Button>

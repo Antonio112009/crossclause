@@ -8,6 +8,7 @@ import { Slash, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { ClauseLinkDialog } from "@/components/clause-link-dialog"
+import { ContractReferenceDialog } from "@/components/contract-reference-dialog"
 import { FootnoteDialog } from "@/components/footnote-dialog"
 import { TextVariableDialog } from "@/components/text-variable-dialog"
 import type { TextVariableSources } from "@/lib/text-variables"
@@ -16,22 +17,24 @@ import { TableInsert, TableOptions } from "@/components/table-controls"
 import { insertContractTable, newContractTable } from "@/lib/contract-tables"
 import { clauseAt, clauseParagraphEnd, insertContractPageBreak, pageBreakInsertionPoint, type OrderedDraft } from "@/lib/contract"
 
-const commands = ["reference", "clause", "heading", "definition", "footnote", "variable", "table", "page-break", "signature"] as const
+const commands = ["reference", "clause", "heading", "definition", "footnote", "variable", "table", "page-break", "signature", "contract-reference"] as const
 type InsertCommand = typeof commands[number]
 const topLevelCommands = new Set<InsertCommand>(["clause", "definition", "table", "signature"])
 
 type Anchor = { doc: ProseMirrorNode; position: number; typed: boolean }
 
-export function InsertCommands({ editor, draft, openClauseForm, variableSources }: {
+export function InsertCommands({ editor, draft, openClauseForm, variableSources, contractReferences }: {
   editor: Editor
   draft: OrderedDraft
   openClauseForm: (position: number, kind: "add" | "rename") => void
   variableSources?: TextVariableSources
+  contractReferences?: { href: string; onLinked: () => void }
 }) {
   const t = useTranslations("insertion")
   const panel = useRef<HTMLDialogElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const reference = useRef<HTMLButtonElement>(null)
+  const contractReference = useRef<HTMLButtonElement>(null)
   const footnote = useRef<HTMLButtonElement>(null)
   const variable = useRef<HTMLButtonElement>(null)
   const table = useRef<HTMLButtonElement>(null)
@@ -47,6 +50,7 @@ export function InsertCommands({ editor, draft, openClauseForm, variableSources 
   const alias = term.replace(/^\//, "")
   const matches = commands.filter(command =>
     (!topLevelCommands.has(command) || paragraphEnd !== undefined) &&
+      (command !== "contract-reference" || contractReferences !== undefined) &&
       (command !== "heading" || activeClause !== undefined) &&
       (command !== "page-break" || pageBreakInsertionPoint(selection) !== undefined) &&
       `/${command} ${t(command).toLowerCase()}`.includes(term))
@@ -143,7 +147,7 @@ export function InsertCommands({ editor, draft, openClauseForm, variableSources 
     })
     else if (id === "clause" || id === "heading") finish(position => openClauseForm(position, id === "clause" ? "add" : "rename"))
     else if (id === "definition") finish(position => setDefinition({ position, document: editor.state.doc }))
-    else finish(() => ({ reference, footnote, variable, table })[id].current?.click())
+    else finish(() => ({ reference, footnote, variable, table, "contract-reference": contractReference })[id].current?.click())
   }
 
   function navigate(event: KeyboardEvent<HTMLDialogElement>) {
@@ -176,6 +180,7 @@ export function InsertCommands({ editor, draft, openClauseForm, variableSources 
   return <>
     {definition && <DefinitionDialog editor={editor} location={definition} onClose={() => setDefinition(undefined)} />}
     <ClauseLinkDialog editor={editor} draft={draft} triggerRef={reference} />
+    {contractReferences && <ContractReferenceDialog editor={editor} triggerRef={contractReference} {...contractReferences} />}
     <FootnoteDialog editor={editor} triggerRef={footnote} />
     <TextVariableDialog editor={editor} triggerRef={variable} variableSources={variableSources} />
     <TableInsert editor={editor} triggerRef={table} />
