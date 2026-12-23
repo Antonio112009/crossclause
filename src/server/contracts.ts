@@ -84,12 +84,15 @@ export function listProjectContractEntries(pool: Pool, scope: ProjectScope, cont
       fromProjectTemplate: boolean
       transactionType: string | null
       partyNames: string[]
+      savedAt: Date | null
+      savedBy: string | null
     }>(`
       WITH project_access AS MATERIALIZED (
         SELECT crossclause.can_edit_project($1, $2) AS can_edit
       )
       SELECT contract.contract_id AS id, contract.title, contract.starter_template_id AS "starterId",
         contract.folder_id AS "folderId", contract.head_revision AS revision,
+        revision.created_at AS "savedAt", revision.author_name AS "savedBy",
         contract.project_template_id IS NOT NULL AS "fromProjectTemplate",
         CASE WHEN project_access.can_edit THEN revision.drafting_brief->>'transactionType' END AS "transactionType",
         CASE WHEN project_access.can_edit THEN array_remove(ARRAY[

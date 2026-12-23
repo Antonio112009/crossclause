@@ -21,7 +21,7 @@ function inside(path: string, href: string) {
   return path === href || path.startsWith(href + "/")
 }
 
-export function WorkspaceFrame({ label, language, organisation, project, back, groups, notifications, actions, hidden, children }: {
+export function WorkspaceFrame({ label, language, organisation, project, back, groups, notifications, actions, hidden, overview, children }: {
   label: string
   language: string
   organisation: string
@@ -31,6 +31,7 @@ export function WorkspaceFrame({ label, language, organisation, project, back, g
   notifications?: { href: string; label: string }
   actions: ReactNode
   hidden: boolean
+  overview: boolean
   children: ReactNode
 }) {
   const id = useId()
@@ -76,6 +77,6 @@ export function WorkspaceFrame({ label, language, organisation, project, back, g
         </ul>
       </div>)}
     </nav>
-    <main className="identity-content identity-content-wide">{children}</main>
+    <main className="identity-content identity-content-wide" data-overview={overview || undefined}>{children}</main>
   </div>
 }

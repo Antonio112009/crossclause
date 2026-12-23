@@ -62,6 +62,8 @@ Status chips without their own role use a neutral surface: #EFF2F7 in light and 
 
 Decision of 22 December 2026: organisation and project pages share one 240 px side menu that shows a single level at a time ([UX-019](requirements/interface.md#ux-019)). The rejected alternative listed organisation sections and the open project together, which made the menu nearly twice as long.
 
+Decision of 23 December 2026: the organisation overview and the project contract list use the available width up to 1180 px ([UX-020](requirements/interface.md#ux-020)). Other pages keep the 850 px column. The overview leads with waiting work, then projects. Recent activity and organisation settings sit in a side column from 1280 px and below the projects on narrower screens.
+
 ## Component recipes
 
 | Surface | shadcn/ui building blocks | Behaviour contract |

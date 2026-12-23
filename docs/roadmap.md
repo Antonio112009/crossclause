@@ -17,7 +17,7 @@ Use the dependency column to schedule independent work. A package can develop ag
 | Package | Depends on | Owned IDs | Exit demonstration |
 | --- | --- | --- | --- |
 | A · Installation and identity | Shared contracts | OPS-001–005, ORG-001–004, ORG-006 | Clean self-hosted start, denied access, audit and isolated restore |
-| B · Workspace | A | ORG-007, ORG-009, ORG-011–012, UX-001, UX-003–005, UX-010, UX-015, UX-019, OPS-006 | Keyboard and touch navigation, profile and folder separation |
+| B · Workspace | A | ORG-007, ORG-009, ORG-011–012, UX-001, UX-003–005, UX-010, UX-015, UX-019–020, OPS-006 | Keyboard and touch navigation, profile and folder separation |
 | C · Document core | A, editor decision | DOC-001–004, DOC-010–012, DOC-014, DOC-017, UX-006–008, UX-012, UX-014, LAW-001 | Stable identity across edits, snapshot, undo and view changes |
 | D · Collaboration | B, C | COL-001–005, DOC-013 | Two editors and one reader complete [Q](acceptance.md#q) |
 | E · Templates and rendering | C | TPL-001–002, TPL-004, TPL-007–008, DOC-006, DOC-009 | Reproducible client copies per [R](acceptance.md#r) |
