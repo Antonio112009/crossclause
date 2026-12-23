@@ -165,6 +165,12 @@ Editors can link a passage to a clause in another contract they can open in the 
 
 When an edit moves, renumbers, rewords or removes a clause referenced from other contracts, include those contracts in the [impact list](#lnk-002) and the [move review](#lnk-010). Mark the referring passages for review in their own contracts. Apply [current access](workspace.md#org-004) to referring contracts and their clauses. Exclude inaccessible sources from the impact list, review marks and totals.
 
+The insertion menu offers contracts from every project the editor can open, then the clauses of the chosen contract, a link type and the wording. The wording is part of the referring contract, so everyone who can read that contract can read it. Keep the destination and its access separate from the draft: someone who cannot open the destination contract sees the wording alone, with no title, current number or review mark. An unavailable destination looks the same whether it was deleted or is closed to that person.
+
+Each link remembers the saved revision of the destination that an editor last checked. The referring passage needs review when the number, heading or wording of the destination clause has changed since that revision, or when the clause was removed. It also needs review when a restored or edited passage names a clause number other than the one last confirmed. Replace only the destination's own number in the wording and leave other numbers as written. Show the changes, the stored wording and the wording with the current number. An editor of the referring contract confirms the change; the new wording is saved in the draft before the mark clears. Editing the destination contract never writes to the referring contract. Readers see the destination and no review mark. Exports, client copies and fixed revisions keep the stored wording. A new contract copied from a snapshot keeps the wording as a text variable and does not inherit the link. The wording is listed with the contract's text variables, where an editor can change it or insert the same link again.
+
+If the other contracts cannot be checked, say so in the inspector and the move review.
+
 **Acceptance.** Link SOW 1 clause 2.1 to MSA clause 4.1. Move 4.1 in the MSA and see SOW 1 in the impact review. Open SOW 1 and find 2.1 showing the new number and a review mark. An editor without access to SOW 1 sees no title, excerpt, review mark or count from it. Revoking access removes its contribution on the next request.
 
 <a id="lnk-012"></a>

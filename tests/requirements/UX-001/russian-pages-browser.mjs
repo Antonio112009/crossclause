@@ -31,7 +31,8 @@ function englishPhrases(documentText) {
   const consider = value => {
     const text = value?.replace(/\s+/g, " ").trim()
     if (!text || kept.has(text)) return
-    let remaining = text
+    // Random identifiers can contain letters that look like a hyphenated phrase.
+    let remaining = text.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, " ")
     for (const wording of documentText) remaining = remaining.replaceAll(wording, " ")
     if (/[A-Za-z][a-z’]+[ -]+[A-Za-z]?[a-z’]+/.test(remaining) || /^[A-Z]?[a-z]{3,}[.…:]?$/.test(remaining.trim())) phrases.add(text)
   }
@@ -137,7 +138,7 @@ try {
   const sheet = page.getByRole("textbox", { name: "Текст договора", exact: true })
   await sheet.getByText("Согласованный текст пункта.").first().click()
   for (const dialog of [
-    "Вставить ссылку на пункт", "Добавить сноску", "Вставить таблицу", "Объединить со следующим пунктом", "Поделиться договором",
+    "Вставить ссылку на пункт", "Ссылка на пункт другого договора", "Добавить сноску", "Вставить таблицу", "Объединить со следующим пунктом", "Поделиться договором",
   ]) {
     await button(page, dialog).first().click()
     const panel = page.getByRole("dialog", { name: dialog, exact: true })

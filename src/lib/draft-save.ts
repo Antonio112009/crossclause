@@ -44,6 +44,7 @@ export type StoredDraft = {
   versionsHref: string
   variableSources?: TextVariableSources
   copySubstitutions?: TextVariable[]
+  referencesHref?: string
   notesHref?: string
   rationaleHref?: string
   proposalsHref?: string

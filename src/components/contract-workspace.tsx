@@ -23,6 +23,11 @@ import { ContractShare } from "@/components/contract-share"
 import { ContractFileMenu } from "@/components/contract-file-menu"
 import { ContractCommands } from "@/components/contract-commands"
 import { ClauseLinkDialog } from "@/components/clause-link-dialog"
+import { closeHistory } from "@tiptap/pm/history"
+import { ContractReferenceOverlay, markPassage, showContractReferences } from "@/components/contract-reference-overlay"
+import { IncomingContractReferences, OutgoingContractReferences } from "@/components/contract-reference-lists"
+import { useContractReferences } from "@/components/use-contract-references"
+import { needsReview, referenceVariable, renumberedIncoming, reviewedWording, storedReferences, type OutgoingReference } from "@/lib/contract-references"
 import { ClauseImpact } from "@/components/clause-impact"
 import { ClauseOrigins } from "@/components/clause-origins"
 import { DraftConflict } from "@/components/draft-conflict"
@@ -77,7 +82,7 @@ type ClauseForm = ({ kind: "add"; after: ClauseId } | { kind: "rename"; clause: 
 type ExportState = "idle" | "preparing" | "started" | "failed"
 type SaveState = "ready" | "saved" | "failed" | "recover"
 type Hint = { target: Target; edge: number; left: number; above: boolean }
-const editorExtensions = [...extensions, DraftCursorOverlays, SavedPassageHighlight]
+const editorExtensions = [...extensions, DraftCursorOverlays, SavedPassageHighlight, ContractReferenceOverlay]
 
 function referenceButton(event: SyntheticEvent) {
   return event.target instanceof Element
@@ -98,13 +103,14 @@ function scrollToClause(editor: Editor, scroller: HTMLDivElement | null, id: Cla
   }
 }
 
-function Toolbar({ editor, draft, openClauseForm, splitTrigger, mergeTrigger, variableSources }: {
+function Toolbar({ editor, draft, openClauseForm, splitTrigger, mergeTrigger, variableSources, contractReferences }: {
   editor: Editor | null
   draft: OrderedDraft
   openClauseForm: (position: number, kind: ClauseForm["kind"]) => void
   splitTrigger: React.Ref<HTMLButtonElement>
   mergeTrigger: React.Ref<HTMLButtonElement>
   variableSources?: StoredDraft["variableSources"]
+  contractReferences?: { href: string; onLinked: () => void }
 }) {
   const t = useTranslations("contractEditor.toolbar")
   const state = useEditorState({
@@ -137,7 +143,7 @@ function Toolbar({ editor, draft, openClauseForm, splitTrigger, mergeTrigger, va
     <Button size="icon-sm" variant="ghost" aria-label={t("numbered")} title={t("numbered")} disabled={!editor}
       aria-pressed={state?.numbered ?? false} onClick={() => editor?.chain().focus().toggleOrderedList().run()}><ListOrdered /></Button>
     {editor && <><InsertCommands editor={editor} draft={draft} openClauseForm={openClauseForm}
-      variableSources={variableSources} /><SplitClauseDialog editor={editor} trigger={splitTrigger} />
+      variableSources={variableSources} contractReferences={contractReferences} /><SplitClauseDialog editor={editor} trigger={splitTrigger} />
       <MergeClauseDialog editor={editor} draft={draft} trigger={mergeTrigger} /></>}
   </div>
 }
@@ -169,6 +175,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const t = useTranslations("outlineClause")
   const text = useTranslations("contractEditor")
   const linkText = useTranslations("clauseLink.relationships")
+  const contractText = useTranslations("contractReferences")
   const targetLabel = useTargetLabel()
   const [pendingMove, setPendingMove] = useState<PendingMove>()
   const statusText = useTranslations("editorStatus")
@@ -213,6 +220,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     [chatAvailable, stored?.chatHref])
   const editable = canWrite && !reading && !cover
   const remote = useDraftSave(initial, draft, stored, canWrite)
+  const { outgoing, incoming, status: referenceStatus, refresh: refreshReferences } =
+    useContractReferences(stored?.referencesHref, remote.confirmed.revision)
+  const [confirming, setConfirming] = useState<{ id: string; revision: number; wording: string }>()
+  const [confirmFailed, setConfirmFailed] = useState<string>()
   const exportable = stored?.canExport ?? true
   const canBrowsePages = Boolean(stored?.paginatedPreview && exportable)
   const agreement = stored
@@ -490,6 +501,34 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
   const unsaved = stored ? remote.status !== "saved" && live.status !== "unavailable" : saveState === "failed"
   const unsavedNow = useRef(unsaved)
+
+  const outgoingById = useMemo(() => new Map(outgoing.map(reference => [reference.id, reference])), [outgoing])
+  const knownReferences = useMemo(() => new Set(outgoingById.keys()), [outgoingById])
+  useEffect(() => {
+    if (!editor) return
+    const wordings = new Map(draft.order.flatMap(id => [...storedReferences(draft.clauses[id], knownReferences)]))
+    showContractReferences(editor, new Map([...wordings].map(([id, wording]) => {
+      const reference = outgoingById.get(id)!
+      return [id, needsReview(reference, wording)
+        ? { current: reviewedWording(reference, wording), label: contractText("reviewLabel") } : {}]
+    })))
+  }, [contractText, draft, editor, knownReferences, outgoingById])
+
+  // The server clears a mark only when the saved draft holds the confirmed wording.
+  useEffect(() => {
+    if (!confirming || unsaved || !stored?.referencesHref) return
+    let current = true
+    fetch(stored.referencesHref, {
+      method: "POST", redirect: "error", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "confirm", ...confirming }),
+    }).then(response => response.ok, () => false).then(async saved => {
+      await refreshReferences()
+      if (!current) return
+      setConfirmFailed(saved ? undefined : confirming.id)
+      setConfirming(undefined)
+    })
+    return () => { current = false }
+  }, [confirming, refreshReferences, stored?.referencesHref, unsaved])
   unsavedNow.current = unsaved
   const [closed, setClosed] = useState(false)
   useEffect(() => {
@@ -761,11 +800,39 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       return
     }
 
+    const linked = event.target instanceof Element
+      ? event.target.closest<HTMLElement>("[data-contract-reference], [data-contract-current]") : null
+    const link = linked?.dataset.contractReference ?? linked?.dataset.contractCurrent
+    const clause = linked?.closest<HTMLElement>("[data-clause]")?.dataset.clause
+    if (link && isClauseId(clause)) {
+      event.preventDefault()
+      openContractReference(link, clause)
+      return
+    }
+
     const paragraph = event.target instanceof Element ? event.target.closest(".clause-body p") : null
     if (editable && editor && paragraph && !paragraph.textContent && !event.shiftKey) {
       editor.commands.setTextSelection(editor.view.posAtDOM(paragraph, 0))
       editor.view.focus()
     }
+  }
+
+  function openContractReference(link: string, clause: ClauseId) {
+    if (source.current) delete source.current.dataset.inspecting
+    source.current = null
+    setHint(null)
+    setTrail([])
+    setFootnote(null)
+    setActive(clause)
+    setTool("references")
+    setInspectorVisible(true)
+    setMobileInspector(true)
+    setOutlineVisible(false)
+    requestAnimationFrame(() => {
+      const entry = inspector.current?.querySelector<HTMLElement>(`[data-contract-target="${CSS.escape(link)}"]`)
+      entry?.focus({ preventScroll: true })
+      entry?.scrollIntoView({ block: "center" })
+    })
   }
 
   function selectClause(id: ClauseId) {
@@ -822,11 +889,33 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     if (proposed) requestMove(id, original, proposed)
   }
 
+  function confirmReference(reference: OutgoingReference & { available: true }, wording: string) {
+    const field = referenceVariable(reference.id, wording)
+    if (!editor || !canWrite || !field) return
+    const transaction = closeHistory(editor.state.tr)
+    editor.state.doc.descendants((node, position) => {
+      if (node.type.name === "textVariable" && node.attrs.id === field.id && node.attrs.value !== field.value) {
+        transaction.setNodeMarkup(position, undefined, field)
+      }
+    })
+    if (transaction.docChanged) editor.view.dispatch(transaction)
+    setConfirmFailed(undefined)
+    setConfirming({ id: field.id, revision: reference.revision, wording: field.value })
+  }
+
+  function passageMark(marked: { clause: ClauseId } | { link: string }) {
+    const show = () => { if (editor) markPassage(editor, marked) }
+    const hide = () => { if (editor) markPassage(editor, null) }
+    return { onMouseEnter: show, onFocus: show, onMouseLeave: hide, onBlur: hide }
+  }
+
   function requestMove(id: ClauseId, original: OrderedDraft, proposed: OrderedDraft) {
     if (!editor || !canWrite || pendingMove) return
     const changes = changedMoveReferences(original, proposed)
-    const move = { id, original, proposed, source: editor.state.doc, changes }
-    if (changes.length) setPendingMove(move)
+    const affectedContracts = renumberedIncoming(incoming, clauseOutline(original), clauseOutline(proposed))
+    const unchecked = referenceStatus === "failed"
+    const move = { id, original, proposed, source: editor.state.doc, changes, incoming: affectedContracts, unchecked }
+    if (changes.length || affectedContracts.length || unchecked) setPendingMove(move)
     else confirmMove(move)
   }
 
@@ -944,8 +1033,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const affected = useMemo(() => clauseImpact(draft, context), [draft, context])
   const possibleTargets = useMemo(() => numberedClauseMentions(draft, context), [draft, context])
   const footnotes = useMemo(() => documentFootnotes(draft), [draft])
+  // An entry can leave the inspector without losing the pointer or focus first.
+  useEffect(() => { if (editor) markPassage(editor, null) }, [context, cover, editor])
   const related = contextBody ? [...referenceRelationships(contextBody)].filter(([target]) => target !== viewed) : []
   const contextTitle = targetTitle(context, draft.clauses)
+  const relatedContracts = contextBody ? [...storedReferences(contextBody, knownReferences)]
+    .map(([id, wording]) => ({ reference: outgoingById.get(id)!, wording })) : []
+  const incomingHere = incoming.filter(reference => reference.clause === context)
+  const incomingRemoved = incoming.filter(reference => !draft.clauses[reference.clause])
   const codes = useMemo(() => clauseCodes(draft.order), [draft.order])
   const clauseIdentity = contextBody && <p className="clause-identity">
     <span>{text("clauseCode")} <span className="clause-code">{codes.get(context)}</span></span>
@@ -1079,7 +1174,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             colleagues: live.colleagues, showCursors, changeCursors: setShowCursors,
           }} />
         {editable && <Toolbar editor={editor} draft={draft} openClauseForm={openClauseFormAtCursor} splitTrigger={splitTrigger}
-          mergeTrigger={mergeTrigger} variableSources={stored?.variableSources} />}
+          mergeTrigger={mergeTrigger} variableSources={stored?.variableSources}
+          contractReferences={stored?.referencesHref ? { href: stored.referencesHref, onLinked: refreshReferences } : undefined} />}
       </div>
       <div className="editor-status">
         <Button size="icon-sm" variant="ghost" aria-label={appearance("dark")} aria-pressed={darkAppearance}
@@ -1379,8 +1475,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                 saved={!unsaved} sheetVisible={!cover && positionReady} reveal={() => setMobileInspector(false)} />}
             <div className="linked">
               <h4>{text("linkedFrom")}</h4>
-              {related.length === 0 && <p className="empty-links">{text("noOutgoing")}</p>}
+              {related.length === 0 && relatedContracts.length === 0 && <p className="empty-links">{text("noOutgoing")}</p>}
+              {stored && related.length > 0 && <p className="reference-group">{contractText("thisContract", { title: agreement.title })}</p>}
               {related.map(([target, relationships]) => <button key={target} type="button" className="reference-card" data-target={target}
+                {...passageMark({ clause: targetClause(target) })}
                 onClick={event => openTarget(target, event.currentTarget)}>
                 <span className="reference-card-label">{targetLabel(target, outline)}</span>
                 <span className="reference-card-title">{targetTitle(target, draft.clauses)}<ArrowRight size={16} /></span>
@@ -1388,7 +1486,12 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                   {[...relationships].map(type => linkText(type)).join(" · ")}
                 </span>}
               </button>)}
+              <OutgoingContractReferences references={relatedContracts} canConfirm={editable} confirming={confirming?.id}
+                failed={confirmFailed} confirm={confirmReference} mark={link => passageMark({ link })} />
+              {referenceStatus === "failed" && <p role="alert" className="identity-error">{contractText("failed")}{" "}
+                <Button size="sm" variant="outline" onClick={() => void refreshReferences()}>{contractText("retry")}</Button></p>}
             </div>
+            <IncomingContractReferences references={incomingRemoved} heading={contractText("incomingRemoved")} />
             {possibleTargets.length > 0 && <section className="linked" aria-label={text("possible")}>
               <h4>{text("possible")}</h4>
               {possibleTargets.map(target => <button key={target} type="button" className="reference-card" data-target={target}
@@ -1400,7 +1503,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           </>}
           {!footnote && contextBody && <>
             <ClauseOrigins clause={context} draft={draft} inspect={openTarget} />
-            <ClauseImpact affected={affected} draft={draft} target={context} inspect={openTarget} />
+            <ClauseImpact affected={affected} draft={draft} target={context} inspect={openTarget}
+              title={stored && agreement.title} incoming={incomingHere} mark={clause => passageMark({ clause })} />
           </>}
         </div>
       </aside>

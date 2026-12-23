@@ -2,17 +2,23 @@
 import { clauseOutline } from "@/lib/clause-hierarchy"
 import { ArrowRight } from "lucide-react"
 import { useTranslations } from "next-intl"
+import { IncomingContractReferences, type PassageMark } from "@/components/contract-reference-lists"
 import { useTargetLabel } from "@/components/use-target-label"
 import type { ClauseImpactPath } from "@/lib/clause-impact"
+import type { IncomingReference } from "@/lib/contract-references"
 import { referenceRelationships, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 
-export function ClauseImpact({ affected, draft, target, inspect }: {
+export function ClauseImpact({ affected, draft, target, inspect, title, incoming, mark }: {
   affected: readonly ClauseImpactPath[]
   draft: OrderedDraft
   target: ClauseId
   inspect: (clause: ClauseId, parent: HTMLButtonElement) => void
+  title?: string
+  incoming: readonly IncomingReference[]
+  mark: (clause: ClauseId) => PassageMark
 }) {
   const t = useTranslations("clauseImpact")
+  const contractText = useTranslations("contractReferences")
   const linkText = useTranslations("clauseLink.relationships")
   const targetLabel = useTargetLabel()
 
@@ -25,10 +31,11 @@ export function ClauseImpact({ affected, draft, target, inspect }: {
   }
 
   return <details className="clause-impact linked">
-    <summary>{t("title", { count: affected.length })}</summary>
-    {affected.length ? <ul>
+    <summary>{t("title", { count: affected.length + incoming.length })}</summary>
+    {title && affected.length > 0 && <p className="reference-group">{contractText("thisContract", { title })}</p>}
+    {affected.length > 0 && <ul>
       {affected.map(({ clause, via }) => <li key={clause}>
-        <button type="button" className="reference-card" data-impact-target={clause}
+        <button type="button" className="reference-card" data-impact-target={clause} {...mark(clause)}
           onClick={event => inspect(clause, event.currentTarget)}>
           <span className="reference-card-label">{targetLabel(clause, clauseOutline(draft))}</span>
           <span className="reference-card-title">{targetTitle(clause, draft.clauses)}<ArrowRight size={16} aria-hidden="true" /></span>
@@ -36,6 +43,8 @@ export function ClauseImpact({ affected, draft, target, inspect }: {
             ? t("via", { path: via.map(id => targetTitle(id, draft.clauses)).join(" → ") }) : describeDirectLink(clause)}</span>
         </button>
       </li>)}
-    </ul> : <p className="empty-links">{t("empty")}</p>}
+    </ul>}
+    <IncomingContractReferences references={incoming} heading={contractText("incoming")} mark={mark(target)} />
+    {!affected.length && !incoming.length && <p className="empty-links">{t("empty")}</p>}
   </details>
 }

@@ -232,6 +232,16 @@ button:not([disabled]) { cursor: pointer; }
 .passage p:empty { min-block-size: 1.65em; }
 .contract-text-variable { text-decoration: underline dotted var(--primary); text-underline-offset: .18em; }
 @media print { .contract-text-variable { text-decoration: none; } }
+.contract-reference { color: #194fac; }
+.contract-reference[data-review] { color: #6b5a34; text-decoration: line-through; }
+.contract-reference-current { margin-inline: .25em; padding-inline: .25em; border-bottom: 2px solid #c98a12; background: #fff1c9; color: inherit; text-decoration: none; }
+.contract-reference-current::after { content: " ⚑"; content: " ⚑" / ""; color: #8a5a00; }
+.marked-passage { background: #e6efff; box-shadow: 0 0 0 4px #e6efff; border-radius: 2px; }
+@media print {
+  .contract-reference, .contract-reference[data-review] { color: inherit; text-decoration: none; }
+  .contract-reference-current { display: none; }
+  .marked-passage { background: none; box-shadow: none; }
+}
 
 .linked { margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--border); }
 .linked h4 { color: var(--soft); font-weight: 650; font-size: 12px; margin-bottom: 11px; }
@@ -242,6 +252,12 @@ button:not([disabled]) { cursor: pointer; }
 .reference-card:hover { background: #eff5ff; border-color: #acc3e9; }
 .reference-card-label { color: #48658f; font-size: 11px; }
 .reference-card-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; }
+.reference-group, .contract-references h5 { margin-bottom: 6px; color: var(--soft); font-size: 12px; overflow-wrap: anywhere; }
+.clause-impact .reference-group { margin-top: 9px; }
+.contract-references { margin-top: 10px; }
+.contract-reference-entry { margin-bottom: 10px; }
+.contract-reference-review { display: grid; justify-items: start; gap: 6px; padding: 9px 11px; border-left: 3px solid #c98a12; font-size: 12px; overflow-wrap: anywhere; }
+.contract-reference-review ins { text-decoration: none; font-weight: 650; }
 .reference-card-title svg { color: var(--primary); flex: none; }
 .reference-hint { position: fixed; z-index: 4; width: min(292px, calc(100vw - 24px)); background: #162944; color: white; border-radius: 8px; padding: 11px 13px; font-size: 12px; box-shadow: 0 5px 19px #16294430; pointer-events: none; }
 .reference-hint-label { display: block; color: #b7ccef; font-size: 10px; margin-bottom: 2px; }
@@ -319,6 +335,11 @@ button:not([disabled]) { cursor: pointer; }
   }
   .paper[data-sheet-appearance="dark"] .saved-proposal-highlight { background: #593a26; }
   .paper[data-sheet-appearance="dark"] .saved-proposal-insertion { background: #184738; }
+  .paper[data-sheet-appearance="dark"] .contract-reference { color: var(--primary); }
+  .paper[data-sheet-appearance="dark"] .contract-reference[data-review] { color: var(--soft); }
+  .paper[data-sheet-appearance="dark"] .contract-reference-current { background: #4a3a12; }
+  .paper[data-sheet-appearance="dark"] .contract-reference-current::after { color: #f0c36a; }
+  .paper[data-sheet-appearance="dark"] .marked-passage { background: #203a5e; box-shadow: 0 0 0 4px #203a5e; }
   .paper[data-sheet-appearance="dark"] ::selection { background: #3a5882; color: #f4f8ff; }
 }
 
@@ -1162,6 +1183,7 @@ a.work-reason:hover { text-decoration: underline; text-underline-offset: 3px; }
 .move-review aside { display: flex; flex-direction: column; min-height: 0; gap: .75rem; padding: 1rem; overflow-wrap: anywhere; }
 .move-review h2 { font-size: 1.15rem; font-weight: 650; }
 .move-review ol { overflow: auto; flex: 1; font-size: .9rem; }
+.move-contracts { overflow: auto; max-height: 40%; font-size: .9rem; }
 .move-review li { padding-block: 1rem; border-top: 1px solid var(--border); }
 .move-review li div { margin-block: .4rem; }
 .move-review ins { color: #154681; background: #d9eaff; padding: 2px 4px; border-radius: 4px; text-decoration: none; }
