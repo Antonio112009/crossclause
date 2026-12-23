@@ -5,8 +5,8 @@ import { getFormatter, getTranslations } from "next-intl/server"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { workspaceIdentity } from "@/app/_identity"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { SignOutButton } from "@/components/identity-forms"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { RecheckOnRestore } from "@/components/recheck-on-restore"
 import { clauseOutline } from "@/lib/clause-hierarchy"
@@ -65,7 +65,7 @@ export default async function ClauseRationalePage({ params, searchParams }: {
   const title = targetTitle(clause, saved.draft.clauses)
   const write = saveRationale.bind(null, organisationId, projectId, contractId, clause, saved.revision)
 
-  return <RecheckOnRestore><IdentityShell wide actions={<SignOutButton />}>
+  return <RecheckOnRestore><WorkspaceShell organisationId={organisationId} projectId={projectId}>
     <Link href={contractLink(href, { clause, revision: selectedRevision ?? undefined })} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {t("back")}
     </Link>
@@ -130,5 +130,5 @@ export default async function ClauseRationalePage({ params, searchParams }: {
         </nav>}
       </section>
     </div>
-  </IdentityShell></RecheckOnRestore>
+  </WorkspaceShell></RecheckOnRestore>
 }

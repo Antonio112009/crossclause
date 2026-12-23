@@ -30,7 +30,7 @@ export async function CompletedDeletionHistory({ params, searchParams, resource 
     getTranslations("deletionHistory"),
   ])
   if (results === null) notFound()
-  return <RetentionDeletionHistory title={t(resource === "checks" ? "title" : "discussionTitle")}
+  return <RetentionDeletionHistory organisationId={organisationId} projectId={projectId} title={t(resource === "checks" ? "title" : "discussionTitle")}
     back={review} backLabel={t("back")} path={path} before={before} next={results?.next}
     items={results?.completed.map(item => ({ ...item, id: item.requestId, title: item.contractTitle ?? t("contractUnavailable") }))} />
 }

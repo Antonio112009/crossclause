@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from "node:crypto"
-import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
 import { getMessages, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { DraftCreationForm } from "@/components/draft-creation-form"
 import { contractRevisionNumber } from "@/lib/contract-links"
 import { findStarterTemplate, findStarterVersion, starterJurisdiction, starterTemplates } from "@/lib/starter-templates"
@@ -40,10 +39,7 @@ export default async function ProjectTemplatesPage({ params, searchParams }: {
   const [t, { governingLawFields, project: projectMessages }] = await Promise.all([getTranslations("projectTemplates"), getMessages()])
   const projectHref = `/workspace/${organisationId}/projects/${projectId}`
 
-  return <IdentityShell wide actions={<SignOutButton />}>
-    <Link href={projectHref} className="workspace-back">
-      <ArrowLeft size={16} aria-hidden="true" /> {project.name}
-    </Link>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}>
     <header className="workspace-intro project-heading"><h1>{t("starters")}</h1>
       <Link href={projectHref + "/templates/project"} className="stored-project-link">{t("title")}</Link>
     </header>
@@ -89,5 +85,5 @@ export default async function ProjectTemplatesPage({ params, searchParams }: {
         </NextIntlClientProvider>
       </section>
     </div>
-  </IdentityShell>
+  </WorkspaceShell>
 }

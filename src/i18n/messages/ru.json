@@ -234,13 +234,7 @@
     "memberRequestId": "ID запроса",
     "memberEventsLatest": "Последние события",
     "memberEventsEarlier": "Более ранние события",
-    "search": "Поиск по организации",
-    "reviews": "Договоры на моей проверке",
-    "questions": "Открытые вопросы по черновикам",
-    "notifications": "Уведомления",
     "profile": "Профиль компании",
-    "clients": "Справочник клиентов",
-    "letterheads": "Фирменные бланки",
     "role": "Ваша роль",
     "isolation": "Изоляция",
     "on": "Включена",
@@ -322,10 +316,7 @@
     "sharedPins": "Закреплённые договоры",
     "archived": "В архиве · Только чтение",
     "newContract": "Новый договор",
-    "search": "Поиск по проекту",
-    "clients": "Клиенты",
     "folders": "Папки",
-    "access": "Управление доступом",
     "settings": "Настройки проекта",
     "contracts": "Договоры",
     "createBlank": "Создать пустой черновик",
@@ -2621,13 +2612,11 @@
     "saveDates": "Сохранить даты проверки"
   },
   "organisationCompare": {
-    "workspace": "Рабочее пространство",
     "title": "Сравнение договоров",
     "revision": "Редакция {revision}",
     "law": "Применимое право · {law}"
   },
   "organisationQuestions": {
-    "back": "Назад к организации «{organisation}»",
     "title": "Открытые вопросы по черновикам",
     "questions": "Вопросы по черновикам",
     "questionsUnavailable": "Открытые вопросы по черновикам недоступны.",
@@ -2639,7 +2628,6 @@
     "noFlags": "В доступных вам активных проектах нет открытых пометок."
   },
   "organisationReviews": {
-    "back": "Назад к организации «{organisation}»",
     "title": "Договоры на моей проверке",
     "unavailable": "Очередь проверки недоступна.",
     "revision": "Редакция {revision}",
@@ -2647,7 +2635,6 @@
     "empty": "Нет договоров, ожидающих вашей проверки."
   },
   "projectSettings": {
-    "back": "Назад к проекту «{project}»",
     "name": "Название проекта",
     "saveName": "Сохранить название",
     "saving": "Сохраняем…",
@@ -2894,5 +2881,28 @@
     "agreements": "Договоры, использующие этот снимок",
     "noAgreements": "С этим снимком не связан ни один договор.",
     "indirectAgreements": "Косвенно связанные договоры"
+  },
+  "workspaceMenu": {
+    "label": "Меню рабочего пространства",
+    "toggle": "Меню рабочего пространства",
+    "organisations": "Организации",
+    "management": "Управление",
+    "projects": "Проекты",
+    "search": "Поиск",
+    "reviews": "На моей проверке",
+    "questions": "Открытые вопросы",
+    "notifications": "Уведомления",
+    "clients": "Клиенты",
+    "letterheads": "Фирменные бланки",
+    "profile": "Профиль компании",
+    "members": "Участники",
+    "security": "Безопасность",
+    "contracts": "Договоры",
+    "folders": "Папки",
+    "templates": "Шаблоны",
+    "projectSearch": "Поиск по проекту",
+    "projectClients": "Клиенты",
+    "access": "Доступ",
+    "settings": "Настройки"
   }
 }

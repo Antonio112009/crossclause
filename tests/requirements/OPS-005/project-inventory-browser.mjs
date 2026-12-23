@@ -330,7 +330,7 @@ try {
   assert(await createProject(pool, projectScope, longProjectId, longProjectName))
   await owner.setViewportSize({ width: 390, height: 900 })
   await owner.goto(`${organisation}/projects/${longProjectId}/settings/deletion-review`)
-  await owner.getByText(longProjectName, { exact: true }).waitFor()
+  await owner.getByRole("main").getByText(longProjectName, { exact: true }).waitFor()
   const overflow = await owner.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   assert.equal(overflow, 0)
 } finally {

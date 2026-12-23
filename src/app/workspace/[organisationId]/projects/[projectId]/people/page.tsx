@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from "node:crypto"
-import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
 import { getFormatter, getMessages, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
 import { listProjectInvitations } from "@/server/project-invitations"
@@ -47,10 +46,7 @@ export default async function ProjectPeoplePage({ params, searchParams }: {
   const projectHref = `/workspace/${organisationId}/projects/${projectId}`
   const activityHref = projectHref + "/people"
 
-  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ projectPeople }}>
-    <Link href={projectHref} className="workspace-back">
-      <ArrowLeft size={16} aria-hidden="true" /> {project.name}
-    </Link>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}><NextIntlClientProvider messages={{ projectPeople }}>
     <header className="workspace-intro"><h1>{t("title")}</h1></header>
     <section className="workspace-projects" aria-labelledby="project-colleagues">
       <h2 id="project-colleagues">{t("colleagues")}</h2>
@@ -128,5 +124,5 @@ export default async function ProjectPeoplePage({ params, searchParams }: {
       {exportsBefore && <Link className="workspace-back" href={activityHref + "#word-exports"}>{t("latestExports")}</Link>}
       {exports.earlier && <Link className="workspace-back" href={`${activityHref}?exportsBefore=${exports.earlier}#word-exports`}>{t("olderExports")}</Link>}
     </section>
-  </NextIntlClientProvider></IdentityShell>
+  </NextIntlClientProvider></WorkspaceShell>
 }

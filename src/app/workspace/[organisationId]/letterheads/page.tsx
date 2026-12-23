@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
 import { notFound } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
 import { getFormatter, getMessages, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { buttonVariants } from "@/components/ui/button"
 import { plainLetterhead } from "@/lib/letterheads"
 import { listLetterheads, listLetterheadVersions } from "@/server/letterheads"
@@ -44,9 +43,9 @@ export default async function OrganisationLetterheads({ params, searchParams }: 
   const saved = version === undefined ? latest : versions.find(item => item.version === Number(version))
   if (requested && !saved) notFound()
 
-  const [logo, t, format, { letterheadDesigner, marginWarnings }, home] = await Promise.all([
+  const [logo, t, format, { letterheadDesigner, marginWarnings }] = await Promise.all([
     resolveClientLogo(pool, scope, saved?.logoSha256).catch(() => null),
-    getTranslations("letterheadDesigner"), getFormatter(), getMessages(), getTranslations("home"),
+    getTranslations("letterheadDesigner"), getFormatter(), getMessages(),
   ])
   if (logo === null) return <IdentityUnavailable />
   const workspace = '/workspace/' + organisationId
@@ -56,8 +55,7 @@ export default async function OrganisationLetterheads({ params, searchParams }: 
   const save = readOnly ? undefined :
     saveOrganisationLetterhead.bind(null, organisationId, saved?.id ?? randomUUID(), saved?.version ?? 0, randomUUID())
 
-  return <IdentityShell wide actions={<SignOutButton label={home("signOut")} />}>
-    <Link href={workspace} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
+  return <WorkspaceShell organisationId={organisationId}>
     <header className="workspace-intro project-heading">
       <div><h1>{t("title")}</h1>{saved && <p>{saved.name} · {t("version", { version: saved.version })}</p>}</div>
       {saved && <Link className={buttonVariants({ variant: "outline" })} href={href}>{t("newLetterhead")}</Link>}
@@ -83,5 +81,5 @@ export default async function OrganisationLetterheads({ params, searchParams }: 
         initial={saved ?? { ...plainLetterhead, name: "" }} editing={Boolean(saved)} action={save}
         initialLogo={logo && letterheadLogoDataUrl(logo)} />
     </NextIntlClientProvider>
-  </IdentityShell>
+  </WorkspaceShell>
 }

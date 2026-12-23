@@ -127,6 +127,7 @@ try {
   assert.equal((await saveContract(pool, other, { requestId: randomUUID(), base: 1, draft: otherDraft })).status, "saved")
 
   await owner.goto(project)
+  await owner.getByRole("button", { name: "Workspace menu", exact: true }).click()
   await owner.getByRole("link", { name: "Search project", exact: true }).click()
   await owner.getByRole("heading", { name: "Search Browser Fixture Studio", exact: true }).waitFor()
   assert.equal(await owner.getByLabel("Project", { exact: true }).inputValue(), projectId)
@@ -195,6 +196,7 @@ try {
   await owner.getByTestId("canvas").getByRole("heading", { name: /Delivery and payment/ }).waitFor()
 
   await owner.goto(organisation)
+  await owner.getByRole("button", { name: "Workspace menu", exact: true }).click()
   await owner.getByRole("link", { name: "Search organisation", exact: true }).click()
   await search(owner, '"staged delivery"')
   await results(owner, "Projects").getByRole("link", { name: "Staged delivery private project", exact: true }).waitFor()

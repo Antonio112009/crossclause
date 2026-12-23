@@ -2,11 +2,11 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
-import { getLocale, getMessages, getTranslations } from "next-intl/server"
+import { getMessages, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { contractRevisionNumber } from "@/lib/contract-links"
 import { readContract } from "@/server/contracts"
 import { validUuid } from "@/server/organisations"
@@ -27,8 +27,8 @@ export default async function RevisionSearch({ params, searchParams }: {
   if (saved === undefined) return <IdentityUnavailable />
   if (!saved) notFound()
   const contract = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
-  const [locale, t, { revisionSearch }] = await Promise.all([getLocale(), getTranslations("revisionSearch"), getMessages()])
-  return <IdentityShell wide language={locale} actions={<SignOutButton />}>
+  const [t, { revisionSearch }] = await Promise.all([getTranslations("revisionSearch"), getMessages()])
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}>
     <Link href={contract + "/versions"} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {t("back")}
     </Link>
@@ -37,5 +37,5 @@ export default async function RevisionSearch({ params, searchParams }: {
       <RevisionSearchForm contract={contract} revision={revision}
         action={searchRevision.bind(null, organisationId, projectId, contractId, revision)} />
     </NextIntlClientProvider>
-  </IdentityShell>
+  </WorkspaceShell>
 }

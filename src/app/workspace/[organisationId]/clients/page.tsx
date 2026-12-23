@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from "node:crypto"
-import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getFormatter, getLocale, getTranslations } from "next-intl/server"
+import { getFormatter, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { NameForm } from "@/components/name-form"
 import { listClientDirectory } from "@/server/clients"
 import { listClientNameCopies } from "@/server/client-name-copies"
@@ -30,15 +29,12 @@ export default async function OrganisationClientsPage({ params }: {
   if (!directory) return <IdentityUnavailable />
   const [clients, copies] = directory
   const requestId = randomUUID()
-  const [locale, t, format, home] = await Promise.all([
-    getLocale(), getTranslations("clientDirectory"), getFormatter(), getTranslations("home"),
+  const [t, format, home] = await Promise.all([
+    getTranslations("clientDirectory"), getFormatter(), getTranslations("home"),
   ])
   const workspace = "/workspace/" + organisationId
 
-  return <IdentityShell wide language={locale} actions={<SignOutButton />}>
-    <Link href={workspace} className="workspace-back">
-      <ArrowLeft size={16} aria-hidden="true" /> {organisation.name}
-    </Link>
+  return <WorkspaceShell organisationId={organisationId}>
     <header className="workspace-intro"><h1>{t("title")}</h1></header>
     <section className="workspace-projects" aria-labelledby="organisation-clients-title">
       <h2 id="organisation-clients-title">{t("organisationClients", { organisation: organisation.name })}</h2>
@@ -89,5 +85,5 @@ export default async function OrganisationClientsPage({ params }: {
         })}
       </ul> : <p className="projects-empty">{t("empty")}</p>}
     </section>
-  </IdentityShell>
+  </WorkspaceShell>
 }

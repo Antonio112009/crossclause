@@ -251,3 +251,17 @@ Let an author dictate into the chat, a comment, a note, a [rationale entry](draf
 A dictated decision never takes effect from speech alone. Read back the recognised proposal numbers with their clauses, as in the [batch confirmation](drafting.md#doc-018), and apply them only after a visible confirmation. If a number is ambiguous or matches no open proposal, ask instead of guessing. Use only a speech service allowed by the organisation’s [external processing policy](operations.md#ops-008), show which service is active and keep no audio after transcription unless the author chooses to.
 
 **Acceptance.** Dictate “accept fourteen and eleven, hold thirteen” and see №14 and №11 with their clauses for confirmation and №13 left open. Dictating a number that matches no open proposal asks which one was meant. Dictate a reason mixing Russian and English with “four point four” and “thirty days”, and the saved text reads 4.4 and 30 days. With speech processing disallowed by policy, the dictation control is unavailable and says why. No audio remains after a message is sent.
+
+<a id="ux-019"></a>
+
+### UX-019 · M0 · draft · Move between workspace sections from a side menu
+
+Show one side menu on every organisation and project page. Keep the menu to one level at a time. In an organisation, list projects, search, contracts awaiting review, open drafting questions, notifications, the client directory and letterheads. Group the company profile, members and security under management, and link back to the organisation directory. In a project, list contracts, folders, templates, project search, clients, access and settings, and link back to the organisation. Contract pages outside the editor use the project menu and keep their own link back to the contract. The editor keeps its [left panel](#ux-006) and shows no side menu.
+
+List only sections the current role can open. The menu grants no access: every page checks permission again. Mark the current section in text weight and colour and for assistive technology. Show the organisation and project names in the top bar. Keep notifications one step away inside a project.
+
+On a wide screen the user can hide the menu and show it again. Remember that choice in the current browser. Below 1024 px keep the menu closed and open it with a button above the page content. Leave the menu out of printed pages. Use the account’s [interface language](#ux-001).
+
+**Acceptance.** An owner reaches every organisation and project section from the menu, and the current section is marked. A reader sees no management, review, access or settings entries. Hide the menu, reload and find it still hidden. At 390 px open the menu by keyboard, follow a link and arrive with the menu closed and no horizontal scrolling. The editor and the sign-in pages have no side menu.
+
+**Evidence.** [Sections for every role, the remembered choice, narrow screens and the editor in Chromium](../../tests/requirements/UX-019/menu.test.mjs).

@@ -10,8 +10,8 @@ import { NextIntlClientProvider, useFormatter, useTranslations } from "next-intl
 import { getFormatter, getMessages, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { SignOutButton } from "@/components/identity-forms"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { NameForm } from "@/components/name-form"
 import { buttonVariants } from "@/components/ui/button"
 import { targetTitle, type OrderedDraft } from "@/lib/contract"
@@ -219,7 +219,7 @@ export default async function VersionsPage({ params, searchParams }: {
     const sourceProject = projects.find(project => project.id === projectId.toLowerCase())
     if (!sourceProject) notFound()
     const copyRequestId = randomUUID()
-    return <IdentityShell wide actions={<SignOutButton />}>
+    return <WorkspaceShell organisationId={organisationId} projectId={projectId}>
       <Link href={versionsHref + "#snapshot-" + source.id} className="workspace-back">
         <ArrowLeft size={16} aria-hidden="true" /> {decisionText("back")}
       </Link>
@@ -234,7 +234,7 @@ export default async function VersionsPage({ params, searchParams }: {
             action={duplicateSnapshot.bind(null, organisationId, projectId, contractId, source.id, copyRequestId, true)} />
         </NextIntlClientProvider>
       </> : <p role="status">{t("schedulesUnavailable")}</p>}
-    </IdentityShell>
+    </WorkspaceShell>
   }
 
   const [questionsByRevision, questionText, catalogue] = await Promise.all([
@@ -252,7 +252,7 @@ export default async function VersionsPage({ params, searchParams }: {
 
   const [fileText, { versionActions, versionReview, versionUndo }] = await Promise.all([getTranslations("editorFile"), getMessages()])
 
-  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ versionActions, versionReview, versionUndo }}>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}><NextIntlClientProvider messages={{ versionActions, versionReview, versionUndo }}>
     <Link href={contractHref} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {t("back")}</Link>
     <header className="workspace-intro">
       <h1>{head.title}</h1>
@@ -547,5 +547,5 @@ export default async function VersionsPage({ params, searchParams }: {
         </details>
       })}
     </section>}
-  </NextIntlClientProvider></IdentityShell>
+  </NextIntlClientProvider></WorkspaceShell>
 }

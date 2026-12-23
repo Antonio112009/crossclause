@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
-import { getFormatter, getLocale, getTranslations } from "next-intl/server"
+import { getFormatter, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { signInLocation } from "@/lib/contract-links"
 import { listOwnershipTransfers, openOwnershipTransfer } from "@/server/organisation-ownership"
 import { listOrganisationMembers, readOrganisation, validUuid } from "@/server/organisations"
@@ -35,8 +35,8 @@ export default async function OrganisationOwnershipPage({ params, searchParams }
   const owner = organisation?.role === "owner"
   if (!organisation || (!owner && (!offer || offer.recipientId !== scope.actorId))) notFound()
 
-  const [locale, t, home, format] = await Promise.all([
-    getLocale(), getTranslations("organisationOwnership"), getTranslations("home"), getFormatter(),
+  const [t, home, format] = await Promise.all([
+    getTranslations("organisationOwnership"), getTranslations("home"), getFormatter(),
   ])
   const members = owner && !offer && identity.factorConfirmed ? await listOrganisationMembers(pool, scope).catch(() => null) : []
   const history = owner ? await listOwnershipTransfers(pool, scope, before).catch(() => null) : null
@@ -50,7 +50,7 @@ export default async function OrganisationOwnershipPage({ params, searchParams }
   const choices = !offer ? [] : offer.senderId === scope.actorId ? ["withdrawn"] as const
     : offer.recipientId === scope.actorId ? ["accepted", "declined"] as const : []
 
-  return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
+  return <WorkspaceShell organisationId={organisationId}>
     <Link href={owner ? workspace + "/members" : workspace} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {organisation.name}
     </Link>
@@ -98,5 +98,5 @@ export default async function OrganisationOwnershipPage({ params, searchParams }
       {before && <Link className="workspace-back" href={route + "#history"}>{t("latest")}</Link>}
       {history?.earlier && <Link className="workspace-back" href={route + "?before=" + history.earlier + "#history"}>{t("earlier")}</Link>}
     </section>}
-  </IdentityShell>
+  </WorkspaceShell>
 }

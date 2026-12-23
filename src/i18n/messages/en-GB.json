@@ -234,13 +234,7 @@
     "memberRequestId": "Request ID",
     "memberEventsLatest": "Latest events",
     "memberEventsEarlier": "Earlier events",
-    "search": "Search organisation",
-    "reviews": "Contracts awaiting my review",
-    "questions": "Open drafting questions",
-    "notifications": "Notifications",
     "profile": "Company profile",
-    "clients": "Client directory",
-    "letterheads": "Letterheads",
     "role": "Your role",
     "isolation": "Isolation",
     "on": "On",
@@ -322,10 +316,7 @@
     "sharedPins": "Shared pins",
     "archived": "Archived · Read only",
     "newContract": "New contract",
-    "search": "Search project",
-    "clients": "Clients",
     "folders": "Folders",
-    "access": "Manage access",
     "settings": "Project settings",
     "contracts": "Contracts",
     "createBlank": "Create blank draft",
@@ -2621,13 +2612,11 @@
     "saveDates": "Save review dates"
   },
   "organisationCompare": {
-    "workspace": "Workspace",
     "title": "Compare contracts",
     "revision": "Revision {revision}",
     "law": "Governing law · {law}"
   },
   "organisationQuestions": {
-    "back": "Back to {organisation}",
     "title": "Open drafting questions",
     "questions": "Drafting questions",
     "questionsUnavailable": "Open drafting questions are unavailable.",
@@ -2639,7 +2628,6 @@
     "noFlags": "No open flags in your visible active projects."
   },
   "organisationReviews": {
-    "back": "Back to {organisation}",
     "title": "Contracts awaiting my review",
     "unavailable": "The review queue is unavailable.",
     "revision": "Revision {revision}",
@@ -2647,7 +2635,6 @@
     "empty": "No contracts are awaiting your review."
   },
   "projectSettings": {
-    "back": "Back to {project}",
     "name": "Project name",
     "saveName": "Save name",
     "saving": "Saving…",
@@ -2894,5 +2881,28 @@
     "agreements": "Agreements using this snapshot",
     "noAgreements": "No agreements link to this snapshot.",
     "indirectAgreements": "Indirect agreements"
+  },
+  "workspaceMenu": {
+    "label": "Workspace menu",
+    "toggle": "Workspace menu",
+    "organisations": "Organisations",
+    "management": "Management",
+    "projects": "Projects",
+    "search": "Search organisation",
+    "reviews": "Contracts awaiting my review",
+    "questions": "Open drafting questions",
+    "notifications": "Notifications",
+    "clients": "Client directory",
+    "letterheads": "Letterheads",
+    "profile": "Company profile",
+    "members": "Members",
+    "security": "Security",
+    "contracts": "Contracts",
+    "folders": "Folders",
+    "templates": "Templates",
+    "projectSearch": "Search project",
+    "projectClients": "Clients",
+    "access": "Manage access",
+    "settings": "Project settings"
   }
 }

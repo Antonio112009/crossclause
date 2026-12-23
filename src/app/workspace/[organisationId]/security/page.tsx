@@ -2,10 +2,9 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
-import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { signInLocation } from "@/lib/contract-links"
 import { readOrganisation } from "@/server/organisations"
 import { listOrganisationIsolationEvents } from "@/server/organisation-isolation"
@@ -41,8 +40,7 @@ export default async function OrganisationSecurityPage({ params, searchParams }:
     getTranslations("organisationSecurity"),
   ])
   const securityPath = workspace + "/security"
-  return <IdentityShell wide actions={<SignOutButton />}>
-    <Link href={workspace} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
+  return <WorkspaceShell organisationId={organisationId}>
     <header className="workspace-intro"><h1>{t("title")}</h1></header>
     <section className="workspace-projects" aria-labelledby="two-factor-policy-title">
       <h2 id="two-factor-policy-title">{t("twoFactor")}</h2>
@@ -55,5 +53,5 @@ export default async function OrganisationSecurityPage({ params, searchParams }:
     </section>
     <PolicyHistory path={securityPath} kind="twoFactor" before={before} history={twoFactorHistory} />
     <PolicyHistory path={securityPath} kind="isolation" before={before} history={isolationHistory} />
-  </IdentityShell>
+  </WorkspaceShell>
 }

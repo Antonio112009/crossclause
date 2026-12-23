@@ -4,10 +4,9 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
 import { getFormatter, getMessages, getTranslations } from "next-intl/server"
-import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { SignOutButton } from "@/components/identity-forms"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { NameForm } from "@/components/name-form"
 import { validUuid } from "@/server/organisations"
 import { projectNameLimit, readProjectInventory, readProjectSettings } from "@/server/projects"
@@ -47,10 +46,7 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
     [deletionReview("checks"), inventory?.checks],
   ]
 
-  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ projectRetention, projectSettings }}>
-    <Link href={`/workspace/${organisationId}/projects/${projectId}`} className="workspace-back">
-      <ArrowLeft size={16} aria-hidden="true" /> {text("back", { project: settings.name })}
-    </Link>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}><NextIntlClientProvider messages={{ projectRetention, projectSettings }}>
     <header className="workspace-intro"><h1>{projectText("settings")}</h1></header>
     {!settings.archivedAt && <NameForm label={text("name")} initialName={settings.name} nameLimit={projectNameLimit}
       createLabel={text("saveName")} pendingLabel={text("saving")}
@@ -123,5 +119,5 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
         </dl>}
       </> : <p role="status">{t("loadFailed")}</p>}
     </section>
-  </NextIntlClientProvider></IdentityShell>
+  </NextIntlClientProvider></WorkspaceShell>
 }

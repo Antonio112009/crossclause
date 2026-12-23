@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { notFound, redirect } from "next/navigation"
 import { getTranslations } from "next-intl/server"
-import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { clauseOutline } from "@/lib/clause-hierarchy"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { targetTitle } from "@/lib/contract"
@@ -34,8 +33,7 @@ export default async function ContractComparisonPage({ params, searchParams }: {
   }
 
   const [t, text] = await Promise.all([getTranslations("organisationCompare"), getTranslations("clauseComparison")])
-  return <IdentityShell wide actions={<SignOutButton />}>
-    <a href={`/workspace/${organisationId}`} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {t("workspace")}</a>
+  return <WorkspaceShell organisationId={organisationId}>
     <header className="workspace-intro"><h1>{t("title")}</h1></header>
     <RecheckOnRestore><div className="clause-comparison">
       {comparison.map((source, position) => <section key={source.href} className="clause-comparison-card"
@@ -50,5 +48,5 @@ export default async function ContractComparisonPage({ params, searchParams }: {
         </section>)}
       </section>)}
     </div></RecheckOnRestore>
-  </IdentityShell>
+  </WorkspaceShell>
 }

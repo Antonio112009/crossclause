@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from "node:crypto"
-import { ArrowLeft, ArrowRight, Folder } from "lucide-react"
+import { ArrowRight, Folder } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
 import { getMessages, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
 import { ContractListLayout } from "@/components/contract-list-layout"
 import { ContractCardThumbnail } from "@/components/contract-card-thumbnail"
 import { ContractTagFilter } from "@/components/contract-tag-filter"
 import { ContractTagLabels } from "@/components/contract-tag-labels"
 import { listContractCardPreviews } from "@/server/contract-card-previews"
 import { listContractTags } from "@/server/contract-tags"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { NameForm } from "@/components/name-form"
 import { contractTagFilter } from "@/lib/contract-tags"
 import { projectFoldersHref } from "@/lib/project-folders"
@@ -66,10 +66,7 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
     ...paths.map(option => ({ id: option.id, path: [t("root"), ...option.path].join(" / ") })),
   ].filter(option => option.id !== (current?.id ?? "root"))
 
-  return <IdentityShell wide actions={<SignOutButton />}><NextIntlClientProvider messages={{ project: projectMessages, projectFolders }}><FolderDragProvider>
-    <Link href={projectHref} className="workspace-back">
-      <ArrowLeft size={16} aria-hidden="true" /> {project.name}
-    </Link>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}><NextIntlClientProvider messages={{ project: projectMessages, projectFolders }}><FolderDragProvider>
     <header className="workspace-intro"><h1>{current?.name ?? t("title")}</h1></header>
     {current && <nav className="revision-navigation" aria-label={t("path")}>
       <FolderDropLink folder="root" canMove={canEdit} href={projectFoldersHref(projectHref)}>{text("folders")}</FolderDropLink>
@@ -123,5 +120,5 @@ export default async function ProjectFoldersPage({ params, searchParams }: {
         initialName={current.name} createLabel={t("saveName")} pendingLabel={t("saving")}
         action={updateProjectFolderName.bind(null, organisationId, projectId, current.id, current.version)} />
     </section>}
-  </FolderDragProvider></NextIntlClientProvider></IdentityShell>
+  </FolderDragProvider></NextIntlClientProvider></WorkspaceShell>
 }
