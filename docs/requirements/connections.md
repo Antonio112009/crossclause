@@ -173,7 +173,13 @@ When an edit moves, renumbers, rewords or removes a clause referenced from other
 
 Open a link map as its own tab beside the contract tabs, from the View menu or from any reference in the inspector. The map shows clauses as nodes grouped by contract and references as arrows. Scope it to one clause, the current contract or the whole project, and set a starting clause and a depth. Filter by explicit references, defined-term uses, [suggested links](#lnk-005) and [dependent wording](#lnk-013), each with its own line style and a legend. Selecting a clause highlights its chain and lists the steps in a side panel, in order, with the contract, clause number, an excerpt that marks the referring words and a link to open the clause in the editor. Selecting a different branch replaces the steps after it. Hovering a node highlights its direct links. Include only routes and totals derived from contracts and clauses the user can currently open. End a route at the last accessible clause when a source becomes unavailable. Offer the same chain as a keyboard-accessible list. At 1024 px keep the map and the steps side by side, narrow the contract columns and collect the link filters in one menu. Opening the map keeps each contract tab's position and selection.
 
+The map of the current contract opens in place of the sheet, from the View menu, the [command palette](interface.md#ux-004) or the clause shown in the inspector. It follows the working draft, including unsaved edits, and changes nothing in it. List every clause in document order as a selectable node with its number and heading, and draw an arrow from each clause to every clause it refers to. Treat a link to a defined term as a link to the clause that defines it. Selecting a node starts a chain there. The panel lists the steps in order, offers the clauses the last step refers to as the next step and returns to any earlier step to take another branch. It also lists the clauses affected by a change to the last step, direct before indirect, with the route from [impact analysis](#lnk-002), and marks them on the map. Link type filters change the arrows and the offered steps. They never shorten the affected list, and the panel says so while a filter is active. Name every clause that holds an unresolved link and open it from that notice. Show a reader the same map of the wording they can open.
+
+The nodes form one keyboard-accessible list, with the arrow keys moving between them, so the map of one contract needs no separate list. Returning to the text restores the view, selection and scroll position. Below 900 px place the panel under the map without horizontal scrolling.
+
 **Acceptance.** In a project with three contracts, open the map from clause 4.1 and follow 3, then 1.1, then a clause in another contract. Read the four steps in the panel. Choose a different branch from 3 and see the later steps replaced. Switch to the list and reach the same steps by keyboard. Open step 4 in the editor and return to the map tab. Revoke access to the fourth step and reopen the same map. The unavailable step contributes no node, arrow, excerpt or count, and the accessible steps remain available.
+
+**Evidence.** [Chains, filters, unresolved links and missing destinations](../../tests/requirements/LNK-012/link-map.test.mjs), including the single-contract map in Chromium. Maps across contracts, a chosen depth and suggested links remain to be built.
 
 <a id="lnk-013"></a>
 
@@ -184,3 +190,15 @@ Some wording depends on another clause without an explicit reference, for exampl
 A model can propose spans and destinations under the [link map rules](#lnk-005). Proposals stay visually distinct and have no effect on impact analysis until an editor confirms them. Include confirmed dependencies in impact analysis, the move review and the chain view.
 
 **Acceptance.** Mark a sentence in 4.3 as qualifying 4.1 and adjust its span. Change 4.1 and find 4.3 in the impact list. Reject a proposed dependency and check that it never appears as confirmed. Undo restores the previous span.
+
+<a id="lnk-014"></a>
+
+### LNK-014 · M1 · draft · Identify a clause by a short ID
+
+Give each clause a short ID that stays the same when the clause is moved, renumbered, renamed or reworded, so colleagues can name it without relying on its current number. Derive the ID from the stored clause identifier. It is unique within its contract. If two clauses would share an ID, lengthen both, so the shorter form still finds them.
+
+Show the ID beside the clause in the inspector and on the [link map](#lnk-012). Typing it in the [command palette](interface.md#ux-004) finds the clause, in either letter case and with or without its prefix. Keep IDs out of the sheet, client copies and exports.
+
+**Acceptance.** Note the ID of clause 4 and move the clause above clause 3. The inspector shows the new number and the same ID. Enter the ID in the command palette and open the clause. The client preview contains no ID.
+
+**Evidence.** [Stable and distinct IDs, palette search and a clean client copy](../../tests/requirements/LNK-014/clause-code.test.mjs).

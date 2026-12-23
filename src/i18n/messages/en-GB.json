@@ -413,7 +413,8 @@
     "write": "Write",
     "read": "Read",
     "structure": "Structure",
-    "darkSheet": "Dark sheet"
+    "darkSheet": "Dark sheet",
+    "map": "Link map"
   },
   "editorFile": {
     "savedRevisions": "Saved revisions",
@@ -694,7 +695,8 @@
     "flagSelection": "Flag selected wording",
     "searchProject": "Search this project",
     "snapshot": "Name a snapshot",
-    "print": "Print preview"
+    "print": "Print preview",
+    "linkMap": "Open the link map"
   },
   "splitClause": {
     "title": "Split clause",
@@ -2293,7 +2295,9 @@
       "moveDown": "Move clause down",
       "moveNamedUp": "Move {title} up",
       "moveNamedDown": "Move {title} down"
-    }
+    },
+    "clauseCode": "Clause ID",
+    "showOnMap": "Show on link map"
   },
   "editorSnapshot": {
     "unreadable": "Some saved versions could not be opened.",
@@ -2437,6 +2441,35 @@
     "direct": "Direct reference",
     "via": "Via {path}",
     "empty": "No explicit references point to this clause."
+  },
+  "linkMap": {
+    "title": "Link map",
+    "close": "Back to the text",
+    "summary": "{clauses, plural, one {# clause} other {# clauses}} · {links, plural, =0 {no links} one {# link} other {# links}}",
+    "types": "Link types",
+    "clauses": "Clauses on the map",
+    "unresolvedTitle": "Unresolved links",
+    "unresolved": "{count, plural, one {# link leads} other {# links lead}} to a removed clause. Open the clause to choose a new destination.",
+    "missingWording": "in “{wording}”",
+    "hasUnresolved": "Has an unresolved link",
+    "noLinks": "No clause refers to another yet. Insert a clause reference in the text and it will appear here.",
+    "direct": "Affected directly",
+    "indirect": "Affected indirectly",
+    "step": "Step {number}",
+    "panel": "Clause links",
+    "chain": "Chain from “{title}”",
+    "steps": "Steps in the chain",
+    "open": "Open in the text",
+    "openNamed": "Open “{title}” in the text",
+    "return": "Choose another branch",
+    "returnNamed": "Choose another branch from “{title}”",
+    "then": "Leads on · {types}",
+    "noWording": "This clause has no wording yet.",
+    "next": "Refers to",
+    "noNext": "No further clauses to follow.",
+    "affected": "Affected by a change",
+    "affectedCount": "{count, plural, =0 {A change here affects no other clause} one {A change here affects # clause} other {A change here affects # clauses}}",
+    "allTypes": "This list includes every link type, whatever the filter."
   },
   "draftingBrief": {
     "fields": {
