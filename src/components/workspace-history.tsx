@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { Suspense, useEffect, useRef, type RefObject } from "react"
+import { Suspense, useEffect, useLayoutEffect, useRef, type RefObject } from "react"
 import { usePathname, useSearchParams } from "next/navigation"
 
 function address(path: string, query: URLSearchParams) {
@@ -10,7 +10,8 @@ function address(path: string, query: URLSearchParams) {
 
 function OpenPage({ shown }: { shown: RefObject<string | undefined> }) {
   const current = address(usePathname(), new URLSearchParams(useSearchParams()))
-  useEffect(() => { shown.current = current }, [current, shown])
+  // The router changes the address in the same commit. A later effect would leave a gap in which Back is missed.
+  useLayoutEffect(() => { shown.current = current }, [current, shown])
   return null
 }
 

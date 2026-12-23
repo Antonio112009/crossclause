@@ -71,6 +71,17 @@ try {
     tabs.push({ page, address: opened })
   }
 
+  // On a slow device, Back can follow a link before the page that it opened has settled.
+  const slow = await context.newPage()
+  slow.setDefaultTimeout(7500)
+  await slow.goto(project)
+  await (await context.newCDPSession(slow)).send("Emulation.setCPUThrottlingRate", { rate: 8 })
+  await slow.getByRole("link", { name: "Notifications", exact: true }).first().click()
+  await slow.waitForURL(organisation + "/notifications")
+  const reopened = slow.waitForResponse(response => response.url() === project && response.request().isNavigationRequest())
+  await Promise.all([reopened, slow.goBack()])
+  await slow.close()
+
   const person = (await listProjectAccess(pool, scope)).find(item => item.email === invitee.email)
   assert(await revokeProjectAccess(pool, scope, person.id, person.grantVersion))
   const shown = []
