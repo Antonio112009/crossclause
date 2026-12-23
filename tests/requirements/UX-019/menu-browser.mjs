@@ -58,11 +58,11 @@ try {
     ["Projects", ""]])
 
   await owner.goto(projectUrl)
-  const projectSections = [studio, "Contracts", "Folders", "Templates", "Search project", "Clients"]
+  const projectSections = [studio, "Contracts", "Folders", "Link map", "Templates", "Search project", "Clients"]
   assert.deepEqual(await labels(owner), [...projectSections, "Manage access", "Project settings"])
   await owner.getByRole("banner").getByText(projectName, { exact: true }).waitFor()
   await capture(owner, "project")
-  await openEach(owner, projectUrl, [["Folders", "/folders"], ["Templates", "/templates"], ["Clients", "/clients"],
+  await openEach(owner, projectUrl, [["Folders", "/folders"], ["Link map", "/map"], ["Templates", "/templates"], ["Clients", "/clients"],
     ["Manage access", "/people"], ["Project settings", "/settings"], ["Contracts", ""]])
   await menu(owner).getByRole("link", { name: "Search project", exact: true }).click()
   await owner.waitForURL(organisation + "/search?project=" + project.projectId)
@@ -104,10 +104,10 @@ try {
   assert.equal(await menu(owner).count(), 0)
 
   const colleagues = [
-    ["reader", ["Notifications"], ["Contracts", "Folders", "Search project", "Clients"]],
+    ["reader", ["Notifications"], ["Contracts", "Folders", "Link map", "Search project", "Clients"]],
     ["reviewer", ["Contracts awaiting my review", "Open drafting questions", "Notifications"],
-      ["Contracts", "Folders", "Search project", "Clients"]],
-    ["editor", ["Open drafting questions", "Notifications"], ["Contracts", "Folders", "Templates", "Search project", "Clients"]],
+      ["Contracts", "Folders", "Link map", "Search project", "Clients"]],
+    ["editor", ["Open drafting questions", "Notifications"], ["Contracts", "Folders", "Link map", "Templates", "Search project", "Clients"]],
   ]
   for (const [role, organisationSections, sections] of colleagues) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })

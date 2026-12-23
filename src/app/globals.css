@@ -1109,6 +1109,22 @@ a.work-reason:hover { text-decoration: underline; text-underline-offset: 3px; }
   .link-map-types { margin-inline-start: 0; }
   .link-map-impact { white-space: normal; max-width: 10ch; line-height: 1.2; }
 }
+.project-map { position: static; margin-top: 20px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; grid-template-rows: auto minmax(420px, calc(100vh - 290px)); }
+.project-map-all { display: flex; align-items: center; gap: 6px; min-height: 28px; cursor: pointer; }
+.project-map .link-map-canvas { padding-inline: 16px; }
+.project-map .link-map-canvas > :not(.project-map-graph) { position: sticky; left: 0; margin-inline: 0; }
+.project-map-graph { position: relative; margin-bottom: 16px; }
+.project-map-graph > svg { position: absolute; inset: 0; }
+.project-map-contract { position: absolute; top: 0; }
+.project-map-contract > header { padding: 4px 2px; overflow: hidden; }
+.project-map-contract :is(h2, header p) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-map-contract h2 { font-size: 14px; font-weight: 700; }
+.project-map-contract header p { color: var(--soft); font-size: 12px; }
+.project-map-contract ol { list-style: none; margin: 0; padding: 0; }
+.project-map-contract li { display: flex; align-items: center; }
+.project-map-name { flex: 1; min-width: 0; display: grid; text-align: start; }
+@media (max-width: 1100px) { .project-map { grid-template-columns: minmax(0, 1fr) 300px; } }
+@media (max-width: 900px) { .project-map { grid-template: auto minmax(300px, 55vh) auto / minmax(0, 1fr); } }
 @media print {
   .link-map { display: none; }
 }
