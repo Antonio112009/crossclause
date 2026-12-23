@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { randomUUID } from "node:crypto"
 import { notFound } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
 import { getMessages, getTranslations } from "next-intl/server"
@@ -34,7 +33,7 @@ export default async function ProjectMapPage({ params, searchParams }: {
   const start = typeof contract === "string" && isClauseId(clause)
     ? nodeKey(`${projectId}/${contract}`.toLowerCase(), clause) : undefined
 
-  return <RecheckOnRestore version={randomUUID()}><WorkspaceShell organisationId={organisationId} projectId={projectId} overview>
+  return <RecheckOnRestore><WorkspaceShell organisationId={organisationId} projectId={projectId} overview>
     <header className="workspace-intro"><h1>{t("title")}</h1><p>{t("description")}</p></header>
     <NextIntlClientProvider messages={{ clauseImpact, clauseLink, linkMap, projectLinkMap }}>
       <ProjectLinkMap key={start} map={map} start={start} />
