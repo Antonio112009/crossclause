@@ -577,6 +577,7 @@ button:not([disabled]) { cursor: pointer; }
 .identity-topbar { justify-content: space-between; }
 .identity-content { width: min(460px, calc(100% - 28px)); margin: clamp(26px, 8vh, 85px) auto; }
 .identity-content-wide { width: min(850px, calc(100% - 28px)); }
+.identity-content-wide[data-overview] { width: min(1180px, calc(100% - 28px)); margin-block: 28px 48px; }
 .identity-card { border: 1px solid var(--border); border-radius: 12px; background: var(--background); padding: clamp(18px, 5vw, 32px); }
 .identity-card h1, .workspace-intro h1 { font-size: clamp(24px, 5vw, 32px); line-height: 1.18; letter-spacing: -.035em; font-weight: 720; overflow-wrap: anywhere; }
 .identity-card p { color: var(--soft); margin-top: 8px; }
@@ -657,7 +658,6 @@ button:not([disabled]) { cursor: pointer; }
   min-height: 100%;
 }
 .contract-list-layout[data-layout="cards"] .project-contract-entry .organisation-link > .file-icon { width: 32px; }
-.contract-list-layout[data-layout="cards"] .project-contract-arrow { display: none; }
 .contract-list-layout[data-layout="cards"] .project-contract-entry .organisation-link:hover strong {
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -706,7 +706,67 @@ button:not([disabled]) { cursor: pointer; }
 .contract-layout-group > h3 { margin: 0 0 8px; font-size: 13px; font-weight: 650; }
 .project-contract-shortcuts { display: flex; flex-wrap: wrap; gap: 2px; padding: 6px; }
 .project-contract-shortcut { min-width: 0; }
-.contract-review-status { display: block; color: var(--soft); font-size: 12px; margin-top: 4px; }
+.contract-review-status, .work-reason { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 6px; background: #eff2f7; color: var(--foreground); font-size: 12px; font-weight: 600; }
+.contract-review-status[data-status="inReview"], .work-reason[data-kind="reviews"] { background: #eaf1ff; color: #194fac; }
+.contract-review-status[data-status="returned"], .work-reason[data-kind="flags"] { background: #fff6e5; color: #865000; }
+.contract-review-status[data-status="approved"] { background: #e6f4ee; color: #17664c; }
+a.work-reason { min-height: 28px; text-decoration: none; }
+a.work-reason:hover { text-decoration: underline; text-underline-offset: 3px; }
+.project-contract-type, .project-contract-saved { min-width: 0; color: var(--soft); font-size: 13px; overflow-wrap: anywhere; }
+.project-contract-entry .organisation-link > :not(.file-icon, .contract-card-thumbnail) { grid-column: 2; }
+.project-contract-entry .organisation-link { row-gap: 4px; }
+.contract-list-layout[data-layout="list"] .project-contract-entry .organisation-link > .file-icon { grid-row: 1 / span 4; align-self: start; }
+.project-contract-status:empty, .project-contract-columns { display: none; }
+.contract-list-layout[data-layout="cards"] .project-contract-entry { position: relative; }
+.contract-list-layout[data-layout="cards"] .project-contract-entry .organisation-link { align-content: start; }
+.contract-list-layout[data-layout="cards"] .project-contract-entry .organisation-link > .file-icon { grid-row: 1 / span 4; align-self: start; }
+.contract-list-layout[data-layout="cards"] .project-contract-entry .organisation-title { padding-inline-end: 62px; }
+.contract-list-layout[data-layout="cards"] .project-contract-shortcuts { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; }
+.contract-list-layout[data-layout="cards"] .contract-card-thumbnail { margin-top: 6px; }
+.contract-list-layout[data-layout="list"] { container-type: inline-size; }
+.contract-list-layout[data-layout="list"] .project-contract-list { gap: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: white; }
+.contract-list-layout[data-layout="list"] .project-contract-entry + .project-contract-entry { border-top: 1px solid var(--border); }
+.contract-list-layout[data-layout="list"] .project-contract-entry .organisation-link { border: 0; border-radius: 0; background: transparent; }
+.contract-list-layout[data-layout="list"] .project-contract-entry .organisation-link:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.contract-list-layout[data-layout="list"] .project-contract-entry .organisation-link:focus-visible { outline-offset: -3px; }
+@container (min-width: 720px) {
+  .contract-list-layout[data-layout="list"] .project-contract-columns { display: grid; padding: 0 102px 6px 69px; color: var(--soft); font-size: 12px; font-weight: 650; }
+  .contract-list-layout[data-layout="list"] .project-contract-columns,
+  .contract-list-layout[data-layout="list"] .project-contract-entry .organisation-link { grid-template-columns: minmax(0, 1fr) 140px 120px 140px; column-gap: 12px; }
+  .contract-list-layout[data-layout="list"] .project-contract-entry { align-items: center; }
+  .contract-list-layout[data-layout="list"] .project-contract-entry .organisation-link { grid-template-columns: 42px minmax(0, 1fr) 140px 120px 140px; padding: 12px 14px; }
+  .contract-list-layout[data-layout="list"] .project-contract-entry .organisation-link > :not(.file-icon, .contract-card-thumbnail) { grid-column: auto; }
+  .contract-list-layout[data-layout="list"] .project-contract-entry .organisation-link > .file-icon { grid-row: auto; }
+  .contract-list-layout[data-layout="list"] .project-contract-status:empty { display: block; }
+  .contract-list-layout[data-layout="list"] .project-contract-saved > * { display: block; }
+  .contract-list-layout[data-layout="list"] .project-contract-shortcuts { flex: none; width: 80px; padding-inline: 0; }
+}
+[data-overview] .revision-navigation { gap: 4px; }
+[data-overview] .revision-navigation a { padding: 6px 12px; border-radius: 6px; color: var(--foreground); text-decoration: none; }
+[data-overview] .revision-navigation a:hover { background: white; }
+[data-overview] .revision-navigation a[aria-current] { background: white; color: var(--primary); font-weight: 650; box-shadow: inset 0 0 0 1px var(--primary); }
+[data-overview] :is(.contract-tag-filter, .draft-creation-form) :is(input, select) { font-size: 14px; font-weight: 400; }
+[data-overview] .contract-create-actions { padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: white; }
+[data-overview] .draft-creation-form { flex: 0 1 640px; }
+.organisation-title > .activity-details { align-items: center; }
+.overview-columns, .overview-columns > div { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
+.overview-columns .workspace-projects { margin-top: 20px; }
+.overview-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.overview-counts li > * { display: grid; gap: 4px; height: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: white; color: var(--soft); font-size: 13px; text-decoration: none; }
+.overview-counts a:hover { border-color: var(--primary); }
+.overview-counts strong { align-self: end; color: var(--foreground); font-size: 24px; font-weight: 680; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.overview-counts [role="status"] strong { font-size: 14px; line-height: 2; }
+.attention-list { border: 1px solid var(--border); border-radius: 10px; background: white; }
+.attention-list > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 10px 14px; }
+.attention-list > li + li { border-top: 1px solid var(--border); }
+.attention-list p { min-width: 0; overflow-wrap: anywhere; }
+.attention-list p > span { display: block; color: var(--soft); font-size: 12px; }
+.attention-list ul { display: flex; flex-wrap: wrap; gap: 6px; }
+.overview-settings { display: grid; gap: 14px; margin-top: 26px; }
+@media (min-width: 1280px) {
+  .overview-columns { grid-template-columns: minmax(0, 1fr) 320px; column-gap: 24px; }
+  .overview-columns > div:last-child > .workspace-projects { margin-top: 0; }
+}
 .contract-tag-labels { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .contract-tag-label { padding: 2px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--muted); font-size: 11px; }
 .organisation-link { display: grid; grid-template-columns: 42px minmax(0, 1fr) max-content; align-items: center; gap: 12px; padding: 14px; text-decoration: none; border: 1px solid var(--border); border-radius: 10px; background: white; }

@@ -265,3 +265,17 @@ On a wide screen the user can hide the menu and show it again. Remember that cho
 **Acceptance.** An owner reaches every organisation and project section from the menu, and the current section is marked. A reader sees no management, review, access or settings entries. Hide the menu, reload and find it still hidden. At 390 px open the menu by keyboard, follow a link and arrive with the menu closed and no horizontal scrolling. The editor and the sign-in pages have no side menu.
 
 **Evidence.** [Sections for every role, the remembered choice, narrow screens and the editor in Chromium](../../tests/requirements/UX-019/menu.test.mjs).
+
+<a id="ux-020"></a>
+
+### UX-020 · M0 · draft · See what needs attention in an organisation or project
+
+Open an organisation on an overview of its work. Show how many contracts await the viewer’s review, how many drafting questions and clause flags are open and how many contracts the viewer can open in active projects. Each waiting count links to its full list. Below the counts name up to six contracts that need attention, with the project and every reason. Put contracts awaiting review first, then open clause flags, then drafting questions. Each reason opens the exact snapshot, note or draft. State how many further contracts are waiting. List active projects with their number of contracts, the date of the last save and the number of contracts that need attention.
+
+Use the counting and access rules of the [review queue and question directory](#ux-005). Show only counts the current role can act on. A reader sees contracts and projects without waiting counts. Mark a count that failed to load as unavailable and never as zero. Do not say that nothing needs attention while any count is unavailable.
+
+Show project contracts as rows with aligned columns for title, type, internal review status and last save. Name the author and date of that save. Give each review status its own label and icon or surface, so colour is never the only signal. Keep the list and card choice, [filters](workspace.md#org-003), [favourites and pins](workspace.md#org-012). Place contracts before the form that creates a draft. On a narrow screen stack each row without horizontal scrolling.
+
+**Acceptance.** Submit one contract for review and flag a clause in another. The overview counts both and each reason opens its source. A reviewer sees no drafting question count and a reader sees no waiting counts. When the review queue fails to load, its count reads as unavailable. An editor with one project grant sees neither the name nor the contracts of another project. The project list shows the type, status, author and date of each contract, and at 390 px it fits the screen.
+
+**Evidence.** [Counts, reasons, roles, a failed queue and both screen widths in Chromium](../../tests/requirements/UX-020/overview.test.mjs).

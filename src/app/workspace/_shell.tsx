@@ -11,9 +11,10 @@ import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
 
 // The page has already checked access. The menu reads the current role again, so it lists only sections that role can open.
-export async function WorkspaceShell({ organisationId, projectId, children }: {
+export async function WorkspaceShell({ organisationId, projectId, overview = false, children }: {
   organisationId: string
   projectId?: string
+  overview?: boolean
   children: ReactNode
 }) {
   const identity = await pageIdentity()
@@ -36,7 +37,7 @@ export async function WorkspaceShell({ organisationId, projectId, children }: {
   const { role } = organisation
   const owner = role === "owner"
   const notifications = { href: workspace + "/notifications", label: t("notifications") }
-  const frame = { label: t("label"), language: locale, organisation: organisation.name, actions,
+  const frame = { overview, label: t("label"), language: locale, organisation: organisation.name, actions,
     hidden: saved.get(menuCookie)?.value === "hidden" }
 
   if (project) {

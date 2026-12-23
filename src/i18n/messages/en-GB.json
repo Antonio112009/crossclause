@@ -367,7 +367,11 @@
     "draftUnavailable": "This draft is unavailable.",
     "favouriteFailed": "Could not save your favourite. Try again.",
     "pinDenied": "This draft cannot be pinned with your current access.",
-    "pinFailed": "Could not update the shared pin. Try again."
+    "pinFailed": "Could not update the shared pin. Try again.",
+    "type": "Type",
+    "status": "Status",
+    "lastSave": "Last saved",
+    "quickDraft": "Quick draft"
   },
   "editorStatus": {
     "label": "Draft status",
@@ -2904,5 +2908,24 @@
     "projectClients": "Clients",
     "access": "Manage access",
     "settings": "Project settings"
+  },
+  "organisationOverview": {
+    "counts": "Work in this organisation",
+    "reviews": "Awaiting my review",
+    "questions": "Open questions",
+    "flags": "Clause flags",
+    "contracts": "Contracts",
+    "unavailable": "Unavailable",
+    "attention": "Needs attention",
+    "nothing": "Nothing needs your attention.",
+    "incomplete": "Some work could not be loaded. Reload the page to check again.",
+    "review": "Review revision {revision}",
+    "ownReview": "Review revision {revision} · Submitted by you",
+    "flagCount": "{count, plural, one {# clause flag} other {# clause flags}}",
+    "questionCount": "{count, plural, one {# open question} other {# open questions}}",
+    "more": "{count, plural, one {# more contract needs} other {# more contracts need}} attention.",
+    "contractCount": "{count, plural, =0 {No contracts} one {# contract} other {# contracts}}",
+    "lastSaved": "Last saved {date}",
+    "waiting": "{count, plural, one {# needs} other {# need}} attention"
   }
 }
