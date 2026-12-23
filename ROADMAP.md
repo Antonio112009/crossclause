@@ -80,12 +80,12 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**48 of 153 requirements verified.**
+**48 of 154 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
 | M0 | 48 / 67 | 19 |
-| M1 | 0 / 82 | 82 |
+| M1 | 0 / 83 | 83 |
 | M2 | 0 / 4 | 4 |
 
 <details>
@@ -252,15 +252,16 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M1 · K · Contextual review — 0/21</summary>
+<summary>M1 · K · Contextual review — 0/22</summary>
 
 - [ ] [AST-004](docs/requirements/assistant.md#ast-004) Resolve contradictions on instruction · `draft` · `untested`
 - [ ] [AST-008](docs/requirements/assistant.md#ast-008) Turn discussion into proposals and rationale · `draft` · `untested`
 - [ ] [AST-009](docs/requirements/assistant.md#ast-009) Review a contract section by section · `draft` · `untested`
 - [ ] [LNK-005](docs/requirements/connections.md#lnk-005) Explore the link map · `draft` · `untested`
 - [ ] [LNK-011](docs/requirements/connections.md#lnk-011) Track references between contracts · `draft` · `untested`
-- [ ] [LNK-012](docs/requirements/connections.md#lnk-012) Explore reference chains on a link map · `draft` · `untested`
+- [ ] [LNK-012](docs/requirements/connections.md#lnk-012) Explore reference chains on a link map · `draft` · `partial`
 - [ ] [LNK-013](docs/requirements/connections.md#lnk-013) Mark wording that depends on another clause · `draft` · `untested`
+- [ ] [LNK-014](docs/requirements/connections.md#lnk-014) Identify a clause by a short ID · `draft` · `partial`
 - [ ] [REV-004](docs/requirements/review.md#rev-004) Compare obligations · `draft` · `untested`
 - [ ] [REV-005](docs/requirements/review.md#rev-005) Assess completeness · `draft` · `untested`
 - [ ] [REV-006](docs/requirements/review.md#rev-006) Review independently · `draft` · `untested`
