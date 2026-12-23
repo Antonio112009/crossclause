@@ -6,10 +6,11 @@ import { Command, Search, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { adjacentClauses, clauseSplitPoint, selectionForNote, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
+import { clauseCodes, matchesClauseCode } from "@/lib/clause-code"
 import type { ContractTab } from "@/lib/contract-tabs"
 
 export function ContractCommands({ draft, editor, editable, selectClause, versionsHref, notesHref, proposalsHref, noteRevision, openPreview,
-  searchHref, openSplit, openMerge, tabs, openTab }: {
+  searchHref, openSplit, openMerge, openMap, tabs, openTab }: {
   draft: OrderedDraft
   editor: Editor | null
   editable: boolean
@@ -22,6 +23,7 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   searchHref?: string
   openSplit: () => void
   openMerge: () => void
+  openMap?: () => void
   tabs: readonly ContractTab[]
   openTab: (href: string) => void
 }) {
@@ -64,6 +66,7 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
     if (editing?.split) actions.push({ id: "split-clause", label: t("split"), run: openSplit })
     if (editing?.merge) actions.push({ id: "merge-clause", label: t("merge"), run: openMerge })
   }
+  if (openMap) actions.push({ id: "link-map", label: t("linkMap"), run: openMap })
   if (versionsHref) actions.push({ id: "versions", label: t("versions"), run: () => window.location.assign(versionsHref) })
   if (notesHref) actions.push({ id: "notes", label: t("notes"), run: () => window.location.assign(notesHref) })
   if (noteRevision && noteSelection) {
@@ -92,9 +95,11 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   const matchingTabs = tabs.map(tab => ({ href: tab.href,
     label: tab.revision ? t("tabRevision", { title: tab.title, revision: tab.revision }) : tab.title,
   })).filter(tab => matches(`${t("tabs")} ${t("tabKeyword")} ${tab.label}`))
+  const codes = clauseCodes(draft.order)
   const matchingClauses = [...clauseOutline(draft).values()].map(({ id, number }) => ({
     id, number, title: targetTitle(id, draft.clauses),
-  })).filter(clause => matches(`Clause Пункт ${clause.number} ${clause.title}`))
+    code: matchesClauseCode(codes.get(id)!, query) ? codes.get(id) : undefined,
+  })).filter(clause => clause.code || matches(`Clause Пункт ${clause.number} ${clause.title}`))
 
   function run(action: () => void) {
     dialog.current?.close()
@@ -154,6 +159,7 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
           {matchingClauses.map(clause => <button key={clause.id} type="button" data-command-result
             disabled={!editor} onClick={() => run(() => selectClause(clause.id))}>
             <span>{t("clause", { number: clause.number })}</span>{clause.title}
+            {clause.code && <span className="clause-code"> {clause.code}</span>}
           </button>)}
         </section>}
         {matchingTabs.length > 0 && <section aria-labelledby="contract-command-tabs">

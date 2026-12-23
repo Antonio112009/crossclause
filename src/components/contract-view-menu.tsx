@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl"
 import type { DraftParticipant } from "@/lib/draft-save"
 import { Button } from "@/components/ui/button"
 
-const views = ["write", "read", "structure"] as const
+const views = ["write", "read", "structure", "map"] as const
 export type ContractView = typeof views[number]
 
 export function ContractViewMenu({ view, canWrite, ready, darkSheet, changeView, changeSheet, container, outline, inspector, compact }: {
@@ -48,13 +48,13 @@ export function ContractViewMenu({ view, canWrite, ready, darkSheet, changeView,
           </Menu.RadioGroup>
           <Menu.Separator />
           <Menu.Group>
-            <Menu.CheckboxItem checked={darkSheet} onCheckedChange={changeSheet} disabled={view === "structure"} closeOnClick>
+            <Menu.CheckboxItem checked={darkSheet} onCheckedChange={changeSheet} disabled={view === "structure" || view === "map"} closeOnClick>
               {t("darkSheet")}<Menu.CheckboxItemIndicator><Check size={14} aria-hidden="true" /></Menu.CheckboxItemIndicator>
             </Menu.CheckboxItem>
-            <Menu.CheckboxItem checked={outline.open} onCheckedChange={outline.toggle} closeOnClick>
+            <Menu.CheckboxItem checked={outline.open} onCheckedChange={outline.toggle} disabled={view === "map"} closeOnClick>
               {status("outline")}<Menu.CheckboxItemIndicator><Check size={14} aria-hidden="true" /></Menu.CheckboxItemIndicator>
             </Menu.CheckboxItem>
-            <Menu.CheckboxItem checked={inspector.open} onCheckedChange={inspector.toggle} closeOnClick>
+            <Menu.CheckboxItem checked={inspector.open} onCheckedChange={inspector.toggle} disabled={view === "map"} closeOnClick>
               {status("inspector")}<Menu.CheckboxItemIndicator><Check size={14} aria-hidden="true" /></Menu.CheckboxItemIndicator>
             </Menu.CheckboxItem>
           </Menu.Group>

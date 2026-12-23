@@ -31,7 +31,7 @@ Use the dependency column to schedule independent work. A package can develop ag
 | H · Model services | M0, G processing policy | MDL-001–004, AST-001, AST-003, AST-005–007, UX-016, UX-018, API-009 | Metered, scoped chat with attribution and reversal |
 | I · Legal evidence | G | LAW-002–005, LAW-007–012 | Local source changes and impact in [L](acceptance.md#l) |
 | J · Import and adaptive drafting | G, H | DOC-007, TPL-003, TPL-005–006, AST-002 | Interview and untrusted import with visible losses |
-| K · Contextual review | H, I, J | REV-004–009, REV-017–020, AST-004, AST-008–009, LNK-005, LNK-011–013, UX-002, UX-009, UX-011, UX-013 | Cited findings, contextual actions and bilingual review |
+| K · Contextual review | H, I, J | REV-004–009, REV-017–020, AST-004, AST-008–009, LNK-005, LNK-011–014, UX-002, UX-009, UX-011, UX-013 | Cited findings, contextual actions and bilingual review |
 | L · Scenarios | K | REV-012–016, SIM-001–006 | Replays with evidence, partial failure and bounded costs |
 | M · Negotiations | J, K | NEG-001–003, DOC-016, DOC-020 | Reconcile returned changes and reconstruct dated terms |
 | N · External tools | G, H | API-001–006, API-008, API-011–012 | Integrate each tool after its domain package. Prove restricted grants and revocation |
