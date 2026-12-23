@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { JSONContent } from "@tiptap/core"
+import { readTextVariable } from "./text-variables.ts"
 import type { ClauseNumbering } from "./clause-hierarchy.ts"
-import { contractParagraphs, excerpt, isClauseId, isTarget, referenceRelationship, referenceRelationshipLabels, referenceText,
+import { contractParagraphs, excerpt, isClauseId, isTarget, referenceRelationship, referenceRelationshipLabels,
   referenceWording, targetClause, type ClauseId, type OrderedDraft, type ReferenceRelationship } from "./contract.ts"
 
 export type MapLink = { from: ClauseId; to: ClauseId; types: ReferenceRelationship[] }
@@ -41,7 +42,7 @@ export function linkMap(draft: OrderedDraft) {
 }
 
 // A chain ends at the last step the working draft still supports.
-export function currentChain(chain: readonly ClauseId[], order: readonly ClauseId[], links: readonly MapLink[]) {
+export function currentChain<Id extends string>(chain: readonly Id[], order: readonly Id[], links: readonly { from: Id; to: Id }[]) {
   const end = chain.findIndex((id, index) => index === 0 ? !order.includes(id)
     : !links.some(link => link.from === chain[index - 1] && link.to === id))
   return end < 0 ? [...chain] : chain.slice(0, end)
@@ -49,20 +50,30 @@ export function currentChain(chain: readonly ClauseId[], order: readonly ClauseI
 
 const contextLength = 90
 
-export function linkExcerpt(body: JSONContent, destination: ClauseId, numbering: ClauseNumbering) {
+export type LinkQuote = { before: string; words: string; after: string }
+
+function quote(body: JSONContent, numbering: ClauseNumbering, refers: (node: JSONContent) => boolean): LinkQuote | undefined {
   for (const paragraph of contractParagraphs(body)) {
     const nodes = paragraph.content ?? []
-    const index = nodes.findIndex(node => node.type === "reference" && isTarget(node.attrs?.target) &&
-      targetClause(node.attrs.target) === destination)
+    const index = nodes.findIndex(refers)
     if (index < 0) continue
     const text = (part: JSONContent[]) => excerpt({ type: "paragraph", content: part }, numbering)
     const before = text(nodes.slice(0, index))
     const after = text(nodes.slice(index + 1))
-    const { target, wording } = nodes[index].attrs!
     return {
       before: before.length > contextLength ? "…" + before.slice(-contextLength) : before,
-      words: referenceText(target, numbering, wording),
+      words: text([nodes[index]]),
       after: after.length > contextLength ? after.slice(0, contextLength) + "…" : after,
     }
   }
+}
+
+export function linkExcerpt(body: JSONContent, destination: ClauseId, numbering: ClauseNumbering) {
+  return quote(body, numbering, node => node.type === "reference" && isTarget(node.attrs?.target) &&
+    targetClause(node.attrs.target) === destination)
+}
+
+/** Quotes the words that refer to a clause of another contract. */
+export function referenceExcerpt(body: JSONContent, reference: string, numbering: ClauseNumbering) {
+  return quote(body, numbering, node => node.type === "textVariable" && readTextVariable(node.attrs)?.id === reference)
 }

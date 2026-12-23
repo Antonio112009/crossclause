@@ -183,9 +183,13 @@ The map of the current contract opens in place of the sheet, from the View menu,
 
 The nodes form one keyboard-accessible list, with the arrow keys moving between them, so the map of one contract needs no separate list. Returning to the text restores the view, selection and scroll position. Below 900 px place the panel under the map without horizontal scrolling.
 
+The map of a project is a page in the project menu, open to everyone who can open the project. The map of one contract links to it and starts it from the same clause. It shows the latest saved text and changes nothing. Give each contract a column of clauses in document order and draw arrows within and between columns. Include [references between contracts](#lnk-011) while the saved text still uses them. Show a contract from another project only when it is directly linked with a contract of this project and the viewer can open it, and name its project. Follow chains and affected clauses across every contract on the map. A link with an inaccessible contract at either end adds no column, arrow, unresolved mark or count. Name a clause that refers to a clause since removed from an accessible contract among the unresolved links.
+
+Show only linked clauses at first and offer the rest. Name the contracts without links below the columns. Each column is a keyboard-accessible list, and the arrow keys also move between columns. The columns can scroll sideways inside the map, and the page itself does not. Check access again when the page is restored from browser history.
+
 **Acceptance.** In a project with three contracts, open the map from clause 4.1 and follow 3, then 1.1, then a clause in another contract. Read the four steps in the panel. Choose a different branch from 3 and see the later steps replaced. Switch to the list and reach the same steps by keyboard. Open step 4 in the editor and return to the map tab. Revoke access to the fourth step and reopen the same map. The unavailable step contributes no node, arrow, excerpt or count, and the accessible steps remain available.
 
-**Evidence.** [Chains, filters, unresolved links and missing destinations](../../tests/requirements/LNK-012/link-map.test.mjs), including the single-contract map in Chromium. Maps across contracts, a chosen depth and suggested links remain to be built.
+**Evidence.** [Chains, filters, unresolved links and missing destinations](../../tests/requirements/LNK-012/link-map.test.mjs), including the single-contract map in Chromium. [The project map](../../tests/requirements/LNK-012/project-map.test.mjs) covers shared clause identifiers, cycles, links between projects and revoked access. A chosen depth, one menu for the filters at 1024 px, suggested links, dependent wording and a map tab beside the contract tabs remain to be built.
 
 <a id="lnk-013"></a>
 

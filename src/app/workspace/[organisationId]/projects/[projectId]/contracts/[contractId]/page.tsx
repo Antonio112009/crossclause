@@ -129,6 +129,7 @@ export default async function ContractPage({ params, searchParams }: {
       projectClientNames: contractHref + "/settings/project-client-names",
     } : undefined,
     referencesHref: fixed ? undefined : contractHref + "/references",
+    projectMapHref: fixed ? undefined : `${projectHref}/map?contract=${contractId}`,
     draftingGuidance,
     integrityStarter: starter && { title: starter.title, version: starter.version, clauses: starter.clauses },
     notesHref: !fixed && organisation.role !== "reader" ? contractHref + "/notes" : undefined,

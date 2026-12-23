@@ -104,7 +104,7 @@ try {
   const paths = [
     "", "/bank-details", "/clients", "/letterheads", "/members", "/notifications", "/ownership", "/profile",
     "/project-deletions", "/questions", "/reviews", "/search", "/security",
-    ...["", "/clients", "/contracts/new", "/folders", "/people", "/settings", "/settings/check-deletions",
+    ...["", "/clients", "/contracts/new", "/folders", "/map", "/people", "/settings", "/settings/check-deletions",
       "/settings/check-deletions/completed", "/settings/deletion-review", "/settings/discussion-review",
       "/settings/discussion-review/completed", "/templates", "/templates/project"].map(path => project + path),
     ...["", "?revision=1", "/checks?snapshot=" + snapshot, "/decisions", "/details", "/notes", "/proposals?clause=" + acceptance, "/rationale?clause=" + acceptance,

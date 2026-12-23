@@ -1266,7 +1266,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
     <div {...drag} className="work-area" data-inspector={inspectorVisible} data-reading={reading} data-outline-collapsed={outlineCollapsed}
       style={{ "--inspector-width": `${inspectorWidth}px` } as CSSProperties}>
-      {mapped && <ClauseLinkMap draft={draft} start={mapStart ?? active} open={selectClause}
+      {mapped && <ClauseLinkMap draft={draft} start={mapStart ?? active} projectMap={stored?.projectMapHref} open={selectClause}
         close={() => changeDocumentView(reading || !canWrite ? "read" : "write")} />}
       <nav className="outline-pane" id={outlineId} inert={mapped}
         aria-label={showingPages ? pagesText("navigation") : t("navigation")} data-open={outlineVisible}>

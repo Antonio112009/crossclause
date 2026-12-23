@@ -2470,7 +2470,21 @@
     "noNext": "No further clauses to follow.",
     "affected": "Affected by a change",
     "affectedCount": "{count, plural, =0 {A change here affects no other clause} one {A change here affects # clause} other {A change here affects # clauses}}",
-    "allTypes": "This list includes every link type, whatever the filter."
+    "allTypes": "This list includes every link type, whatever the filter.",
+    "wholeProject": "Show the whole project"
+  },
+  "projectLinkMap": {
+    "title": "Project link map",
+    "description": "Shows the saved text of each contract in this project, and contracts in other projects that you can open and that share a link with it.",
+    "summary": "{contracts, plural, one {# contract} other {# contracts}} · {links, plural, =0 {no links} one {# link} other {# links}}",
+    "all": "Show clauses without links",
+    "canvas": "Clauses by contract",
+    "otherProject": "Project: {project}",
+    "place": "{contract} · clause {number}",
+    "noLinks": "No clause in this project refers to another yet. Insert a reference in a contract and it will appear here.",
+    "noContracts": "This project has no contracts yet.",
+    "unlinked": "{count, plural, one {# contract has} other {# contracts have}} no links: {titles}",
+    "unresolved": "{count, plural, one {# link leads} other {# links lead}} to a removed clause. Open the clause to update the wording."
   },
   "draftingBrief": {
     "fields": {
@@ -2937,6 +2951,7 @@
     "security": "Security",
     "contracts": "Contracts",
     "folders": "Folders",
+    "linkMap": "Link map",
     "templates": "Templates",
     "projectSearch": "Search project",
     "projectClients": "Clients",

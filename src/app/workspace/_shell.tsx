@@ -45,6 +45,7 @@ export async function WorkspaceShell({ organisationId, projectId, overview = fal
     const groups: MenuGroup[] = [{ title: project.name, sections: [
       { href, label: t("contracts"), exact: true, also: [href + "/contracts"] },
       { href: href + "/folders", label: t("folders") },
+      { href: href + "/map", label: t("linkMap") },
       ...!project.archivedAt && (owner || role === "editor") ? [{ href: href + "/templates", label: t("templates") }] : [],
       ...project.archivedAt ? [] : [{ href: `${workspace}/search?project=${project.id}`, label: t("projectSearch") }],
       { href: href + "/clients", label: t("projectClients") },
