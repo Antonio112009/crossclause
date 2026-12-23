@@ -1,21 +1,43 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect } from "react"
+import { Suspense, useEffect, useRef, type RefObject } from "react"
+import { usePathname, useSearchParams } from "next/navigation"
+
+function address(path: string, query: URLSearchParams) {
+  return query.size ? `${path}?${query}` : path
+}
+
+function OpenPage({ shown }: { shown: RefObject<string | undefined> }) {
+  const current = address(usePathname(), new URLSearchParams(useSearchParams()))
+  useEffect(() => { shown.current = current }, [current, shown])
+  return null
+}
 
 export function RecheckWorkspaceHistory() {
+  const shown = useRef<string>(undefined)
+
+  // The browser calls these listeners in the order they were added. Add this one once and outside the Suspense boundary,
+  // which hydrates later, so that it runs before the router's own listener.
   useEffect(() => {
-    function reopenWorkspaceView(event: PopStateEvent) {
-      const path = window.location.pathname
-      if (path !== "/workspace" && !/^\/workspace\/[^/]+\/(?:notifications|bank-details|projects\/[^/]+\/contracts\/[^/]+\/settings\/payment-instructions)$/.test(path)) return
-      // Recheck the viewer's access before restoring a protected list from browser history.
+    function reopenWorkspacePage(event: PopStateEvent) {
+      const { href, pathname, search } = window.location
+      const open = shown.current
+      if (!/^\/workspace(?:\/|$)/.test(pathname) || address(pathname, new URLSearchParams(search)) === open) return
+      // The router would restore the page from memory. Load it again, so the server checks the viewer's access first.
       event.stopImmediatePropagation()
-      window.setTimeout(() => window.location.reload(), 0)
+      window.setTimeout(() => {
+        const leaves = window.dispatchEvent(new Event("beforeunload", { cancelable: true }))
+        if (leaves || !open) return window.location.reload()
+        // The browser asks about unsaved text. Whoever stays needs the address of the page that is still open.
+        History.prototype.replaceState.call(window.history, null, "", open)
+        window.location.replace(href)
+      }, 0)
     }
 
-    window.addEventListener("popstate", reopenWorkspaceView, true)
-    return () => window.removeEventListener("popstate", reopenWorkspaceView, true)
+    window.addEventListener("popstate", reopenWorkspacePage, true)
+    return () => window.removeEventListener("popstate", reopenWorkspacePage, true)
   }, [])
 
-  return null
+  return <Suspense><OpenPage shown={shown} /></Suspense>
 }

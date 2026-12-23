@@ -68,9 +68,11 @@ From an agreement’s named snapshot, editors can link a named snapshot of anoth
 
 Check actor, organisation, project, operation and resource server-side on every read and write, including files, indices, graph, cache, events and background results. Establish a fresh transaction context for protected database rows using the authenticated actor and selected organisation. Deny organisation rows when either context value is absent. Revocation applies from the next request. Derived content requires access to every restricted input.
 
-**Acceptance.** An unauthorised ID looks absent. Revocation hides names, excerpts, counts and previously generated reports even via old links.
+After moving between workspace pages within the application, Back and Forward load the earlier page from the server again, so the copy kept by the application never replaces the access check. Moving between places on one page does not reload it. Ask before leaving unsaved text this way. If the person stays, keep the text and the address of the open page.
 
-**Evidence.** [Database role context, two-company boundaries and revocation](../../tests/requirements/ORG-004/postgres-access.test.mjs).
+**Acceptance.** An unauthorised ID looks absent. Revocation hides names, excerpts, counts and previously generated reports even via old links and the Back button.
+
+**Evidence.** [Database role context, two-company boundaries and revocation](../../tests/requirements/ORG-004/postgres-access.test.mjs). [Returning to organisation, project and contract pages after access is revoked](../../tests/requirements/ORG-004/history.test.mjs) in Chromium.
 
 <a id="org-005"></a>
 ### ORG-005 · M1 · draft · Describe the parties
