@@ -301,7 +301,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
         </select>
       </div>
       {guidance.actions && unanswered.length > 0 && <div className="drafting-decision-actions">
-        <Button ref={interviewControl} variant="outline" size="sm" type="button" className="h-auto min-h-7 whitespace-normal text-start"
+        <Button ref={interviewControl} variant="outline" size="sm" type="button" className="h-auto min-h-7 max-w-full whitespace-normal text-start"
           onClick={() => switchInterview("draft")}>{t("startDraft")}</Button>
         {unanswered.some(question => question.target === active) && <Button variant="outline" size="sm" type="button" className="h-auto min-h-7 whitespace-normal text-start"
           onClick={() => switchInterview("clause")}>{t("startClause")}</Button>}

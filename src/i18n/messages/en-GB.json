@@ -434,6 +434,7 @@
     "folder": "Folder",
     "root": "Project root",
     "tags": "Tags",
+    "unavailable": "Unavailable",
     "empty": "Not recorded",
     "settings": "Edit settings",
     "manageTags": "Manage tags",

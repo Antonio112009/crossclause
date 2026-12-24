@@ -80,11 +80,11 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**51 of 155 requirements verified.**
+**52 of 155 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 51 / 68 | 17 |
+| M0 | 52 / 68 | 16 |
 | M1 | 0 / 83 | 83 |
 | M2 | 0 / 4 | 4 |
 
@@ -125,7 +125,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · C · Document core — 13/15</summary>
+<summary>M0 · C · Document core — 14/15</summary>
 
 - [x] [DOC-001](docs/requirements/drafting.md#doc-001) Start a draft · `verified` · `passed`
 - [x] [DOC-002](docs/requirements/drafting.md#doc-002) Edit structure · `verified` · `passed`
@@ -141,7 +141,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [x] [UX-007](docs/requirements/interface.md#ux-007) Inspect references alongside work in progress · `verified` · `passed`
 - [x] [UX-008](docs/requirements/interface.md#ux-008) Choose how to start a contract · `verified` · `passed`
 - [x] [UX-012](docs/requirements/interface.md#ux-012) Insert structured content with slash commands · `verified` · `passed`
-- [ ] [UX-014](docs/requirements/interface.md#ux-014) Work from one editor toolbar, menus and a status bar · `draft` · `partial`
+- [x] [UX-014](docs/requirements/interface.md#ux-014) Work from one editor toolbar, menus and a status bar · `verified` · `passed`
 
 </details>
 

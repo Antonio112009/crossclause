@@ -63,10 +63,10 @@ export function ContractViewMenu({ view, canWrite, ready, darkSheet, changeView,
             <Menu.LinkItem className="view-revision" href={compact.versionsHref}>
               {status("revision", { number: compact.revision })}
             </Menu.LinkItem>
-            {compact.clause && <Menu.GroupLabel>{compact.clause}</Menu.GroupLabel>}
-            {compact.questions && <Menu.GroupLabel>{compact.questions}</Menu.GroupLabel>}
+            {compact.clause && <Menu.GroupLabel className="view-label">{compact.clause}</Menu.GroupLabel>}
+            {compact.questions && <Menu.GroupLabel className="view-label">{compact.questions}</Menu.GroupLabel>}
             {compact.colleagues.length > 0 && <>
-              <Menu.GroupLabel>{status("connected")}</Menu.GroupLabel>
+              <Menu.GroupLabel className="view-label">{status("connected")}</Menu.GroupLabel>
               <ul className="view-colleagues" aria-label={status("connected")}>
                 {compact.colleagues.map(person => <li key={person.id}>{person.name} · {status(person.mode)}</li>)}
               </ul>

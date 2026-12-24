@@ -28,24 +28,22 @@ export default async function ContractDetails({ params }: {
   if (!entries) return <IdentityUnavailable />
   const [entry] = entries
   if (!entry) notFound()
-  const data = await Promise.all([
-    readContract(pool, scope, entry.revision),
-    browseProjectFolders(pool, scope, entry.folderId),
-    listContractTags(pool, scope, contractId),
-  ]).catch(() => null)
-  if (!data) return <IdentityUnavailable />
-  const [contract, folder, tags] = data
+  const [contract, folder, tags] = await Promise.all([
+    readContract(pool, scope, entry.revision).catch(() => undefined),
+    browseProjectFolders(pool, scope, entry.folderId).catch(() => null),
+    listContractTags(pool, scope, contractId).catch(() => null),
+  ])
+  if (contract === undefined) return <IdentityUnavailable />
   if (!contract) notFound()
-  if (!folder) return <IdentityUnavailable />
   const [t, labels] = await Promise.all([getTranslations("editorFile"), getTranslations("project")])
   const fields: [string, string | undefined | null][] = [[t("law"), governingLawName(contract.governingLaw)]]
   if (contract.canEdit) {
     const brief = contract.draftingBrief
     fields.push([t("language"), brief.documentLanguage], [t("type"), brief.transactionType], [t("party"), brief.otherParty])
   }
-  fields.push([t("folder"), [t("root"), ...folder.path.map(item => item.name)].join(" / ")])
+  fields.push([t("folder"), folder ? [t("root"), ...folder.path.map(item => item.name)].join(" / ") : t("unavailable")])
   if (entry.reviewStatus) fields.push([labels("reviewStatus"), labels(`reviewStatuses.${entry.reviewStatus}`)])
-  fields.push([t("tags"), tags.get(contractId)?.join(" · ")])
+  fields.push([t("tags"), tags ? tags.get(contractId)?.join(" · ") : t("unavailable")])
 
   return <WorkspaceShell organisationId={organisationId} projectId={projectId}>
     <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" />{t("back")}</Link>
