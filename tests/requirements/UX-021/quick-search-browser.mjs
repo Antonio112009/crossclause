@@ -23,6 +23,20 @@ const group = (page, name) => dialog(page).getByRole("region", { name, exact: tr
 const result = (page, name, title) => group(page, name).getByRole("link", { name: title, exact: true })
 const groups = page => dialog(page).getByRole("heading", { level: 3 }).allTextContents()
 
+// A page can be visible before its scripts respond, so repeat the action until the dialog opens.
+async function openWith(target, act) {
+  for (let attempt = 1; ; attempt++) {
+    await act()
+    try {
+      return await target.waitFor({ timeout: 750 })
+    } catch (error) {
+      if (attempt === 10) throw error
+    }
+  }
+}
+const press = (page, keys) => openWith(dialog(page), () => page.keyboard.press(keys))
+const click = page => openWith(dialog(page), () => trigger(page).click({ timeout: 750 }).catch(() => {}))
+
 async function searchFor(page, query) {
   const answer = page.waitForResponse(response => response.url().endsWith("/quick-search") &&
     decodeURIComponent(response.request().headers()["x-quick-search"]) === query)
@@ -67,8 +81,7 @@ try {
   // Both keyboard layouts open the search, and dismissing it returns focus.
   await owner.reload()
   await trigger(owner).focus()
-  await owner.keyboard.press("Control+k")
-  await dialog(owner).waitFor()
+  await press(owner, "Control+k")
   await result(owner, "Contracts", "Договор ПОДРЯДА Harbour works").waitFor()
   assert.deepEqual(await groups(owner), ["Contracts", "Projects", "Sections", "Management"])
   await capture(owner, "recent")
@@ -96,10 +109,9 @@ try {
   await owner.waitForURL(services)
   await owner.getByRole("textbox").first().waitFor()
   assert.equal(await trigger(owner).count(), 0)
-  await owner.keyboard.press("Control+k")
-  await owner.getByRole("dialog", { name: "Commands", exact: true }).waitFor()
+  await openWith(owner.getByRole("dialog", { name: "Commands", exact: true }), () => owner.keyboard.press("Control+k"))
   await owner.goto(organisation)
-  await trigger(owner).click()
+  await click(owner)
   await searchFor(owner, "подряда")
   await result(owner, "Contracts", "Договор ПОДРЯДА Harbour works").click()
   await owner.waitForURL(russian)
@@ -107,7 +119,7 @@ try {
   // A project opens by its own name. The list stops at eight.
   for (let pier = 1; pier <= 9; pier++) await project(`Pier ${pier}`)
   await owner.goto(organisation)
-  await trigger(owner).click()
+  await click(owner)
   assert.equal((await searchFor(owner, "pier")).projects.length, 8)
   assert.equal(await group(owner, "Projects").getByRole("link").count(), 8)
   await searchFor(owner, "works harbour")
@@ -116,7 +128,7 @@ try {
 
   // Sections of the project and its organisation, reached with the arrow keys.
   await owner.goto(`${organisation}/projects/${harbour.projectId}`)
-  await trigger(owner).click()
+  await click(owner)
   await searchFor(owner, "clients")
   assert.deepEqual(await groups(owner), ["Harbour works"])
   await searchFor(owner, "se")
@@ -130,7 +142,7 @@ try {
   await owner.waitForURL(organisation + "/security")
   await dialog(owner).waitFor({ state: "hidden" })
 
-  await trigger(owner).click()
+  await click(owner)
   for (const absent of ["wharf", "no such words", "%"]) {
     assert.deepEqual(await searchFor(owner, absent), { projects: [], contracts: [] })
     await dialog(owner).getByText("Nothing found.", { exact: true }).waitFor()
@@ -146,7 +158,7 @@ try {
   await owner.unroute("**/quick-search")
 
   await owner.setViewportSize({ width: 390, height: 800 })
-  await trigger(owner).click()
+  await click(owner)
   await result(owner, "Projects", "Harbour works").waitFor()
   assert.equal(await trigger(owner).locator("span").isVisible(), false)
   assert(await owner.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
@@ -162,7 +174,7 @@ try {
   await registerColleague(owner, reader, { name: "Quick reader", email: "quick-reader@example.test", role: "reader", password })
   await enrolFirstSession(reader, { origin, email: "quick-reader@example.test", password })
   await reader.goto(harbourUrl)
-  await reader.keyboard.press("Meta+k")
+  await press(reader, "Meta+k")
   await result(reader, "Contracts", "Services agreement Harbour works").waitFor()
   const offered = await dialog(reader).getByRole("link").allTextContents()
   for (const title of ["Manage access", "Project settings", "Security", "Members", "Open drafting questions"]) assert(!offered.includes(title), title)
@@ -187,8 +199,9 @@ try {
   await owner.getByRole("button", { name: "Apply language", exact: true }).click()
   await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await owner.goto(organisation)
-  await owner.getByRole("button", { name: "Открыть быстрый поиск", exact: true }).click()
   const translated = owner.getByRole("dialog", { name: "Быстрый поиск", exact: true })
+  await openWith(translated, () => owner.getByRole("button", { name: "Открыть быстрый поиск", exact: true })
+    .click({ timeout: 750 }).catch(() => {}))
   await translated.getByRole("searchbox").fill("участ")
   await translated.getByRole("link", { name: "Участники", exact: true }).waitFor()
 

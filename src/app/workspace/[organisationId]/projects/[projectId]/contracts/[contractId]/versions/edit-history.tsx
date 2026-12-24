@@ -24,10 +24,11 @@ export async function ContractEditHistory({ history, contractHref, versionsHref,
       {history.groups.map(group => {
         const previous = group.firstRevision - 1
         const source = group.restoredFrom ?? group.undoesRevision
+        const clause = group.clauseId && (group.clauseTitle ?? targetTitle(group.clauseId, sample))
         const title = source !== null ? t(group.restoredFrom !== null ? "restored" : "reversed", { revision: source }) :
           group.proposalBatch ? t("acceptedProposals") :
           group.setting ? t(`settings.${group.setting}`) :
-          group.clauseId ? group.clauseTitle ?? targetTitle(group.clauseId, sample) : t("document")
+          clause ? group.bankDetails ? t("bankDetails", { clause }) : clause : t("document")
         const single = group.firstRevision === group.lastRevision
         const label = single ? t("revision", { number: group.lastRevision }) :
           t("range", { first: group.firstRevision, last: group.lastRevision })

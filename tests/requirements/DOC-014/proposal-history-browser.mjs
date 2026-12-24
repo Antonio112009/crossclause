@@ -115,6 +115,38 @@ try {
   await readerComparison.getByText(/Priority service/).first().waitFor()
   assert.equal(await readerComparison.getByText(privateReason, { exact: true }).count(), 0)
   assert.equal(await readerComparison.getByRole("link", { name: /Proposal [12]/ }).count(), 0)
+
+  // Two people edit one clause, then one of them accepts a single proposal for it.
+  const edit = async (actorScope, base, text) => {
+    const next = structuredClone((await readContract(pool, scope)).draft)
+    next.clauses.services.content[0].content[0].text = text
+    assert.equal((await saveContract(pool, actorScope, { requestId: randomUUID(), base, draft: next, editorSessionId: randomUUID() })).revision, base + 1)
+  }
+  await edit(scope, 4, "Owner service wording.")
+  await edit(authorScope, 5, "Editor service wording.")
+  const single = randomUUID()
+  assert.equal((await recordClauseProposal(pool, authorScope, { id: single, clause: "services", revision: 6,
+    range: { from: 1, to: 7 }, original: "Editor", replacement: "Agreed", reason: privateReason,
+    expectedEffect: "Synthetic effect.", sources: [], scenario: "",
+  })).status, "saved")
+  assert.deepEqual(await decideClauseProposals(pool, scope, {
+    batchId: randomUUID(), revision: 6, choices: [{ id: single, status: "accepted" }],
+  }), { status: "saved", revision: 7 })
+  assert.deepEqual((await listContractEditGroups(pool, scope)).groups.slice(0, 3)
+    .map(group => [group.firstRevision, group.lastRevision, group.authorId, group.clauseId, group.proposalBatch]), [
+    [7, 7, scope.actorId, null, true], [6, 6, authorScope.actorId, "services", false], [5, 5, scope.actorId, "services", false],
+  ])
+  await reader.goto(versions)
+  const attributed = readerHistory.getByRole("listitem")
+  for (const [index, title, details] of [
+    [0, "Accepted wording proposals", "Revision 7 · Browser Owner · Editor"],
+    [1, "Scope of services", `Revision 6 · ${editor.name} · Editor`],
+    [2, "Scope of services", "Revision 5 · Browser Owner · Editor"],
+  ]) {
+    await attributed.nth(index).getByText(title, { exact: true }).waitFor()
+    await attributed.nth(index).getByText(details, { exact: true }).waitFor()
+  }
+
   const grant = (await listProjectAccess(pool, scope)).find(row => row.role === "reader")
   assert(grant)
   assert(await revokeProjectAccess(pool, scope, grant.id, grant.grantVersion))

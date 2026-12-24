@@ -67,7 +67,7 @@ Enumerate organisations, projects and actions per connection. For isolated organ
 
 Maintain document activity for built-in chat and authorised MCP calls. Both interfaces retrieve progress, results, suggestions, errors, origin and revision by operation ID. Require separate analysis permission. Include only messages and results explicitly sent to Crossclause. External chat history is outside scope.
 
-**Acceptance.** An MCP run appears in the document without restarting it. Repeated lookup returns the same result. Revocation applies in both interfaces. Read access cannot start paid analysis.
+**Acceptance.** An MCP run appears in the document without restarting it. Repeated lookup returns the same result. Revocation applies in both interfaces. Read access cannot start paid analysis. Two people and an agent edit one clause, and its [edit history](drafting.md#doc-014) shows three attributable changes with the agent’s origin and initiator.
 
 <a id="api-010"></a>
 ### API-010 · M1 · draft · Populate Companies House details
