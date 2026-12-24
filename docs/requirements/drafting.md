@@ -238,7 +238,7 @@ List open clause flags in the organisation’s question directory under the rele
 <a id="doc-014"></a>
 ### DOC-014 · M0 · draft · Trace authorship and label versions
 
-Group consecutive edits by author, clause and session into meaningful changes. Record the author, UTC save time, editor origin and diff of each change. [Imports](#doc-007) and [agents](integrations.md#api-009) later add their own origin and the person who initiated them. Separate authors and manual checkpoints. Allow manual versions, audited label changes and insertion of a chosen version label via a [template field](templates.md#tpl-004).
+Group consecutive edits by author, clause and session into meaningful changes. Show the author, UTC save time, editor as the origin and diff of each change. [Imports](#doc-007) and [agents](integrations.md#api-009) later add their own origin and the person who initiated them. Separate authors and manual checkpoints. Allow manual versions, audited label changes and insertion of a chosen version label via a [template field](templates.md#tpl-004).
 
 Show the recorded author's display name and save time beside each revision in the contract's version history. Capture the name when a new revision is committed, including restoration and reversal. For older revisions populate the name from their stored author account during migration. Keep the original account identifier and display name when project access changes. Exclude revision attribution from client copies.
 

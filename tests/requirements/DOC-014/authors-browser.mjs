@@ -158,13 +158,35 @@ try {
   await writeFile(file, await (await page.request.get(print + "/word")).body())
   assert.equal(readWord(), content)
 
+  // Insert the chosen label into the draft, then change it again.
+  const offered = await page.request.get(versions + "/labels")
+  assert.deepEqual((await offered.json()).map(option => option.label), [winner.request.label])
+  assert.equal((await reader.request.get(versions + "/labels")).status(), 404)
+  await page.goto(contract)
+  const canvas = page.getByTestId("canvas")
+  await canvas.locator(".tiptap .clause-body p").first().click()
+  await button(page, "Insert text variable").click()
+  const form = page.getByRole("dialog", { name: "Insert text variable", exact: true })
+  await form.getByLabel("Variable name", { exact: true }).fill("Issued version")
+  await button(form, "Load saved version labels").click()
+  await form.getByLabel("Saved version label", { exact: true }).selectOption({ label: "Revision 2 · " + winner.request.label })
+  await button(form, "Insert variable").click()
+  await canvas.getByText(winner.request.label, { exact: true }).waitFor()
+  await page.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
+  assert.equal(await saveSnapshotDisplayLabel(pool, scope, {
+    snapshotId: snapshot.id, requestId: randomUUID(), base: 2, label: "Later label",
+  }), "saved")
+  await page.reload()
+  await canvas.getByText(winner.request.label, { exact: true }).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, 4)
+
   await page.goto(project + "/people")
   await button(page, "Remove access for " + invitee.name).click()
   await button(page, "Remove access for " + invitee.name).waitFor({ state: "hidden" })
   assert.equal((await editor.request.get(versions)).status(), 404)
   assert.equal((await editor.request.get(fixedComparison)).status(), 404)
   assert.equal(await saveSnapshotDisplayLabel(pool, editorScope, {
-    snapshotId: snapshot.id, requestId: randomUUID(), base: 2, label: "Revoked actor",
+    snapshotId: snapshot.id, requestId: randomUUID(), base: 3, label: "Revoked actor",
   }), "unavailable")
   assert.equal((await listSnapshotDisplayLabels(pool, editorScope)).size, 0)
   await page.goto(versions)
@@ -187,6 +209,7 @@ try {
       "SELECT revision, created_by, author_name FROM crossclause.contract_revision WHERE contract_id = $1 ORDER BY revision", [contractId])
     assert.deepEqual(rows.map(row => [row.revision, row.created_by, row.author_name]), [
       [1, scope.actorId, "Browser Owner"], [2, editorScope.actorId, invitee.name], [3, scope.actorId, "Browser Owner"],
+      [4, scope.actorId, "Browser Owner"],
     ])
   } finally {
     await client.query("ROLLBACK")

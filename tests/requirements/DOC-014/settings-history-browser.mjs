@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
+import { targetTitle } from "../../../src/lib/contract.ts"
 import { plainLetterhead } from "../../../src/lib/letterheads.ts"
 import { saveCompanyBankDetails } from "../../../src/server/company-bank-details.ts"
 import { saveCompanyProfile } from "../../../src/server/company-profile.ts"
@@ -142,14 +143,15 @@ try {
   assert.equal(await saveCompanyBankDetails(pool, scope, {
     base: 0, requestId: randomUUID(), instructions: "Synthetic payee RowanCurrentAccount",
   }), "saved")
-  const [clause] = (await readContract(pool, scope)).draft.order
+  const { draft } = await readContract(pool, scope)
+  const [clause] = draft.order
   const inclusion = { requestId: randomUUID(), base: 33, bankDetails: { version: 1, clause } }
   for (let attempt = 0; attempt < 2; attempt++) assert.equal((await saveContract(pool, scope, inclusion)).revision, 34)
   assert.equal((await changeContractReviewDates(pool, scope, { requestId: randomUUID(), base: 34, dates: initialDates })).revision, 35)
   for (const [page, author] of [[owner, "Browser Owner (you)"], [reader, "Browser Owner"]]) {
     await page.goto(historyHref)
     const row = rows(page).filter({ hasText: "Revision 34" })
-    await row.getByText(/^Bank details added to “.+”$/).waitFor()
+    await row.getByText(`Bank details added to “${targetTitle(clause, draft.clauses)}”`, { exact: true }).waitFor()
     await row.getByText(`Revision 34 · ${author} · Editor`, { exact: true }).waitFor()
     assert.doesNotMatch(await row.textContent(), /version/i)
     await row.getByRole("link", { name: "View changes from revision 33 to 34", exact: true }).click()

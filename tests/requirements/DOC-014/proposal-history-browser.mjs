@@ -133,11 +133,19 @@ try {
     batchId: randomUUID(), revision: 6, choices: [{ id: single, status: "accepted" }],
   }), { status: "saved", revision: 7 })
   assert.deepEqual((await listContractEditGroups(pool, scope)).groups.slice(0, 3)
-    .map(group => [group.firstRevision, group.lastRevision, group.authorId, group.proposalBatch]), [
-    [7, 7, scope.actorId, true], [6, 6, authorScope.actorId, false], [5, 5, scope.actorId, false],
+    .map(group => [group.firstRevision, group.lastRevision, group.authorId, group.clauseId, group.proposalBatch]), [
+    [7, 7, scope.actorId, null, true], [6, 6, authorScope.actorId, "services", false], [5, 5, scope.actorId, "services", false],
   ])
   await reader.goto(versions)
-  await readerHistory.getByRole("listitem").filter({ hasText: "Accepted wording proposals" }).nth(1).waitFor()
+  const attributed = readerHistory.getByRole("listitem")
+  for (const [index, title, details] of [
+    [0, "Accepted wording proposals", "Revision 7 · Browser Owner · Editor"],
+    [1, "Scope of services", `Revision 6 · ${editor.name} · Editor`],
+    [2, "Scope of services", "Revision 5 · Browser Owner · Editor"],
+  ]) {
+    await attributed.nth(index).getByText(title, { exact: true }).waitFor()
+    await attributed.nth(index).getByText(details, { exact: true }).waitFor()
+  }
 
   const grant = (await listProjectAccess(pool, scope)).find(row => row.role === "reader")
   assert(grant)
