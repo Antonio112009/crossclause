@@ -1024,7 +1024,7 @@ a.work-reason:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 @media (max-width: 760px) {
   .editor-bar { min-height: 49px; padding-block: 4px; gap: 4px 10px; flex-wrap: wrap; }
-  .editor-controls { flex-wrap: wrap; }
+  .toolbar-controls { flex-wrap: wrap; }
   .structure-references { display: none; }
 }
 @media print {

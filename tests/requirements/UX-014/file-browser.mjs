@@ -61,8 +61,11 @@ try {
   await status(owner).getByText("3 open questions", { exact: true }).waitFor()
   assert.equal(await status(owner).getByRole("link").getAttribute("href"), new URL(contract).pathname + "/versions")
   await status(owner).locator('[title="Clause 1 · Introduction"]').waitFor()
-  const rows = await fullEditor.locator(":scope > .topbar, :scope > .contract-tabs, :scope > .editor-bar").count()
-  assert.equal(rows, 3)
+  const bars = page => page.locator(".workspace").evaluate(workspace => {
+    const area = workspace.querySelector(":scope > .work-area").getBoundingClientRect()
+    const shown = [...workspace.children].map(child => child.getBoundingClientRect()).filter(box => box.height > 0)
+    return [shown.filter(box => box.bottom <= area.top + 1).length, shown.filter(box => box.top >= area.bottom - 1).length]
+  })
   await owner.setViewportSize({ width: 760, height: 768 })
   const breadcrumbs = owner.locator(".topbar .breadcrumbs")
   const navigation = owner.locator(".topbar .header-end")
@@ -74,7 +77,7 @@ try {
   assert(breadcrumbBounds.x + breadcrumbBounds.width <= navigationBounds.x)
   assert(await breadcrumbs.locator("span").last().evaluate(name => name.scrollWidth > name.clientWidth))
   await owner.setViewportSize({ width: 390, height: 800 })
-  assert(await inside(owner, ".topbar a, .topbar button"))
+  assert(await inside(owner, ".topbar a, .topbar button, .editor-bar button"))
   await status(owner).locator("time.saved-at").waitFor()
   await capture(owner, "phone")
   await owner.setViewportSize({ width: 900, height: 768 })
@@ -96,11 +99,18 @@ try {
   await owner.getByRole("menuitemcheckbox", { name: "Show inspector" }).click()
   await owner.getByRole("complementary", { name: "Reference inspector" }).waitFor()
   await owner.getByRole("button", { name: "Close inspector" }).click()
+  await owner.setViewportSize({ width: 768, height: 1024 })
+  await owner.getByRole("navigation", { name: "Document outline" }).getByText("1 clause", { exact: true }).waitFor()
+  assert.equal(await owner.locator(".outline-move").getByRole("button").count(), 5)
+  assert(await inside(owner, ".outline-move button"))
   for (const { width, height } of [{ width: 1024, height: 768 }, { width: 1280, height: 800 }]) {
     await owner.setViewportSize({ width, height })
-    const preview = editorToolbar.getByRole("button", { name: "Preview saved contract", exact: true })
-    assert.equal(await preview.locator("span").isVisible(), width === 1280)
-    assert.equal(await preview.getAttribute("title"), "Preview saved contract")
+    assert.deepEqual(await bars(owner), [3, 1])
+    for (const name of ["Preview saved contract", "Download DOCX draft"]) {
+      const control = editorToolbar.getByRole("button", { name, exact: true })
+      assert.equal(await control.locator("span").isVisible(), width === 1280)
+      assert.equal(await control.getAttribute("title"), name)
+    }
     assert(await inside(owner, ".topbar a, .topbar button, .editor-bar button"))
     assert.doesNotMatch(await owner.locator(".topbar").innerText() + await editorToolbar.innerText(), /Saved|Unsaved|Saving/)
     const toolbarBounds = await editorToolbar.boundingBox()
@@ -118,6 +128,7 @@ try {
       assert(box && box.x >= bounds.x && box.x + box.width <= bounds.x + bounds.width && box.y + box.height <= height)
     }
   }
+  await body.locator(".paper-header .paper-metadata").getByText(/^Governing law/).waitFor()
   await body.locator(".clause-body p").first().click()
   const sheet = body.locator(".tiptap")
   const caret = await sheet.evaluate(element => {
@@ -159,6 +170,7 @@ try {
   const download = owner.waitForEvent("download")
   await item(owner, "Download Word document").click()
   assert.match((await download).suggestedFilename(), /\.docx$/)
+  await editorToolbar.getByRole("status").getByText("DOCX download started", { exact: true }).waitFor()
   await file(owner).click()
   await item(owner, "Save version").click()
   await owner.getByLabel("Snapshot name for revision 2").fill("Initial terms")
@@ -176,6 +188,12 @@ try {
     await row.getByText(/Browser Owner/).waitFor()
     assert(await row.locator("time").getAttribute("datetime"))
   }
+  await owner.goto(contract)
+  await file(owner).click()
+  await item(owner, "Versions").click()
+  await owner.waitForURL(contract + "/versions?history=named")
+  await owner.getByRole("link", { name: /Open snapshot Initial terms/ }).waitFor()
+  assert.equal(await revisions.getByRole("link", { name: "Open revision 2", exact: true }).isVisible(), false)
   await owner.goto(contract + "?revision=2")
   await file(owner).click()
   await item(owner, "Current contract details").waitFor()
@@ -227,14 +245,16 @@ try {
   await body.getByText("Offline wording.").waitFor({ state: "detached" })
   await status(owner).getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
 
-  // Unavailable tags are named as such and leave the other details in place.
-  await admin.query("REVOKE SELECT ON crossclause.contract_tag FROM crossclause_app")
-  try {
-    await owner.goto(contract + "/details")
-    await details(owner).getByText("Unavailable", { exact: true }).waitFor()
-    await details(owner).getByText("Project root / Commercial / North", { exact: true }).waitFor()
-  } finally {
-    await admin.query("GRANT SELECT ON crossclause.contract_tag TO crossclause_app")
+  // Tags or a folder that fail to load are named as unavailable and leave the other details in place.
+  for (const [table, kept] of [["contract_tag", "Project root / Commercial / North"], ["project_folder", "Retainer"]]) {
+    await admin.query(`REVOKE SELECT ON crossclause.${table} FROM crossclause_app`)
+    try {
+      await owner.goto(contract + "/details")
+      await details(owner).getByText("Unavailable", { exact: true }).waitFor()
+      await details(owner).getByText(kept, { exact: true }).waitFor()
+    } finally {
+      await admin.query(`GRANT SELECT ON crossclause.${table} TO crossclause_app`)
+    }
   }
   await owner.goto(project + "/people")
   const invitee = { email: "reader@example.test", name: "File reader", role: "reader", password }
