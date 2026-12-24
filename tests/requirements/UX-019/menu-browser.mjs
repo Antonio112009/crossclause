@@ -73,7 +73,7 @@ try {
   const contractPath = new URL(projectUrl).pathname + "/contracts/" + contractId
   const [clause] = Object.keys((await readContract(pool, { ...project, contractId })).draft.clauses)
   const { id: snapshot } = await nameContractSnapshot(pool, { ...project, contractId }, { id: randomUUID(), name: "Menu fixture version", revision: 1 })
-  // Pages opened from the version history lead back to it, and it leads back to the contract.
+  // Pages opened from the version history or the settings lead back there, and those lead back to the contract.
   for (const [page, back] of [["versions", ""], ["versions/search?revision=1", "/versions"], ["decisions", "/versions"],
     [`checks?snapshot=${snapshot}`, "/versions"], [`versions/${snapshot}/schedules`, "/versions"], [`versions/${snapshot}/print`, "/versions"],
     ["details", ""],

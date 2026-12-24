@@ -254,9 +254,9 @@ A dictated decision never takes effect from speech alone. Read back the recognis
 
 <a id="ux-019"></a>
 
-### UX-019 · M0 · draft · Move between workspace sections from a side menu
+### UX-019 · M0 · verified · Move between workspace sections from a side menu
 
-Show one side menu on every organisation and project page. Keep the menu to one level at a time. In an organisation, list projects, search, contracts awaiting review, open drafting questions, notifications, the client directory and letterheads. Group the company profile, members and security under management, and link back to the organisation directory. In a project, list contracts, folders, the [link map](connections.md#lnk-012), templates, project search, clients, access and settings, and link back to the organisation. Contract pages outside the editor use the project menu and keep their own link back to the contract. Pages opened from the version history link back to it. The editor keeps its [left panel](#ux-006) and shows no side menu.
+Show one side menu on every organisation and project page. Keep the menu to one level at a time. In an organisation, list projects, search, contracts awaiting review, open drafting questions, notifications, the client directory and letterheads. Group the company profile, members and security under management, and link back to the organisation directory. In a project, list contracts, folders, the [link map](connections.md#lnk-012), templates, project search, clients, access and settings, and link back to the organisation. Contract pages outside the editor use the project menu and keep their own link back to the contract. Pages opened from the version history or the contract settings link back there. The editor keeps its [left panel](#ux-006) and shows no side menu.
 
 List only sections the current role can open. The menu grants no access: every page checks permission again. Mark the current section in text weight and colour and for assistive technology. Show the organisation and project names in the top bar. Keep notifications one step away inside a project.
 
