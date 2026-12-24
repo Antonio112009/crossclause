@@ -63,7 +63,8 @@ try {
   const [parties, fees, rates, index, cap, scope] = Array.from({ length: 6 }, clauseId)
   const [toRates, toCap] = [randomUUID(), randomUUID()]
 
-  await save(schedule, 1, { [index]: ["Index", text("Synthetic index.")], [rates]: ["Rates", text("Synthetic rates.")] })
+  const scheduleIndex = { [index]: ["Index", text("See "), link(rates), text(" and "), link("business-day:" + index), text(".")] }
+  await save(schedule, 1, { ...scheduleIndex, [rates]: ["Rates", text("Synthetic rates.")] })
   await save(terms, 1, { [scope]: ["Scope", text("Synthetic scope.")], [cap]: ["Ceiling", text("Synthetic ceiling.")] })
   const orderForm = {
     [parties]: ["Parties", text("Synthetic parties.")],
@@ -79,19 +80,22 @@ try {
   await count(owner, 0).waitFor()
 
   // Working links count for nothing until their clauses go.
-  await save(schedule, 2, { [index]: ["Index", text("Synthetic index.")] })
+  await save(schedule, 2, scheduleIndex)
   await save(terms, 2, { [scope]: ["Scope", text("Synthetic scope.")] })
   const { [parties]: _, ...withoutParties } = orderForm
   await save(order, 2, withoutParties)
   await owner.reload()
-  await count(owner, 3).waitFor()
+  await count(owner, 4).waitFor()
+  const waiting = await owner.locator(".attention-list > li > p > strong").allTextContents()
+  assert.deepEqual(waiting, ["Order form", "Price schedule", "Hidden terms"])
   const orderHref = `${organisation}/projects/${orders.projectId}/contracts/${order.contractId}`
   const reason = owner.getByRole("list", { name: "Order form", exact: true }).getByRole("link", { name: "3 broken links", exact: true })
   assert.equal(new URL(await reason.getAttribute("href"), origin).href, `${orderHref}?clause=${fees}`)
   await capture(owner, "broken-links-overview")
-  await count(owner, 3).click()
+  await count(owner, 4).click()
   await owner.waitForURL(organisation + "/questions#broken-links")
   assert.equal(await directory(owner).getByRole("link", { name: "Clause 1 · Fees", exact: true }).count(), 3)
+  assert.equal(await directory(owner).getByRole("link", { name: "Clause 1 · Index", exact: true }).count(), 1)
   await directory(owner).getByText("in “scheduled rates”", { exact: true }).waitFor()
   await directory(owner).getByText("in “the ceiling”", { exact: true }).waitFor()
   await capture(owner, "broken-links-directory")
@@ -111,7 +115,7 @@ try {
     await enrolFirstSession(page, { origin, email, password })
     await page.goto(organisation)
     await counts(page).waitFor()
-    if (role === "editor") await count(page, 2).waitFor()
+    if (role === "editor") await count(page, 3).waitFor()
     else assert.equal(await counts(page).getByText(/Broken links/).count(), 0)
     await page.goto(organisation + "/questions")
     await page.getByRole("heading", { name: "Open clause flags", exact: true }).waitFor()
@@ -135,7 +139,7 @@ try {
 
   await save(order, 3, { [fees]: ["Fees", text("The client pays the "), field(toRates, "scheduled rates"), text(".")] })
   await owner.goto(organisation)
-  await count(owner, 1).waitFor()
+  await count(owner, 2).waitFor()
   await admin.query("UPDATE crossclause.project SET archived_at = now() WHERE project_id = $1", [orders.projectId])
   assert.deepEqual(await listBrokenLinks(pool, orders), [])
 } finally {
