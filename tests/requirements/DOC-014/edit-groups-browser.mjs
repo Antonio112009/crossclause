@@ -64,9 +64,12 @@ try {
   assert.deepEqual((await listContractEditGroups(pool, scope)).groups.map(group =>
     [group.firstRevision, group.lastRevision, group.clauseId]), [[5, 6, first], [4, 4, second], [2, 3, first]])
 
-  await history.goto(versions + "?compare=5")
-  await history.getByLabel("Snapshot name for revision 5", { exact: true }).fill("Named checkpoint")
-  await button(history, "Save snapshot").click()
+  // A colleague names the revision after another save has already followed it.
+  await editor.goto(versions + "?compare=5")
+  await editor.getByLabel("Snapshot name for revision 5", { exact: true }).fill("Named checkpoint")
+  await button(editor, "Save snapshot").click()
+  await editor.getByText("Named checkpoint", { exact: true }).waitFor()
+  await history.goto(versions)
   await history.getByText("Named checkpoint", { exact: true }).waitFor()
   await history.getByRole("link", { name: "Edit history", exact: true }).click()
   const region = history.getByRole("region", { name: "Edit history", exact: true })
@@ -143,6 +146,14 @@ try {
 
   const [checkpoint] = await listContractSnapshots(pool, scope)
   assert.equal(checkpoint.revision, 5)
+  const { rows: sessions } = await withOrganisationRead(pool, scope, client => client.query(
+    "SELECT DISTINCT editor_session_id AS id FROM crossclause.contract_revision WHERE contract_id = $1 AND editor_session_id IS NOT NULL",
+    [contractId],
+  ))
+  const copy = await history.request.get(versions + "/" + checkpoint.id + "/print/content")
+  assert.equal(copy.status(), 200)
+  const html = await copy.text()
+  assert(sessions.length > 0 && sessions.every(session => !html.includes(session.id)))
   const restore = { base: 39, requestId: randomUUID() }
   assert.equal((await restoreContractSnapshot(pool, scope, checkpoint.id, restore)).revision, 40)
   assert.equal((await restoreContractSnapshot(pool, scope, checkpoint.id, restore)).revision, 40)

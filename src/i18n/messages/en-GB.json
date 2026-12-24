@@ -945,6 +945,7 @@
   },
   "editHistory": {
     "acceptedProposals": "Accepted wording proposals",
+    "bankDetails": "Bank details added to “{clause}”",
     "open": "Edit history",
     "individual": "Individual revisions",
     "empty": "No entries in this edit history.",

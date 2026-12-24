@@ -19,6 +19,7 @@ type ContractEditGroup = {
   undoesRevision: number | null
   setting: ChangedSetting | null
   proposalBatch: boolean
+  bankDetails: boolean
 }
 
 export function listContractEditGroups(pool: Pool, scope: ContractScope, before?: number) {
@@ -37,7 +38,7 @@ export function listContractEditGroups(pool: Pool, scope: ContractScope, before?
       ), changes AS (
         SELECT saved.revision,
           (saved.editor_session_id IS NOT NULL OR saved.restored_from IS NOT NULL OR saved.undoes_revision IS NOT NULL
-            OR saved.proposal_batch) AS tracked,
+            OR saved.proposal_batch OR saved.bank_details_clause IS NOT NULL) AS tracked,
           CASE WHEN previous.revision IS NOT NULL THEN CASE
             WHEN (saved.governing_law_code, saved.governing_law_custom_name) IS DISTINCT FROM
               (previous.governing_law_code, previous.governing_law_custom_name) THEN 'governingLaw'
@@ -73,10 +74,10 @@ export function listContractEditGroups(pool: Pool, scope: ContractScope, before?
       )
       SELECT groups.first_revision AS "firstRevision", groups.last_revision AS "lastRevision",
         first_save.created_at AS "firstSavedAt", last_save.created_at AS "lastSavedAt",
-        last_save.created_by AS "authorId", last_save.author_name AS "authorName", last_save.editor_clause_id AS "clauseId",
-        last_save.draft->'clauses'->last_save.editor_clause_id->'attrs'->>'title' AS "clauseTitle",
+        last_save.created_by AS "authorId", last_save.author_name AS "authorName", changed.clause AS "clauseId",
+        last_save.draft->'clauses'->changed.clause->'attrs'->>'title' AS "clauseTitle",
         last_save.restored_from AS "restoredFrom", last_save.undoes_revision AS "undoesRevision",
-        last_save.proposal_batch AS "proposalBatch", groups.setting
+        last_save.proposal_batch AS "proposalBatch", last_save.bank_details_clause IS NOT NULL AS "bankDetails", groups.setting
       FROM groups
       JOIN crossclause.contract_revision AS first_save ON
         (first_save.organisation_id, first_save.project_id, first_save.contract_id, first_save.revision) =
@@ -84,6 +85,7 @@ export function listContractEditGroups(pool: Pool, scope: ContractScope, before?
       JOIN crossclause.contract_revision AS last_save ON
         (last_save.organisation_id, last_save.project_id, last_save.contract_id, last_save.revision) =
         ($1, $2, $3, groups.last_revision)
+      CROSS JOIN LATERAL (SELECT coalesce(last_save.editor_clause_id, last_save.bank_details_clause) AS clause) AS changed
       ORDER BY groups.last_revision DESC
     `, [scope.organisationId, scope.projectId, scope.contractId, before ?? null, pageSize + 1, scope.actorId])
     const groups = rows.slice(0, pageSize)

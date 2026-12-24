@@ -131,7 +131,7 @@ From a named snapshot’s integrity results, editors can download a UTF-8 Markdo
 <a id="doc-007"></a>
 ### DOC-007 · M1 · draft · Import an existing agreement
 
-Accept DOCX and text-layer PDF. Compare the original with parsed structure before saving. Warn about loss, tracked changes and ambiguous tables. Let editors correct boundaries and confirm.
+Accept DOCX and text-layer PDF. Compare the original with parsed structure before saving. Warn about loss, tracked changes and ambiguous tables. Let editors correct boundaries and confirm. Record the import as the origin of the revision it creates, with the person who started it, in [edit history](#doc-014).
 
 **Acceptance.** Explain image-only scans, protected files and unsupported revisions. Unrecognised pages never count as reviewed.
 
@@ -238,7 +238,7 @@ List open clause flags in the organisation’s question directory under the rele
 <a id="doc-014"></a>
 ### DOC-014 · M0 · draft · Trace authorship and label versions
 
-Group consecutive edits by author, clause and session into meaningful changes. Record author, time, origin (editor, AI, MCP or import), initiator and diff. Separate authors and manual checkpoints. Allow manual versions, audited label changes and insertion of a chosen version label via a [template field](templates.md#tpl-004).
+Group consecutive edits by author, clause and session into meaningful changes. Record the author, UTC save time, editor origin and diff of each change. [Imports](#doc-007) and [agents](integrations.md#api-009) later add their own origin and the person who initiated them. Separate authors and manual checkpoints. Allow manual versions, audited label changes and insertion of a chosen version label via a [template field](templates.md#tpl-004).
 
 Show the recorded author's display name and save time beside each revision in the contract's version history. Capture the name when a new revision is committed, including restoration and reversal. For older revisions populate the name from their stored author account during migration. Keep the original account identifier and display name when project access changes. Exclude revision attribution from client copies.
 
@@ -252,13 +252,15 @@ Show each saved snapshot restoration and selective reversal as its own entry in 
 
 Show an accepted [batch of wording proposals](#doc-018) as one separate entry in edit history, whether it changes one clause or several. Identify the person who accepted it and the UTC save time. Compare the saved revision immediately before acceptance with the revision it created. Keep the entry stable after a retry or a later edit. Project readers can see the attributed revision and comparison while proposal text, reasons and numbers retain the existing internal access rules. Leave the entry out of client copies. A decision that does not create a wording revision adds no edit-history entry.
 
+Show wording added from the company’s [bank details](workspace.md#org-007) as its own entry that names the receiving clause, the acting author and the UTC save time. Project readers can see it because the wording is part of the contract. Leave the bank details version out of the entry.
+
 Show a separate edit-history entry when a save changes governing law, the client layout, review dates, the drafting brief or the selected company profile. Identify what changed, the acting author and the UTC save time. Link to the fixed comparison with the previous revision. Show the drafting-brief entry only while the viewer can edit the project, and the company-profile entry only to organisation owners with project read access. Other settings entries follow current project read access. Apply these restrictions to list entries and pagination. An unchanged value and an exact retry add no entry.
 
 An editor can change a named snapshot’s display label from version history. Keep each label change with its previous label, recorded author and UTC time. Require the previous label version to match when saving. An exact retry returns the original change and a competing editor reopens the latest label to try again. The snapshot keeps its original name, revision, share link and exported wording. Show the original name and the label history beside the current display label. Colleagues with project read access can view the label history.
 
-**Acceptance.** Two people and an agent edit one clause. Show three attributable changes without logging keystrokes. Moving a label cannot replace a previously exported snapshot. Restoration creates a new version. From edit history, follow a restoration and a selective reversal to their referenced revisions and compare the resulting saves. Change contract settings and open their exact comparisons after another save. Check the different entries visible to the owner, an editor, a reader and a colleague whose project grant was revoked. Accept proposals that change two clauses and hold another. Find exactly one attributed edit and compare the two fixed revisions after a later save. A reader can see the new wording in that comparison without gaining access to the private proposal notes.
+**Acceptance.** Two people edit one clause, then one of them accepts a proposal for it. Show three attributable changes without logging keystrokes. Moving a label cannot replace a previously exported snapshot. Restoration creates a new version. From edit history, follow a restoration and a selective reversal to their referenced revisions and compare the resulting saves. Change contract settings and open their exact comparisons after another save. Add bank details to a clause and find that save in edit history. Check the different entries visible to the owner, an editor, a reader and a colleague whose project grant was revoked. Accept proposals that change two clauses and hold another. Find exactly one attributed edit and compare the two fixed revisions after a later save. A reader can see the new wording in that comparison without gaining access to the private proposal notes.
 
-**Evidence.** [Attribution, fixed comparisons and snapshot labels](../../tests/requirements/DOC-014/authors.test.mjs), [autosave groups, session changes, settings changes and access boundaries](../../tests/requirements/DOC-014/edit-groups.test.mjs) and [attributed proposal acceptance and fixed comparisons](../../tests/requirements/DOC-014/proposal-history.test.mjs).
+**Evidence.** [Attribution, fixed comparisons and snapshot labels](../../tests/requirements/DOC-014/authors.test.mjs), [autosave groups, session changes, settings changes, bank details and access boundaries](../../tests/requirements/DOC-014/edit-groups.test.mjs) and [attributed proposal acceptance and fixed comparisons](../../tests/requirements/DOC-014/proposal-history.test.mjs).
 
 <a id="doc-015"></a>
 ### DOC-015 · M0 · verified · Record external signing

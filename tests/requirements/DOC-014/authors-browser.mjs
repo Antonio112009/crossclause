@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
-import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Pool } from "pg"
@@ -17,6 +17,11 @@ import { registerColleague } from "../../browser/invite-colleague.mjs"
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const adminUrl = new URL(process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL)
+assert.equal(adminUrl.hostname, "127.0.0.1")
+adminUrl.username = "postgres"
+adminUrl.password = "crossclause-synthetic-tests"
+const admin = new Pool({ connectionString: adminUrl.href })
 const browser = await chromium.launch()
 const scratch = await mkdtemp(join(tmpdir(), "crossclause-author-copy-"))
 
@@ -89,12 +94,18 @@ try {
   assert.equal(docx.status(), 200)
   const file = join(scratch, "client.docx")
   await writeFile(file, await docx.body())
-  const content = execFileSync("unzip", ["-p", file, "word/document.xml", "docProps/core.xml"], { encoding: "utf8" })
+  // Every export records its own creation time.
+  const readWord = () => execFileSync("unzip", ["-p", file, "word/document.xml", "docProps/core.xml"], { encoding: "utf8" })
+    .replace(/(<dcterms:(?:created|modified)[^>]*>)[^<]*/g, "$1")
+  const content = readWord()
   assert(content.includes("Synthetic evidence of the second author"))
   assert(!content.includes(invitee.name) && !content.includes("Browser Owner"))
 
   await page.goto(versions)
   const snapshotCard = page.locator("#snapshot-" + snapshot.id)
+  await editor.goto(versions)
+  const stale = editor.locator("#snapshot-" + snapshot.id)
+  await stale.getByText("Change display label", { exact: true }).click()
   await snapshotCard.getByText("Change display label", { exact: true }).click()
   await snapshotCard.getByLabel("Display label", { exact: true }).fill("Ready for review")
   await button(snapshotCard, "Save label").click()
@@ -103,6 +114,25 @@ try {
   await snapshotCard.getByText("Label history", { exact: true }).click()
   await snapshotCard.locator("ol").getByText("Previous label · Client draft", { exact: true }).waitFor()
   await snapshotCard.locator("ol").getByText("Browser Owner", { exact: false }).waitFor()
+
+  // The editor's form still holds the original label, so saving it asks for the latest one.
+  await stale.getByLabel("Display label", { exact: true }).fill("Outdated label")
+  await button(stale, "Save label").click()
+  await stale.getByRole("alert").waitFor()
+  await editor.reload()
+  await stale.locator(".organisation-title > strong").getByText("Ready for review", { exact: true }).waitFor()
+
+  const reader = await browser.newPage()
+  reader.setDefaultTimeout(7500)
+  await page.goto(project + "/people")
+  const observer = { email: "label-reader@example.test", name: "Label Reader", role: "reader", password }
+  await registerColleague(page, reader, observer)
+  await enrolFirstSession(reader, { origin, ...observer })
+  await reader.goto(versions)
+  const readerCard = reader.locator("#snapshot-" + snapshot.id)
+  await readerCard.getByText("Label history", { exact: true }).click()
+  await readerCard.locator("ol").getByText("Previous label · Client draft", { exact: true }).waitFor()
+  assert.equal(await readerCard.getByText("Change display label", { exact: true }).count(), 0)
 
   const editorScope = { ...scope, actorId: revisions[0].authorId }
   const ownerRequest = { snapshotId: snapshot.id, requestId: randomUUID(), base: 1, label: "Owner review label" }
@@ -125,6 +155,8 @@ try {
   assert.equal((await readContract(pool, scope)).revision, 3)
   assert.deepEqual(await readContractSnapshot(pool, scope, snapshot.id), snapshot)
   assert.equal(await (await page.request.get(print + "/content")).text(), html)
+  await writeFile(file, await (await page.request.get(print + "/word")).body())
+  assert.equal(readWord(), content)
 
   await page.goto(project + "/people")
   await button(page, "Remove access for " + invitee.name).click()
@@ -137,6 +169,29 @@ try {
   assert.equal((await listSnapshotDisplayLabels(pool, editorScope)).size, 0)
   await page.goto(versions)
   await author(invitee.name).waitFor()
+
+  // Replay the upgrade that added recorded names, then roll the disposable database back.
+  const upgrade = await readFile("db/migrations/0025_revision_author_names.sql", "utf8")
+  const client = await admin.connect()
+  try {
+    await client.query("BEGIN")
+    await client.query(`
+      DROP TRIGGER revision_capture_author ON crossclause.contract_revision;
+      DROP FUNCTION crossclause.capture_revision_author();
+      ALTER TABLE crossclause.contract_revision DROP COLUMN author_name CASCADE;
+      SET LOCAL ROLE crossclause_migrator;
+    `)
+    await client.query(upgrade)
+    await client.query("RESET ROLE")
+    const { rows } = await client.query(
+      "SELECT revision, created_by, author_name FROM crossclause.contract_revision WHERE contract_id = $1 ORDER BY revision", [contractId])
+    assert.deepEqual(rows.map(row => [row.revision, row.created_by, row.author_name]), [
+      [1, scope.actorId, "Browser Owner"], [2, editorScope.actorId, invitee.name], [3, scope.actorId, "Browser Owner"],
+    ])
+  } finally {
+    await client.query("ROLLBACK")
+    client.release()
+  }
 } finally {
-  await Promise.all([browser.close(), pool.end(), rm(scratch, { recursive: true, force: true })])
+  await Promise.all([browser.close(), pool.end(), admin.end(), rm(scratch, { recursive: true, force: true })])
 }
