@@ -194,7 +194,7 @@ Extend the [command palette](#ux-004) with English and Russian requests for navi
 
 <a id="ux-014"></a>
 
-### UX-014 · M0 · draft · Work from one editor toolbar, menus and a status bar
+### UX-014 · M0 · verified · Work from one editor toolbar, menus and a status bar
 
 Keep at most three bars above the sheet: the workspace bar, the contract tabs and one editing toolbar. Place a **File** menu and a **View** menu at the start of the editing toolbar. File offers Save version, Versions, Contract details, Download and Client preview. Page setup appears in File once [print settings](templates.md#tpl-002) are editable from the editor. View offers Write, Read and Structure from [document views](drafting.md#doc-012), [sheet appearance](#ux-015), the outline and inspector toggles and the [link map](connections.md#lnk-012). Show the current view name on the View control. Keep undo and redo as toolbar buttons with the standard shortcuts. Keep the localised clause count and all available move controls visible within the outline at tablet and desktop widths. Truncate long organisation or project names in the workspace bar before they overlap navigation. From 1024 px keep the editing toolbar on one line in either interface language. Below 1280 px its preview and download buttons show icons, with their names in tooltips and for assistive technology. On a phone let the toolbar wrap and keep every control of both bars within the screen.
 
@@ -208,7 +208,7 @@ Show a single-line status bar below the work area. It holds the save state and l
 
 **Acceptance.** At 1280 × 800 and 1024 × 768 the editor shows no more than three bars above the sheet and one below it. Choose Read and then Structure from View, return to Write and keep the caret. Save version from File, find it at the top of Versions and see every intermediate revision after expanding the list. Go offline and see the status bar change without losing focus. A reader opens the permitted Contract details and sees no edit controls or private question count. Russian labels fit without wrapping the toolbar at 1280 px. Interrupt the live draft connection while the revision is saved. See the reconnection message and last confirmed UTC time below the sheet, and continue at the same caret when returning to Write.
 
-**Evidence.** [File commands, view switches, draft status and reader permissions](../../tests/requirements/UX-014/file.test.mjs).
+**Evidence.** [File commands, view switches, draft status, screen widths, both languages and reader permissions](../../tests/requirements/UX-014/file.test.mjs).
 
 <a id="ux-015"></a>
 
