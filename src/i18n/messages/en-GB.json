@@ -2677,7 +2677,13 @@
     "flagsUnavailable": "Open clause flags are unavailable.",
     "removedClause": "Removed clause",
     "assigned": "Assigned to {name}",
-    "noFlags": "No open flags in your visible active projects."
+    "noFlags": "No open flags in your visible active projects.",
+    "links": "Broken links",
+    "linksHelp": "These links lead to a removed clause. Open the clause to update the wording.",
+    "linksUnavailable": "Broken links are temporarily unavailable.",
+    "noLinks": "No broken links.",
+    "linkClause": "Clause {number} · {title}",
+    "linkWording": "in “{wording}”"
   },
   "organisationReviews": {
     "title": "Contracts awaiting my review",
@@ -2975,7 +2981,9 @@
     "more": "{count, plural, one {# more contract needs} other {# more contracts need}} attention.",
     "contractCount": "{count, plural, =0 {No contracts} one {# contract} other {# contracts}}",
     "lastSaved": "Last saved {date}",
-    "waiting": "{count, plural, one {# needs} other {# need}} attention"
+    "waiting": "{count, plural, one {# needs} other {# need}} attention",
+    "links": "Broken links",
+    "linkCount": "{count, plural, one {# broken link} other {# broken links}}"
   },
   "contractReferences": {
     "insertTitle": "Link to a clause in another contract",

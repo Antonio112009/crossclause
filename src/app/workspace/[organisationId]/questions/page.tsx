@@ -6,6 +6,7 @@ import { getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityUnavailable } from "@/components/identity-shell"
 import { WorkspaceShell } from "@/app/workspace/_shell"
+import { listBrokenLinks } from "@/server/broken-links"
 import { listOpenClauseFlags } from "@/server/open-clause-flags"
 import { openOrganisationDraftingQuestions } from "@/server/open-drafting-questions"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -21,9 +22,10 @@ export default async function OrganisationQuestionsPage({ params }: { params: Pr
   const organisation = await readOrganisation(pool, scope).catch(() => undefined)
   if (organisation === undefined) return <IdentityUnavailable />
   if (!organisation || organisation.role === "reader") notFound()
-  const [drafts, flags, questionText, t, reasons, catalogue] = await Promise.all([
+  const [drafts, flags, links, questionText, t, reasons, catalogue] = await Promise.all([
     organisation.role === "reviewer" ? null : openOrganisationDraftingQuestions(pool, scope).catch(() => undefined),
     listOpenClauseFlags(pool, scope).catch(() => undefined),
+    organisation.role === "reviewer" ? null : listBrokenLinks(pool, scope).catch(() => undefined),
     getTranslations("draftingDecisions"), getTranslations("organisationQuestions"), getTranslations("editorInspector.noteReasons"),
     getTranslations("questionCatalogue"),
   ])
@@ -66,5 +68,26 @@ export default async function OrganisationQuestionsPage({ params }: { params: Pr
           </li>)}
         </ul> : <p className="projects-empty">{t("noFlags")}</p>}
     </section>
+    {links !== null && <section className="workspace-projects" aria-labelledby="broken-links">
+      <h2 id="broken-links">{t("links")}</h2>
+      {links === undefined ? <p role="status">{t("linksUnavailable")}</p> : links.length ? <>
+        <p>{t("linksHelp")}</p>
+        <ul className="organisation-list drafting-question-directory">
+          {links.map(draft => <li key={`${draft.projectId}/${draft.contractId}`} className="version-row">
+            <div className="organisation-title">
+              <h3>{draft.title}</h3>
+              <p>{draft.project}</p>
+              <ul>{draft.links.map(({ clause, number, title, wording }, index) => <li key={index}>
+                <Link className="stored-project-link" prefetch={false}
+                  href={`${href}/projects/${draft.projectId}/contracts/${draft.contractId}?${new URLSearchParams({ clause })}`}>
+                  {t("linkClause", { number, title })}
+                </Link>
+                {wording && <span> {t("linkWording", { wording })}</span>}
+              </li>)}</ul>
+            </div>
+          </li>)}
+        </ul>
+      </> : <p className="projects-empty">{t("noLinks")}</p>}
+    </section>}
   </WorkspaceShell>
 }

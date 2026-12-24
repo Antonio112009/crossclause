@@ -14,6 +14,7 @@ import { workspaceIdentity } from "@/app/_identity"
 import { canReadCompanyBankDetails } from "@/server/company-bank-details"
 import { openOwnershipTransfer } from "@/server/organisation-ownership"
 import { readOrganisation, validUuid } from "@/server/organisations"
+import { listBrokenLinks } from "@/server/broken-links"
 import { listOpenClauseFlags } from "@/server/open-clause-flags"
 import { openOrganisationDraftingQuestions } from "@/server/open-drafting-questions"
 import { pendingOrganisationSnapshotReviews } from "@/server/pending-snapshot-reviews"
@@ -75,10 +76,12 @@ export default async function OrganisationPage({ params }: { params: Promise<{ o
     organisation.role === "owner" || organisation.role === "editor"
       ? openOrganisationDraftingQuestions(pool, scope).catch(() => undefined) : null,
     organisation.role !== "reader" ? listOpenClauseFlags(pool, scope).catch(() => undefined) : null,
+    organisation.role === "owner" || organisation.role === "editor"
+      ? listBrokenLinks(pool, scope).catch(() => undefined) : null,
   ]).catch(() => null)
   if (!content) return <IdentityUnavailable />
-  const [projects, archivedProjects, isolation, activity, ownershipOffer, showBankDetails, reviews, questions, flags] = content
-  const work = { reviews, questions, flags }
+  const [projects, archivedProjects, isolation, activity, ownershipOffer, showBankDetails, reviews, questions, flags, links] = content
+  const work = { reviews, questions, flags, links }
   const attention = attentionByContract(work)
   const listed = projects.map(project => ({ ...project,
     waiting: attention.filter(contract => contract.projectId === project.id).length }))
