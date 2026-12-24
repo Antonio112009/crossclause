@@ -14,6 +14,7 @@ import { proposalRange } from "@/lib/clause-proposals"
 import { isClauseId, readClauseProposalPassage, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 import { contractLink, contractRevisionNumber, proposalHistoryLink } from "@/lib/contract-links"
 import { readClauseProposals } from "@/server/clause-proposals"
+import { listContractReferences } from "@/server/contract-references"
 import { readContract } from "@/server/contracts"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { saveClauseProposal } from "./actions"
@@ -52,29 +53,32 @@ export default async function ClauseProposalsPage({ params, searchParams }: {
   if (saved === undefined) return <IdentityUnavailable />
   if (!saved || !saved.draft.clauses[clause]) notFound()
 
-  const history = await readClauseProposals(pool, scope, { clause, before: cursor ?? undefined, focus: focus ?? undefined }).catch(() => undefined)
+  const [history, references] = await Promise.all([
+    readClauseProposals(pool, scope, { clause, before: cursor ?? undefined, focus: focus ?? undefined }).catch(() => undefined),
+    listContractReferences(pool, scope).catch(() => null),
+  ])
   if (!history) return <IdentityUnavailable />
   if (focus && !history.entries.length) notFound()
   const passage = range && readClauseProposalPassage(saved.draft, clause, range)
-  const [t, rationale, format] = await Promise.all([getTranslations("clauseProposal"), getTranslations("clauseRationale"), getFormatter()])
+  const [t, rationale, contracts, format] = await Promise.all([getTranslations("clauseProposal"), getTranslations("clauseRationale"),
+    getTranslations("contractReferences"), getFormatter()])
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   const currentPage = contractLink(href + "/proposals", { clause, revision: selectedRevision ?? undefined })
 
   function relatedLinks(draft: OrderedDraft, related: ClauseId[], base: number) {
     if (!related.length) return null
     const order = clauseOutline(draft)
-    const limit = 6
     return <details className="snapshot-signing-form">
       <summary>{t("related", { revision: base })}</summary>
       <ul className="discussion-history">
-        {related.slice(0, limit).map(id => <li key={id}><Link href={contractLink(href, { clause: id, revision: base })}>
+        {related.map(id => <li key={id}><Link href={contractLink(href, { clause: id, revision: base })}>
           {order.get(id)?.number} {targetTitle(id, draft.clauses)}
         </Link></li>)}
       </ul>
-      {related.length > limit && <p>{t("moreRelated")}</p>}
     </details>
   }
 
+  const referring = references?.incoming.filter(reference => reference.clause === clause)
   const focusedOpenProposal = focus && head.canEdit ? history.entries.find(entry =>
     entry.number === focus && (entry.status === "proposed" || entry.status === "held")) : undefined
 
@@ -136,6 +140,14 @@ export default async function ClauseProposalsPage({ params, searchParams }: {
         <h2 id="proposal-history">{t("history")}</h2>
         {range && !passage && <p role="status">{t("conflict")}</p>}
         {head.canEdit && !range && <p>{t("select")}</p>}
+        {!referring ? <p role="status">{t("contractsUnavailable")}</p> : referring.length > 0 && <section aria-labelledby="referring-contracts">
+          <h3 className="font-medium" id="referring-contracts">{t("referringContracts")}</h3>
+          <ul className="discussion-history">
+            {referring.map(reference => <li key={reference.id + reference.source}><Link className="stored-project-link" href={reference.href}>
+              {contracts("location", { contract: reference.contract, project: reference.project })} · {reference.number} {reference.title}
+            </Link></li>)}
+          </ul>
+        </section>}
         {canDecide ? <ProposalDecisionForm action={reviewOrConfirmProposals.bind(null,
           organisationId, projectId, contractId, clause, head.revision, randomUUID())}>{entries}</ProposalDecisionForm> : entries}
         {focusedOpenProposal && <ProposalDispositionForm number={focusedOpenProposal.number}

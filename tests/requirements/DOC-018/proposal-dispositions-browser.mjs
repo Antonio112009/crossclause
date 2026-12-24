@@ -84,7 +84,14 @@ try {
 
   const open = await readOpenClauseProposals(pool, scope, { clause, revision: 2, before: null })
   assert.deepEqual(open.entries.map(item => item.number), [2])
+  const replacement = { id: second.id, requestId: randomUUID(), outcome: "withdrawn", successor: null, reason: "The parties kept the original term." }
+  assert.equal(await disposeClauseProposal(pool, scope, replacement), "saved")
+  assert.deepEqual((await readOpenClauseProposals(pool, scope, { clause, revision: 2, before: null })).entries, [])
   const { entries } = await readClauseProposals(pool, scope, { clause })
+  assert.deepEqual(entries.map(item => [item.number, item.status, item.dispositionReason]), [
+    [3, "withdrawn", withdraw.reason], [2, "withdrawn", replacement.reason],
+    [1, "superseded", "The second wording reflects the latest negotiation."],
+  ])
   const withdrawn = entries.find(item => item.number === 3)
   assert.equal(withdrawn.status, "withdrawn")
   assert.equal(withdrawn.dispositionReason, withdraw.reason)
@@ -96,7 +103,7 @@ try {
 
   const settings = await readProjectSettings(pool, scope)
   assert.equal(await setProjectArchived(pool, scope, settings.version, true), "saved")
-  assert.equal(await disposeClauseProposal(pool, scope, { ...withdraw, id: second.id, requestId: randomUUID() }), "unavailable")
+  assert.equal(await disposeClauseProposal(pool, scope, { ...withdraw, id: elsewhere.id, requestId: randomUUID() }), "unavailable")
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
