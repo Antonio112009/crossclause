@@ -37,8 +37,25 @@ export async function WorkspaceShell({ organisationId, projectId, overview = fal
   const { role } = organisation
   const owner = role === "owner"
   const notifications = { href: workspace + "/notifications", label: t("notifications") }
-  const frame = { overview, label: t("label"), language: locale, organisation: organisation.name, actions,
+  const frame = { overview, label: t("label"), language: locale, organisationId: organisation.id, organisation: organisation.name, actions,
     hidden: saved.get(menuCookie)?.value === "hidden" }
+
+  const organisationGroups: MenuGroup[] = [{ sections: [
+    { href: workspace, label: t("projects"), exact: true, also: [workspace + "/project-deletions"] },
+    { href: workspace + "/search", label: t("search") },
+    ...owner || role === "reviewer" ? [{ href: workspace + "/reviews", label: t("reviews") }] : [],
+    ...role === "reader" ? [] : [{ href: workspace + "/questions", label: t("questions") }],
+    notifications,
+    ...owner ? [
+      { href: workspace + "/clients", label: t("clients") },
+      { href: workspace + "/letterheads", label: t("letterheads") },
+    ] : [],
+  ] }]
+  if (owner) organisationGroups.push({ title: t("management"), sections: [
+    { href: workspace + "/profile", label: t("profile"), also: [workspace + "/bank-details"] },
+    { href: workspace + "/members", label: t("members"), also: [workspace + "/ownership"] },
+    { href: workspace + "/security", label: t("security") },
+  ] })
 
   if (project) {
     const href = `${workspace}/projects/${project.id}`
@@ -55,24 +72,9 @@ export async function WorkspaceShell({ organisationId, projectId, overview = fal
       ] : [],
     ] }]
     return <WorkspaceFrame {...frame} project={project.name} back={{ href: workspace, label: organisation.name }} groups={groups}
-      notifications={notifications}>{children}</WorkspaceFrame>
+      places={[...groups, ...organisationGroups]} notifications={notifications}>{children}</WorkspaceFrame>
   }
 
-  const groups: MenuGroup[] = [{ sections: [
-    { href: workspace, label: t("projects"), exact: true, also: [workspace + "/project-deletions"] },
-    { href: workspace + "/search", label: t("search") },
-    ...owner || role === "reviewer" ? [{ href: workspace + "/reviews", label: t("reviews") }] : [],
-    ...role === "reader" ? [] : [{ href: workspace + "/questions", label: t("questions") }],
-    notifications,
-    ...owner ? [
-      { href: workspace + "/clients", label: t("clients") },
-      { href: workspace + "/letterheads", label: t("letterheads") },
-    ] : [],
-  ] }]
-  if (owner) groups.push({ title: t("management"), sections: [
-    { href: workspace + "/profile", label: t("profile"), also: [workspace + "/bank-details"] },
-    { href: workspace + "/members", label: t("members"), also: [workspace + "/ownership"] },
-    { href: workspace + "/security", label: t("security") },
-  ] })
-  return <WorkspaceFrame {...frame} back={{ href: "/workspace", label: t("organisations") }} groups={groups}>{children}</WorkspaceFrame>
+  return <WorkspaceFrame {...frame} back={{ href: "/workspace", label: t("organisations") }} groups={organisationGroups}
+    places={organisationGroups}>{children}</WorkspaceFrame>
 }

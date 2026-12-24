@@ -64,6 +64,8 @@ Decision of 22 December 2026: organisation and project pages share one 240 px si
 
 Decision of 23 December 2026: the organisation overview and the project contract list use the available width up to 1180 px ([UX-020](requirements/interface.md#ux-020)). Other pages keep the 850 px column. The overview leads with waiting work, then projects. Recent activity and organisation settings sit in a side column from 1280 px and below the projects on narrower screens.
 
+Decision of 24 December 2026: quick search uses the same dialogue as the editor’s command palette ([UX-021](requirements/interface.md#ux-021)), so one shortcut and one layout serve every page.
+
 ## Link map
 
 Decision of 23 December 2026: the map of one contract keeps clauses in a single column in document order and draws references as arcs beside it ([LNK-012](requirements/connections.md#lnk-012)). Positions follow the contract, so the map stays readable as links are added. The rejected alternative was a free-floating network, whose positions carry no meaning and which has no natural keyboard order. Each link type has its own dash pattern. The chain uses the primary colour with step numbers, and affected clauses use the warning surface with a text label.

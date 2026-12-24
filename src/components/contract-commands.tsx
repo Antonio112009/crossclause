@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { clauseOutline } from "@/lib/clause-hierarchy"
-import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { useEditorState, type Editor } from "@tiptap/react"
 import { Command, Search, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
+import { usePalette } from "@/components/use-palette"
 import { adjacentClauses, clauseSplitPoint, selectionForNote, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 import { clauseCodes, matchesClauseCode } from "@/lib/clause-code"
 import type { ContractTab } from "@/lib/contract-tabs"
@@ -29,35 +29,13 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
 }) {
   const t = useTranslations("palette")
   const proposalText = useTranslations("clauseProposal")
-  const dialog = useRef<HTMLDialogElement>(null)
-  const search = useRef<HTMLInputElement>(null)
-  const [query, setQuery] = useState("")
+  const { dialog, search, query, setQuery, show, close, navigate } = usePalette()
   const editing = useEditorState({ editor, selector: ({ editor }) => ({
     undo: editor?.can().undo() ?? false, redo: editor?.can().redo() ?? false,
     split: editor ? Boolean(clauseSplitPoint(editor)) : false, merge: editor ? Boolean(adjacentClauses(editor)) : false,
   }) })
 
   const noteSelection = useEditorState({ editor, selector: ({ editor }) => editor && selectionForNote(editor.state.selection) })
-
-  function show() {
-    setQuery("")
-    dialog.current?.showModal()
-    search.current?.focus()
-  }
-
-  useEffect(() => {
-    function shortcut(event: globalThis.KeyboardEvent) {
-      const key = event.key.toLowerCase()
-      const matchesShortcut = key === "k" || key === "л" || event.code === "KeyK"
-      if (event.defaultPrevented || event.isComposing || event.repeat || event.shiftKey || event.altKey ||
-        (!event.metaKey && !event.ctrlKey) || !matchesShortcut || document.querySelector("dialog:modal")) return
-      event.preventDefault()
-      show()
-    }
-
-    window.addEventListener("keydown", shortcut)
-    return () => window.removeEventListener("keydown", shortcut)
-  }, [])
 
   const actions: { id: string; label: string; run: () => void }[] = []
   if (editor && editable) {
@@ -102,34 +80,8 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   })).filter(clause => clause.code || matches(`Clause Пункт ${clause.number} ${clause.title}`))
 
   function run(action: () => void) {
-    dialog.current?.close()
+    close()
     action()
-  }
-
-  function navigate(event: KeyboardEvent<HTMLDialogElement>) {
-    if (event.key === "Escape") {
-      event.stopPropagation()
-      if (!event.nativeEvent.isComposing) {
-        event.preventDefault()
-        dialog.current?.close()
-      }
-      return
-    }
-    if (event.nativeEvent.isComposing || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return
-    const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-command-result]:enabled"))
-    const focused = buttons.indexOf(document.activeElement as HTMLButtonElement)
-    if (event.target === search.current && event.key === "Enter" && buttons[0]) {
-      event.preventDefault()
-      buttons[0].click()
-    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      if (event.target !== search.current && focused < 0) return
-      const step = event.key === "ArrowDown" ? 1 : -1
-      const next = focused === -1 && step === -1 ? buttons.at(-1) : buttons[focused + step]
-      if (!next && focused === -1) return
-      event.preventDefault()
-      const destination = next ?? search.current
-      destination?.focus()
-    }
   }
 
   return <>
@@ -140,7 +92,7 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
     <dialog aria-labelledby="contract-commands-title" className="snapshot-dialog contract-commands" ref={dialog} onKeyDown={navigate}>
       <header className="snapshot-header">
         <h2 id="contract-commands-title">{t("title")}</h2>
-        <Button size="icon-sm" variant="ghost" aria-label={t("close")} onClick={() => dialog.current?.close()}><X /></Button>
+        <Button size="icon-sm" variant="ghost" aria-label={t("close")} onClick={close}><X /></Button>
       </header>
       <label className="contract-command-search">
         <Search size={16} aria-hidden="true" />
