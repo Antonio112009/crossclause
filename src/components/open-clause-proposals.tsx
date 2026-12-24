@@ -78,8 +78,11 @@ export function OpenClauseProposals({ href, clause, revision, editor, saved, she
     const frame = requestAnimationFrame(() => {
       if (editor.isDestroyed) return
       const mark = editor.view.dom.querySelector<HTMLElement>(`[data-proposal="${number}"]`)
-      mark?.focus({ preventScroll: true })
-      mark?.scrollIntoView({ block: "nearest", inline: "nearest" })
+      if (!mark) return
+      // Redrawing the passage can leave a stale browser caret that the editor would take for a later click position.
+      mark.ownerDocument.getSelection()?.removeAllRanges()
+      mark.focus({ preventScroll: true })
+      mark.scrollIntoView({ block: "nearest", inline: "nearest" })
     })
     return () => {
       cancelAnimationFrame(frame)
