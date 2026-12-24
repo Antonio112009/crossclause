@@ -56,14 +56,16 @@ try {
   const questions = owner.locator("details.drafting-questions")
   const target = owner.getByTestId("canvas").locator(`[data-clause="${clause}"]`)
   const count = questions.getByText("1 answer is not in the draft yet", { exact: true })
-  const absent = questions.getByRole("region", { name: "Not in the draft yet", exact: true })
+  const card = questions.locator(".drafting-question").filter({ hasText: "What is outside scope?" })
+  const mark = card.getByText("The clause has not changed since this answer was recorded.", { exact: false })
   await count.waitFor()
   await questions.getByText("Saved decisions (1)", { exact: true }).click()
-  await absent.locator("p.clause-note-body").getByText(answer, { exact: true }).waitFor()
-  await button(absent, "Preview wording").click()
+  await mark.waitFor()
+  await card.locator("p.clause-note-body").getByText(answer, { exact: true }).waitFor()
+  await button(card, "Preview wording").click()
   await button(owner.getByRole("dialog", { name: "Preview wording", exact: true }), "Insert wording").click()
   await count.waitFor({ state: "detached" })
-  assert.equal(await absent.count(), 0)
+  assert.equal(await mark.count(), 0)
   await questions.locator("p.clause-note-body").getByText(answer, { exact: true }).waitFor()
   await button(owner, "Undo").click()
   await count.waitFor()
@@ -73,9 +75,9 @@ try {
   const base = (await readContract(pool, scope)).revision
   await owner.reload()
   await questions.getByText("Saved decisions (1)", { exact: true }).click()
-  const propose = button(absent, "Propose a wording change")
+  const propose = button(card, "Propose a wording change")
   await propose.click()
-  await absent.getByText(/^Select the words to change in Scope and deliverables/).waitFor()
+  await card.getByText(/^Select the words to change in Scope and deliverables/).waitFor()
   await target.evaluate((node, words) => {
     const { editor } = node.closest(".tiptap")
     let from
@@ -184,6 +186,19 @@ try {
   edited.clauses[clause].content.push({ type: "paragraph", content: [{ type: "text", text: "Training is excluded." }] })
   await save(base + 1, edited)
   assert.deepEqual(await listAnswersAbsentFromDraft(pool, scope, base + 2), [])
+
+  // A selection in unsaved wording waits for the save instead of opening a form for other text.
+  await owner.goto(contract + "?clause=" + clause)
+  await questions.getByText("Saved decisions (1)", { exact: true }).click()
+  await owner.context().setOffline(true)
+  await target.evaluate(node => {
+    const { editor } = node.closest(".tiptap")
+    const start = editor.view.posAtDOM(node.querySelector("p"), 0)
+    editor.chain().insertContentAt(start, "Today ").setTextSelection({ from: start, to: start + 5 }).run()
+  })
+  await propose.click()
+  await card.getByText("Wait until the draft is saved, then choose this button again.", { exact: true }).waitFor()
+  assert.equal(owner.context().pages().length, 2)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

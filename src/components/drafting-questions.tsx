@@ -151,7 +151,7 @@ function DraftingAnswerProposal({ editor, target, heading, decision, revision, s
   </>
 }
 
-function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past, editor, saved, scheduleEvidence, refreshSchedules }: {
+function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past, absent, editor, saved, scheduleEvidence, refreshSchedules }: {
   question: Question
   editor: Editor | null
   saved: boolean
@@ -159,6 +159,7 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
   inspect: (target: Target, origin: HTMLElement) => void
   hidden?: boolean
   past?: boolean
+  absent: boolean
   decision?: DraftingDecision
   action?: DecisionAction
   scheduleEvidence?: DraftingScheduleEvidence
@@ -212,6 +213,7 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
       <p><strong>{t("history.states." + decision.state)}</strong> · {decision.author}</p>
       <time dateTime={decision.recordedAt}>{format.dateTime(new Date(decision.recordedAt), { dateStyle: "medium", timeStyle: "short" })} UTC</time>
       {decision.body && <p className="clause-note-body">{decision.body}</p>}
+      {absent && <p><strong>{t("absentTitle")}</strong> · {t("absentHelp")}</p>}
       <div className="flex flex-wrap gap-x-3">
         <a className="stored-project-link" href={contractLink(contractHref, {
           revision: decision.revision, clause: decision.clause ?? undefined,
@@ -260,7 +262,6 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   const [requested, setRequested] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const levelField = useId()
-  const absentHeading = useId()
   const showOpen = interview !== null || level !== "Silent" || requested
 
   useEffect(() => {
@@ -312,15 +313,17 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   })
   const past = draftingQuestions(conditionalDraftingQuestions.filter(question =>
     decisions.has(question.id) && !guidance.questions.some(current => current.id === question.id)), draft, active)
-  const [absent, settled] = [true, false].map(wanted => stored.filter(question => {
+  // Marked cards keep their place, so a colleague's edit cannot close an open wording preview.
+  const absent = new Set(stored.filter(question => {
     const decision = decisions.get(question.id)
-    const recorded = decision?.clause && guidance.absentAnswers?.[decision.id]
-    return Boolean(recorded && sameClauseWording(recorded, draft.clauses[decision.clause!])) === wanted
-  }))
+    const recorded = decision && guidance.absentAnswers?.[decision.id]
+    return decision?.clause && recorded && sameClauseWording(recorded, draft.clauses[decision.clause])
+  }).map(question => question.id))
   const [first, ...others] = open
   const showAll = level === "Thorough" || level === "Deep Review"
   const card = (question: Question, { hidden, past }: { hidden?: boolean; past?: boolean } = {}) => (
     <QuestionCard key={question.id} question={question} draft={draft} hidden={hidden} inspect={inspect} past={past}
+      absent={!past && absent.has(question.id)}
       decision={decisions.get(question.id)} action={guidance.actions?.[question.id]}
       scheduleEvidence={guidance.scheduleEvidence?.agreementRevision === revision ? guidance.scheduleEvidence : undefined}
       refreshSchedules={() => router.refresh()}
@@ -368,16 +371,11 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
       <summary hidden={showAll}>{label("others", { count: others.length })}</summary>
       <ul>{others.map(question => <li key={question.id}>{card(question)}</li>)}</ul>
     </details>}
-    {absent.length > 0 && <p className="drafting-answers-absent">{questionText("absentCount", { count: absent.length })}</p>}
+    {absent.size > 0 && <p className="drafting-answers-absent">{questionText("absentCount", { count: absent.size })}</p>}
     {stored.length + past.length > 0 && <details className="drafting-questions-more">
       <summary>{label("saved", { count: stored.length + past.length })}</summary>
-      {absent.length > 0 && <section aria-labelledby={absentHeading}>
-        <h4 id={absentHeading}>{questionText("absentTitle")}</h4>
-        <p>{questionText("absentHelp")}</p>
-        <ul>{absent.map(question => <li key={question.id}>{card(question)}</li>)}</ul>
-      </section>}
       <ul>
-        {settled.map(question => <li key={question.id}>{card(question)}</li>)}
+        {stored.map(question => <li key={question.id}>{card(question)}</li>)}
         {past.map(question => <li key={question.id}>{card(question, { past: true })}</li>)}
       </ul>
     </details>}

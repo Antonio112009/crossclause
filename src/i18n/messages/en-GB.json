@@ -98,7 +98,7 @@
     "saveBeforeProposal": "Wait until the draft is saved, then choose this button again.",
     "absentCount": "{count, plural, one {# answer is not in the draft yet} other {# answers are not in the draft yet}}",
     "absentTitle": "Not in the draft yet",
-    "absentHelp": "These clauses have not changed since the answers were recorded.",
+    "absentHelp": "The clause has not changed since this answer was recorded.",
     "paymentPreparation": {
       "earlier": "Recorded under earlier payment details.",
       "basis": {
