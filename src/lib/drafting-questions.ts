@@ -176,7 +176,7 @@ export type DraftingGuidance = {
   questions: readonly DraftingQuestion[]
   decisions: readonly DraftingDecision[]
   scheduleEvidence?: DraftingScheduleEvidence
-  absentAnswers?: Record<string, JSONContent>
+  unsettledAnswers?: Record<string, JSONContent>
   actions?: Record<string, (previous: string | null, form: FormData) => Promise<string | null>>
 }
 

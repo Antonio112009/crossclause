@@ -316,7 +316,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   // Marked cards keep their place, so a colleague's edit cannot close an open wording preview.
   const absent = new Set(stored.filter(question => {
     const decision = decisions.get(question.id)
-    const recorded = decision && guidance.absentAnswers?.[decision.id]
+    const recorded = decision && guidance.unsettledAnswers?.[decision.id]
     return decision?.clause && recorded && sameClauseWording(recorded, draft.clauses[decision.clause])
   }).map(question => question.id))
   const [first, ...others] = open

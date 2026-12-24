@@ -7,9 +7,10 @@ import { readClauseProposals } from "../../../src/server/clause-proposals.ts"
 import { recordClauseRationale } from "../../../src/server/clause-rationale.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import {
-  listAnswersAbsentFromDraft, listDraftingDecisions, readCurrentDraftingAnswer, recordDraftingDecision,
+  listDraftingDecisions, listUnsettledAnswers, readCurrentDraftingAnswer, recordDraftingDecision,
 } from "../../../src/server/drafting-decisions.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
+import { sameClauseWording } from "../../../src/lib/draft-merge.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -48,8 +49,11 @@ try {
   const save = async (base, next) => assert.equal(
     (await saveContract(pool, scope, { requestId: randomUUID(), base, draft: next })).revision, base + 1)
   await save(1, draft)
-  const first = { id: randomUUID(), replaces: null, revision: 2, question, state: "answered", body: answer }
-  assert.equal(await recordDraftingDecision(pool, scope, first), "saved")
+  const absentAnswers = async actor => {
+    const { draft } = await readContract(pool, actor)
+    return Object.entries(await listUnsettledAnswers(pool, actor))
+      .filter(([, recorded]) => sameClauseWording(recorded, draft.clauses[clause])).map(([id]) => id)
+  }
 
   // The mark follows the clause's wording through an insertion and its undo.
   await owner.goto(contract + "?clause=" + clause)
@@ -58,7 +62,12 @@ try {
   const count = questions.getByText("1 answer is not in the draft yet", { exact: true })
   const card = questions.locator(".drafting-question").filter({ hasText: "What is outside scope?" })
   const mark = card.getByText("The clause has not changed since this answer was recorded.", { exact: false })
+  await questions.getByLabel("Guidance level", { exact: true }).selectOption("Thorough")
+  await card.getByText("Record a decision", { exact: true }).click()
+  await card.getByLabel("Answer or reason", { exact: true }).fill(answer)
+  await button(card, "Save answer").click()
   await count.waitFor()
+  const [first] = await listDraftingDecisions(pool, scope)
   await questions.getByText("Saved decisions (1)", { exact: true }).click()
   await mark.waitFor()
   await card.locator("p.clause-note-body").getByText(answer, { exact: true }).waitFor()
@@ -67,6 +76,14 @@ try {
   await count.waitFor({ state: "detached" })
   assert.equal(await mark.count(), 0)
   await questions.locator("p.clause-note-body").getByText(answer, { exact: true }).waitFor()
+  // Deciding another question reloads the guidance after the insertion was saved. Undo must still restore the mark.
+  await owner.getByRole("status").filter({ hasText: /^Saved.*UTC/ }).waitFor()
+  assert.equal((await readContract(pool, scope)).revision, 3)
+  const next = questions.locator(":scope > .drafting-question")
+  await next.getByText("Record a decision", { exact: true }).click()
+  await button(next, "Defer").click()
+  await questions.getByText("Saved decisions (2)", { exact: true }).waitFor()
+  assert.equal(await mark.count(), 0)
   await button(owner, "Undo").click()
   await count.waitFor()
   await owner.getByRole("status").filter({ hasText: /^Saved.*UTC/ }).waitFor()
@@ -74,7 +91,7 @@ try {
   // Settle the text, then work from a page loaded on the saved revision.
   const base = (await readContract(pool, scope)).revision
   await owner.reload()
-  await questions.getByText("Saved decisions (1)", { exact: true }).click()
+  await questions.getByText("Saved decisions (2)", { exact: true }).click()
   const propose = button(card, "Propose a wording change")
   await propose.click()
   await card.getByText(/^Select the words to change in Scope and deliverables/).waitFor()
@@ -104,7 +121,7 @@ try {
   await form.getByLabel("Expected effect", { exact: true }).fill("Makes the limit of the scope clear.")
 
   // A replaced answer cannot be used by a form that is already open.
-  const second = { ...first, id: randomUUID(), replaces: first.id, revision: base }
+  const second = { id: randomUUID(), replaces: first.id, revision: base, question, state: "answered", body: answer }
   assert.equal(await recordDraftingDecision(pool, scope, second), "saved")
   await button(form, "Save proposal").click()
   await form.getByRole("alert").getByText(/^This answer changed/).waitFor()
@@ -125,8 +142,8 @@ try {
   const { entries: [proposal] } = await readClauseProposals(pool, scope, { clause })
   assert.deepEqual([proposal.number, proposal.original, proposal.reason, proposal.status], [1, "listed services", reason, "proposed"])
   assert.deepEqual(await readContract(pool, scope), before)
-  assert.equal((await listDraftingDecisions(pool, scope))[0].id, second.id)
-  assert.deepEqual(await listAnswersAbsentFromDraft(pool, scope, base), [second.id])
+  assert.equal((await listDraftingDecisions(pool, scope)).find(item => item.question === question).id, second.id)
+  assert.deepEqual(await absentAnswers(scope), [second.id])
 
   // Incomplete, forged and misplaced answer links open no form.
   const status = async (page, change) => {
@@ -157,7 +174,7 @@ try {
   const reviewerScope = { ...scope, actorId: access.id }
   assert.equal(await status(reviewer, {}), 404)
   assert.equal(await readCurrentDraftingAnswer(pool, reviewerScope, clause, { question, id: second.id }), null)
-  assert.deepEqual(await listAnswersAbsentFromDraft(pool, reviewerScope, base), [])
+  assert.deepEqual(await absentAnswers(reviewerScope), [])
   await reviewer.goto(contract + "/proposals?clause=" + clause)
   await reviewer.locator("#proposal-1").getByText(reason, { exact: true }).waitFor()
   assert.equal(await reviewer.getByText(answer, { exact: true }).count(), 0)
@@ -174,22 +191,22 @@ try {
   const elsewhere = structuredClone(before.draft)
   elsewhere.clauses[otherClause].content = [{ type: "paragraph", content: [{ type: "text", text: "Changed elsewhere." }] }]
   await save(base, elsewhere)
-  assert.deepEqual(await listAnswersAbsentFromDraft(pool, scope, base + 1), [third.id])
+  assert.deepEqual(await absentAnswers(scope), [third.id])
   assert.equal(await recordClauseRationale(pool, scope, {
     id: randomUUID(), clause, revision: base, replaces: null, outcome: "keep", reason, sources: [], decision: { question, id: third.id },
   }), "saved")
-  assert.deepEqual(await listAnswersAbsentFromDraft(pool, scope, base + 1), [])
+  assert.deepEqual(await absentAnswers(scope), [])
   const fourth = { ...third, id: randomUUID(), replaces: third.id, revision: base + 1, body: answer }
   assert.equal(await recordDraftingDecision(pool, scope, fourth), "saved")
-  assert.deepEqual(await listAnswersAbsentFromDraft(pool, scope, base + 1), [fourth.id])
+  assert.deepEqual(await absentAnswers(scope), [fourth.id])
   const edited = structuredClone(elsewhere)
   edited.clauses[clause].content.push({ type: "paragraph", content: [{ type: "text", text: "Training is excluded." }] })
   await save(base + 1, edited)
-  assert.deepEqual(await listAnswersAbsentFromDraft(pool, scope, base + 2), [])
+  assert.deepEqual(await absentAnswers(scope), [])
 
   // A selection in unsaved wording waits for the save instead of opening a form for other text.
   await owner.goto(contract + "?clause=" + clause)
-  await questions.getByText("Saved decisions (1)", { exact: true }).click()
+  await questions.getByText("Saved decisions (2)", { exact: true }).click()
   await owner.context().setOffline(true)
   await target.evaluate(node => {
     const { editor } = node.closest(".tiptap")

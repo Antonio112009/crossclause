@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { JSONContent } from "@tiptap/core"
 import type { Pool } from "pg"
 import { noteText } from "../lib/clause-notes.ts"
-import type { ClauseId } from "../lib/contract.ts"
+import { clauseWithParent } from "../lib/clause-hierarchy.ts"
+import { readDraft, type ClauseId } from "../lib/contract.ts"
 import { contractDraftingQuestions, draftingQuestions, isDraftingDecisionState, type DraftingDecision, type DraftingDecisionState } from "../lib/drafting-questions.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
@@ -54,18 +56,17 @@ export function listDraftingDecisions(pool: Pool, scope: ContractScope, throughR
   })
 }
 
-// Current answers whose clause still reads as it did in the revision they were recorded against.
-export function listAnswersAbsentFromDraft(pool: Pool, scope: ContractScope, revision: number): Promise<string[]> {
+// Each current answer that rationale has not settled, with its clause as saved in the revision it was recorded against.
+// The caller compares that wording with the draft, so an edit or its undo is reflected without another request.
+export function listUnsettledAnswers(pool: Pool, scope: ContractScope): Promise<Record<string, JSONContent>> {
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<{ id: string }>(`
-      SELECT answer.id FROM (${draftingDecisionRowsSql("contract")}) AS answer
+    const { rows } = await client.query<{ id: string; clause: ClauseId; body: JSONContent }>(`
+      SELECT answer.id, answer.clause, recorded.draft -> 'clauses' -> answer.clause AS body
+      FROM (${draftingDecisionRowsSql("contract")}) AS answer
       JOIN crossclause.contract_revision AS recorded
         ON (recorded.organisation_id, recorded.project_id, recorded.contract_id, recorded.revision) = ($1, $2, $3, answer.revision)
-      JOIN crossclause.contract_revision AS head
-        ON (head.organisation_id, head.project_id, head.contract_id, head.revision) = ($1, $2, $3, $4)
-      WHERE answer.state = 'answered' AND NOT answer."needsReview" AND (head.draft -> 'clauses') ? answer.clause
-        AND crossclause.clause_wording(head.draft -> 'clauses' -> answer.clause)
-          = crossclause.clause_wording(recorded.draft -> 'clauses' -> answer.clause)
+      WHERE answer.state = 'answered' AND NOT answer."needsReview" AND (recorded.draft -> 'clauses') ? answer.clause
+        AND crossclause.can_edit_project($1, $2)
         AND NOT EXISTS (
           SELECT FROM crossclause.clause_rationale AS entry
           WHERE (entry.organisation_id, entry.project_id, entry.contract_id, entry.decision_question, entry.decision_id)
@@ -76,8 +77,10 @@ export function listAnswersAbsentFromDraft(pool: Pool, scope: ContractScope, rev
                 = (entry.organisation_id, entry.project_id, entry.contract_id, entry.entry_id)
             )
         )
-    `, [scope.organisationId, scope.projectId, scope.contractId, revision])
-    return rows.map(row => row.id)
+    `, [scope.organisationId, scope.projectId, scope.contractId, null])
+    return Object.fromEntries(rows.map(({ id, clause, body }) => [id, readDraft(JSON.stringify({
+      version: 3, order: [clause], clauses: { [clause]: clauseWithParent(body, null) },
+    })).clauses[clause]]))
   })
 }
 

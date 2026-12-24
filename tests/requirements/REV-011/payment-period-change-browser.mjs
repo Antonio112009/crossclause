@@ -5,7 +5,9 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { changeContractDraftingBrief, changeContractReviewDates, createContract, readContract } from "../../../src/server/contracts.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
-import { listDraftingDecisions, recordDraftingDecision } from "../../../src/server/drafting-decisions.ts"
+import {
+  listDraftingDecisions, listUnsettledAnswers, readCurrentDraftingAnswer, recordDraftingDecision,
+} from "../../../src/server/drafting-decisions.ts"
 import { openOrganisationDraftingQuestions } from "../../../src/server/open-drafting-questions.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
@@ -57,6 +59,7 @@ try {
   const baseline = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Five-day inspection" })
   const originalDecision = await decision(scope, silenceKey)
   assert.equal(originalDecision.needsReview, false)
+  assert.equal(await readCurrentDraftingAnswer(pool, scope, clause, { question: silenceKey, id: originalDecision.id }), previousAnswer)
   assert(baseline)
   const reviewUrl = snapshot => contract + "/checks?snapshot=" + snapshot.id
   const updateDate = async base => {
@@ -73,6 +76,8 @@ try {
   await updateDate(3)
   assert.equal(await ans(scope, periodKey, 4, "Ten business days.", (await decision(scope, periodKey)).id), "saved")
   assert.equal((await decision(scope, silenceKey)).needsReview, true)
+  assert.equal(await readCurrentDraftingAnswer(pool, scope, clause, { question: silenceKey, id: originalDecision.id }), null)
+  assert(!(originalDecision.id in await listUnsettledAnswers(pool, scope)))
   assert.equal((await decision(scope, silenceKey, 2)).needsReview, false)
   const changed = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 4, name: "Ten-day inspection" })
   assert(changed)
