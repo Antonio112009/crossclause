@@ -27,7 +27,11 @@ async function searchFor(page, query) {
   const answer = page.waitForResponse(response => response.url().endsWith("/quick-search") &&
     decodeURIComponent(response.request().headers()["x-quick-search"]) === query)
   await field(page).fill(query)
-  assert.equal((await answer).status(), 200)
+  const response = await answer
+  assert.equal(response.status(), 200)
+  const found = await response.json()
+  await dialog(page).getByText("Searching…", { exact: true }).waitFor({ state: "detached" })
+  return found
 }
 
 try {
@@ -51,7 +55,10 @@ try {
   }
   const [harbour, hidden, old] = [await project("Harbour works"), await project("Confidential merger"), await project("Archived wharf")]
   await contract(old, "Wharf lease")
+  // Nine later saves push this title out of the recent list.
+  await contract(harbour, "Pilotage terms")
   await contract(hidden, "Secret services agreement")
+  for (let berth = 1; berth <= 6; berth++) await contract(harbour, `Berth ${berth}`)
   await contract(harbour, "Crane hire")
   const services = await contract(harbour, "Services agreement")
   const russian = await contract(harbour, "Договор ПОДРЯДА")
@@ -69,7 +76,16 @@ try {
   await dialog(owner).waitFor({ state: "hidden" })
   assert(await trigger(owner).evaluate(button => button === document.activeElement))
   await trigger(owner).dispatchEvent("keydown", { key: "л", code: "KeyK", ctrlKey: true })
-  await dialog(owner).waitFor()
+  await result(owner, "Contracts", "Services agreement Harbour works").waitFor()
+
+  assert.equal(await group(owner, "Contracts").getByRole("link").count(), 8)
+  assert.equal(await dialog(owner).getByRole("link", { name: /Pilotage/ }).count(), 0)
+  await owner.route("**/quick-search", async route => { await new Promise(done => setTimeout(done, 400)); await route.continue() })
+  await field(owner).fill("pilotage")
+  await dialog(owner).getByText("Searching…", { exact: true }).waitFor()
+  assert.equal(await dialog(owner).getByText("Nothing found.", { exact: true }).count(), 0)
+  await result(owner, "Contracts", "Pilotage terms Harbour works").waitFor()
+  await owner.unroute("**/quick-search")
 
   // Words from the title and the project name match in any order. Enter opens the first result.
   await searchFor(owner, "harb SERV")
@@ -104,7 +120,7 @@ try {
 
   await trigger(owner).click()
   for (const absent of ["wharf", "no such words", "%"]) {
-    await searchFor(owner, absent)
+    assert.deepEqual(await searchFor(owner, absent), { projects: [], contracts: [] })
     await dialog(owner).getByText("Nothing found.", { exact: true }).waitFor()
   }
   assert(!owner.url().includes("wharf"))
@@ -137,18 +153,22 @@ try {
   await result(reader, "Contracts", "Services agreement Harbour works").waitFor()
   const offered = await dialog(reader).getByRole("link").allTextContents()
   for (const title of ["Manage access", "Project settings", "Security", "Members", "Open drafting questions"]) assert(!offered.includes(title), title)
-  await searchFor(reader, "secret")
+  assert.deepEqual(await searchFor(reader, "secret"), { projects: [], contracts: [] })
   await dialog(reader).getByText("Nothing found.", { exact: true }).waitFor()
-  await searchFor(reader, "confidential")
+  assert.deepEqual(await searchFor(reader, "confidential"), { projects: [], contracts: [] })
   await dialog(reader).getByText("Nothing found.", { exact: true }).waitFor()
 
   // Revoking the grant applies to the next search in a page that is already open.
+  assert.equal((await searchFor(reader, "services")).contracts.length, 1)
   const person = (await listProjectAccess(pool, harbour)).find(item => item.email === "quick-reader@example.test")
   assert(await revokeProjectAccess(pool, harbour, person.id, person.grantVersion))
-  await field(reader).fill("services")
-  await dialog(reader).getByText(/^(Nothing found\.|Projects and contracts are unavailable\. You can still open a section\.)$/).waitFor()
+  assert.deepEqual(await searchFor(reader, "services harbour"), { projects: [], contracts: [] })
   assert.equal(await dialog(reader).getByRole("link", { name: /Services agreement|Harbour works/ }).count(), 0)
   await context.close()
+
+  const route = `${origin}/api/organisations/${organisationId}/quick-search`
+  assert.equal((await fetch(route)).status, 401)
+  assert.equal((await owner.request.get(route, { headers: { "x-quick-search": "%" } })).status(), 400)
 } finally {
   await browser.close()
   await pool.end()

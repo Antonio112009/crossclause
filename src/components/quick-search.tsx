@@ -17,8 +17,8 @@ export function QuickSearch({ organisationId, places }: { organisationId: string
   const t = useTranslations("quickSearch")
   const { dialog, search, query, setQuery, show, close, navigate } = usePalette(() => setOpen(true))
   const [open, setOpen] = useState(false)
-  // null means the last request failed. undefined means no answer has arrived yet.
-  const [found, setFound] = useState<QuickSearchResults | null>()
+  // Results are null when the request failed.
+  const [answer, setAnswer] = useState<{ query: string; found: QuickSearchResults | null }>()
 
   useEffect(() => {
     if (!open) return
@@ -29,9 +29,9 @@ export function QuickSearch({ organisationId, places }: { organisationId: string
           headers: { "x-quick-search": encodeURIComponent(query) }, cache: "no-store", signal: request.signal,
         })
         const results = response.ok ? await response.json() as QuickSearchResults : null
-        if (!request.signal.aborted) setFound(results)
+        if (!request.signal.aborted) setAnswer({ query, found: results })
       } catch {
-        if (!request.signal.aborted) setFound(null)
+        if (!request.signal.aborted) setAnswer({ query, found: null })
       }
     }, query ? typingPause : 0)
     return () => {
@@ -44,9 +44,10 @@ export function QuickSearch({ organisationId, places }: { organisationId: string
   function closed() {
     if (dialog.current?.open) return
     setOpen(false)
-    setFound(undefined)
+    setAnswer(undefined)
   }
 
+  const found = answer?.found
   const terms = quickSearchTerms(query)
   const matches = (text: string) => terms.every(term => text.toLowerCase().includes(term))
   const workspace = `/workspace/${organisationId}`
@@ -83,7 +84,7 @@ export function QuickSearch({ organisationId, places }: { organisationId: string
             {label}{detail && <span> {detail}</span>}
           </Link>)}
         </section>)}
-        <p role="status">{found === null ? t("unavailable") : found === undefined ? t("loading") : groups.length ? "" : t("empty")}</p>
+        <p role="status">{answer?.query !== query ? t("loading") : !found ? t("unavailable") : groups.length ? "" : t("empty")}</p>
       </div>}
     </dialog>
   </>
