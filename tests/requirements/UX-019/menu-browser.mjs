@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { createContract } from "../../../src/server/contracts.ts"
+import { createContract, readContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -69,6 +69,23 @@ try {
   assert.deepEqual(await labels(owner), [...projectSections, "Manage access", "Project settings"])
   await owner.goto(projectUrl + "/contracts/" + contractId + "/versions")
   assert.equal(await menu(owner).locator('[aria-current="true"]').textContent(), "Contracts")
+  const contractPath = new URL(projectUrl).pathname + "/contracts/" + contractId
+  const [clause] = Object.keys((await readContract(pool, { ...project, contractId })).draft.clauses)
+  // Pages opened from the version history lead back to it, and it leads back to the contract.
+  for (const [page, back] of [["versions", ""], ["versions/search?revision=1", "/versions"], ["decisions", "/versions"], ["details", ""],
+    ["notes", ""], ["tags", ""], ["settings", ""], ["settings/payment-instructions", "/settings"], [`proposals?clause=${clause}`, ""], [`rationale?clause=${clause}`, ""]]) {
+    assert.equal((await owner.goto(origin + contractPath + "/" + page)).status(), 200, page)
+    assert.deepEqual(await labels(owner), [...projectSections, "Manage access", "Project settings"], page)
+    const href = await owner.locator("a.workspace-back").first().getAttribute("href")
+    assert.equal(new URL(href, origin).pathname, contractPath + back, page)
+  }
+  const [marked, plain] = await Promise.all(["Contracts", "Folders"].map(label => menu(owner)
+    .getByRole("link", { name: label, exact: true }).evaluate(link => {
+      const { fontWeight, color } = getComputedStyle(link)
+      return { fontWeight: Number(fontWeight), color }
+    })))
+  assert(marked.fontWeight > plain.fontWeight && marked.color !== plain.color)
+  await owner.getByRole("banner").getByText(studio, { exact: true }).waitFor()
   await owner.getByRole("banner").getByRole("link", { name: "Notifications", exact: true }).click()
   await owner.waitForURL(organisation + "/notifications")
 
@@ -83,6 +100,10 @@ try {
   await toggle(owner).click()
   await menu(owner).waitFor()
 
+  await owner.setViewportSize({ width: 1024, height: 800 })
+  await menu(owner).waitFor()
+  await owner.setViewportSize({ width: 1023, height: 800 })
+  await menu(owner).waitFor({ state: "hidden" })
   await owner.setViewportSize({ width: 390, height: 800 })
   assert.equal(await menu(owner).count(), 0)
   await toggle(owner).focus()
@@ -96,6 +117,7 @@ try {
   assert(await owner.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
   await owner.setViewportSize({ width: 1280, height: 800 })
 
+  await menu(owner).waitFor()
   await owner.emulateMedia({ media: "print" })
   assert.equal(await menu(owner).count(), 0)
   await owner.emulateMedia({ media: null })
@@ -124,6 +146,16 @@ try {
     assert.equal((await page.goto(projectUrl + "/settings")).status(), 404)
     await context.close()
   }
+
+  // The account's language applies to the menu.
+  await owner.goto(origin + "/workspace")
+  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
+  await owner.getByRole("button", { name: "Apply language", exact: true }).click()
+  await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
+  await owner.goto(projectUrl)
+  const translated = owner.getByRole("navigation", { name: "Меню рабочего пространства", exact: true })
+  assert.deepEqual((await translated.getByRole("link").allTextContents()).map(label => label.trim()),
+    [studio, "Договоры", "Папки", "Карта связей", "Шаблоны", "Поиск по проекту", "Клиенты", "Доступ", "Настройки"])
 } finally {
   await browser.close()
   await pool.end()

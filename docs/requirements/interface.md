@@ -268,7 +268,7 @@ On a wide screen the user can hide the menu and show it again. Remember that cho
 
 <a id="ux-020"></a>
 
-### UX-020 · M0 · draft · See what needs attention in an organisation or project
+### UX-020 · M0 · verified · See what needs attention in an organisation or project
 
 Open an organisation on an overview of its work. Show how many contracts await the viewer’s review, how many drafting questions and clause flags are open, how many links lead to a removed clause and how many contracts the viewer can open in active projects. Each waiting count links to its full list. Below the counts name up to six contracts that need attention, with the project and every reason. Put contracts awaiting review first, then open clause flags, then broken links, then drafting questions. Each reason opens the exact snapshot, note, clause or draft. State how many further contracts are waiting. List active projects with their number of contracts, the date of the last save and the number of contracts that need attention.
 
@@ -284,7 +284,7 @@ Show project contracts as rows with aligned columns for title, type, internal re
 
 <a id="ux-021"></a>
 
-### UX-021 · M0 · draft · Jump to a project, contract or section
+### UX-021 · M0 · verified · Jump to a project, contract or section
 
 Open quick search from the top bar of every page with the [side menu](#ux-019), or with Cmd+K or Ctrl+K, including the same keyboard position on a Russian layout. The editor keeps its own [command palette](#ux-004) on that shortcut.
 

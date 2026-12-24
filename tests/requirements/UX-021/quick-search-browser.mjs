@@ -96,11 +96,23 @@ try {
   await owner.waitForURL(services)
   await owner.getByRole("textbox").first().waitFor()
   assert.equal(await trigger(owner).count(), 0)
+  await owner.keyboard.press("Control+k")
+  await owner.getByRole("dialog", { name: "Commands", exact: true }).waitFor()
   await owner.goto(organisation)
   await trigger(owner).click()
   await searchFor(owner, "подряда")
   await result(owner, "Contracts", "Договор ПОДРЯДА Harbour works").click()
   await owner.waitForURL(russian)
+
+  // A project opens by its own name. The list stops at eight.
+  for (let pier = 1; pier <= 9; pier++) await project(`Pier ${pier}`)
+  await owner.goto(organisation)
+  await trigger(owner).click()
+  assert.equal((await searchFor(owner, "pier")).projects.length, 8)
+  assert.equal(await group(owner, "Projects").getByRole("link").count(), 8)
+  await searchFor(owner, "works harbour")
+  await result(owner, "Projects", "Harbour works").click()
+  await owner.waitForURL(`${organisation}/projects/${harbour.projectId}`)
 
   // Sections of the project and its organisation, reached with the arrow keys.
   await owner.goto(`${organisation}/projects/${harbour.projectId}`)
@@ -136,6 +148,7 @@ try {
   await owner.setViewportSize({ width: 390, height: 800 })
   await trigger(owner).click()
   await result(owner, "Projects", "Harbour works").waitFor()
+  assert.equal(await trigger(owner).locator("span").isVisible(), false)
   assert(await owner.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
   await capture(owner, "narrow")
   await owner.keyboard.press("Escape")
@@ -162,9 +175,22 @@ try {
   assert.equal((await searchFor(reader, "services")).contracts.length, 1)
   const person = (await listProjectAccess(pool, harbour)).find(item => item.email === "quick-reader@example.test")
   assert(await revokeProjectAccess(pool, harbour, person.id, person.grantVersion))
+  const stale = await result(reader, "Contracts", "Services agreement Harbour works").getAttribute("href")
+  assert.equal((await reader.request.get(new URL(stale, origin).href)).status(), 404)
   assert.deepEqual(await searchFor(reader, "services harbour"), { projects: [], contracts: [] })
   assert.equal(await dialog(reader).getByRole("link", { name: /Services agreement|Harbour works/ }).count(), 0)
   await context.close()
+
+  // The account's language applies to the search and its sections.
+  await owner.goto(origin + "/workspace")
+  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
+  await owner.getByRole("button", { name: "Apply language", exact: true }).click()
+  await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
+  await owner.goto(organisation)
+  await owner.getByRole("button", { name: "Открыть быстрый поиск", exact: true }).click()
+  const translated = owner.getByRole("dialog", { name: "Быстрый поиск", exact: true })
+  await translated.getByRole("searchbox").fill("участ")
+  await translated.getByRole("link", { name: "Участники", exact: true }).waitFor()
 
   const route = `${origin}/api/organisations/${organisationId}/quick-search`
   assert.equal((await fetch(route)).status, 401)

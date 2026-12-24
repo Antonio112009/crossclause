@@ -6,7 +6,8 @@ import { chromium } from "playwright"
 import { referenceVariable } from "../../../src/lib/contract-references.ts"
 import { listBrokenLinks } from "../../../src/server/broken-links.ts"
 import { linkContractClause } from "../../../src/server/contract-references.ts"
-import { createContract, saveContract } from "../../../src/server/contracts.ts"
+import { createClauseNote } from "../../../src/server/contract-notes.ts"
+import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -105,6 +106,16 @@ try {
   await directory(owner).getByRole("link", { name: "Clause 1 · Fees", exact: true }).first().click()
   await owner.locator(".outline-item[aria-current=location]").getByText("Fees", { exact: true }).waitFor()
 
+  // Flags come before broken links and broken links before questions, whatever was saved last.
+  const flagged = await create(orders, "Flagged annex")
+  const { draft: { order: [first] } } = await readContract(pool, flagged)
+  assert(await createClauseNote(pool, flagged, { id: randomUUID(), revision: 1, clause: first, reason: "client", body: "Check this term." }))
+  await create(orders, "Question draft")
+  await owner.goto(organisation)
+  await owner.getByRole("list", { name: "Question draft", exact: true }).getByRole("link", { name: /open questions?$/ }).waitFor()
+  assert.deepEqual(await owner.locator(".attention-list > li > p > strong").allTextContents(),
+    ["Flagged annex", "Order form", "Price schedule", "Hidden terms", "Question draft"])
+
   for (const role of ["editor", "reviewer"]) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
     const page = await context.newPage()
@@ -140,6 +151,14 @@ try {
   await save(order, 3, { [fees]: ["Fees", text("The client pays the "), field(toRates, "scheduled rates"), text(".")] })
   await owner.goto(organisation)
   await count(owner, 2).waitFor()
+  await save(order, 4, { [fees]: ["Fees", text("The client pays the agreed rates.")] })
+  await save(schedule, 3, { [index]: ["Index", text("Synthetic index.")] })
+  await owner.reload()
+  await count(owner, 0).waitFor()
+  await owner.goto(organisation + "/questions")
+  await directory(owner).getByText("No broken links.", { exact: true }).waitFor()
+  await save(order, 5, withoutParties)
+  assert.equal((await listBrokenLinks(pool, orders)).length, 1)
   await admin.query("UPDATE crossclause.project SET archived_at = now() WHERE project_id = $1", [orders.projectId])
   assert.deepEqual(await listBrokenLinks(pool, orders), [])
 } finally {
