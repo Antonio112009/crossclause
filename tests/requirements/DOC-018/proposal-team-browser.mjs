@@ -162,8 +162,6 @@ try {
     const { editor: { isFocused, state } } = document.querySelector(".tiptap")
     return isFocused && state.selection.from === position
   }, text.length + 2)
-  // The editor moves the browser caret shortly after it regains focus, so type at a human pace.
-  await editor.waitForTimeout(300)
   await editor.keyboard.type(" Promptly.")
   await highlight.waitFor({ state: "detached" })
   const edited = await savedWith(scope, " Promptly.")

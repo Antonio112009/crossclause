@@ -53,6 +53,9 @@ try {
   page.setDefaultTimeout(7500)
   await enrolFirstSession(page, { origin, email: "owner@example.test", password: process.env.CROSSCLAUSE_FIXTURE_PASSWORD })
   const contract = origin + "/workspace/" + scope.organisationId + "/projects/" + scope.projectId + "/contracts/" + scope.contractId
+  await page.goto(contract + "?clause=definitions")
+  await page.getByRole("button", { name: "Show proposal 1 on sheet", exact: true }).click()
+  assert.equal(await page.getByTestId("canvas").locator('mark[data-proposal="1"]').textContent(), original)
   await page.goto(contract + "/proposals?clause=definitions")
   await page.getByRole("link", { name: "Manage proposal 1", exact: true }).click()
   const profile = page.locator("details").filter({ hasText: "Manage proposal 1" })
