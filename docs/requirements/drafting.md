@@ -317,7 +317,7 @@ A project editor can withdraw an open proposal or mark it superseded by a later 
 
 <a id="doc-019"></a>
 
-### DOC-019 · M0 · draft · Keep a rationale history for each clause
+### DOC-019 · M0 · verified · Keep a rationale history for each clause
 
 Each clause has a rationale history beside its text. An entry records a saved change to the clause ([DOC-014](#doc-014)) or a decision to keep its wording, with the reason, sources, originating proposal or decision, author and UTC time. Editors write entries by hand, and no model or assistant is needed. An accepted [proposal](#doc-018) creates an entry. Editors can add an entry, correct it or mark it superseded, and a correction keeps the earlier wording. An entry can record a recommendation the team declined and why. Mark the latest saved change to the clause while it has no recorded reason.
 
