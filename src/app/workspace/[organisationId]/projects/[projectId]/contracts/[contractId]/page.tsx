@@ -18,7 +18,7 @@ import { readCopySubstitutions } from "@/server/copy-substitutions"
 import { pdfRendererSocket } from "@/server/client-pdf"
 import { documentConversationsEnabled } from "@/server/document-conversations"
 import { contractDraftingQuestions, inspectionPeriodQuestion } from "@/lib/drafting-questions"
-import { listDraftingDecisions } from "@/server/drafting-decisions"
+import { listAnswersAbsentFromDraft, listDraftingDecisions } from "@/server/drafting-decisions"
 import { listDraftingScheduleEvidence } from "@/server/drafting-schedule-sources"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
@@ -77,17 +77,20 @@ export default async function ContractPage({ params, searchParams }: {
   const questions = canEdit ? contractDraftingQuestions(
     contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true },
   ) : []
-  const [decisions, scheduleEvidence] = await Promise.all([
+  const [decisions, scheduleEvidence, absent] = await Promise.all([
     canEdit ? listDraftingDecisions(pool, scope).catch(() => undefined) : undefined,
     canEdit ? listDraftingScheduleEvidence(pool, scope, contract.revision, {
       includeInspection: questions.some(question => question.id === inspectionPeriodQuestion),
     }).catch(() => undefined) : undefined,
+    canEdit ? listAnswersAbsentFromDraft(pool, scope, contract.revision).catch(() => undefined) : undefined,
   ])
   const draftingGuidance = questions.length || decisions?.length ? {
     preferenceKey: "crossclause:question-level:" + identity.actor.id + ":" + contractHref,
     questions,
     decisions: decisions ?? [],
     scheduleEvidence,
+    absentAnswers: Object.fromEntries((decisions ?? []).flatMap(({ id, clause }) =>
+      clause && absent?.includes(id) ? [[id, contract.draft.clauses[clause]]] : [])),
     actions: decisions && Object.fromEntries(questions.map(question => [question.id,
       saveDraftingDecision.bind(null, organisationId, projectId, contractId, question.id, randomUUID()),
     ])),

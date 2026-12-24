@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { JSONContent } from "@tiptap/core"
 import { targetTitle, type ClauseId, type OrderedDraft } from "./contract.ts"
 import { draftingBriefFieldState, type DraftingBrief } from "./drafting-brief.ts"
 import { findStarterVersion, type StarterQuestion } from "./starter-templates.ts"
@@ -175,6 +176,7 @@ export type DraftingGuidance = {
   questions: readonly DraftingQuestion[]
   decisions: readonly DraftingDecision[]
   scheduleEvidence?: DraftingScheduleEvidence
+  absentAnswers?: Record<string, JSONContent>
   actions?: Record<string, (previous: string | null, form: FormData) => Promise<string | null>>
 }
 

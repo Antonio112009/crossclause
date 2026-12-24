@@ -39,6 +39,13 @@ function equal(left: unknown, right: unknown) {
   return left === right || JSON.stringify(left) === JSON.stringify(right)
 }
 
+// Compares a clause's heading and content, ignoring where it sits in the document.
+export function sameClauseWording(left: JSONContent | undefined, right: JSONContent | undefined) {
+  if (!left || !right) return false
+  const wording = ({ content, attrs }: JSONContent) => [content, { ...attrs, parent: undefined }]
+  return equal(wording(left), wording(right))
+}
+
 function completeOrder(primary: ClauseId[], secondary: ClauseId[], clauses: Draft) {
   const order = primary.filter(id => id in clauses)
   let next = order.length

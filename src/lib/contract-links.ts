@@ -49,6 +49,13 @@ export function draftingAnswerRationaleLink(path: string, answer: { revision: nu
   return rationale + "&" + new URLSearchParams({ question: answer.question, answer: answer.id })
 }
 
+export function draftingAnswerProposalLink(path: string, selection: { clause: ClauseId; revision: number; from: number; to: number },
+  answer: { question: string; id: string }) {
+  return contractLink(path + "/proposals", { revision: selection.revision, clause: selection.clause }) + "&" + new URLSearchParams({
+    from: String(selection.from), to: String(selection.to), question: answer.question, answer: answer.id,
+  })
+}
+
 export function contractContinuation(value: unknown) {
   if (typeof value !== "string" || value.length > 300 || !contractPath.test(value.split("?", 1)[0])) return undefined
   const destination = new URL(value, localOrigin)
