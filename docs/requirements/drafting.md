@@ -236,7 +236,7 @@ List open clause flags in the organisation’s question directory under the rele
 **Evidence.** [Labelled saved selections and clean client copies](../../tests/requirements/DOC-013/selected-wording.test.mjs), [open and assigned flags through moves and removal](../../tests/requirements/DOC-013/open-flags.test.mjs) and [shared discussion continuity](../../tests/requirements/COL-004/discussion-continuity.test.mjs).
 
 <a id="doc-014"></a>
-### DOC-014 · M0 · draft · Trace authorship and label versions
+### DOC-014 · M0 · verified · Trace authorship and label versions
 
 Group consecutive edits by author, clause and session into meaningful changes. Show the author, UTC save time, editor as the origin and diff of each change. [Imports](#doc-007) and [agents](integrations.md#api-009) later add their own origin and the person who initiated them. Separate authors and manual checkpoints. Allow manual versions, audited label changes and insertion of a chosen version label via a [template field](templates.md#tpl-004).
 
