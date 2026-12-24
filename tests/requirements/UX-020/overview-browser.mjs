@@ -7,7 +7,7 @@ import { createClauseNote } from "../../../src/server/contract-notes.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
-import { approveSnapshot, submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
+import { approveSnapshot, returnSnapshotForRevision, submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -81,13 +81,28 @@ try {
   await count(owner, "Clause flags", 1).waitFor()
   await counts(owner).getByText("Contracts 4", { exact: true }).waitFor()
   const titles = await attention(owner).locator(".attention-list > li > p > strong").allTextContents()
-  assert.deepEqual(titles.slice(0, 3), ["Pending services agreement", "Confidential supplier terms", "Flagged confidentiality agreement"])
+  assert.deepEqual(titles, ["Pending services agreement", "Confidential supplier terms", "Flagged confidentiality agreement", "Approved support terms"])
+  assert.deepEqual(await attention(owner).locator(".attention-list > li > p > span").allTextContents(),
+    [projectName, otherName, projectName, projectName])
   const review = reasons(owner, "Pending services agreement").getByRole("link", { name: "Review revision 1 · Submitted by you", exact: true })
   const contractUrl = contract => `${organisation}/projects/${contract.projectId}/contracts/${contract.contractId}`
   assert.equal(new URL(await review.getAttribute("href"), origin).href, `${contractUrl(pending)}/versions#snapshot-${pendingSnapshot.id}`)
   const projectLink = owner.getByRole("link", { name: projectName, exact: true })
   await projectLink.getByText("3 contracts", { exact: true }).waitFor()
+  await projectLink.getByText(/^Last saved /).waitFor()
+  await projectLink.getByText("3 need attention", { exact: true }).waitFor()
+  for (const [label, value, path] of [["Awaiting my review", 2, "/reviews"], ["Clause flags", 1, "/questions#open-clause-flags"]]) {
+    assert.equal(new URL(await count(owner, label, value).getAttribute("href"), origin).href, organisation + path)
+  }
+  const questions = counts(owner).getByRole("link", { name: /^Open questions [1-9]/ })
+  assert.equal(new URL(await questions.getAttribute("href"), origin).href, organisation + "/questions")
   await capture(owner, "organisation")
+  await review.click()
+  await owner.waitForURL(`${contractUrl(pending)}/versions#snapshot-${pendingSnapshot.id}`)
+  await owner.goto(organisation)
+  await reasons(owner, "Approved support terms").getByRole("link", { name: /open questions?$/ }).click()
+  await owner.waitForURL(contractUrl(approved))
+  await owner.goto(organisation)
   await reasons(owner, "Flagged confidentiality agreement").getByRole("link", { name: "1 clause flag", exact: true }).click()
   await owner.waitForURL(`${contractUrl(flagged)}/notes#note-${noteId}`)
 
@@ -97,6 +112,9 @@ try {
   await row(owner, "Approved support terms").getByText("Approved", { exact: true }).waitFor()
   const flaggedRow = row(owner, "Flagged confidentiality agreement")
   await flaggedRow.getByText("Draft", { exact: true }).waitFor()
+  const surfaces = await Promise.all(["Pending services agreement", "Approved support terms", "Flagged confidentiality agreement"]
+    .map(title => row(owner, title).locator(".contract-review-status").evaluate(status => getComputedStyle(status).backgroundColor)))
+  assert.equal(new Set(surfaces).size, 3)
   assert.notEqual(await flaggedRow.locator(".project-contract-type").textContent(), "Unclassified")
   const { rows: [head] } = await admin.query(
     "SELECT author_name, created_at FROM crossclause.contract_revision WHERE contract_id = $1", [flagged.contractId])
@@ -164,6 +182,15 @@ try {
     }
     await context.close()
   }
+
+  // Only six contracts are named. The rest are counted.
+  assert.equal(await returnSnapshotForRevision(pool, pending, pendingSnapshot.id, "Please clarify the scope."), "saved")
+  for (let index = 1; index <= 4; index++) await submit(await draft(project, `Further agreement ${index}`))
+  await owner.goto(projectUrl)
+  await row(owner, "Pending services agreement").getByText("Returned", { exact: true }).waitFor()
+  await owner.goto(organisation)
+  await attention(owner).getByText("2 more contracts need attention.", { exact: true }).waitFor()
+  assert.equal(await attention(owner).locator(".attention-list > li").count(), 6)
 } finally {
   await Promise.all([browser.close(), pool.end(), admin.end()])
 }

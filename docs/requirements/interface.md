@@ -254,9 +254,9 @@ A dictated decision never takes effect from speech alone. Read back the recognis
 
 <a id="ux-019"></a>
 
-### UX-019 · M0 · draft · Move between workspace sections from a side menu
+### UX-019 · M0 · verified · Move between workspace sections from a side menu
 
-Show one side menu on every organisation and project page. Keep the menu to one level at a time. In an organisation, list projects, search, contracts awaiting review, open drafting questions, notifications, the client directory and letterheads. Group the company profile, members and security under management, and link back to the organisation directory. In a project, list contracts, folders, the [link map](connections.md#lnk-012), templates, project search, clients, access and settings, and link back to the organisation. Contract pages outside the editor use the project menu and keep their own link back to the contract. The editor keeps its [left panel](#ux-006) and shows no side menu.
+Show one side menu on every organisation and project page. Keep the menu to one level at a time. In an organisation, list projects, search, contracts awaiting review, open drafting questions, notifications, the client directory and letterheads. Group the company profile, members and security under management, and link back to the organisation directory. In a project, list contracts, folders, the [link map](connections.md#lnk-012), templates, project search, clients, access and settings, and link back to the organisation. Contract pages outside the editor use the project menu and keep their own link back to the contract. Pages opened from the version history or the contract settings link back there. The editor keeps its [left panel](#ux-006) and shows no side menu.
 
 List only sections the current role can open. The menu grants no access: every page checks permission again. Mark the current section in text weight and colour and for assistive technology. Show the organisation and project names in the top bar. Keep notifications one step away inside a project.
 
@@ -268,7 +268,7 @@ On a wide screen the user can hide the menu and show it again. Remember that cho
 
 <a id="ux-020"></a>
 
-### UX-020 · M0 · draft · See what needs attention in an organisation or project
+### UX-020 · M0 · verified · See what needs attention in an organisation or project
 
 Open an organisation on an overview of its work. Show how many contracts await the viewer’s review, how many drafting questions and clause flags are open, how many links lead to a removed clause and how many contracts the viewer can open in active projects. Each waiting count links to its full list. Below the counts name up to six contracts that need attention, with the project and every reason. Put contracts awaiting review first, then open clause flags, then broken links, then drafting questions. Each reason opens the exact snapshot, note, clause or draft. State how many further contracts are waiting. List active projects with their number of contracts, the date of the last save and the number of contracts that need attention.
 
@@ -284,7 +284,7 @@ Show project contracts as rows with aligned columns for title, type, internal re
 
 <a id="ux-021"></a>
 
-### UX-021 · M0 · draft · Jump to a project, contract or section
+### UX-021 · M0 · verified · Jump to a project, contract or section
 
 Open quick search from the top bar of every page with the [side menu](#ux-019), or with Cmd+K or Ctrl+K, including the same keyboard position on a Russian layout. The editor keeps its own [command palette](#ux-004) on that shortcut.
 
