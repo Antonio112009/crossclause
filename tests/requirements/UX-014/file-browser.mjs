@@ -3,7 +3,8 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { changeContractDraftingBrief, createContract } from "../../../src/server/contracts.ts"
+import { clauseTitleLimit } from "../../../src/lib/contract.ts"
+import { changeContractDraftingBrief, createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { listContractSnapshots } from "../../../src/server/contract-snapshots.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { createProjectFolder, moveContractToFolder } from "../../../src/server/project-folders.ts"
@@ -15,7 +16,18 @@ import { registerColleague } from "../../browser/invite-colleague.mjs"
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const adminUrl = new URL(process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL)
+assert.equal(adminUrl.hostname, "127.0.0.1")
+adminUrl.username = "postgres"
+adminUrl.password = "crossclause-synthetic-tests"
+const admin = new Pool({ connectionString: adminUrl.href })
 const browser = await chromium.launch()
+const screenshots = process.env.CROSSCLAUSE_EDITOR_SCREENSHOTS
+const capture = (page, name) => screenshots && page.screenshot({ path: `${screenshots}/${name}.png` })
+const inside = (page, selector) => page.locator(selector).evaluateAll(controls => controls.every(control => {
+  const { left, right, width } = control.getBoundingClientRect()
+  return !width || (left >= 0 && right <= window.innerWidth)
+}))
 const file = page => page.getByRole("button", { name: "File", exact: true })
 const item = (page, name) => page.getByRole("menuitem", { name, exact: true })
 
@@ -31,7 +43,7 @@ try {
     projectId: randomUUID(), contractId: randomUUID() }
   const project = workspace + "/projects/" + scope.projectId
   const contract = project + "/contracts/" + scope.contractId
-  assert(await createProject(pool, scope, scope.projectId, "File menu project"))
+  assert(await createProject(pool, scope, scope.projectId, "Northern regional framework procurement and long term supplier management"))
   assert(await createContract(pool, scope, "Editor contract details"))
   const brief = { transactionType: "Private consultancy", otherParty: "Private customer", documentLanguage: "Welsh" }
   assert.equal((await changeContractDraftingBrief(pool, scope, { requestId: randomUUID(), base: 1, brief })).status, "saved")
@@ -60,6 +72,11 @@ try {
   assert(breadcrumbBounds && organisationBounds && navigationBounds)
   assert(organisationBounds.x + organisationBounds.width <= navigationBounds.x)
   assert(breadcrumbBounds.x + breadcrumbBounds.width <= navigationBounds.x)
+  assert(await breadcrumbs.locator("span").last().evaluate(name => name.scrollWidth > name.clientWidth))
+  await owner.setViewportSize({ width: 390, height: 800 })
+  assert(await inside(owner, ".topbar a, .topbar button"))
+  await status(owner).locator("time.saved-at").waitFor()
+  await capture(owner, "phone")
   await owner.setViewportSize({ width: 900, height: 768 })
   assert.equal(await status(owner).getByText(/open questions?/).isVisible(), false)
   const view = owner.getByRole("button", { name: "View · Write", exact: true })
@@ -67,6 +84,8 @@ try {
   await owner.getByRole("menuitem", { name: "Revision 2", exact: true }).waitFor()
   const menu = owner.getByRole("menu")
   await menu.getByText("3 open questions", { exact: true }).waitFor()
+  assert.deepEqual(await menu.getByRole("menuitemradio").allTextContents(), ["Write", "Read", "Structure", "Link map"])
+  await menu.getByRole("menuitemcheckbox", { name: "Dark sheet", exact: true }).waitFor()
   await menu.getByRole("menuitemcheckbox", { name: "Show outline" }).click()
   const outlineOverlay = owner.getByRole("navigation", { name: "Document outline" })
   await outlineOverlay.waitFor({ state: "hidden" })
@@ -79,6 +98,11 @@ try {
   await owner.getByRole("button", { name: "Close inspector" }).click()
   for (const { width, height } of [{ width: 1024, height: 768 }, { width: 1280, height: 800 }]) {
     await owner.setViewportSize({ width, height })
+    const preview = editorToolbar.getByRole("button", { name: "Preview saved contract", exact: true })
+    assert.equal(await preview.locator("span").isVisible(), width === 1280)
+    assert.equal(await preview.getAttribute("title"), "Preview saved contract")
+    assert(await inside(owner, ".topbar a, .topbar button, .editor-bar button"))
+    assert.doesNotMatch(await owner.locator(".topbar").innerText() + await editorToolbar.innerText(), /Saved|Unsaved|Saving/)
     const toolbarBounds = await editorToolbar.boundingBox()
     const canvasBounds = await body.boundingBox()
     const statusBounds = await status(owner).boundingBox()
@@ -188,12 +212,40 @@ try {
   await status(owner).getByText("4 open questions", { exact: true }).waitFor()
   await owner.getByLabel("Guidance level").selectOption("Balanced")
   await status(owner).getByText("4 open questions", { exact: true }).waitFor()
+  await body.locator(".clause-body p").first().click()
+  await owner.context().setOffline(true)
+  await owner.keyboard.insertText("Offline wording.")
+  await status(owner).getByRole("status").filter({ hasText: /^Could not save/ }).waitFor()
+  assert(await sheet.evaluate(element => document.activeElement === element))
+  await owner.context().setOffline(false)
+  await status(owner).getByRole("status").filter({ hasText: /^Saved/ }).waitFor({ timeout: 20_000 })
+  await editorToolbar.getByRole("button", { name: "Undo", exact: true }).click()
+  await body.getByText("Offline wording.").waitFor({ state: "detached" })
+  await editorToolbar.getByRole("button", { name: "Redo", exact: true }).click()
+  await body.getByText("Offline wording.").waitFor()
+  await owner.keyboard.press("ControlOrMeta+z")
+  await body.getByText("Offline wording.").waitFor({ state: "detached" })
+  await status(owner).getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
+
+  // Unavailable tags are named as such and leave the other details in place.
+  await admin.query("REVOKE SELECT ON crossclause.contract_tag FROM crossclause_app")
+  try {
+    await owner.goto(contract + "/details")
+    await details(owner).getByText("Unavailable", { exact: true }).waitFor()
+    await details(owner).getByText("Project root / Commercial / North", { exact: true }).waitFor()
+  } finally {
+    await admin.query("GRANT SELECT ON crossclause.contract_tag TO crossclause_app")
+  }
   await owner.goto(project + "/people")
   const invitee = { email: "reader@example.test", name: "File reader", role: "reader", password }
   await registerColleague(owner, reader, invitee)
   await enrolFirstSession(reader, { origin, ...invitee })
   await reader.goto(contract)
   assert.equal(await status(reader).getByText(/open questions?/).count(), 0)
+  await reader.getByRole("button", { name: /^View · / }).click()
+  await reader.getByRole("menuitemradio", { name: "Read", exact: true }).waitFor()
+  assert.deepEqual(await reader.getByRole("menuitemradio").allTextContents(), ["Read", "Structure", "Link map"])
+  await reader.keyboard.press("Escape")
   await file(reader).click()
   for (const name of ["Save version", "Download Word document", "Client preview"]) assert.equal(await item(reader, name).count(), 0)
   await item(reader, "Contract details").click()
@@ -208,11 +260,29 @@ try {
   await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await owner.goto(contract)
   await owner.getByText("1 пункт", { exact: true }).waitFor()
-  assert((await editorToolbar.boundingBox()).height < 60)
+  const head = await readContract(pool, scope)
+  const longTitle = "LIMITS ON LIABILITY, INDEMNITIES AND INSURANCE FOR EVERY SUPPLIER AND ADVISER ".repeat(3).slice(0, clauseTitleLimit).trim()
+  head.draft.clauses[head.draft.order[0]].attrs.title = longTitle
+  assert.equal((await saveContract(pool, scope, { base: head.revision, requestId: randomUUID(), draft: head.draft })).status, "saved")
+  await owner.reload()
+  await status(owner).getByText(/^\d+ открыт/).waitFor()
+  await reader.goto(contract)
+  await status(owner).getByText("1 коллега", { exact: true }).waitFor()
+  for (const width of [1280, 1024]) {
+    await owner.setViewportSize({ width, height: 768 })
+    assert((await editorToolbar.boundingBox()).height < 60, `Russian toolbar at ${width}`)
+    assert((await status(owner).boundingBox()).height < 45)
+    assert(await inside(owner, ".topbar a, .topbar button, .editor-bar button, .contract-status a, .contract-status span"))
+    await capture(owner, "russian-" + width)
+  }
+  const clause = status(owner).locator(".status-clause")
+  assert.equal(await clause.getAttribute("title"), "Пункт 1 · " + longTitle)
+  assert(await clause.evaluate(element => element.scrollWidth > element.clientWidth))
+  await status(owner).getByText(/^Ред\. \d+$/).waitFor()
   await owner.getByRole("button", { name: "Файл", exact: true }).click()
   await item(owner, "Сведения о договоре").click()
   await owner.getByRole("heading", { name: "Сведения о договоре" }).waitFor()
   await owner.getByText("Welsh", { exact: true }).waitFor()
 } finally {
-  await Promise.all([browser.close(), pool.end()])
+  await Promise.all([browser.close(), pool.end(), admin.end()])
 }

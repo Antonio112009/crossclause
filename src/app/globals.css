@@ -80,7 +80,7 @@ button:not([disabled]) { cursor: pointer; }
   .contract-status-details { display: none; }
   .contract-view-menu .view-compact-status { display: block; }
 }
-.view-compact-status [data-group-label], .view-colleagues { padding: 3px 8px; }
+.view-label, .view-colleagues { padding: 4px 8px; }
 .view-colleagues { max-height: 7rem; overflow: auto; }
 .save-status { font-size: 12px; color: #206551; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
 .save-status[data-error="true"] { color: #994000; }
@@ -362,7 +362,6 @@ button:not([disabled]) { cursor: pointer; }
   .topbar { padding-inline: 12px; }
   .breadcrumbs, .sample-label { display: none; }
   .document-actions { gap: 5px; }
-  .save-status { font-size: 10px; }
   .document-actions .outline-toggle[data-desktop] { display: none; }
   .document-actions .outline-toggle[data-overlay] { display: inline-flex; }
   .work-area, .work-area[data-inspector="false"] { grid-template-columns: minmax(0,1fr); }
@@ -404,7 +403,7 @@ button:not([disabled]) { cursor: pointer; }
 .document-footnote button[data-inspecting] { background: #e6efff; border-radius: 3px; }
 .footnote-passage { white-space: pre-wrap; }
 
-@media (max-width: 430px) {
+@media (max-width: 1279px) {
   .print-control { width: 32px; padding: 0; }
   .print-control span { display: none; }
 }
@@ -971,7 +970,7 @@ a.work-reason:hover { text-decoration: underline; text-underline-offset: 3px; }
 .clause-link-wording input { margin-top: 3px; }
 .snapshot-text h3 { font-size: 12px; font-weight: 650; color: var(--soft); margin-bottom: 4px; }
 @media (max-width: 540px) { .identity-topbar { padding-inline: 14px; } .identity-account { display: none; } }
-@media (max-width: 680px) { .saved-at { display: none; } }
+@media (max-width: 480px) { .workspace .brand { font-size: 0; } }
 @media (max-width: 540px) { .contract-share-trigger span { display: none; } }
 
 .letterhead-links { display: flex; flex-wrap: wrap; gap: .5rem; }
