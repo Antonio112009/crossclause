@@ -3031,5 +3031,18 @@
     "confirmFailed": "Could not confirm the change. Check the current clause and try again.",
     "moveIntro": "These contracts refer to clauses that change number. Their editors will see a review mark.",
     "moveFailed": "Could not check references from other contracts. Some may be affected by this move."
+  },
+  "quickSearch": {
+    "title": "Quick search",
+    "open": "Open quick search",
+    "close": "Close quick search",
+    "shortcut": "Quick search (⌘K / Ctrl+K)",
+    "input": "Find a project, contract or section",
+    "sections": "Sections",
+    "projects": "Projects",
+    "contracts": "Contracts",
+    "loading": "Searching…",
+    "empty": "Nothing found.",
+    "unavailable": "Projects and contracts are unavailable. You can still open a section."
   }
 }

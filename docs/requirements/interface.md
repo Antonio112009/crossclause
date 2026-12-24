@@ -281,3 +281,19 @@ Show project contracts as rows with aligned columns for title, type, internal re
 **Acceptance.** Submit one contract for review and flag a clause in another. The overview counts both and each reason opens its source. Remove a clause that two contracts refer to: both links are counted, listed with their clauses and disappear once the wording is repaired. A reviewer sees no drafting question or broken link count and a reader sees no waiting counts. When the review queue fails to load, its count reads as unavailable. An editor with one project grant sees neither the name nor the contracts of another project. The project list shows the type, status, author and date of each contract, and at 390 px it fits the screen.
 
 **Evidence.** [Counts, reasons, roles, a failed queue and both screen widths in Chromium](../../tests/requirements/UX-020/overview.test.mjs) and [broken links across contracts, roles and an archived project](../../tests/requirements/UX-020/broken-links.test.mjs).
+
+<a id="ux-021"></a>
+
+### UX-021 · M0 · draft · Jump to a project, contract or section
+
+Open quick search from the top bar of every page with the [side menu](#ux-019), or with Cmd+K or Ctrl+K, including the same keyboard position on a Russian layout. The editor keeps its own [command palette](#ux-004) on that shortcut.
+
+Before typing, list the contracts and projects with the latest saves, then the sections of the open project and its organisation. Typing narrows contract titles, project names and section names by every word, in any order and in English or Russian. A contract also matches by its project’s name, which appears beside its title. Show at most eight projects and eight contracts. Searching inside the text stays with [workspace search](connections.md#lnk-009), which is one of the sections.
+
+List only sections the current role can open, and only projects and contracts in active projects that the viewer can open. Check access again for every search and when a result opens. Keep the typed words out of page addresses. When projects and contracts fail to load, say so and keep the sections available.
+
+Use the arrow keys to reach a result and Enter to open it. Enter in the search field opens the first result. Dismissing the search returns focus to the previous control. Use the account’s [interface language](#ux-001). On a narrow screen the button shows its icon and the page does not scroll sideways.
+
+**Acceptance.** From an organisation page, press the shortcut on both layouts, type part of a contract title and a word from its project name and open the contract with Enter. A colleague with one project grant finds neither the name nor the contracts of another project. After access is revoked, the next search leaves the project out. An archived project is not listed. A reader sees no access or settings sections. When the lists fail to load, the sections still open.
+
+**Evidence.** [Keyboard use, roles, revoked access, archived projects and a failed list in Chromium](../../tests/requirements/UX-021/quick-search.test.mjs).

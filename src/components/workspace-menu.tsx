@@ -5,6 +5,7 @@ import { useId, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ArrowLeft, Bell, PanelLeft } from "lucide-react"
+import { QuickSearch } from "@/components/quick-search"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { menuCookie } from "@/lib/workspace-menu"
 
@@ -21,10 +22,12 @@ function inside(path: string, href: string) {
   return path === href || path.startsWith(href + "/")
 }
 
-export function WorkspaceFrame({ label, language, organisation, project, back, groups, notifications, actions, hidden, overview, children }: {
+export function WorkspaceFrame({ label, language, organisationId, organisation, places, project, back, groups, notifications, actions, hidden, overview, children }: {
   label: string
   language: string
+  organisationId: string
   organisation: string
+  places: MenuGroup[]
   project?: string
   back: { href: string; label: string }
   groups: MenuGroup[]
@@ -60,6 +63,7 @@ export function WorkspaceFrame({ label, language, organisation, project, back, g
       <span className="brand"><span className="brand-mark" aria-hidden="true">C<span>.</span></span>Crossclause</span>
       <p className="workspace-path"><span>{organisation}</span>{project && <><span aria-hidden="true">/</span><span>{project}</span></>}</p>
       <div className="header-end">
+        <QuickSearch organisationId={organisationId} places={places} />
         {notifications && <Link className={buttonVariants({ variant: "ghost", size: "icon" })} href={notifications.href} prefetch={false}
           aria-label={notifications.label} title={notifications.label}><Bell aria-hidden="true" /></Link>}
         {actions}
