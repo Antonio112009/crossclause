@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 import { Printer } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -18,6 +18,12 @@ export function SnapshotPrintFrame({ href, pdfHref }: { href: string; pdfHref?: 
   function loaded() {
     setStatus(frame.current?.contentDocument?.querySelector("[data-print-document]") ? "ready" : "unavailable")
   }
+
+  // The frame is in the server response, so it can finish loading before this component can hear its load event.
+  useEffect(() => {
+    const loadedDocument = frame.current?.contentDocument
+    if (!loadedDocument || (loadedDocument.readyState === "complete" && loadedDocument.URL !== "about:blank")) loaded()
+  }, [])
 
   return <div className="snapshot-print-view">
     <div className="flex flex-wrap gap-2">
