@@ -161,7 +161,7 @@ When the private drafting brief records payment timing and either a payment amou
 **Evidence.** [Guided interviews, Deep Review, payment timing and linked schedule evidence in the editor and saved review](../../tests/requirements/REV-010/questions.test.mjs), and [local guidance, role changes, payment preparation and private decisions in blank drafts](../../tests/requirements/REV-010/blank-questions.test.mjs).
 
 <a id="rev-011"></a>
-### REV-011 · M0 · draft · Turn answers into decisions
+### REV-011 · M0 · verified · Turn answers into decisions
 
 “I don’t know yet” leaves an open question with options to [assign a task](drafting.md#doc-013) or defer until before signing. Authors answer, link a clause, defer or mark inapplicable with reasons. Record author, version and dependencies within the project. Allow follow-ups. Separate decisions still absent from the draft. Require editor preview and confirmation for insertion. List unresolved and deferred items before approval.
 
