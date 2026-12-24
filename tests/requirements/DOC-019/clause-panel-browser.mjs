@@ -62,6 +62,10 @@ try {
   assert.deepEqual(await (await untouchedRationale).json(), { missing: null, entries: [] })
   await panel(editor).getByRole("link", { name: "Open clause rationale", exact: true }).waitFor()
   assert.equal(await panel(editor).getByText(/has no recorded reason/).count(), 0)
+  await editor.goto(contract + "/rationale?revision=1&clause=" + clause)
+  await editor.getByText("Add rationale", { exact: true }).click()
+  assert.deepEqual(await editor.getByLabel("Decision", { exact: true }).locator("option").allInnerTexts(),
+    ["Wording kept", "Recommendation declined"])
   await editor.goto(contract + "?clause=" + clause)
   await panel(editor).getByText(missing(3), { exact: true }).waitFor()
   await panel(editor).getByRole("link", { name: "Open clause rationale", exact: true }).click()
@@ -93,6 +97,11 @@ try {
   assert.equal(new URL(editor.url()).searchParams.get("revision"), "4")
   assert.equal(await editor.getByText(/has no recorded reason/).count(), 0)
   assert.equal((await readClauseRationale(pool, scope, { clause, revision: 4 })).missing, null)
+
+  // The earlier change to 14 days keeps its mark in its own revision.
+  assert.equal((await readClauseRationale(pool, scope, { clause, revision: 2 })).missing, 2)
+  await editor.goto(contract + "/rationale?revision=2&clause=" + clause)
+  await editor.getByText("This clause change has no recorded reason.", { exact: true }).waitFor()
 
   // A later legal review reverses the period. Both reasons stay with their dates, newest first.
   await save(clause, wording(14))

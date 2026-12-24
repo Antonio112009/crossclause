@@ -1470,8 +1470,6 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                 key={`${context}:${remote.confirmed.revision}:${reading}:${cover}`} href={stored.contractHref}
                 editor={editor} clause={context} revision={remote.confirmed.revision}
                 saved={!unsaved} sheetVisible={!cover && positionReady} reveal={() => setMobileInspector(false)} />}
-            {stored?.rationaleHref && remote.confirmed.draft.clauses[context] && tool === "references" && <RecentClauseRationale
-              key={context} href={stored.rationaleHref} clause={context} revision={remote.confirmed.revision} saved={!unsaved} />}
             <div className="linked">
               <h4>{text("linkedFrom")}</h4>
               {related.length === 0 && relatedContracts.length === 0 && <p className="empty-links">{text("noOutgoing")}</p>}
@@ -1505,6 +1503,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             <ClauseImpact affected={affected} draft={draft} target={context} inspect={openTarget}
               title={stored && agreement.title} incoming={incomingHere} mark={clause => passageMark({ clause })} />
           </>}
+          {!footnote && !viewed && stored?.rationaleHref && remote.confirmed.draft.clauses[context] && tool === "references" &&
+            <RecentClauseRationale key={context} href={stored.rationaleHref} clause={context}
+              revision={remote.confirmed.revision} saved={!unsaved} />}
         </div>
       </aside>
     </div>

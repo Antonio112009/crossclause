@@ -48,14 +48,17 @@ export function readClauseRationale(pool: Pool, scope: ContractScope, detail: {
       FROM (SELECT crossclause.can_discuss_contract($1, $2, $3) AS allowed) AS access
       LEFT JOIN LATERAL (
         -- The first revision holds the starting text, which is not a change to explain.
-        SELECT saved.revision FROM crossclause.contract_revision AS saved
-        JOIN crossclause.contract_revision AS previous
-          ON (previous.organisation_id, previous.project_id, previous.contract_id, previous.revision)
-            = (saved.organisation_id, saved.project_id, saved.contract_id, saved.revision - 1)
-        WHERE (saved.organisation_id, saved.project_id, saved.contract_id) = ($1, $2, $3) AND saved.revision <= $5
-          AND crossclause.clause_wording(saved.draft -> 'clauses' -> $4) IS DISTINCT FROM
-            crossclause.clause_wording(previous.draft -> 'clauses' -> $4)
-        ORDER BY saved.revision DESC
+        SELECT change.revision FROM (
+          SELECT revision, wording, lead(wording) OVER newest AS earlier, lead(revision) OVER newest AS previous
+          FROM (
+            SELECT revision, crossclause.clause_wording(draft -> 'clauses' -> $4) AS wording
+            FROM crossclause.contract_revision
+            WHERE (organisation_id, project_id, contract_id) = ($1, $2, $3) AND revision <= $5
+          ) AS saved
+          WINDOW newest AS (ORDER BY revision DESC)
+        ) AS change
+        WHERE change.previous IS NOT NULL AND change.wording IS DISTINCT FROM change.earlier
+        ORDER BY change.revision DESC
         LIMIT 1
       ) AS latest ON true
       WHERE access.allowed

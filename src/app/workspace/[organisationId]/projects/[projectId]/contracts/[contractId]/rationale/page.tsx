@@ -63,9 +63,10 @@ export default async function ClauseRationalePage({ params, searchParams }: {
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   const currentPage = contractLink(href + "/rationale", { clause, revision: saved.revision })
   const title = targetTitle(clause, saved.draft.clauses)
+  // The first revision holds the starting text, so it has no change to explain.
+  const changed = detail.changed && saved.revision > 1
   const write = saveRationale.bind(null, organisationId, projectId, contractId, clause, saved.revision,
-    detail.changed ? saved.revision : detail.missing)
-  const explainable = detail.changed || detail.missing !== null
+    changed ? saved.revision : detail.missing)
 
   return <RecheckOnRestore><WorkspaceShell organisationId={organisationId} projectId={projectId}>
     <Link href={contractLink(href, { clause, revision: selectedRevision ?? undefined })} className="workspace-back">
@@ -93,12 +94,12 @@ export default async function ClauseRationalePage({ params, searchParams }: {
             <p>{t("summariseAnswer")}</p>
             <p className="clause-note-body">{draftAnswer.body}</p>
           </>}
-          <RationaleForm key={decision?.id} changed={detail.changed} initialReason={draftAnswer.reason ?? ""}
+          <RationaleForm key={decision?.id} changed={changed} initialReason={draftAnswer.reason ?? ""}
             action={write.bind(null, randomUUID(), null, decision)} />
           <Link className="stored-project-link mt-3" href={currentPage}>{t("cancelAnswer")}</Link>
         </section> : head.canEdit && <details className="snapshot-signing-form">
           <summary>{t("add")}</summary>
-          <RationaleForm changed={explainable} action={write.bind(null, randomUUID(), null, null)} />
+          <RationaleForm changed={changed || detail.missing !== null} action={write.bind(null, randomUUID(), null, null)} />
         </details>}
         {detail.entries.length ? <ol className="clause-note-list">
           {detail.entries.map(entry => <li className="clause-note scroll-mt-6" key={entry.id} id={"rationale-" + entry.id}>
@@ -126,7 +127,7 @@ export default async function ClauseRationalePage({ params, searchParams }: {
             </footer>
             {head.canEdit && !entry.replaced && entry.outcome !== "superseded" && <details className="snapshot-signing-form">
               <summary>{t("manage")}</summary>
-              <RationaleForm changed={detail.changed} previous={entry}
+              <RationaleForm changed={changed} previous={entry}
                 action={saveRationale.bind(null, organisationId, projectId, contractId, clause, entry.revision, null, randomUUID(), entry.id, null)} />
             </details>}
           </li>)}
