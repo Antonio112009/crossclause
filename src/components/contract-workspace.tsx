@@ -24,6 +24,7 @@ import { ContractFileMenu } from "@/components/contract-file-menu"
 import { ContractCommands } from "@/components/contract-commands"
 import { ClauseLinkDialog } from "@/components/clause-link-dialog"
 import { closeHistory } from "@tiptap/pm/history"
+import { RecentClauseRationale } from "@/components/recent-clause-rationale"
 import { ContractReferenceOverlay, markPassage, showContractReferences } from "@/components/contract-reference-overlay"
 import { IncomingContractReferences, OutgoingContractReferences } from "@/components/contract-reference-lists"
 import { useContractReferences } from "@/components/use-contract-references"
@@ -183,7 +184,6 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const chatText = useTranslations("documentChat")
   const appearance = useTranslations("editorAppearance")
   const inspectorText = useTranslations("editorInspector")
-  const rationaleText = useTranslations("clauseRationale")
   const proposalText = useTranslations("clauseProposal")
   const copyReviewText = useTranslations("clientPreview.copyReview")
   const copyReviewDialog = useRef<HTMLDialogElement>(null)
@@ -1051,8 +1051,6 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const notesHref = stored?.notesHref ? contractLink(stored.notesHref, {
     clause: remote.confirmed.draft.order.includes(active) ? active : undefined,
   }) : undefined
-  const rationaleHref = !unsaved && stored?.rationaleHref && remote.confirmed.draft.clauses[context]
-    ? contractLink(stored.rationaleHref, { clause: context, revision: remote.confirmed.revision }) : undefined
   const proposalsHref = !unsaved && stored?.proposalsHref && remote.confirmed.draft.clauses[context]
     ? contractLink(stored.proposalsHref, { clause: context, revision: stored.fixed ? stored.revision : undefined }) : undefined
   const activeIndex = draft.order.indexOf(active)
@@ -1466,13 +1464,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             <p className="eyebrow">{text("currentClause")}</p>
             <h3>{contextTitle}</h3>
             {clauseIdentity}
-            {rationaleHref && <a className="stored-project-link" href={rationaleHref}>{rationaleText("open")}</a>}
             {proposalsHref && <a className="stored-project-link" href={proposalsHref}>{proposalText("title")}</a>}
             {stored?.proposalsHref && !stored.fixed &&
               remote.confirmed.draft.clauses[context] && tool === "references" && <OpenClauseProposals
                 key={`${context}:${remote.confirmed.revision}:${reading}:${cover}`} href={stored.contractHref}
                 editor={editor} clause={context} revision={remote.confirmed.revision}
                 saved={!unsaved} sheetVisible={!cover && positionReady} reveal={() => setMobileInspector(false)} />}
+            {stored?.rationaleHref && remote.confirmed.draft.clauses[context] && tool === "references" && <RecentClauseRationale
+              key={context} href={stored.rationaleHref} clause={context} revision={remote.confirmed.revision} saved={!unsaved} />}
             <div className="linked">
               <h4>{text("linkedFrom")}</h4>
               {related.length === 0 && relatedContracts.length === 0 && <p className="empty-links">{text("noOutgoing")}</p>}

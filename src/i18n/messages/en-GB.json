@@ -1055,6 +1055,8 @@
     "wording": "Saved wording · Revision {revision}",
     "history": "Rationale history",
     "missingReason": "This clause change has no recorded reason.",
+    "missingReasonAt": "The change in revision {revision} has no recorded reason.",
+    "recentUnavailable": "Clause rationale could not be loaded.",
     "open": "Open clause rationale",
     "add": "Add rationale",
     "fromAnswer": "Record rationale from an answer",
