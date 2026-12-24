@@ -297,7 +297,7 @@ An editor can apply a conflict-free preview as a new revision. Bind the action t
 
 <a id="doc-018"></a>
 
-### DOC-018 · M0 · draft · Propose clause changes for decision
+### DOC-018 · M0 · verified · Propose clause changes for decision
 
 An editor can record a change proposal against a clause instead of editing the text. This works without a model or assistant. A proposal holds a short whole number that is unique within the contract, the clause and base revision, the current and proposed wording as a diff, the reason, an optional risk scenario, the expected effect and its sources. Record each source as a reference with a short note, and label a statement without a source as judgement. Beside the proposals, list the related clauses found by [impact analysis](connections.md#lnk-002) and the other contracts that [refer to the clause](connections.md#lnk-011). Statuses are proposed, accepted, held, rejected, withdrawn and superseded. Show each open proposal beside its clause, with the proposed wording highlighted in context on the sheet before any decision.
 
