@@ -134,7 +134,7 @@ try {
   }
 
   for (const [role, expected] of [
-    ["editor", ["Clause flags", "Open questions", "Contracts"]],
+    ["editor", ["Clause flags", "Broken links", "Open questions", "Contracts"]],
     ["reviewer", ["Awaiting my review", "Clause flags", "Contracts"]],
     ["reader", ["Contracts"]],
   ]) {
