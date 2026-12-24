@@ -7,6 +7,10 @@ export const rationaleSourceNoteLimit = 400
 export const rationaleOutcomes = ["change", "keep", "declined", "superseded"] as const
 export type RationaleOutcome = typeof rationaleOutcomes[number]
 export type RationaleSource = { reference: string; note: string }
+export type RecentRationale = {
+  missing: number | null
+  entries: { id: string; revision: number; outcome: RationaleOutcome; reason: string; author: string; recordedAt: string; replaced: boolean }[]
+}
 export type RationaleResult = "saved" | "invalid" | "conflict" | "unavailable"
 
 export function isRationaleOutcome(value: unknown): value is RationaleOutcome {

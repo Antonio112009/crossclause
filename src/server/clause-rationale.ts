@@ -27,23 +27,43 @@ type RationaleInput = {
 
 const pageSize = 30
 
-export function readClauseRationale(pool: Pool, scope: ContractScope, detail: { clause: ClauseId; revision: number; before?: string; entryId?: string }) {
-  const { clause, revision, before, entryId } = detail
+export function readClauseRationale(pool: Pool, scope: ContractScope, detail: {
+  clause: ClauseId; revision: number; before?: string; entryId?: string; limit?: number
+}) {
+  const { clause, revision, before, entryId, limit = pageSize } = detail
   return withOrganisationRead(pool, scope, async client => {
     const keys = [scope.organisationId, scope.projectId, scope.contractId, clause, revision]
-    const { rows: [state] } = await client.query<{ changed: boolean; explained: boolean }>(`
+    const { rows: [state] } = await client.query<{ changed: boolean; missing: number | null }>(`
       SELECT crossclause.saved_clause_changed($1, $2, $3, $5, $4) AS changed,
-        EXISTS (
+        CASE WHEN NOT EXISTS (
           SELECT FROM crossclause.clause_rationale AS entry
           WHERE (entry.organisation_id, entry.project_id, entry.contract_id, entry.clause_id, entry.revision)
-            = ($1, $2, $3, $4, $5) AND entry.outcome = 'change'
+            = ($1, $2, $3, $4, latest.revision) AND entry.outcome = 'change'
             AND NOT EXISTS (
               SELECT FROM crossclause.clause_rationale AS later
               WHERE (later.organisation_id, later.project_id, later.contract_id, later.replaces_id)
                 = (entry.organisation_id, entry.project_id, entry.contract_id, entry.entry_id)
             )
-        ) AS explained
+        ) THEN latest.revision END AS missing
+      FROM (SELECT crossclause.can_discuss_contract($1, $2, $3) AS allowed) AS access
+      LEFT JOIN LATERAL (
+        -- The first revision holds the starting text, which is not a change to explain.
+        SELECT change.revision FROM (
+          SELECT revision, wording, lead(wording) OVER newest AS earlier, lead(revision) OVER newest AS previous
+          FROM (
+            SELECT revision, crossclause.clause_wording(draft -> 'clauses' -> $4) AS wording
+            FROM crossclause.contract_revision
+            WHERE (organisation_id, project_id, contract_id) = ($1, $2, $3) AND revision <= $5
+          ) AS saved
+          WINDOW newest AS (ORDER BY revision DESC)
+        ) AS change
+        WHERE change.previous IS NOT NULL AND change.wording IS DISTINCT FROM change.earlier
+        ORDER BY change.revision DESC
+        LIMIT 1
+      ) AS latest ON true
+      WHERE access.allowed
     `, keys)
+    if (!state) return null
     const { rows } = await client.query<RationaleEntry>(`
       WITH cursor AS (
         SELECT entry_id, recorded_at FROM crossclause.clause_rationale
@@ -71,9 +91,9 @@ export function readClauseRationale(pool: Pool, scope: ContractScope, detail: { 
         AND ($8::uuid IS NULL OR (entry.entry_id = $8 AND entry.revision = $5))
       ORDER BY entry.recorded_at DESC, entry.entry_id DESC
       LIMIT $7
-    `, [...keys, before ?? null, pageSize + 1, entryId ?? null])
-    const entries = rows.slice(0, pageSize)
-    return { ...state, entries, next: rows.length > pageSize ? entries.at(-1)?.id : undefined }
+    `, [...keys, before ?? null, limit + 1, entryId ?? null])
+    const entries = rows.slice(0, limit)
+    return { ...state, entries, next: rows.length > limit ? entries.at(-1)?.id : undefined }
   })
 }
 

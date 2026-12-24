@@ -12,7 +12,8 @@ import { validUuid } from "@/server/organisations"
 
 export async function saveRationale(
   organisationId: string, projectId: string, contractId: string,
-  clause: ClauseId, revision: number, id: string, replaces: string | null, decision: DraftingAnswerReference | null,
+  clause: ClauseId, revision: number, changeRevision: number | null,
+  id: string, replaces: string | null, decision: DraftingAnswerReference | null,
   _previous: RationaleResult | null, form: FormData,
 ): Promise<RationaleResult> {
   if (![organisationId, projectId, contractId].every(validUuid)) return "invalid"
@@ -26,8 +27,11 @@ export async function saveRationale(
     reference: typeof reference === "string" ? reference : "\u0000",
     note: typeof notes[position] === "string" ? notes[position] : "\u0000",
   }))
+  const outcome = form.get("outcome")
+  // A reason belongs to the save that changed the clause, even when later saves changed other clauses.
+  const target = outcome === "change" && !decision && changeRevision ? changeRevision : revision
   const result = await recordClauseRationale(identity.runtime.applicationPool, scope, {
-    clause, revision, id, replaces, decision: decision ?? undefined, outcome: form.get("outcome"), reason: form.get("reason"), sources,
+    clause, revision: target, id, replaces, decision: decision ?? undefined, outcome, reason: form.get("reason"), sources,
   }).catch(() => "unavailable" as const)
   if (result !== "saved") return result
   const path = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/rationale`

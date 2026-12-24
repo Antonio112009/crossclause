@@ -55,7 +55,7 @@ export default async function ClauseRationalePage({ params, searchParams }: {
   ]).catch(() => undefined)
   if (!rationale) return <IdentityUnavailable />
   const [detail, draftAnswer] = rationale
-  if (entry && !detail.entries.length) notFound()
+  if (!detail || (entry && !detail.entries.length)) notFound()
   if (decision && !draftAnswer) notFound()
   const [t, proposalText, format] = await Promise.all([
     getTranslations("clauseRationale"), getTranslations("clauseProposal"), getFormatter(),
@@ -63,7 +63,10 @@ export default async function ClauseRationalePage({ params, searchParams }: {
   const href = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}`
   const currentPage = contractLink(href + "/rationale", { clause, revision: saved.revision })
   const title = targetTitle(clause, saved.draft.clauses)
-  const write = saveRationale.bind(null, organisationId, projectId, contractId, clause, saved.revision)
+  // The first revision holds the starting text, so it has no change to explain.
+  const changed = detail.changed && saved.revision > 1
+  const write = saveRationale.bind(null, organisationId, projectId, contractId, clause, saved.revision,
+    changed ? saved.revision : detail.missing)
 
   return <RecheckOnRestore><WorkspaceShell organisationId={organisationId} projectId={projectId}>
     <Link href={contractLink(href, { clause, revision: selectedRevision ?? undefined })} className="workspace-back">
@@ -74,7 +77,12 @@ export default async function ClauseRationalePage({ params, searchParams }: {
       <section className="workspace-projects" aria-labelledby="rationale-wording">
         <h2 id="rationale-wording">{t("wording", { revision: saved.revision })}</h2>
         <InspectorPassage order={clauseOutline(saved.draft)} body={saved.draft.clauses[clause]} />
-        {detail.changed && !detail.explained && <p role="status" className="role-label">{t("missingReason")}</p>}
+        {detail.missing === saved.revision ? <p role="status" className="role-label">{t("missingReason")}</p>
+          : detail.missing && <p role="status">{t("missingReasonAt", { revision: detail.missing })}{" "}
+            <Link className="stored-project-link" href={contractLink(href, { clause, revision: detail.missing })}>
+              {t("openRevision", { revision: detail.missing })}
+            </Link>
+          </p>}
       </section>
       <section className="workspace-projects" aria-labelledby="rationale-history">
         <h2 id="rationale-history">{t("history")}</h2>
@@ -86,12 +94,12 @@ export default async function ClauseRationalePage({ params, searchParams }: {
             <p>{t("summariseAnswer")}</p>
             <p className="clause-note-body">{draftAnswer.body}</p>
           </>}
-          <RationaleForm key={decision?.id} changed={detail.changed} initialReason={draftAnswer.reason ?? ""}
+          <RationaleForm key={decision?.id} changed={changed} initialReason={draftAnswer.reason ?? ""}
             action={write.bind(null, randomUUID(), null, decision)} />
           <Link className="stored-project-link mt-3" href={currentPage}>{t("cancelAnswer")}</Link>
         </section> : head.canEdit && <details className="snapshot-signing-form">
           <summary>{t("add")}</summary>
-          <RationaleForm changed={detail.changed} action={write.bind(null, randomUUID(), null, null)} />
+          <RationaleForm changed={changed || detail.missing !== null} action={write.bind(null, randomUUID(), null, null)} />
         </details>}
         {detail.entries.length ? <ol className="clause-note-list">
           {detail.entries.map(entry => <li className="clause-note scroll-mt-6" key={entry.id} id={"rationale-" + entry.id}>
@@ -119,8 +127,8 @@ export default async function ClauseRationalePage({ params, searchParams }: {
             </footer>
             {head.canEdit && !entry.replaced && entry.outcome !== "superseded" && <details className="snapshot-signing-form">
               <summary>{t("manage")}</summary>
-              <RationaleForm changed={detail.changed} previous={entry}
-                action={saveRationale.bind(null, organisationId, projectId, contractId, clause, entry.revision, randomUUID(), entry.id, null)} />
+              <RationaleForm changed={changed} previous={entry}
+                action={saveRationale.bind(null, organisationId, projectId, contractId, clause, entry.revision, null, randomUUID(), entry.id, null)} />
             </details>}
           </li>)}
         </ol> : <p className="projects-empty">{t("empty")}</p>}

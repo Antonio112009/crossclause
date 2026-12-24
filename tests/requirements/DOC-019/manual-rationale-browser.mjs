@@ -107,7 +107,7 @@ try {
   await open.click()
   await owner.getByRole("heading", { name: "Saved wording · Revision 4" }).waitFor()
   await item(owner, superseded).getByRole("link", { name: "Open revision 3", exact: true }).waitFor()
-  assert.equal(await missing.count(), 0)
+  await owner.getByRole("status").getByText("The change in revision 3 has no recorded reason.", { exact: false }).waitFor()
   const print = await owner.request.get(contract + "/versions/" + snapshot.id + "/print/content")
   assert.equal(print.status(), 200)
   const html = await print.text()
