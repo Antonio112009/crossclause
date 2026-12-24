@@ -80,11 +80,11 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**48 of 155 requirements verified.**
+**50 of 155 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 48 / 68 | 20 |
+| M0 | 50 / 68 | 18 |
 | M1 | 0 / 83 | 83 |
 | M2 | 0 / 4 | 4 |
 
@@ -105,7 +105,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · B · Workspace — 10/14</summary>
+<summary>M0 · B · Workspace — 12/14</summary>
 
 - [x] [OPS-006](docs/requirements/operations.md#ops-006) Support comfortable reading · `verified` · `passed`
 - [ ] [ORG-007](docs/requirements/workspace.md#org-007) Maintain company details · `draft` · `partial`
@@ -119,8 +119,8 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [x] [UX-010](docs/requirements/interface.md#ux-010) Keep the contract visually prominent · `verified` · `passed`
 - [x] [UX-015](docs/requirements/interface.md#ux-015) Choose the sheet appearance while editing · `verified` · `passed`
 - [ ] [UX-019](docs/requirements/interface.md#ux-019) Move between workspace sections from a side menu · `draft` · `partial`
-- [ ] [UX-020](docs/requirements/interface.md#ux-020) See what needs attention in an organisation or project · `draft` · `partial`
-- [ ] [UX-021](docs/requirements/interface.md#ux-021) Jump to a project, contract or section · `draft` · `partial`
+- [x] [UX-020](docs/requirements/interface.md#ux-020) See what needs attention in an organisation or project · `verified` · `passed`
+- [x] [UX-021](docs/requirements/interface.md#ux-021) Jump to a project, contract or section · `verified` · `passed`
 
 </details>
 
