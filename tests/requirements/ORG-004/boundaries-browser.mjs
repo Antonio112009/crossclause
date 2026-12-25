@@ -6,6 +6,8 @@ import { join } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
 import { Pool } from "pg"
 import { chromium } from "playwright"
+import { PNG } from "pngjs"
+import { plainLetterhead } from "../../../src/lib/letterheads.ts"
 import { referenceVariable } from "../../../src/lib/contract-references.ts"
 import { contractComparisonHref } from "../../../src/lib/contract-tabs.ts"
 import { createOrganisationClient, linkProjectClient } from "../../../src/server/clients.ts"
@@ -16,10 +18,11 @@ import { createClauseNote } from "../../../src/server/contract-notes.ts"
 import { linkContractClause } from "../../../src/server/contract-references.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { setContractTag } from "../../../src/server/contract-tags.ts"
-import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { changeContractLetterhead, createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { enqueueIntegrityRun } from "../../../src/server/integrity-runs.ts"
+import { saveLetterhead } from "../../../src/server/letterheads.ts"
 import { changeOrganisationIsolation, readOrganisationIsolation } from "../../../src/server/organisation-isolation.ts"
-import { createOrganisation } from "../../../src/server/organisations.ts"
+import { createOrganisation, listOrganisationMembers, revokeOrganisationMember } from "../../../src/server/organisations.ts"
 import { listProjectAccess, revokeProjectAccess } from "../../../src/server/project-access.ts"
 import { createProjectFolder } from "../../../src/server/project-folders.ts"
 import { createProjectTemplate } from "../../../src/server/project-templates.ts"
@@ -107,6 +110,13 @@ try {
   const run = randomUUID()
   assert(await enqueueIntegrityRun(pool, lost, snapshot.id, run, 3))
 
+  const letterhead = randomUUID()
+  const image = new PNG({ width: 80, height: 24 })
+  image.data.fill(120)
+  const logo = new File([PNG.sync.write(image)], "logo.png", { type: "image/png" })
+  assert.equal(await saveLetterhead(pool, lost, { id: letterhead, base: 0, requestId: randomUUID(), logo, details: { ...plainLetterhead, name: "Zephyrine layout" } }), "saved")
+  assert.equal((await changeContractLetterhead(pool, lost, { requestId: randomUUID(), base: 2, selection: { id: letterhead, version: 1 } })).status, "saved")
+
   const link = { id: randomUUID(), projectId: lost.projectId, contractId: lost.contractId, clause, revision: 2,
     relationship: "obligation", wording: "a link" }
   assert(await linkContractClause(pool, kept, link))
@@ -153,14 +163,16 @@ try {
     [contractRoute + "/preview"]: { search: "?revision=2" },
     [contractRoute + "/preview/pdf"]: { search: "?revision=2" },
     [contractRoute + "/proposals"]: { search: `?clause=${clause}` },
-    [contractRoute + "/proposals/open"]: { search: `?clause=${clause}&revision=2` },
+    [contractRoute + "/proposals/open"]: { search: `?clause=${clause}&revision=3` },
     [contractRoute + "/rationale"]: { search: `?clause=${clause}&revision=2` },
     [contractRoute + "/rationale/recent"]: { search: `?clause=${clause}&revision=2` },
-    [contractRoute + "/references"]: { body: { action: "confirm", id: randomUUID(), revision: 2, wording: "" } },
+    [contractRoute + "/references"]: { body: { action: "link", id: randomUUID(), revision: 2, clause: open.order[0],
+      wording: "a link", relationship: "obligation", target: { projectId: kept.projectId, contractId: kept.contractId } } },
     [contractRoute + "/versions/search"]: { search: "?revision=2" },
     "workspace/[organisationId]/projects/[projectId]/templates/project": { search: `?template=${template.id}&version=${template.version}` },
   }
-  const targets = (await routes()).flatMap(({ path, methods }) => methods.map(method => ({ path, method, ...details[path] })))
+  const file = { path: contractRoute + "/preview", method: "GET", search: "?revision=3&asset=logo" }
+  const targets = (await routes()).flatMap(({ path, methods }) => methods.map(method => ({ path, method, ...details[path] }))).concat(file)
   async function visit(page, target, ids) {
     const address = `${origin}/${target.path}`.replace("[organisationId]", ids.organisationId ?? organisationId)
       .replace("[projectId]", ids.projectId ?? lost.projectId).replace("[contractId]", ids.contractId ?? lost.contractId)
@@ -178,6 +190,7 @@ try {
     if (streamed) abort.abort()
     return { status: response.status, text, cache: response.headers.get("cache-control") ?? "" }
   }
+  assert.equal((await owner.request.get(origin + contractPath(lost) + "/preview" + file.search)).headers()["content-type"], "image/png")
   const failures = []
   const label = target => `${target.method} ${target.path.replace("workspace/[organisationId]", "")}`
   const check = (condition, target, note) => { if (!condition) failures.push(`${label(target)} ${note}`) }
@@ -191,16 +204,18 @@ try {
 
   // The owner reaches each address, so a later refusal is about access. Two need more than access:
   // chat is off by default and a cursor belongs to a tab with an open event stream.
-  // The other three are a redirect to the named versions, an unknown reference and a PDF without its renderer.
+  // The others save a link, open the named versions or lack the PDF renderer.
   const expected = {
     "GET workspace/[organisationId]/compare": 307,
-    [`POST ${contractRoute}/references`]: 409,
+    [`POST ${contractRoute}/references`]: 204,
     [`POST ${contractRoute}/preview/pdf`]: 503,
     [`GET ${contractRoute}/versions/[snapshotId]/print/pdf`]: 503,
   }
+  const opened = new Map()
   const conditional = ["chat", "events"].map(name => `POST ${contractRoute}/${name}`)
   await each(async target => {
-    const { status, cache } = await visit(owner, target, {})
+    const { status, cache, text } = await visit(owner, target, {})
+    opened.set(target, { status, named: secret.test(text) })
     if (conditional.includes(`${target.method} ${target.path}`)) return
     check(status === (expected[`${target.method} ${target.path}`] ?? 200), target, `owner ${status}`)
     check(/no-store/.test(cache), target, `cache ${cache}`)
@@ -224,6 +239,27 @@ try {
   }
   assert((await references(revoked)).includes(lost.contractId))
   assert.match(await text(revoked, openPages[1]), secret)
+  // A name can only disappear from an organisation page that showed it. These never do.
+  assert.deepEqual([...opened].filter(([target, item]) => !item.named && !target.path.includes("[projectId]"))
+    .map(([target]) => target.path.split("[organisationId]")[1]).sort(),
+  ["", "/clients/copy", "/compare", "/members", "/ownership", "/profile", "/project-deletions", "/search/organisations", "/security"])
+  // Restricted identifiers may also arrive in the query of a page that stays open.
+  const query = (project, contract, folderId, snapshotId) => [
+    `/projects/${kept.projectId}/map?contract=${contract}&clause=${clause}`,
+    `/projects/${kept.projectId}/folders?folder=${folderId}`,
+    `/projects/${kept.projectId}/templates/project?contract=${contract}&snapshot=${snapshotId}`,
+    `/search?project=${project}`,
+    `/notifications?project=${project}`,
+  ]
+  const destinations = [`project=${lost.projectId}&contract=${lost.contractId}`, "contracts"]
+  const destination = async (page, search) => {
+    const response = await page.request.get(`${origin}${contractPath(kept)}/references?${search}`)
+    return { status: response.status(), text: await response.text() }
+  }
+  for (const search of destinations) assert.match((await destination(owner, search)).text, secret, search)
+  const asked = query(lost.projectId, lost.contractId, folder, snapshot.id)
+  // A folder or template page never takes its source from another project, even for the owner.
+  for (const path of asked) assert.equal(secret.test(await text(owner, path)), !/folders|templates/.test(path), path)
   const before = await visit(revoked, targets.find(target => target.path === contractRoute), {})
   assert.equal(before.status, 200)
   assert.match(before.text, secret)
@@ -241,6 +277,7 @@ try {
       const absent = await visit(revoked, target, target.path.includes("[contractId]")
         ? { projectId: randomUUID(), contractId: randomUUID() } : { projectId: randomUUID() })
       check(after.status === absent.status && after.status >= 400, target, `revoked ${after.status} ${absent.status}`)
+      check(after.status !== opened.get(target).status || conditional.includes(`${target.method} ${target.path}`), target, "same status as the owner")
     }
   })
   assert.deepEqual(failures, [])
@@ -258,6 +295,13 @@ try {
   const remaining = await references(revoked)
   assert.equal(remaining, await references(people.twin.page))
   assert(!secret.test(remaining) && !remaining.includes(lost.contractId) && !remaining.includes(lost.projectId))
+  for (const [index, path] of query(...Array.from({ length: 4 }, randomUUID)).entries()) {
+    const shown = await text(revoked, asked[index])
+    assert.doesNotMatch(shown, secret, asked[index])
+    assert.equal(shown, await text(revoked, path), asked[index])
+  }
+  assert.deepEqual(await destination(revoked, destinations[0]), await destination(revoked, `project=${randomUUID()}&contract=${randomUUID()}`))
+  assert.doesNotMatch((await destination(revoked, destinations[1])).text, secret)
   for (const path of ["compare", "search/compare"]) {
     const target = targets.find(item => item.path === "workspace/[organisationId]/" + path)
     assert.equal((await visit(revoked, target, {})).status, 404, path)
@@ -298,6 +342,7 @@ try {
     if (item.columns.includes("organisation_id")) {
       const own = ["organisation_id", organisationId]
       if (await count(actorId, "", item, own)) exposed.push(item.name + " without an organisation")
+      if (await count("", organisationId, item, own)) exposed.push(item.name + " without an actor")
       if (await count(people.outsider.id, organisationId, item, own)) exposed.push(item.name + " to an outsider")
     }
     if (item.columns.includes("project_id")) {
@@ -339,12 +384,13 @@ try {
         else written.push(`${kind} ${name} ${result.message ?? result.rowCount}`)
       }
       // The same statement reaches the record for its owner.
-      if (kind !== "insert" && !(await run(actorId)).rowCount) inert.push(name)
+      const control = await run(actorId)
+      if (kind === "insert" ? control.code === "42501" : !control.rowCount) inert.push(`${kind} ${name}`)
     }
   }
   assert.deepEqual(written, [])
   // Only a worker finishes a check and an accepted invitation is final, even for the owner.
-  assert.deepEqual(inert, ["integrity_run", "project_invitation"])
+  assert.deepEqual(inert, ["update integrity_run", "update project_invitation"])
   assert(refused.insert >= 30 && refused.update >= 12 && refused.delete >= 2, JSON.stringify(refused))
 
   // Functions that run with wider rights repeat the check themselves.
@@ -411,6 +457,22 @@ try {
     assert.deepEqual(await visible(people.revoked.id), [organisationId])
     assert.deepEqual(await visible(people.outsider.id), [elsewhere.organisationId])
   }
+
+  // Someone removed from the organisation is an outsider from the next request.
+  const { page: removed } = people.twin
+  assert.match(await text(removed, ""), /Quillon/)
+  const member = (await listOrganisationMembers(pool, kept)).find(person => person.id === twin)
+  assert(await revokeOrganisationMember(pool, kept, { accountId: twin, version: member.version, requestId: randomUUID() }))
+  await each(async target => {
+    const after = await visit(removed, target, { projectId: kept.projectId, contractId: kept.contractId })
+    const missing = await visit(removed, target, { organisationId: randomUUID() })
+    check(after.status === missing.status && after.status >= 400 && !/Quillon|Zephyrine/.test(after.text), target, `removed ${after.status} ${missing.status}`)
+  })
+  assert.deepEqual(failures, [])
+  for (const item of readable.filter(item => item.columns.includes("organisation_id"))) {
+    if (await count(twin, organisationId, item, ["organisation_id", organisationId])) exposed.push(item.name + " after removal")
+  }
+  assert.deepEqual(exposed, [])
 } finally {
   await Promise.all([browser.close(), pool.end(), admin.end()])
 }
