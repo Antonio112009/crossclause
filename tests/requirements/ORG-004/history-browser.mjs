@@ -82,6 +82,17 @@ try {
   await Promise.all([reopened, slow.goBack()])
   await slow.close()
 
+  // Forward leads to a contract that was open before Back.
+  const ahead = await context.newPage()
+  ahead.setDefaultTimeout(7500)
+  await ahead.goto(project)
+  await ahead.getByRole("link", { name: /Zephyrine agreement/ }).first().click()
+  await ahead.waitForURL(/\/contracts\/[a-f0-9-]+/)
+  await ahead.getByRole("textbox", { name: "Agreement text", exact: true }).waitFor()
+  await ahead.goBack()
+  await ahead.waitForURL(project)
+  await ahead.getByRole("link", { name: /Zephyrine agreement/ }).first().waitFor()
+
   const person = (await listProjectAccess(pool, scope)).find(item => item.email === invitee.email)
   assert(await revokeProjectAccess(pool, scope, person.id, person.grantVersion))
   const shown = []
@@ -94,6 +105,11 @@ try {
     await page.close()
   }
   assert.deepEqual(shown, [])
+  const forward = ahead.waitForResponse(response => response.url().includes("/contracts/") && response.request().isNavigationRequest())
+  await ahead.goForward()
+  assert.equal((await forward).status(), 404)
+  await ahead.waitForLoadState()
+  assert.doesNotMatch(await visibleText(ahead), secret)
 
   // A move within one page keeps it open. Leaving unsaved text still asks first, and staying keeps the address.
   await owner.goto(project)
