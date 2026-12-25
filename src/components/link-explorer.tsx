@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { ArrowLeft, CircleAlert } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
-import type { LinkQuote } from "@/lib/link-map"
+import type { ReferenceRelationship } from "@/lib/contract"
+import { linkTypes, type LinkQuote } from "@/lib/link-map"
 import { affectedNodes, type NodeKey, type ProjectMap, type ProjectMapLink } from "@/lib/project-link-map"
 
 const context = 50
@@ -39,6 +40,10 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
     for (const { from, to } of links) for (const key of [from, to]) counts.set(key, (counts.get(key) ?? 0) + 1)
     return counts
   }, [links])
+  const present = useMemo(() => linkTypes.filter(type => links.some(link => link.types.includes(type))), [links])
+  const [chosen, setChosen] = useState<ReferenceRelationship>()
+  // The last link of the chosen type can leave the map while it is open.
+  const filter = chosen && present.length > 1 && present.includes(chosen) ? chosen : undefined
   const [visited, setVisited] = useState<NodeKey[]>(start ? [start] : [])
   // Clauses can leave the map while it is open.
   const trail = visited.filter(key => clauses.has(key))
@@ -72,6 +77,12 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
   const direct = links.filter(link => link.to === current).sort((a, b) => Number(outside(b.from)) - Number(outside(a.from)))
   const further = affected.filter(({ via }) => via.length)
   const affectedOutside = affected.filter(({ id }) => outside(id)).length
+  const matches = (link: ProjectMapLink) => !filter || link.types.includes(filter)
+  const shownReliesOn = reliesOn.filter(matches)
+  const hidden = reliesOn.length - shownReliesOn.length
+  const shownDirect = direct.filter(matches)
+  // Every clause to check stays in view, whatever the filter.
+  const otherDirect = direct.filter(link => !matches(link))
   const broken = unresolved.filter(link => link.from === current)
 
   function place(key: NodeKey) {
@@ -129,6 +140,12 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
     <div className="link-view">
       {note}
       {links.length === 0 && <p className="link-map-empty">{t("noLinks")}</p>}
+      {present.length > 1 && <div className="link-filter" role="group" aria-label={t("filter")}>
+        <Button size="sm" variant="outline" aria-pressed={!filter} onClick={() => setChosen(undefined)}>{t("allTypes")}</Button>
+        {present.map(type => <Button key={type} size="sm" variant="outline" aria-pressed={filter === type} onClick={() => setChosen(type)}>
+          {typeText(type)} <span className="link-count">{[...reliesOn, ...direct].filter(link => link.types.includes(type)).length}</span>
+        </Button>)}
+      </div>}
       <div className="link-columns">
         <section className="link-selected" aria-label={t("selected")}>
           <h3>{t("selected")}</h3>
@@ -149,12 +166,16 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
         <section className="link-relies" aria-label={t("reliesOn")}>
           <h3>{t("reliesOn")}</h3>
           <p>{t("reliesOnHint")}</p>
-          {reliesOn.length ? <ul>{reliesOn.map(link => card(link.to, link))}</ul> : <p className="link-none">{t("reliesOnNone")}</p>}
+          {shownReliesOn.length > 0 && <ul className="link-direct">{shownReliesOn.map(link => card(link.to, link))}</ul>}
+          {!reliesOn.length && <p className="link-none">{t("reliesOnNone")}</p>}
+          {hidden > 0 && <p className="link-hidden">{t("hiddenLinks", { count: hidden })}</p>}
         </section>
         <section className="link-dependent" aria-label={t("affected")}>
           <h3>{t("affected")}</h3>
           <p>{t("affectedHint", { count: affected.length })}{affectedOutside > 0 && " " + t("affectedOutside", { count: affectedOutside })}</p>
-          {direct.length ? <ul>{direct.map(link => card(link.from, link))}</ul> : <p className="link-none">{t("affectedNone")}</p>}
+          {shownDirect.length > 0 && <ul className="link-direct">{shownDirect.map(link => card(link.from, link))}</ul>}
+          {!direct.length && <p className="link-none">{t("affectedNone")}</p>}
+          {otherDirect.length > 0 && <><h4>{t("otherTypes")}</h4><ul className="link-direct">{otherDirect.map(link => card(link.from, link))}</ul></>}
           {further.length > 0 && <><h4>{t("further")}</h4><ul>{further.map(({ id, via }) => card(id, undefined, via))}</ul></>}
         </section>
       </div>

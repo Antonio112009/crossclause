@@ -70,6 +70,8 @@ Decision of 24 December 2026: quick search uses the same dialogue as the editorâ
 
 Decision of 25 December 2026: the map shows one clause between the clauses it relies on and the clauses that change with it ([LNK-012](requirements/connections.md#lnk-012)). Each card quotes the words that make the reference, so the reader never has to trace a line. It replaces the arc diagram of 23 December, which drew every link of a contract at once and became a tangle in a contract with fifteen links. The selected clause has the primary border. Contract names on cards from other contracts use the primary colour.
 
+Decision of 25 December 2026: the link type filter is a row of buttons above the columns. It hides cards only among the clauses relied on. The clauses to check are reordered and never hidden, so a filter cannot make an edit look safer than it is.
+
 Decision of 25 December 2026: the editor shows the project menu to the left of the outline from 1440 px and over the page on narrower screens ([UX-019](requirements/interface.md#ux-019)). A new tab is a page rather than a dialogue, so closing the last contract has somewhere to lead ([UX-003](requirements/interface.md#ux-003)).
 
 ## Component recipes
