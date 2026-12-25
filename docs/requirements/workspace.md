@@ -72,7 +72,7 @@ After moving between workspace pages within the application, Back and Forward lo
 
 **Acceptance.** An unauthorised ID looks absent. Revocation hides names, excerpts, counts and previously generated reports even via old links and the Back button.
 
-**Evidence.** [Database role context, two-company boundaries and revocation](../../tests/requirements/ORG-004/postgres-access.test.mjs). [Returning with Back and Forward to organisation, project and contract pages after access is revoked](../../tests/requirements/ORG-004/history.test.mjs) in Chromium. [Every workspace address, table and stored record as an outsider and a revoked colleague](../../tests/requirements/ORG-004/boundaries.test.mjs). [Background checks requested before access was revoked](../../tests/requirements/REV-001/queue.test.mjs).
+**Evidence.** [Database role context, two-company boundaries and revocation](../../tests/requirements/ORG-004/postgres-access.test.mjs). [Returning with Back and Forward to organisation, project and contract pages after access is revoked](../../tests/requirements/ORG-004/history.test.mjs) in Chromium. [Every workspace address, table, stored record and privileged database function as an outsider and a revoked colleague, with links from a contract that stays open](../../tests/requirements/ORG-004/boundaries.test.mjs). [Background checks requested before access was revoked](../../tests/requirements/REV-001/queue.test.mjs). [An open draft closes after access is revoked](../../tests/requirements/COL-002/presence.test.mjs). [Logo files for a colleague without the project](../../tests/requirements/TPL-008/logo.test.mjs).
 
 <a id="org-005"></a>
 ### ORG-005 · M1 · draft · Describe the parties

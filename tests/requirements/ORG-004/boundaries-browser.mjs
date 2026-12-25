@@ -6,11 +6,14 @@ import { join } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
 import { Pool } from "pg"
 import { chromium } from "playwright"
+import { referenceVariable } from "../../../src/lib/contract-references.ts"
 import { contractComparisonHref } from "../../../src/lib/contract-tabs.ts"
 import { createOrganisationClient, linkProjectClient } from "../../../src/server/clients.ts"
 import { recordClauseProposal } from "../../../src/server/clause-proposals.ts"
 import { recordClauseRationale } from "../../../src/server/clause-rationale.ts"
+import { saveCompanyBankDetails } from "../../../src/server/company-bank-details.ts"
 import { createClauseNote } from "../../../src/server/contract-notes.ts"
+import { linkContractClause } from "../../../src/server/contract-references.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { setContractTag } from "../../../src/server/contract-tags.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
@@ -104,6 +107,14 @@ try {
   const run = randomUUID()
   assert(await enqueueIntegrityRun(pool, lost, snapshot.id, run, 3))
 
+  const link = { id: randomUUID(), projectId: lost.projectId, contractId: lost.contractId, clause, revision: 2,
+    relationship: "obligation", wording: "a link" }
+  assert(await linkContractClause(pool, kept, link))
+  const { draft: open } = await readContract(pool, kept)
+  open.clauses[open.order[0]].content = [{ type: "paragraph", content: [{ type: "textVariable", attrs: referenceVariable(link.id, "a link") }] }]
+  assert.equal((await saveContract(pool, kept, { requestId: randomUUID(), base: 1, draft: open })).status, "saved")
+  assert.equal(await saveCompanyBankDetails(pool, kept, { base: 0, requestId: randomUUID(), instructions: "Zephyrine account 12345678" }), "saved")
+
   // One editor loses the project, a second never had it and a third belongs to another company.
   const project = scope => `${origin}/workspace/${scope.organisationId}/projects/${scope.projectId}`
   const people = {}
@@ -180,11 +191,18 @@ try {
 
   // The owner reaches each address, so a later refusal is about access. Two need more than access:
   // chat is off by default and a cursor belongs to a tab with an open event stream.
+  // The other three are a redirect to the named versions, an unknown reference and a PDF without its renderer.
+  const expected = {
+    "GET workspace/[organisationId]/compare": 307,
+    [`POST ${contractRoute}/references`]: 409,
+    [`POST ${contractRoute}/preview/pdf`]: 503,
+    [`GET ${contractRoute}/versions/[snapshotId]/print/pdf`]: 503,
+  }
   const conditional = ["chat", "events"].map(name => `POST ${contractRoute}/${name}`)
   await each(async target => {
     const { status, cache } = await visit(owner, target, {})
     if (conditional.includes(`${target.method} ${target.path}`)) return
-    check(status !== 404 && status < 500 || target.path.endsWith("/pdf") && status === 503, target, `owner ${status}`)
+    check(status === (expected[`${target.method} ${target.path}`] ?? 200), target, `owner ${status}`)
     check(/no-store/.test(cache), target, `cache ${cache}`)
   })
   const text = async (page, path) => {
@@ -198,6 +216,14 @@ try {
   }
   const lists = ["", "/questions", "/notifications", "/search"]
   for (const path of lists) assert.match(await text(revoked, path), secret, path)
+  const openPages = [`/projects/${kept.projectId}`, `/projects/${kept.projectId}/map`, `/projects/${kept.projectId}/contracts/${kept.contractId}`]
+  const references = async page => {
+    const response = await page.request.get(origin + contractPath(kept) + "/references")
+    assert.equal(response.status(), 200)
+    return response.text()
+  }
+  assert((await references(revoked)).includes(lost.contractId))
+  assert.match(await text(revoked, openPages[1]), secret)
   const before = await visit(revoked, targets.find(target => target.path === contractRoute), {})
   assert.equal(before.status, 200)
   assert.match(before.text, secret)
@@ -220,32 +246,51 @@ try {
   assert.deepEqual(failures, [])
 
   // Lists and counts match those of a colleague who never had the project.
-  for (const path of lists) {
-    assert.equal(await text(revoked, path), await text(people.twin.page, path), path)
+  for (const path of [...lists, ...openPages]) {
+    const shown = await text(revoked, path)
+    assert.doesNotMatch(shown, secret, path)
+    // A contract also shows who else has it open.
+    if (path !== openPages[2]) assert.equal(shown, await text(people.twin.page, path), path)
+  }
+  await Promise.all([revoked, people.twin.page].map(page => page.goto(origin + "/workspace")))
+  assert.equal(await revoked.locator("main").innerText(), await people.twin.page.locator("main").innerText())
+  // The link itself stays, without a name or an address for its destination.
+  const remaining = await references(revoked)
+  assert.equal(remaining, await references(people.twin.page))
+  assert(!secret.test(remaining) && !remaining.includes(lost.contractId) && !remaining.includes(lost.projectId))
+  for (const path of ["compare", "search/compare"]) {
+    const target = targets.find(item => item.path === "workspace/[organisationId]/" + path)
+    assert.equal((await visit(revoked, target, {})).status, 404, path)
   }
 
   // Every table holding records checks each row, even for its owner.
   const { rows: relations } = await admin.query(`
-    SELECT c.oid::integer AS oid, c.relname AS name, c.relkind AS kind, c.relrowsecurity AND c.relforcerowsecurity AS guarded,
+    SELECT c.oid::integer AS oid, c.relname AS name, c.relkind AS kind, c.relrowsecurity AND c.relforcerowsecurity AS guarded, c.reloptions AS options,
       has_table_privilege('crossclause_app', c.oid, 'SELECT') AS readable,
       ARRAY(SELECT a.attname::text FROM pg_attribute AS a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped) AS columns
     FROM pg_class AS c WHERE c.relnamespace = 'crossclause'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm') ORDER BY c.relname`)
   assert.deepEqual(relations.filter(item => ["r", "p"].includes(item.kind) && !item.guarded).map(item => item.name), ["owner_bootstrap", "schema_migration"])
   assert.deepEqual(relations.filter(item => ["owner_bootstrap", "schema_migration"].includes(item.name) && item.readable), [])
+  const views = relations.filter(item => item.kind === "v")
+  assert(views.length)
+  assert.deepEqual(views.filter(item => !item.options?.includes("security_invoker=true")).map(item => item.name), [])
   const readable = relations.filter(item => item.readable)
-  async function count(actor, organisation, item, filter) {
+  const become = (connection, actor, organisation) => connection.query(
+    "SELECT set_config('crossclause.actor_id', $1, true), set_config('crossclause.organisation_id', $2, true)", [actor, organisation])
+  // Nothing tried here is kept.
+  async function attempt(actor, organisation, operation) {
     const connection = await pool.connect()
     try {
-      await connection.query("BEGIN READ ONLY")
-      await connection.query("SELECT set_config('crossclause.actor_id', $1, true), set_config('crossclause.organisation_id', $2, true)", [actor, organisation])
-      const { rows: [{ total }] } = await connection.query(
-        `SELECT count(*)::integer AS total FROM crossclause.${item.name}${filter ? ` WHERE ${filter[0]} = $1` : ""}`, filter ? [filter[1]] : [])
-      return total
+      await connection.query("BEGIN")
+      await become(connection, actor, organisation)
+      return await operation(connection)
     } finally {
       await connection.query("ROLLBACK")
       connection.release()
     }
   }
+  const count = (actor, organisation, item, filter) => attempt(actor, organisation, async connection => (await connection.query(
+    `SELECT count(*)::integer AS total FROM crossclause.${item.name}${filter ? ` WHERE ${filter[0]} = $1` : ""}`, filter ? [filter[1]] : [])).rows[0].total)
   const exposed = []
   let populated = 0
   for (const item of readable) {
@@ -270,37 +315,102 @@ try {
       ARRAY(SELECT a.attname::text FROM pg_attribute AS a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
         AND has_column_privilege('crossclause_app', c.oid, a.attnum, 'INSERT')) AS inserts,
       ARRAY(SELECT a.attname::text FROM pg_attribute AS a WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
-        AND has_column_privilege('crossclause_app', c.oid, a.attnum, 'UPDATE')) AS updates
+        AND has_column_privilege('crossclause_app', c.oid, a.attnum, 'UPDATE')) AS updates,
+      EXISTS (SELECT FROM pg_attribute AS a WHERE a.attrelid = c.oid AND a.attname = 'project_id') AS project
     FROM pg_class AS c WHERE c.relnamespace = 'crossclause'::regnamespace AND c.relkind = 'r'
-      AND EXISTS (SELECT FROM pg_attribute AS a WHERE a.attrelid = c.oid AND a.attname = 'project_id') ORDER BY c.relname`)
+      AND EXISTS (SELECT FROM pg_attribute AS a WHERE a.attrelid = c.oid AND a.attname = 'organisation_id') ORDER BY c.relname`)
   const written = []
   const refused = { insert: 0, update: 0, delete: 0 }
-  for (const { name, deletes, inserts, updates } of writable) {
-    const { rows: [record] } = await admin.query(`SELECT to_jsonb(item) AS value FROM crossclause.${name} AS item WHERE project_id = $1 LIMIT 1`, [lost.projectId])
+  const inert = []
+  for (const { name, deletes, inserts, updates, project } of writable) {
+    const [key, id] = project ? ["project_id", lost.projectId] : ["organisation_id", organisationId]
+    const { rows: [record] } = await admin.query(`SELECT to_jsonb(item) AS value FROM crossclause.${name} AS item WHERE ${key} = $1 LIMIT 1`, [id])
     if (!record) continue
-    const attempts = [
-      deletes && ["delete", `DELETE FROM crossclause.${name} WHERE project_id = $1`, [lost.projectId]],
-      updates.length && ["update", `UPDATE crossclause.${name} SET ${updates[0]} = ${updates[0]} WHERE project_id = $1`, [lost.projectId]],
+    const statements = [
+      deletes && ["delete", `DELETE FROM crossclause.${name} WHERE ${key} = $1`, [id]],
+      updates.length && ["update", `UPDATE crossclause.${name} SET ${updates[0]} = ${updates[0]} WHERE ${key} = $1`, [id]],
       inserts.length && ["insert", `INSERT INTO crossclause.${name} (${inserts}) SELECT ${inserts} FROM jsonb_populate_record(NULL::crossclause.${name}, $1)`, [record.value]],
     ].filter(Boolean)
-    for (const person of [people.revoked.id, people.outsider.id]) {
-      for (const [kind, statement, values] of attempts) {
-        const connection = await pool.connect()
-        try {
-          await connection.query("BEGIN")
-          await connection.query("SELECT set_config('crossclause.actor_id', $1, true), set_config('crossclause.organisation_id', $2, true)", [person, organisationId])
-          const result = await connection.query(statement, values).catch(error => error)
-          if (result instanceof Error ? result.code === "42501" : result.rowCount === 0) refused[kind] += 1
-          else written.push(`${kind} ${name} ${result.message ?? result.rowCount}`)
-        } finally {
-          await connection.query("ROLLBACK")
-          connection.release()
-        }
+    for (const [kind, statement, values] of statements) {
+      const run = person => attempt(person, organisationId, connection => connection.query(statement, values).catch(error => error))
+      for (const person of project ? [people.revoked.id, people.outsider.id] : [people.outsider.id]) {
+        const result = await run(person)
+        if (result instanceof Error ? result.code === "42501" : result.rowCount === 0) refused[kind] += 1
+        else written.push(`${kind} ${name} ${result.message ?? result.rowCount}`)
       }
+      // The same statement reaches the record for its owner.
+      if (kind !== "insert" && !(await run(actorId)).rowCount) inert.push(name)
     }
   }
   assert.deepEqual(written, [])
-  assert(refused.insert >= 20 && refused.update >= 6 && refused.delete >= 2, JSON.stringify(refused))
+  // Only a worker finishes a check and an accepted invitation is final, even for the owner.
+  assert.deepEqual(inert, ["integrity_run", "project_invitation"])
+  assert(refused.insert >= 30 && refused.update >= 12 && refused.delete >= 2, JSON.stringify(refused))
+
+  // Functions that run with wider rights repeat the check themselves.
+  const { rows: [{ joined }] } = await admin.query(
+    "SELECT extract(epoch FROM joined_at)::text AS joined FROM crossclause.membership WHERE (organisation_id, account_id) = ($1, $2)", [organisationId, people.twin.id])
+  const twin = people.twin.id
+  const twinGrant = (await listProjectAccess(pool, kept)).find(person => person.id === twin)
+  const offer = randomUUID()
+  const spare = randomUUID()
+  assert(await createOrganisationClient(pool, kept, spare, "Spare client"))
+  const calls = {
+    can_include_company_bank_details: ["$1", [organisationId]],
+    can_read_current_company_bank_details: ["$1", [organisationId]],
+    read_current_company_bank_details: ["$1", [organisationId]],
+    list_organisation_members: ["$1", [organisationId]],
+    list_project_access: ["$1, $2", [organisationId, kept.projectId]],
+    change_company_bank_access: ["$1, $2, $3, 0, true, $4, 'view'", [organisationId, twin, joined, randomUUID()]],
+    change_company_bank_view: ["$1, $2, $3, 0, true, $4", [organisationId, twin, joined, randomUUID()]],
+    change_organisation_member_role: ["$1, $2, $3, 0, 'reader', $4", [organisationId, twin, joined, randomUUID()]],
+    change_project_client_link: ["$1, $2, $3, $4, NULL", [organisationId, lost.projectId, spare, randomUUID()]],
+    offer_organisation_ownership: ["$1, $2, $3, 0, $4", [organisationId, twin, joined, randomUUID()]],
+    decide_organisation_ownership: ["$1, $2, 'withdrawn', $3", [organisationId, offer, randomUUID()], async connection => {
+      const { rows } = await connection.query("SELECT crossclause.offer_organisation_ownership($1, $2, $3, 0, $4) AS done", [organisationId, twin, joined, offer])
+      assert(rows[0].done)
+      return []
+    }],
+    revoke_organisation_member: ["$1, $2, $3, $4", [organisationId, twin, joined, randomUUID()]],
+    restore_organisation_member: ["$1, $3, $2", [organisationId, randomUUID()], async connection => {
+      const { rows } = await connection.query("SELECT crossclause.revoke_organisation_member($1, $2, $3, $4) AS done", [organisationId, twin, joined, randomUUID()])
+      assert(rows[0].done)
+      return [(await connection.query("SELECT max(event_id) AS id FROM crossclause.organisation_member_revocation")).rows[0].id]
+    }],
+    revoke_project_access: ["$1, $2, $3, $4", [organisationId, kept.projectId, twin, twinGrant.grantVersion]],
+  }
+  // These depend on a secret, a worker's lease or nobody's records, or are checked below.
+  const others = ["claim_integrity_run", "claim_integrity_run_versions", "create_isolated_organisation", "discussion_colleagues",
+    "finish_integrity_run", "invitation_allows_signup", "redeem_project_invitation", "visible_organisations"]
+  const { rows: privileged } = await admin.query(`
+    SELECT DISTINCT proname::text AS name FROM pg_proc WHERE pronamespace = 'crossclause'::regnamespace AND prosecdef
+      AND has_function_privilege('crossclause_app', oid, 'EXECUTE')`)
+  assert.deepEqual(privileged.map(item => item.name).sort(), [...Object.keys(calls), ...others].sort())
+  const granted = ({ rows }) => rows.length > 0 && ![false, "unavailable"].includes(Object.values(rows[0])[0])
+  const answers = []
+  for (const [name, [parameters, values, prepare]] of Object.entries(calls)) {
+    for (const [person, id] of [["owner", actorId], ["revoked", people.revoked.id], ["outsider", people.outsider.id]]) {
+      const allowed = await attempt(actorId, organisationId, async connection => {
+        // The owner prepares valid arguments, so a refusal is about the caller.
+        const prepared = await prepare?.(connection) ?? []
+        await become(connection, id, organisationId)
+        return granted(await connection.query(`SELECT * FROM crossclause.${name}(${parameters})`, [...values, ...prepared]))
+      })
+      if (allowed !== (person === "owner")) answers.push(`${name} ${person} ${allowed}`)
+    }
+  }
+  assert.deepEqual(answers, [])
+  const colleagues = (person, project) => attempt(person, organisationId, async connection =>
+    (await connection.query("SELECT * FROM crossclause.discussion_colleagues($1, $2)", [organisationId, project])).rowCount)
+  assert.equal(await colleagues(people.revoked.id, kept.projectId), 2)
+  assert.equal(await colleagues(people.revoked.id, lost.projectId), 0)
+  assert.equal(await colleagues(people.outsider.id, kept.projectId), 0)
+  for (const parameters of ["", "true"]) {
+    const visible = person => attempt(person, organisationId, async connection =>
+      (await connection.query(`SELECT id FROM crossclause.visible_organisations(${parameters})`)).rows.map(item => item.id))
+    assert.deepEqual(await visible(people.revoked.id), [organisationId])
+    assert.deepEqual(await visible(people.outsider.id), [elsewhere.organisationId])
+  }
 } finally {
   await Promise.all([browser.close(), pool.end(), admin.end()])
 }
