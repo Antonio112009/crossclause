@@ -97,7 +97,7 @@ While a person keeps results of a [search across their organisations](connection
 **Evidence.** [Isolation settings and ownership](../../tests/requirements/ORG-006/isolation.test.mjs) and [loss of access on an open shared search](../../tests/requirements/LNK-008/owned-search.test.mjs).
 
 <a id="org-007"></a>
-### ORG-007 · M0 · draft · Maintain company details
+### ORG-007 · M0 · verified · Maintain company details
 
 Version legal and trading names, country of registration, registration number and mandatory registered address. Adapt tax identifiers and validation by country, including VAT where applicable. Support [branding](templates.md#tpl-002), optional payment terms and bank details. Grant separate rights to view bank details and include them in contracts. Select a legal entity and profile version per contract.
 
