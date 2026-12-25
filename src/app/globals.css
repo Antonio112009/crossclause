@@ -297,6 +297,7 @@ a.brand { flex: none; border-radius: 8px; color: inherit; text-decoration: none;
 .dependent-passages .reference-card[data-unresolved] .reference-card-title { color: #a22637; }
 .dependency-quote { display: block; padding-inline-start: 9px; border-inline-start: 2px dotted #7ba2dc; color: var(--soft); font-size: 12px; overflow-wrap: anywhere; }
 .reference-card .dependency-quote { margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.reference-hint > div + div { margin-top: 8px; }
 .dependency-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .reference-group, .contract-references h5 { margin-bottom: 6px; color: var(--soft); font-size: 12px; overflow-wrap: anywhere; }
 /* The tab already names this contract, so its title takes one line here. */
