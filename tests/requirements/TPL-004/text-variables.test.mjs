@@ -89,7 +89,7 @@ test("TPL-004 a value chosen before a colleague changed or removed a clause usin
   reworded.clauses.payment.content[0].content = [use(field.value), text(" before 4")]
   for (const saved of [removed, reworded]) {
     const update = withoutStaleVariableUpdates(base, mine, saved)
-    assert.deepEqual(update.restored, [field.name])
+    assert.deepEqual(update.restored, [field])
     const { draft } = reconcileDraft(base, update.draft, saved, { clauses: {} })
     assert.equal(draftTextVariables(draft).get(field.id).value, field.value)
     assert.deepEqual(draft.clauses.services.content[0].content, [use(field.value), text(" by appointment")])
@@ -100,6 +100,19 @@ test("TPL-004 a value chosen before a colleague changed or removed a clause usin
   const unused = base.order.find(id => !["services", "payment"].includes(id))
   elsewhere.clauses[unused].content[0].content = [text("Contact "), use(field.value)]
   assert.deepEqual(withoutStaleVariableUpdates(base, mine, elsewhere).restored, [])
+
+  // A further use inside a clause the update already covered counts as a change to that clause.
+  const repeated = structuredClone(base)
+  repeated.clauses.payment.content[0].content.push(text(" or "), use(field.value))
+  assert.deepEqual(withoutStaleVariableUpdates(base, mine, repeated).restored, [field])
+
+  // Undoing an earlier update follows the same rule.
+  const updated = { ...field, value: "Revised Contact" }
+  const later = structuredClone(mine)
+  later.clauses.payment.content[0].content.push(text(" sharp"))
+  const undone = withoutStaleVariableUpdates(mine, base, later)
+  assert.deepEqual(undone.restored, [updated])
+  assert.equal(draftTextVariables(undone.draft).get(field.id).value, updated.value)
 
   const rival = structuredClone(base)
   for (const id of ["services", "payment"]) rival.clauses[id].content[0].content[0] = use("Saved")

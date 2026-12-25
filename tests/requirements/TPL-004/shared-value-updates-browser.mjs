@@ -122,7 +122,7 @@ try {
   await dialog.getByLabel("New text value", { exact: true }).fill("£30,000")
   await removeClause(6, second)
   await button(dialog, "Update all uses").click()
-  const notice = owner.getByRole("alert").filter({ hasText: /^Fixed price: the new value was not applied/ })
+  const notice = owner.getByRole("alert").filter({ hasText: /^Fixed price: your change was not applied/ })
   await notice.waitFor()
   await canvas.locator(`[data-clause="${second}"]`).waitFor({ state: "detached" })
   assert.deepEqual(await tokens(price.id).allTextContents(), ["£24,000"])
@@ -131,14 +131,38 @@ try {
   assert.equal(current.revision, 7)
   assert(!JSON.stringify(current.draft).includes("£30,000"))
 
-  // Reopening the form shows the remaining clause and applies the value.
-  await button(owner, "Dismiss this message").click()
-  await notice.waitFor({ state: "detached" })
+  // Reopening the form shows the remaining clause, applies the value and clears the message.
   await openField(price.name, 1)
   await dialog.getByLabel("New text value", { exact: true }).fill("£30,000")
   await updateAll()
   assert.equal(await revision(), 8)
   assert.deepEqual(await tokens(price.id).allTextContents(), ["£30,000"])
+  assert.equal(await notice.count(), 0)
+
+  // The earlier value also returns when the same clause needs a manual choice.
+  await openField(price.name, 1)
+  await dialog.getByLabel("New text value", { exact: true }).fill("£36,000")
+  const rival = (await readContract(pool, scope)).draft
+  rival.clauses[first].content[0].content.at(-1).text = " monthly;"
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 8, draft: rival })).revision, 9)
+  await button(dialog, "Update all uses").click()
+  await owner.keyboard.press("Backspace")
+  await owner.keyboard.type(" yearly!")
+  await notice.waitFor()
+  await button(owner, "Compare changes").click()
+  const comparison = owner.getByRole("dialog", { name: "Compare draft changes", exact: true })
+  assert.equal(await comparison.getByText("£36,000").count(), 0)
+  await comparison.getByRole("radio", { name: "My version", exact: true }).check()
+  const resolving = owner.waitForResponse(response => response.url() === contract && response.request().method() === "POST")
+  await button(comparison, "Apply resolution").click()
+  assert((await resolving).ok())
+  assert.deepEqual(await tokens(price.id).allTextContents(), ["£30,000"])
+  const resolved = await readContract(pool, scope)
+  assert.equal(resolved.revision, 10)
+  const wording = JSON.stringify(resolved.draft)
+  assert(wording.includes(" yearly!") && wording.includes("£30,000") && !wording.includes("£36,000"))
+  await button(owner, "Dismiss this message").click()
+  await notice.waitFor({ state: "detached" })
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

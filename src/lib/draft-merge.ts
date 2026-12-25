@@ -44,7 +44,7 @@ export function withoutStaleVariableUpdates(base: OrderedDraft, mine: OrderedDra
       if (local && !sameTextVariable(local, previous) && (!remote || sameTextVariable(remote, previous))) stale.set(id, previous)
     }
   }
-  return { draft: applyVariableValues(mine, stale), restored: [...stale.values()].map(({ name }) => name) }
+  return { draft: applyVariableValues(mine, stale), restored: [...stale.values()] }
 }
 
 export function sameDraft(left: OrderedDraft, right: OrderedDraft) {

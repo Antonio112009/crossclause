@@ -64,7 +64,7 @@ import { clauseCodes } from "@/lib/clause-code"
 import { clauseImpact } from "@/lib/clause-impact"
 import { numberedClauseMentions } from "@/lib/numbered-clause-mentions"
 import { documentFootnotes } from "@/lib/document-footnotes"
-import { pendingCopySubstitutions, type TextVariable } from "@/lib/text-variables"
+import { draftTextVariables, pendingCopySubstitutions, type TextVariable } from "@/lib/text-variables"
 import type { StoredDraft } from "@/lib/draft-save"
 import {
   addClauseInEditor, clauseAt, clauseTitleLimit, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
@@ -238,7 +238,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [footnote, setFootnote] = useState<{ number: number; text: string } | null>(null)
   const [exportState, setExportState] = useState<ExportState>("idle")
   const [hint, setHint] = useState<Hint | null>(null)
-  const [restoredValues, setRestoredValues] = useState<string[]>([])
+  const [restoredValues, setRestoredValues] = useState<TextVariable[]>([])
+  const currentValues = restoredValues.length ? draftTextVariables(draft) : undefined
+  const unapplied = restoredValues.filter(field => currentValues?.get(field.id)?.value === field.value)
   const [inspectorVisible, setInspectorVisible] = useState(true)
   const [inspectorWidth, setInspectorWidth] = useState(defaultInspectorWidth)
   const [mobileInspector, setMobileInspector] = useState(false)
@@ -1341,6 +1343,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
       <main className="editor-area" aria-label={text("editor")} inert={mapped}>
         {structure && <h1 className="sr-only">{agreement.title}</h1>}
+        {unapplied.length > 0 && <div className="recovery restored-values">
+          <p role="alert">{text("valuesRestored", { count: unapplied.length, names: unapplied.map(field => field.name).join(", ") })}</p>
+          <Button size="icon-xs" variant="ghost" type="button" aria-label={text("dismissValuesRestored")}
+            onClick={() => setRestoredValues([])}><X /></Button>
+        </div>}
         {structure && <ContractStructure draft={draft} active={active} editable={canWrite} open={selectClause} move={moveInStructure} />}
         <div className="canvas" ref={canvas} data-structure={structure || undefined} inert={structure} onScroll={() => {
           const focused = document.activeElement
@@ -1393,11 +1400,6 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               {!stored && <p className="parties">{agreement.supplier} <span>and</span> {agreement.client}</p>}
             </header>
             {saveState === "recover" && <p className="recovery">{text("recovery")}</p>}
-            {restoredValues.length > 0 && <div className="recovery restored-values">
-              <p role="alert">{text("valuesRestored", { count: restoredValues.length, names: restoredValues.join(", ") })}</p>
-              <Button size="icon-xs" variant="ghost" type="button" aria-label={text("dismissValuesRestored")}
-                onClick={() => setRestoredValues([])}><X /></Button>
-            </div>}
             {stored && remote.status === "conflict" && <div className="recovery">
               <p role="alert">{text("conflict")}</p>
               <div className="draft-conflict-actions">
