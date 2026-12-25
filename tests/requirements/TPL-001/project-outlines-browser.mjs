@@ -136,7 +136,7 @@ try {
   assert(await createClauseNote(pool, ownerScope, { id: randomUUID(), revision: sourced.revision, clause: longer.order[0],
     reason: "note", body: "Private source discussion" }))
   const scheduleScope = { ...scope, contractId: new URL(editor.url()).pathname.split("/").at(-1) }
-  const schedule = await nameContractSnapshot(pool, scheduleScope, { id: randomUUID(), revision: 1, name: "Source schedule" })
+  const schedule = await nameContractSnapshot(pool, scheduleScope, { id: randomUUID(), revision: 1, name: "Private linked schedule" })
   assert(schedule)
   const sourceRegister = { ...ownerScope, snapshotId: largeOutline.id }
   assert(await linkSnapshotSchedule(pool, sourceRegister, randomUUID(), scheduleScope.contractId + ":" + schedule.id))
@@ -156,8 +156,13 @@ try {
   await owner.getByRole("link", { name: "Create a template outline from Extended headings", exact: true }).click()
   await sourceHeading.waitFor()
   await owner.getByText("Extended headings · Revision 4", { exact: true }).waitFor()
-  for (const privateValue of ["Internal body wording for the client only.", "Private installation client", "Synthetic currency detail"]) {
-    assert.equal(await owner.getByText(privateValue, { exact: true }).count(), 0)
+  const outlineForm = await owner.request.get(owner.url())
+  assert.equal(outlineForm.status(), 200)
+  const formSource = await outlineForm.text()
+  assert(formSource.includes("Extended headings"))
+  for (const privateValue of ["Internal body wording for the client only.", "Private installation client", "Synthetic currency detail",
+    "Private source discussion", profile.legalName, profile.registeredAddress, schedule.name]) {
+    assert(!formSource.includes(privateValue), privateValue)
   }
   await owner.getByText("Inputs to collect", { exact: true }).click()
   assert.equal(await owner.getByRole("checkbox", { name: "Other party", exact: true }).isChecked(), false)
