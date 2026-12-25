@@ -129,20 +129,29 @@ try {
   const project = scope => `${origin}/workspace/${scope.organisationId}/projects/${scope.projectId}`
   const people = {}
   const started = performance.now()
-  for (const [name, scope] of [["revoked", kept], ["twin", kept], ["outsider", elsewhere]]) {
+  const join = async (name, scope) => {
     const page = await signIn()
     const invitee = { name: "Synthetic colleague", email: name + "@example.test", role: "editor", password }
-    if (name === "outsider") await delay(Math.max(0, 10_100 - (performance.now() - started)))
     await owner.goto(project(scope) + "/people")
     await registerColleague(owner, page, invitee)
     await enrolFirstSession(page, { origin, ...invitee })
     people[name] = { page, id: (await listProjectAccess(pool, scope)).find(person => person.email === invitee.email).id }
   }
+  await join("revoked", kept)
+  await join("twin", kept)
   await owner.goto(project(lost) + "/people")
   const { page: revoked } = people.revoked
   await revoked.goto(await createInvitationLink(owner, { email: "revoked@example.test", role: "editor" }))
   await revoked.getByRole("button", { name: "Accept invitation", exact: true }).click()
   await revoked.waitForURL(project(lost))
+  // Sign-up is limited in each ten seconds, so the third person joins while the owner's pages are read.
+  const outsiderJoined = delay(Math.max(0, 10_100 - (performance.now() - started))).then(() => join("outsider", elsewhere))
+  const secondTab = async page => {
+    const tab = await page.context().newPage()
+    tab.setDefaultTimeout(7500)
+    return tab
+  }
+  const [ownerTab, revokedTab] = await Promise.all([owner, revoked].map(secondTab))
 
   const contractPath = scope => `/workspace/${organisationId}/projects/${scope.projectId}/contracts/${scope.contractId}`
   const contractRoute = "workspace/[organisationId]/projects/[projectId]/contracts/[contractId]"
@@ -259,11 +268,12 @@ try {
   for (const search of destinations) assert.match((await destination(owner, search)).text, secret, search)
   const asked = query(lost.projectId, lost.contractId, folder, snapshot.id)
   // A folder or template page never takes its source from another project, even for the owner.
-  for (const path of asked) assert.equal(secret.test(await text(owner, path)), !/folders|templates/.test(path), path)
+  for (const path of asked) assert.equal(secret.test(await text(ownerTab, path)), !/folders|templates/.test(path), path)
   const before = await visit(revoked, targets.find(target => target.path === contractRoute), {})
   assert.equal(before.status, 200)
   assert.match(before.text, secret)
 
+  await outsiderJoined
   const grant = (await listProjectAccess(pool, lost)).find(person => person.id === people.revoked.id)
   assert(await revokeProjectAccess(pool, lost, grant.id, grant.grantVersion))
   await each(async target => {
@@ -284,10 +294,10 @@ try {
 
   // Lists and counts match those of a colleague who never had the project.
   for (const path of [...lists, ...openPages]) {
-    const shown = await text(revoked, path)
+    const [shown, reference] = await Promise.all([revoked, people.twin.page].map(page => text(page, path)))
     assert.doesNotMatch(shown, secret, path)
     // A contract also shows who else has it open.
-    if (path !== openPages[2]) assert.equal(shown, await text(people.twin.page, path), path)
+    if (path !== openPages[2]) assert.equal(shown, reference, path)
   }
   await Promise.all([revoked, people.twin.page].map(page => page.goto(origin + "/workspace")))
   assert.equal(await revoked.locator("main").innerText(), await people.twin.page.locator("main").innerText())
@@ -296,9 +306,9 @@ try {
   assert.equal(remaining, await references(people.twin.page))
   assert(!secret.test(remaining) && !remaining.includes(lost.contractId) && !remaining.includes(lost.projectId))
   for (const [index, path] of query(...Array.from({ length: 4 }, randomUUID)).entries()) {
-    const shown = await text(revoked, asked[index])
+    const [shown, unknown] = await Promise.all([text(revoked, asked[index]), text(revokedTab, path)])
     assert.doesNotMatch(shown, secret, asked[index])
-    assert.equal(shown, await text(revoked, path), asked[index])
+    assert.equal(shown, unknown, asked[index])
   }
   assert.deepEqual(await destination(revoked, destinations[0]), await destination(revoked, `project=${randomUUID()}&contract=${randomUUID()}`))
   assert.doesNotMatch((await destination(revoked, destinations[1])).text, secret)
