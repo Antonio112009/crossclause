@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { listOrganisations, withOrganisationRead } from "../../../src/server/organisations.ts"
+import { listOrganisationMembers, listOrganisations, revokeOrganisationMember, withOrganisationRead } from "../../../src/server/organisations.ts"
 import { updateOrganisationTwoFactor } from "../../../src/server/organisation-two-factor.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -142,6 +143,15 @@ try {
   await historyRegion.getByRole("link", { name: "Latest two-factor policy changes", exact: true }).click()
   await policyEvents.first().getByText(/^Setting version 27 ·/).waitFor()
   assert.equal(await policyEvents.count(), 25)
+
+  const member = (await listOrganisationMembers(pool, scope)).find(person => person.name === "Synthetic Reader")
+  assert(member)
+  assert(await revokeOrganisationMember(pool, scope, { accountId: member.id, version: member.version, requestId: randomUUID() }))
+  await reader.context().clearCookies()
+  await signIn(reader, email)
+  await reader.waitForURL(origin + "/workspace")
+  await reader.getByRole("heading", { name: "No organisations available", exact: true }).waitFor()
+  await reader.getByRole("region", { name: "Protect your account" }).waitFor()
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

@@ -54,7 +54,7 @@ try {
   assert(requests.get(1).submittedAt instanceof Date)
 
   await owner.goto(homeUrl)
-  assert.equal(await owner.getByRole("link", { name: /awaiting my review/ }).count(), 0)
+  await owner.getByRole("link", { name: "1 contract awaiting my review", exact: true }).waitFor()
   await owner.goto(queueUrl)
   await owner.getByRole("heading", { name: "Synthetic review agreement", exact: true }).waitFor()
   assert.equal(await changeOrganisationIsolation(pool, scope, 1, false), "saved")

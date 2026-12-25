@@ -18,7 +18,7 @@ The readiness probe checks the organisation members directory, the revision pres
 **Evidence.** [Clean Compose installation over HTTPS, missing secrets by name, closed registration, one-time owner setup and draft recovery](../../tests/requirements/OPS-001/compose.test.mjs).
 
 <a id="ops-002"></a>
-### OPS-002 · M0 · draft · Protect data
+### OPS-002 · M0 · verified · Protect data
 
 Require an HTTPS address for every installation except one opened on the same computer. The operator encrypts the storage and backups as described in the [hosting guide](../guides/hosting.md). Require a confirmed second factor in the current session for organisations with mandatory two-factor authentication. A session for an account which has enabled two-factor authentication must confirm it before accessing any organisation. Enrolling a second factor does not authenticate other sessions. Read each protected session from the authentication store so expiry and revocation take effect on the next request. Prohibit public file access, limit login attempts and verify the origin of modifying requests.
 

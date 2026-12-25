@@ -82,7 +82,7 @@ Editors record legal entities, roles, business facts, goals, constraints and the
 **Acceptance.** Profile updates leave old reports intact. Offer to confirm the new version before rerunning. Analysis cannot reveal a restricted profile.
 
 <a id="org-006"></a>
-### ORG-006 · M0 · draft · Control organisation isolation
+### ORG-006 · M0 · verified · Control organisation isolation
 
 Owners toggle isolation, which is on by default. Both organisations must permit sharing, and only organisations the person owns take part. Enforce [project permissions](#org-004) separately. Isolation blocks [search across organisations](connections.md#lnk-008) and [copying client names](#org-009) in both directions. Its owner still sees its recent activity and work counts on [Home](interface.md#ux-005), in that organisation's own card. Later features that exchange material between organisations, such as a personal library, shared examples or AI context, must follow the same switch before they are released.
 

@@ -2,7 +2,8 @@
 
 /** Open the account menu on Home. Its button carries the person's name in either interface language. */
 export async function openAccountMenu(page) {
-  await page.locator(".home-account > button").click()
+  const trigger = page.locator(".home-account > button")
+  if (await trigger.getAttribute("aria-expanded") !== "true") await trigger.click()
   await page.locator(".home-account .home-popover").waitFor()
 }
 
