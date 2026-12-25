@@ -3,8 +3,11 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { changeContractDraftingBrief, createContractFromProjectTemplate, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { saveCompanyProfile } from "../../../src/server/company-profile.ts"
+import { createClauseNote, listContractNotes } from "../../../src/server/contract-notes.ts"
+import { changeContractCompanyProfile, changeContractDraftingBrief, createContractFromProjectTemplate, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
+import { linkSnapshotSchedule, readSnapshotScheduleRegister } from "../../../src/server/snapshot-schedules.ts"
 import { withOrganisationRead } from "../../../src/server/organisations.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
 import { createProjectTemplate } from "../../../src/server/project-templates.ts"
@@ -123,8 +126,21 @@ try {
     requestId: randomUUID(), base: 2, brief: { otherParty: "Private installation client", paymentCurrency: "Synthetic currency detail" },
   })
   assert.equal(marked.status, "saved")
-  const largeOutline = await nameContractSnapshot(pool, ownerScope, { id: randomUUID(), revision: marked.revision, name: "Extended headings" })
+  const profile = { legalName: "Private source company", tradingName: "", registrationCountry: "United Kingdom", registrationNumber: "",
+    taxIdentifier: "", registeredAddress: "Private source address", paymentTerms: "" }
+  assert.equal(await saveCompanyProfile(pool, scope, { base: 0, requestId: randomUUID(), details: profile }), "saved")
+  const sourced = await changeContractCompanyProfile(pool, ownerScope, { base: marked.revision, version: 1, requestId: randomUUID() })
+  assert.equal(sourced.status, "saved")
+  const largeOutline = await nameContractSnapshot(pool, ownerScope, { id: randomUUID(), revision: sourced.revision, name: "Extended headings" })
   assert(originalOutline && largeOutline)
+  assert(await createClauseNote(pool, ownerScope, { id: randomUUID(), revision: sourced.revision, clause: longer.order[0],
+    reason: "note", body: "Private source discussion" }))
+  const scheduleScope = { ...scope, contractId: new URL(editor.url()).pathname.split("/").at(-1) }
+  const schedule = await nameContractSnapshot(pool, scheduleScope, { id: randomUUID(), revision: 1, name: "Source schedule" })
+  assert(schedule)
+  const sourceRegister = { ...ownerScope, snapshotId: largeOutline.id }
+  assert(await linkSnapshotSchedule(pool, sourceRegister, randomUUID(), scheduleScope.contractId + ":" + schedule.id))
+  assert.equal((await readSnapshotScheduleRegister(pool, sourceRegister)).links.length, 1)
 
   await owner.goto(ownerContract + "/versions")
   await owner.getByRole("link", { name: "Create a template outline from Original headings", exact: true }).click()
@@ -139,7 +155,7 @@ try {
   await owner.goto(ownerContract + "/versions")
   await owner.getByRole("link", { name: "Create a template outline from Extended headings", exact: true }).click()
   await sourceHeading.waitFor()
-  await owner.getByText("Extended headings · Revision 3", { exact: true }).waitFor()
+  await owner.getByText("Extended headings · Revision 4", { exact: true }).waitFor()
   for (const privateValue of ["Internal body wording for the client only.", "Private installation client", "Synthetic currency detail"]) {
     assert.equal(await owner.getByText(privateValue, { exact: true }).count(), 0)
   }
@@ -183,6 +199,13 @@ try {
   const nested = await readContract(pool, nestedScope)
   const children = nested.draft.order
   assert.deepEqual(nested.draftingBrief, {})
+  // Nothing around the source contract follows its headings into the new one.
+  assert.equal((await readContract(pool, ownerScope)).companyProfileVersion, 1)
+  assert.deepEqual([nested.revision, nested.companyProfileVersion], [1, null])
+  assert.equal((await listContractNotes(pool, ownerScope)).length, 1)
+  assert.deepEqual(await listContractNotes(pool, nestedScope), [])
+  const nestedSnapshot = await nameContractSnapshot(pool, nestedScope, { id: randomUUID(), revision: 1, name: "From the outline" })
+  assert.deepEqual((await readSnapshotScheduleRegister(pool, { ...nestedScope, snapshotId: nestedSnapshot.id })).links, [])
   assert(children.every(key => !longer.order.includes(key) && !nested.draft.clauses[key].content[0].content?.length))
   assert.equal(nested.draft.clauses[children[2]].attrs.parent, children[1])
   await owner.getByTestId("canvas").getByRole("heading", { name: "2.1. Optional section 41", exact: true }).waitFor()
