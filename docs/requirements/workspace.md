@@ -82,9 +82,9 @@ Editors record legal entities, roles, business facts, goals, constraints and the
 **Acceptance.** Profile updates leave old reports intact. Offer to confirm the new version before rerunning. Analysis cannot reveal a restricted profile.
 
 <a id="org-006"></a>
-### ORG-006 · M0 · verified · Control organisation isolation
+### ORG-006 · M0 · draft · Control organisation isolation
 
-Owners toggle isolation, which is on by default. Both organisations must permit sharing, and only organisations the person owns take part. Enforce [project permissions](#org-004) separately. Isolation blocks [search across organisations](connections.md#lnk-008) and [copying client names](#org-009) in both directions. It also keeps the organisation's recent activity and work counts off [Home](interface.md#ux-005). Later features that exchange material between organisations, such as a personal library, shared examples or AI context, must follow the same switch before they are released.
+Owners toggle isolation, which is on by default. Both organisations must permit sharing, and only organisations the person owns take part. Enforce [project permissions](#org-004) separately. Isolation blocks [search across organisations](connections.md#lnk-008) and [copying client names](#org-009) in both directions. Its owner still sees its recent activity and work counts on [Home](interface.md#ux-005), in that organisation's own card. Later features that exchange material between organisations, such as a personal library, shared examples or AI context, must follow the same switch before they are released.
 
 An owner can change isolation from the organisation workspace. Start new organisations in isolated mode. Save each change against the displayed settings version and record its author, time and previous and new state. Reject a stale change when another owner saved a different decision. Readers, reviewers and editors cannot change the policy. Local project access is independent of the switch.
 
@@ -94,7 +94,7 @@ While a person keeps results of a [search across their organisations](connection
 
 **Acceptance.** Recheck permissions before returning results. On isolation, remove shared results. Local work continues. Explain that existing authorised independent copies cannot be recalled and the system clipboard is outside the application’s control. Two opposite decisions appear once each in the owner’s history. An exact retry adds no event. A member without the owner role cannot open the history.
 
-**Evidence.** [Isolation settings and ownership](../../tests/requirements/ORG-006/isolation.test.mjs), [loss of access on an open shared search](../../tests/requirements/LNK-008/owned-search.test.mjs), [name copies refused by either organisation](../../tests/requirements/ORG-009/clients.test.mjs) and [Home without isolated activity](../../tests/requirements/UX-005/activity.test.mjs).
+**Evidence.** [Isolation settings and ownership](../../tests/requirements/ORG-006/isolation.test.mjs), [loss of access on an open shared search](../../tests/requirements/LNK-008/owned-search.test.mjs), [name copies refused by either organisation](../../tests/requirements/ORG-009/clients.test.mjs) and [separate Home cards for isolated organisations](../../tests/requirements/UX-005/activity.test.mjs).
 
 <a id="org-007"></a>
 ### ORG-007 · M0 · verified · Maintain company details

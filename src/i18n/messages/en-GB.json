@@ -78,7 +78,12 @@
     "setUpSecondFactor": "Set up two-factor authentication",
     "secondFactorOn": "Two-factor authentication is on",
     "newOrganisation": "New organisation",
-    "account": "Your account"
+    "account": "Your account",
+    "isolated": "Isolated",
+    "nothingWaiting": "Nothing is waiting for you.",
+    "secondFactorOff": "Two-factor authentication is off",
+    "protectAccount": "Protect your account",
+    "protectAccountHelp": "Add a code from an authenticator app to your sign-in. Organisations that require it appear here once it is on."
   },
   "findingAssignment": {
     "change": "Assign responsibility",
@@ -736,8 +741,7 @@
     "setupCodeRejected": "That code could not be verified. Check your authenticator and try again.",
     "setupTitle": "Protect your account",
     "setupPassword": "Add a code from an authenticator app to your sign-in. It keeps your contracts safe if someone learns your password. Enter your password to start.",
-    "setupKey": "Add the key to your app",
-    "setupKeyHelp": "In your authenticator app choose to enter a key by hand and name it Crossclause.",
+    "setupKeyHelp": "In the app choose to enter a key by hand and name it Crossclause.",
     "recoveryCodes": "Save your recovery codes",
     "recoveryCodesHelp": "They let you in if you lose your phone. Each code works once.",
     "authenticatorCode": "Authenticator code",
@@ -762,7 +766,11 @@
     "panelOrder": "Statement of work",
     "panelFees": "Fees",
     "panelReference": "see Payment, clause 4",
-    "panelPromise": "Contracts that stay connected. See which clauses depend on each other before you change one."
+    "panelPromise": "Contracts that stay connected. See which clauses depend on each other before you change one.",
+    "setupScan": "Scan with your app",
+    "setupScanHelp": "Open an authenticator app on your phone, add an account and point the camera here.",
+    "setupQr": "QR code for your authenticator app",
+    "setupManual": "Can’t scan? Type the key instead"
   },
   "password": {
     "hidePassword": "Hide password",

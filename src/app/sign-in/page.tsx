@@ -5,6 +5,7 @@ import { SignInForm, SignOutButton } from "@/components/identity-forms"
 import { EntryShell, IdentityUnavailable } from "@/components/identity-shell"
 import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
+import { startsWithEnrolment } from "@/server/organisation-two-factor"
 import { workspaceContinuation, signInLocation } from "@/lib/contract-links"
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
@@ -12,8 +13,12 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const identity = await pageIdentity()
   if (!identity) return <IdentityUnavailable />
   if (identity.session) {
-    if (!identity.session.user.twoFactorEnabled) redirect(signInLocation("sign-in/second-factor", destination))
     if (hasConfirmedFactor(identity.session)) redirect(destination ?? "/workspace")
+    if (!identity.session.user.twoFactorEnabled) {
+      const enrol = await startsWithEnrolment(identity.runtime, identity.session, destination).catch(() => undefined)
+      if (enrol === undefined) return <IdentityUnavailable />
+      redirect(enrol ? signInLocation("sign-in/second-factor", destination) : destination ?? "/workspace")
+    }
     const t = await getTranslations("authentication")
     return <EntryShell actions={<SignOutButton destination={signInLocation("sign-in", destination)} />}>
       <section className="identity-card">
