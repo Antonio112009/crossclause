@@ -1126,7 +1126,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     </section>
   </IdentityShell>
 
-  const picker = stored && <ContractPicker organisationId={stored.tabs.organisationId} contractHref={stored.contractHref} canCreate={canWrite}
+  const picker = stored && <ContractPicker organisationId={stored.tabs.organisationId} contractHref={stored.contractHref} canCreate={canWrite} unsaved={unsaved}
     project={{ id: stored.projectHref.split("/").at(-1)!, name: stored.project, href: stored.projectHref }} />
 
   return <div ref={workspace} className="workspace" data-reading={reading} data-stored={Boolean(stored)} data-tabs={Boolean(stored) && contractTabs.strip}

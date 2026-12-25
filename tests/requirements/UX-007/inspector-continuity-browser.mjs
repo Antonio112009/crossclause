@@ -65,19 +65,22 @@ try {
     assert(shown && shown.y >= pane.y && shown.y + shown.height <= pane.y + pane.height, `${card} must show at 1440 × 900`)
   }
 
-  // Many outgoing links leave the dependent clauses in view and open in full on request.
+  // Many outgoing links leave the dependent clauses in view and open in full on request. A broken link always shows.
   const { draft: linked, revision } = await readContract(pool, scope)
   const unlinked = structuredClone(linked)
-  const targets = ["services", "payment", "confidentiality", "termination"]
+  const targets = ["services", "payment", "termination", "confidentiality"]
+  linked.order = linked.order.filter(clause => clause !== "confidentiality")
+  delete linked.clauses.confidentiality
   linked.clauses.acceptance.content.push({ type: "paragraph", content: targets.map(target => ({ type: "reference", attrs: { target } })) })
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: revision, draft: linked })).status, "saved")
   const showAll = button(panel, "Show all (5)")
   await showAll.waitFor()
-  assert.equal(await panel.locator(".reference-card[data-target]").count(), 3)
+  const shownTargets = () => panel.locator(".reference-card[data-target]").evaluateAll(cards => cards.map(card => card.dataset.target))
+  assert.deepEqual((await shownTargets()).slice(1), ["services", "payment", "confidentiality"])
   const dependent = await panel.locator("[data-impact-target]").first().boundingBox()
   assert(dependent.y + dependent.height <= 900)
   await showAll.click()
-  assert.equal(await panel.locator(".reference-card[data-target]").count(), 5)
+  assert.deepEqual((await shownTargets()).slice(1), targets)
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: revision + 1, draft: unlinked })).status, "saved")
   await showAll.waitFor({ state: "hidden" })
   await outline.getByRole("button", { name: /Fees and payment$/ }).click()

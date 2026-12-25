@@ -115,7 +115,7 @@ try {
   assert.deepEqual(await listCompanyBankViewChanges(pool, viewer, null), { events: [], earlier: null })
   assert(!(await (await colleague.request.get(project + "/contracts/" + projectScope.contractId)).text()).includes("CedarBankCurrent"))
   assert.deepEqual(await searchWorkspace(pool, scope, null, { text: "CedarBankCurrent", phrase: true }), [])
-  await colleague.getByRole("link", { name: "Browser Fixture Studio", exact: true }).click()
+  await colleague.getByRole("main").getByRole("link", { name: "Browser Fixture Studio", exact: true }).click()
   await colleague.waitForURL(workspace)
 
   await owner.getByText(`Remove viewing access from ${member.name}`, { exact: true }).click()

@@ -62,7 +62,12 @@ try {
   await owner.goto(projectUrl)
   const projectSections = [studio, "Contracts", "Folders", "Link map", "Templates", "Search project", "Clients"]
   assert.deepEqual(await labels(owner), [...projectSections, "Manage access", "Project settings"])
-  await owner.getByRole("banner").getByText(projectName, { exact: true }).waitFor()
+  const bar = owner.getByRole("banner")
+  assert.equal(await bar.getByRole("link", { name: projectName, exact: true }).getAttribute("href"), new URL(projectUrl).pathname)
+  assert.equal(await bar.getByRole("link", { name: studio, exact: true }).getAttribute("href"), new URL(organisation).pathname)
+  await bar.getByRole("link", { name: "Crossclause home", exact: true }).click()
+  await owner.waitForURL(origin + "/workspace")
+  await owner.goto(projectUrl)
   await capture(owner, "project")
   await openEach(owner, projectUrl, [["Folders", "/folders"], ["Link map", "/map"], ["Templates", "/templates"], ["Clients", "/clients"],
     ["Manage access", "/people"], ["Project settings", "/settings"], ["Contracts", ""]])

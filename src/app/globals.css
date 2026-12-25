@@ -50,6 +50,7 @@ button:not([disabled]) { cursor: pointer; }
 .topbar { gap: 29px; }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 720; letter-spacing: -.07em; }
 a.brand { flex: none; border-radius: 8px; color: inherit; text-decoration: none; }
+.contract-picker-blocked { padding: 0 20px 8px; font-size: 13px; }
 .contract-picker-trigger { flex: none; color: var(--primary); }
 .map-toggle[aria-pressed="true"] { background: var(--selection); color: var(--primary); }
 .brand-mark { display: grid; grid-auto-flow: column; place-content: center; width: 30px; aspect-ratio: 1; border-radius: 8px; background: #193969; color: #fff; font: bold 19px/1 var(--serif); }
@@ -135,6 +136,9 @@ a.brand { flex: none; border-radius: 8px; color: inherit; text-decoration: none;
 .inspector-tabs [role="tab"]:focus-visible { outline-offset: -3px; }
 @container inspector (width < 330px) {
   .inspector-tabs:has([role="tab"]:nth-child(4)) [role="tab"] { padding-inline: 6px; font-size: 12px; gap: 4px; }
+}
+@container inspector (width < 270px) {
+  .inspector-tabs [role="tab"] { padding-inline: 4px; font-size: 12px; gap: 4px; }
 }
 @container inspector (width < 285px) {
   .inspector-tabs:has([role="tab"]:nth-child(4)) [role="tab"] { padding-inline: 2px; font-size: 11.5px; gap: 3px; }
