@@ -12,6 +12,7 @@ import { changeOrganisationMemberRole, createOrganisation, listOrganisationMembe
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { acceptProjectInvitation, issueProjectInvitation, listProjectInvitations } from "../../../src/server/project-invitations.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { enrolFromHome } from "../../browser/enrol-from-home.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -139,14 +140,13 @@ try {
   await field(recipient, "Email").fill(candidate.email)
   await field(recipient, "Password").fill(password)
   await button(recipient, "Sign in").click()
-  await recipient.getByRole("link", { name: "Set up later", exact: true }).click()
   await recipient.waitForURL(origin + "/workspace")
   await recipient.goto(route)
   await recipient.getByText("Confirm two-factor authentication in this session", { exact: false }).waitFor()
   assert.equal(await recipient.getByText("Accept ownership", { exact: true }).count(), 0)
   await button(recipient, "Sign out").click()
   await recipient.waitForURL(origin + "/sign-in")
-  await enrolFirstSession(recipient, { origin, ...candidate })
+  await enrolFromHome(recipient, { origin, ...candidate })
   assert.equal((await recipient.request.get(hiddenProject)).status(), 404)
   assert.equal((await recipient.request.get(bankDetails)).status(), 404)
 

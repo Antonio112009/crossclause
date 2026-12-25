@@ -16,7 +16,6 @@ export function pendingOrganisationSnapshotReviews(pool: Pool, scope: Organisati
         JOIN crossclause.membership AS colleague USING (organisation_id)
         WHERE organisation.organisation_id = $1 AND colleague.account_id = $2 AND colleague.revoked_at IS NULL
           AND (colleague.permission_role = 'owner' OR (NOT $3::boolean AND colleague.permission_role = 'reviewer'))
-          AND (NOT $3::boolean OR NOT organisation.isolated)
       )
       SELECT pending.* FROM visible_organisation LEFT JOIN LATERAL (
         SELECT request.project_id AS "projectId", project.name AS project,

@@ -10,6 +10,7 @@ import { createProject } from "../../../src/server/projects.ts"
 import { createProjectFolder, moveContractToFolder } from "../../../src/server/project-folders.ts"
 import { setContractTag } from "../../../src/server/contract-tags.ts"
 import { chooseDocumentView } from "../../browser/document-view.mjs"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -275,8 +276,7 @@ try {
   const response = await reader.goto(project + "/contracts/" + randomUUID() + "/details")
   assert.equal(response.status(), 404)
   await owner.goto(origin + "/workspace")
-  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await owner.getByRole("button", { name: "Apply language" }).click()
+  await chooseLanguage(owner, "ru")
   await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await owner.goto(contract)
   await owner.getByText("1 пункт", { exact: true }).waitFor()

@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react"
 import { authRetrySeconds } from "@/lib/auth-retry"
 import { signInLocation } from "@/lib/contract-links"
 import { PasswordInput } from "@/components/password-input"
+import { SetupCode } from "@/components/setup-code"
 import { Button } from "@/components/ui/button"
 
 class AuthenticationUnavailable extends Error {}
@@ -114,7 +115,7 @@ export function SignInForm({ destination = "/workspace" }: { destination?: strin
         })
         if (!result) setError("Sign-in failed. Check your email and password.")
         else if (result.twoFactorRedirect === true) setStep("totp")
-        else window.location.replace(signInLocation("sign-in/second-factor", destination === "/workspace" ? undefined : destination))
+        else window.location.replace(signInLocation("sign-in", destination === "/workspace" ? undefined : destination))
       } else {
         const result = await postAuth(action, { code: String(fields.get("code") ?? "").trim() })
         if (result) window.location.replace(destination)
@@ -174,7 +175,8 @@ export function SetupSecondFactor({ destination, later }: { destination?: string
   const t = useTranslations("authentication")
   const [ready, setReady] = useState(false)
   useEffect(() => setReady(true), [])
-  const [setup, setSetup] = useState<{ key: string; recovery: string[] }>()
+  const [manual, setManual] = useState(false)
+  const [setup, setSetup] = useState<{ uri: string; key: string; recovery: string[] }>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const action = setup ? "two-factor/verify-totp" : "two-factor/enable"
@@ -199,7 +201,7 @@ export function SetupSecondFactor({ destination, later }: { destination?: string
           setError(t("setupUnreadable"))
           return
         }
-        setSetup({ key, recovery: result.backupCodes })
+        setSetup({ uri: result.totpURI, key, recovery: result.backupCodes })
       } else {
         const result = await postAuth(action, { code: String(fields.get("code") ?? "").trim() })
         if (result) window.location.replace(destination ?? "/workspace")
@@ -212,15 +214,31 @@ export function SetupSecondFactor({ destination, later }: { destination?: string
     }
   }
 
+  const form = <form className="identity-form" method="post" onSubmit={submit}>
+    <fieldset disabled={busy || !ready}>
+      {setup ? <AuthInput name="code" label={t("authenticatorCode")} code autoComplete="one-time-code" /> :
+        <PasswordInput label={t("password")} />}
+      {error && <p className="identity-error" role="alert">{error}</p>}
+      <AuthenticationRetryNotice seconds={cooldown.seconds} />
+      <Button type="submit" disabled={cooldown.seconds > 0}>{t(busy ? "verifying" : setup ? "confirm" : "continue")}</Button>
+    </fieldset>
+  </form>
+
   return <section className="identity-card">
     <h1>{t("setupTitle")}</h1>
     <p>{t(setup ? "setupSteps" : "setupPassword")}</p>
-    {setup && <ol className="entry-steps">
+    {setup ? <ol className="entry-steps">
       <li>
-        <h2>{t("setupKey")}</h2>
-        <p>{t("setupKeyHelp")}</p>
-        <code className="entry-key" data-testid="authenticator-key">{setup.key}</code>
-        <CopyButton text={setup.key} label={t("copyKey")} />
+        <h2>{t("setupScan")}</h2>
+        <p>{t("setupScanHelp")}</p>
+        <SetupCode uri={setup.uri} label={t("setupQr")} />
+        <button className="identity-text-button" type="button" aria-expanded={manual} aria-controls="setup-key"
+          onClick={() => setManual(!manual)}>{t("setupManual")}</button>
+        <div id="setup-key" hidden={!manual}>
+          <p>{t("setupKeyHelp")}</p>
+          <code className="entry-key" data-testid="authenticator-key">{setup.key}</code>
+          <CopyButton text={setup.key} label={t("copyKey")} />
+        </div>
       </li>
       <li>
         <h2>{t("recoveryCodes")}</h2>
@@ -231,17 +249,9 @@ export function SetupSecondFactor({ destination, later }: { destination?: string
       <li>
         <h2>{t("setupCode")}</h2>
         <p>{t("setupCodeHelp")}</p>
+        {form}
       </li>
-    </ol>}
-    <form className="identity-form" data-after-steps={setup ? "" : undefined} method="post" onSubmit={submit} key={setup ? "setup" : "password"}>
-      <fieldset disabled={busy || !ready}>
-        {setup ? <AuthInput name="code" label={t("authenticatorCode")} code autoComplete="one-time-code" /> :
-          <PasswordInput label={t("password")} />}
-        {error && <p className="identity-error" role="alert">{error}</p>}
-        <AuthenticationRetryNotice seconds={cooldown.seconds} />
-        <Button type="submit" disabled={cooldown.seconds > 0}>{t(busy ? "verifying" : setup ? "confirm" : "continue")}</Button>
-      </fieldset>
-    </form>
+    </ol> : form}
     <div className="entry-later">{later}</div>
     <div className="entry-cancel"><SignOutButton destination={signInLocation("sign-in", destination)} label={t("cancelSetup")} /></div>
   </section>

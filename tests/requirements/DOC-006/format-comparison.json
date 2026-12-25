@@ -1,8 +1,8 @@
 {
-  "sourceCommit": "4ad449638ce06439f67d867da971638677cb3987",
-  "sourceTree": "5958ef0585e1d49cad039aa2ce6140c947361a3d",
-  "reviewedAt": "2026-12-20T06:18:23.051Z",
-  "reviewedBy": "Codex",
+  "sourceCommit": "5002bc10cbaacd428a3ea1d2197fb7436623a007",
+  "sourceTree": "df3069547c1b3810667d95fc994e3c7da6ea72a2",
+  "reviewedAt": "2026-12-25T06:34:24.420Z",
+  "reviewedBy": "Claude",
   "libreOffice": "LibreOfficeDev 26.8.0.0.alpha0 2c87e51eeaa2b413ff4ae097b2705eea1995d8e5",
   "requirementSha256": "1e1c055b7401b751c816fc91e53036fcff7258e1ea4ce337475c73653f3d2b4d",
   "snapshot": {
@@ -13,8 +13,8 @@
     "wordLinks": 3,
     "textAndFootnotePresent": true,
     "privateTextAbsent": true,
-    "pdfPreviewImageSha256": "b80636b0f2a21d6ad03dbd1fe70764c86def172ab15fb1aeb597e9111bf0a57c",
-    "pdfDownloadImageSha256": "b80636b0f2a21d6ad03dbd1fe70764c86def172ab15fb1aeb597e9111bf0a57c"
+    "pdfPreviewImageSha256": "af671beed8e1171f0d2234908675de04ec12cf4225f452154f333ad4e34b8ea6",
+    "pdfDownloadImageSha256": "af671beed8e1171f0d2234908675de04ec12cf4225f452154f333ad4e34b8ea6"
   },
   "table": {
     "wordPages": 3,
@@ -27,5 +27,5 @@
     "LibreOffice substitutes installed fonts and renders its native footnote at the foot of the page. The client PDF uses the explanations section after the clauses.",
     "Both table copies retain all entries in order and repeat the header on each of three pages."
   ],
-  "sourceInputsSha256": "e8600c4b497478e09af5ad7187313c32b09c763d457eb82735675ee8205f6034"
+  "sourceInputsSha256": "4f308b516f61604c9093492fdc588a12f82b6b35adbdbaf4070cba40639fda2c"
 }

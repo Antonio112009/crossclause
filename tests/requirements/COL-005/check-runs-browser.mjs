@@ -9,6 +9,7 @@ import { enqueueIntegrityRun, integrityCheck, processIntegrityRun } from "../../
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { listWorkspaceNotifications, setWorkspaceNotificationRead } from "../../../src/server/workspace-notifications.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -105,8 +106,7 @@ try {
   await unread(editor, 1).waitFor()
 
   await editor.goto(origin + "/workspace")
-  await editor.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await button(editor, "Apply language").click()
+  await chooseLanguage(editor, "ru")
   await editor.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await editor.goto(inbox + "?priority=attention")
   const russianInbox = editor.getByRole("heading", { name: "Уведомления", exact: true })

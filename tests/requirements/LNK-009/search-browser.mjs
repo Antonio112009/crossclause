@@ -8,6 +8,7 @@ import { createContract, readContract, saveContract } from "../../../src/server/
 import { createOrganisation, withOrganisationRead } from "../../../src/server/organisations.ts"
 import { createProjectTemplate, setProjectTemplateAvailability } from "../../../src/server/project-templates.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -349,8 +350,7 @@ try {
   await noMatches(reader)
 
   await owner.goto(origin + "/workspace")
-  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await button(owner, "Apply language").click()
+  await chooseLanguage(owner, "ru")
   await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await owner.goto(organisation + "/search")
   const russianSearch = owner.getByRole("heading", { name: "Поиск в организации «Browser Fixture Studio»", exact: true })

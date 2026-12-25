@@ -6,6 +6,7 @@ import { chromium } from "playwright"
 import { readDraft } from "../../../src/lib/contract.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -65,8 +66,7 @@ try {
   draft.clauses.payment.content[0].content.push({ type: "text", text: " [[Price]]" })
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 3, draft })).status, "saved")
   await page.goto(home)
-  await page.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await button(page, "Apply language").click()
+  await chooseLanguage(page, "ru")
   await page.getByRole("heading", { name: "Организации", exact: true, level: 1 }).waitFor()
   await page.goto(contract)
   const localised = page.getByRole("region", { name: "Проверка структуры", exact: true })

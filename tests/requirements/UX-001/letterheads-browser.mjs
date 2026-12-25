@@ -7,6 +7,7 @@ import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { changeContractLetterhead, createContract } from "../../../src/server/contracts.ts"
 import { listLetterheadVersions, saveLetterhead } from "../../../src/server/letterheads.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -28,8 +29,7 @@ try {
     projectId: randomUUID(), contractId: randomUUID(),
   }
   await page.goto(origin + "/workspace")
-  await page.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await button(page, "Apply language").click()
+  await chooseLanguage(page, "ru")
   await page.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await page.goto(workspace + "/letterheads")
   await page.getByRole("heading", { name: "Фирменные бланки", exact: true }).waitFor()
@@ -85,8 +85,7 @@ try {
   assert.doesNotMatch(original, /colleague/)
 
   await page.goto(origin + "/workspace")
-  await page.getByLabel("Язык интерфейса", { exact: true }).selectOption("en-GB")
-  await button(page, "Применить язык").click()
+  await chooseLanguage(page, "en-GB")
   await page.getByRole("heading", { name: "Organisations", exact: true }).waitFor()
   await page.goto(workspace + "/letterheads?letterhead=" + letterhead + "&version=1")
   await page.getByRole("heading", { name: "Letterheads", exact: true }).waitFor()

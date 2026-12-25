@@ -12,6 +12,7 @@ import { changeContractCompanyProfile, createContract, readContract, saveContrac
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, readProjectSettings, setProjectArchived } from "../../../src/server/projects.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -258,9 +259,8 @@ try {
   assert.equal(await button(editorDialog, "Load company details").count(), 0)
   assert.equal(await button(editorDialog, "Load standard payment terms").count(), 0)
   await owner.goto(origin + "/workspace")
-  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await button(owner, "Apply language").click()
-  await owner.getByLabel("Язык интерфейса", { exact: true }).waitFor()
+  await chooseLanguage(owner, "ru")
+  await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await owner.goto(contract)
   await canvas.locator(".tiptap p").first().click()
   await owner.keyboard.press("End")

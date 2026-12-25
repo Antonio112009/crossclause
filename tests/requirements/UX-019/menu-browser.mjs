@@ -6,6 +6,7 @@ import { chromium } from "playwright"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, readContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -154,8 +155,7 @@ try {
 
   // The account's language applies to the menu.
   await owner.goto(origin + "/workspace")
-  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await owner.getByRole("button", { name: "Apply language", exact: true }).click()
+  await chooseLanguage(owner, "ru")
   await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await owner.goto(projectUrl)
   const translated = owner.getByRole("navigation", { name: "Меню рабочего пространства", exact: true })

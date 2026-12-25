@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { listOrganisations, withOrganisationRead } from "../../../src/server/organisations.ts"
+import { listOrganisationMembers, listOrganisations, revokeOrganisationMember, withOrganisationRead } from "../../../src/server/organisations.ts"
 import { updateOrganisationTwoFactor } from "../../../src/server/organisation-two-factor.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
@@ -15,14 +16,11 @@ const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DA
 const button = (page, name) => page.getByRole("button", { name, exact: true })
 const field = (page, name) => page.getByLabel(name, { exact: true })
 
-async function deferSetup(page, email) {
-  await page.goto(origin + "/sign-in")
+async function signIn(page, email, start = origin + "/sign-in") {
+  await page.goto(start)
   await field(page, "Email").fill(email)
   await field(page, "Password").fill(password)
   await button(page, "Sign in").click()
-  await page.waitForURL(/\/sign-in\/second-factor/)
-  await page.getByRole("link", { name: "Set up later", exact: true }).click()
-  await page.waitForURL(origin + "/workspace")
 }
 
 try {
@@ -32,9 +30,15 @@ try {
   for (const page of [owner, reader, verifiedOwner]) page.setDefaultTimeout(7500)
   const [existing] = await listOrganisations(pool, actorId)
   assert(existing)
-  await deferSetup(owner, "owner@example.test")
+  await signIn(owner, "owner@example.test")
+  await owner.waitForURL(origin + "/sign-in/second-factor")
+  await owner.getByRole("link", { name: "Set up later", exact: true }).click()
+  await owner.waitForURL(origin + "/workspace")
+  await owner.getByRole("region", { name: "Protect your account" })
+    .getByRole("link", { name: "Set up two-factor authentication", exact: true }).waitFor()
   assert.equal(await owner.getByRole("link", { name: /Browser Fixture Studio/ }).count(), 0)
   assert.equal((await owner.request.get(`${origin}/api/organisations/${existing.id}`)).status(), 403)
+  await button(owner, "New organisation").click()
   await field(owner, "Organisation name").fill("Synthetic trial workshop")
   await button(owner, "Create trial organisation").click()
   await owner.waitForURL(/\/workspace\/[a-f0-9-]+$/)
@@ -61,7 +65,9 @@ try {
   await owner.goto(project + "/people")
   const email = "reader@example.test"
   await registerColleague(owner, reader, { name: "Synthetic Reader", email, role: "reader", password })
-  await deferSetup(reader, email)
+  await signIn(reader, email)
+  await reader.waitForURL(origin + "/workspace")
+  await reader.getByRole("link", { name: /Synthetic trial workshop/ }).waitFor()
   await reader.goto(contract)
   await reader.getByTestId("canvas").getByText(savedText, { exact: true }).waitFor()
   assert.equal((await reader.request.head(contract + "/events")).status(), 204)
@@ -70,7 +76,11 @@ try {
   await owner.goto(trial + "/security")
   await owner.getByText("Accounts can sign in to this organisation with a password.", { exact: true }).waitFor()
   assert.equal(await field(owner, "Organisation requirement").count(), 0)
-  await enrolFirstSession(verifiedOwner, { origin, email: "owner@example.test", password })
+  await enrolFirstSession(verifiedOwner, {
+    origin, email: "owner@example.test", password, destination: `${origin}/workspace/${existing.id}`,
+  })
+  await verifiedOwner.goto(origin + "/workspace")
+  assert.equal(await verifiedOwner.getByRole("region", { name: "Protect your account" }).count(), 0)
   assert.equal((await owner.request.get(api)).status(), 403)
   assert.equal((await reader.request.get(api)).status(), 200)
   await verifiedOwner.goto(trial + "/security")
@@ -133,6 +143,15 @@ try {
   await historyRegion.getByRole("link", { name: "Latest two-factor policy changes", exact: true }).click()
   await policyEvents.first().getByText(/^Setting version 27 ·/).waitFor()
   assert.equal(await policyEvents.count(), 25)
+
+  const member = (await listOrganisationMembers(pool, scope)).find(person => person.name === "Synthetic Reader")
+  assert(member)
+  assert(await revokeOrganisationMember(pool, scope, { accountId: member.id, version: member.version, requestId: randomUUID() }))
+  await reader.context().clearCookies()
+  await signIn(reader, email)
+  await reader.waitForURL(origin + "/workspace")
+  await reader.getByRole("heading", { name: "No organisations available", exact: true }).waitFor()
+  await reader.getByRole("region", { name: "Protect your account" }).waitFor()
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

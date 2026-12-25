@@ -8,6 +8,7 @@ import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract } from "../../../src/server/contracts.ts"
 import { readOrganisationIsolation } from "../../../src/server/organisation-isolation.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { openAccountMenu } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -122,6 +123,7 @@ try {
 
   const existingSession = await ownerContext.storageState()
   await owner.goto(origin + "/workspace")
+  await openAccountMenu(owner)
   await owner.getByRole("button", { name: "Sign out", exact: true }).click()
   await owner.waitForURL("**/sign-in")
   const signedOutSession = await browser.newContext({ storageState: existingSession })

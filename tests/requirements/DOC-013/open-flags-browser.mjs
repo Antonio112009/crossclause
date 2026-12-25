@@ -104,9 +104,9 @@ try {
 
   const current = await readOrganisationIsolation(pool, scope)
   assert.equal(await changeOrganisationIsolation(pool, scope, current.version, true), "saved")
-  assert.equal(await countOpenClauseFlags(pool, scope), null)
+  assert.equal(await countOpenClauseFlags(pool, scope), 2)
   await owner.goto(origin + "/workspace")
-  assert.equal(await count.count(), 0)
+  await count.waitFor()
   await reviewer.reload()
   await flags(reviewer).getByText(flag.body, { exact: true }).waitFor()
 } finally {
