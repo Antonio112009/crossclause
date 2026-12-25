@@ -11,6 +11,7 @@ import { nameContractSnapshot, readContractSnapshot } from "../../../src/server/
 import { listContractRevisions, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { listSnapshotDisplayLabels, saveSnapshotDisplayLabel } from "../../../src/server/snapshot-display-labels.ts"
 import { withOrganisationWrite } from "../../../src/server/organisations.ts"
+import { chooseInsert } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -165,7 +166,7 @@ try {
   await page.goto(contract)
   const canvas = page.getByTestId("canvas")
   await canvas.locator(".tiptap .clause-body p").first().click()
-  await button(page, "Insert text variable").click()
+  await chooseInsert(page, "Text variable")
   const form = page.getByRole("dialog", { name: "Insert text variable", exact: true })
   await form.getByLabel("Variable name", { exact: true }).fill("Issued version")
   await button(form, "Load saved version labels").click()

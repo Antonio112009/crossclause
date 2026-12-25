@@ -10,15 +10,17 @@ import {
   useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent, type SyntheticEvent,
 } from "react"
 import { useTranslations } from "next-intl"
-import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react"
+import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronRight, CircleAlert, Download, FileText,
-  IndentDecrease, IndentIncrease, Italic, Link2, ListTree, Moon, Network, PanelRight, Pencil, Plus, Printer, Redo2, Sun, Undo2, X,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Download, FileText,
+  IndentDecrease, IndentIncrease, ListTree, Moon, Network, PanelRight, Pencil, Plus, Printer, Sun, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
 import { ContractTabs, useContractTabs } from "@/components/contract-tabs"
 import { OrganisationSwitch } from "@/components/organisation-switch"
+import { HomeLink } from "@/components/brand"
+import { useWorkspaceMenu, WorkspaceMenu, WorkspaceMenuToggle } from "@/components/workspace-menu"
 import { ContractShare } from "@/components/contract-share"
 import { ContractFileMenu } from "@/components/contract-file-menu"
 import { ContractCommands } from "@/components/contract-commands"
@@ -32,7 +34,6 @@ import { needsReview, referenceVariable, renumberedIncoming, reviewedWording, st
 import { ClauseImpact } from "@/components/clause-impact"
 import { ClauseOrigins } from "@/components/clause-origins"
 import { DraftConflict } from "@/components/draft-conflict"
-import { List, ListOrdered } from "lucide-react"
 import dynamic from "next/dynamic"
 import { ContractPreview } from "@/components/contract-preview"
 import { CopySubstitutionList } from "@/components/copy-substitution-list"
@@ -43,9 +44,8 @@ import { ContractViewMenu, type ContractView } from "@/components/contract-view-
 import { DraftColleagues } from "@/components/draft-colleagues"
 import { SavedDraftCheck } from "@/components/saved-draft-check"
 import { DraftingQuestions } from "@/components/drafting-questions"
-import { InsertCommands } from "@/components/insert-commands"
-import { SplitClauseDialog } from "@/components/split-clause-dialog"
-import { MergeClauseDialog } from "@/components/merge-clause-dialog"
+import { ContractToolbar } from "@/components/contract-toolbar"
+import { InspectorPanel, InspectorTabs, type InspectorTab } from "@/components/inspector-tabs"
 import { DraftCursorOverlays, showDraftCursors } from "@/components/draft-cursors"
 import { SavedPassageHighlight, showSavedPassageHighlight } from "@/components/saved-passage-highlight"
 import { unfilledMarkerRange } from "@/lib/draft-integrity"
@@ -66,6 +66,7 @@ import { numberedClauseMentions } from "@/lib/numbered-clause-mentions"
 import { documentFootnotes } from "@/lib/document-footnotes"
 import { draftTextVariables, pendingCopySubstitutions, type TextVariable } from "@/lib/text-variables"
 import type { StoredDraft } from "@/lib/draft-save"
+import { editorMenuCookie } from "@/lib/workspace-menu"
 import {
   addClauseInEditor, clauseAt, clauseTitleLimit, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
   applyClauseMove, initialOrder, readDraft, referenceRelationships, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetTitle,
@@ -83,6 +84,7 @@ type ClauseForm = ({ kind: "add"; after: ClauseId } | { kind: "rename"; clause: 
 type ExportState = "idle" | "preparing" | "started" | "failed"
 type SaveState = "ready" | "saved" | "failed" | "recover"
 type Hint = { target: Target; edge: number; left: number; above: boolean }
+const shownLinks = 3
 const editorExtensions = [...extensions, DraftCursorOverlays, SavedPassageHighlight, ContractReferenceOverlay]
 
 function referenceButton(event: SyntheticEvent) {
@@ -102,51 +104,6 @@ function scrollToClause(editor: Editor, scroller: HTMLDivElement | null, id: Cla
   if (scroller && section) {
     scroller.scrollTop += section.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 18
   }
-}
-
-function Toolbar({ editor, draft, openClauseForm, splitTrigger, mergeTrigger, variableSources, contractReferences }: {
-  editor: Editor | null
-  draft: OrderedDraft
-  openClauseForm: (position: number, kind: ClauseForm["kind"]) => void
-  splitTrigger: React.Ref<HTMLButtonElement>
-  mergeTrigger: React.Ref<HTMLButtonElement>
-  variableSources?: StoredDraft["variableSources"]
-  contractReferences?: { href: string; onLinked: () => void }
-}) {
-  const t = useTranslations("contractEditor.toolbar")
-  const state = useEditorState({
-    editor,
-    selector: ({ editor }) => editor && ({
-      bold: editor.isActive("bold"), italic: editor.isActive("italic"),
-      bulleted: editor.isActive("bulletList"), numbered: editor.isActive("orderedList"),
-      undo: editor.can().undo(), redo: editor.can().redo(),
-    }),
-  })
-
-  function runHistory(action: "undo" | "redo") {
-    if (!editor) return
-    editor.view.focus()
-    editor.commands[action]()
-  }
-
-  return <div className="toolbar-controls" aria-label={t("label")}>
-    <Button size="icon-sm" variant="ghost" aria-label={t("undo")} title={t("undo")} disabled={!state?.undo}
-      onClick={() => runHistory("undo")}><Undo2 /></Button>
-    <Button size="icon-sm" variant="ghost" aria-label={t("redo")} title={t("redo")} disabled={!state?.redo}
-      onClick={() => runHistory("redo")}><Redo2 /></Button>
-    <span className="tool-divider" />
-    <Button size="icon-sm" variant="ghost" aria-label={t("bold")} title={t("bold")} disabled={!editor}
-      aria-pressed={state?.bold ?? false} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold /></Button>
-    <Button size="icon-sm" variant="ghost" aria-label={t("italic")} title={t("italic")} disabled={!editor}
-      aria-pressed={state?.italic ?? false} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic /></Button>
-    <Button size="icon-sm" variant="ghost" aria-label={t("bulleted")} title={t("bulleted")} disabled={!editor}
-      aria-pressed={state?.bulleted ?? false} onClick={() => editor?.chain().focus().toggleBulletList().run()}><List /></Button>
-    <Button size="icon-sm" variant="ghost" aria-label={t("numbered")} title={t("numbered")} disabled={!editor}
-      aria-pressed={state?.numbered ?? false} onClick={() => editor?.chain().focus().toggleOrderedList().run()}><ListOrdered /></Button>
-    {editor && <><InsertCommands editor={editor} draft={draft} openClauseForm={openClauseForm}
-      variableSources={variableSources} contractReferences={contractReferences} /><SplitClauseDialog editor={editor} trigger={splitTrigger} />
-      <MergeClauseDialog editor={editor} draft={draft} trigger={mergeTrigger} /></>}
-  </div>
 }
 
 function RestoreDraft({ children }: { children: (draft: OrderedDraft, recovered: boolean) => React.ReactNode }) {
@@ -182,6 +139,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const statusText = useTranslations("editorStatus")
   const pagesText = useTranslations("draftPages")
   const chatText = useTranslations("documentChat")
+  const viewText = useTranslations("editorView")
   const appearance = useTranslations("editorAppearance")
   const inspectorText = useTranslations("editorInspector")
   const proposalText = useTranslations("clauseProposal")
@@ -244,7 +202,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [inspectorVisible, setInspectorVisible] = useState(true)
   const [inspectorWidth, setInspectorWidth] = useState(defaultInspectorWidth)
   const [mobileInspector, setMobileInspector] = useState(false)
-  const [tool, setTool] = useState<"references" | "chat">("references")
+  const [chosenTab, setChosenTab] = useState<InspectorTab>("clause")
+  const [expandedLinks, setExpandedLinks] = useState<ClauseId>()
   const [chatOpened, setChatOpened] = useState(false)
   const [wideOutline, setWideOutline] = useState(false)
   const [wideInspector, setWideInspector] = useState(false)
@@ -276,6 +235,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const inspectorToggle = useRef<HTMLButtonElement>(null)
   const desktopOutlineToggle = useRef<HTMLButtonElement>(null)
   const outlineControl = useRef<HTMLButtonElement>(null)
+  const viewTrigger = useRef<HTMLButtonElement>(null)
   const writePanes = useRef({ outline: false, inspector: true, overlay: false })
   const structureSelection = useRef<Pick<Editor["state"], "doc" | "selection"> | null>(null)
   const layoutAnchor = useRef<{ position: number; offset: number; restoreFocus: boolean } | null>(null)
@@ -286,9 +246,15 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const inspectorClose = useRef<HTMLButtonElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const inspectorScroll = useRef<number[]>([])
-  const toolsScroll = useRef<number | null>(null)
+  const tabScroll = useRef<Partial<Record<InspectorTab, number>>>({})
   const pendingScroll = useRef(0)
   const viewed = trail.at(-1)
+  const inspecting = Boolean(viewed || footnote)
+  const inspectorTabs: InspectorTab[] = ["clause",
+    ...canWrite && stored?.draftingGuidance ? ["questions" as const] : [],
+    ...canWrite && stored ? ["checks" as const] : [], ...chat ? ["chat" as const] : []]
+  const tab = inspectorTabs.includes(chosenTab) ? chosenTab : "clause"
+  const shownTab = inspecting ? "clause" : tab
   const editor = useEditor({
     content: editorDocument(initial),
     extensions: editorExtensions,
@@ -551,6 +517,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   useEffect(() => {
     if (live.status === "connected") resumeSave.current?.()
   }, [live.status])
+  const menu = useWorkspaceMenu(stored?.menuHidden ?? false, editorMenuCookie)
   const contractTabs = useContractTabs(stored?.tabs, stored?.projectHref, unsaved)
   useEffect(() => {
     if (!unsaved) return
@@ -610,6 +577,15 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       // The selected clause still works when browser storage is unavailable.
     }
   }, [active, live.status, positionKey, positionReady, remote.confirmed.draft.order])
+
+  // Another clause starts at its top. A tab, or the tools behind a closed inspection, return to their own position.
+  useLayoutEffect(() => {
+    tabScroll.current.clause = 0
+    if (shownTab === "clause" && !inspecting && inspector.current) inspector.current.scrollTop = 0
+  }, [active])
+  useLayoutEffect(() => {
+    if (!inspecting && inspector.current) inspector.current.scrollTop = tabScroll.current[tab] ?? 0
+  }, [inspecting, tab])
 
   useEffect(() => {
     if (trail.length || footnote) {
@@ -674,8 +650,41 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     }
   }
 
+  function rememberTabScroll() {
+    if (!inspecting) tabScroll.current[tab] = inspector.current?.scrollTop ?? 0
+  }
+
+  function focusControl(control: HTMLButtonElement | null) {
+    // A phone hides the outline and panel buttons, so their place is the View menu.
+    const visible = control?.getClientRects().length ? control : viewTrigger.current
+    visible?.focus({ preventScroll: true })
+  }
+
+  function stopInspecting() {
+    if (source.current) delete source.current.dataset.inspecting
+    source.current = null
+    setTrail([])
+    setDocumentReference(null)
+    setFootnote(null)
+  }
+
+  function showTab(next: InspectorTab) {
+    rememberTabScroll()
+    stopInspecting()
+    if (next === "chat") setChatOpened(true)
+    setChosenTab(next)
+  }
+
+  function openTab(next: InspectorTab) {
+    showTab(next)
+    setInspectorVisible(true)
+    setMobileInspector(true)
+    setOutlineVisible(false)
+    requestAnimationFrame(() => inspector.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true }))
+  }
+
   function openTarget(target: Target, origin?: HTMLElement, fromDocument = false) {
-    if (!trail.length && !footnote) toolsScroll.current = inspector.current?.scrollTop ?? 0
+    rememberTabScroll()
     setHint(null)
     setFootnote(null)
     setInspectorVisible(true)
@@ -711,35 +720,24 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     const desktop = !reading && window.matchMedia("(min-width: 1050px)").matches
     if (desktop && !keepOpen && !trail.length && !footnote) setInspectorVisible(false)
     const origin = source.current
-    const priorScroll = trail.length || footnote ? toolsScroll.current : null
     source.current = null
-    toolsScroll.current = null
-    if (origin) delete origin.dataset.inspecting
-    if (!origin && priorScroll === null) return
+    if (!origin) {
+      const hides = !keepOpen && !(desktop && inspecting)
+      if (hides && inspector.current?.contains(document.activeElement)) requestAnimationFrame(() => focusControl(inspectorToggle.current))
+      return
+    }
+    delete origin.dataset.inspecting
 
     requestAnimationFrame(() => {
-      if ((desktop || keepOpen) && priorScroll !== null && inspector.current) inspector.current.scrollTop = priorScroll
-      if (!origin) return
       const attribute = origin.dataset.impactTarget ? "data-impact-target" : "data-target"
       const card = origin.dataset.impactTarget ?? origin.dataset.target
       if (origin.isConnected && origin.getClientRects().length) {
         origin.focus({ preventScroll: true })
-      } else if (desktop && isTarget(card)) {
+      } else if ((desktop || keepOpen) && isTarget(card)) {
         const restored = inspector.current?.querySelector<HTMLButtonElement>(`[${attribute}="${card}"]`)
         restored?.focus({ preventScroll: true })
-      } else {
-        inspectorToggle.current?.focus({ preventScroll: true })
-      }
+      } else focusControl(inspectorToggle.current)
     })
-  }
-
-  function openChat() {
-    setTool("chat")
-    setChatOpened(true)
-    if (viewed || footnote) closeInspector(true)
-    setInspectorVisible(true)
-    setMobileInspector(true)
-    setOutlineVisible(false)
   }
 
   function browseChatPassage(passage: ChatPassage, origin: HTMLButtonElement) {
@@ -756,7 +754,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     const number = Number(marker?.dataset.footnote)
     const text = marker?.dataset.footnoteText
     if (!Number.isInteger(number) || number < 1 || !text) return
-    if (!trail.length && !footnote) toolsScroll.current = inspector.current?.scrollTop ?? 0
+    rememberTabScroll()
     if (source.current) delete source.current.dataset.inspecting
     source.current = origin
     origin.dataset.inspecting = "true"
@@ -771,6 +769,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   }
 
   function back() {
+    if (trail.length <= 1) {
+      closeInspector(true)
+      return
+    }
     pendingScroll.current = inspectorScroll.current.pop() ?? 0
     setTrail(trail => trail.slice(0, -1))
   }
@@ -835,7 +837,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     setTrail([])
     setFootnote(null)
     setActive(clause)
-    setTool("references")
+    setChosenTab("clause")
+    setExpandedLinks(clause)
     setInspectorVisible(true)
     setMobileInspector(true)
     setOutlineVisible(false)
@@ -1050,15 +1053,23 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const contextTitle = targetTitle(context, draft.clauses)
   const relatedContracts = contextBody ? [...storedReferences(contextBody, knownReferences)]
     .map(([id, wording]) => ({ reference: outgoingById.get(id)!, wording })) : []
+  // Links that need the editor's attention stay in view whatever their place in the list.
+  const allLinks = expandedLinks === context
+  const shownRelated = related.filter(([target], index) => allLinks || index < shownLinks || !draft.clauses[targetClause(target)])
+  const shownContracts = relatedContracts.filter(({ reference, wording }, index) =>
+    allLinks || related.length + index < shownLinks || !reference.available || needsReview(reference, wording))
+  const hiddenLinks = related.length + relatedContracts.length - shownRelated.length - shownContracts.length
   const incomingHere = incoming.filter(reference => reference.clause === context)
   const incomingRemoved = incoming.filter(reference => !draft.clauses[reference.clause])
   const codes = useMemo(() => clauseCodes(draft.order), [draft.order])
   const clauseIdentity = contextBody && <p className="clause-identity">
     <span>{text("clauseCode")} <span className="clause-code">{codes.get(context)}</span></span>
-    <Button size="sm" variant="ghost" disabled={!editor} onClick={() => openLinkMap(context)}>
+    <Button className="-ml-2.5" size="sm" variant="ghost" disabled={!editor} onClick={() => openLinkMap(context)}>
       <Network aria-hidden="true" />{text("showOnMap")}
     </Button>
   </p>
+  const impact = !footnote && contextBody && <ClauseImpact affected={affected} draft={draft} target={context} inspect={openTarget}
+              title={stored && agreement.title} incoming={incomingHere} mark={clause => passageMark({ clause })} />
   const notesHref = stored?.notesHref ? contractLink(stored.notesHref, {
     clause: remote.confirmed.draft.order.includes(active) ? active : undefined,
   }) : undefined
@@ -1117,35 +1128,40 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     </section>
   </IdentityShell>
 
-  return <div ref={workspace} className="workspace" data-reading={reading} data-tabs={Boolean(stored)}
+  return <div ref={workspace} className="workspace" data-reading={reading} data-stored={Boolean(stored)} data-tabs={Boolean(stored)}
+    data-menu={stored?.menu && !menu.collapsed ? "shown" : undefined} data-menu-open={menu.open || undefined}
     data-appearance={darkAppearance ? "dark" : "light"}
+    onPointerDown={event => {
+      if (menu.open && !(event.target as Element).closest(".workspace-menu, .workspace-menu-toggle")) menu.setOpen(false)
+    }}
     onKeyDown={event => {
       if (event.key !== "Escape") return
-      if (editable && clauseForm) cancelClause()
+      if (menu.open) {
+        menu.setOpen(false)
+        event.currentTarget.querySelector<HTMLElement>(".workspace-menu-toggle:not([data-wide])")?.focus()
+      } else if (editable && clauseForm) cancelClause()
       else if (viewed || footnote || mobileInspector) closeInspector()
       else if (outlineVisible) {
         setOutlineVisible(false)
-        outlineControl.current?.focus({ preventScroll: true })
+        focusControl(outlineControl.current)
       }
       setHint(null)
     }}>
     {pendingMove && <ClauseMoveReview move={pendingMove} stale={!canWrite || editor?.state.doc !== pendingMove.source}
       cancel={() => setPendingMove(undefined)} apply={() => confirmMove(pendingMove)} />}
     <header className="topbar">
-      <div className="brand"><span className="brand-mark" aria-hidden="true">C<span>.</span></span>Crossclause</div>
+      {stored?.menu && <WorkspaceMenuToggle label={stored.menu.label} menu={menu} />}
+      <HomeLink />
       {stored ? <div className="breadcrumbs">
         <OrganisationSwitch organisationId={stored.tabs.organisationId} organisationName={stored.organisation}
           unsaved={unsaved} saving={remote.status === "saving"} canSave={canWrite && remote.status !== "conflict" && remote.status !== "unavailable"}
           saveError={remote.status === "retry" || remote.status === "conflict" || remote.status === "signed-out" || remote.status === "unavailable" ? remote.status : undefined}
           save={remote.save} />
-        <ChevronRight /><span>{stored.project}</span>
+        <ChevronRight /><a href={stored.projectHref} title={stored.project}>{stored.project}</a>
       </div>
         : <div className="breadcrumbs"><span>{text("studio")}</span><ChevronRight /><span>{text("contracts")}</span></div>}
       <div className="header-end">{stored
         ? <>
-          <a href={stored.versionsHref} className="stored-project-link">{text("versions")}</a>
-          <a href={stored.contractHref + "/tags"} className="stored-project-link">{text("tags")}</a>
-          <a href={stored.projectHref} className="stored-project-link"><ArrowLeft size={15} aria-hidden="true" /> {text("project")}</a>
           <ContractShare origin={stored.origin} href={stored.contractHref} revision={remote.confirmed.revision} fixed={stored.fixed}
             clause={remote.confirmed.draft.order.includes(active) ? active : undefined} />
         </>
@@ -1162,7 +1178,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       </div>
     </header>
 
-    {stored && <ContractTabs scope={stored.tabs} navigation={contractTabs} />}
+    {stored?.menu && <WorkspaceMenu {...stored.menu} menu={menu} reload />}
+    {stored && <ContractTabs scope={stored.tabs} projectHref={stored.projectHref} navigation={contractTabs} />}
 
     <header className="editor-bar">
       <div className="editor-controls">
@@ -1172,22 +1189,23 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           preview={exportable ? () => previewTrigger.current?.click() : undefined} />}
         <ContractViewMenu view={cover ?? (!canWrite || reading ? "read" : "write")}
           canWrite={canWrite} ready={Boolean(editor)} darkSheet={darkSheet} changeView={changeDocumentView}
-          changeSheet={changeSheet} container={workspace}
+          changeSheet={changeSheet} container={workspace} trigger={viewTrigger}
+          theme={{ dark: darkAppearance, toggle: toggleAppearance }}
           outline={{
             open: wideOutline && !reading ? !outlineCollapsed : outlineVisible,
             toggle: () => (wideOutline && !reading ? desktopOutlineToggle : outlineControl).current?.click(),
           }}
           inspector={{ open: wideInspector && !reading ? inspectorVisible : mobileInspector, toggle: () => inspectorToggle.current?.click() }}
           compact={stored && {
-            revision: remote.confirmed.revision, versionsHref: stored.versionsHref, clause: currentClause, questions: displayQuestions,
+            revision: remote.confirmed.revision, versionsHref: stored.versionsHref, clause: currentClause, questions: displayQuestions, openQuestions: () => openTab("questions"),
             colleagues: live.colleagues, showCursors, changeCursors: setShowCursors,
           }} />
-        {editable && <Toolbar editor={editor} draft={draft} openClauseForm={openClauseFormAtCursor} splitTrigger={splitTrigger}
+        {editable && <ContractToolbar editor={editor} draft={draft} openClauseForm={openClauseFormAtCursor} splitTrigger={splitTrigger}
           mergeTrigger={mergeTrigger} variableSources={stored?.variableSources}
           contractReferences={stored?.referencesHref ? { href: stored.referencesHref, onLinked: refreshReferences } : undefined} />}
       </div>
       <div className="editor-status">
-        <Button size="icon-sm" variant="ghost" aria-label={appearance("dark")} aria-pressed={darkAppearance}
+        <Button className="appearance-toggle" size="icon-sm" variant="ghost" aria-label={appearance("dark")} aria-pressed={darkAppearance}
           title={appearance(darkAppearance ? "toLight" : "toDark")} onClick={toggleAppearance}>
           {darkAppearance ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
         </Button>
@@ -1199,6 +1217,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
       </div>
       <div className="document-actions">
+        {stored && <Button className="map-toggle" variant="outline" aria-label={viewText("map")} title={viewText("map")} aria-pressed={mapped}
+          disabled={!editor} onClick={() => changeDocumentView(!mapped ? "map" : reading || !canWrite ? "read" : "write")}>
+          <Network aria-hidden="true" /><span>{viewText("map")}</span></Button>}
         {stored && exportable && <ContractPreview triggerRef={previewTrigger} href={stored.contractHref} revision={remote.confirmed.revision}
           clause={remote.confirmed.draft.order.includes(active) ? active : undefined}
           letterhead={remote.confirmed.letterhead ?? null} unsaved={unsaved} paginated={stored.paginatedPreview}
@@ -1250,7 +1271,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             setMobileInspector(false)
           }}><ListTree /></Button>
         {chat && <Button variant="outline" size="sm" disabled={mapped} aria-label={chatText("tab")} aria-controls={inspectorId}
-          onClick={openChat}>{chatText("tab")}</Button>}
+          onClick={() => openTab("chat")}>{chatText("tab")}</Button>}
         <Button ref={inspectorToggle} variant="outline" size="icon" disabled={mapped} aria-label={text("toggleInspector")} title={text("toggleInspector")} aria-controls={inspectorId}
           onClick={event => {
             if (!reading && window.matchMedia("(min-width: 1050px)").matches) {
@@ -1275,7 +1296,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
     <div {...drag} className="work-area" data-inspector={inspectorVisible} data-reading={reading} data-outline-collapsed={outlineCollapsed}
       style={{ "--inspector-width": `${inspectorWidth}px` } as CSSProperties}>
-      {mapped && <ClauseLinkMap draft={draft} start={mapStart ?? active} projectMap={stored?.projectMapHref} open={selectClause}
+      {mapped && <ClauseLinkMap draft={draft} title={agreement.title} start={mapStart ?? active} open={selectClause}
+        stored={stored?.projectMap && { ...stored.projectMap, revision: remote.confirmed.revision }}
         close={() => changeDocumentView(reading || !canWrite ? "read" : "write")} />}
       <nav className="outline-pane" id={outlineId} inert={mapped}
         aria-label={showingPages ? pagesText("navigation") : t("navigation")} data-open={outlineVisible}>
@@ -1430,43 +1452,26 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       {editable && inspectorVisible && <InspectorWidth width={inspectorWidth} panelId={inspectorId}
         preview={setInspectorWidth} save={saveInspectorWidth} />}
       <aside className="inspector" id={inspectorId} ref={inspector} inert={mapped} aria-label={text("inspector")} data-open={mobileInspector}>
-        <div className="pane-label">
-          <Link2 size={16} /><h2>{text("references")}</h2>
-          {notesHref && <a className="stored-project-link" href={notesHref}>{text("internalNotes")}</a>}
+        <div className="pane-label inspector-heading">
+          {inspectorTabs.length > 1
+            ? <InspectorTabs id={inspectorId} tabs={inspectorTabs} selected={shownTab} select={showTab}
+              openQuestions={questions !== undefined && displayQuestions ? { count: questions, label: displayQuestions } : undefined} />
+            : <h2>{inspectorText("tabs.clause")}</h2>}
           <Button ref={inspectorClose} size="icon-xs" variant="ghost" aria-label={text("closeInspector")} onClick={() => closeInspector()}><X /></Button>
         </div>
-        {chat && <div className="document-tools" role="group" aria-label={chatText("tools")}>
-          <Button size="sm" variant="ghost" aria-pressed={tool === "references"} onClick={() => {
-            setTool("references")
-            if (viewed || footnote) closeInspector(true)
-          }}>{chatText("references")}</Button>
-          <Button size="sm" variant="ghost" aria-pressed={tool === "chat"} onClick={openChat}>{chatText("tab")}</Button>
-        </div>}
-        {chat && chatOpened && <DocumentChat source={chat} hidden={tool !== "chat" || Boolean(viewed || footnote)}
-          revision={remote.confirmed.revision} clause={remote.confirmed.draft.order.includes(active)
-            ? { id: active, label: targetTitle(active, remote.confirmed.draft.clauses) } : undefined}
-          browse={browseChatPassage} />}
-        <div className="inspector-body" hidden={Boolean(chat) && tool === "chat" && !viewed && !footnote}>
-          {chat && tool === "chat" && (viewed || footnote) && <Button className="mb-2" size="sm" variant="outline"
-            onClick={() => closeInspector(true)}>{chatText("returnToChat")}</Button>}
-          {canWrite && stored && <SavedDraftCheck saved={remote.confirmed} starter={stored.integrityStarter}
-            href={stored.contractHref} unsaved={unsaved} hidden={Boolean(viewed || footnote)} />}
-          {canWrite && stored?.draftingGuidance && <DraftingQuestions guidance={stored.draftingGuidance} draft={draft}
-            active={active} hidden={Boolean(viewed || footnote)} goToClause={selectClause} inspect={openTarget} editor={editor}
-            contractHref={stored.contractHref} saved={!unsaved}
-            revision={remote.confirmed.revision} />}
+        <InspectorPanel id={inspectorId} tab="clause" labelled={inspectorTabs.length > 1} hidden={shownTab !== "clause"}><div className="inspector-body">
+          {inspecting && <Button className="-ml-2 mb-2" variant="ghost" size="sm" onClick={back}><ArrowLeft />{text("back")}</Button>}
           {footnote ? <>
             <h3 ref={heading} tabIndex={-1}>{text("footnote", { number: footnote.number })}</h3>
             <p className="passage footnote-passage">{footnotes[footnote.number - 1] === footnote.text
               ? footnote.text : text("footnoteChanged")}</p>
           </> : viewed ? <>
-            {trail.length > 1 && <Button className="-ml-2 mb-4" variant="ghost" size="sm" onClick={back}><ArrowLeft />{text("back")}</Button>}
             <p className="eyebrow">{targetLabel(viewed, outline)}</p>
             <h3 ref={heading} tabIndex={-1}>{targetTitle(viewed, draft.clauses)}</h3>
             {clauseIdentity}
             {contextBody ? <>
               <InspectorPassage body={contextBody} order={outline} open={openTarget} />
-              <Button variant="outline" onClick={() => selectClause(context)}><ArrowDown />{text("goToClause")}</Button>
+              <Button className="mr-2" size="sm" variant="outline" onClick={() => selectClause(context)}><ArrowDown />{text("goToClause")}</Button>
             </> : <p className="passage">{text("clauseRemoved")}</p>}
             {editable && editor && documentReference && trail.length === 1 && <ClauseLinkDialog editor={editor} draft={draft}
               editing={{ source: documentReference, onChange: () => {
@@ -1480,17 +1485,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             <p className="eyebrow">{text("currentClause")}</p>
             <h3>{contextTitle}</h3>
             {clauseIdentity}
-            {proposalsHref && <a className="stored-project-link" href={proposalsHref}>{proposalText("title")}</a>}
-            {stored?.proposalsHref && !stored.fixed &&
-              remote.confirmed.draft.clauses[context] && tool === "references" && <OpenClauseProposals
-                key={`${context}:${remote.confirmed.revision}:${reading}:${cover}`} href={stored.contractHref}
-                editor={editor} clause={context} revision={remote.confirmed.revision}
-                saved={!unsaved} sheetVisible={!cover && positionReady} reveal={() => setMobileInspector(false)} />}
             <div className="linked">
               <h4>{text("linkedFrom")}</h4>
               {related.length === 0 && relatedContracts.length === 0 && <p className="empty-links">{text("noOutgoing")}</p>}
               {stored && related.length > 0 && <p className="reference-group">{contractText("thisContract", { title: agreement.title })}</p>}
-              {related.map(([target, relationships]) => <button key={target} type="button" className="reference-card" data-target={target}
+              {shownRelated.map(([target, relationships]) => <button key={target} type="button" className="reference-card" data-target={target}
                 {...passageMark({ clause: targetClause(target) })}
                 onClick={event => openTarget(target, event.currentTarget)}>
                 <span className="reference-card-label">{targetLabel(target, outline)}</span>
@@ -1499,11 +1498,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                   {[...relationships].map(type => linkText(type)).join(" · ")}
                 </span>}
               </button>)}
-              <OutgoingContractReferences references={relatedContracts} canConfirm={editable} confirming={confirming?.id}
+              <OutgoingContractReferences references={shownContracts} canConfirm={editable} confirming={confirming?.id}
                 failed={confirmFailed} confirm={confirmReference} mark={link => passageMark({ link })} />
               {referenceStatus === "failed" && <p role="alert" className="identity-error">{contractText("failed")}{" "}
                 <Button size="sm" variant="outline" onClick={() => void refreshReferences()}>{contractText("retry")}</Button></p>}
+              {hiddenLinks > 0 && <Button size="sm" variant="ghost" onClick={() => setExpandedLinks(context)}>
+                {text("showAllLinks", { count: related.length + relatedContracts.length })}</Button>}
             </div>
+            {impact}
             <IncomingContractReferences references={incomingRemoved} heading={contractText("incomingRemoved")} />
             {possibleTargets.length > 0 && <section className="linked" aria-label={text("possible")}>
               <h4>{text("possible")}</h4>
@@ -1514,15 +1516,39 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               </button>)}
             </section>}
           </>}
+          {viewed && impact}
           {!footnote && contextBody && <>
             <ClauseOrigins clause={context} draft={draft} inspect={openTarget} />
-            <ClauseImpact affected={affected} draft={draft} target={context} inspect={openTarget}
-              title={stored && agreement.title} incoming={incomingHere} mark={clause => passageMark({ clause })} />
           </>}
-          {!footnote && !viewed && stored?.rationaleHref && remote.confirmed.draft.clauses[context] && tool === "references" &&
+          {!inspecting && <>
+            {stored?.proposalsHref && !stored.fixed &&
+              remote.confirmed.draft.clauses[context] && <OpenClauseProposals
+                key={`${context}:${remote.confirmed.revision}:${reading}:${cover}`} href={stored.contractHref}
+                editor={editor} clause={context} revision={remote.confirmed.revision}
+                saved={!unsaved} sheetVisible={!cover && positionReady} reveal={() => setMobileInspector(false)} />}
+            {(proposalsHref || notesHref) && <p className="linked clause-records">
+              {proposalsHref && <a className="stored-project-link" href={proposalsHref}>{proposalText("title")}</a>}
+              {notesHref && <a className="stored-project-link" href={notesHref}>{text("internalNotes")}</a>}
+            </p>}
+          </>}
+          {!inspecting && stored?.rationaleHref && remote.confirmed.draft.clauses[context] &&
             <RecentClauseRationale key={context} href={stored.rationaleHref} clause={context}
               revision={remote.confirmed.revision} saved={!unsaved} />}
-        </div>
+        </div></InspectorPanel>
+        {canWrite && stored?.draftingGuidance && <InspectorPanel id={inspectorId} tab="questions" labelled hidden={shownTab !== "questions"}>
+          <DraftingQuestions guidance={stored.draftingGuidance} draft={draft}
+            active={active} goToClause={selectClause} inspect={openTarget} editor={editor}
+            contractHref={stored.contractHref} saved={!unsaved} revision={remote.confirmed.revision} />
+        </InspectorPanel>}
+        {canWrite && stored && <InspectorPanel id={inspectorId} tab="checks" labelled hidden={shownTab !== "checks"}>
+          <SavedDraftCheck saved={remote.confirmed} starter={stored.integrityStarter} href={stored.contractHref} unsaved={unsaved} />
+        </InspectorPanel>}
+        {chat && <InspectorPanel id={inspectorId} tab="chat" labelled hidden={shownTab !== "chat"}>
+          {chatOpened && <DocumentChat source={chat} hidden={shownTab !== "chat"}
+            revision={remote.confirmed.revision} clause={remote.confirmed.draft.order.includes(active)
+              ? { id: active, label: targetTitle(active, remote.confirmed.draft.clauses) } : undefined}
+            browse={browseChatPassage} />}
+        </InspectorPanel>}
       </aside>
     </div>
     <footer className="contract-status" aria-label={statusText("label")}>
@@ -1545,7 +1571,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         <DraftColleagues people={live.colleagues} locations={connectedLocations}
           showCursors={showCursors} setShowCursors={setShowCursors} />
         {currentClause && <span className="status-clause" title={currentClause}>{currentClause}</span>}
-        {displayQuestions && <span className="status-questions">{displayQuestions}</span>}
+        {displayQuestions && <button type="button" className="status-questions" disabled={mapped}
+          onClick={() => openTab("questions")}>{displayQuestions}</button>}
       </div>}
     </footer>
     {hint && hint.target !== trail[0] && <div className="reference-hint" style={{ [hint.above ? "bottom" : "top"]: hint.edge, left: hint.left }} aria-hidden="true">

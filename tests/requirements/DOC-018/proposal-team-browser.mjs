@@ -154,8 +154,9 @@ try {
   const end = await canvas.locator('[data-clause="definitions"] p').evaluate(paragraph => {
     const range = document.createRange()
     range.selectNodeContents(paragraph)
-    const { right, bottom } = range.getBoundingClientRect()
-    return { x: right + 3, y: bottom - 6 }
+    // The last line ends the text. An earlier one can reach the edge of the sheet.
+    const { right, y, height } = [...range.getClientRects()].at(-1)
+    return { x: right - 1, y: y + height / 2 }
   })
   await editor.mouse.click(end.x, end.y)
   await editor.waitForFunction(position => {

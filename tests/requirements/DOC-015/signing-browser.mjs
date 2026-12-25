@@ -2,6 +2,7 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { chromium } from "playwright"
+import { chooseFile } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -23,7 +24,7 @@ async function changeText(page, text) {
 }
 
 async function nameCurrentVersion(page, name, revision) {
-  await page.getByRole("link", { name: "Versions", exact: true }).click()
+  await chooseFile(page, "Save version")
   const snapshotName = page.getByLabel(`Snapshot name for revision ${revision}`, { exact: true })
   assert.equal(await snapshotName.getAttribute("id"), "item-name")
   await snapshotName.fill(name)
@@ -86,7 +87,7 @@ try {
   await agreed.getByRole("link", { name: "Open snapshot Agreed version", exact: true }).click()
   await body(owner).getByText("Pay £30.", { exact: true }).waitFor()
   const download = owner.waitForEvent("download")
-  await button(owner, "Download DOCX draft").click()
+  await chooseFile(owner, "Download Word document")
   const xml = execFileSync("unzip", ["-p", await (await download).path(), "word/document.xml"], { encoding: "utf8" })
   assert(xml.includes("Pay £30.") && !xml.includes(original) && !xml.includes("Corrected after checking"))
 
@@ -98,7 +99,7 @@ try {
   assert.notEqual(owner.url(), source)
   await body(owner).getByText("Pay £30.", { exact: true }).waitFor()
   await changeText(owner, "Pay £90.")
-  await owner.getByRole("link", { name: "Versions", exact: true }).click()
+  await chooseFile(owner, "Versions")
   await versions(owner).getByText("No named snapshots yet.", { exact: true }).waitFor()
   assert.equal(await declaration(owner).count(), 0)
   await owner.goto(source)

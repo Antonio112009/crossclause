@@ -7,6 +7,7 @@ import { targetTitle } from "../../../src/lib/contract.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -47,6 +48,7 @@ try {
   const heading = name => section.getByRole("heading", { name: new RegExp(name + "$") })
   const saved = () => owner.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
   const prompt = "What evidence will confirm acceptance?"
+  await openPanelTab(owner, "Questions")
   await inspector.getByText(prompt, { exact: true }).waitFor()
   await button(outline, "Rename selected clause").click()
   await outline.getByLabel("Clause title", { exact: true }).fill("Inspection criteria")

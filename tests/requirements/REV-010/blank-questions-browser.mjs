@@ -10,6 +10,7 @@ import { recordDraftingDecision } from "../../../src/server/drafting-decisions.t
 import { openOrganisationDraftingQuestions } from "../../../src/server/open-drafting-questions.ts"
 import { readSnapshotIntegrity } from "../../../src/server/snapshot-integrity.ts"
 import { changeOrganisationIsolation } from "../../../src/server/organisation-isolation.ts"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -42,6 +43,7 @@ try {
   const questions = owner.locator(".drafting-questions")
   const primary = questions.locator(":scope > .drafting-question")
   const guidance = questions.getByLabel("Guidance level", { exact: true })
+  await openPanelTab(owner, "Questions")
   await primary.getByText(scopeQuestion, { exact: true }).waitFor()
   await guidance.selectOption("Thorough")
   await questions.getByText(deadlineQuestion, { exact: true }).waitFor()
@@ -58,6 +60,7 @@ try {
   await button(primary, "Save answer").click()
   await primary.getByText(evidenceQuestion, { exact: true }).waitFor()
   await owner.reload()
+  await openPanelTab(owner, "Questions")
   await questions.getByText("Saved decisions (1)", { exact: true }).click()
   await questions.locator(".clause-note-body").getByText(answer, { exact: true }).waitFor()
   assert.equal(await owner.getByTestId("canvas").getByText(answer, { exact: true }).count(), 0)
@@ -111,6 +114,7 @@ try {
     await edit(brief)
     await button(brief, "Save drafting brief").click()
     await owner.waitForURL(contract)
+    await openPanelTab(owner, "Questions")
     return readContract(pool, scope)
   }
   const setRole = role => setBrief(brief => brief.getByLabel("Our party’s role", { exact: true }).fill(role))
@@ -184,6 +188,7 @@ try {
   assert.equal(await owner.getByText(amount, { exact: false }).count(), 0)
 
   await owner.goto(contract)
+  await openPanelTab(owner, "Questions")
   await primary.getByText("Record a decision", { exact: true }).click()
   await primary.getByLabel("Answer or reason", { exact: true }).fill(currencyDecision)
   await button(primary, "Defer").click()

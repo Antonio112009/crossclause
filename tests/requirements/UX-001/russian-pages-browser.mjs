@@ -15,6 +15,7 @@ import { createProjectFolder } from "../../../src/server/project-folders.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
 import { chooseLanguage } from "../../browser/account-menu.mjs"
+import { chooseInsert } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -137,10 +138,12 @@ try {
   await page.goto(workspace + contract)
   const sheet = page.getByRole("textbox", { name: "Текст договора", exact: true })
   await sheet.getByText("Согласованный текст пункта.").first().click()
-  for (const dialog of [
-    "Вставить ссылку на пункт", "Ссылка на пункт другого договора", "Добавить сноску", "Вставить таблицу", "Объединить со следующим пунктом", "Поделиться договором",
+  for (const [dialog, inserted] of [
+    ["Вставить ссылку на пункт"], ["Ссылка на пункт другого договора", "Ссылка на другой договор"], ["Добавить сноску", "Сноска"],
+    ["Вставить таблицу", "Таблица"], ["Объединить со следующим пунктом"], ["Поделиться договором"],
   ]) {
-    await button(page, dialog).first().click()
+    if (inserted) await chooseInsert(page, inserted)
+    else await button(page, dialog).first().click()
     const panel = page.getByRole("dialog", { name: dialog, exact: true })
     await panel.waitFor()
     problems.push(...(await page.evaluate(englishPhrases, documentText)).map(phrase => dialog + " · " + phrase))

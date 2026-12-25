@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { createContract, saveContract, readContract } from "../../../src/server/contracts.ts"
+import { panelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -104,6 +105,11 @@ try {
     const closeInspector = button(inspector, "Close inspector")
     await closeInspector.waitFor()
     await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Close inspector")
+    await page.keyboard.press("Shift+Tab")
+    assert(await panelTab(page, "Clause").evaluate(element => element === document.activeElement))
+    await page.keyboard.press("End")
+    assert(await panelTab(page, "Checks").evaluate(element => element === document.activeElement))
+    await page.keyboard.press("Tab")
     await page.keyboard.press("Tab")
     const runCheck = button(inspector, "Check saved revision")
     assert(await runCheck.evaluate(element => element === document.activeElement))

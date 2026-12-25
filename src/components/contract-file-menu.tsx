@@ -2,7 +2,7 @@
 "use client"
 
 import { Menu } from "@base-ui/react/menu"
-import { ChevronDown, Download, FileClock, FileText, ScanEye, BookmarkPlus } from "lucide-react"
+import { ChevronDown, Download, FileClock, FileText, ScanEye, BookmarkPlus, Tags } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useRef } from "react"
 import { Button } from "@/components/ui/button"
@@ -34,6 +34,7 @@ export function ContractFileMenu({ href, revision, fixed, canWrite, unsaved, dow
             <Menu.LinkItem className={item} href={href + "/details"}>
               <FileText size={16} aria-hidden="true" />{t(fixed ? "current" : "details")}
             </Menu.LinkItem>
+            <Menu.LinkItem className={item} href={href + "/tags"}><Tags size={16} aria-hidden="true" />{t("tags")}</Menu.LinkItem>
             {download && <Menu.Separator className="my-1 border-t border-border" />}
             {download && <Menu.Item className={item} disabled={busy} onClick={download}>
               <Download size={16} aria-hidden="true" />{t("download")}

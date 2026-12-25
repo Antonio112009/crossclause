@@ -9,6 +9,7 @@ import { changeOrganisationIsolation, readOrganisationIsolation } from "../../..
 import { createOrganisation } from "../../../src/server/organisations.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { chooseLanguage, openAccountMenu } from "../../browser/account-menu.mjs"
+import { chooseInsert } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -145,7 +146,7 @@ try {
 
   const paragraph = page.getByTestId("canvas").locator(".tiptap p").filter({ hasText: wording })
   await paragraph.click()
-  await button(page, "Вставить текстовую переменную").click()
+  await chooseInsert(page, "Текстовая переменная")
   const variableForm = page.getByRole("dialog", { name: "Вставить текстовую переменную", exact: true })
   await variableForm.getByLabel("Текстовое значение", { exact: true }).waitFor()
   await button(variableForm, "Загрузить метки сохранённых версий").click()
@@ -153,7 +154,7 @@ try {
   await button(variableForm, "Закрыть форму переменной").click()
   await variableForm.waitFor({ state: "hidden" })
   await paragraph.click()
-  await button(page, "Вставить в договор").click()
+  await chooseInsert(page, "Все команды ( / )")
   const menu = page.getByRole("dialog", { name: "Вставка в позиции курсора", exact: true })
   const search = menu.getByRole("textbox", { name: "Поиск по командам вставки", exact: true })
   const footnote = menu.getByRole("button", { name: /\/footnote.*Добавить сноску/ })

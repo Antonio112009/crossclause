@@ -28,7 +28,9 @@ export async function GET(request: Request, context: { params: Promise<{ organis
     }
     const query = readQuery(request.headers.get("x-quick-search"))
     if (query === null) return Response.json({ error: "invalid_query" }, { status: 400, headers })
-    return Response.json(await quickSearch(runtime.applicationPool, scope, query), { headers })
+    const project = new URL(request.url).searchParams.get("project")
+    if (project !== null && !validUuid(project)) return Response.json({ error: "invalid_query" }, { status: 400, headers })
+    return Response.json(await quickSearch(runtime.applicationPool, scope, query, project), { headers })
   } catch (error) {
     reportFailure("request", error)
     return identityUnavailable()

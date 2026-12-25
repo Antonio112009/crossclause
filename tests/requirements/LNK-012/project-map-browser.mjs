@@ -19,13 +19,14 @@ const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
 const screenshots = process.env.CROSSCLAUSE_LINK_MAP_SCREENSHOTS
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
 const browser = await chromium.launch()
-const button = (parent, name) => parent.getByRole("button", { name, exact: true })
 const map = page => page.getByRole("region", { name: "Project link map", exact: true })
-const column = (page, title) => map(page).getByRole("region", { name: title, exact: true })
-const panel = page => map(page).getByRole("complementary", { name: "Clause links", exact: true })
-const steps = page => panel(page).getByRole("list", { name: "Steps in the chain", exact: true }).getByRole("heading").allTextContents()
-const next = page => panel(page).getByRole("region", { name: "Refers to", exact: true })
-const affected = page => panel(page).getByRole("region", { name: "Affected by a change", exact: true })
+const button = (parent, name) => parent.getByRole("button", { name, exact: true })
+const list = page => map(page).getByRole("navigation", { name: "Clauses", exact: true })
+const column = (page, name) => map(page).getByRole("region", { name, exact: true })
+const selected = page => column(page, "Selected clause").getByRole("heading", { level: 4 }).textContent()
+const cards = async (page, name) => (await column(page, name).getByRole("button").allInnerTexts()).map(card => card.replace(/\s*\n+\s*/g, " | "))
+const card = (page, name, title) => column(page, name).getByRole("button").filter({ has: page.getByText(title, { exact: true }) })
+const group = (page, title) => list(page).getByRole("region", { name: title, exact: true })
 const capture = (page, name) => screenshots && page.screenshot({ path: `${screenshots}/${name}.png` })
 const paragraph = (...content) => ({ type: "paragraph", content })
 const text = value => ({ type: "text", text: value })
@@ -89,46 +90,38 @@ try {
   await chooseDocumentView(owner, "Link map")
   const [whole] = await Promise.all([owner.waitForEvent("popup"), owner.getByRole("link", { name: "Show the whole project", exact: true }).click()])
   whole.setDefaultTimeout(7500)
-  await map(whole).getByText("4 contracts · 4 links", { exact: true }).waitFor()
-  assert.deepEqual(await steps(whole), ["Fees"])
-  assert.equal(await map(whole).locator(".link-map-lines g").count(), 4)
-  await button(next(whole), "Price schedule · clause 2 · Obligation dependency Rates").click()
-  await button(next(whole), "Zephyrine agreement · clause 1 · Obligation dependency Ombrant ceiling").click()
-  assert.deepEqual(await steps(whole), ["Fees", "Rates", "Ombrant ceiling"])
-  assert.deepEqual(await panel(whole).locator("mark").allTextContents(), ["scheduled rates", "the agreed ceiling"])
-  assert.deepEqual(await affected(whole).getByRole("button").allInnerTexts(), [
-    "Price schedule · clause 2 · Affected directly\nRates",
-    "Statement of work · clause 3 · Affected indirectly\nFees\nVia Rates",
+  assert.equal(await selected(whole), "Fees")
+  assert.deepEqual(await cards(whole, "Relies on"), [
+    "Price schedule · clause 2 | Rates | After Clause 2 the client pays the scheduled rates. | Obligation dependency",
+    "Statement of work · clause 2 | Testing | After Clause 2 the client pays the scheduled rates.",
   ])
-  await column(whole, "Zephyrine agreement").getByText("Project: Quillon project", { exact: true }).waitFor()
-  await map(whole).getByText("1 contract has no links: Letter of intent", { exact: true }).waitFor()
+  await card(whole, "Relies on", "Rates").click()
+  await card(whole, "Relies on", "Ombrant ceiling").click()
+  await column(whole, "Changes with it").getByText("Check 2 clauses after an edit. 2 of them are in other contracts.", { exact: true }).waitFor()
+  assert.deepEqual(await cards(whole, "Changes with it"), [
+    "Price schedule · clause 2 | Rates | Rates stay within the agreed ceiling. | Obligation dependency",
+    "Statement of work · clause 3 | Fees | Via Rates",
+  ])
+  await group(whole, "Zephyrine agreement").getByText("Project: Quillon project", { exact: true }).waitFor()
+  await group(whole, "Letter of intent").getByRole("button", { name: /Intent/ }).waitFor()
   await capture(whole, "project-map")
 
-  // Another branch replaces the later steps.
-  await button(panel(whole), "Choose another branch from “Fees”").click()
-  await button(next(whole), "Statement of work · clause 2 · Cross-reference Testing").click()
-  assert.deepEqual(await steps(whole), ["Fees", "Testing"])
-
-  // Unlinked clauses stay out until requested. The arrow keys move within and between columns.
-  assert.equal(await column(whole, "Price schedule").getByRole("button").count(), 1)
-  await map(whole).getByRole("checkbox", { name: "Show clauses without links", exact: true }).check()
-  assert.equal(await column(whole, "Price schedule").getByRole("button").count(), 3)
-  await column(whole, "Price schedule").getByRole("button", { name: /Definitions/ }).focus()
-  for (const [key, title] of [["ArrowDown", "Rates"], ["ArrowRight", "Testing"], ["End", "Fees"], ["ArrowLeft", "Index"]]) {
+  // The list holds every clause of the project and works from the keyboard, across contracts.
+  assert.equal(await group(whole, "Price schedule").getByRole("button").count(), 3)
+  await group(whole, "Price schedule").getByRole("button", { name: /Index/ }).focus()
+  for (const [key, title] of [["ArrowUp", "Rates"], ["End", "Ombrant ceiling"], ["Home", "Intent"]]) {
     await whole.keyboard.press(key)
     await whole.keyboard.press("Enter")
-    assert.deepEqual(await steps(whole), [title])
+    assert.equal(await selected(whole), title)
   }
-  await map(whole).getByRole("checkbox", { name: "Show clauses without links", exact: true }).uncheck()
-  await map(whole).getByRole("checkbox", { name: "Obligation dependency", exact: true }).uncheck()
-  assert.equal(await map(whole).locator(".link-map-lines g").count(), 2)
-  await map(whole).getByRole("checkbox", { name: "Obligation dependency", exact: true }).check()
+  await column(whole, "Relies on").getByText("This clause refers to no other clause.", { exact: true }).waitFor()
+  await group(whole, "Statement of work").getByRole("button", { name: /Fees/ }).click()
 
-  // The panel stays beside the map at 1024 px and moves below it on a narrow screen.
+  // The columns stay side by side at 1024 px and stack on a narrow screen.
   for (const [width, beside] of [[1024, true], [390, false]]) {
     await whole.setViewportSize({ width, height: 800 })
-    const [graph, side] = [await map(whole).locator(".link-map-canvas").boundingBox(), await panel(whole).boundingBox()]
-    assert.equal(side.x >= graph.x + graph.width - 1, beside, `panel at ${width} px`)
+    const [middle, side] = [await column(whole, "Selected clause").boundingBox(), await column(whole, "Changes with it").boundingBox()]
+    assert.equal(side.x >= middle.x + middle.width, beside, `columns at ${width} px`)
     assert(await fits(whole), `page width at ${width} px`)
     await capture(whole, `project-map-${width}`)
   }
@@ -144,19 +137,20 @@ try {
   await reader.waitForURL(`${workspace}/projects/${framework.projectId}`)
   const started = `${projectHref}/map?${new URLSearchParams({ contract: sow.contractId, clause: fees })}`
   await reader.goto(started)
-  await button(next(reader), "Price schedule · clause 2 · Obligation dependency Rates").click()
-  await button(next(reader), "Zephyrine agreement · clause 1 · Obligation dependency Ombrant ceiling").click()
-  await panel(reader).getByRole("link", { name: "Open “Ombrant ceiling” in the text", exact: true }).click()
+  await card(reader, "Relies on", "Rates").click()
+  await card(reader, "Relies on", "Ombrant ceiling").click()
+  await map(reader).getByRole("link", { name: "Open “Ombrant ceiling” in the text", exact: true }).click()
   await reader.waitForURL(`${workspace}/projects/${framework.projectId}/contracts/${terms.contractId}?clause=${cap}`)
 
   const person = (await listProjectAccess(pool, framework)).find(item => item.email === colleague.email)
   assert(await revokeProjectAccess(pool, framework, person.id, person.grantVersion))
   // Browser history must not bring the earlier map back.
   await reader.goBack()
-  await map(reader).getByText("3 contracts · 3 links", { exact: true }).waitFor()
-  await button(next(reader), "Price schedule · clause 2 · Obligation dependency Rates").click()
-  await next(reader).getByText("No further clauses to follow.", { exact: true }).waitFor()
-  assert.equal(await map(reader).getByRole("group", { name: "Unresolved links", exact: true }).count(), 0)
+  await group(reader, "Zephyrine agreement").waitFor({ state: "detached" })
+  await group(reader, "Statement of work").getByRole("button", { name: /Fees/ }).click()
+  await card(reader, "Relies on", "Rates").click()
+  await column(reader, "Relies on").getByText("This clause refers to no other clause.", { exact: true }).waitFor()
+  assert.equal(await list(reader).getByRole("img", { name: "Has an unresolved link", exact: true }).count(), 0)
   const page = await reader.content()
   const leaked = page.match(/Zephyrine|Quillon|Ombrant|vellichor/)
   assert(!leaked, leaked && page.slice(leaked.index - 200, leaked.index + 200))
@@ -167,6 +161,10 @@ try {
   const inner = await readProjectLinkMap(pool, { ...framework, actorId: person.id })
   assert.deepEqual(inner, { contracts: [], links: [], unresolved: [] })
   assert.equal((await reader.goto(`${workspace}/projects/${framework.projectId}/map`)).status(), 404)
+  assert.equal((await reader.request.get(`${workspace}/projects/${framework.projectId}/map/data`)).status(), 404)
+  const data = await reader.request.get(`${projectHref}/map/data`)
+  assert.equal(data.headers()["cache-control"], "private, no-store")
+  assert.doesNotMatch(await data.text(), /Zephyrine|Quillon|Ombrant|vellichor/)
 
   // Removing the destination leaves a named clause to repair.
   const latest = await readContract(pool, schedule)
@@ -175,9 +173,8 @@ try {
   assert.equal((await saveContract(pool, schedule, { base: latest.revision, requestId: randomUUID(),
     draft: { order: latest.draft.order.filter(id => id !== fees), clauses } })).status, "saved")
   await reader.goto(started)
-  const broken = map(reader).getByRole("group", { name: "Unresolved links", exact: true })
-  await broken.getByText("in “scheduled rates”", { exact: true }).waitFor()
-  await broken.getByRole("link", { name: "Statement of work · clause 3 · Fees", exact: true }).click()
+  await map(reader).getByText("“scheduled rates” leads to a removed clause.", { exact: true }).waitFor()
+  await map(reader).getByRole("link", { name: "Open “Fees” in the text", exact: true }).click()
   await reader.waitForURL(`${sowHref}?clause=${fees}`)
 } finally {
   await Promise.all([browser.close(), pool.end()])

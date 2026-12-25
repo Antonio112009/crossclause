@@ -6,6 +6,7 @@ import { chromium } from "playwright"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { revokeProjectAccess, listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -62,7 +63,7 @@ try {
   await composer.fill("Keep this question unsent while checking the source.")
   await chat.getByRole("button", { name: /Revision 3$/ }).click()
   await editor.setViewportSize({ width: 834, height: 1112 })
-  await editor.getByRole("button", { name: "Return to chat", exact: true }).click()
+  await openPanelTab(editor, "Chat")
   assert.equal(await composer.inputValue(), "Keep this question unsent while checking the source.")
   await chat.getByRole("button", { name: "New conversation", exact: true }).click()
   await chat.getByLabel("Conversation name", { exact: true }).fill("Agreement notes")

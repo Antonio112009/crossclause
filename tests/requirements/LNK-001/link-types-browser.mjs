@@ -93,8 +93,10 @@ try {
   await inspector.getByRole("heading", { name: "Engagement and main agreement", exact: true }).waitFor()
   assert.equal(await outline.getByRole("button", { name: /Engagement and main agreement$/ }).getAttribute("aria-current"), "location")
   await inspector.locator(".passage").getByRole("button", { name: "Clause 5", exact: true }).first().click()
-  assert.equal(await inspector.getByRole("button", { name: "Back", exact: true }).count(), 0)
   await inspector.locator(".passage").getByRole("button", { name: "Clause 1", exact: true }).waitFor()
+  await inspector.getByRole("button", { name: "Back", exact: true }).click()
+  await inspector.getByRole("heading", { name: "Engagement and main agreement", exact: true }).waitFor()
+  assert.equal(await inspector.getByRole("button", { name: "Back", exact: true }).count(), 0)
 
   const canvas = page.getByTestId("canvas")
   const edit = page.getByRole("dialog", { name: "Edit this reference", exact: true })

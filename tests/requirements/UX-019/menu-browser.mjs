@@ -62,7 +62,12 @@ try {
   await owner.goto(projectUrl)
   const projectSections = [studio, "Contracts", "Folders", "Link map", "Templates", "Search project", "Clients"]
   assert.deepEqual(await labels(owner), [...projectSections, "Manage access", "Project settings"])
-  await owner.getByRole("banner").getByText(projectName, { exact: true }).waitFor()
+  const bar = owner.getByRole("banner")
+  assert.equal(await bar.getByRole("link", { name: projectName, exact: true }).getAttribute("href"), new URL(projectUrl).pathname)
+  assert.equal(await bar.getByRole("link", { name: studio, exact: true }).getAttribute("href"), new URL(organisation).pathname)
+  await bar.getByRole("link", { name: "Crossclause home", exact: true }).click()
+  await owner.waitForURL(origin + "/workspace")
+  await owner.goto(projectUrl)
   await capture(owner, "project")
   await openEach(owner, projectUrl, [["Folders", "/folders"], ["Link map", "/map"], ["Templates", "/templates"], ["Clients", "/clients"],
     ["Manage access", "/people"], ["Project settings", "/settings"], ["Contracts", ""]])
@@ -131,6 +136,47 @@ try {
   await owner.getByRole("textbox").first().waitFor()
   assert.equal(await menu(owner).count(), 0)
 
+  // In a contract a narrower screen opens the menu over the page, and a click on the text or Escape closes it.
+  for (const close of [() => owner.keyboard.press("Escape"), () => owner.getByRole("complementary", { name: "Reference inspector" }).click()]) {
+    await toggle(owner).click()
+    assert.deepEqual(await labels(owner), [...projectSections, "Manage access", "Project settings"])
+    await close()
+    await menu(owner).waitFor({ state: "hidden" })
+  }
+  await toggle(owner).click()
+  await menu(owner).getByRole("link", { name: "Folders", exact: true }).click()
+  await owner.waitForURL(projectUrl + "/folders")
+  // A wide one keeps it beside the text and remembers the choice apart from the other pages.
+  await owner.setViewportSize({ width: 1440, height: 900 })
+  await owner.goto(projectUrl + "/contracts/" + contractId)
+  await menu(owner).waitFor()
+  assert.equal(await menu(owner).locator('[aria-current="true"]').textContent(), "Contracts")
+  const [beside, text] = [await menu(owner).boundingBox(), await owner.getByTestId("canvas").boundingBox()]
+  assert(beside.x + beside.width <= text.x)
+  // The browser asks before a link in the menu leaves unsaved text.
+  const contractUrl = projectUrl + "/contracts/" + contractId
+  await owner.route(contractUrl, route => route.request().method() === "POST" ? route.abort() : route.continue())
+  await owner.getByTestId("canvas").locator(".clause-body p").first().click()
+  await owner.keyboard.insertText("Unsaved wording.")
+  const warning = owner.waitForEvent("dialog")
+  // The click ends only once the question is answered.
+  const leaving = menu(owner).getByRole("link", { name: "Folders", exact: true }).click()
+  const question = await warning
+  assert.equal(question.type(), "beforeunload")
+  await question.dismiss()
+  await leaving
+  assert.equal(owner.url(), contractUrl)
+  await owner.unroute(contractUrl)
+  await owner.getByRole("status").filter({ hasText: /^Saved/ }).first().waitFor()
+  await toggle(owner).click()
+  await menu(owner).waitFor({ state: "hidden" })
+  await owner.reload()
+  await owner.getByRole("textbox").first().waitFor()
+  assert.equal(await menu(owner).count(), 0)
+  await owner.goto(projectUrl)
+  await menu(owner).waitFor()
+  await owner.setViewportSize({ width: 1280, height: 800 })
+
   const colleagues = [
     ["reader", ["Notifications"], ["Contracts", "Folders", "Link map", "Search project", "Clients"]],
     ["reviewer", ["Contracts awaiting my review", "Open drafting questions", "Notifications"],
@@ -161,6 +207,20 @@ try {
   const translated = owner.getByRole("navigation", { name: "Меню рабочего пространства", exact: true })
   assert.deepEqual((await translated.getByRole("link").allTextContents()).map(label => label.trim()),
     [studio, "Договоры", "Папки", "Карта связей", "Шаблоны", "Поиск по проекту", "Клиенты", "Доступ", "Настройки"])
+
+  // Beside the menu the longer Russian labels still leave every bar of the editor on one line.
+  await owner.context().clearCookies({ name: "crossclause-editor-menu" })
+  await owner.setViewportSize({ width: 1440, height: 900 })
+  await owner.goto(projectUrl + "/contracts/" + contractId)
+  await translated.waitFor()
+  for (const width of [1440, 1500, 1501, 1600]) {
+    await owner.setViewportSize({ width, height: 900 })
+    const bars = await owner.locator(".workspace").evaluate(workspace => [".contract-tabs", ".editor-bar", ".contract-status"].map(name => {
+      const bar = workspace.querySelector(`:scope > ${name}`)
+      return { name, height: bar.getBoundingClientRect().height, fits: bar.scrollWidth <= bar.clientWidth }
+    }))
+    assert(bars.every(({ height, fits }) => height < 52 && fits), `${width} px: ${JSON.stringify(bars)}`)
+  }
 } finally {
   await browser.close()
   await pool.end()

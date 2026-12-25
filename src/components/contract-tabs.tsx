@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react"
 import { flushSync } from "react-dom"
-import { Columns2, X } from "lucide-react"
+import { Columns2, Plus, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { contractComparisonHref, contractTabLimit, readContractTab, type ContractTab, type ContractTabScope } from "@/lib/contract-tabs"
+import { contractComparisonHref, contractTabLimit, newContractTabHref, readContractTab, type ContractTab, type ContractTabStrip } from "@/lib/contract-tabs"
 
 function storedPaths(key: string, organisationId: string) {
   try {
@@ -102,7 +102,7 @@ export function ResumeContractTab({ organisationId, storageKey }: { organisation
   return <a className="workspace-back" href={tab.href}>{t("resumeTab", { title })}</a>
 }
 
-export function useContractTabs(scope: ContractTabScope | undefined, projectHref: string | undefined, unsaved: boolean) {
+export function useContractTabs(scope: ContractTabStrip | undefined, projectHref: string | undefined, unsaved: boolean) {
   const current = scope?.current
   const storageKey = scope?.storageKey
   const organisationId = scope?.organisationId
@@ -124,21 +124,21 @@ export function useContractTabs(scope: ContractTabScope | undefined, projectHref
       const controller = new AbortController()
       pending = controller
       const paths = storedPaths(storageKey, organisationId)
-      const tracked = paths.includes(current.href) ? paths : [...paths.slice(-(contractTabLimit - 1)), current.href]
+      const tracked = !current || paths.includes(current.href) ? paths : [...paths.slice(-(contractTabLimit - 1)), current.href]
       persistPaths(storageKey, tracked)
-      rememberActiveTab(storageKey, current.href)
-      setTabs([current])
-      if (tracked.length <= 1) return
+      if (current) rememberActiveTab(storageKey, current.href)
+      setTabs(current ? [current] : [])
+      if (!tracked.some(href => href !== current?.href)) return
       try {
         const verified = await requestTabs(organisationId, tracked, controller.signal)
         if (!verified || controller.signal.aborted) return
         const currentPaths = storedPaths(storageKey, organisationId)
         const available = new Map(verified.map(tab => [tab.href, tab]))
-        available.set(current.href, current)
+        if (current) available.set(current.href, current)
         persistPaths(storageKey, currentPaths.filter(href => !tracked.includes(href) || available.has(href)))
         setTabs(tracked.flatMap(href => {
           const tab = available.get(href)
-          return tab && (href === current.href || currentPaths.includes(href)) ? [tab] : []
+          return tab && (href === current?.href || currentPaths.includes(href)) ? [tab] : []
         }))
       } catch {
         // Other tab labels stay hidden until a successful access check.
@@ -166,24 +166,31 @@ export function useContractTabs(scope: ContractTabScope | undefined, projectHref
     else window.location.assign(href)
   }
 
+  function add() {
+    if (!projectHref) return
+    if (unsaved) setBlockedAction("switch")
+    else window.location.assign(newContractTabHref(projectHref))
+  }
+
   function close(href: string, trigger: HTMLButtonElement) {
-    if (!current || !storageKey || !organisationId || !projectHref) return
-    if (href === current.href && unsaved) {
+    if (!storageKey || !organisationId || !projectHref) return
+    const active = href === current?.href
+    if (active && unsaved) {
       setBlockedAction("close")
       return
     }
-    const active = href === current.href
     const paths = storedPaths(storageKey, organisationId).filter(path => path !== href)
     const remaining = tabs.filter(tab => tab.href !== href)
 
     function finish(destination?: string) {
-      if (!current || !storageKey || !organisationId || !projectHref) return
+      if (!storageKey || !organisationId || !projectHref) return
       persistPaths(storageKey, storedPaths(storageKey, organisationId).filter(path => path !== href))
       forgetActiveTab(storageKey, href)
       setTabs(tabs => tabs.filter(tab => tab.href !== href))
-      if (active) window.location.assign(destination ?? projectHref)
+      // Closing the last contract leaves a new tab rather than taking the reader out to the project.
+      if (active) window.location.assign(destination ?? newContractTabHref(projectHref))
       else {
-        rememberActiveTab(storageKey, current.href)
+        if (current) rememberActiveTab(storageKey, current.href)
         trigger.closest("nav")?.querySelector<HTMLAnchorElement>('[aria-current="page"]')?.focus()
       }
     }
@@ -211,33 +218,42 @@ export function useContractTabs(scope: ContractTabScope | undefined, projectHref
     })
   }
 
-  return { tabs, open, close, blockedAction: unsaved ? blockedAction : undefined }
+  return { tabs, open, add, close, blockedAction: unsaved ? blockedAction : undefined }
 }
 
-export function ContractTabs({ scope, navigation }: {
-  scope: ContractTabScope
+export function ContractTabs({ scope, projectHref, navigation }: {
+  scope: ContractTabStrip
+  projectHref: string
   navigation: ReturnType<typeof useContractTabs>
 }) {
   const t = useTranslations("palette")
   const text = useTranslations("editorTabs")
   const { current, organisationId } = scope
-  const { tabs, open, close, blockedAction } = navigation
+  const { tabs, open, add, close, blockedAction } = navigation
+  const newTab = newContractTabHref(projectHref)
+  const list = useRef<HTMLUListElement>(null)
+
+  useEffect(() => {
+    list.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" })
+  }, [tabs])
+
+  function follow(event: MouseEvent, action: () => void) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    event.preventDefault()
+    action()
+  }
 
   return <nav className="contract-tabs" aria-label={text("label")}>
-    <ul>
+    <ul ref={list}>
       {tabs.map(tab => {
         const label = tab.revision ? t("tabRevision", { title: tab.title, revision: tab.revision }) : tab.title
-        return <li key={tab.href} data-active={tab.href === current.href}>
-          <a href={tab.href} aria-current={tab.href === current.href ? "page" : undefined} aria-label={label} title={label}
-            onClick={event => {
-              if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-              event.preventDefault()
-              open(tab.href)
-            }}>
+        return <li key={tab.href} data-active={tab.href === current?.href}>
+          <a href={tab.href} aria-current={tab.href === current?.href ? "page" : undefined} aria-label={label} title={label}
+            onClick={event => follow(event, () => open(tab.href))}>
             <span>{tab.title}</span>
             {tab.revision && <small>{text("revision", { revision: tab.revision })}</small>}
           </a>
-          {tab.href.split("?", 1)[0] !== current.href.split("?", 1)[0] &&
+          {current && tab.href.split("?", 1)[0] !== current.href.split("?", 1)[0] &&
             <a className={buttonVariants({ size: "icon-xs", variant: "ghost" })}
               href={contractComparisonHref(organisationId, current.href, tab.href)} target="_blank" rel="noopener"
               aria-label={text("compareNewTab", { title: label })} title={text("compare", { title: label })}>
@@ -248,7 +264,14 @@ export function ContractTabs({ scope, navigation }: {
           </Button>
         </li>
       })}
+      {!current && <li data-active="true">
+        <a href={newTab} aria-current="page"><span>{text("newTab")}</span></a>
+        <a className={buttonVariants({ size: "icon-xs", variant: "ghost" })} href={tabs.at(-1)?.href ?? projectHref}
+          aria-label={text("close", { title: text("newTab") })}><X aria-hidden="true" /></a>
+      </li>}
     </ul>
+    {current && <a className={buttonVariants({ size: "sm", variant: "ghost", className: "contract-tab-new" })} href={newTab} aria-label={text("newTab")} title={text("newTabHint")}
+      onClick={event => follow(event, add)}><Plus aria-hidden="true" /><span>{text("newTab")}</span></a>}
     {blockedAction && <p role="status">{t(blockedAction === "close" ? "tabCloseBlocked" : "tabSwitchBlocked")}</p>}
   </nav>
 }

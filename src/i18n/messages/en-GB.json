@@ -428,7 +428,8 @@
     "read": "Read",
     "structure": "Structure",
     "darkSheet": "Dark sheet",
-    "map": "Link map"
+    "map": "Link map",
+    "darkTheme": "Dark theme"
   },
   "editorFile": {
     "savedRevisions": "Saved revisions",
@@ -543,10 +544,7 @@
   },
   "documentChat": {
     "defaultSession": "Agreement conversation",
-    "tools": "Editor tools",
-    "references": "Inspector",
     "tab": "Chat",
-    "returnToChat": "Return to chat",
     "session": "Conversation",
     "newSession": "New conversation",
     "sessionName": "Conversation name",
@@ -565,8 +563,6 @@
     "retry": "Retry"
   },
   "insertion": {
-    "open": "Insert content",
-    "shortcut": "Insert content (/)",
     "title": "Insert at cursor",
     "close": "Close insertion commands",
     "search": "Search insertion commands",
@@ -580,7 +576,15 @@
     "table": "Insert a table",
     "page-break": "Insert a page break",
     "signature": "Insert a printable signature block",
-    "contract-reference": "Link to another contract"
+    "contract-reference": "Link to another contract",
+    "menu": {
+      "label": "Insert",
+      "contract": "Link to another contract",
+      "footnote": "Footnote",
+      "variable": "Text variable",
+      "table": "Table",
+      "all": "All commands ( / )"
+    }
   },
   "draftCheck": {
     "relatedEdit": "Recheck after related edit",
@@ -645,6 +649,13 @@
       "client": "Check with client",
       "partner": "Discuss with partner",
       "legal": "Seek legal review"
+    },
+    "tabs": {
+      "label": "Contract tools",
+      "clause": "Clause",
+      "questions": "Questions",
+      "checks": "Checks",
+      "chat": "Chat"
     }
   },
   "outlineClause": {
@@ -2281,16 +2292,14 @@
       "bold": "Bold",
       "italic": "Italic",
       "bulleted": "Bulleted list",
-      "numbered": "Numbered list"
+      "numbered": "Numbered list",
+      "format": "Format"
     },
     "unavailable": "Draft unavailable",
     "accessEnded": "Access to this working draft has ended.",
     "returnToWorkspace": "Return to workspace",
     "studio": "Studio workspace",
     "contracts": "Contracts",
-    "versions": "Versions",
-    "tags": "Tags",
-    "project": "Project",
     "sampleWorkspace": "Sample workspace",
     "localWorkspace": "Local workspace",
     "preparingDocx": "Preparing DOCX…",
@@ -2313,7 +2322,6 @@
     "openSaved": "Open the saved revision in a new tab",
     "accessChanged": "Editing access has changed. Copy your unsaved text before leaving.",
     "inspector": "Reference inspector",
-    "references": "References",
     "internalNotes": "Internal notes",
     "closeInspector": "Close inspector",
     "footnote": "Footnote {number}",
@@ -2338,7 +2346,8 @@
       "moveNamedDown": "Move {title} down"
     },
     "clauseCode": "Clause ID",
-    "showOnMap": "Show on link map"
+    "showOnMap": "Show on link map",
+    "showAllLinks": "Show all ({count})"
   },
   "editorSnapshot": {
     "unreadable": "Some saved versions could not be opened.",
@@ -2475,7 +2484,9 @@
     "revision": "Revision {revision}",
     "compare": "Compare with {title}",
     "compareNewTab": "Compare with {title} in a new tab",
-    "close": "Close {title}"
+    "close": "Close {title}",
+    "newTab": "New tab",
+    "newTabHint": "Open another contract in a new tab"
   },
   "clauseImpact": {
     "title": "Affected clauses ({count})",
@@ -2486,45 +2497,37 @@
   "linkMap": {
     "title": "Link map",
     "close": "Back to the text",
-    "summary": "{clauses, plural, one {# clause} other {# clauses}} · {links, plural, =0 {no links} one {# link} other {# links}}",
-    "types": "Link types",
-    "clauses": "Clauses on the map",
-    "unresolvedTitle": "Unresolved links",
-    "unresolved": "{count, plural, one {# link leads} other {# links lead}} to a removed clause. Open the clause to choose a new destination.",
-    "missingWording": "in “{wording}”",
+    "clauses": "Clauses",
     "hasUnresolved": "Has an unresolved link",
+    "linkCount": "{count, plural, one {# link} other {# links}}",
     "noLinks": "No clause refers to another yet. Insert a clause reference in the text and it will appear here.",
-    "direct": "Affected directly",
-    "indirect": "Affected indirectly",
-    "step": "Step {number}",
-    "panel": "Clause links",
-    "chain": "Chain from “{title}”",
-    "steps": "Steps in the chain",
+    "selected": "Selected clause",
+    "selectedHint": "Choose any other clause to put it here.",
+    "reliesOn": "Relies on",
+    "reliesOnHint": "Clauses and contracts this wording refers to.",
+    "reliesOnNone": "This clause refers to no other clause.",
+    "affected": "Changes with it",
+    "affectedHint": "{count, plural, =0 {Nothing else to check after an edit.} one {Check # clause after an edit.} other {Check # clauses after an edit.}}",
+    "affectedNone": "No clause refers to this one.",
+    "further": "Through other clauses",
+    "clause": "Clause {number}",
+    "place": "{contract} · clause {number}",
+    "otherProject": "Project: {project}",
+    "broken": "A link here leads to a removed clause.",
+    "brokenWording": "“{wording}” leads to a removed clause.",
     "open": "Open in the text",
     "openNamed": "Open “{title}” in the text",
-    "return": "Choose another branch",
-    "returnNamed": "Choose another branch from “{title}”",
-    "then": "Leads on · {types}",
+    "openNewTab": "Open “{title}” in a new browser tab",
+    "back": "Back to “{title}”",
     "noWording": "This clause has no wording yet.",
-    "next": "Refers to",
-    "noNext": "No further clauses to follow.",
-    "affected": "Affected by a change",
-    "affectedCount": "{count, plural, =0 {A change here affects no other clause} one {A change here affects # clause} other {A change here affects # clauses}}",
-    "allTypes": "This list includes every link type, whatever the filter.",
-    "wholeProject": "Show the whole project"
+    "wholeProject": "Show the whole project",
+    "othersUnavailable": "Links with other contracts are unavailable. This map shows the current contract only.",
+    "affectedOutside": "{count, plural, one {# of them is in another contract.} other {# of them are in other contracts.}}"
   },
   "projectLinkMap": {
     "title": "Project link map",
     "description": "Shows the saved text of each contract in this project, and contracts in other projects that you can open and that share a link with it.",
-    "summary": "{contracts, plural, one {# contract} other {# contracts}} · {links, plural, =0 {no links} one {# link} other {# links}}",
-    "all": "Show clauses without links",
-    "canvas": "Clauses by contract",
-    "otherProject": "Project: {project}",
-    "place": "{contract} · clause {number}",
-    "noLinks": "No clause in this project refers to another yet. Insert a reference in a contract and it will appear here.",
-    "noContracts": "This project has no contracts yet.",
-    "unlinked": "{count, plural, one {# contract has} other {# contracts have}} no links: {titles}",
-    "unresolved": "{count, plural, one {# link leads} other {# links lead}} to a removed clause. Open the clause to update the wording."
+    "noContracts": "This project has no contracts yet."
   },
   "draftingBrief": {
     "fields": {
@@ -3084,5 +3087,19 @@
     "loading": "Searching…",
     "empty": "Nothing found.",
     "unavailable": "Projects and contracts are unavailable. You can still open a section."
+  },
+  "contractPicker": {
+    "open": "Open a contract",
+    "input": "Find a contract or project",
+    "elsewhere": "Other projects",
+    "all": "All project contracts",
+    "create": "New contract",
+    "loading": "Loading contracts…",
+    "empty": "No contracts found.",
+    "unavailable": "The contract list is unavailable. You can still open the project.",
+    "more": "Showing the {count} latest contracts. Type a name to find others."
+  },
+  "brand": {
+    "home": "Crossclause home"
   }
 }

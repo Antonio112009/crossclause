@@ -6,7 +6,7 @@ import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type Ref 
 import type { Editor } from "@tiptap/react"
 import { closeHistory } from "@tiptap/pm/history"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
-import { Braces, X } from "lucide-react"
+import { X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { clauseAt, draftFromEditor, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
@@ -198,8 +198,7 @@ export function TextVariableDialog({ editor, triggerRef, variableSources }: {
   }
 
   return <>
-    <Button ref={triggerRef} size="icon-sm" variant="ghost" type="button" aria-label={t("title")}
-      title={t("title")} aria-haspopup="dialog" onClick={show}><Braces aria-hidden="true" /></Button>
+    <button ref={triggerRef} type="button" hidden onClick={show}>{t("title")}</button>
     <dialog aria-labelledby={id + "-title"} className="snapshot-dialog contract-share-dialog" ref={dialog}
       onClose={() => {
         setShown(false)

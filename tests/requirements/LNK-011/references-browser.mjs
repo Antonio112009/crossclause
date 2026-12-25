@@ -9,6 +9,7 @@ import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, duplicateContractSnapshot, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { listProjectAccess, revokeProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { chooseInsert, chooseInsertCommands } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { createInvitationLink, registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -72,7 +73,7 @@ try {
   await owner.goto(href(sow))
   await canvas(owner).getByText("Liability follows", { exact: false }).click()
   await owner.keyboard.press("End")
-  await button(owner, "Insert content").click()
+  await chooseInsertCommands(owner)
   await owner.getByLabel("Search insertion commands").fill("contract-reference")
   await owner.keyboard.press("Enter")
   const picker = owner.getByRole("dialog", { name: "Link to a clause in another contract", exact: true })
@@ -190,7 +191,7 @@ try {
 
   // The wording is an ordinary text variable. A copied contract keeps it and does not inherit the link.
   await outline(owner).getByRole("button", { name: /Scope$/ }).click()
-  await button(owner, "Insert text variable").click()
+  await chooseInsert(owner, "Text variable")
   const variables = owner.getByRole("dialog", { name: "Insert text variable", exact: true })
   assert.equal(await variables.getByRole("option", { name: "clause 4.2 of Master agreement", exact: true }).count(), 1)
   await owner.keyboard.press("Escape")

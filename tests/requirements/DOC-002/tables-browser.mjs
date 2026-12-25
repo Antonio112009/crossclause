@@ -7,6 +7,8 @@ import { chromium } from "playwright"
 import { addClause } from "../../../src/lib/contract.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { placeCaretAtEnd } from "../../browser/caret.mjs"
+import { chooseInsert } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -88,7 +90,7 @@ try {
   const reference = linkedCell.getByRole("button", { name: "Clause 2", exact: true })
   await reference.waitFor()
   assert.equal(await reference.getAttribute("data-reference"), target)
-  await button(page, "Insert text variable").click()
+  await chooseInsert(page, "Text variable")
   const variableForm = page.getByRole("dialog", { name: "Insert text variable", exact: true })
   await variableForm.getByLabel("Variable name", { exact: true }).fill("Inspection fee")
   await variableForm.getByLabel("Text value", { exact: true }).fill("GBP 42")
@@ -102,9 +104,8 @@ try {
   })
   assert.equal(await canvas.getByText("Unsupported pasted grid", { exact: true }).count(), 0)
   const footnote = "Synthetic evidence attached to a table cell."
-  await table.getByText(evidence, { exact: true }).click()
-  await page.keyboard.press("End")
-  await button(page, "Add footnote").click()
+  await placeCaretAtEnd(table.getByText(evidence, { exact: true }))
+  await chooseInsert(page, "Footnote")
   const noteForm = page.getByRole("dialog", { name: "Add footnote", exact: true })
   await noteForm.getByLabel("Footnote text").fill(footnote)
   await button(noteForm, "Insert footnote").click()
@@ -152,7 +153,7 @@ try {
   await canvas.getByText("The milestones follow.", { exact: true }).waitFor()
 
   await paragraph.click()
-  await button(page, "Insert table").click()
+  await chooseInsert(page, "Table")
   await form.getByLabel("Rows", { exact: true }).fill("2")
   await form.getByLabel("Columns", { exact: true }).fill("2")
   await form.getByRole("checkbox", { name: "First row contains headings", exact: true }).uncheck()

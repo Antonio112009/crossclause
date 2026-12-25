@@ -7,6 +7,7 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { toggleOutlineInView } from "../../browser/document-view.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -152,7 +153,7 @@ try {
 
   await owner.setViewportSize({ width: 640, height: 900 })
   await rail.waitFor({ state: "hidden" })
-  await button(owner, "Toggle outline").tap()
+  await toggleOutlineInView(owner, false)
   await rail.waitFor()
   await button(rail, "Page 1").tap()
   await rail.waitFor({ state: "hidden" })

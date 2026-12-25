@@ -11,6 +11,7 @@ import { createClauseNote } from "../../../src/server/contract-notes.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { changeContractLetterhead, createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { saveLetterhead } from "../../../src/server/letterheads.ts"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -105,6 +106,7 @@ try {
   await owner.goto(contract)
   const finding = "1 unresolved internal reference"
   const integrity = owner.getByRole("region", { name: "Integrity check", exact: true })
+  await openPanelTab(owner, "Checks")
   await button(integrity, "Check saved revision").click()
   await integrity.getByText(finding, { exact: true }).waitFor()
   const outline = owner.getByRole("navigation", { name: "Document outline", exact: true })

@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react"
 import type { Editor } from "@tiptap/react"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
-import { Slash, X } from "lucide-react"
+import { Braces, FileSymlink, Plus, Slash, Superscript, Table2, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
-import { ClauseLinkDialog } from "@/components/clause-link-dialog"
 import { ContractReferenceDialog } from "@/components/contract-reference-dialog"
+import { EditorMenu } from "@/components/editor-menu"
 import { FootnoteDialog } from "@/components/footnote-dialog"
 import { TextVariableDialog } from "@/components/text-variable-dialog"
 import type { TextVariableSources } from "@/lib/text-variables"
 import { DefinitionDialog, type DefinitionLocation } from "@/components/definition-dialog"
 import { TableInsert, TableOptions } from "@/components/table-controls"
 import { insertContractTable, newContractTable } from "@/lib/contract-tables"
-import { clauseAt, clauseParagraphEnd, insertContractPageBreak, pageBreakInsertionPoint, type OrderedDraft } from "@/lib/contract"
+import { clauseAt, clauseParagraphEnd, insertContractPageBreak, pageBreakInsertionPoint } from "@/lib/contract"
 
 const commands = ["reference", "clause", "heading", "definition", "footnote", "variable", "table", "page-break", "signature", "contract-reference"] as const
 type InsertCommand = typeof commands[number]
@@ -23,9 +23,9 @@ const topLevelCommands = new Set<InsertCommand>(["clause", "definition", "table"
 
 type Anchor = { doc: ProseMirrorNode; position: number; typed: boolean }
 
-export function InsertCommands({ editor, draft, openClauseForm, variableSources, contractReferences }: {
+export function InsertCommands({ editor, clauseLink, openClauseForm, variableSources, contractReferences }: {
   editor: Editor
-  draft: OrderedDraft
+  clauseLink: RefObject<HTMLButtonElement | null>
   openClauseForm: (position: number, kind: "add" | "rename") => void
   variableSources?: TextVariableSources
   contractReferences?: { href: string; onLinked: () => void }
@@ -33,13 +33,13 @@ export function InsertCommands({ editor, draft, openClauseForm, variableSources,
   const t = useTranslations("insertion")
   const panel = useRef<HTMLDialogElement>(null)
   const search = useRef<HTMLInputElement>(null)
-  const reference = useRef<HTMLButtonElement>(null)
   const contractReference = useRef<HTMLButtonElement>(null)
   const footnote = useRef<HTMLButtonElement>(null)
   const variable = useRef<HTMLButtonElement>(null)
   const table = useRef<HTMLButtonElement>(null)
   const anchor = useRef<Anchor | null>(null)
   const positionFrame = useRef<number | null>(null)
+  const [usable, setUsable] = useState({ caret: false, table: false })
   const [query, setQuery] = useState("")
   const [definition, setDefinition] = useState<DefinitionLocation>()
   const heading = useId()
@@ -147,7 +147,7 @@ export function InsertCommands({ editor, draft, openClauseForm, variableSources,
     })
     else if (id === "clause" || id === "heading") finish(position => openClauseForm(position, id === "clause" ? "add" : "rename"))
     else if (id === "definition") finish(position => setDefinition({ position, document: editor.state.doc }))
-    else finish(() => ({ reference, footnote, variable, table, "contract-reference": contractReference })[id].current?.click())
+    else finish(() => ({ reference: clauseLink, footnote, variable, table, "contract-reference": contractReference })[id].current?.click())
   }
 
   function navigate(event: KeyboardEvent<HTMLDialogElement>) {
@@ -179,14 +179,23 @@ export function InsertCommands({ editor, draft, openClauseForm, variableSources,
 
   return <>
     {definition && <DefinitionDialog editor={editor} location={definition} onClose={() => setDefinition(undefined)} />}
-    <ClauseLinkDialog editor={editor} draft={draft} triggerRef={reference} />
+    <EditorMenu className="insert-menu" label={t("menu.label")} icon={Plus}
+      onOpen={() => {
+        const { selection } = editor.state
+        setUsable({ caret: selection.empty && selection.$from.parent.inlineContent, table: clauseParagraphEnd(selection) !== undefined })
+      }}
+      items={[
+        ...contractReferences ? [{ id: "contract-reference", label: t("menu.contract"), icon: FileSymlink, run: () => contractReference.current?.click() }] : [],
+        { id: "footnote", label: t("menu.footnote"), icon: Superscript, run: () => footnote.current?.click() },
+        { id: "variable", label: t("menu.variable"), icon: Braces, run: () => variable.current?.click() },
+        { id: "table", label: t("menu.table"), icon: Table2, disabled: !usable.table, run: () => table.current?.click() },
+        { id: "all", label: t("menu.all"), icon: Slash, disabled: !usable.caret, separated: true, run: () => { open(false) } },
+      ]} />
     {contractReferences && <ContractReferenceDialog editor={editor} triggerRef={contractReference} {...contractReferences} />}
     <FootnoteDialog editor={editor} triggerRef={footnote} />
     <TextVariableDialog editor={editor} triggerRef={variable} variableSources={variableSources} />
     <TableInsert editor={editor} triggerRef={table} />
     <TableOptions editor={editor} />
-    <Button size="icon-sm" variant="ghost" type="button" aria-label={t("open")} aria-haspopup="dialog"
-      title={t("shortcut")} onClick={() => open(false)}><Slash aria-hidden="true" /></Button>
     <dialog ref={panel} className="snapshot-dialog insert-commands" aria-labelledby={heading} onKeyDown={navigate}
       onCancel={event => { event.preventDefault(); finish() }}>
       <header className="snapshot-header">

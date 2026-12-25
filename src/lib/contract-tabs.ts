@@ -5,6 +5,8 @@ export const contractTabLimit = 12
 
 export type ContractTab = { href: string; title: string; revision: number | null }
 export type ContractTabScope = { organisationId: string; storageKey: string; current: ContractTab }
+/** A new tab has no contract until the reader chooses one. */
+export type ContractTabStrip = Omit<ContractTabScope, "current"> & { current?: ContractTab }
 
 export function contractTabStorageKey(actorId: string, organisationId: string) {
   return `crossclause:tabs:${actorId}:${organisationId.toLowerCase()}`
@@ -20,6 +22,10 @@ export function readContractTab(value: unknown, organisationId: string) {
   const base = `/workspace/${organisationId}/projects/${projectId.toLowerCase()}/contracts/${contractId.toLowerCase()}`
   const href = contractLink(base, { revision: revision ?? undefined })
   return { href, projectId, contractId, revision }
+}
+
+export function newContractTabHref(projectHref: string) {
+  return projectHref + "/open"
 }
 
 export function contractComparisonHref(organisationId: string, left: string, right: string) {

@@ -9,14 +9,16 @@ import { linkExcerpt, linkMap, linkTypes, referenceExcerpt, type LinkQuote } fro
 export type NodeKey = `${string}:${ClauseId}`
 export type ProjectMapNode = { key: NodeKey; number: string; title: string; depth: number; code: string; text: string; href: string }
 export type ProjectMapContract = { id: string; title: string; href: string; project?: string; nodes: ProjectMapNode[] }
-export type ProjectMapLink = { from: NodeKey; to: NodeKey; types: ReferenceRelationship[]; quote?: LinkQuote }
+export type ProjectMapLink = { from: NodeKey; to: NodeKey; types: ReferenceRelationship[]; quote?: LinkQuote
+  /** Stored references behind a link between contracts. */
+  references?: string[] }
 export type ProjectMapUnresolved = { from: NodeKey; target: string; wording?: string }
 export type ProjectMap = { contracts: ProjectMapContract[]; links: ProjectMapLink[]; unresolved: ProjectMapUnresolved[] }
 
 export type MapSource = { id: string; title: string; href: string; project?: string; draft: OrderedDraft }
 export type ContractLinkRow = { id: string; source: string; target: string; clause: ClauseId; relationship: ReferenceRelationship }
 
-const textLength = 160
+const textLength = 320
 
 export function nodeKey(contract: string, clause: ClauseId): NodeKey {
   return `${contract}:${clause}`
@@ -60,6 +62,7 @@ export function projectLinkMap(sources: readonly MapSource[], rows: readonly Con
         const recorded = links.get(`${from} ${to}`)
         const types = new Set([...recorded?.types ?? [], relationship])
         links.set(`${from} ${to}`, { from, to, types: linkTypes.filter(type => types.has(type)),
+          references: [...recorded?.references ?? [], reference],
           quote: recorded?.quote ?? referenceExcerpt(draft.clauses[clause], reference, outline) })
       }
     }
@@ -81,6 +84,22 @@ export function projectLinkMap(sources: readonly MapSource[], rows: readonly Con
     }),
     links: [...links.values()].filter(link => visible.has(link.from)),
     unresolved: unresolved.filter(link => visible.has(link.from)),
+  }
+}
+
+/** Puts the working draft in place of its saved copy. Links to other contracts stay while the draft still uses them. */
+export function withWorkingDraft(map: ProjectMap, own: MapSource): ProjectMap {
+  const live = projectLinkMap([own], [])
+  const body = (key: NodeKey) => key.startsWith(own.id + ":") ? own.draft.clauses[key.slice(own.id.length + 1) as ClauseId] : undefined
+  const mine = (key: string) => key.startsWith(own.id + ":")
+  return {
+    contracts: [...live.contracts, ...map.contracts.filter(contract => contract.id !== own.id)],
+    links: [...live.links, ...map.links.filter(({ from, to, references = [] }) => {
+      if (!mine(from)) return !mine(to) || Boolean(body(to))
+      const source = body(from)
+      return !mine(to) && source !== undefined && storedReferences(source, new Set(references)).size > 0
+    })],
+    unresolved: [...live.unresolved, ...map.unresolved.filter(({ from, target }) => mine(from) && target.includes(":") && body(from))],
   }
 }
 

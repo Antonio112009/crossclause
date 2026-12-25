@@ -13,6 +13,7 @@ import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, readProjectSettings, setProjectArchived } from "../../../src/server/projects.ts"
 import { chooseLanguage } from "../../browser/account-menu.mjs"
+import { chooseInsert } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -89,7 +90,7 @@ try {
   await owner.goto(contract)
   const canvas = owner.getByTestId("canvas")
   await canvas.locator(".tiptap p").first().click()
-  await button(owner, "Insert text variable").click()
+  await chooseInsert(owner, "Text variable")
   const dialog = owner.getByRole("dialog", { name: "Insert text variable", exact: true })
   await dialog.getByLabel("Variable name", { exact: true }).fill("Our legal name")
   const load = button(dialog, "Load company details")
@@ -126,7 +127,7 @@ try {
 
   await canvas.locator(".tiptap p").first().click()
   await owner.keyboard.press("End")
-  await button(owner, "Insert text variable").click()
+  await chooseInsert(owner, "Text variable")
   await dialog.getByLabel("Variable", { exact: true }).selectOption({ label: "Our legal name" })
   await load.click()
   await chooser.selectOption({ label: `Legal name · ${changed.legalName} · Profile version 2` })
@@ -150,7 +151,7 @@ try {
   await owner.reload()
   await canvas.locator(".tiptap p").first().click()
   await owner.keyboard.press("End")
-  await button(owner, "Insert text variable").click()
+  await chooseInsert(owner, "Text variable")
   await dialog.getByLabel("Variable name", { exact: true }).fill("Our company registration number")
   await load.click()
   await chooser.selectOption({ label: `VAT registration number · ${details.vatNumber} · Profile version 1` })
@@ -173,7 +174,7 @@ try {
   const beforeAddress = await readContract(pool, scope)
   assert.equal(beforeAddress.revision, registered.revision + 1)
   await canvas.locator(".tiptap p").nth(1).click()
-  await button(owner, "Insert text variable").click()
+  await chooseInsert(owner, "Text variable")
   await dialog.getByLabel("Variable name", { exact: true }).fill("Our registered address")
   await load.click()
   await chooser.selectOption({ value: "registeredAddress" })
@@ -187,7 +188,7 @@ try {
 
   await canvas.locator(".tiptap p").nth(1).click()
   await owner.keyboard.press("End")
-  await button(owner, "Insert text variable").click()
+  await chooseInsert(owner, "Text variable")
   await dialog.getByLabel("Variable name", { exact: true }).fill("Our standard terms")
   const loadTerms = button(dialog, "Load standard payment terms")
   await owner.route(url => url.href === payment, route => route.fulfill({ status: 503 }), { times: 1 })
@@ -250,7 +251,7 @@ try {
   await editor.getByTestId("canvas").getByText(details.legalName, { exact: true }).waitFor()
   await editor.getByTestId("canvas").locator(".tiptap p").first().click()
   await editor.keyboard.press("End")
-  await button(editor, "Insert text variable").click()
+  await chooseInsert(editor, "Text variable")
   const editorDialog = editor.getByRole("dialog", { name: "Insert text variable", exact: true })
   await editorDialog.getByLabel("Variable name", { exact: true }).waitFor()
   assert.equal(await button(editorDialog, "Load company details").count(), 0)
@@ -264,7 +265,7 @@ try {
   await owner.goto(contract)
   await canvas.locator(".tiptap p").first().click()
   await owner.keyboard.press("End")
-  await button(owner, "Вставить текстовую переменную").click()
+  await chooseInsert(owner, "Текстовая переменная")
   const translated = owner.getByRole("dialog", { name: "Вставить текстовую переменную", exact: true })
   await button(translated, "Загрузить данные компании").click()
   await translated.getByLabel("Поле профиля компании", { exact: true }).getByRole("option", {
@@ -291,7 +292,7 @@ try {
     await occurrences.first().click()
     await owner.keyboard.press("ArrowLeft")
     await owner.waitForFunction(() => getSelection()?.isCollapsed)
-    await button(owner, "Вставить текстовую переменную").click()
+    await chooseInsert(owner, "Текстовая переменная")
     await translated.getByLabel("Переменная", { exact: true }).selectOption({ label: "Our legal name" })
   }
   await openExistingLegalName()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { chooseDocumentView, viewButton } from "../../browser/document-view.mjs"
+import { chooseDocumentView, toggleOutlineInView, viewButton } from "../../browser/document-view.mjs"
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
@@ -139,8 +139,7 @@ try {
 
   await page.setViewportSize({ width: 640, height: 900 })
   await outline.waitFor({ state: "hidden" })
-  assert.equal(await toggle.getAttribute("aria-expanded"), "false")
-  await toggle.tap()
+  await toggleOutlineInView(page, false)
   await outline.waitFor()
   assert.equal(await outline.evaluate(node => getComputedStyle(node).position), "absolute")
   assert.equal(await scopeOfServices.getAttribute("aria-current"), "location")
@@ -173,7 +172,7 @@ try {
   await viewButton(page, "Read").waitFor()
 
   const project = contract.split("/contracts/")[0]
-  await page.getByRole("link", { name: "Project", exact: true }).click()
+  await page.locator(".breadcrumbs").getByRole("link").click()
   await page.waitForURL(project)
   await page.getByRole("link", { name: "Synthetic outline contract", exact: true }).click()
   await page.waitForURL(contract)

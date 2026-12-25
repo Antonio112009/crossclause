@@ -18,6 +18,12 @@ try {
   for (const browserPage of [page, reader]) browserPage.setDefaultTimeout(7500)
   const button = (root, name) => root.getByRole("button", { name, exact: true })
   const link = (root, name) => root.getByRole("link", { name, exact: true })
+  // The strip stays with one open contract and always offers a new tab.
+  const onlyTab = async (root, title) => {
+    await link(tabs(root), title).waitFor()
+    await root.waitForFunction(() => document.querySelectorAll(".contract-tabs li").length === 1)
+    assert.equal(await link(tabs(root), "New tab").count(), 1)
+  }
   const tabs = root => root.getByRole("navigation", { name: "Open contracts" })
   await enrolFirstSession(page, { origin, email: "owner@example.test", password })
   await page.getByRole("link", { name: /Browser Fixture Studio/ }).click()
@@ -117,15 +123,24 @@ try {
     release.resolve()
     await page.unroute(catalogue)
   }
-  await link(tabs(page), appendixTitle).waitFor()
-  assert.equal(await link(tabs(page), mainTitle).count(), 0)
+  await onlyTab(page, appendixTitle)
+
+  // Closing the last contract leaves a new tab, which lists what to open next and closes back to the project.
+  await button(tabs(page), "Close " + appendixTitle).tap()
+  await page.waitForURL(appendix.project + "/open")
+  assert.equal(await link(tabs(page), "New tab").getAttribute("aria-current"), "page")
+  assert.equal(await tabs(page).getByRole("listitem").count(), 1)
+  assert.equal(await link(tabs(page), "Close New tab").getAttribute("href"), new URL(appendix.project).pathname)
+  await link(page.getByRole("region", { name: "Restricted project", exact: true }), appendixTitle).tap()
+  await page.waitForURL(appendix.href)
+  await onlyTab(page, appendixTitle)
 
   await page.goto(main.project + "/people")
   const invitee = { email: "reader@example.test", name: "Tab Reader", role: "reader", password }
   await registerColleague(page, reader, invitee)
   await enrolFirstSession(reader, { origin, ...invitee })
   await reader.goto(main.href)
-  await link(tabs(reader), mainTitle).waitFor()
+  await onlyTab(reader, mainTitle)
   await reader.evaluate(paths => {
     const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:") && !value.endsWith(":active"))
     localStorage.setItem(key, JSON.stringify(paths))
@@ -141,7 +156,8 @@ try {
     const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:") && !value.endsWith(":active"))
     return localStorage.getItem(key) === JSON.stringify([path])
   }, main)
-  assert.equal(await link(tabs(reader), appendixTitle).count(), 0)
+  await onlyTab(reader, mainTitle)
+  assert.equal(await reader.getByText(appendixTitle, { exact: true }).count(), 0)
   await reader.evaluate(path => {
     const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:") && !value.endsWith(":active"))
     localStorage.setItem(key + ":active", path)
@@ -157,7 +173,7 @@ try {
   assert.equal((await access.request.get(endpoint.href)).status(), 401)
 
   await reader.goto(main.href)
-  await link(tabs(reader), mainTitle).waitFor()
+  await onlyTab(reader, mainTitle)
   await reader.goto(organisation)
   const readerResume = link(reader, `Resume contract · ${mainTitle}`)
   await readerResume.waitFor()
