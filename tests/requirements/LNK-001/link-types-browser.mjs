@@ -97,6 +97,8 @@ try {
   await inspector.getByRole("button", { name: "Back", exact: true }).click()
   await inspector.getByRole("heading", { name: "Engagement and main agreement", exact: true }).waitFor()
   assert.equal(await inspector.getByRole("button", { name: "Back", exact: true }).count(), 0)
+  // Going back returns the focus on the next frame.
+  await page.waitForFunction(() => document.activeElement !== document.body)
 
   const canvas = page.getByTestId("canvas")
   const edit = page.getByRole("dialog", { name: "Edit this reference", exact: true })
