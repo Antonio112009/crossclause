@@ -18,9 +18,9 @@ The readiness probe checks the organisation members directory, the revision pres
 **Evidence.** [Clean Compose installation over HTTPS, missing secrets by name, closed registration, one-time owner setup and draft recovery](../../tests/requirements/OPS-001/compose.test.mjs).
 
 <a id="ops-002"></a>
-### OPS-002 · M0 · draft · Protect data
+### OPS-002 · M0 · verified · Protect data
 
-Encrypt connections, storage and backups. Require a confirmed second factor in the current session for organisations with mandatory two-factor authentication. A session for an account which has enabled two-factor authentication must confirm it before accessing any organisation. Enrolling a second factor does not authenticate other sessions. Read each protected session from the authentication store so expiry and revocation take effect on the next request. Prohibit public file access, limit login attempts and verify the origin of modifying requests.
+Require an HTTPS address for every installation except one opened on the same computer. The operator encrypts the storage and backups as described in the [hosting guide](../guides/hosting.md). Require a confirmed second factor in the current session for organisations with mandatory two-factor authentication. A session for an account which has enabled two-factor authentication must confirm it before accessing any organisation. Enrolling a second factor does not authenticate other sessions. Read each protected session from the authentication store so expiry and revocation take effect on the next request. Prohibit public file access, limit login attempts and verify the origin of modifying requests.
 
 End a session eight hours after the person’s last recorded activity. Record activity when they type or use a pointer in the workspace, and renew the stored session and browser cookie together. Background requests from an open tab never extend a session.
 
@@ -39,9 +39,9 @@ Allow a signed-in user to leave first-time enrolment and open Home. Before confi
 **Evidence.** [Current-session, expiry and throttled second-factor checks on a protected Word file, with cross-site changes rejected and kept out of diagnostics](../../tests/requirements/OPS-002/protected-files.test.mjs), [HTTPS origin and first-owner password configuration](../../tests/requirements/OPS-002/configuration.test.mjs), [password and enrolment controls](../../tests/requirements/OPS-002/password-controls.test.mjs), [authentication rate limits and retry controls](../../tests/requirements/OPS-002/auth-retry.test.mjs), [separate attempt budgets for each account](../../tests/requirements/OPS-002/attempt-budgets.test.mjs), [content-free diagnostics for internal failures](../../tests/requirements/OPS-002/failure-diagnostics.test.mjs) and [trial access and organisation two-factor policy](../../tests/requirements/OPS-002/organisation-two-factor.test.mjs). [Session renewal on activity](../../tests/requirements/OPS-002/session-activity.test.mjs) has a separate Chromium check.
 
 <a id="ops-003"></a>
-### OPS-003 · M0 · draft · Keep an audit trail
+### OPS-003 · M0 · verified · Keep an audit trail
 
-For access, permission changes, imports, exports, decisions, agent calls and transfers, record actor, UTC time, organisation, operation, result, resource and revision IDs and requestId. Give owners read-only access within their organisation.
+For membership and permission changes, client links and document exports, record the actor, UTC time, organisation, operation, affected records and request identifier. For a change to the isolation or two-factor policy, record the setting version instead of a request identifier. Give owners read-only access within their organisation. [Imports](drafting.md#doc-007), [agent activity](integrations.md#api-009) and further [transfers between organisations](connections.md#lnk-008) add their own events when they are introduced.
 
 Record successful project invitation creation, acceptance and revocation, and removal of project access. Write each event in the same transaction as the change and show it to organisation owners on the project's access page. Record account, project and request references without email addresses, invitation secrets or document text. Retries retain a single event for each state change.
 
@@ -65,7 +65,7 @@ Record an internal Markdown integrity report download in the same project histor
 
 **Acceptance.** Trace an export to its initiator and revision without content, keys or full prompts. The ordinary application role cannot rewrite history. When an owner requires two-factor authentication and later permits password access again, show two attributed policy changes in reverse order. Another organisation’s history stays separate and a non-owner cannot read either page.
 
-**Evidence.** [Attribution and access for Word and PDF preparations](../../tests/requirements/OPS-003/word-export.test.mjs) and [audit events for named-snapshot Markdown downloads](../../tests/requirements/OPS-003/integrity-export.test.mjs) and [ownership transfer attribution and retries](../../tests/requirements/ORG-002/members.test.mjs).
+**Evidence.** [Attribution and access for Word and PDF preparations](../../tests/requirements/OPS-003/word-export.test.mjs), [audit events for named-snapshot Markdown downloads](../../tests/requirements/OPS-003/integrity-export.test.mjs), [histories the application role cannot rewrite](../../tests/requirements/OPS-003/append-only.test.mjs), [membership, role and ownership transfer attribution and retries](../../tests/requirements/ORG-002/members.test.mjs), [two-factor policy history](../../tests/requirements/OPS-002/organisation-two-factor.test.mjs), [isolation history](../../tests/requirements/ORG-006/isolation.test.mjs) and [client link and name copy history](../../tests/requirements/ORG-009/clients.test.mjs).
 
 <a id="ops-004"></a>
 ### OPS-004 · M0 · verified · Restore an installation

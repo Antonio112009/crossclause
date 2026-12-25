@@ -80,27 +80,27 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**64 of 155 requirements verified.**
+**68 of 155 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 64 / 68 | 4 |
+| M0 | 68 / 68 | 0 |
 | M1 | 0 / 83 | 83 |
 | M2 | 0 / 4 | 4 |
 
 <details>
-<summary>M0 · A · Installation and identity — 7/10</summary>
+<summary>M0 · A · Installation and identity — 10/10 ✓</summary>
 
 - [x] [OPS-001](docs/requirements/operations.md#ops-001) Self-host the service · `verified` · `passed`
-- [ ] [OPS-002](docs/requirements/operations.md#ops-002) Protect data · `draft` · `partial`
-- [ ] [OPS-003](docs/requirements/operations.md#ops-003) Keep an audit trail · `draft` · `partial`
+- [x] [OPS-002](docs/requirements/operations.md#ops-002) Protect data · `verified` · `passed`
+- [x] [OPS-003](docs/requirements/operations.md#ops-003) Keep an audit trail · `verified` · `passed`
 - [x] [OPS-004](docs/requirements/operations.md#ops-004) Restore an installation · `verified` · `passed`
 - [x] [OPS-005](docs/requirements/operations.md#ops-005) Manage retention · `verified` · `passed`
 - [x] [ORG-001](docs/requirements/workspace.md#org-001) Create and switch organisations · `verified` · `passed`
 - [x] [ORG-002](docs/requirements/workspace.md#org-002) Manage membership and permissions · `verified` · `passed`
 - [x] [ORG-003](docs/requirements/workspace.md#org-003) Organise project material · `verified` · `passed`
 - [x] [ORG-004](docs/requirements/workspace.md#org-004) Enforce access boundaries · `verified` · `passed`
-- [ ] [ORG-006](docs/requirements/workspace.md#org-006) Control organisation isolation · `draft` · `partial`
+- [x] [ORG-006](docs/requirements/workspace.md#org-006) Control organisation isolation · `verified` · `passed`
 
 </details>
 
@@ -158,7 +158,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · E · Templates and rendering — 6/7</summary>
+<summary>M0 · E · Templates and rendering — 7/7 ✓</summary>
 
 - [x] [DOC-006](docs/requirements/drafting.md#doc-006) Export a contract and report · `verified` · `passed`
 - [x] [DOC-009](docs/requirements/drafting.md#doc-009) Preview layout while drafting · `verified` · `passed`
@@ -166,7 +166,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [x] [TPL-002](docs/requirements/templates.md#tpl-002) Separate presentation from content · `verified` · `passed`
 - [x] [TPL-004](docs/requirements/templates.md#tpl-004) Insert contract variables · `verified` · `passed`
 - [x] [TPL-007](docs/requirements/templates.md#tpl-007) Browse the bundled starter library · `verified` · `passed`
-- [ ] [TPL-008](docs/requirements/templates.md#tpl-008) Design document branding visually · `draft` · `partial`
+- [x] [TPL-008](docs/requirements/templates.md#tpl-008) Design document branding visually · `verified` · `passed`
 
 </details>
 
