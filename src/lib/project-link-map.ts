@@ -9,7 +9,7 @@ import { linkExcerpt, linkMap, linkTypes, referenceExcerpt, type LinkQuote } fro
 export type NodeKey = `${string}:${ClauseId}`
 export type ProjectMapNode = { key: NodeKey; number: string; title: string; depth: number; code: string; text: string; href: string }
 export type ProjectMapContract = { id: string; title: string; href: string; project?: string; nodes: ProjectMapNode[] }
-export type ProjectMapLink = { from: NodeKey; to: NodeKey; types: ReferenceRelationship[]; quote?: LinkQuote
+export type ProjectMapLink = { from: NodeKey; to: NodeKey; types: ReferenceRelationship[]; quote?: LinkQuote; dependent?: true
   /** Stored references behind a link between contracts. */
   references?: string[] }
 export type ProjectMapUnresolved = { from: NodeKey; target: string; wording?: string }
@@ -34,8 +34,9 @@ export function projectLinkMap(sources: readonly MapSource[], rows: readonly Con
   for (const { id, draft, project } of sources) {
     const outline = clauseOutline(draft)
     const own = linkMap(draft)
-    for (const { from, to, types } of own.links) {
-      const link = { from: nodeKey(id, from), to: nodeKey(id, to), types, quote: linkExcerpt(draft.clauses[from], to, outline) }
+    for (const { from, to, types, dependent } of own.links) {
+      const link = { from: nodeKey(id, from), to: nodeKey(id, to), types, quote: linkExcerpt(draft.clauses[from], to, outline, from),
+        ...(dependent && { dependent }) }
       links.set(`${link.from} ${link.to}`, link)
     }
     // Another project looks after broken links inside its own contracts.

@@ -25,6 +25,8 @@ import { ContractShare } from "@/components/contract-share"
 import { ContractFileMenu } from "@/components/contract-file-menu"
 import { ContractCommands } from "@/components/contract-commands"
 import { ClauseLinkDialog } from "@/components/clause-link-dialog"
+import { DependentWordingList } from "@/components/dependent-wording"
+import { DependentWordingOverlay } from "@/components/dependent-wording-overlay"
 import { closeHistory } from "@tiptap/pm/history"
 import { RecentClauseRationale } from "@/components/recent-clause-rationale"
 import { ContractReferenceOverlay, markPassage, showContractReferences } from "@/components/contract-reference-overlay"
@@ -61,6 +63,7 @@ import { contractLink, signInLocation } from "@/lib/contract-links"
 import { useTargetLabel } from "@/components/use-target-label"
 import { RemoveClauseControl } from "@/components/remove-clause-control"
 import { clauseCodes } from "@/lib/clause-code"
+import type { Dependency } from "@/lib/dependent-wording"
 import { clauseImpact } from "@/lib/clause-impact"
 import { numberedClauseMentions } from "@/lib/numbered-clause-mentions"
 import { documentFootnotes } from "@/lib/document-footnotes"
@@ -69,7 +72,7 @@ import type { StoredDraft } from "@/lib/draft-save"
 import { editorMenuCookie } from "@/lib/workspace-menu"
 import {
   addClauseInEditor, clauseAt, clauseTitleLimit, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
-  applyClauseMove, initialOrder, readDraft, referenceRelationships, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetTitle,
+  applyClauseMove, initialOrder, readDraft, referenceRelationship, referenceRelationships, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetTitle,
   isClauseId, type ClauseId, type OrderedDraft, type Target,
 } from "@/lib/contract"
 
@@ -83,14 +86,25 @@ type ClauseForm = ({ kind: "add"; after: ClauseId } | { kind: "rename"; clause: 
 }
 type ExportState = "idle" | "preparing" | "started" | "failed"
 type SaveState = "ready" | "saved" | "failed" | "recover"
-type Hint = { target: Target; edge: number; left: number; above: boolean }
+type Hint = { edge: number; left: number; above: boolean } & (
+  { target: Target; dependencies?: undefined } | { target?: undefined; dependencies: Dependency[] })
 const shownLinks = 3
-const editorExtensions = [...extensions, DraftCursorOverlays, SavedPassageHighlight, ContractReferenceOverlay]
+const editorExtensions = [...extensions, DraftCursorOverlays, SavedPassageHighlight, ContractReferenceOverlay, DependentWordingOverlay]
 
 function referenceButton(event: SyntheticEvent) {
   return event.target instanceof Element
     ? event.target.closest<HTMLButtonElement>("button[data-reference]")
     : null
+}
+
+/** Passages can overlap, so one place in the text may depend on several clauses. */
+function dependenciesAt(element: Element | null) {
+  const dependencies: Dependency[] = []
+  for (let span = element?.closest<HTMLElement>("[data-dependency]"); span; span = span.parentElement?.closest<HTMLElement>("[data-dependency]")) {
+    const target = span.dataset.dependency
+    if (isClauseId(target)) dependencies.unshift({ target, relationship: referenceRelationship(span.dataset.dependencyRelationship) })
+  }
+  return dependencies
 }
 
 function footnoteButton(event: SyntheticEvent) {
@@ -132,7 +146,7 @@ const DraftPageThumbnails = dynamic(() => import("@/components/draft-page-thumbn
 function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; recovered: boolean; stored?: StoredDraft }) {
   const t = useTranslations("outlineClause")
   const text = useTranslations("contractEditor")
-  const linkText = useTranslations("clauseLink.relationships")
+  const linkText = useTranslations("clauseLink")
   const contractText = useTranslations("contractReferences")
   const targetLabel = useTargetLabel()
   const [pendingMove, setPendingMove] = useState<PendingMove>()
@@ -149,6 +163,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [docxReview, setDocxReview] = useState<{ draft: OrderedDraft; fields: TextVariable[] }>()
   const splitTrigger = useRef<HTMLButtonElement>(null)
   const mergeTrigger = useRef<HTMLButtonElement>(null)
+  const dependencyTrigger = useRef<HTMLButtonElement>(null)
   const previewTrigger = useRef<HTMLButtonElement>(null)
   const [draft, setDraft] = useState(initial)
   const outline = useMemo(() => clauseOutline(draft), [draft])
@@ -783,7 +798,23 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       setHint(null)
       return
     }
-    const box = button.getBoundingClientRect()
+    placeHint(button.getBoundingClientRect(), { target })
+  }
+
+  function hoverHint(event: MouseEvent) {
+    const button = referenceButton(event)
+    const element = event.target instanceof Element ? event.target : null
+    const dependencies = button || footnoteButton(event) ? [] : dependenciesAt(element)
+    if (!dependencies.length) {
+      showHint(button)
+      return
+    }
+    // A passage can take several lines. The hint belongs beside the one under the pointer.
+    const lines = [...element!.closest("[data-dependency]")!.getClientRects()]
+    placeHint(lines.find(line => event.clientY >= line.top && event.clientY <= line.bottom) ?? lines[0], { dependencies })
+  }
+
+  function placeHint(box: DOMRect, content: { target: Target } | { dependencies: Dependency[] }) {
     const bounds = canvas.current?.getBoundingClientRect()
     if (bounds && (box.bottom <= bounds.top || box.top >= bounds.bottom)) {
       setHint(null)
@@ -791,7 +822,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     }
     const above = window.innerHeight - box.bottom < 132
     setHint({
-      target,
+      ...content,
       above,
       edge: above ? window.innerHeight - box.top + 8 : box.bottom + 8,
       left: Math.max(12, Math.min(box.left, window.innerWidth - 304)),
@@ -1078,7 +1109,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const activeIndex = draft.order.indexOf(active)
   const activePlacement = outline.get(active)
   const outlineTabStop = outlineFocus && draft.clauses[outlineFocus] ? outlineFocus : draft.order[Math.max(activeIndex, 0)]
-  const hintedBody = hint ? draft.clauses[targetClause(hint.target)] : undefined
+  const hintedBody = hint?.target ? draft.clauses[targetClause(hint.target)] : undefined
   const localLabel = {
     ready: statusText("local"), saved: statusText("localSaved"), failed: statusText("failed"), recover: statusText("sample"),
   }[saveState]
@@ -1170,6 +1201,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           openMap={editor && !mapped ? () => openLinkMap(active) : undefined}
           tabs={contractTabs.tabs.filter(tab => tab.href !== stored?.tabs.current.href)} openTab={contractTabs.open}
           openSplit={() => splitTrigger.current?.click()} openMerge={() => mergeTrigger.current?.click()}
+          markDependency={() => dependencyTrigger.current?.click()}
           versionsHref={stored?.versionsHref} notesHref={notesHref} proposalsHref={stored?.proposalsHref} noteRevision={!unsaved ? remote.confirmed.revision : undefined}
           openPreview={exportable ? () => {
             if (stored) previewTrigger.current?.click()
@@ -1201,7 +1233,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             colleagues: live.colleagues, showCursors, changeCursors: setShowCursors,
           }} />
         {editable && <ContractToolbar editor={editor} draft={draft} openClauseForm={openClauseFormAtCursor} splitTrigger={splitTrigger}
-          mergeTrigger={mergeTrigger} variableSources={stored?.variableSources}
+          mergeTrigger={mergeTrigger} dependencyTrigger={dependencyTrigger} variableSources={stored?.variableSources}
           contractReferences={stored?.referencesHref ? { href: stored.referencesHref, onLinked: refreshReferences } : undefined} />}
       </div>
       <div className="editor-status">
@@ -1394,7 +1426,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                 openTarget(target, button, true)
               }
             }}
-            onClick={openFromDocument} onMouseOver={event => showHint(referenceButton(event))}
+            onClick={openFromDocument} onMouseOver={hoverHint}
             onFocus={event => showHint(referenceButton(event))}
             onMouseOut={() => setHint(null)} onBlur={() => setHint(null)}>
             <header className="paper-header">
@@ -1495,7 +1527,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                 <span className="reference-card-label">{targetLabel(target, outline)}</span>
                 <span className="reference-card-title">{targetTitle(target, draft.clauses)}<ArrowRight size={16} /></span>
                 {[...relationships].some(type => type !== "cross-reference") && <span className="reference-card-label">
-                  {[...relationships].map(type => linkText(type)).join(" · ")}
+                  {[...relationships].map(type => linkText(`relationships.${type}`)).join(" · ")}
                 </span>}
               </button>)}
               <OutgoingContractReferences references={shownContracts} canConfirm={editable} confirming={confirming?.id}
@@ -1505,6 +1537,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               {hiddenLinks > 0 && <Button size="sm" variant="ghost" onClick={() => setExpandedLinks(context)}>
                 {text("showAllLinks", { count: related.length + relatedContracts.length })}</Button>}
             </div>
+            {editor && contextBody && <DependentWordingList key={context} editor={editor} clause={context} draft={draft} editable={editable}
+              open={openTarget} mark={clause => passageMark({ clause })} />}
             {impact}
             <IncomingContractReferences references={incomingRemoved} heading={contractText("incomingRemoved")} />
             {possibleTargets.length > 0 && <section className="linked" aria-label={text("possible")}>
@@ -1575,7 +1609,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           onClick={() => openTab("questions")}>{displayQuestions}</button>}
       </div>}
     </footer>
-    {hint && hint.target !== trail[0] && <div className="reference-hint" style={{ [hint.above ? "bottom" : "top"]: hint.edge, left: hint.left }} aria-hidden="true">
+    {hint?.dependencies && <div className="reference-hint" style={{ [hint.above ? "bottom" : "top"]: hint.edge, left: hint.left }} aria-hidden="true">
+      <span className="reference-hint-label">{linkText("dependency.title")}</span>
+      {hint.dependencies.map(({ target, relationship }) => <div key={`${target} ${relationship}`}>
+        <strong>{targetLabel(target, outline)}{draft.clauses[target] && ` · ${targetTitle(target, draft.clauses)}`}</strong>
+        <p>{linkText(`relationships.${relationship}`)}</p>
+      </div>)}
+    </div>}
+    {hint?.target && hint.target !== trail[0] && <div className="reference-hint" style={{ [hint.above ? "bottom" : "top"]: hint.edge, left: hint.left }} aria-hidden="true">
       <span className="reference-hint-label">{targetLabel(hint.target, outline)}</span>
       <strong>{targetTitle(hint.target, draft.clauses)}</strong><p>{hintedBody ? excerpt(hintedBody, outline) : text("clauseRemoved")}</p>
     </div>}

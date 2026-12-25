@@ -10,7 +10,8 @@ import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { useTargetLabel } from "@/components/use-target-label"
 import { clauseImpact, type ClauseImpactPath } from "@/lib/clause-impact"
-import { clauseAt, draftFromEditor, removeClauseInEditor, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
+import { dependencyTargets } from "@/lib/dependent-wording"
+import { clauseAt, draftFromEditor, references, removeClauseInEditor, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 
 type Removal = { clause: ClauseId; doc: ProseMirrorNode; draft: OrderedDraft; impact: ClauseImpactPath[] }
 
@@ -59,6 +60,13 @@ export function RemoveClauseControl({ clause, disabled, editor, selectClause }: 
     remove(editor, removal.clause)
   }
 
+  function describe(source: ClauseId) {
+    const { clause, draft } = removal!
+    const explicit = references(draft.clauses[source]).some(target => targetClause(target) === clause)
+    const dependent = dependencyTargets(draft.clauses[source], source).has(clause)
+    return [explicit && t("direct"), dependent && t("dependent")].filter(Boolean).join(" · ")
+  }
+
   return <>
     <Button size="icon-sm" variant="ghost" type="button" disabled={disabled} aria-haspopup="dialog"
       aria-label={t("trigger")} title={t("trigger")} onClick={open}><Trash2 /></Button>
@@ -76,7 +84,7 @@ export function RemoveClauseControl({ clause, disabled, editor, selectClause }: 
           {removal.impact.map(({ clause: id, via }) => <li key={id}>
             <strong>{targetLabel(id, clauseOutline(removal.draft))} · {targetTitle(id, removal.draft.clauses)}</strong>
             <p>{via.length ? impactText("via", { path: via.map(link => targetTitle(link, removal.draft.clauses)).join(" → ") })
-              : t("direct")}</p>
+              : describe(id)}</p>
           </li>)}
         </ul>
         {error && <p className="identity-error" role="alert">{t("stale")}</p>}

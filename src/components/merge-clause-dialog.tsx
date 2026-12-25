@@ -24,7 +24,7 @@ export function MergeClauseDialog({ editor, draft, trigger }: { editor: Editor; 
   function open() {
     const pair = adjacentClauses(editor)
     if (!pair) return
-    setSelection({ pair, links: clauseMergeLinks(editor.state.doc, pair.second.attrs.id) })
+    setSelection({ pair, links: clauseMergeLinks(editor.state.doc, pair.second.attrs.id, pair.first.attrs.id) })
     setError(undefined)
     dialog.current?.showModal()
   }

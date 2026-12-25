@@ -113,7 +113,8 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
         <span className="link-place">{place(key)}</span>
         <strong>{clauses.get(key)!.title}</strong>
         {link?.quote && <Quote {...link.quote} />}
-        {types.length > 0 && <span className="link-place">{types.map(type => typeText(type)).join(" · ")}</span>}
+        {(types.length > 0 || link?.dependent) && <span className="link-place">
+          {[...types.map(type => typeText(type)), ...link?.dependent ? [t("dependent")] : []].join(" · ")}</span>}
         {via.length > 0 && <span className="link-place">{impactText("via", { path: via.map(step => clauses.get(step)!.title).join(" → ") })}</span>}
       </button>
     </li>
