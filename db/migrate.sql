@@ -1066,4 +1066,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (117);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 118
+) AS apply_review_receipt_visibility \gset
+
+\if :apply_review_receipt_visibility
+  \ir migrations/0118_review_receipt_visibility.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (118);
+\endif
+
 COMMIT;
