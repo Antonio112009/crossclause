@@ -59,12 +59,32 @@ try {
     assert.deepEqual(await submitSnapshotForReview(pool, submitted, snapshot.id), { snapshotId: snapshot.id })
     return { scope, snapshot }
   }
+  // These statements reach the receipt table directly, so only its own access rule can stop them.
+  async function receipts(account, statement, values = []) {
+    const client = await pool.connect()
+    try {
+      await client.query("BEGIN")
+      await client.query("SELECT set_config('crossclause.actor_id', $1, true), set_config('crossclause.organisation_id', $2, true)", [account, organisationId])
+      return await client.query(statement, values)
+    } finally {
+      await client.query("ROLLBACK")
+      client.release()
+    }
+  }
+  const visible = async (account, contractId) => (await receipts(account,
+    "SELECT recipient_id FROM crossclause.snapshot_review_receipt WHERE contract_id = $1", [contractId])).rows.map(item => item.recipient_id)
+  const removed = async (account, contractId) => (await receipts(account,
+    "DELETE FROM crossclause.snapshot_review_receipt WHERE contract_id = $1", [contractId])).rowCount
+  const forge = (account, scope, recipient = account) => receipts(account, `
+    INSERT INTO crossclause.snapshot_review_receipt (organisation_id, project_id, contract_id, revision, recipient_id)
+    VALUES ($1, $2, $3, 1, $4)`, [organisationId, scope.projectId, scope.contractId, recipient])
+  const denied = { code: "42501" }
   const sharedTitle = "Shared services agreement"
   const ownerTitle = "Owner's separate request"
   const privateTitle = "Restricted fictional request"
   const shared = await submit(sharedTitle, editorId, projectId)
-  await submit(ownerTitle, actorId, projectId)
-  await submit(privateTitle, actorId, privateProjectId)
+  const own = await submit(ownerTitle, actorId, projectId)
+  const restricted = await submit(privateTitle, actorId, privateProjectId)
 
   await owner.goto(inbox)
   await owner.getByRole("status").filter({ hasText: /^1 unread$/ }).waitFor()
@@ -82,6 +102,18 @@ try {
   await reviewer.getByRole("status").filter({ hasText: /^0 unread$/ }).waitFor()
   await button(row(reviewer, sharedTitle), "Mark unread").click()
   await reviewer.getByRole("status").filter({ hasText: /^1 unread$/ }).waitFor()
+  assert.deepEqual(await visible(actorId, shared.scope.contractId), [actorId])
+  assert.deepEqual(await visible(reviewerId, shared.scope.contractId), [])
+  assert.deepEqual(await visible(reviewerId, own.scope.contractId), [reviewerId])
+  assert.deepEqual(await visible(actorId, own.scope.contractId), [])
+  assert.equal(await removed(editorId, own.scope.contractId), 0)
+  assert.equal((await forge(reviewerId, shared.scope)).rowCount, 1)
+  await assert.rejects(forge(reviewerId, shared.scope, actorId), denied)
+  await assert.rejects(forge(reviewerId, restricted.scope), denied)
+  await assert.rejects(forge(editorId, shared.scope), denied)
+  // Reading receipts must not plan the whole chain of review, snapshot and revision rules again.
+  const { rows: [plan] } = await receipts(reviewerId, "EXPLAIN (FORMAT JSON) SELECT FROM crossclause.snapshot_review_receipt")
+  assert(!JSON.stringify(plan).includes('"contract_revision"'))
   const deepLink = row(reviewer, sharedTitle).getByRole("link", { name: "Open review request", exact: true })
   assert.equal(new URL(await deepLink.getAttribute("href"), origin).href,
     `${project}/contracts/${shared.scope.contractId}/versions#snapshot-${shared.snapshot.id}`)
@@ -94,7 +126,12 @@ try {
   assert.equal(await row(reviewer, sharedTitle).count(), 0)
   const key = { projectId, contractId: shared.scope.contractId, subjectId: shared.snapshot.id, eventId: shared.snapshot.id, source: "review" }
   assert.equal(await setWorkspaceNotificationRead(pool, { organisationId, actorId: reviewerId }, key, true), false)
+  assert.deepEqual(await visible(actorId, shared.scope.contractId), [])
+  assert.equal(await removed(actorId, shared.scope.contractId), 0)
+  await assert.rejects(forge(reviewerId, shared.scope), denied)
   assert.equal(await setProjectArchived(pool, projectScope, 1, true), "saved")
+  assert.deepEqual(await visible(reviewerId, own.scope.contractId), [])
+  assert.equal(await removed(reviewerId, own.scope.contractId), 0)
   await reviewer.reload()
   await reviewer.getByText("No notifications.", { exact: true }).waitFor()
   assert.equal(await setProjectArchived(pool, projectScope, 2, false), "saved")
@@ -106,6 +143,9 @@ try {
   await button(owner, `Remove access for ${reviewerInfo.name}`).waitFor({ state: "hidden" })
   await reviewer.goto(`${organisation}/notifications?type=review-request`)
   assert.equal(await row(reviewer, ownerTitle).count(), 0)
+  assert.deepEqual(await visible(reviewerId, own.scope.contractId), [])
+  assert.equal(await removed(reviewerId, own.scope.contractId), 0)
+  await assert.rejects(forge(reviewerId, own.scope), denied)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }
