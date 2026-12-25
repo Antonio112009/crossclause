@@ -7,6 +7,7 @@ import { chromium } from "playwright"
 import { addClause } from "../../../src/lib/contract.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { placeCaretAtEnd } from "../../browser/caret.mjs"
 import { chooseInsert } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
@@ -103,8 +104,7 @@ try {
   })
   assert.equal(await canvas.getByText("Unsupported pasted grid", { exact: true }).count(), 0)
   const footnote = "Synthetic evidence attached to a table cell."
-  await table.getByText(evidence, { exact: true }).click()
-  await page.keyboard.press("End")
+  await placeCaretAtEnd(table.getByText(evidence, { exact: true }))
   await chooseInsert(page, "Footnote")
   const noteForm = page.getByRole("dialog", { name: "Add footnote", exact: true })
   await noteForm.getByLabel("Footnote text").fill(footnote)

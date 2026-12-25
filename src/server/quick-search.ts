@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
-import { quickSearchLimit, quickSearchTerms, type QuickSearchResults } from "../lib/quick-search.ts"
+import { contractListLimit, quickSearchLimit, quickSearchTerms, type QuickSearchResults } from "../lib/quick-search.ts"
 import { withOrganisationRead, type OrganisationScope } from "./organisations.ts"
 
 /** Row security limits both lists to what the viewer can open. Without a query they hold the latest saved work.
- * Contracts of the first project, when given, come before the rest. */
+ * Contracts of the first project, when given, come before the rest in a longer list. */
 export function quickSearch(pool: Pool, scope: OrganisationScope, query: string, firstProject: string | null = null): Promise<QuickSearchResults> {
   const terms = quickSearchTerms(query)
   return withOrganisationRead(pool, scope, async client => {
@@ -30,7 +30,7 @@ export function quickSearch(pool: Pool, scope: OrganisationScope, query: string,
         SELECT FROM unnest($2::text[]) AS term WHERE position(term IN lower(contract.title || ' ' || project.name)) = 0
       )
       ORDER BY contract.project_id IS NOT DISTINCT FROM $4::uuid DESC, head.created_at DESC, contract.title, contract.contract_id LIMIT $3
-    `, [scope.organisationId, terms, quickSearchLimit, firstProject])
+    `, [scope.organisationId, terms, firstProject ? contractListLimit : quickSearchLimit, firstProject])
     return { projects, contracts }
   })
 }

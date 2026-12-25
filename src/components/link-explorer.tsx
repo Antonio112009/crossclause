@@ -71,6 +71,7 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
   const reliesOn = links.filter(link => link.from === current).sort((a, b) => Number(outside(b.to)) - Number(outside(a.to)))
   const direct = links.filter(link => link.to === current).sort((a, b) => Number(outside(b.from)) - Number(outside(a.from)))
   const further = affected.filter(({ via }) => via.length)
+  const affectedOutside = affected.filter(({ id }) => outside(id)).length
   const broken = unresolved.filter(link => link.from === current)
 
   function place(key: NodeKey) {
@@ -152,7 +153,7 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
         </section>
         <section className="link-dependent" aria-label={t("affected")}>
           <h3>{t("affected")}</h3>
-          <p>{t("affectedHint", { count: affected.length })}</p>
+          <p>{t("affectedHint", { count: affected.length })}{affectedOutside > 0 && " " + t("affectedOutside", { count: affectedOutside })}</p>
           {direct.length ? <ul>{direct.map(link => card(link.from, link))}</ul> : <p className="link-none">{t("affectedNone")}</p>}
           {further.length > 0 && <><h4>{t("further")}</h4><ul>{further.map(({ id, via }) => card(id, undefined, via))}</ul></>}
         </section>

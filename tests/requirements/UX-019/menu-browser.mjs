@@ -153,6 +153,21 @@ try {
   assert.equal(await menu(owner).locator('[aria-current="true"]').textContent(), "Contracts")
   const [beside, text] = [await menu(owner).boundingBox(), await owner.getByTestId("canvas").boundingBox()]
   assert(beside.x + beside.width <= text.x)
+  // The browser asks before a link in the menu leaves unsaved text.
+  const contractUrl = projectUrl + "/contracts/" + contractId
+  await owner.route(contractUrl, route => route.request().method() === "POST" ? route.abort() : route.continue())
+  await owner.getByTestId("canvas").locator(".clause-body p").first().click()
+  await owner.keyboard.insertText("Unsaved wording.")
+  const warning = owner.waitForEvent("dialog")
+  // The click ends only once the question is answered.
+  const leaving = menu(owner).getByRole("link", { name: "Folders", exact: true }).click()
+  const question = await warning
+  assert.equal(question.type(), "beforeunload")
+  await question.dismiss()
+  await leaving
+  assert.equal(owner.url(), contractUrl)
+  await owner.unroute(contractUrl)
+  await owner.getByRole("status").filter({ hasText: /^Saved/ }).first().waitFor()
   await toggle(owner).click()
   await menu(owner).waitFor({ state: "hidden" })
   await owner.reload()
@@ -192,6 +207,20 @@ try {
   const translated = owner.getByRole("navigation", { name: "Меню рабочего пространства", exact: true })
   assert.deepEqual((await translated.getByRole("link").allTextContents()).map(label => label.trim()),
     [studio, "Договоры", "Папки", "Карта связей", "Шаблоны", "Поиск по проекту", "Клиенты", "Доступ", "Настройки"])
+
+  // Beside the menu the longer Russian labels still leave every bar of the editor on one line.
+  await owner.context().clearCookies({ name: "crossclause-editor-menu" })
+  await owner.setViewportSize({ width: 1440, height: 900 })
+  await owner.goto(projectUrl + "/contracts/" + contractId)
+  await translated.waitFor()
+  for (const width of [1440, 1500, 1501, 1600]) {
+    await owner.setViewportSize({ width, height: 900 })
+    const bars = await owner.locator(".workspace").evaluate(workspace => [".contract-tabs", ".editor-bar", ".contract-status"].map(name => {
+      const bar = workspace.querySelector(`:scope > ${name}`)
+      return { name, height: bar.getBoundingClientRect().height, fits: bar.scrollWidth <= bar.clientWidth }
+    }))
+    assert(bars.every(({ height, fits }) => height < 52 && fits), `${width} px: ${JSON.stringify(bars)}`)
+  }
 } finally {
   await browser.close()
   await pool.end()

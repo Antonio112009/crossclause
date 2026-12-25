@@ -97,7 +97,7 @@ try {
   ])
   await card(whole, "Relies on", "Rates").click()
   await card(whole, "Relies on", "Ombrant ceiling").click()
-  await column(whole, "Changes with it").getByText("Check 2 clauses after an edit.", { exact: true }).waitFor()
+  await column(whole, "Changes with it").getByText("Check 2 clauses after an edit. 2 of them are in other contracts.", { exact: true }).waitFor()
   assert.deepEqual(await cards(whole, "Changes with it"), [
     "Price schedule · clause 2 | Rates | Rates stay within the agreed ceiling. | Obligation dependency",
     "Statement of work · clause 3 | Fees | Via Rates",

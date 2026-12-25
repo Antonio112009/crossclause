@@ -2521,7 +2521,8 @@
     "back": "Back to “{title}”",
     "noWording": "This clause has no wording yet.",
     "wholeProject": "Show the whole project",
-    "othersUnavailable": "Links with other contracts are unavailable. This map shows the current contract only."
+    "othersUnavailable": "Links with other contracts are unavailable. This map shows the current contract only.",
+    "affectedOutside": "{count, plural, one {# of them is in another contract.} other {# of them are in other contracts.}}"
   },
   "projectLinkMap": {
     "title": "Project link map",
@@ -3095,7 +3096,8 @@
     "create": "New contract",
     "loading": "Loading contracts…",
     "empty": "No contracts found.",
-    "unavailable": "The contract list is unavailable. You can still open the project."
+    "unavailable": "The contract list is unavailable. You can still open the project.",
+    "more": "Showing the {count} latest contracts. Type a name to find others."
   },
   "brand": {
     "home": "Crossclause home"

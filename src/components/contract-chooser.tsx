@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl"
 import { ContractTabs, useContractTabs } from "@/components/contract-tabs"
 import { buttonVariants } from "@/components/ui/button"
 import { useQuickSearch } from "@/components/use-quick-search"
-import { quickSearchQueryLimit, quickSearchTerms } from "@/lib/quick-search"
+import { contractListLimit, quickSearchQueryLimit, quickSearchTerms } from "@/lib/quick-search"
 
 export function NewTabStrip({ organisationId, storageKey, projectHref }: { organisationId: string; storageKey: string; projectHref: string }) {
   const scope = useMemo(() => ({ organisationId, storageKey }), [organisationId, storageKey])
@@ -27,6 +27,7 @@ export function ContractChooser({ organisationId, project, canCreate }: {
   // Answers to an earlier query stay on screen while the next one loads, so filter them by the current words.
   const contracts = (answer?.found?.contracts ?? []).filter(({ title, project }) =>
     terms.every(term => `${title} ${project}`.toLowerCase().includes(term)))
+  const more = (answer?.found?.contracts.length ?? 0) >= contractListLimit
   const groups = [
     { title: project.name, items: contracts.filter(contract => contract.projectId === project.id) },
     { title: t("elsewhere"), items: contracts.filter(contract => contract.projectId !== project.id) },
@@ -52,6 +53,6 @@ export function ContractChooser({ organisationId, project, canCreate }: {
         </a>
       </li>)}</ul>
     </section>)}
-    <p role="status">{answer?.query !== query ? t("loading") : !answer.found ? t("unavailable") : contracts.length ? "" : t("empty")}</p>
+    <p role="status">{answer?.query !== query ? t("loading") : !answer.found ? t("unavailable") : !contracts.length ? t("empty") : more ? t("more", { count: contractListLimit }) : ""}</p>
   </div>
 }

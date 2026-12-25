@@ -84,6 +84,13 @@ a.brand { flex: none; border-radius: 8px; color: inherit; text-decoration: none;
   .status-full { display: none; }
   .status-short { display: inline; }
 }
+/* Beside the project menu the bars have as much room as on a narrower screen. */
+@media (min-width: 1440px) and (max-width: 1500px) {
+  .workspace[data-menu] .status-full { display: none; }
+  .workspace[data-menu] .status-short { display: inline; }
+  .workspace[data-menu] :is(.print-control, .map-toggle) { width: 32px; padding: 0; }
+  .workspace[data-menu] :is(.print-control, .map-toggle) span { display: none; }
+}
 @media (max-width: 1023px) {
   .contract-status-details { display: none; }
   .contract-view-menu .view-compact-status { display: block; }

@@ -27,7 +27,7 @@ async function openContract(page, address) {
 async function openNewTab(page) {
   await newTab(page).click()
   await page.waitForURL(/\/open$/)
-  await chooser(page).getByRole("status").filter({ hasText: /^$/ }).waitFor({ state: "attached" })
+  await chooser(page).getByRole("status").filter({ hasNotText: "Loading contracts…" }).waitFor({ state: "attached" })
 }
 
 try {
@@ -54,14 +54,17 @@ try {
   const services = await contract(relaunch, "Website services")
   const statement = await contract(relaunch, "Statement of work")
   // Later saves elsewhere fill the recent list, yet this project's contracts still come first.
-  for (let release = 1; release <= 9; release++) await contract(mobile, `App release ${release}`)
+  // With 61 contracts the list says that it holds the latest 50.
+  for (let release = 1; release <= 59; release++) await contract(mobile, `App release ${release}`)
 
   await openContract(owner, services)
   await openNewTab(owner)
   assert.equal(owner.url(), relaunchPage + "/open")
   assert.equal(await newTab(owner).getAttribute("aria-current"), "page")
   assert.deepEqual(await titles(owner, "Website relaunch"), ["Statement of work", "Website services"])
-  assert.equal((await titles(owner, "Other projects"))[0], "App release 9 · Mobile app")
+  assert.equal((await titles(owner, "Other projects"))[0], "App release 59 · Mobile app")
+  await chooser(owner).getByText("Showing the 50 latest contracts. Type a name to find others.", { exact: true }).waitFor()
+  assert.equal(await chooser(owner).getByRole("listitem").count(), 50)
   assert.equal(await chooser(owner).getByRole("link", { name: "New contract", exact: true }).getAttribute("href"),
     new URL(relaunchPage).pathname + "/contracts/new")
   await strip(owner).getByRole("link", { name: "Close New tab", exact: true }).click()
@@ -71,8 +74,10 @@ try {
   await openNewTab(owner)
   await owner.waitForFunction(() => document.activeElement?.getAttribute("type") === "search")
   await owner.keyboard.type("mobile release 3")
-  await chooser(owner).getByRole("link", { name: /App release 3/ }).waitFor()
-  assert.deepEqual(await titles(owner, "Other projects"), ["App release 3 · Mobile app"])
+  await chooser(owner).getByRole("link", { name: /App release 3 Mobile/ }).waitFor()
+  const found = await titles(owner, "Other projects")
+  assert.equal(found.length, 15)
+  assert(found.every(title => /^App release \d?3\d? · Mobile app$/.test(title)))
   await owner.keyboard.press("ControlOrMeta+a")
   await owner.keyboard.type("statement")
   await chooser(owner).getByRole("link", { name: "Statement of work", exact: true }).click()
