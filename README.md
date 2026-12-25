@@ -3,7 +3,7 @@
 # Crossclause
 
 <!-- progress:start -->
-[![Verification](https://img.shields.io/github/actions/workflow/status/Antonio112009/crossclause/verify.yml?branch=main&label=checks&logo=githubactions&logoColor=white)](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) [![Verified requirements: 63 of 155](https://img.shields.io/badge/verified-63%20of%20155-315d9d)](ROADMAP.md#progress) [![Licence: AGPL-3.0-only](https://img.shields.io/badge/licence-AGPL--3.0--only-183765)](LICENSE) [![Node.js 26](https://img.shields.io/badge/Node.js-26-367642?logo=nodedotjs&logoColor=white)](docs/verification.md) [![Last commit](https://img.shields.io/github/last-commit/Antonio112009/crossclause?color=315d9d)](https://github.com/Antonio112009/crossclause/commits/main/)
+[![Verification](https://img.shields.io/github/actions/workflow/status/Antonio112009/crossclause/verify.yml?branch=main&label=checks&logo=githubactions&logoColor=white)](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) [![Verified requirements: 64 of 155](https://img.shields.io/badge/verified-64%20of%20155-315d9d)](ROADMAP.md#progress) [![Licence: AGPL-3.0-only](https://img.shields.io/badge/licence-AGPL--3.0--only-183765)](LICENSE) [![Node.js 26](https://img.shields.io/badge/Node.js-26-367642?logo=nodedotjs&logoColor=white)](docs/verification.md) [![Last commit](https://img.shields.io/github/last-commit/Antonio112009/crossclause?color=315d9d)](https://github.com/Antonio112009/crossclause/commits/main/)
 <!-- progress:end -->
 
 A self-hosted workspace for people who draft, negotiate and review commercial contracts across multiple companies.
