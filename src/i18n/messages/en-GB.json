@@ -93,6 +93,12 @@
     "failed": "Could not save this assignment. Try again."
   },
   "draftingDecisions": {
+    "proposeWording": "Propose a wording change",
+    "selectForProposal": "Select the words to change in {heading}, then choose this button again.",
+    "saveBeforeProposal": "Wait until the draft is saved, then choose this button again.",
+    "absentCount": "{count, plural, one {# answer is not in the draft yet} other {# answers are not in the draft yet}}",
+    "absentTitle": "Not in the draft yet",
+    "absentHelp": "The clause has not changed since this answer was recorded.",
     "paymentPreparation": {
       "earlier": "Recorded under earlier payment details.",
       "basis": {
@@ -989,6 +995,9 @@
     }
   },
   "clauseProposal": {
+    "answerVisibility": "The reason starts with your recorded answer. Colleagues who can read proposals, including project reviewers, will see the reason you save.",
+    "summariseAnswer": "Write a shorter reason using the recorded answer below.",
+    "answerChanged": "This answer changed or no longer applies to the clause. Reopen it from the contract.",
     "title": "Wording proposals",
     "command": "Propose wording for selection",
     "back": "Back to contract",

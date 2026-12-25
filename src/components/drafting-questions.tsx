@@ -10,12 +10,13 @@ import { ArrowDown, X } from "lucide-react"
 import { DraftingScheduleLinks, DraftingScheduleSources } from "@/components/drafting-schedule-sources"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { noteLength } from "@/lib/clause-notes"
-import { appendDraftingWording, clauseStart, isClauseId, references, targetClause, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
-import { contractLink, draftingAnswerRationaleLink } from "@/lib/contract-links"
+import { appendDraftingWording, clauseStart, isClauseId, references, selectionForNote, targetClause, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
+import { contractLink, draftingAnswerProposalLink, draftingAnswerRationaleLink } from "@/lib/contract-links"
 import {
   conditionalDraftingQuestions, draftingQuestionCopy, draftingQuestionIsOpen, draftingQuestions, inspectionPeriodQuestion, schedulePrecedenceQuestion,
   type DraftingDecision, type DraftingGuidance, type DraftingScheduleEvidence,
 } from "@/lib/drafting-questions"
+import { sameClauseWording } from "@/lib/draft-merge"
 
 type Question = ReturnType<typeof draftingQuestions>[number]
 type DecisionAction = NonNullable<DraftingGuidance["actions"]>[string]
@@ -119,13 +120,46 @@ function DraftingAnswerWording({ editor, target, heading, decision }: {
   </>
 }
 
-function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past, editor, scheduleEvidence, refreshSchedules }: {
+function DraftingAnswerProposal({ editor, target, heading, decision, revision, saved, contractHref, goToClause }: {
+  editor: Editor
+  target: ClauseId
+  heading: string
+  decision: DraftingDecision
+  revision: number
+  saved: boolean
+  contractHref: string
+  goToClause: (clause: ClauseId) => void
+}) {
+  const t = useTranslations("draftingDecisions")
+  const [message, setMessage] = useState<"selectForProposal" | "saveBeforeProposal">()
+
+  function propose() {
+    const selection = selectionForNote(editor.state.selection)
+    if (selection?.clause !== target) {
+      setMessage("selectForProposal")
+      goToClause(target)
+      return
+    }
+    if (!saved) return setMessage("saveBeforeProposal")
+    setMessage(undefined)
+    window.open(draftingAnswerProposalLink(contractHref, { ...selection, revision }, decision), "_blank", "noopener")
+  }
+
+  return <>
+    <Button size="sm" variant="outline" type="button" onClick={propose}>{t("proposeWording")}</Button>
+    {message && <p role="status">{t(message, { heading })}</p>}
+  </>
+}
+
+function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past, absent, editor, saved, scheduleEvidence, refreshSchedules }: {
   question: Question
   editor: Editor | null
+  saved: boolean
   draft: OrderedDraft
   inspect: (target: Target, origin: HTMLElement) => void
   hidden?: boolean
   past?: boolean
+  absent: boolean
   decision?: DraftingDecision
   action?: DecisionAction
   scheduleEvidence?: DraftingScheduleEvidence
@@ -179,6 +213,7 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
       <p><strong>{t("history.states." + decision.state)}</strong> · {decision.author}</p>
       <time dateTime={decision.recordedAt}>{format.dateTime(new Date(decision.recordedAt), { dateStyle: "medium", timeStyle: "short" })} UTC</time>
       {decision.body && <p className="clause-note-body">{decision.body}</p>}
+      {absent && <p><strong>{t("absentTitle")}</strong> · {t("absentHelp")}</p>}
       <div className="flex flex-wrap gap-x-3">
         <a className="stored-project-link" href={contractLink(contractHref, {
           revision: decision.revision, clause: decision.clause ?? undefined,
@@ -191,15 +226,19 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
           <a className="stored-project-link" target="_blank" rel="noopener"
             href={draftingAnswerRationaleLink(contractHref, { ...decision, clause: decision.clause })}>{t("useInRationale")}</a>}
       </div>
-      {editor && action && target && !past && !decision.needsReview && decision.state === "answered" && decision.body &&
-        <DraftingAnswerWording editor={editor} target={target} heading={question.heading} decision={decision} />}
+      {editor && action && target && !past && !decision.needsReview && decision.state === "answered" && decision.body && <div className="drafting-decision-actions">
+          <DraftingAnswerWording editor={editor} target={target} heading={question.heading} decision={decision} />
+          <DraftingAnswerProposal editor={editor} target={target} heading={question.heading} decision={decision}
+            revision={revision} saved={saved} contractHref={contractHref} goToClause={goToClause} />
+        </div>}
     </div>}
     {action && <DecisionForm key={decision?.id ?? question.id} action={action} decision={decision} revision={revision} />}
   </div>
 }
 
-export function DraftingQuestions({ guidance, draft, active, hidden, goToClause, inspect, contractHref, revision, editor }: {
+export function DraftingQuestions({ guidance, draft, active, hidden, goToClause, inspect, contractHref, revision, editor, saved }: {
   editor: Editor | null
+  saved: boolean
   guidance: DraftingGuidance
   draft: OrderedDraft
   active: ClauseId
@@ -274,14 +313,21 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   })
   const past = draftingQuestions(conditionalDraftingQuestions.filter(question =>
     decisions.has(question.id) && !guidance.questions.some(current => current.id === question.id)), draft, active)
+  // Marked cards keep their place, so a colleague's edit cannot close an open wording preview.
+  const absent = new Set(stored.filter(question => {
+    const decision = decisions.get(question.id)
+    const recorded = decision && guidance.unsettledAnswers?.[decision.id]
+    return decision?.clause && recorded && sameClauseWording(recorded, draft.clauses[decision.clause])
+  }).map(question => question.id))
   const [first, ...others] = open
   const showAll = level === "Thorough" || level === "Deep Review"
   const card = (question: Question, { hidden, past }: { hidden?: boolean; past?: boolean } = {}) => (
     <QuestionCard key={question.id} question={question} draft={draft} hidden={hidden} inspect={inspect} past={past}
+      absent={!past && absent.has(question.id)}
       decision={decisions.get(question.id)} action={guidance.actions?.[question.id]}
       scheduleEvidence={guidance.scheduleEvidence?.agreementRevision === revision ? guidance.scheduleEvidence : undefined}
       refreshSchedules={() => router.refresh()}
-      revision={revision} contractHref={contractHref} goToClause={goToClause} editor={editor} />
+      revision={revision} contractHref={contractHref} goToClause={goToClause} editor={editor} saved={saved} />
   )
   if (!ranked.length && !past.length) return null
   return <details className="drafting-questions" hidden={hidden} open={expanded}
@@ -325,6 +371,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
       <summary hidden={showAll}>{label("others", { count: others.length })}</summary>
       <ul>{others.map(question => <li key={question.id}>{card(question)}</li>)}</ul>
     </details>}
+    {absent.size > 0 && <p className="drafting-answers-absent">{questionText("absentCount", { count: absent.size })}</p>}
     {stored.length + past.length > 0 && <details className="drafting-questions-more">
       <summary>{label("saved", { count: stored.length + past.length })}</summary>
       <ul>

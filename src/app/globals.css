@@ -219,6 +219,7 @@ button:not([disabled]) { cursor: pointer; }
 .drafting-question > p { font-size: 13px; font-weight: 600; }
 .drafting-question > .drafting-question-reason { margin-top: 4px; color: var(--soft); font-weight: 400; }
 .drafting-question > button { height: auto; margin: 4px 0 0 -7px; padding: 5px 7px; text-align: left; white-space: normal; }
+.drafting-answers-absent { margin-top: 10px; font-size: 13px; }
 .drafting-questions-more { margin-top: 10px; }
 .drafting-questions-more li { margin-top: 10px; border-top: 1px solid var(--border); }
 .drafting-decision { margin-top: 7px; color: var(--soft); font-size: 13px; }

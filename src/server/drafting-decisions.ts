@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { JSONContent } from "@tiptap/core"
 import type { Pool } from "pg"
 import { noteText } from "../lib/clause-notes.ts"
+import { clauseWithParent } from "../lib/clause-hierarchy.ts"
+import { readDraft, type ClauseId } from "../lib/contract.ts"
 import { contractDraftingQuestions, draftingQuestions, isDraftingDecisionState, type DraftingDecision, type DraftingDecisionState } from "../lib/drafting-questions.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
@@ -51,6 +54,46 @@ export function listDraftingDecisions(pool: Pool, scope: ContractScope, throughR
     )
     return rows.map(({ recordedAt, ...decision }) => ({ ...decision, recordedAt: recordedAt.toISOString() }))
   })
+}
+
+// Each current answer that rationale has not settled, with its clause as saved in the revision it was recorded against.
+// The caller compares that wording with the draft, so an edit or its undo is reflected without another request.
+export function listUnsettledAnswers(pool: Pool, scope: ContractScope): Promise<Record<string, JSONContent>> {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<{ id: string; clause: ClauseId; body: JSONContent }>(`
+      SELECT answer.id, answer.clause, recorded.draft -> 'clauses' -> answer.clause AS body
+      FROM (${draftingDecisionRowsSql("contract")}) AS answer
+      JOIN crossclause.contract_revision AS recorded
+        ON (recorded.organisation_id, recorded.project_id, recorded.contract_id, recorded.revision) = ($1, $2, $3, answer.revision)
+      WHERE answer.state = 'answered' AND NOT answer."needsReview" AND (recorded.draft -> 'clauses') ? answer.clause
+        AND crossclause.can_edit_project($1, $2)
+        AND NOT EXISTS (
+          SELECT FROM crossclause.clause_rationale AS entry
+          WHERE (entry.organisation_id, entry.project_id, entry.contract_id, entry.decision_question, entry.decision_id)
+            = ($1, $2, $3, answer.question, answer.id) AND entry.outcome <> 'superseded'
+            AND NOT EXISTS (
+              SELECT FROM crossclause.clause_rationale AS later
+              WHERE (later.organisation_id, later.project_id, later.contract_id, later.replaces_id)
+                = (entry.organisation_id, entry.project_id, entry.contract_id, entry.entry_id)
+            )
+        )
+    `, [scope.organisationId, scope.projectId, scope.contractId, null])
+    return Object.fromEntries(rows.map(({ id, clause, body }) => [id, readDraft(JSON.stringify({
+      version: 3, order: [clause], clauses: { [clause]: clauseWithParent(body, null) },
+    })).clauses[clause]]))
+  })
+}
+
+// The answer behind a proposal, while it is the latest for a question that still applies to this clause.
+export async function readCurrentDraftingAnswer(pool: Pool, scope: ContractScope, clause: ClauseId, answer: { question: string; id: string }) {
+  const contract = await readContract(pool, scope)
+  if (!contract?.canEdit) return null
+  const [question] = draftingQuestions(contractDraftingQuestions(
+    contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true },
+  ).filter(item => item.id === answer.question), contract.draft, clause)
+  if (question?.target !== clause) return null
+  const decision = (await listDraftingDecisions(pool, scope)).find(item => item.question === answer.question)
+  return decision?.id === answer.id.toLowerCase() && decision.state === "answered" && !decision.needsReview ? decision.body : null
 }
 
 export function snapshotDraftingQuestionPrompts(contract: NonNullable<Awaited<ReturnType<typeof readContract>>>) {

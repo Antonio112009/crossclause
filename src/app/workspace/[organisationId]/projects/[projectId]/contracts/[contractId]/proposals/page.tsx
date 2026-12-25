@@ -10,12 +10,14 @@ import { WorkspaceShell } from "@/app/workspace/_shell"
 import { RecheckOnRestore } from "@/components/recheck-on-restore"
 import { relatedClauseIds } from "@/lib/clause-impact"
 import { clauseOutline } from "@/lib/clause-hierarchy"
-import { proposalRange } from "@/lib/clause-proposals"
+import { normaliseRationaleText } from "@/lib/clause-rationale"
+import { proposalExplanationLimit, proposalRange } from "@/lib/clause-proposals"
 import { isClauseId, readClauseProposalPassage, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 import { contractLink, contractRevisionNumber, proposalHistoryLink } from "@/lib/contract-links"
 import { readClauseProposals } from "@/server/clause-proposals"
 import { listContractReferences } from "@/server/contract-references"
 import { readContract } from "@/server/contracts"
+import { isDraftingQuestionKey, readCurrentDraftingAnswer } from "@/server/drafting-decisions"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { saveClauseProposal } from "./actions"
 import { ProposalForm, ProposalWording } from "./form"
@@ -27,17 +29,19 @@ import { ProposalDispositionForm } from "./disposition-form"
 export default async function ClauseProposalsPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
   searchParams: Promise<{ clause?: string | string[]; revision?: string | string[]; from?: string | string[];
-    to?: string | string[]; before?: string | string[]; proposal?: string | string[] }>
+    to?: string | string[]; before?: string | string[]; proposal?: string | string[]; question?: string | string[]; answer?: string | string[] }>
 }) {
   const { organisationId, projectId, contractId } = await params
-  const { clause, revision, from, to, before, proposal } = await searchParams
+  const { clause, revision, from, to, before, proposal, question, answer } = await searchParams
   const selectedRevision = contractRevisionNumber(revision)
   const cursor = contractRevisionNumber(before)
   const range = proposalRange(from, to)
   const focus = contractRevisionNumber(proposal)
+  const source = isDraftingQuestionKey(question) && typeof answer === "string" && validUuid(answer) ? { question, id: answer } : null
   if (![organisationId, projectId, contractId].every(validUuid) || !isClauseId(clause) ||
     (proposal !== undefined && (!focus || cursor || range)) || (revision !== undefined && !selectedRevision) || (before !== undefined && !cursor) ||
-    ((from !== undefined || to !== undefined) && (!range || !selectedRevision))) notFound()
+    ((from !== undefined || to !== undefined) && (!range || !selectedRevision)) ||
+    ((question !== undefined || answer !== undefined) && (!source || !range))) notFound()
 
   const identity = await workspaceIdentity(organisationId)
   if (!identity) return <IdentityUnavailable />
@@ -52,6 +56,11 @@ export default async function ClauseProposalsPage({ params, searchParams }: {
     ? await readContract(pool, scope, selectedRevision).catch(() => undefined) : head
   if (saved === undefined) return <IdentityUnavailable />
   if (!saved || !saved.draft.clauses[clause]) notFound()
+
+  if (source && !head.canEdit) notFound()
+  const draftAnswer = source ? await readCurrentDraftingAnswer(pool, scope, clause, source).catch(() => undefined) : null
+  if (draftAnswer === undefined) return <IdentityUnavailable />
+  const answerReason = draftAnswer && normaliseRationaleText(draftAnswer, proposalExplanationLimit)
 
   const [history, references] = await Promise.all([
     readClauseProposals(pool, scope, { clause, before: cursor ?? undefined, focus: focus ?? undefined }).catch(() => undefined),
@@ -129,12 +138,20 @@ export default async function ClauseProposalsPage({ params, searchParams }: {
     </Link>
     <header className="workspace-intro"><h1>{t("title")}</h1><p>{saved.title} · {targetTitle(clause, saved.draft.clauses)}</p></header>
     <div className={passage && head.canEdit ? "grid items-start gap-6 lg:grid-cols-2" : "max-w-3xl"}>
-      {head.canEdit && passage && range && <section className="workspace-projects" aria-labelledby="create-clause-proposal">
+      {source && !draftAnswer && <p role="alert">{t("answerChanged")}</p>}
+      {head.canEdit && passage && range && (!source || draftAnswer) && <section className="workspace-projects" aria-labelledby="create-clause-proposal">
         <h2 id="create-clause-proposal">{t("create")}</h2>
         <p>{t("basedOn", { revision: saved.revision })}</p>
         {relatedLinks(saved.draft, relatedClauseIds(saved.draft, clause), saved.revision)}
-        <ProposalForm passage={passage} action={saveClauseProposal.bind(null, organisationId, projectId, contractId,
-          clause, saved.revision, range, passage.quote, randomUUID())} />
+        {draftAnswer && <>
+          <p>{t("answerVisibility")}</p>
+          {!answerReason && <>
+            <p>{t("summariseAnswer")}</p>
+            <p className="clause-note-body">{draftAnswer}</p>
+          </>}
+        </>}
+        <ProposalForm passage={passage} initialReason={answerReason ?? undefined} action={saveClauseProposal.bind(null,
+          organisationId, projectId, contractId, clause, saved.revision, range, passage.quote, randomUUID(), source)} />
       </section>}
       <section className="workspace-projects" aria-labelledby="proposal-history">
         <h2 id="proposal-history">{t("history")}</h2>

@@ -1437,7 +1437,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             href={stored.contractHref} unsaved={unsaved} hidden={Boolean(viewed || footnote)} />}
           {canWrite && stored?.draftingGuidance && <DraftingQuestions guidance={stored.draftingGuidance} draft={draft}
             active={active} hidden={Boolean(viewed || footnote)} goToClause={selectClause} inspect={openTarget} editor={editor}
-            contractHref={stored.contractHref}
+            contractHref={stored.contractHref} saved={!unsaved}
             revision={remote.confirmed.revision} />}
           {footnote ? <>
             <h3 ref={heading} tabIndex={-1}>{text("footnote", { number: footnote.number })}</h3>
