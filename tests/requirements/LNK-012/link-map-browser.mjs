@@ -111,6 +111,9 @@ try {
     "Clause 4 | Acceptance | The client tests the work within five working days. | Definition", "Clause 5 | Payment | Via Acceptance",
   ])
   await capture(owner, "map-filter")
+  await filter.getByRole("button", { name: /^Definition/ }).click()
+  assert.equal(await column(owner, "Changes with it").getByRole("heading", { name: "Links of other types", exact: true }).count(), 0)
+  await column(owner, "Changes with it").getByText("Check 2 clauses after an edit.", { exact: true }).waitFor()
   await filter.getByRole("button", { name: "All links", exact: true }).click()
   assert.equal(await column(owner, "Changes with it").getByRole("heading", { name: "Links of other types", exact: true }).count(), 0)
 
