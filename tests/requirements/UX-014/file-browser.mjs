@@ -118,7 +118,7 @@ try {
   await capture(owner, "phone")
   await phoneToolbar(owner, { toolbar: ["File", "View · Write", "Undo", "Redo", "Insert", "Format"], insert: "Insert", format: "Format",
     insertItems: ["Link to another contract", "Footnote", "Text variable", "Table", "All commands ( / )"],
-    formatItems: ["Bold", "Italic", "Bulleted list", "Numbered list", "Insert clause reference", "Split clause", "Merge with next clause"],
+    formatItems: ["Bold", "Italic", "Bulleted list", "Numbered list", "Insert clause reference", "Mark dependent wording", "Split clause", "Merge with next clause"],
     view: ["Show outline", "Show inspector", "Dark theme"] })
   await owner.getByRole("button", { name: "Format", exact: true }).click()
   await owner.getByRole("menuitem", { name: "Insert clause reference", exact: true }).click()
@@ -362,7 +362,7 @@ try {
   await phoneToolbar(owner, { toolbar: ["Файл", "Вид · Правка", "Отменить", "Повторить", "Вставить", "Формат"],
     insert: "Вставить", format: "Формат",
     insertItems: ["Ссылка на другой договор", "Сноска", "Текстовая переменная", "Таблица", "Все команды ( / )"],
-    formatItems: ["Полужирный", "Курсив", "Маркированный список", "Нумерованный список", "Вставить ссылку на пункт", "Разделить пункт",
+    formatItems: ["Полужирный", "Курсив", "Маркированный список", "Нумерованный список", "Вставить ссылку на пункт", "Отметить зависимость", "Разделить пункт",
       "Объединить со следующим пунктом"],
     view: ["Показать оглавление", "Показать ссылки", "Тёмная тема"] })
   await capture(owner, "russian-phone")
