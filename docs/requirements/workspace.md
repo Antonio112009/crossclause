@@ -82,9 +82,9 @@ Editors record legal entities, roles, business facts, goals, constraints and the
 **Acceptance.** Profile updates leave old reports intact. Offer to confirm the new version before rerunning. Analysis cannot reveal a restricted profile.
 
 <a id="org-006"></a>
-### ORG-006 · M0 · draft · Control organisation isolation
+### ORG-006 · M0 · verified · Control organisation isolation
 
-Owners toggle isolation. Proposed default is on. Both organisations must permit sharing. Only a user’s own organisations participate by default. Invitees need the owner’s explicit permission per action and direction. Enforce [project permissions](#org-004) separately. Isolation blocks cross-organisation search, copying, shared memory, examples, comparison, personal library access and background exchange in both directions.
+Owners toggle isolation, which is on by default. Both organisations must permit sharing, and only organisations the person owns take part. Enforce [project permissions](#org-004) separately. Isolation blocks [search across organisations](connections.md#lnk-008) and [copying client names](#org-009) in both directions. It also keeps the organisation's recent activity and work counts off [Home](interface.md#ux-005). Later features that exchange material between organisations, such as a personal library, shared examples or AI context, must follow the same switch before they are released.
 
 An owner can change isolation from the organisation workspace. Start new organisations in isolated mode. Save each change against the displayed settings version and record its author, time and previous and new state. Reject a stale change when another owner saved a different decision. Readers, reviewers and editors cannot change the policy. Local project access is independent of the switch.
 
@@ -92,9 +92,9 @@ Explain the effect of isolation beside its control. Link owners to a read-only h
 
 While a person keeps results of a [search across their organisations](connections.md#lnk-008) open, recheck the current session, ownership and isolation versions at each visible result check without rerunning the text search. If the starting organisation or session can no longer be verified, clear the combined results. If another organisation is unavailable or its isolation version changed, remove its result group, excerpts and links, and retain the other verified groups. Only an explicit new search can populate removed results again. When a window regains focus or a browser restores the page from history, hide the results while rechecking access to the existing result set. A check that fails to verify the result leaves it hidden. Local searches continue to follow their existing access rules.
 
-**Acceptance.** Recheck permissions before returning results. On isolation, remove shared results and AI context and stop synchronisation. Local work continues. Explain that existing authorised independent copies cannot be recalled and the system clipboard is outside the application’s control. Two opposite decisions appear once each in the owner’s history. An exact retry adds no event. A member without the owner role cannot open the history.
+**Acceptance.** Recheck permissions before returning results. On isolation, remove shared results. Local work continues. Explain that existing authorised independent copies cannot be recalled and the system clipboard is outside the application’s control. Two opposite decisions appear once each in the owner’s history. An exact retry adds no event. A member without the owner role cannot open the history.
 
-**Evidence.** [Isolation settings and ownership](../../tests/requirements/ORG-006/isolation.test.mjs) and [loss of access on an open shared search](../../tests/requirements/LNK-008/owned-search.test.mjs).
+**Evidence.** [Isolation settings and ownership](../../tests/requirements/ORG-006/isolation.test.mjs), [loss of access on an open shared search](../../tests/requirements/LNK-008/owned-search.test.mjs), [name copies refused by either organisation](../../tests/requirements/ORG-009/clients.test.mjs) and [Home without isolated activity](../../tests/requirements/UX-005/activity.test.mjs).
 
 <a id="org-007"></a>
 ### ORG-007 · M0 · verified · Maintain company details

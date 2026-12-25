@@ -6,7 +6,7 @@ The Compose stack in `compose.yaml` runs the private workspace and saves project
 
 ## Preparation
 
-1. Prepare Linux with Docker Engine and Compose, persistent encrypted storage and an independent backup destination. Use the [pilot workload](../requirements/operations.md#ops-007) for sizing. Estimate local inference resources separately.
+1. Prepare Linux with Docker Engine and Compose, persistent encrypted storage and an independent backup destination. Encrypt the disk that holds Docker's volumes, because the application stores the database there unencrypted. Use the [pilot workload](../requirements/operations.md#ops-007) for sizing. Estimate local inference resources separately.
 2. Configure DNS and TLS at the reverse proxy. Expose HTTPS to users and restrict administration. Keep the database, worker and storage internal. For private installations use internal DNS and a VPN.
 3. Use a reviewed checkout for the identity trial. The Compose files and SQL migrations must come from the same source revision as the web image.
 
