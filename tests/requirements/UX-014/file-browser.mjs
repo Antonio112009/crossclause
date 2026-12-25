@@ -11,7 +11,7 @@ import { createProjectFolder, moveContractToFolder } from "../../../src/server/p
 import { setContractTag } from "../../../src/server/contract-tags.ts"
 import { chooseDocumentView } from "../../browser/document-view.mjs"
 import { chooseLanguage } from "../../browser/account-menu.mjs"
-import { openPanelTab, panelTab } from "../../browser/contract-page.mjs"
+import { chooseInsert, openPanelTab, panelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -125,6 +125,10 @@ try {
   await owner.getByRole("menuitem", { name: "Insert clause reference", exact: true }).click()
   await owner.getByRole("dialog", { name: "Insert clause reference", exact: true }).waitFor()
   await owner.keyboard.press("Escape")
+  await owner.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Format")
+  await chooseInsert(owner, "Footnote")
+  await owner.keyboard.press("Escape")
+  await owner.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Insert")
   await owner.getByRole("button", { name: "View · Write", exact: true }).click()
   await owner.getByRole("menuitem", { name: "3 open questions", exact: true }).click()
   await owner.getByRole("complementary", { name: "Reference inspector" }).waitFor()

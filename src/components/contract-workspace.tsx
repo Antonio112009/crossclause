@@ -1056,7 +1056,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const codes = useMemo(() => clauseCodes(draft.order), [draft.order])
   const clauseIdentity = contextBody && <p className="clause-identity">
     <span>{text("clauseCode")} <span className="clause-code">{codes.get(context)}</span></span>
-    <Button size="sm" variant="ghost" disabled={!editor} onClick={() => openLinkMap(context)}>
+    <Button className="-ml-2.5" size="sm" variant="ghost" disabled={!editor} onClick={() => openLinkMap(context)}>
       <Network aria-hidden="true" />{text("showOnMap")}
     </Button>
   </p>
@@ -1451,7 +1451,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             {clauseIdentity}
             {contextBody ? <>
               <InspectorPassage body={contextBody} order={outline} open={openTarget} />
-              <Button variant="outline" onClick={() => selectClause(context)}><ArrowDown />{text("goToClause")}</Button>
+              <Button className="mr-2" size="sm" variant="outline" onClick={() => selectClause(context)}><ArrowDown />{text("goToClause")}</Button>
             </> : <p className="passage">{text("clauseRemoved")}</p>}
             {editable && editor && documentReference && trail.length === 1 && <ClauseLinkDialog editor={editor} draft={draft}
               editing={{ source: documentReference, onChange: () => {

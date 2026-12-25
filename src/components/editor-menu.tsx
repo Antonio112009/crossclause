@@ -26,6 +26,7 @@ export function EditorMenu({ label, icon: Icon, items, className, onOpen }: {
   onOpen: () => void
 }) {
   const portal = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
   const chosen = useRef<() => void>(undefined)
   return <div ref={portal} className={"editor-menu " + className}>
     <Menu.Root modal={false} onOpenChange={open => {
@@ -36,9 +37,12 @@ export function EditorMenu({ label, icon: Icon, items, className, onOpen }: {
       // A dialog opened before the menu has closed would lose its focus to the menu trigger.
       const run = open ? undefined : chosen.current
       chosen.current = undefined
-      run?.()
+      if (!run) return
+      // A dialog returns focus to the control that had it when the dialog opened.
+      trigger.current?.focus({ preventScroll: true })
+      run()
     }}>
-      <Menu.Trigger render={<Button size="sm" variant="ghost" />} aria-label={label} title={label}>
+      <Menu.Trigger ref={trigger} render={<Button size="sm" variant="ghost" />} aria-label={label} title={label}>
         <Icon aria-hidden="true" /><span>{label}</span><ChevronDown data-icon="inline-end" aria-hidden="true" />
       </Menu.Trigger>
       <Menu.Portal container={portal}>
