@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import test from "node:test"
 import { getSchema } from "@tiptap/core"
 import { EditorState, TextSelection } from "@tiptap/pm/state"
@@ -11,6 +15,9 @@ import { changedMoveReferences } from "../../../src/lib/clause-move.ts"
 import { clientDraftFromEditor, editorDocument, extensions, mergeClausesInEditor, clauseMergeLinks, draftFromEditor, readDraft,
   references, remapDraftAnchors, removeClause } from "../../../src/lib/contract.ts"
 import { changeDependency, dependencyRanges, dependencySelection, dependentWording } from "../../../src/lib/dependent-wording.ts"
+import { mergeClause } from "../../../src/lib/clause-merge.ts"
+import { newContractTable } from "../../../src/lib/contract-tables.ts"
+import { writeDraftDocx } from "../../../src/lib/docx.ts"
 import { linkExcerpt, linkMap } from "../../../src/lib/link-map.ts"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
@@ -119,6 +126,52 @@ test("LNK-013 a passage is adjusted within one paragraph and refuses stale or un
   assert(editor.state.doc.eq(before))
   editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 5, start + 3)))
   assert.equal(dependencySelection(editor.state.selection), null)
+})
+
+test("LNK-013 passages in lists and tables keep their own words", () => {
+  const table = newContractTable(2, 2, true, [["Item", "Rule"], ["Late fee", "Unless disputed"]])
+  const cell = table.content[1].content[1].content[0]
+  cell.content[0].marks = [depends("services")]
+  const editor = editorFor(fixture({ payment: [paragraph(text("Opening.")),
+    { type: "bulletList", content: [
+      { type: "listItem", content: [paragraph(text("First point"))] },
+      { type: "listItem", content: [paragraph(text("Second "), text("point", depends("acceptance")))] }] },
+    table, paragraph(text("Closing "), text("words", depends("services", "obligation")))] }))
+  const quotes = () => dependencyRanges(editor.state.doc, "payment").map(({ target, from, to }) =>
+    [target, editor.state.doc.textBetween(from, to)])
+  assert.deepEqual(quotes(), [["acceptance", "point"], ["services", "Unless disputed"], ["services", "words"]])
+  const [, inTable] = dependencyRanges(editor.state.doc, "payment")
+  assert.equal(changeDependency(editor, editor.state.doc, inTable, { ...inTable, from: inTable.from + "Unless ".length }), "saved")
+  assert.deepEqual(quotes(), [["acceptance", "point"], ["services", "disputed"], ["services", "words"]])
+  assert.equal(changeDependency(editor, editor.state.doc, dependencyRanges(editor.state.doc, "payment")[1], null), "saved")
+  assert.deepEqual(quotes(), [["acceptance", "point"], ["services", "words"]])
+})
+
+test("LNK-013 a mark survives a colleague's edit elsewhere in the clause and conflicts over the same words", () => {
+  const body = (...content) => ({ type: "doc", content: [paragraph(...content)] })
+  const base = body(text("Interest does not accrue while disputed."))
+  const marked = body(text("Interest does not accrue "), text("while disputed", depends("services")), text("."))
+  const elsewhere = body(text("Late interest does not accrue while disputed."))
+  for (const [mine, saved] of [[marked, elsewhere], [elsewhere, marked]]) {
+    const { draft } = mergeClause(base, mine, saved)
+    assert.deepEqual(draft.content, [paragraph(text("Late interest does not accrue "), text("while disputed", depends("services")), text("."))])
+  }
+  const same = body(text("Interest does not accrue while contested."))
+  assert(mergeClause(base, marked, same).variants, "Both versions stay available when the marked words changed")
+})
+
+test("LNK-013 a Word copy keeps the wording and carries no mark", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "crossclause-dependency-"))
+  try {
+    const copy = await writeDraftDocx(clientDraftFromEditor(qualified(), { title: "Synthetic terms", supplier: "", client: "" }))
+    const file = join(directory, "copy.docx")
+    await writeFile(file, Buffer.from(await copy.arrayBuffer()))
+    const parts = execFileSync("unzip", ["-p", file], { encoding: "latin1" })
+    assert(parts.includes("Interest does not accrue ") && parts.includes("while disputed"))
+    assert.doesNotMatch(parts, /dependency|dependent|exception/i)
+  } finally {
+    await rm(directory, { recursive: true })
+  }
 })
 
 test("LNK-013 merging clauses redirects dependent wording and drops what became internal", () => {

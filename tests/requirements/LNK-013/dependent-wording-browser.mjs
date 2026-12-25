@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { chooseDocumentView } from "../../browser/document-view.mjs"
@@ -118,11 +119,16 @@ try {
   const stored = await readContract(pool, scope)
   const wording = JSON.stringify(stored.draft.clauses[late])
   assert(wording.includes('"dependency"') && wording.includes(terms))
-  const copy = await page.request.get(`${contract}/preview?revision=${stored.revision}`)
-  assert.equal(copy.status(), 200)
-  const copied = await copy.text()
-  assert(copied.includes(sentence))
-  assert.doesNotMatch(copied, /data-dependency|dependent-wording/)
+  const snapshot = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: stored.revision, name: "With a dependency" })
+  assert(snapshot)
+  for (const address of [`preview?revision=${stored.revision}`, `versions/${snapshot.id}/print/content`]) {
+    const copy = await page.request.get(`${contract}/${address}`)
+    assert.equal(copy.status(), 200)
+    const copied = await copy.text()
+    assert(copied.includes(sentence))
+    assert.doesNotMatch(copied, /data-dependency|dependent-wording/)
+  }
+  assert.equal((await page.request.get(`${contract}/versions/${snapshot.id}/print/word`)).status(), 200)
 
   // The link map marks the dependency.
   await chooseDocumentView(page, "Link map")
