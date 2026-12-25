@@ -3,9 +3,9 @@
 # Templates and presentation
 
 <a id="tpl-001"></a>
-### TPL-001 · M0 · draft · Create and choose a contract template
+### TPL-001 · M0 · verified · Create and choose a contract template
 
-Editors start from scratch or save selected clauses and structure. Set a name, description, transaction type, party role, required sections and fields. Show examples, purpose and a structural preview. The [starter library](#tpl-007) supplies initial choices. Owners select projects for each published version.
+Editors start from scratch or reuse selected headings and structure from a named snapshot. Set a name, description, transaction type, party role, required sections and fields. Show the purpose, reusable wording and a structural preview. The [starter library](#tpl-007) supplies initial choices. Each outline belongs to the project where it was created.
 
 Inside an active project, owners and authorised editors can save a reusable outline with a name, optional purpose and ordered clause headings. Preview the saved outline before naming a new draft and selecting its governing law. A draft created from an outline starts with fresh clause IDs and the exact source template version recorded. Keep the outline scoped to that project and hide it when the project is archived.
 
