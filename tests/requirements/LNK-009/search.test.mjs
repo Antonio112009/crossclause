@@ -32,3 +32,6 @@ test("LNK-009 linked definitions use the saved contract, scope and exact revisio
 
 test("LNK-009 clause rationale search opens the exact active entry under current access", () =>
   runBrowserFixture("tests/requirements/LNK-009/clause-rationale-search-browser.mjs"))
+
+test("LNK-009 record dates, contract filters, removed clauses and combined scope follow the search rules", () =>
+  runBrowserFixture("tests/requirements/LNK-009/search-rules-browser.mjs"))
