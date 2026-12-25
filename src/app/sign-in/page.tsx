@@ -2,7 +2,7 @@
 import { getTranslations } from "next-intl/server"
 import { redirect } from "next/navigation"
 import { SignInForm, SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { EntryShell, IdentityUnavailable } from "@/components/identity-shell"
 import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
 import { workspaceContinuation, signInLocation } from "@/lib/contract-links"
@@ -15,12 +15,12 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     if (!identity.session.user.twoFactorEnabled) redirect(signInLocation("sign-in/second-factor", destination))
     if (hasConfirmedFactor(identity.session)) redirect(destination ?? "/workspace")
     const t = await getTranslations("authentication")
-    return <IdentityShell actions={<SignOutButton destination={signInLocation("sign-in", destination)} />}>
+    return <EntryShell actions={<SignOutButton destination={signInLocation("sign-in", destination)} />}>
       <section className="identity-card">
         <h1>{t("newSession")}</h1>
         <p>{t("newSessionHelp")}</p>
       </section>
-    </IdentityShell>
+    </EntryShell>
   }
-  return <IdentityShell><SignInForm destination={destination} /></IdentityShell>
+  return <EntryShell><SignInForm destination={destination} /></EntryShell>
 }
