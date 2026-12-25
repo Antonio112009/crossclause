@@ -109,7 +109,7 @@ Render the thumbnail images from that exact PDF. Selecting a page opens its firs
 **Evidence.** [Keyboard traversal, reading position, touch navigation and return from the project](../../tests/requirements/UX-006/outline.test.mjs) and [saved PDF thumbnails, nested clause targets, pending edits and unavailable jumps](../../tests/requirements/UX-006/page-thumbnails.test.mjs).
 
 <a id="ux-007"></a>
-### UX-007 · M0 · draft · Inspect references alongside work in progress
+### UX-007 · M0 · verified · Inspect references alongside work in progress
 
 The right panel has three tabs: **Clause**, **Questions** and **Checks**. Open on Clause each time the author opens a contract. Clause shows the current clause with its ID, then the clauses it refers to, then the clauses to check if it changes, followed by wording proposals, internal notes and rationale. When a clause refers to more than three others, show the first three and offer the rest on request. Always show a link that is unresolved or awaits confirmation. Questions holds the [drafting questions](review.md#rev-010) and shows how many are open. Checks holds the saved-revision integrity check. Show Questions and Checks only to people who can edit the current draft. When Clause is the only tab, omit the tab row. Each tab keeps its scroll position and unfinished input while the author uses another.
 
@@ -198,7 +198,7 @@ Extend the [command palette](#ux-004) with English and Russian requests for navi
 
 <a id="ux-014"></a>
 
-### UX-014 · M0 · draft · Work from one editor toolbar, menus and a status bar
+### UX-014 · M0 · verified · Work from one editor toolbar, menus and a status bar
 
 Keep at most three bars above the sheet: the workspace bar, the contract tabs and one editing toolbar. The project name in the workspace bar links back to the project. The Crossclause name leads Home. With one contract open, show its title in the workspace bar and omit the tab strip. Show the strip when a second contract or revision is open. **Open contract** follows the title or the last tab. It lists other contracts the user can open, with those of the same project first, and narrows them by title or project name. It also leads to all contracts of the project and, for editors, to a new contract. Keep a **Link map** button in the editing toolbar that opens the [map](connections.md#lnk-012) and returns to the text. On a phone the map is in View. Place a **File** menu and a **View** menu at the start of the editing toolbar. File offers Save version, Versions, Contract details, Tags, Download and Client preview. Page setup appears in File once [print settings](templates.md#tpl-002) are editable from the editor. View offers Write, Read and Structure from [document views](drafting.md#doc-012), [sheet appearance](#ux-015), the outline and inspector toggles and the [link map](connections.md#lnk-012). An **Insert** menu holds contract references, footnotes, variables, tables and the slash-command list. Clause links, emphasis, lists, split and merge remain toolbar buttons. Show the current view name on the View control. Keep undo and redo as toolbar buttons with the standard shortcuts. Keep the localised clause count and all available move controls visible within the outline at tablet and desktop widths. Truncate long organisation or project names in the workspace bar before they overlap navigation. From 1024 px keep the editing toolbar on one line in either interface language. Below 1280 px its preview and download buttons show icons, with their names in tooltips and for assistive technology. On a phone keep the toolbar on one line with File, View, undo, redo, Insert and Format. Format holds clause links, emphasis, lists, split and merge. Use icons with accessible names where the labels do not fit. Preview and download are in File, and the outline, right panel and interface theme are in View. Keep every control of both bars within the screen.
 
@@ -258,7 +258,7 @@ A dictated decision never takes effect from speech alone. Read back the recognis
 
 <a id="ux-019"></a>
 
-### UX-019 · M0 · draft · Move between workspace sections from a side menu
+### UX-019 · M0 · verified · Move between workspace sections from a side menu
 
 Show one side menu on every organisation and project page. Keep the menu to one level at a time. In an organisation, list projects, search, contracts awaiting review, open drafting questions, notifications, the client directory and letterheads. Group the company profile, members and security under management, and link back to the organisation directory. In a project, list contracts, folders, the [link map](connections.md#lnk-012), templates, project search, clients, access and settings, and link back to the organisation. Contract pages outside the editor use the project menu and keep their own link back to the contract. Pages opened from the version history or the contract settings link back there. The editor keeps its [left panel](#ux-006) and shows no side menu.
 

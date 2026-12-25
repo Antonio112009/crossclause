@@ -124,7 +124,7 @@ Owners define preferred terms, acceptable alternatives and deviations requiring 
 **Acceptance.** A 30-day draft matches a 30-day template and a 45-day policy maximum but conflicts with a 14-day agreement. Updating policy leaves the report unchanged.
 
 <a id="rev-010"></a>
-### REV-010 · M0 · draft · Ask proactive drafting questions
+### REV-010 · M0 · verified · Ask proactive drafting questions
 
 Keep the draft’s template prompts matched to its private brief, recorded decisions and clause headings. Update them when a working draft opens, when a clause is added, renamed or removed and when an editor saves the brief or a decision. List the open and deferred questions for the selected revision again before approval. Normally show the highest-priority unresolved question in the Questions tab of the right panel with its rationale and consequence, and a link when one clause matches. List the rest. Silent runs on request, Essential surfaces material issues, Balanced adds suggestions, Thorough shows the whole ordinary set and Deep Review adds related schedules and post-delivery support. Muting or closing the panel never removes questions from the approval review.
 
