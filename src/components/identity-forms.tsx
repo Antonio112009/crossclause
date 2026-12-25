@@ -215,7 +215,7 @@ export function SetupSecondFactor({ destination, later }: { destination?: string
   return <section className="identity-card">
     <h1>{t("setupTitle")}</h1>
     <p>{t(setup ? "setupSteps" : "setupPassword")}</p>
-    {setup && <ol className="identity-enrolment entry-steps">
+    {setup && <ol className="entry-steps">
       <li>
         <h2>{t("setupKey")}</h2>
         <p>{t("setupKeyHelp")}</p>
@@ -225,7 +225,7 @@ export function SetupSecondFactor({ destination, later }: { destination?: string
       <li>
         <h2>{t("recoveryCodes")}</h2>
         <p>{t("recoveryCodesHelp")}</p>
-        <ul data-testid="recovery-codes">{setup.recovery.map(code => <li key={code}><code>{code}</code></li>)}</ul>
+        <ul className="identity-enrolment" data-testid="recovery-codes">{setup.recovery.map(code => <li key={code}><code>{code}</code></li>)}</ul>
         <CopyButton text={setup.recovery.join("\n")} label={t("copyRecoveryCodes")} />
       </li>
       <li>

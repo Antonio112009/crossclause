@@ -609,11 +609,6 @@ button:not([disabled]) { cursor: pointer; }
 .identity-form button { min-height: 43px; }
 .identity-card .identity-error, .identity-error { color: #a22637; font-size: 13px; margin: 0; }
 .identity-text-button { padding: 8px 0; margin-top: 8px; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
-.identity-enrolment { margin-top: 17px; display: grid; gap: 14px; }
-.identity-enrolment h2 { font-size: 14px; font-weight: 680; }
-.identity-enrolment p { font-size: 13px; margin: 3px 0 7px; }
-.identity-enrolment code { display: inline-block; padding: 3px 5px; border-radius: 4px; background: var(--muted); overflow-wrap: anywhere; }
-.identity-enrolment ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 5px; }
 .entry-shell { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: var(--background); }
 .entry-main { display: grid; grid-template-rows: auto 1fr; padding: 24px clamp(20px, 5vw, 64px) 48px; }
 .entry-bar { display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
@@ -633,14 +628,16 @@ button:not([disabled]) { cursor: pointer; }
 .entry-cancel { margin-top: 20px; }
 .entry-cancel .identity-signout { justify-content: center; }
 .entry-cancel button { border-color: transparent; color: var(--soft); }
-.entry-steps { list-style: none; margin: 24px 0 0; padding: 0; gap: 24px; counter-reset: entry-step; }
+.entry-steps { display: grid; list-style: none; margin: 24px 0 0; padding: 0; gap: 24px; counter-reset: entry-step; }
 .entry-steps > li { counter-increment: entry-step; position: relative; padding-left: 42px; }
 .entry-steps > li::before {
   content: counter(entry-step); position: absolute; left: 0; top: -3px; display: grid; place-items: center;
   width: 28px; aspect-ratio: 1; border-radius: 50%; background: var(--selection); color: var(--primary); font-weight: 700; font-size: 13px;
 }
-.entry-steps h2 { font-size: 15px; }
-.entry-steps ul { list-style: none; padding: 0; margin: 0; }
+.entry-steps h2 { font-size: 15px; font-weight: 680; }
+.entry-steps p { font-size: 13px; margin: 3px 0 7px; }
+.entry-steps code { display: inline-block; padding: 3px 5px; border-radius: 4px; background: var(--muted); overflow-wrap: anywhere; }
+.identity-enrolment { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 5px; list-style: none; padding: 0; margin: 0; }
 .entry-steps .entry-key { display: block; padding: 10px 12px; font-size: 15px; letter-spacing: .06em; }
 .entry-copy { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; color: var(--soft); }
 .entry-form .identity-form[data-after-steps] { margin-top: 10px; padding-left: 42px; }

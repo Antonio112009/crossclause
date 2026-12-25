@@ -37,7 +37,7 @@ try {
   await ownerPassword.fill(password)
   await button(owner, "Continue").click()
   const clipboard = () => owner.evaluate(() => navigator.clipboard.readText())
-  const steps = owner.locator(".identity-enrolment > li")
+  const steps = owner.locator(".entry-steps > li")
   await owner.getByTestId("authenticator-key").waitFor()
   assert.equal(await steps.count(), 3)
   await button(owner, "Copy key").click()
