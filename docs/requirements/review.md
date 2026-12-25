@@ -57,7 +57,7 @@ Detect an explicit unfilled drafting field written as `[[Price]]` in the body of
 **Evidence.** [Section coverage, repeated numbers, fixed clause links and linked schedule gaps](../../tests/requirements/REV-002/integrity.test.mjs), [unfilled drafting fields, report history and queued rules compatibility](../../tests/requirements/REV-002/drafting-fields.test.mjs) and [required outline sections across saved revisions](../../tests/requirements/REV-002/required-outline.test.mjs).
 
 <a id="rev-003"></a>
-### REV-003 · M0 · draft · Triage findings
+### REV-003 · M0 · verified · Triage findings
 
 For each structural finding, show its basis, clause, excerpt where one exists, possible consequence, reasoned severity, certainty, next action and assignee. Filter by type, severity, decision status and responsibility. Reviewers confirm, dismiss, accept the risk or refer the finding for review, always with a reason. Structural checks do not identify the affected party or suggest contract wording. Findings about [obligations](#rev-004) add both.
 
