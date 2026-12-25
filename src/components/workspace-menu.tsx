@@ -4,7 +4,8 @@
 import { useId, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ArrowLeft, Bell, PanelLeft } from "lucide-react"
+import { ArrowLeft, Bell, ChevronRight, PanelLeft } from "lucide-react"
+import { HomeLink } from "@/components/brand"
 import { QuickSearch } from "@/components/quick-search"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { menuCookie } from "@/lib/workspace-menu"
@@ -28,7 +29,7 @@ export function WorkspaceFrame({ label, language, organisationId, organisation, 
   organisationId: string
   organisation: string
   places: MenuGroup[]
-  project?: string
+  project?: { name: string; href: string }
   back: { href: string; label: string }
   groups: MenuGroup[]
   notifications?: { href: string; label: string }
@@ -60,8 +61,11 @@ export function WorkspaceFrame({ label, language, organisationId, organisation, 
         aria-controls={id} aria-expanded={!collapsed} onClick={collapse}><PanelLeft aria-hidden="true" /></Button>
       <Button className="workspace-menu-toggle" variant="ghost" size="icon" type="button" aria-label={label} title={label}
         aria-controls={id} aria-expanded={open} onClick={() => setOpen(!open)}><PanelLeft aria-hidden="true" /></Button>
-      <span className="brand"><span className="brand-mark" aria-hidden="true">C<span>.</span></span>Crossclause</span>
-      <p className="workspace-path"><span>{organisation}</span>{project && <><span aria-hidden="true">/</span><span>{project}</span></>}</p>
+      <HomeLink />
+      <p className="workspace-path">
+        <Link href={`/workspace/${organisationId}`} prefetch={false}>{organisation}</Link>
+        {project && <><ChevronRight aria-hidden="true" /><Link href={project.href} prefetch={false}>{project.name}</Link></>}
+      </p>
       <div className="header-end">
         <QuickSearch organisationId={organisationId} places={places} />
         {notifications && <Link className={buttonVariants({ variant: "ghost", size: "icon" })} href={notifications.href} prefetch={false}

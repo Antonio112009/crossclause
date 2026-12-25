@@ -71,7 +71,7 @@ export async function WorkspaceShell({ organisationId, projectId, overview = fal
         { href: href + "/settings", label: t("settings") },
       ] : [],
     ] }]
-    return <WorkspaceFrame {...frame} project={project.name} back={{ href: workspace, label: organisation.name }} groups={groups}
+    return <WorkspaceFrame {...frame} project={{ name: project.name, href }} back={{ href: workspace, label: organisation.name }} groups={groups}
       places={[...groups, ...organisationGroups]} notifications={notifications}>{children}</WorkspaceFrame>
   }
 

@@ -11,7 +11,7 @@ import type { ReferenceRelationship } from "@/lib/contract"
 import { currentChain, linkTypes } from "@/lib/link-map"
 import { affectedNodes, type NodeKey, type ProjectMap, type ProjectMapLink } from "@/lib/project-link-map"
 
-const columnWidth = 196
+const columnWidth = 236
 const columnGap = 64
 const rowHeight = 56
 const headerHeight = 64
@@ -126,7 +126,7 @@ export function ProjectLinkMap({ map: { contracts, links, unresolved }, start }:
           {wording && <span> {t("missingWording", { wording })}</span>}
         </li>)}</ul>
       </div>}
-      {links.length === 0 && <p className="link-map-empty">{text("noLinks")}</p>}
+      {links.length === 0 ? <p className="link-map-empty">{text("noLinks")}</p> : <p className="link-map-guide">{t("guide")}</p>}
       <div className="project-map-graph" role="group" aria-label={text("canvas")} style={{ width, height }}>
         <svg className="link-map-lines" width={width} height={height} aria-hidden="true">
           {shown.map(link => {

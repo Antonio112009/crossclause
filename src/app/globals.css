@@ -33,8 +33,8 @@ button:not([disabled]) { cursor: pointer; }
   grid-template-rows: 57px auto minmax(0, 1fr) auto; overflow: hidden; }
 .workspace[data-tabs="true"] { grid-template-rows: 57px auto auto minmax(0, 1fr) auto; }
 
-.contract-tabs { min-width: 0; background: var(--surface); border-bottom: 1px solid var(--border); }
-.contract-tabs > ul { display: flex; gap: 5px; list-style: none; padding: 5px 12px 3px; margin: 0; overflow-x: auto; }
+.contract-tabs { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; background: var(--surface); border-bottom: 1px solid var(--border); }
+.contract-tabs > ul { flex: 0 1 auto; min-width: 0; max-width: calc(100% - 150px); display: flex; gap: 5px; list-style: none; padding: 5px 12px 3px; margin: 0; overflow-x: auto; }
 .contract-tabs li {
   display: flex; align-items: center; gap: 4px; flex: 0 0 auto;
   max-width: min(250px, 72vw); padding: 2px 6px; border: 1px solid transparent; border-radius: 6px;
@@ -44,17 +44,22 @@ button:not([disabled]) { cursor: pointer; }
 .contract-tabs a[aria-current="page"] { font-weight: 650; }
 .contract-tabs li > a span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .contract-tabs li > a small { flex: 0 0 auto; color: var(--soft); }
-.contract-tabs > p { padding: 2px 12px 5px; font-size: 12px; }
+.contract-tabs > p { flex-basis: 100%; padding: 2px 12px 5px; font-size: 12px; }
 
 .topbar { display: flex; align-items: center; background: white; border-bottom: 1px solid var(--border); padding-inline: 27px; }
 .topbar { gap: 29px; }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 720; letter-spacing: -.07em; }
+a.brand { flex: none; border-radius: 8px; color: inherit; text-decoration: none; }
+.contract-picker-trigger { flex: none; color: var(--primary); }
+.map-toggle[aria-pressed="true"] { background: var(--selection); color: var(--primary); }
 .brand-mark { display: grid; grid-auto-flow: column; place-content: center; width: 30px; aspect-ratio: 1; border-radius: 8px; background: #193969; color: #fff; font: bold 19px/1 var(--serif); }
 .brand-mark span { color: #9abfff; }
-.breadcrumbs { flex: 1 1 auto; min-width: 0; border-left: 1px solid var(--border); padding-left: 23px; display: flex; align-items: center; gap: 11px; color: var(--soft); font-size: 12px; }
+.breadcrumbs { flex: 1 1 auto; min-width: 0; border-left: 1px solid var(--border); padding-left: 23px; display: flex; align-items: center; gap: 11px; color: var(--soft); font-size: 13px; }
 .breadcrumbs > button { flex: 0 1 auto; overflow: hidden; }
 .breadcrumbs > :is(a, span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.breadcrumbs > a { color: var(--primary); }
+.breadcrumbs > a { color: inherit; }
+.breadcrumbs > a:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.breadcrumbs > [aria-current] { color: var(--foreground); font-weight: 600; }
 .breadcrumbs span:last-child { color: var(--foreground); }
 .breadcrumbs svg { flex-shrink: 0; width: 13px; color: #7d8ca3; }
 .header-end { flex: none; margin-left: auto; display: flex; align-items: center; gap: 15px; }
@@ -117,7 +122,7 @@ button:not([disabled]) { cursor: pointer; }
 .pane-label { height: 49px; display: flex; align-items: center; gap: 9px; padding: 0 16px; border-bottom: 1px solid var(--border); color: var(--soft); }
 .pane-label h2 { font-size: 13px; font-weight: 690; color: var(--foreground); }
 .pane-label button { margin-left: auto; }
-.inspector-heading { position: sticky; top: 0; z-index: 1; padding-inline: 8px; background: inherit; }
+.inspector-heading { container: inspector / inline-size; position: sticky; top: 0; z-index: 1; padding-inline: 8px; background: inherit; }
 .inspector-heading > h2 { padding-inline-start: 9px; }
 .inspector-heading > button { flex: none; }
 .inspector-tabs { display: flex; align-self: stretch; min-width: 0; overflow-x: auto; scrollbar-width: none; }
@@ -128,6 +133,12 @@ button:not([disabled]) { cursor: pointer; }
 .inspector-tabs [role="tab"]:hover { color: var(--foreground); }
 .inspector-tabs [aria-selected="true"] { color: var(--primary); border-bottom-color: var(--primary); }
 .inspector-tabs [role="tab"]:focus-visible { outline-offset: -3px; }
+@container inspector (width < 330px) {
+  .inspector-tabs:has([role="tab"]:nth-child(4)) [role="tab"] { padding-inline: 6px; font-size: 12px; gap: 4px; }
+}
+@container inspector (width < 285px) {
+  .inspector-tabs:has([role="tab"]:nth-child(4)) [role="tab"] { padding-inline: 2px; font-size: 11.5px; gap: 3px; }
+}
 .inspector-tab-count { min-width: 18px; padding: 1px 5px; border-radius: 9px; background: var(--selection); color: var(--primary); font-size: 11px; line-height: 16px; text-align: center; }
 .clause-records { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
 .outline-view-controls { display: flex; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
@@ -375,8 +386,10 @@ button:not([disabled]) { cursor: pointer; }
   .workspace { grid-template-rows: 51px auto minmax(0, 1fr) auto; }
   .workspace[data-tabs="true"] { grid-template-rows: 51px auto auto minmax(0, 1fr) auto; }
   .topbar { padding-inline: 12px; }
-  .sample-label, .breadcrumbs > :not(a) { display: none; }
+  .sample-label, .breadcrumbs > :not(a, .contract-picker-trigger) { display: none; }
   .breadcrumbs { border: 0; padding: 0; }
+  .contract-picker-trigger span { display: none; }
+  .contract-tabs > ul { max-width: calc(100% - 50px); }
   .document-actions { gap: 5px; }
   .document-actions .outline-toggle[data-desktop] { display: none; }
   .document-actions .outline-toggle[data-overlay] { display: inline-flex; }
@@ -420,8 +433,9 @@ button:not([disabled]) { cursor: pointer; }
 .footnote-passage { white-space: pre-wrap; }
 
 @media (max-width: 1279px) {
-  .print-control { width: 32px; padding: 0; }
-  .print-control span { display: none; }
+  .print-control, .map-toggle { width: 32px; padding: 0; }
+  :is(.print-control, .map-toggle) span { display: none; }
+  .breadcrumbs .contract-picker-trigger span { display: none; }
 }
 
 @page {
@@ -686,10 +700,13 @@ button:not([disabled]) { cursor: pointer; }
 .contract-command-results > p:empty { display: none; }
 .contract-command-results a[data-command-result] span { flex-shrink: 1; min-width: 0; }
 @media (max-width: 720px) { .quick-search-trigger span { display: none; } .quick-search-trigger { min-width: 36px; } }
-.workspace-path { display: flex; gap: 8px; min-width: 0; color: var(--soft); }
-.workspace-path > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workspace-path > [aria-hidden] { flex: none; }
-.workspace-path > span:last-child { color: var(--foreground); font-weight: 600; }
+.link-map-guide { max-width: 620px; margin: 0 auto 16px; color: var(--soft); font-size: 13px; }
+.workspace-path { display: flex; align-items: center; gap: 11px; font-size: 13px; min-width: 0; color: var(--soft); }
+.workspace-path > a { color: inherit; }
+.workspace-path > a:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+.workspace-path > :is(a, span) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-path > svg { flex: none; width: 13px; color: #7d8ca3; }
+.workspace-path > :last-child { color: var(--foreground); font-weight: 600; }
 .workspace-menu { min-width: 0; padding: 14px 8px; background: white; border-right: 1px solid var(--border); }
 .workspace-shell[data-collapsed] .workspace-menu { display: none; }
 .workspace-menu-link { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px; border-radius: 6px; overflow-wrap: anywhere; text-decoration: none; }
@@ -1331,7 +1348,7 @@ a.work-reason:hover { text-decoration: underline; text-underline-offset: 3px; }
     position: absolute; z-index: 3; inset: calc(100% + 6px) 8px auto auto; padding: 6px 10px;
     border: 1px solid var(--border); border-radius: 7px; background: var(--background); color: var(--foreground);
   }
-  .format-menu { display: block; }
+  .workspace[data-stored="true"] .format-menu { display: block; }
   .editor-menu > button span, .editor-menu > button svg:last-child, .table-options summary span { display: none; }
   .contract-view-trigger { min-width: 0; flex-shrink: 1; }
   .contract-view-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

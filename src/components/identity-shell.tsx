@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ReactNode } from "react"
 import { useTranslations } from "next-intl"
+import { Brand, HomeLink } from "@/components/brand"
 
 export function IdentityShell({ children, actions, wide = false, language }: {
   children: ReactNode
@@ -10,7 +11,7 @@ export function IdentityShell({ children, actions, wide = false, language }: {
 }) {
   return <div className="identity-shell" lang={language}>
     <header className="topbar identity-topbar">
-      <span className="brand"><span className="brand-mark" aria-hidden="true">C<span>.</span></span>Crossclause</span>
+      <HomeLink />
       {actions && <div className="header-end">{actions}</div>}
     </header>
     <main className={wide ? "identity-content identity-content-wide" : "identity-content"}>{children}</main>
@@ -23,7 +24,7 @@ export function EntryShell({ children, actions }: { children: ReactNode; actions
   return <div className="entry-shell">
     <main className="entry-main">
       <div className="entry-bar">
-        <span className="brand"><span className="brand-mark" aria-hidden="true">C<span>.</span></span>Crossclause</span>
+        <Brand />
         {actions}
       </div>
       <div className="entry-form">{children}</div>

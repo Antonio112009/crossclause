@@ -1,50 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import Link from "next/link"
 import { Search, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import type { MenuGroup } from "@/components/workspace-menu"
 import { Button } from "@/components/ui/button"
 import { usePalette } from "@/components/use-palette"
-import { quickSearchQueryLimit, quickSearchTerms, type QuickSearchResults } from "@/lib/quick-search"
-
-const typingPause = 150
+import { useQuickSearch } from "@/components/use-quick-search"
+import { quickSearchQueryLimit, quickSearchTerms } from "@/lib/quick-search"
 
 /** Finds sections, projects and contracts from any organisation or project page. */
 export function QuickSearch({ organisationId, places }: { organisationId: string; places: MenuGroup[] }) {
   const t = useTranslations("quickSearch")
-  const { dialog, search, query, setQuery, show, close, navigate } = usePalette(() => setOpen(true))
+  const { dialog, search, query, setQuery, show, close, navigate } = usePalette({ opened: () => setOpen(true) })
   const [open, setOpen] = useState(false)
-  // Results are null when the request failed.
-  const [answer, setAnswer] = useState<{ query: string; found: QuickSearchResults | null }>()
-
-  useEffect(() => {
-    if (!open) return
-    const request = new AbortController()
-    const timer = window.setTimeout(async () => {
-      try {
-        const response = await fetch(`/api/organisations/${organisationId}/quick-search`, {
-          headers: { "x-quick-search": encodeURIComponent(query) }, cache: "no-store", signal: request.signal,
-        })
-        const results = response.ok ? await response.json() as QuickSearchResults : null
-        if (!request.signal.aborted) setAnswer({ query, found: results })
-      } catch {
-        if (!request.signal.aborted) setAnswer({ query, found: null })
-      }
-    }, query ? typingPause : 0)
-    return () => {
-      window.clearTimeout(timer)
-      request.abort()
-    }
-  }, [open, organisationId, query])
+  const { answer, reset } = useQuickSearch({ open, organisationId, query })
 
   // The browser reports a dismissal later, when the search may already be open again.
   function closed() {
     if (dialog.current?.open) return
     setOpen(false)
-    setAnswer(undefined)
+    reset()
   }
 
   const found = answer?.found

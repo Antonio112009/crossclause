@@ -2,7 +2,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from "react"
 
 /** Shared behaviour of the command palettes: the shortcut on either keyboard layout, focus and the arrow keys. */
-export function usePalette(opened?: () => void) {
+export function usePalette({ opened, shortcut: bound = true }: { opened?: () => void; shortcut?: boolean } = {}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState("")
@@ -28,10 +28,11 @@ export function usePalette(opened?: () => void) {
   })
 
   useEffect(() => {
+    if (!bound) return
     const listener = (event: globalThis.KeyboardEvent) => shortcut(event)
     window.addEventListener("keydown", listener)
     return () => window.removeEventListener("keydown", listener)
-  }, [])
+  }, [bound])
 
   function navigate(event: KeyboardEvent<HTMLDialogElement>) {
     if (event.key === "Escape") {

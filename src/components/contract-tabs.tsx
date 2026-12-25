@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { flushSync } from "react-dom"
 import { Columns2, X } from "lucide-react"
 import { useTranslations } from "next-intl"
@@ -223,7 +223,8 @@ export function useContractTabs(scope: ContractTabScope | undefined, projectHref
   return { tabs, strip: checking || tabs.length > 1, open, close, blockedAction: unsaved ? blockedAction : undefined }
 }
 
-export function ContractTabs({ scope, navigation }: {
+export function ContractTabs({ scope, navigation, picker }: {
+  picker: ReactNode
   scope: ContractTabScope
   navigation: ReturnType<typeof useContractTabs>
 }) {
@@ -258,6 +259,7 @@ export function ContractTabs({ scope, navigation }: {
         </li>
       })}
     </ul>
+    {picker}
     {blockedAction && <p role="status">{t(blockedAction === "close" ? "tabCloseBlocked" : "tabSwitchBlocked")}</p>}
   </nav>
 }

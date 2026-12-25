@@ -2520,7 +2520,8 @@
     "affected": "Affected by a change",
     "affectedCount": "{count, plural, =0 {A change here affects no other clause} one {A change here affects # clause} other {A change here affects # clauses}}",
     "allTypes": "This list includes every link type, whatever the filter.",
-    "wholeProject": "Show the whole project"
+    "wholeProject": "Show the whole project",
+    "guide": "Arrows lead from a clause to the clause it refers to. Clauses in orange are affected when you change the selected one."
   },
   "projectLinkMap": {
     "title": "Project link map",
@@ -3093,5 +3094,21 @@
     "loading": "Searching…",
     "empty": "Nothing found.",
     "unavailable": "Projects and contracts are unavailable. You can still open a section."
+  },
+  "contractPicker": {
+    "open": "Open another contract",
+    "trigger": "Open contract",
+    "close": "Close contract list",
+    "input": "Find a contract or project",
+    "elsewhere": "Other projects",
+    "more": "Project",
+    "all": "All contracts in this project",
+    "create": "New contract",
+    "loading": "Loading contracts…",
+    "empty": "No other contracts found.",
+    "unavailable": "The contract list is unavailable. You can still open the project."
+  },
+  "brand": {
+    "home": "Crossclause home"
   }
 }

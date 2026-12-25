@@ -19,6 +19,8 @@ import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
 import { ContractTabs, useContractTabs } from "@/components/contract-tabs"
 import { OrganisationSwitch } from "@/components/organisation-switch"
+import { HomeLink } from "@/components/brand"
+import { ContractPicker } from "@/components/contract-picker"
 import { ContractShare } from "@/components/contract-share"
 import { ContractFileMenu } from "@/components/contract-file-menu"
 import { ContractCommands } from "@/components/contract-commands"
@@ -136,6 +138,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const statusText = useTranslations("editorStatus")
   const pagesText = useTranslations("draftPages")
   const chatText = useTranslations("documentChat")
+  const viewText = useTranslations("editorView")
   const appearance = useTranslations("editorAppearance")
   const inspectorText = useTranslations("editorInspector")
   const proposalText = useTranslations("clauseProposal")
@@ -1048,8 +1051,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const contextTitle = targetTitle(context, draft.clauses)
   const relatedContracts = contextBody ? [...storedReferences(contextBody, knownReferences)]
     .map(([id, wording]) => ({ reference: outgoingById.get(id)!, wording })) : []
-  const shownRelated = expandedLinks === context ? related : related.slice(0, shownLinks)
-  const shownContracts = expandedLinks === context ? relatedContracts : relatedContracts.slice(0, shownLinks - shownRelated.length)
+  // Links that need the editor's attention stay in view whatever their place in the list.
+  const allLinks = expandedLinks === context
+  const shownRelated = related.filter(([target], index) => allLinks || index < shownLinks || !draft.clauses[targetClause(target)])
+  const shownContracts = relatedContracts.filter(({ reference, wording }, index) =>
+    allLinks || related.length + index < shownLinks || !reference.available || needsReview(reference, wording))
   const hiddenLinks = related.length + relatedContracts.length - shownRelated.length - shownContracts.length
   const incomingHere = incoming.filter(reference => reference.clause === context)
   const incomingRemoved = incoming.filter(reference => !draft.clauses[reference.clause])
@@ -1120,6 +1126,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     </section>
   </IdentityShell>
 
+  const picker = stored && <ContractPicker organisationId={stored.tabs.organisationId} contractHref={stored.contractHref} canCreate={canWrite}
+    project={{ id: stored.projectHref.split("/").at(-1)!, name: stored.project, href: stored.projectHref }} />
+
   return <div ref={workspace} className="workspace" data-reading={reading} data-stored={Boolean(stored)} data-tabs={Boolean(stored) && contractTabs.strip}
     data-appearance={darkAppearance ? "dark" : "light"}
     onKeyDown={event => {
@@ -1135,14 +1144,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     {pendingMove && <ClauseMoveReview move={pendingMove} stale={!canWrite || editor?.state.doc !== pendingMove.source}
       cancel={() => setPendingMove(undefined)} apply={() => confirmMove(pendingMove)} />}
     <header className="topbar">
-      <div className="brand"><span className="brand-mark" aria-hidden="true">C<span>.</span></span>Crossclause</div>
+      <HomeLink />
       {stored ? <div className="breadcrumbs">
         <OrganisationSwitch organisationId={stored.tabs.organisationId} organisationName={stored.organisation}
           unsaved={unsaved} saving={remote.status === "saving"} canSave={canWrite && remote.status !== "conflict" && remote.status !== "unavailable"}
           saveError={remote.status === "retry" || remote.status === "conflict" || remote.status === "signed-out" || remote.status === "unavailable" ? remote.status : undefined}
           save={remote.save} />
         <ChevronRight /><a href={stored.projectHref} title={stored.project}>{stored.project}</a>
-        {!contractTabs.strip && <><ChevronRight /><span aria-current="page" title={stored.title}>{stored.title}</span></>}
+        {!contractTabs.strip && <><ChevronRight /><span aria-current="page" title={stored.title}>{stored.title}</span>{picker}</>}
       </div>
         : <div className="breadcrumbs"><span>{text("studio")}</span><ChevronRight /><span>{text("contracts")}</span></div>}
       <div className="header-end">{stored
@@ -1163,7 +1172,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       </div>
     </header>
 
-    {stored && contractTabs.strip && <ContractTabs scope={stored.tabs} navigation={contractTabs} />}
+    {stored && contractTabs.strip && <ContractTabs scope={stored.tabs} navigation={contractTabs} picker={picker} />}
 
     <header className="editor-bar">
       <div className="editor-controls">
@@ -1201,6 +1210,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
       </div>
       <div className="document-actions">
+        {stored && <Button className="map-toggle" variant="outline" aria-label={viewText("map")} title={viewText("map")} aria-pressed={mapped}
+          disabled={!editor} onClick={() => changeDocumentView(!mapped ? "map" : reading || !canWrite ? "read" : "write")}>
+          <Network aria-hidden="true" /><span>{viewText("map")}</span></Button>}
         {stored && exportable && <ContractPreview triggerRef={previewTrigger} href={stored.contractHref} revision={remote.confirmed.revision}
           clause={remote.confirmed.draft.order.includes(active) ? active : undefined}
           letterhead={remote.confirmed.letterhead ?? null} unsaved={unsaved} paginated={stored.paginatedPreview}

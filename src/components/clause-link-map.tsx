@@ -108,7 +108,7 @@ export function ClauseLinkMap({ draft, start, projectMap, open, close }: {
           {wording && <span> {t("missingWording", { wording })}</span>}
         </li>)}</ul>
       </div>}
-      {links.length === 0 && <p className="link-map-empty">{t("noLinks")}</p>}
+      {links.length === 0 ? <p className="link-map-empty">{t("noLinks")}</p> : <p className="link-map-guide">{t("guide")}</p>}
       <div className="link-map-graph">
         <svg className="link-map-lines" width={arcWidth} height={draft.order.length * rowHeight} aria-hidden="true">
           {shown.map(link => {
