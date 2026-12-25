@@ -93,6 +93,30 @@ try {
   await capture(owner, "map-dark")
   await owner.getByRole("button", { name: "Dark appearance", exact: true }).click()
 
+  // The filter narrows what a clause relies on. The clauses to check only change their order.
+  const filter = map(owner).getByRole("group", { name: "Link type", exact: true })
+  const pressed = async () => (await filter.locator("[aria-pressed=true]").allInnerTexts()).map(label => label.replace(/\s+/g, " ").trim())
+  assert.deepEqual((await filter.getByRole("button").allInnerTexts()).map(label => label.replace(/\s+/g, " ").trim()),
+    ["All links", "Cross-reference 1", "Definition 0", "Obligation dependency 1"])
+  assert.deepEqual(await pressed(), ["All links"])
+  await filter.getByRole("button", { name: /^Obligation dependency/ }).click()
+  assert.deepEqual(await cards(owner, "Relies on"), [
+    "Clause 2 | Scope | … within 30 days of acceptance for the work in Clause 2. | Obligation dependency"])
+  await column(owner, "Relies on").getByText("1 link of another type is hidden.", { exact: true }).waitFor()
+  await list(owner).getByRole("button", { name: /Working days/ }).click()
+  assert.deepEqual(await pressed(), ["Obligation dependency 0"])
+  await column(owner, "Changes with it").getByText("Check 2 clauses after an edit.", { exact: true }).waitFor()
+  await column(owner, "Changes with it").getByRole("heading", { name: "Links of other types", exact: true }).waitFor()
+  assert.deepEqual(await cards(owner, "Changes with it"), [
+    "Clause 4 | Acceptance | The client tests the work within five working days. | Definition", "Clause 5 | Payment | Via Acceptance",
+  ])
+  await capture(owner, "map-filter")
+  await filter.getByRole("button", { name: /^Definition/ }).click()
+  assert.equal(await column(owner, "Changes with it").getByRole("heading", { name: "Links of other types", exact: true }).count(), 0)
+  await column(owner, "Changes with it").getByText("Check 2 clauses after an edit.", { exact: true }).waitFor()
+  await filter.getByRole("button", { name: "All links", exact: true }).click()
+  assert.equal(await column(owner, "Changes with it").getByRole("heading", { name: "Links of other types", exact: true }).count(), 0)
+
   // The arrow keys move through the list, which starts a chain anew.
   await list(owner).getByRole("button", { name: /Working days/ }).focus()
   await owner.keyboard.press("ArrowDown")
@@ -130,6 +154,12 @@ try {
   edited.clauses[days].content = [paragraph(text("See "), link(scopeOfWork), text("."))]
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: latest.revision, draft: edited })).status, "saved")
   await card(owner, "Changes with it", "Working days").waitFor()
+  const order = async () => (await cards(owner, "Changes with it")).map(card => card.split(" | ")[1])
+  assert.deepEqual(await order(), ["Working days", "Payment", "Acceptance"])
+  await filter.getByRole("button", { name: /^Obligation dependency/ }).click()
+  assert.deepEqual(await order(), ["Payment", "Working days", "Acceptance"])
+  await column(owner, "Changes with it").getByText("Check 3 clauses after an edit.", { exact: true }).waitFor()
+  await filter.getByRole("button", { name: "All links", exact: true }).click()
 
   // References between contracts show in both directions, first in their column. Losing them leaves the rest of the map.
   const annex = { ...scope, contractId: randomUUID() }

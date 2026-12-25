@@ -2522,6 +2522,10 @@
     "noWording": "This clause has no wording yet.",
     "wholeProject": "Show the whole project",
     "othersUnavailable": "Links with other contracts are unavailable. This map shows the current contract only.",
+    "filter": "Link type",
+    "allTypes": "All links",
+    "hiddenLinks": "{count, plural, one {# link of another type is hidden.} other {# links of other types are hidden.}}",
+    "otherTypes": "Links of other types",
     "affectedOutside": "{count, plural, one {# of them is in another contract.} other {# of them are in other contracts.}}"
   },
   "projectLinkMap": {

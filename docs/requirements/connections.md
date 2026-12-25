@@ -189,11 +189,13 @@ The map of a project is a page in the project menu, open to everyone who can ope
 
 At 1024 px keep the three columns side by side. Below 900 px stack them with the selected clause first, without horizontal scrolling.
 
-Filter the neighbours by link type without shortening the list of clauses to check. Show [suggested links](#lnk-005) and [dependent wording](#lnk-013) as well, each marked as such.
+Filter the neighbours by [link type](#lnk-001). Offer the types present on the map, each with its number of direct links to and from the selected clause, once the map holds more than one type. **Relies on** then shows the matching clauses and says how many others are hidden. **Changes with it** puts the matching clauses first and keeps every other clause and the full count below them, because the filter must not shorten the list of clauses to check. The choice stays while the reader moves between clauses.
 
-**Acceptance.** In a project with three contracts, open the map from a payment clause and read which clauses it relies on and which change with it, including one in another contract. Choose that clause and see it in the middle with links of its own, then go back. Reach the same clause by keyboard from the list of the project map. Open it in the text. Revoke access to its contract and reopen the map: no clause, excerpt or count from it remains, and the accessible links stay.
+Show [suggested links](#lnk-005) and [dependent wording](#lnk-013) as well, each marked as such.
 
-**Evidence.** [Links, defined terms, unsaved edits and missing destinations](../../tests/requirements/LNK-012/link-map.test.mjs), including the single-contract map in Chromium. [The project map](../../tests/requirements/LNK-012/project-map.test.mjs) covers shared clause identifiers, cycles, links between projects and revoked access. Link type filters, suggested links and dependent wording remain to be built.
+**Acceptance.** In a project with three contracts, open the map from a payment clause and read which clauses it relies on and which change with it, including one in another contract. Choose that clause and see it in the middle with links of its own, then go back. Filter by definitions: the count of clauses to check stays the same. Reach the same clause by keyboard from the list of the project map. Open it in the text. Revoke access to its contract and reopen the map: no clause, excerpt or count from it remains, and the accessible links stay.
+
+**Evidence.** [Links, defined terms, unsaved edits and missing destinations](../../tests/requirements/LNK-012/link-map.test.mjs), including the single-contract map and its link type filter in Chromium. [The project map](../../tests/requirements/LNK-012/project-map.test.mjs) covers shared clause identifiers, cycles, links between projects and revoked access. Suggested links and dependent wording remain to be built.
 
 <a id="lnk-013"></a>
 
