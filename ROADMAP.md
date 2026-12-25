@@ -80,16 +80,16 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**60 of 155 requirements verified.**
+**62 of 155 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 60 / 68 | 8 |
+| M0 | 62 / 68 | 6 |
 | M1 | 0 / 83 | 83 |
 | M2 | 0 / 4 | 4 |
 
 <details>
-<summary>M0 · A · Installation and identity — 6/10</summary>
+<summary>M0 · A · Installation and identity — 7/10</summary>
 
 - [x] [OPS-001](docs/requirements/operations.md#ops-001) Self-host the service · `verified` · `passed`
 - [ ] [OPS-002](docs/requirements/operations.md#ops-002) Protect data · `draft` · `partial`
@@ -97,7 +97,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [x] [OPS-004](docs/requirements/operations.md#ops-004) Restore an installation · `verified` · `passed`
 - [x] [OPS-005](docs/requirements/operations.md#ops-005) Manage retention · `verified` · `passed`
 - [x] [ORG-001](docs/requirements/workspace.md#org-001) Create and switch organisations · `verified` · `passed`
-- [ ] [ORG-002](docs/requirements/workspace.md#org-002) Manage membership and permissions · `draft` · `partial`
+- [x] [ORG-002](docs/requirements/workspace.md#org-002) Manage membership and permissions · `verified` · `passed`
 - [x] [ORG-003](docs/requirements/workspace.md#org-003) Organise project material · `verified` · `passed`
 - [x] [ORG-004](docs/requirements/workspace.md#org-004) Enforce access boundaries · `verified` · `passed`
 - [ ] [ORG-006](docs/requirements/workspace.md#org-006) Control organisation isolation · `draft` · `partial`
@@ -105,10 +105,10 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · B · Workspace — 13/14</summary>
+<summary>M0 · B · Workspace — 14/14 ✓</summary>
 
 - [x] [OPS-006](docs/requirements/operations.md#ops-006) Support comfortable reading · `verified` · `passed`
-- [ ] [ORG-007](docs/requirements/workspace.md#org-007) Maintain company details · `draft` · `partial`
+- [x] [ORG-007](docs/requirements/workspace.md#org-007) Maintain company details · `verified` · `passed`
 - [x] [ORG-009](docs/requirements/workspace.md#org-009) Reuse client records · `verified` · `passed`
 - [x] [ORG-011](docs/requirements/workspace.md#org-011) Organise documents in nested project folders · `verified` · `passed`
 - [x] [ORG-012](docs/requirements/workspace.md#org-012) Browse, favourite and pin documents · `verified` · `passed`

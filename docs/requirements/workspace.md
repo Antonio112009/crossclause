@@ -18,13 +18,13 @@ From a stored contract, open a switcher that loads current organisation membersh
 **Evidence.** [Create and switch between isolated companies with identically named projects](../../tests/requirements/ORG-001/organisation-directory.test.mjs) and [save-confirmed switching from the editor](../../tests/requirements/ORG-001/organisation-switch.test.mjs). See also [trial enrolment and organisation access](../../tests/requirements/OPS-002/organisation-two-factor.test.mjs).
 
 <a id="org-002"></a>
-### ORG-002 · M0 · draft · Manage membership and permissions
+### ORG-002 · M0 · verified · Manage membership and permissions
 
 Owners manage membership, settings, project grants and ownership transfers. Editors create, edit, run checks and export. Reviewers read, comment and resolve findings. Readers can only view and search. Internal discussions are visible to owners and the project’s editors and reviewers. Non-owners need explicit project grants. Invitations are single-use, time-limited and recipient-specific.
 
 Owners can open an organisation-level members directory with each active member’s display name, organisation role and joining date. Membership in this list confers no project access. Recheck ownership before returning the directory and exclude revoked memberships and members of other organisations.
 
-An owner can create, copy and revoke a 24-hour invitation for an email address, one project and an editor, reviewer or reader role. The link carries a secret and is shared by the owner. Its secret is stored as a digest and stays out of request URLs. Existing accounts must accept while signed in with the nominated email and a confirmed second factor. A recipient without an account can set up credentials through the invitation and must enrol a second factor before opening the workspace. Accept the invitation, membership and explicit project grant together. An invitation can add a project to an active membership with the same role. Restoring a revoked membership and changing an existing role require owner action outside the invitation flow.
+An owner can create, copy and revoke a 24-hour invitation for an email address, one project and an editor, reviewer or reader role. The link carries a secret and is shared by the owner. Its secret is stored as a digest and stays out of request URLs. Existing accounts must accept while signed in with the nominated email. An account which has enabled two-factor authentication must first confirm it in that session. A recipient without an account can set up credentials through the invitation. Opening the organisation afterwards follows its [two-factor policy](operations.md#ops-002). Accept the invitation, membership and explicit project grant together. An invitation can add a project to an active membership with the same role. Restoring a revoked membership and changing an existing role require owner action outside the invitation flow.
 
 Owners can review active explicit project grants and revoke a colleague's access to one project. Cancel that recipient's outstanding invitations to the same project in the same operation. Keep other project grants active and enforce the revocation on the next request, including requests made with an existing session or document link. A retry applies to the grant the owner originally selected. A replacement grant issued later remains valid.
 
@@ -40,7 +40,7 @@ On acceptance, recheck both membership periods, the recipient’s recorded role 
 
 **Acceptance.** Prevent removal of the last owner. Reject revoked invitations and direct write requests from readers. Membership alone never opens existing projects. Change an editor to a reader and keep the granted project available for reading. Reject further edits, a pending old invitation, stale role changes and an attempt to change an owner through the same form. Offer a transfer to an editor, confirm it from that editor’s account and observe one atomic role change and one attributed record. The previous owner cannot open former owner-only pages or ungranted projects, and the new owner can open them. In the same sessions, the new owner can open the bank details and their saved versions, while the former owner without a viewing grant loses access. Reject an expired, withdrawn or stale offer and leave access unchanged.
 
-**Evidence.** [Owner membership directory, role changes, independent project grants and verified ownership transfers](../../tests/requirements/ORG-002/members.test.mjs).
+**Evidence.** [Role permissions, invitations, the membership directory, role changes and verified ownership transfers](../../tests/requirements/ORG-002/members.test.mjs).
 
 <a id="org-003"></a>
 ### ORG-003 · M0 · verified · Organise project material
@@ -97,7 +97,7 @@ While a person keeps results of a [search across their organisations](connection
 **Evidence.** [Isolation settings and ownership](../../tests/requirements/ORG-006/isolation.test.mjs) and [loss of access on an open shared search](../../tests/requirements/LNK-008/owned-search.test.mjs).
 
 <a id="org-007"></a>
-### ORG-007 · M0 · draft · Maintain company details
+### ORG-007 · M0 · verified · Maintain company details
 
 Version legal and trading names, country of registration, registration number and mandatory registered address. Adapt tax identifiers and validation by country, including VAT where applicable. Support [branding](templates.md#tpl-002), optional payment terms and bank details. Grant separate rights to view bank details and include them in contracts. Select a legal entity and profile version per contract.
 
@@ -121,7 +121,7 @@ Use the account’s interface language for the company profile, including its fi
 
 **Acceptance.** A profile without an address remains a draft. VAT is optional for unregistered companies. Switch to Russian, open the same version, and correct an invalid field using the translated feedback. Preview a registry match and verify its registered details before saving. Account changes neither alter snapshots nor automatically expose details to the assistant. Save and clear bank details, then reopen the earlier version as the owner. Grant a verified colleague access to the current details and revoke it while their session is open. Deny the next request, historical access and access from another organisation. A viewing grant alone cannot insert the details. Confirm insertion with both grants into the chosen clause, compare the new saved revision and export its exact wording. Revoke the insertion grant or rotate the source while the preview is open and verify no revision is created.
 
-**Evidence.** [Selecting, comparing and restoring company profile versions in a contract](../../tests/requirements/ORG-007/contract-profile.test.mjs), [editing and reading company profiles in both languages](../../tests/requirements/ORG-007/profile.test.mjs), [Companies House preview, apply and feedback](../../tests/requirements/ORG-007/companies-house.test.mjs) and [bank details versions, delegated permissions, atomic insertion and the client Word copy](../../tests/requirements/ORG-007/bank-details.test.mjs).
+**Evidence.** [Selecting, comparing and restoring company profile versions in a contract](../../tests/requirements/ORG-007/contract-profile.test.mjs), [editing and reading company profiles in both languages](../../tests/requirements/ORG-007/profile.test.mjs), [Companies House preview, apply and feedback](../../tests/requirements/ORG-007/companies-house.test.mjs), [company details inserted as fixed values](../../tests/requirements/TPL-004/company-names.test.mjs), [bank details versions, delegated permissions, atomic insertion and the client Word copy](../../tests/requirements/ORG-007/bank-details.test.mjs) and [bank details in password sessions, local conversations, comparisons and saved client copies](../../tests/requirements/ORG-007/bank-details-limits.test.mjs).
 
 <a id="org-008"></a>
 ### ORG-008 · M1 · draft · Link parent companies and subsidiaries
