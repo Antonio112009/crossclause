@@ -59,7 +59,7 @@ Detect an explicit unfilled drafting field written as `[[Price]]` in the body of
 <a id="rev-003"></a>
 ### REV-003 · M0 · draft · Triage findings
 
-Show basis, clauses, excerpts, impact, reasoned severity, certainty, question or proposed edit and assignee. Filter by party, type, status and severity. Reviewers confirm, dismiss, accept risk with reasons or refer to a specialist.
+For each structural finding, show its basis, clause, excerpt where one exists, possible consequence, reasoned severity, certainty, next action and assignee. Filter by type, severity, decision status and responsibility. Reviewers confirm, dismiss, accept the risk or refer the finding for review, always with a reason. Structural checks do not identify the affected party or suggest contract wording. Findings about [obligations](#rev-004) add both.
 
 On a saved structural report, combine filters for type, severity and the latest decision on that revision. The Open filter includes findings with no decision and reopened findings. An earlier decision on unchanged evidence leaves the current finding open. An unresolved reference requires action because the reader cannot reach its destination. An empty body or missing starter section needs review because the intended wording or omission requires an editor’s decision. Show the structural basis, possible consequence and next action for each finding. Keep its saved revision link and include the same details in the complete Markdown report. Filters affect only the visible list and distinguish no matching findings from a clean check.
 
@@ -77,16 +77,16 @@ In the saved report, filter findings by current responsibility. Offer all findin
 
 For a current clause finding without a decision, show a closed decision from the immediately preceding saved revision only when the rule version, finding, clause and explicit clause dependencies still match. Require the same governing law, review dates and saved drafting brief. Leave earlier decisions out when either revision has linked schedules or scope cannot be checked. Identify the previous revision, author and reason. Keep the current decision open until an authorised reviewer explicitly records a new one. Include the same earlier decision and source in the internal Markdown report.
 
-**Acceptance.** From an unfilled field in the summary, open the exact marker in the saved revision. From a reference excerpt, highlight only the first reference to that missing destination and verify that the Markdown link opens the same occurrence. A later correction in the working draft leaves both forms of evidence intact. The annotation is omitted for a reader who follows the shared revision link. Closure preserves history. Combine the current user’s assignments with open findings. After another reviewer reassigns or clears a finding, refresh and check that it appears under the current responsibility. Carry decisions forward only after verifying that grounds and dependencies remain unchanged.
+**Acceptance.** From an unfilled field in the summary, open the exact marker in the saved revision. From a reference excerpt, highlight only the first reference to that missing destination and verify that the Markdown link opens the same occurrence. A later correction in the working draft leaves both forms of evidence intact. The annotation is omitted for a reader who follows the shared revision link. Closure preserves history. Combine the current user’s assignments with open findings. After another reviewer reassigns or clears a finding, refresh and check that it appears under the current responsibility. Refer a finding for review and find it with that status in the filter and the Markdown report. Show an earlier closed decision only after verifying that grounds and dependencies remain unchanged. Changing a clause it refers to, the governing law, the review dates or the drafting brief leaves it out. A snapshot without findings reports a clean check and offers no filters.
 
-**Evidence.** [Assignments, unchanged grounds and attributed decisions](../../tests/requirements/REV-003/finding-decisions.test.mjs) and [finding filters and saved marker evidence in the workspace and Markdown](../../tests/requirements/REV-003/finding-filters.test.mjs).
+**Evidence.** [Assignments, unchanged grounds and attributed decisions](../../tests/requirements/REV-003/finding-decisions.test.mjs), [referrals, changed review settings and a clean check](../../tests/requirements/REV-003/finding-referral.test.mjs) and [finding filters and saved marker evidence in the workspace and Markdown](../../tests/requirements/REV-003/finding-filters.test.mjs).
 
 <a id="rev-004"></a>
 ### REV-004 · M1 · draft · Compare obligations
 
-Extract party, action, subject, trigger, time limit, unit, currency, conditions and exceptions with supporting text. Compare within the agreement, across schedules and against agreed terms. Check precedence, scope and calendar versus business days.
+Extract party, action, subject, trigger, time limit, unit, currency, conditions and exceptions with supporting text. Compare within the agreement, across schedules and against agreed terms. Check precedence, scope and calendar versus business days. Name the party each finding affects, let reviewers filter [findings](#rev-003) by party and offer a proposed edit as a [change proposal](drafting.md#doc-018).
 
-**Acceptance.** Show both passages from the example. Separate 14 days for deposits and 30 for balances do not constitute a direct conflict. Ask about unclear precedence.
+**Acceptance.** Show both passages from the example. Separate 14 days for deposits and 30 for balances do not constitute a direct conflict. Filter to one party and find only the findings that affect it. Ask about unclear precedence.
 
 <a id="rev-005"></a>
 ### REV-005 · M1 · draft · Assess completeness
