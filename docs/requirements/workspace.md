@@ -18,7 +18,7 @@ From a stored contract, open a switcher that loads current organisation membersh
 **Evidence.** [Create and switch between isolated companies with identically named projects](../../tests/requirements/ORG-001/organisation-directory.test.mjs) and [save-confirmed switching from the editor](../../tests/requirements/ORG-001/organisation-switch.test.mjs). See also [trial enrolment and organisation access](../../tests/requirements/OPS-002/organisation-two-factor.test.mjs).
 
 <a id="org-002"></a>
-### ORG-002 · M0 · draft · Manage membership and permissions
+### ORG-002 · M0 · verified · Manage membership and permissions
 
 Owners manage membership, settings, project grants and ownership transfers. Editors create, edit, run checks and export. Reviewers read, comment and resolve findings. Readers can only view and search. Internal discussions are visible to owners and the project’s editors and reviewers. Non-owners need explicit project grants. Invitations are single-use, time-limited and recipient-specific.
 
