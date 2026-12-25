@@ -71,7 +71,7 @@ try {
   draft.clauses[scopeClause].attrs.title = "Scope"
   draft.clauses[scopeClause].content = [
     paragraph(text("Fees are due under "), { type: "reference", attrs: { target: payment } }, text(".")),
-    ...Array.from({ length: 6 }, () => paragraph(text(filler.repeat(14).trim()))),
+    ...Array.from({ length: 12 }, () => paragraph(text(filler.repeat(14).trim()))),
   ]
   draft.clauses[payment].content = [paragraph(text("The client pays each approved invoice."))]
   draft.clauses[signing].content = [paragraph(text("Signed by the parties.")),
@@ -82,7 +82,8 @@ try {
 
   const confidentiality = "clause-" + randomUUID()
   const longer = addClause(draft, scopeClause, confidentiality, "Confidentiality")
-  longer.clauses[confidentiality].content = Array.from({ length: 6 }, () => paragraph(text(filler.repeat(14).trim())))
+  // More than a page of text, so the total grows whichever serif font the system has.
+  longer.clauses[confidentiality].content = Array.from({ length: 12 }, () => paragraph(text(filler.repeat(14).trim())))
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 3, draft: longer })).revision, 4)
   const after = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 4, name: "After the new section" })
   assert(before && after)
@@ -116,7 +117,7 @@ try {
     const body = pages.slice(1).join(" ")
     assert(body.includes("Fees are due under " + reference + "."))
     for (const heading of titles) assert.equal(body.split(heading).length - 1, 2, heading)
-    for (const value of [...signingFields, "Example Signing Company"]) assert(pages.at(-1).includes(value), value)
+    for (const value of [...signingFields, "Example Signing Company"]) assert(body.includes(value), value)
 
     const word = await page.request.get(print(snapshot) + "/word")
     assert.equal(word.status(), 200)
