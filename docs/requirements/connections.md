@@ -103,7 +103,7 @@ From an organisation's search page, an owner can explicitly select multiple orga
 **Acceptance.** Isolation blocks linked material even through old library links. Before transfer show remaining details and dependencies, exclude internal discussions and allow field replacement and link repair. Colleagues have no personal library access by default.
 
 <a id="lnk-009"></a>
-### LNK-009 · M0 · draft · Search the workspace
+### LNK-009 · M0 · verified · Search the workspace
 
 Cover projects, folders, clients, agreements, clauses, linked definitions, project templates, internal notes, discussion replies, clause questions, drafting decisions and clause rationale. Default to the current organisation. Extend through [LNK-008](#lnk-008). Include named versions on request. Group matches by type and show where each one comes from. Filter by project, project client and date, and narrow contracts and clauses with the [contract filters](#lnk-003). Open the exact match. Wording proposals and finding decisions stay in their own lists.
 
