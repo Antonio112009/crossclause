@@ -3,8 +3,8 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { canIncludeCompanyBankDetails, changeCompanyBankAccess, listCompanyBankViewPermissions,
-  saveCompanyBankDetails } from "../../../src/server/company-bank-details.ts"
+import { canIncludeCompanyBankDetails, changeCompanyBankAccess, listCompanyBankViewChanges, listCompanyBankViewPermissions,
+  readCompanyBankDetails, saveCompanyBankDetails } from "../../../src/server/company-bank-details.ts"
 import { saveCompanyProfile } from "../../../src/server/company-profile.ts"
 import { changeContractCompanyProfile, createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
@@ -19,13 +19,26 @@ import { registerColleague } from "../../browser/invite-colleague.mjs"
 const { CROSSCLAUSE_URL: origin, CROSSCLAUSE_FIXTURE_PASSWORD: password,
   CROSSCLAUSE_FIXTURE_APP_DATABASE_URL: db, CROSSCLAUSE_FIXTURE_ACTOR_ID: actorId } = process.env
 const pool = new Pool({ connectionString: db })
+const authPool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_AUTH_DATABASE_URL })
 const browser = await chromium.launch()
+// Lets the password session stand for an owner who has not set up a second factor.
+const setOwnerFactor = async enabled => assert.equal((await authPool.query(
+  "UPDATE crossclause_auth.\"user\" SET \"twoFactorEnabled\" = $2 WHERE id = $1", [actorId, enabled])).rowCount, 1)
 const button = (page, name) => page.getByRole("button", { name, exact: true })
 
 try {
-  const owner = await browser.newPage()
+  const owner = await (await browser.newContext()).newPage()
   const editor = await browser.newPage()
   for (const page of [owner, editor]) page.setDefaultTimeout(7500)
+  // Keep an owner session that only ever had a password.
+  const passwordOnly = await browser.newContext()
+  const signIn = await passwordOnly.newPage()
+  signIn.setDefaultTimeout(7500)
+  await signIn.goto(origin + "/sign-in")
+  await signIn.getByLabel("Email", { exact: true }).fill("owner@example.test")
+  await signIn.getByLabel("Password", { exact: true }).fill(password)
+  await button(signIn, "Sign in").click()
+  await signIn.waitForURL(url => url.pathname === "/sign-in/second-factor")
   await enrolFirstSession(owner, { origin, email: "owner@example.test", password })
   await owner.getByRole("link", { name: /Browser Fixture Studio/ }).click()
   await owner.waitForURL(/\/workspace\/[a-f0-9-]+$/)
@@ -64,6 +77,42 @@ try {
     assert.equal(await changeCompanyBankAccess(pool, scope, { ...await permission(kind), allowed: true, permission: kind, requestId: randomUUID() }), true)
   }
   assert.equal(await canIncludeCompanyBankDetails(pool, editorScope), true)
+
+  // Forms opened with a confirmed factor do nothing when a password session submits them.
+  const bankPath = workspace + "/bank-details"
+  const context = owner.context()
+  const [saving, granting, inserting] = await Promise.all([bankPath, bankPath, paymentPath].map(async path => {
+    const page = await context.newPage()
+    page.setDefaultTimeout(7500)
+    await page.goto(path)
+    return page
+  }))
+  await saving.getByLabel("Payment instructions", { exact: true }).fill("Synthetic payee HazelUnconfirmedAccount")
+  await granting.getByText(`Remove viewing access from ${colleague.name}`, { exact: true }).click()
+  await inserting.getByLabel("Choose the receiving clause", { exact: true }).selectOption(clause)
+  await inserting.getByRole("checkbox").check()
+  const decisions = (await listCompanyBankViewChanges(pool, scope, null)).events.length
+  const confirmed = await context.cookies()
+  await context.clearCookies()
+  await context.addCookies(await passwordOnly.cookies())
+  await setOwnerFactor(false)
+  const prompt = await context.request.get(bankPath)
+  assert.equal(prompt.status(), 200)
+  assert.match(await prompt.text(), /Confirm your second factor in this session to open bank details/)
+  await button(saving, "Save bank details").click()
+  await saving.getByRole("alert").getByText("Bank details could not be saved.", { exact: true }).waitFor()
+  await button(granting, "Remove viewing access").click()
+  await granting.getByRole("alert").getByText(/The membership or permission has changed/).waitFor()
+  await button(inserting, "Confirm and add payment instructions").click()
+  await inserting.getByRole("alert").getByText(/The selected wording or permission is unavailable/).waitFor()
+  assert.equal((await readCompanyBankDetails(pool, scope, null)).version, 1)
+  assert.equal((await listCompanyBankViewChanges(pool, scope, null)).events.length, decisions)
+  assert.equal((await readContract(pool, scope)).revision, 2)
+  await context.clearCookies()
+  await context.addCookies(confirmed)
+  await setOwnerFactor(true)
+  await Promise.all([saving, granting, inserting].map(page => page.close()))
+
   await editor.goto(origin + "/sign-in")
   await editor.getByLabel("Email", { exact: true }).fill(colleague.email)
   await editor.getByLabel("Password", { exact: true }).fill(password)
@@ -118,5 +167,5 @@ try {
   for (const kind of ["view", "include"]) assert.equal((await permission(kind)).allowed, false)
   assert.equal(await canIncludeCompanyBankDetails(pool, editorScope), false)
 } finally {
-  await Promise.all([browser.close(), pool.end()])
+  await Promise.all([browser.close(), pool.end(), authPool.end()])
 }
