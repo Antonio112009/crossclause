@@ -53,12 +53,12 @@ try {
     await button(dialog, "Update all uses").click()
     assert((await saving).ok())
   }
-  async function openField(name) {
+  async function openField(name, uses = 2) {
     await canvas.locator(`[data-clause="${first}"] .clause-body p`).first().click({ position: { x: 20, y: 8 } })
     await owner.keyboard.press("End")
     await button(owner, "Insert text variable").click()
     await dialog.getByLabel("Variable", { exact: true }).selectOption({ label: name })
-    assert.equal(await dialog.getByRole("list", { name: "Current uses" }).getByRole("listitem").count(), 2)
+    assert.equal(await dialog.getByRole("list", { name: "Current uses" }).getByRole("listitem").count(), uses)
   }
   const revision = async () => (await readContract(pool, scope)).revision
 
@@ -92,6 +92,53 @@ try {
   const printed = await print.text()
   assert(printed.includes("£20,000") && printed.includes(profile.legalName))
   assert(!printed.includes("£24,000") && !printed.includes(renamed))
+
+  // A colleague removes an affected clause and the page receives it before the update.
+  const removeClause = async (base, clause) => {
+    const { draft } = await readContract(pool, scope)
+    draft.order = draft.order.filter(id => id !== clause)
+    delete draft.clauses[clause]
+    assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base, draft })).revision, base + 1)
+  }
+  await openField(price.name)
+  await dialog.getByLabel("New text value", { exact: true }).fill("£30,000")
+  await removeClause(4, second)
+  await canvas.locator(`[data-clause="${second}"]`).waitFor({ state: "detached" })
+  await button(dialog, "Update all uses").click()
+  await dialog.getByText("Reopen the variable form to use the current document.", { exact: true }).waitFor()
+  assert.deepEqual(await tokens(price.id).allTextContents(), ["£24,000"])
+  assert.equal(await revision(), 5)
+
+  // The same removal while live updates are cut off is caught when the draft is saved.
+  const restored = await readContract(pool, scope)
+  restored.draft.order.splice(1, 0, second)
+  restored.draft.clauses[second] = updated.draft.clauses[second]
+  assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 5, draft: restored.draft })).revision, 6)
+  let held = 0
+  await owner.route(url => url.pathname.endsWith("/events"), route => { held += 1; return route.abort() })
+  await owner.goto(contract)
+  await openField(price.name)
+  assert(held > 0)
+  await dialog.getByLabel("New text value", { exact: true }).fill("£30,000")
+  await removeClause(6, second)
+  await button(dialog, "Update all uses").click()
+  const notice = owner.getByRole("alert").filter({ hasText: /^Fixed price: the new value was not applied/ })
+  await notice.waitFor()
+  await canvas.locator(`[data-clause="${second}"]`).waitFor({ state: "detached" })
+  assert.deepEqual(await tokens(price.id).allTextContents(), ["£24,000"])
+  if (process.env.PROBE) await owner.screenshot({ path: process.env.PROBE })
+  const current = await readContract(pool, scope)
+  assert.equal(current.revision, 7)
+  assert(!JSON.stringify(current.draft).includes("£30,000"))
+
+  // Reopening the form shows the remaining clause and applies the value.
+  await button(owner, "Dismiss this message").click()
+  await notice.waitFor({ state: "detached" })
+  await openField(price.name, 1)
+  await dialog.getByLabel("New text value", { exact: true }).fill("£30,000")
+  await updateAll()
+  assert.equal(await revision(), 8)
+  assert.deepEqual(await tokens(price.id).allTextContents(), ["£30,000"])
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

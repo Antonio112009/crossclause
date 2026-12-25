@@ -958,6 +958,7 @@ a.work-reason:hover { text-decoration: underline; text-underline-offset: 3px; }
 .projects-empty { padding-block: 4px; color: var(--soft); }
 .stored-project-link { display: inline-flex; gap: 5px; align-items: center; color: var(--primary); }
 .saved-at { color: var(--soft); }
+.restored-values { position: sticky; top: 8px; z-index: 2; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .recovery a { text-decoration: underline; text-underline-offset: 3px; }
 .invitation-action { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .invitation-result { display: grid; gap: 6px; margin-top: 16px; }

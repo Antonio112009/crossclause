@@ -82,7 +82,7 @@ An editor creating a text variable can load the payment amounts or basis, curren
 
 Insert a linked client’s name, rename the client and confirm the new name for the working variable. Verify that an earlier snapshot still shows the original value. Unlink the client and confirm that the lookup no longer returns it. A reader and an editor from another project cannot use the lookup for that contract.
 
-**Evidence.** [Company details, payment terms, deliberate updates and fixed client copies](../../tests/requirements/TPL-004/company-names.test.mjs), [party names and transaction terms from the saved drafting brief](../../tests/requirements/TPL-004/party-names.test.mjs) and [linked project client names and fixed variable values](../../tests/requirements/TPL-004/project-client-names.test.mjs).
+**Evidence.** [Company details, payment terms, deliberate updates and fixed client copies](../../tests/requirements/TPL-004/company-names.test.mjs), [manual values, snapshot labels and concurrent changes](../../tests/requirements/TPL-004/text-variables.test.mjs), [one-revision updates and refused stale forms](../../tests/requirements/TPL-004/shared-value-updates.test.mjs), [party names and transaction terms from the saved drafting brief](../../tests/requirements/TPL-004/party-names.test.mjs) and [linked project client names and fixed variable values](../../tests/requirements/TPL-004/project-client-names.test.mjs).
 
 <a id="tpl-005"></a>
 ### TPL-005 · M1 · draft · Calculate amounts and validate instalments

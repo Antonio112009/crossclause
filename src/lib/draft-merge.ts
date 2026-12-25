@@ -31,6 +31,22 @@ function reconcileVariables(base: OrderedDraft, mine: OrderedDraft, saved: Order
     mine: applyVariableValues(mine, values), saved: applyVariableValues(saved, values) }
 }
 
+// A shared value was chosen against the clauses that used it. Restore the previous value when a colleague has since changed one of them.
+export function withoutStaleVariableUpdates(base: OrderedDraft, mine: OrderedDraft, saved: OrderedDraft) {
+  const yours = draftTextVariables(mine)
+  const theirs = draftTextVariables(saved)
+  const stale = new Map<string, TextVariable>()
+  for (const clause of base.order) {
+    if (sameClauseWording(base.clauses[clause], saved.clauses[clause])) continue
+    for (const [id, previous] of draftTextVariables({ order: [clause], clauses: base.clauses })) {
+      const local = yours.get(id)
+      const remote = theirs.get(id)
+      if (local && !sameTextVariable(local, previous) && (!remote || sameTextVariable(remote, previous))) stale.set(id, previous)
+    }
+  }
+  return { draft: applyVariableValues(mine, stale), restored: [...stale.values()].map(({ name }) => name) }
+}
+
 export function sameDraft(left: OrderedDraft, right: OrderedDraft) {
   return equal(left.order, right.order) && left.order.every(id => equal(left.clauses[id], right.clauses[id]))
 }

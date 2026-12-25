@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { clientDraftFromEditor, readDraft } from "../../../src/lib/contract.ts"
-import { reconcileDraft } from "../../../src/lib/draft-merge.ts"
+import { reconcileDraft, withoutStaleVariableUpdates } from "../../../src/lib/draft-merge.ts"
 import { previewHistoricalUndo } from "../../../src/lib/historical-undo.ts"
 import { draftTextVariables } from "../../../src/lib/text-variables.ts"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
@@ -74,6 +74,37 @@ test("TPL-004 shared value conflicts use one choice while unrelated edits remain
   const inverse = previewHistoricalUndo(base, mine, saved)
   assert.equal(inverse.status, "conflict")
   assert.equal(inverse.variables[0].id, field.id)
+})
+
+test("TPL-004 a value chosen before a colleague changed or removed a clause using it is restored", () => {
+  const base = originalDraft()
+  base.clauses.payment.content[0].content = [use(field.value), text(" before 3")]
+  const mine = structuredClone(base)
+  mine.clauses.services.content[0].content = [use("Revised Contact"), text(" by appointment")]
+  mine.clauses.payment.content[0].content = [use("Revised Contact"), text(" before 3")]
+  const removed = structuredClone(base)
+  removed.order = removed.order.filter(id => id !== "payment")
+  delete removed.clauses.payment
+  const reworded = structuredClone(base)
+  reworded.clauses.payment.content[0].content = [use(field.value), text(" before 4")]
+  for (const saved of [removed, reworded]) {
+    const update = withoutStaleVariableUpdates(base, mine, saved)
+    assert.deepEqual(update.restored, [field.name])
+    const { draft } = reconcileDraft(base, update.draft, saved, { clauses: {} })
+    assert.equal(draftTextVariables(draft).get(field.id).value, field.value)
+    assert.deepEqual(draft.clauses.services.content[0].content, [use(field.value), text(" by appointment")])
+    assert.deepEqual(draft.clauses.payment, saved.clauses.payment)
+  }
+
+  const elsewhere = structuredClone(base)
+  const unused = base.order.find(id => !["services", "payment"].includes(id))
+  elsewhere.clauses[unused].content[0].content = [text("Contact "), use(field.value)]
+  assert.deepEqual(withoutStaleVariableUpdates(base, mine, elsewhere).restored, [])
+
+  const rival = structuredClone(base)
+  for (const id of ["services", "payment"]) rival.clauses[id].content[0].content[0] = use("Saved")
+  assert.deepEqual(withoutStaleVariableUpdates(base, mine, rival).restored, [])
+  assert.equal(reconcileDraft(base, mine, rival, { clauses: {} }).variableConflicts.length, 1)
 })
 
 test("TPL-004 the editor reuses text fields and copies an authorised snapshot label into client exports", () =>

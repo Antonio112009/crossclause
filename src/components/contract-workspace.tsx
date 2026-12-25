@@ -56,7 +56,7 @@ import { OpenClauseProposals } from "@/components/open-clause-proposals"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { useDraftSave } from "@/components/use-draft-save"
 import { useDraftEvents } from "@/components/use-draft-events"
-import { reconcileDraft, sameDraft } from "@/lib/draft-merge"
+import { reconcileDraft, sameDraft, withoutStaleVariableUpdates } from "@/lib/draft-merge"
 import { contractLink, signInLocation } from "@/lib/contract-links"
 import { useTargetLabel } from "@/components/use-target-label"
 import { RemoveClauseControl } from "@/components/remove-clause-control"
@@ -238,6 +238,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [footnote, setFootnote] = useState<{ number: number; text: string } | null>(null)
   const [exportState, setExportState] = useState<ExportState>("idle")
   const [hint, setHint] = useState<Hint | null>(null)
+  const [restoredValues, setRestoredValues] = useState<string[]>([])
   const [inspectorVisible, setInspectorVisible] = useState(true)
   const [inspectorWidth, setInspectorWidth] = useState(defaultInspectorWidth)
   const [mobileInspector, setMobileInspector] = useState(false)
@@ -447,8 +448,16 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
   useEffect(() => {
     if (!editor || !remote.conflict) return
-    const plan = reconcileDraft(remote.confirmed.draft, latest.current, remote.conflict.draft, { clauses: {} })
+    const { draft: mine, restored } = withoutStaleVariableUpdates(remote.confirmed.draft, latest.current, remote.conflict.draft)
+    if (restored.length) setRestoredValues(restored)
+    const plan = reconcileDraft(remote.confirmed.draft, mine, remote.conflict.draft, { clauses: {} })
     if (plan.draft) applyConflictResolution(plan.draft, false)
+    else if (restored.length) {
+      replaceDraftInEditor(editor, mine)
+      latest.current = mine
+      setDraft(mine)
+      remote.edited(mine)
+    }
   }, [editor, draft, remote.conflict, remote.confirmed.draft])
 
   useEffect(() => {
@@ -1384,6 +1393,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               {!stored && <p className="parties">{agreement.supplier} <span>and</span> {agreement.client}</p>}
             </header>
             {saveState === "recover" && <p className="recovery">{text("recovery")}</p>}
+            {restoredValues.length > 0 && <div className="recovery restored-values">
+              <p role="alert">{text("valuesRestored", { count: restoredValues.length, names: restoredValues.join(", ") })}</p>
+              <Button size="icon-xs" variant="ghost" type="button" aria-label={text("dismissValuesRestored")}
+                onClick={() => setRestoredValues([])}><X /></Button>
+            </div>}
             {stored && remote.status === "conflict" && <div className="recovery">
               <p role="alert">{text("conflict")}</p>
               <div className="draft-conflict-actions">

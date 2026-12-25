@@ -2300,6 +2300,8 @@
     "assessment": "Assessment <time>{date}</time>",
     "recovery": "The browser draft could not be opened. Editing this sample will replace the previous local draft.",
     "conflict": "A newer revision exists. Your edits are still open.",
+    "valuesRestored": "{names}: the new {count, plural, one {value was} other {values were}} not applied because a colleague changed a clause that uses {count, plural, one {it} other {them}}. Reopen the variable form to review the current clauses.",
+    "dismissValuesRestored": "Dismiss this message",
     "openSaved": "Open the saved revision in a new tab",
     "accessChanged": "Editing access has changed. Copy your unsaved text before leaving.",
     "inspector": "Reference inspector",
