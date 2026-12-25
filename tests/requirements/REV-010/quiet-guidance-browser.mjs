@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
-import { createContract, readContract } from "../../../src/server/contracts.ts"
+import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
@@ -30,6 +30,15 @@ try {
   assert(await createProject(pool, scope, scope.projectId, "Quiet guidance project"))
   assert(await createContract(pool, scope, "Quiet draft"))
   assert(await createContract(pool, other, "Second draft"))
+  const { draft: linkedDraft } = await readContract(pool, other)
+  const [agreedScope] = linkedDraft.order
+  const [payment, removed] = [0, 1].map(() => "clause-" + randomUUID())
+  const paragraph = targets => ({ type: "paragraph", content: [{ type: "text", text: "See " },
+    ...targets.map(target => ({ type: "reference", attrs: { target } }))] })
+  linkedDraft.order.push(payment)
+  linkedDraft.clauses[agreedScope] = { type: "doc", attrs: { title: "Scope" }, content: [paragraph([agreedScope, removed, payment])] }
+  linkedDraft.clauses[payment] = { type: "doc", attrs: { title: "Payment" }, content: [{ type: "paragraph" }] }
+  assert.equal((await saveContract(pool, other, { requestId: randomUUID(), base: 1, draft: linkedDraft })).status, "saved")
   const project = `${workspace}/projects/${scope.projectId}`
   const contract = `${project}/contracts/${scope.contractId}`
 
@@ -84,11 +93,22 @@ try {
   await panel.getByRole("listitem").filter({ hasText: support }).waitFor()
   await button(panel, "Return to question list").click()
 
+  await level.selectOption("Essential")
+  for (const prompt of prompts.slice(0, 2)) {
+    await current.getByText(prompt, { exact: true }).waitFor()
+    await current.getByText("Record a decision", { exact: true }).click()
+    await button(current, "Defer").click()
+  }
+  await panel.getByText(/^No essential questions remain\./).waitFor()
+  await panel.getByText("Saved decisions (2)", { exact: true }).waitFor()
+
   await level.selectOption("Silent")
   await current.waitFor({ state: "hidden" })
   await page.goto(`${project}/contracts/${other.contractId}`)
   await current.getByText(prompts[0], { exact: true }).waitFor()
   assert.equal(await level.inputValue(), "Balanced")
+  const passages = current.getByRole("list", { name: "Linked passages to review", exact: true }).getByRole("button")
+  assert.deepEqual((await passages.allTextContents()).map(text => text.trim()), ["Inspect Clause 2 · Payment"])
   await page.goto(contract)
   await button(panel, "Show open questions").waitFor()
   assert.equal(await level.inputValue(), "Silent")
