@@ -17,3 +17,9 @@ export async function chooseDocumentView(page, mode, input = "mouse") {
   await viewMenu(page).waitFor({ state: "hidden" })
   await viewButton(page, mode).waitFor()
 }
+export async function toggleOutlineInView(page, expected) {
+  await viewButton(page).tap()
+  const option = viewMenu(page).getByRole("menuitemcheckbox", { name: "Show outline", exact: true })
+  if (await option.getAttribute("aria-checked") !== String(expected)) throw Error(`The outline should be ${expected ? "shown" : "hidden"}`)
+  await option.tap()
+}

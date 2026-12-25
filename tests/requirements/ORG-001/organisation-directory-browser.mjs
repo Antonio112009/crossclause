@@ -106,9 +106,9 @@ try {
   await button(owner, "Search").click()
   await owner.getByText("No matches. Try different words or another project.", { exact: true }).waitFor()
   await owner.goto(second.contract)
-  const tabs = owner.getByRole("navigation", { name: "Open contracts", exact: true })
-  await tabs.getByRole("link", { name: secondTitle, exact: true }).waitFor()
-  assert.equal(await tabs.getByRole("link", { name: firstTitle, exact: true }).count(), 0)
+  await owner.locator(".breadcrumbs").getByText(secondTitle, { exact: true }).waitFor()
+  assert.equal(await owner.getByRole("navigation", { name: "Open contracts", exact: true }).count(), 0)
+  assert.equal(await owner.getByText(firstTitle, { exact: true }).count(), 0)
   assert.equal(await owner.getByText(role, { exact: false }).count(), 0)
 
   await owner.goto(first.project + "/people")

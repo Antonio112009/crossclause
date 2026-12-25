@@ -11,6 +11,7 @@ import { createProjectFolder, moveContractToFolder } from "../../../src/server/p
 import { setContractTag } from "../../../src/server/contract-tags.ts"
 import { chooseDocumentView } from "../../browser/document-view.mjs"
 import { chooseLanguage } from "../../browser/account-menu.mjs"
+import { openPanelTab, panelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -29,6 +30,31 @@ const inside = (page, selector) => page.locator(selector).evaluateAll(controls =
   const { left, right, width } = control.getBoundingClientRect()
   return !width || (left >= 0 && right <= window.innerWidth)
 }))
+// A phone keeps one toolbar line, and its menus hold every command that the line leaves out.
+async function phoneToolbar(page, names) {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const toolbar = page.locator(".workspace > .editor-bar")
+  const shown = toolbar.getByRole("button").filter({ visible: true })
+  assert((await toolbar.boundingBox()).height < 60, "The phone toolbar must take one line")
+  assert(await inside(page, ".topbar a, .topbar button, .editor-bar button"))
+  await page.locator(".clause-body p").first().click()
+  const labels = await shown.evaluateAll(controls => controls.map(control => control.getAttribute("aria-label") ?? control.textContent.trim()))
+  assert.deepEqual(labels, names.toolbar)
+  for (const [name, commands] of [[names.insert, names.insertItems], [names.format, names.formatItems]]) {
+    await toolbar.getByRole("button", { name, exact: true }).click()
+    const menu = page.getByRole("menu")
+    const items = menu.getByRole("menuitem").or(menu.getByRole("menuitemcheckbox"))
+    await items.first().waitFor()
+    assert.deepEqual(await items.allTextContents(), commands)
+    assert(await inside(page, '[role="menu"]'))
+    await page.keyboard.press("Escape")
+    await menu.waitFor({ state: "hidden" })
+  }
+  await toolbar.getByRole("button", { name: names.toolbar[1], exact: true }).click()
+  for (const name of names.view) await page.getByRole("menuitemcheckbox", { name, exact: true }).waitFor()
+  await page.keyboard.press("Escape")
+  await page.getByRole("menu").waitFor({ state: "hidden" })
+}
 const file = page => page.getByRole("button", { name: "File", exact: true })
 const item = (page, name) => page.getByRole("menuitem", { name, exact: true })
 
@@ -67,7 +93,17 @@ try {
     const shown = [...workspace.children].map(child => child.getBoundingClientRect()).filter(box => box.height > 0)
     return [shown.filter(box => box.bottom <= area.top + 1).length, shown.filter(box => box.top >= area.bottom - 1).length]
   })
+  const strip = owner.getByRole("navigation", { name: "Open contracts", exact: true })
+  assert.equal(await strip.count(), 0)
+  await owner.locator('.breadcrumbs [aria-current="page"]').getByText("Editor contract details", { exact: true }).waitFor()
+  assert.equal(await owner.locator(".breadcrumbs > a").getAttribute("href"), new URL(project).pathname)
+  const questionsTab = panelTab(owner, "Questions")
+  assert.equal(await questionsTab.getAttribute("aria-selected"), "false")
+  await status(owner).getByRole("button", { name: "3 open questions", exact: true }).click()
+  assert.equal(await questionsTab.getAttribute("aria-selected"), "true")
+  await owner.waitForFunction(() => document.activeElement?.getAttribute("role") === "tab")
   await owner.setViewportSize({ width: 760, height: 768 })
+  await owner.getByRole("button", { name: "Close inspector", exact: true }).click()
   const breadcrumbs = owner.locator(".topbar .breadcrumbs")
   const navigation = owner.locator(".topbar .header-end")
   const breadcrumbBounds = await breadcrumbs.boundingBox()
@@ -76,11 +112,25 @@ try {
   assert(breadcrumbBounds && organisationBounds && navigationBounds)
   assert(organisationBounds.x + organisationBounds.width <= navigationBounds.x)
   assert(breadcrumbBounds.x + breadcrumbBounds.width <= navigationBounds.x)
-  assert(await breadcrumbs.locator("span").last().evaluate(name => name.scrollWidth > name.clientWidth))
+  assert(await breadcrumbs.locator(":scope > a").evaluate(name => name.scrollWidth > name.clientWidth))
   await owner.setViewportSize({ width: 390, height: 800 })
   assert(await inside(owner, ".topbar a, .topbar button, .editor-bar button"))
   await status(owner).locator("time.saved-at").waitFor()
   await capture(owner, "phone")
+  await phoneToolbar(owner, { toolbar: ["File", "View · Write", "Undo", "Redo", "Insert", "Format"], insert: "Insert", format: "Format",
+    insertItems: ["Link to another contract", "Footnote", "Text variable", "Table", "All commands ( / )"],
+    formatItems: ["Bold", "Italic", "Bulleted list", "Numbered list", "Insert clause reference", "Split clause", "Merge with next clause"],
+    view: ["Show outline", "Show inspector", "Dark theme"] })
+  await owner.getByRole("button", { name: "Format", exact: true }).click()
+  await owner.getByRole("menuitem", { name: "Insert clause reference", exact: true }).click()
+  await owner.getByRole("dialog", { name: "Insert clause reference", exact: true }).waitFor()
+  await owner.keyboard.press("Escape")
+  await owner.getByRole("button", { name: "View · Write", exact: true }).click()
+  await owner.getByRole("menuitem", { name: "3 open questions", exact: true }).click()
+  await owner.getByRole("complementary", { name: "Reference inspector" }).waitFor()
+  assert.equal(await questionsTab.getAttribute("aria-selected"), "true")
+  await owner.getByRole("button", { name: "Close inspector", exact: true }).click()
+  await owner.waitForFunction(() => document.activeElement?.textContent === "View · Write")
   await owner.setViewportSize({ width: 900, height: 768 })
   assert.equal(await status(owner).getByText(/open questions?/).isVisible(), false)
   const view = owner.getByRole("button", { name: "View · Write", exact: true })
@@ -106,7 +156,7 @@ try {
   assert(await inside(owner, ".outline-move button"))
   for (const { width, height } of [{ width: 1024, height: 768 }, { width: 1280, height: 800 }]) {
     await owner.setViewportSize({ width, height })
-    assert.deepEqual(await bars(owner), [3, 1])
+    assert.deepEqual(await bars(owner), [2, 1])
     for (const name of ["Preview saved contract", "Download DOCX draft"]) {
       const control = editorToolbar.getByRole("button", { name, exact: true })
       assert.equal(await control.locator("span").isVisible(), width === 1280)
@@ -191,6 +241,7 @@ try {
   }
   await owner.goto(contract)
   await file(owner).click()
+  assert.equal(await item(owner, "Tags").getAttribute("href"), new URL(contract).pathname + "/tags")
   await item(owner, "Versions").click()
   await owner.waitForURL(contract + "/versions?history=named")
   await owner.getByRole("link", { name: /Open snapshot Initial terms/ }).waitFor()
@@ -199,6 +250,15 @@ try {
   await file(owner).click()
   await item(owner, "Current contract details").waitFor()
   assert.equal(await item(owner, "Save version").count(), 0)
+  await owner.keyboard.press("Escape")
+
+  // A second open revision brings the strip back in place of the title. Closing it removes the strip again.
+  await strip.waitFor()
+  assert.deepEqual(await bars(owner), [3, 1])
+  assert.equal(await owner.locator('.breadcrumbs [aria-current="page"]').count(), 0)
+  await strip.getByRole("button", { name: "Close Editor contract details, revision 2", exact: true }).click()
+  await owner.waitForURL(contract)
+  await strip.waitFor({ state: "detached" })
 
   await owner.goto(contract)
   await owner.route(contract, route => route.request().headers()["next-action"] ? route.abort("connectionreset") : route.continue())
@@ -217,6 +277,7 @@ try {
   await owner.keyboard.press("Escape")
   const deepPrompt = "What should happen if the agreement and a schedule give different instructions?"
   const deepCard = owner.locator(".drafting-question").filter({ hasText: deepPrompt })
+  await openPanelTab(owner, "Questions")
   await owner.getByLabel("Guidance level").selectOption("Deep Review")
   await deepCard.getByText("Record a decision", { exact: true }).click()
   await deepCard.getByLabel("Answer or reason").fill("Discuss priority with the project team.")
@@ -295,6 +356,14 @@ try {
     assert(await inside(owner, ".topbar a, .topbar button, .editor-bar button, .contract-status a, .contract-status span"))
     await capture(owner, "russian-" + width)
   }
+  await phoneToolbar(owner, { toolbar: ["Файл", "Вид · Правка", "Отменить", "Повторить", "Вставить", "Формат"],
+    insert: "Вставить", format: "Формат",
+    insertItems: ["Ссылка на другой договор", "Сноска", "Текстовая переменная", "Таблица", "Все команды ( / )"],
+    formatItems: ["Полужирный", "Курсив", "Маркированный список", "Нумерованный список", "Вставить ссылку на пункт", "Разделить пункт",
+      "Объединить со следующим пунктом"],
+    view: ["Показать оглавление", "Показать ссылки", "Тёмная тема"] })
+  await capture(owner, "russian-phone")
+  await owner.setViewportSize({ width: 1024, height: 768 })
   const clause = status(owner).locator(".status-clause")
   assert.equal(await clause.getAttribute("title"), "Пункт 1 · " + longTitle)
   assert(await clause.evaluate(element => element.scrollWidth > element.clientWidth))

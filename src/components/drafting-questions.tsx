@@ -2,7 +2,7 @@
 "use client"
 
 import { clauseNumber, clauseOutline } from "@/lib/clause-hierarchy"
-import { useActionState, useEffect, useId, useRef, useState, type FormEvent } from "react"
+import { useActionState, useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react"
 import type { Editor } from "@tiptap/react"
 import { useFormatter, useTranslations } from "next-intl"
 import { useRouter } from "next/navigation"
@@ -28,15 +28,18 @@ function questionLevel(value: string | null): Level {
 }
 
 
-function DecisionForm({ action, decision, revision }: {
+function DecisionForm({ action, decision, revision, holdOrder }: {
   action: DecisionAction
   decision?: DraftingDecision
   revision: number
+  holdOrder: () => () => void
 }) {
   const t = useTranslations("draftingQuestions")
   const [message, submit, pending] = useActionState(action, null)
   const [body, setBody] = useState(decision?.body ?? "")
   const field = useId()
+  const unfinished = body !== (decision?.body ?? "")
+  useEffect(() => unfinished ? holdOrder() : undefined, [holdOrder, unfinished])
   return <details className="drafting-decision-form">
     <summary>{t(decision && decision.state !== "reopened" ? "updateDecision" : "recordDecision")}</summary>
     <form action={submit}>
@@ -151,7 +154,7 @@ function DraftingAnswerProposal({ editor, target, heading, decision, revision, s
   </>
 }
 
-function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past, absent, editor, saved, scheduleEvidence, refreshSchedules }: {
+function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past, absent, editor, saved, scheduleEvidence, refreshSchedules, holdOrder }: {
   question: Question
   editor: Editor | null
   saved: boolean
@@ -164,6 +167,7 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
   action?: DecisionAction
   scheduleEvidence?: DraftingScheduleEvidence
   refreshSchedules: () => void
+  holdOrder: () => () => void
   revision: number
   contractHref: string
   goToClause: (clause: ClauseId) => void
@@ -232,17 +236,17 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
             revision={revision} saved={saved} contractHref={contractHref} goToClause={goToClause} />
         </div>}
     </div>}
-    {action && <DecisionForm key={decision?.id ?? question.id} action={action} decision={decision} revision={revision} />}
+    {action && <DecisionForm key={decision?.id ?? question.id} action={action} decision={decision} revision={revision}
+      holdOrder={holdOrder} />}
   </div>
 }
 
-export function DraftingQuestions({ guidance, draft, active, hidden, goToClause, inspect, contractHref, revision, editor, saved }: {
+export function DraftingQuestions({ guidance, draft, active, goToClause, inspect, contractHref, revision, editor, saved }: {
   editor: Editor | null
   saved: boolean
   guidance: DraftingGuidance
   draft: OrderedDraft
   active: ClauseId
-  hidden: boolean
   contractHref: string
   revision: number
   goToClause: (clause: ClauseId) => void
@@ -257,7 +261,15 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   const interviewControl = useRef<HTMLButtonElement>(null)
   const levelControl = useRef<HTMLSelectElement>(null)
   const moveFocus = useRef(false)
-  const [expanded, setExpanded] = useState(true)
+  const activeClause = useRef(active)
+  activeClause.current = active
+  // An unfinished answer holds the order: moving its card to another list would discard the text.
+  const [held, setHeld] = useState<{ anchor: ClauseId; answers: number }>()
+  const holdOrder = useCallback(() => {
+    setHeld(current => ({ anchor: current?.anchor ?? activeClause.current, answers: (current?.answers ?? 0) + 1 }))
+    return () => setHeld(current => current && current.answers > 1 ? { ...current, answers: current.answers - 1 } : undefined)
+  }, [])
+  const heading = useId()
   const [level, setLevel] = useState<Level>("Balanced")
   const [requested, setRequested] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -296,7 +308,7 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
     }
   }
 
-  const ranked = draftingQuestions(guidance.questions, draft, interview?.anchor ?? active)
+  const ranked = draftingQuestions(guidance.questions, draft, interview?.anchor ?? held?.anchor ?? active)
   const decisions = new Map(guidance.decisions.map(decision => [decision.question, decision]))
   const unanswered = ranked.filter(question => {
     if (question.deepReview && level !== "Deep Review") return false
@@ -326,13 +338,11 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
       absent={!past && absent.has(question.id)}
       decision={decisions.get(question.id)} action={guidance.actions?.[question.id]}
       scheduleEvidence={guidance.scheduleEvidence?.agreementRevision === revision ? guidance.scheduleEvidence : undefined}
-      refreshSchedules={() => router.refresh()}
+      refreshSchedules={() => router.refresh()} holdOrder={holdOrder}
       revision={revision} contractHref={contractHref} goToClause={goToClause} editor={editor} saved={saved} />
   )
-  if (!ranked.length && !past.length) return null
-  return <details className="drafting-questions" hidden={hidden} open={expanded}
-    onToggle={event => setExpanded(event.currentTarget.open)}>
-    <summary>{label("title")}</summary>
+  return <section className="drafting-questions" aria-labelledby={heading}>
+    <h3 id={heading}>{label("title")}</h3>
     {interview ? <div className="drafting-question-settings">
       <Button ref={interviewControl} variant="outline" size="sm" type="button"
         onClick={() => switchInterview()}>{t("returnToList")}</Button>
@@ -379,5 +389,5 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
         {past.map(question => <li key={question.id}>{card(question, { past: true })}</li>)}
       </ul>
     </details>}
-  </details>
+  </section>
 }

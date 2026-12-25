@@ -8,6 +8,7 @@ import { createOrganisationClient, linkProjectClient, listProjectClientLinks, re
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, readContract } from "../../../src/server/contracts.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
+import { chooseInsert } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -67,7 +68,7 @@ try {
   const openVariable = async () => {
     await canvas.locator(".tiptap p").first().click()
     await editor.keyboard.press("End")
-    await button(editor, "Insert text variable").click()
+    await chooseInsert(editor, "Text variable")
   }
   const dialog = editor.getByRole("dialog", { name: "Insert text variable", exact: true })
   const load = button(dialog, "Load project client names")

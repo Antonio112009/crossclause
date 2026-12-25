@@ -11,6 +11,7 @@ import { withOrganisationWrite } from "../../../src/server/organisations.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { recordIntegrityDecision } from "../../../src/server/snapshot-integrity.ts"
 import { linkSnapshotSchedule, unlinkSnapshotSchedule } from "../../../src/server/snapshot-schedules.ts"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -49,6 +50,7 @@ try {
 
   await page.goto(contract)
   const editor = page.getByRole("region", { name: "Integrity check", exact: true })
+  await openPanelTab(page, "Checks")
   await button(editor, "Check saved revision").click()
   const inline = editor.getByRole("list", { name: "Other headings using 2", exact: true })
   assert.equal(await inline.getByRole("link", { name: "2. Scope of services", exact: true }).getAttribute("href"), new URL(contract).pathname + "?revision=2&clause=services")

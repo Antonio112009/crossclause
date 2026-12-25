@@ -8,6 +8,7 @@ import { saveCompanyProfile } from "../../../src/server/company-profile.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { chooseInsert } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const { CROSSCLAUSE_URL: origin, CROSSCLAUSE_FIXTURE_PASSWORD: password,
@@ -56,7 +57,7 @@ try {
   async function openField(name, uses = 2) {
     await canvas.locator(`[data-clause="${first}"] .clause-body p`).first().click({ position: { x: 20, y: 8 } })
     await owner.keyboard.press("End")
-    await button(owner, "Insert text variable").click()
+    await chooseInsert(owner, "Text variable")
     await dialog.getByLabel("Variable", { exact: true }).selectOption({ label: name })
     assert.equal(await dialog.getByRole("list", { name: "Current uses" }).getByRole("listitem").count(), uses)
   }

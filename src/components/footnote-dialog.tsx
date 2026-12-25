@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from "re
 import type { Editor } from "@tiptap/react"
 import { closeHistory } from "@tiptap/pm/history"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
-import { Superscript, X } from "lucide-react"
+import { X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { noteLength, noteText } from "@/lib/clause-notes"
@@ -53,9 +53,7 @@ export function FootnoteDialog({ editor, triggerRef }: { editor: Editor; trigger
   }
 
   return <>
-    <Button ref={triggerRef} size="icon-sm" variant="ghost" type="button" aria-label={t("title")} title={t("title")} onClick={show}>
-      <Superscript aria-hidden="true" />
-    </Button>
+    <button ref={triggerRef} type="button" hidden onClick={show}>{t("title")}</button>
     <dialog aria-labelledby={`${id}-title`} className="snapshot-dialog contract-share-dialog" ref={dialog}
       onClose={() => {
         setShown(false)

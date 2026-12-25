@@ -428,7 +428,8 @@
     "read": "Read",
     "structure": "Structure",
     "darkSheet": "Dark sheet",
-    "map": "Link map"
+    "map": "Link map",
+    "darkTheme": "Dark theme"
   },
   "editorFile": {
     "savedRevisions": "Saved revisions",
@@ -543,10 +544,7 @@
   },
   "documentChat": {
     "defaultSession": "Agreement conversation",
-    "tools": "Editor tools",
-    "references": "Inspector",
     "tab": "Chat",
-    "returnToChat": "Return to chat",
     "session": "Conversation",
     "newSession": "New conversation",
     "sessionName": "Conversation name",
@@ -565,8 +563,6 @@
     "retry": "Retry"
   },
   "insertion": {
-    "open": "Insert content",
-    "shortcut": "Insert content (/)",
     "title": "Insert at cursor",
     "close": "Close insertion commands",
     "search": "Search insertion commands",
@@ -580,7 +576,15 @@
     "table": "Insert a table",
     "page-break": "Insert a page break",
     "signature": "Insert a printable signature block",
-    "contract-reference": "Link to another contract"
+    "contract-reference": "Link to another contract",
+    "menu": {
+      "label": "Insert",
+      "contract": "Link to another contract",
+      "footnote": "Footnote",
+      "variable": "Text variable",
+      "table": "Table",
+      "all": "All commands ( / )"
+    }
   },
   "draftCheck": {
     "relatedEdit": "Recheck after related edit",
@@ -645,6 +649,13 @@
       "client": "Check with client",
       "partner": "Discuss with partner",
       "legal": "Seek legal review"
+    },
+    "tabs": {
+      "label": "Contract tools",
+      "clause": "Clause",
+      "questions": "Questions",
+      "checks": "Checks",
+      "chat": "Chat"
     }
   },
   "outlineClause": {
@@ -2281,16 +2292,14 @@
       "bold": "Bold",
       "italic": "Italic",
       "bulleted": "Bulleted list",
-      "numbered": "Numbered list"
+      "numbered": "Numbered list",
+      "format": "Format"
     },
     "unavailable": "Draft unavailable",
     "accessEnded": "Access to this working draft has ended.",
     "returnToWorkspace": "Return to workspace",
     "studio": "Studio workspace",
     "contracts": "Contracts",
-    "versions": "Versions",
-    "tags": "Tags",
-    "project": "Project",
     "sampleWorkspace": "Sample workspace",
     "localWorkspace": "Local workspace",
     "preparingDocx": "Preparing DOCX…",
@@ -2313,7 +2322,6 @@
     "openSaved": "Open the saved revision in a new tab",
     "accessChanged": "Editing access has changed. Copy your unsaved text before leaving.",
     "inspector": "Reference inspector",
-    "references": "References",
     "internalNotes": "Internal notes",
     "closeInspector": "Close inspector",
     "footnote": "Footnote {number}",
@@ -2338,7 +2346,8 @@
       "moveNamedDown": "Move {title} down"
     },
     "clauseCode": "Clause ID",
-    "showOnMap": "Show on link map"
+    "showOnMap": "Show on link map",
+    "showAllLinks": "Show all ({count})"
   },
   "editorSnapshot": {
     "unreadable": "Some saved versions could not be opened.",

@@ -107,7 +107,7 @@ try {
   const nextLink = button(owner.getByTestId("canvas"), "Clause 1")
   await nextLink.click()
   await panel.getByText(definition, { exact: true }).waitFor()
-  assert.equal(await button(panel, "Back").count(), 0)
+  await panel.getByRole("heading", { name: "Delivery timetable", exact: true }).waitFor({ state: "hidden" })
   assert.equal(await originLink.getAttribute("data-inspecting"), null)
   await owner.keyboard.press("Escape")
   await owner.waitForFunction(() => document.activeElement?.getAttribute("data-reference") === "definitions")

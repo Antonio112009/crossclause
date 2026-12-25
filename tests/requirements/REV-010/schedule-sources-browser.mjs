@@ -9,6 +9,7 @@ import { listDraftingScheduleEvidence } from "../../../src/server/drafting-sched
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { linkSnapshotSchedule, unlinkSnapshotSchedule } from "../../../src/server/snapshot-schedules.ts"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -80,6 +81,7 @@ try {
   const firstSource = page => sources(page).getByRole("link", { name: /^Five business days · Services schedule · Accepted inspection terms · revision 2$/ })
   const secondSource = page => sources(page).getByRole("link", { name: /^Ten business days · Testing schedule/ })
   await owner.goto(contract)
+  await openPanelTab(owner, "Questions")
   await owner.getByText(prompt, { exact: true }).waitFor()
   await firstSource(owner).waitFor()
   await secondSource(owner).waitFor()
@@ -99,6 +101,7 @@ try {
 
   await owner.goto(contract)
   const guidance = owner.getByLabel("Guidance level")
+  await openPanelTab(owner, "Questions")
   await guidance.selectOption("Deep Review")
   await owner.getByText(support, { exact: true }).waitFor()
   await related(owner).getByRole("link", { name: /Pricing schedule/ }).waitFor()
@@ -160,6 +163,7 @@ try {
   current.draft.clauses[current.draft.order[0]].content[0].content = [{ type: "text", text: "New agreement wording." }]
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft: current.draft })).revision, 3)
   await owner.goto(contract)
+  await openPanelTab(owner, "Questions")
   await owner.getByText(prompt, { exact: true }).waitFor()
   assert.equal(await sources(owner).count(), 0)
 
@@ -170,6 +174,7 @@ try {
   assert.equal(await queueItem(owner).count(), 0)
   assert.equal(await owner.getByText(support, { exact: true }).count(), 0)
   await owner.goto(contract)
+  await openPanelTab(owner, "Questions")
   await guidance.selectOption("Deep Review")
   await owner.getByText("Saved decisions (1)", { exact: true }).click()
   await precedenceCard.getByText("Update decision", { exact: true }).click()
@@ -184,6 +189,7 @@ try {
   await reviewer.goto(directory)
   assert.equal(await queueItem(reviewer).count(), 0)
   await owner.goto(contract)
+  await openPanelTab(owner, "Questions")
   await precedenceCard.getByText("Record a decision", { exact: true }).click()
   await precedenceCard.getByLabel("Answer or reason").fill("No linked schedules apply to this revision.")
   await precedenceCard.getByRole("button", { name: "Mark inapplicable" }).click()

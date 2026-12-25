@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { useId } from "react"
 import { clauseOutline } from "@/lib/clause-hierarchy"
 import { ArrowRight } from "lucide-react"
 import { useTranslations } from "next-intl"
@@ -21,6 +22,7 @@ export function ClauseImpact({ affected, draft, target, inspect, title, incoming
   const contractText = useTranslations("contractReferences")
   const linkText = useTranslations("clauseLink.relationships")
   const targetLabel = useTargetLabel()
+  const heading = useId()
 
   function describeDirectLink(clause: ClauseId) {
     const types = new Set([...referenceRelationships(draft.clauses[clause])]
@@ -30,8 +32,8 @@ export function ClauseImpact({ affected, draft, target, inspect, title, incoming
     return descriptions.join(" · ")
   }
 
-  return <details className="clause-impact linked">
-    <summary>{t("title", { count: affected.length + incoming.length })}</summary>
+  return <section className="clause-impact linked" aria-labelledby={heading}>
+    <h4 id={heading}>{t("title", { count: affected.length + incoming.length })}</h4>
     {title && affected.length > 0 && <p className="reference-group">{contractText("thisContract", { title })}</p>}
     {affected.length > 0 && <ul>
       {affected.map(({ clause, via }) => <li key={clause}>
@@ -46,5 +48,5 @@ export function ClauseImpact({ affected, draft, target, inspect, title, incoming
     </ul>}
     <IncomingContractReferences references={incoming} heading={contractText("incoming")} mark={mark(target)} />
     {!affected.length && !incoming.length && <p className="empty-links">{t("empty")}</p>}
-  </details>
+  </section>
 }

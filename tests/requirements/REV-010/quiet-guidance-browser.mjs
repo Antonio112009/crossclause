@@ -5,6 +5,7 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -42,11 +43,10 @@ try {
   const project = `${workspace}/projects/${scope.projectId}`
   const contract = `${project}/contracts/${scope.contractId}`
 
-  const panel = page.locator("details.drafting-questions")
+  const panel = page.locator(".drafting-questions")
   const current = panel.locator(":scope > .drafting-question")
   const level = panel.getByLabel("Guidance level", { exact: true })
   const outline = page.getByRole("navigation", { name: "Document outline", exact: true })
-  const isOpen = () => panel.evaluate(element => element.open)
   const saved = async revision => {
     await page.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
     const deadline = Date.now() + 7500
@@ -59,11 +59,12 @@ try {
   }
 
   await page.goto(contract)
+  await openPanelTab(page, "Questions")
   await current.getByText(prompts[0], { exact: true }).waitFor()
   assert.equal(await button(panel, "Go to Acceptance").count(), 0)
 
-  // A closed panel follows the outline without opening or taking the caret out of the text.
-  await panel.getByText("Drafting questions", { exact: true }).click()
+  // Questions behind another tab follow the outline without opening or taking the caret out of the text.
+  await openPanelTab(page, "Clause")
   await button(outline, "Rename selected clause").click()
   await outline.getByLabel("Clause title", { exact: true }).fill("Acceptance")
   await button(outline, "Save title").click()
@@ -72,9 +73,9 @@ try {
   await editor.locator(".clause-body > p").first().click()
   await page.keyboard.type("The team delivers the work.")
   await saved(3)
-  assert.equal(await isOpen(), false)
+  assert.equal(await panel.isVisible(), false)
   assert.equal(await page.evaluate(() => document.activeElement?.classList.contains("tiptap")), true)
-  await panel.getByText("Drafting questions", { exact: true }).click()
+  await openPanelTab(page, "Questions")
   await current.getByText(evidence, { exact: true }).waitFor()
   await button(current, "Go to Acceptance").waitFor()
 
@@ -105,14 +106,15 @@ try {
   await level.selectOption("Silent")
   await current.waitFor({ state: "hidden" })
   await page.goto(`${project}/contracts/${other.contractId}`)
+  await openPanelTab(page, "Questions")
   await current.getByText(prompts[0], { exact: true }).waitFor()
   assert.equal(await level.inputValue(), "Balanced")
   const passages = current.getByRole("list", { name: "Linked passages to review", exact: true }).getByRole("button")
   assert.deepEqual((await passages.allTextContents()).map(text => text.trim()), ["Inspect Clause 2 · Payment"])
   await page.goto(contract)
+  await openPanelTab(page, "Questions")
   await button(panel, "Show open questions").waitFor()
   assert.equal(await level.inputValue(), "Silent")
-  await panel.getByText("Drafting questions", { exact: true }).click()
 
   const { revision } = await readContract(pool, scope)
   await page.goto(contract + "/versions")

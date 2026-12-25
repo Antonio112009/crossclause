@@ -18,6 +18,11 @@ try {
   for (const browserPage of [page, reader]) browserPage.setDefaultTimeout(7500)
   const button = (root, name) => root.getByRole("button", { name, exact: true })
   const link = (root, name) => root.getByRole("link", { name, exact: true })
+  // One open contract shows its title beside the project link instead of a tab strip.
+  const onlyTab = async (root, title) => {
+    await root.locator(".breadcrumbs").getByText(title, { exact: true }).waitFor()
+    await tabs(root).waitFor({ state: "detached" })
+  }
   const tabs = root => root.getByRole("navigation", { name: "Open contracts" })
   await enrolFirstSession(page, { origin, email: "owner@example.test", password })
   await page.getByRole("link", { name: /Browser Fixture Studio/ }).click()
@@ -117,15 +122,14 @@ try {
     release.resolve()
     await page.unroute(catalogue)
   }
-  await link(tabs(page), appendixTitle).waitFor()
-  assert.equal(await link(tabs(page), mainTitle).count(), 0)
+  await onlyTab(page, appendixTitle)
 
   await page.goto(main.project + "/people")
   const invitee = { email: "reader@example.test", name: "Tab Reader", role: "reader", password }
   await registerColleague(page, reader, invitee)
   await enrolFirstSession(reader, { origin, ...invitee })
   await reader.goto(main.href)
-  await link(tabs(reader), mainTitle).waitFor()
+  await onlyTab(reader, mainTitle)
   await reader.evaluate(paths => {
     const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:") && !value.endsWith(":active"))
     localStorage.setItem(key, JSON.stringify(paths))
@@ -141,7 +145,8 @@ try {
     const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:") && !value.endsWith(":active"))
     return localStorage.getItem(key) === JSON.stringify([path])
   }, main)
-  assert.equal(await link(tabs(reader), appendixTitle).count(), 0)
+  await onlyTab(reader, mainTitle)
+  assert.equal(await reader.getByText(appendixTitle, { exact: true }).count(), 0)
   await reader.evaluate(path => {
     const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:") && !value.endsWith(":active"))
     localStorage.setItem(key + ":active", path)
@@ -157,7 +162,7 @@ try {
   assert.equal((await access.request.get(endpoint.href)).status(), 401)
 
   await reader.goto(main.href)
-  await link(tabs(reader), mainTitle).waitFor()
+  await onlyTab(reader, mainTitle)
   await reader.goto(organisation)
   const readerResume = link(reader, `Resume contract · ${mainTitle}`)
   await readerResume.waitFor()

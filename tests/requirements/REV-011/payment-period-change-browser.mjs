@@ -10,6 +10,7 @@ import {
 } from "../../../src/server/drafting-decisions.ts"
 import { openOrganisationDraftingQuestions } from "../../../src/server/open-drafting-questions.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -99,7 +100,8 @@ try {
 
   await updateDate(4)
   await owner.goto(selectedClause)
-  const pane = owner.locator("details.drafting-questions")
+  const pane = owner.locator(".drafting-questions")
+  await openPanelTab(owner, "Questions")
   const card = pane.locator(".drafting-question").filter({ has: owner.getByText(silenceQuestion, { exact: true }) })
   await card.getByText(changeMessage, { exact: true }).waitFor()
   await card.locator(".clause-note-body").getByText(previousAnswer, { exact: true }).waitFor()
@@ -126,7 +128,7 @@ try {
   await registerColleague(owner, reader, invite)
   await enrolFirstSession(reader, { origin, ...invite })
   await reader.goto(selectedClause)
-  assert.equal(await reader.locator("details.drafting-questions").count(), 0)
+  assert.equal(await reader.locator(".drafting-questions").count(), 0)
   assert.equal((await reader.request.get(reviewUrl(changed))).status(), 404)
 
   assert.equal((await changeContractDraftingBrief(pool, scope, {

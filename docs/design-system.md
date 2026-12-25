@@ -51,7 +51,7 @@ Decision of 19 December 2026: keep the restrained blue direction of [UX-010](req
 | Workspace bar | 48 px | Brand, organisation and project path, Share, Preview, Download, Commands, account menu with interface theme and language |
 | Contract tabs | 40 px | Open contracts. The active tab has a details control. No save state |
 | Editing toolbar | 48 px | File and View menus, undo and redo, formatting, Insert, Clause and panel toggle ([UX-014](requirements/interface.md#ux-014)) |
-| Work area | Remaining | Outline, sheet and right panel with keyboard-accessible resize handles. The right panel switches between Clause and Chat ([UX-016](requirements/interface.md#ux-016)) |
+| Work area | Remaining | Outline, sheet and right panel with keyboard-accessible resize handles. The right panel has Clause, Questions and Checks tabs ([UX-007](requirements/interface.md#ux-007)), and later Chat ([UX-016](requirements/interface.md#ux-016)) |
 | Status bar | 32 px | Save state, revision, colleagues, current clause and open questions |
 
 Row actions in the outline appear on hover and focus: a drag handle and a menu with rename, add, move and delete. At 1024 px the outline starts closed and workspace-bar actions show icons with labels as tooltips.

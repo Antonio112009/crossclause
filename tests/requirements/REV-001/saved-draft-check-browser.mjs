@@ -7,6 +7,7 @@ import { readDraft } from "../../../src/lib/contract.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { chooseLanguage } from "../../browser/account-menu.mjs"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -34,6 +35,7 @@ try {
   await page.goto(contract)
   const inspector = page.getByRole("complementary", { name: "Reference inspector", exact: true })
   const check = inspector.getByRole("region", { name: "Integrity check", exact: true })
+  await openPanelTab(page, "Checks")
   await button(check, "Check saved revision").click()
   await check.getByRole("status").getByText("Revision 2 · Rules version 4", { exact: true }).waitFor()
   await check.getByText("1 unresolved internal reference", { exact: true }).waitFor()
@@ -70,6 +72,7 @@ try {
   await page.getByRole("heading", { name: "Организации", exact: true, level: 1 }).waitFor()
   await page.goto(contract)
   const localised = page.getByRole("region", { name: "Проверка структуры", exact: true })
+  await openPanelTab(page, "Проверки")
   await button(localised, "Проверить сохранённую редакцию").press("Enter")
   await localised.getByRole("status").getByText("Редакция 4 · Версия правил 4", { exact: true }).waitFor()
   await localised.getByText("2 нерабочие ссылки", { exact: true }).waitFor()

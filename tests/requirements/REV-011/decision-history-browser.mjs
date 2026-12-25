@@ -9,6 +9,7 @@ import { changeContractDraftingBrief, createContract, readContract } from "../..
 import { readDraftingDecisionHistory, recordDraftingDecision } from "../../../src/server/drafting-decisions.ts"
 import { listProjectAccess, revokeProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -93,7 +94,8 @@ try {
   }
 
   await owner.goto(contract)
-  const questions = owner.locator("details.drafting-questions")
+  const questions = owner.locator(".drafting-questions")
+  await openPanelTab(owner, "Questions")
   await questions.getByText(/^Saved decisions \(/).click()
   const card = questions.getByRole("listitem").filter({ hasText: "What is outside scope?" })
   await card.getByText("Update decision", { exact: true }).click()

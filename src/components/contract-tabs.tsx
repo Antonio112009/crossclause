@@ -107,6 +107,7 @@ export function useContractTabs(scope: ContractTabScope | undefined, projectHref
   const storageKey = scope?.storageKey
   const organisationId = scope?.organisationId
   const [tabs, setTabs] = useState<ContractTab[]>(current ? [current] : [])
+  const [checking, setChecking] = useState(false)
   const [blockedAction, setBlockedAction] = useState<"close" | "switch">()
   const closing = useRef<AbortController>(null)
   const latestUnsaved = useRef(unsaved)
@@ -128,6 +129,7 @@ export function useContractTabs(scope: ContractTabScope | undefined, projectHref
       persistPaths(storageKey, tracked)
       rememberActiveTab(storageKey, current.href)
       setTabs([current])
+      setChecking(tracked.length > 1)
       if (tracked.length <= 1) return
       try {
         const verified = await requestTabs(organisationId, tracked, controller.signal)
@@ -142,6 +144,8 @@ export function useContractTabs(scope: ContractTabScope | undefined, projectHref
         }))
       } catch {
         // Other tab labels stay hidden until a successful access check.
+      } finally {
+        if (!controller.signal.aborted) setChecking(false)
       }
     }
 
@@ -185,6 +189,10 @@ export function useContractTabs(scope: ContractTabScope | undefined, projectHref
       else {
         rememberActiveTab(storageKey, current.href)
         trigger.closest("nav")?.querySelector<HTMLAnchorElement>('[aria-current="page"]')?.focus()
+        // The strip goes away with its second tab, and the title takes its place beside the project link.
+        requestAnimationFrame(() => {
+          if (document.activeElement === document.body) document.querySelector<HTMLAnchorElement>(".breadcrumbs > a")?.focus()
+        })
       }
     }
 
@@ -211,7 +219,8 @@ export function useContractTabs(scope: ContractTabScope | undefined, projectHref
     })
   }
 
-  return { tabs, open, close, blockedAction: unsaved ? blockedAction : undefined }
+  // The strip keeps its place while access to the other tabs is checked again.
+  return { tabs, strip: checking || tabs.length > 1, open, close, blockedAction: unsaved ? blockedAction : undefined }
 }
 
 export function ContractTabs({ scope, navigation }: {

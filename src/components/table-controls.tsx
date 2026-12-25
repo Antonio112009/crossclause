@@ -19,7 +19,6 @@ export function TableInsert({ editor, triggerRef }: { editor: Editor; triggerRef
   const anchor = useRef<Anchor | null>(null)
   const [message, setMessage] = useState("")
   const id = useId()
-  const available = useEditorState({ editor, selector: ({ editor }) => clauseParagraphEnd(editor.state.selection) !== undefined })
 
   function show() {
     const position = clauseParagraphEnd(editor.state.selection)
@@ -53,8 +52,7 @@ export function TableInsert({ editor, triggerRef }: { editor: Editor; triggerRef
   }
 
   return <>
-    <Button ref={triggerRef} size="icon-sm" variant="ghost" type="button" aria-haspopup="dialog"
-      aria-label={t("title")} title={t("title")} disabled={!available} onClick={show}><Table2 aria-hidden="true" /></Button>
+    <button ref={triggerRef} type="button" hidden onClick={show}>{t("title")}</button>
     <dialog aria-labelledby={id + "-title"} className="snapshot-dialog contract-share-dialog" ref={dialog}
       onClose={() => { anchor.current = null }}
       onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
@@ -110,7 +108,7 @@ export function TableOptions({ editor }: { editor: Editor }) {
   }
 
   return <details className="table-options" ref={list}>
-    <summary>{t("options")}</summary>
+    <summary aria-label={t("options")} title={t("options")}><Table2 size={16} aria-hidden="true" /><span>{t("options")}</span></summary>
     <div role="group" aria-label={t("commands")}>
       {tableActions.map(action => <Button key={action} type="button" variant="ghost" size="sm"
         disabled={!allowed[action]} onClick={() => apply(action)}>{t(action)}</Button>)}

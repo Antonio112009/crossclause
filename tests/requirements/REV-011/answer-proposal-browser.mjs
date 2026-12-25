@@ -12,6 +12,7 @@ import {
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { sameClauseWording } from "../../../src/lib/draft-merge.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -57,11 +58,12 @@ try {
 
   // The mark follows the clause's wording through an insertion and its undo.
   await owner.goto(contract + "?clause=" + clause)
-  const questions = owner.locator("details.drafting-questions")
+  const questions = owner.locator(".drafting-questions")
   const target = owner.getByTestId("canvas").locator(`[data-clause="${clause}"]`)
   const count = questions.getByText("1 answer is not in the draft yet", { exact: true })
   const card = questions.locator(".drafting-question").filter({ hasText: "What is outside scope?" })
   const mark = card.getByText("The clause has not changed since this answer was recorded.", { exact: false })
+  await openPanelTab(owner, "Questions")
   await questions.getByLabel("Guidance level", { exact: true }).selectOption("Thorough")
   await card.getByText("Record a decision", { exact: true }).click()
   await card.getByLabel("Answer or reason", { exact: true }).fill(answer)
@@ -91,6 +93,7 @@ try {
   // Settle the text, then work from a page loaded on the saved revision.
   const base = (await readContract(pool, scope)).revision
   await owner.reload()
+  await openPanelTab(owner, "Questions")
   await questions.getByText("Saved decisions (2)", { exact: true }).click()
   const propose = button(card, "Propose a wording change")
   await propose.click()
@@ -206,6 +209,7 @@ try {
 
   // A selection in unsaved wording waits for the save instead of opening a form for other text.
   await owner.goto(contract + "?clause=" + clause)
+  await openPanelTab(owner, "Questions")
   await questions.getByText("Saved decisions (2)", { exact: true }).click()
   await owner.context().setOffline(true)
   await target.evaluate(node => {

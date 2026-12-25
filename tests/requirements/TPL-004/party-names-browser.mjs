@@ -6,6 +6,7 @@ import { chromium } from "playwright"
 import { changeContractDraftingBrief, createContract, readContract } from "../../../src/server/contracts.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createProject, readProjectSettings, setProjectArchived } from "../../../src/server/projects.ts"
+import { chooseInsert } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -65,7 +66,7 @@ try {
   await owner.goto(contract)
   const canvas = owner.getByTestId("canvas")
   await canvas.locator(".tiptap p").first().click()
-  await button(owner, "Insert text variable").click()
+  await chooseInsert(owner, "Text variable")
   const dialog = owner.getByRole("dialog", { name: "Insert text variable", exact: true })
   await dialog.getByLabel("Variable name", { exact: true }).fill("Contract customer")
   const load = button(dialog, "Load party names from the drafting brief")
@@ -88,7 +89,7 @@ try {
 
   await canvas.locator(".tiptap p").first().click()
   await owner.keyboard.press("End")
-  await button(owner, "Insert text variable").click()
+  await chooseInsert(owner, "Text variable")
   await dialog.getByLabel("Variable name", { exact: true }).fill("Contract payment")
   const loadTerms = button(dialog, "Load transaction terms from the drafting brief")
   await owner.route(transactionOptions, route => route.fulfill({ status: 503 }), { times: 1 })
