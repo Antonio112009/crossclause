@@ -281,6 +281,7 @@ a.brand { flex: none; border-radius: 8px; color: inherit; text-decoration: none;
   .contract-reference, .contract-reference[data-review] { color: inherit; text-decoration: none; }
   .contract-reference-current { display: none; }
   .marked-passage { background: none; box-shadow: none; }
+  .dependent-wording, .unresolved-wording .dependent-wording, .dependent-wording .unresolved-wording { background: none; border: 0; }
 }
 
 .linked { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
@@ -290,6 +291,14 @@ a.brand { flex: none; border-radius: 8px; color: inherit; text-decoration: none;
 .reference-card:hover { background: #eff5ff; border-color: #acc3e9; }
 .reference-card-label { color: #48658f; font-size: 11px; }
 .reference-card-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; }
+.dependent-wording { background: #f1f6ff; border-bottom: 2px dotted #7ba2dc; }
+.unresolved-wording .dependent-wording, .dependent-wording .unresolved-wording { background: #fae9ed; border-bottom-color: #ba5968; }
+.dependent-passages li + li { margin-top: 12px; }
+.dependent-passages .reference-card[data-unresolved] .reference-card-title { color: #a22637; }
+.dependency-quote { display: block; padding-inline-start: 9px; border-inline-start: 2px dotted #7ba2dc; color: var(--soft); font-size: 12px; overflow-wrap: anywhere; }
+.reference-card .dependency-quote { margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.reference-hint > div + div { margin-top: 8px; }
+.dependency-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .reference-group, .contract-references h5 { margin-bottom: 6px; color: var(--soft); font-size: 12px; overflow-wrap: anywhere; }
 /* The tab already names this contract, so its title takes one line here. */
 .reference-group { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -337,6 +346,8 @@ a.brand { flex: none; border-radius: 8px; color: inherit; text-decoration: none;
   }
 
   .workspace[data-appearance="dark"] .save-status { color: #a4dfcd; }
+  .workspace[data-appearance="dark"] .inspector .dependent-wording { background: #1c2f4a; }
+  .workspace[data-appearance="dark"] .dependent-passages .reference-card[data-unresolved] .reference-card-title { color: #ffc0cf; }
   .workspace[data-appearance="dark"] .save-status[data-error="true"] { color: #ffc595; }
   .workspace[data-appearance="dark"] .paper:not([data-sheet-appearance="dark"]) {
     --primary: #194fac;
@@ -379,6 +390,8 @@ a.brand { flex: none; border-radius: 8px; color: inherit; text-decoration: none;
   .paper[data-sheet-appearance="dark"] .contract-reference[data-review] { color: var(--soft); }
   .paper[data-sheet-appearance="dark"] .contract-reference-current { background: #4a3a12; }
   .paper[data-sheet-appearance="dark"] .contract-reference-current::after { color: #f0c36a; }
+  .paper[data-sheet-appearance="dark"] .dependent-wording { background: #1c2f4a; }
+  .paper[data-sheet-appearance="dark"] :is(.unresolved-wording .dependent-wording, .dependent-wording .unresolved-wording) { background: #45222c; }
   .paper[data-sheet-appearance="dark"] .marked-passage { background: #203a5e; box-shadow: 0 0 0 4px #203a5e; }
   .paper[data-sheet-appearance="dark"] ::selection { background: #3a5882; color: #f4f8ff; }
 }

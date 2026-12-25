@@ -27,6 +27,7 @@ export function ClauseMoveReview({ move, stale, apply, cancel }: {
 }) {
   const t = useTranslations("outlineClause")
   const contractText = useTranslations("contractReferences")
+  const linkText = useTranslations("clauseLink")
   const dialog = useRef<HTMLDialogElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
   const heading = useId()
@@ -79,6 +80,7 @@ export function ClauseMoveReview({ move, stale, apply, cancel }: {
         {move.changes.map((change, index) => <li key={index}>
           <strong>{outline.get(change.source)?.number}. {targetTitle(change.source, move.proposed.clauses)}</strong>
           <div><del>{change.before}</del> → <ins>{change.after}</ins></div>
+          {change.dependent && <span className="reference-card-label">{linkText("dependency.title")}</span>}
           <p>{change.passage}</p>
         </li>)}
       </ol>}

@@ -9,7 +9,7 @@ export type BrokenLink = { clause: ClauseId; number: string; title: string; word
 /** Lists links to removed clauses. `removed` holds the references whose destination is gone from another contract. */
 export function brokenLinks(draft: OrderedDraft, removed: ReadonlySet<string>): BrokenLink[] {
   const outline = clauseOutline(draft)
-  const own = Map.groupBy(linkMap(draft).unresolved, link => link.from)
+  const own = Map.groupBy(linkMap(draft).unresolved.filter(link => !link.dependent), link => link.from)
   return draft.order.flatMap(clause => {
     const wordings = [
       ...(own.get(clause) ?? []).map(link => link.wording),

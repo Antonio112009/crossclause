@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { clauseOutline, clauseWithParent } from "./clause-hierarchy.ts"
+import { dependentWording } from "./dependent-wording.ts"
 import {
   contractParagraphs, excerpt, isTarget, referenceText,
   type ClauseId, type OrderedDraft, type Target,
@@ -30,6 +31,8 @@ type ChangedReference = {
   before: string
   after: string
   passage: string
+  /** The passage is wording marked as depending on the target. */
+  dependent?: true
 }
 
 // A destination may occur several times with different wording in the same paragraph.
@@ -38,6 +41,7 @@ export function changedMoveReferences(current: OrderedDraft, proposed: OrderedDr
   const after = clauseOutline(proposed)
   const changes: ChangedReference[] = []
   for (const source of proposed.order) {
+    const dependent = dependentWording(current.clauses[source], source)
     contractParagraphs(current.clauses[source]).forEach((block, paragraph) => {
       let passage: string | undefined
       block.content?.forEach((node, inline) => {
@@ -49,6 +53,13 @@ export function changedMoveReferences(current: OrderedDraft, proposed: OrderedDr
         passage ??= excerpt(block, before)
         changes.push({ source, target, paragraph, inline, before: oldLabel, after: newLabel, passage })
       })
+      for (const { target, start, end } of dependent.filter(wording => wording.paragraph === paragraph)) {
+        const oldLabel = referenceText(target, before)
+        const newLabel = referenceText(target, after)
+        if (oldLabel === newLabel) continue
+        changes.push({ source, target, paragraph, inline: start, before: oldLabel, after: newLabel, dependent: true,
+          passage: excerpt({ type: "paragraph", content: block.content?.slice(start, end) }, before) })
+      }
     })
   }
   return changes

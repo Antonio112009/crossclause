@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl"
 import { IncomingContractReferences, type PassageMark } from "@/components/contract-reference-lists"
 import { useTargetLabel } from "@/components/use-target-label"
 import type { ClauseImpactPath } from "@/lib/clause-impact"
+import { dependentWording } from "@/lib/dependent-wording"
 import type { IncomingReference } from "@/lib/contract-references"
 import { referenceRelationships, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 
@@ -29,6 +30,10 @@ export function ClauseImpact({ affected, draft, target, inspect, title, incoming
       .filter(([destination]) => targetClause(destination) === target)
       .flatMap(([, relationships]) => [...relationships]))
     const descriptions = [...types].map(type => type === "cross-reference" ? t("direct") : linkText(type))
+    const dependencies = new Set(dependentWording(draft.clauses[clause], clause).filter(passage => passage.target === target)
+      .map(({ relationship }) => relationship))
+    if (dependencies.size) descriptions.push(t("dependent"),
+      ...[...dependencies].filter(type => type !== "cross-reference" && !types.has(type)).map(type => linkText(type)))
     return descriptions.join(" · ")
   }
 

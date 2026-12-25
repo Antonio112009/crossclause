@@ -70,6 +70,7 @@ export function SplitClauseDialog({ editor, trigger }: { editor: Editor; trigger
             </span>
           </label>)}
         </fieldset>}
+        {review.dependentWording > 0 && <p>{t("dependentWording", { count: review.dependentWording })}</p>}
         {review.definedTerms > 0 && <p>{t("definedTerms")}</p>}
         {error && <p className="identity-error" role="alert">{error}</p>}
         <Button type="submit">{t("submit")}</Button>

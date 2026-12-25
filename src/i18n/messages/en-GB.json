@@ -737,7 +737,8 @@
     "definedTerms": "Review defined-term links separately in the editor.",
     "missingTitle": "Enter a title for the new clause.",
     "stale": "The draft changed. Close this dialogue and choose the split point again.",
-    "submit": "Split at caret"
+    "submit": "Split at caret",
+    "dependentWording": "{count, plural, one {# passage marked as dependent on this clause will stay with the first part. Check it after the split.} other {# passages marked as dependent on this clause will stay with the first part. Check them after the split.}}"
   },
   "authentication": {
     "tooManyAttempts": "Too many attempts.",
@@ -2404,6 +2405,25 @@
       "exception": "Exception",
       "precedence": "Rule of precedence",
       "obligation": "Obligation dependency"
+    },
+    "dependency": {
+      "mark": "Mark dependent wording",
+      "edit": "Change the dependency",
+      "change": "Edit",
+      "close": "Close dependent wording",
+      "cursor": "Select words within one paragraph first.",
+      "sameClause": "Select words within one paragraph of this clause first.",
+      "target": "Depends on clause",
+      "chooseType": "Choose a link type",
+      "save": "Save dependency",
+      "title": "Dependent wording",
+      "removed": "This clause was removed",
+      "useSelection": "Use selected words",
+      "remove": "Remove",
+      "incomplete": "Choose a clause and a link type.",
+      "stale": "The draft changed. Close this and select the words again.",
+      "unchanged": "There are no changes to save.",
+      "unavailable": "Words in code style cannot be marked."
     }
   },
   "editorTable": {
@@ -2456,7 +2476,8 @@
     "direct": "Direct reference will remain unresolved",
     "stale": "The draft changed. Close this dialogue and review the current links.",
     "cancel": "Cancel",
-    "submit": "Remove clause"
+    "submit": "Remove clause",
+    "dependent": "Dependent wording will remain unresolved"
   },
   "editorFootnote": {
     "cursor": "Place the cursor in a paragraph to add a footnote.",
@@ -2492,7 +2513,8 @@
     "title": "Affected clauses ({count})",
     "direct": "Direct reference",
     "via": "Via {path}",
-    "empty": "No explicit references point to this clause."
+    "empty": "No explicit references point to this clause.",
+    "dependent": "Dependent wording"
   },
   "linkMap": {
     "title": "Link map",
@@ -2526,7 +2548,8 @@
     "allTypes": "All links",
     "hiddenLinks": "{count, plural, one {# link of another type is hidden.} other {# links of other types are hidden.}}",
     "otherTypes": "Links of other types",
-    "affectedOutside": "{count, plural, one {# of them is in another contract.} other {# of them are in other contracts.}}"
+    "affectedOutside": "{count, plural, one {# of them is in another contract.} other {# of them are in other contracts.}}",
+    "dependent": "Dependent wording"
   },
   "projectLinkMap": {
     "title": "Project link map",

@@ -3,10 +3,11 @@
 
 import { useRef, useState, type RefObject } from "react"
 import { useEditorState, type Editor } from "@tiptap/react"
-import { Bold, Combine, Italic, Link2, List, ListOrdered, Redo2, Scissors, Type, Undo2 } from "lucide-react"
+import { Bold, Combine, Italic, Link2, List, ListOrdered, Redo2, Scissors, TextQuote, Type, Undo2 } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { ClauseLinkDialog } from "@/components/clause-link-dialog"
+import { DependencyDialog } from "@/components/dependent-wording"
 import { EditorMenu } from "@/components/editor-menu"
 import { InsertCommands } from "@/components/insert-commands"
 import { MergeClauseDialog } from "@/components/merge-clause-dialog"
@@ -14,12 +15,13 @@ import { SplitClauseDialog } from "@/components/split-clause-dialog"
 import type { OrderedDraft } from "@/lib/contract"
 import type { TextVariableSources } from "@/lib/text-variables"
 
-export function ContractToolbar({ editor, draft, openClauseForm, splitTrigger, mergeTrigger, variableSources, contractReferences }: {
+export function ContractToolbar({ editor, draft, openClauseForm, splitTrigger, mergeTrigger, dependencyTrigger, variableSources, contractReferences }: {
   editor: Editor | null
   draft: OrderedDraft
   openClauseForm: (position: number, kind: "add" | "rename") => void
   splitTrigger: RefObject<HTMLButtonElement | null>
   mergeTrigger: RefObject<HTMLButtonElement | null>
+  dependencyTrigger: RefObject<HTMLButtonElement | null>
   variableSources?: TextVariableSources
   contractReferences?: { href: string; onLinked: () => void }
 }) {
@@ -64,6 +66,7 @@ export function ContractToolbar({ editor, draft, openClauseForm, splitTrigger, m
       {editor && <>
         <span className="tool-divider" />
         <ClauseLinkDialog editor={editor} draft={draft} triggerRef={linkTrigger} />
+        <DependencyDialog editor={editor} draft={draft} triggerRef={dependencyTrigger} />
         <SplitClauseDialog editor={editor} trigger={splitTrigger} />
         <MergeClauseDialog editor={editor} draft={draft} trigger={mergeTrigger} />
         <span className="tool-divider" />
@@ -79,6 +82,7 @@ export function ContractToolbar({ editor, draft, openClauseForm, splitTrigger, m
         items={[
           ...formats,
           { id: "link", label: linkText("insertTitle"), icon: Link2, separated: true, run: () => linkTrigger.current?.click() },
+          { id: "dependency", label: linkText("dependency.mark"), icon: TextQuote, run: () => dependencyTrigger.current?.click() },
           { id: "split", label: splitText("title"), icon: Scissors, disabled: unavailable.split, run: () => splitTrigger.current?.click() },
           { id: "merge", label: mergeText("title"), icon: Combine, disabled: unavailable.merge, run: () => mergeTrigger.current?.click() },
         ]} />

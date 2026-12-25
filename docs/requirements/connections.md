@@ -195,17 +195,23 @@ Show [suggested links](#lnk-005) and [dependent wording](#lnk-013) as well, each
 
 **Acceptance.** In a project with three contracts, open the map from a payment clause and read which clauses it relies on and which change with it, including one in another contract. Choose that clause and see it in the middle with links of its own, then go back. Filter by definitions: the count of clauses to check stays the same. Reach the same clause by keyboard from the list of the project map. Open it in the text. Revoke access to its contract and reopen the map: no clause, excerpt or count from it remains, and the accessible links stay.
 
-**Evidence.** [Links, defined terms, unsaved edits and missing destinations](../../tests/requirements/LNK-012/link-map.test.mjs), including the single-contract map and its link type filter in Chromium. [The project map](../../tests/requirements/LNK-012/project-map.test.mjs) covers shared clause identifiers, cycles, links between projects and revoked access. Suggested links and dependent wording remain to be built.
+**Evidence.** [Links, defined terms, unsaved edits and missing destinations](../../tests/requirements/LNK-012/link-map.test.mjs), including the single-contract map and its link type filter in Chromium. [The project map](../../tests/requirements/LNK-012/project-map.test.mjs) covers shared clause identifiers, cycles, links between projects and revoked access. [Dependent wording](../../tests/requirements/LNK-013/dependent-wording.test.mjs) is marked on the map. Suggested links remain to be built.
 
 <a id="lnk-013"></a>
 
 ### LNK-013 · M1 · draft · Mark wording that depends on another clause
 
-Some wording depends on another clause without an explicit reference, for example where it qualifies, continues or limits that clause. An editor can select such wording, choose the clause it depends on and a relationship type from [link types](#lnk-001), and save the dependency. Show the marked span on hover and in the inspector. The editor can adjust the start and end of the span, change the relationship or remove it.
+Some wording depends on another clause without an explicit reference, for example where it qualifies, continues or limits that clause. An editor can select such wording within one paragraph, choose the clause it depends on and a relationship type from [link types](#lnk-001), and save the dependency. A clause cannot depend on itself. The same words can depend on several clauses.
 
-A model can propose spans and destinations under the [link map rules](#lnk-005). Proposals stay visually distinct and have no effect on impact analysis until an editor confirms them. Include confirmed dependencies in impact analysis, the move review and the chain view.
+Show the marked span on hover and in the inspector. The editor can adjust the start and end of the span by selecting other words in the same clause, change the destination or relationship, or remove the dependency.
+
+Warn about dependent wording before its destination is removed, and then show the dependency as unresolved. Client copies and exports keep the wording without the mark.
+
+A model can propose spans and destinations under the [link map rules](#lnk-005). Proposals stay visually distinct and have no effect on impact analysis until an editor confirms them. Include confirmed dependencies in impact analysis, the move review and the chain view. The move review lists dependent wording when the number of its destination changes. It does not change the wording.
 
 **Acceptance.** Mark a sentence in 4.3 as qualifying 4.1 and adjust its span. Change 4.1 and find 4.3 in the impact list. Reject a proposed dependency and check that it never appears as confirmed. Undo restores the previous span.
+
+**Evidence.** [Marking, adjusting, changing and removing a dependency](../../tests/requirements/LNK-013/dependent-wording.test.mjs), with impact analysis, the move review, the link map, unresolved destinations and a clean client copy in Chromium. Model proposals remain to be built.
 
 <a id="lnk-014"></a>
 

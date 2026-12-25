@@ -4,13 +4,14 @@ import type { JSONContent } from "@tiptap/core"
 import { useTranslations } from "next-intl"
 import type { ClauseNumbering } from "@/lib/clause-hierarchy"
 import type { PassageHighlights, PassageRange } from "@/lib/clause-wording-diff"
-import { contractParagraphs, isTarget, listNumbering, type Target } from "@/lib/contract"
+import { contractParagraphs, dependencyMark, isTarget, listNumbering, type Target } from "@/lib/contract"
 import { passageInlineText } from "@/lib/passage-inline-text"
 
 const textMarks = { bold: "strong", italic: "em", strike: "s", underline: "u", code: "code" } as const
 
 function formatText(node: JSONContent, text: ReactNode) {
   return (node.marks ?? []).reduce<ReactNode>((content, mark) => {
+    if (mark.type === dependencyMark) return <span className="dependent-wording">{content}</span>
     if (!Object.hasOwn(textMarks, mark.type)) return content
     const Mark = textMarks[mark.type as keyof typeof textMarks]
     return <Mark>{content}</Mark>

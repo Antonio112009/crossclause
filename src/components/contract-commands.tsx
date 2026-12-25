@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/button"
 import { usePalette } from "@/components/use-palette"
 import { adjacentClauses, clauseSplitPoint, selectionForNote, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 import { clauseCodes, matchesClauseCode } from "@/lib/clause-code"
+import { dependencySelection } from "@/lib/dependent-wording"
 import type { ContractTab } from "@/lib/contract-tabs"
 
 export function ContractCommands({ draft, editor, editable, selectClause, versionsHref, notesHref, proposalsHref, noteRevision, openPreview,
-  searchHref, openSplit, openMerge, openMap, tabs, openTab }: {
+  searchHref, openSplit, openMerge, markDependency, openMap, tabs, openTab }: {
   draft: OrderedDraft
   editor: Editor | null
   editable: boolean
@@ -23,16 +24,19 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   searchHref?: string
   openSplit: () => void
   openMerge: () => void
+  markDependency: () => void
   openMap?: () => void
   tabs: readonly ContractTab[]
   openTab: (href: string) => void
 }) {
   const t = useTranslations("palette")
   const proposalText = useTranslations("clauseProposal")
+  const linkText = useTranslations("clauseLink")
   const { dialog, search, query, setQuery, show, close, navigate } = usePalette()
   const editing = useEditorState({ editor, selector: ({ editor }) => ({
     undo: editor?.can().undo() ?? false, redo: editor?.can().redo() ?? false,
     split: editor ? Boolean(clauseSplitPoint(editor)) : false, merge: editor ? Boolean(adjacentClauses(editor)) : false,
+    dependency: editor ? Boolean(dependencySelection(editor.state.selection)) : false,
   }) })
 
   const noteSelection = useEditorState({ editor, selector: ({ editor }) => editor && selectionForNote(editor.state.selection) })
@@ -43,6 +47,7 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
     if (editing?.redo) actions.push({ id: "redo", label: t("redo"), run: () => editor.chain().focus().redo().run() })
     if (editing?.split) actions.push({ id: "split-clause", label: t("split"), run: openSplit })
     if (editing?.merge) actions.push({ id: "merge-clause", label: t("merge"), run: openMerge })
+    if (editing?.dependency) actions.push({ id: "mark-dependency", label: linkText("dependency.mark"), run: markDependency })
   }
   if (openMap) actions.push({ id: "link-map", label: t("linkMap"), run: openMap })
   if (versionsHref) actions.push({ id: "versions", label: t("versions"), run: () => window.location.assign(versionsHref) })
