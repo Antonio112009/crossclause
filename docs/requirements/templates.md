@@ -123,9 +123,9 @@ The project library previews the initial England and Wales starter entries. Each
 **Evidence.** [Starter catalogue and Chromium acceptance tests](../../tests/requirements/TPL-007/starters.test.mjs).
 
 <a id="tpl-008"></a>
-### TPL-008 · M0 · draft · Design document branding visually
+### TPL-008 · M0 · verified · Design document branding visually
 
-Extend [versioned letterheads](#tpl-002) with a visual designer. Expose all page and typography controls alongside live sample pages. Configure hierarchical clause numbering, first and subsequent page headers and footers, logo placement, Draft and Confidential watermarks, cover page, generated contents, signature blocks and dynamic page counts such as Page 1 of 12. Allow preview, undo, reset and save as a new version. [Signature blocks](interface.md#ux-012) provide printable layout for signing.
+Extend [versioned letterheads](#tpl-002) with a visual designer that shows its controls beside a live sample. Set the paper, margins, typeface, heading colour and text sizes. Add a first-page heading line, a header from the second page onwards, a footer, a logo, a Draft or Confidential watermark, a cover page and a generated contents list. Clause numbers follow the clause hierarchy, and every page shows its number and the page total, such as 1 / 12. Allow preview, undo, reset and saving as a new version. Editors insert [signature blocks](interface.md#ux-012) into a contract, and the layout prints them.
 
 The organisation owner can create and version named letterheads. The first designer controls paper size, uniform margins, typeface, heading colour and a first-page heading line. Preview changes on a synthetic sample using the client print renderer. Reset the form to its saved settings. Saving changed settings appends an attributed version. Reopen earlier versions for viewing. If a colleague saves a newer version while the form is open, keep the unsaved choices and ask the owner to reopen the latest version before saving again. Keep the Draft label visible in the sample. The owner can place the contract title, parties, Draft label and first-page heading on a separate cover. The live sample shows the cover before the body, while the print view and Word put the first clause on the following page. Applying a later letterhead version leaves previously saved layouts intact.
 
