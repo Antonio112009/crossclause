@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { getLocale, getTranslations } from "next-intl/server"
-import { ArrowRight, Building2 } from "lucide-react"
+import { ArrowRight, Shield, ShieldCheck } from "lucide-react"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { NameForm } from "@/components/name-form"
@@ -42,46 +42,51 @@ export default async function WorkspacePage() {
     <span className="identity-account">{identity.actor.name}</span>
     <SignOutButton label={t("signOut")} failureLabel={t("signOutFailed")} />
   </>}>
-    <header className="workspace-intro project-heading">
-      <h1>{t("heading")}</h1>
-      <InterfaceLanguageForm key={locale} locale={locale} label={language("label")} apply={language("apply")} saving={language("saving")} />
-    </header>
-    {!identity.factorConfirmed && <p className="mb-4">
-      <Link href="/sign-in/second-factor" className="stored-project-link">{t("setUpSecondFactor")}</Link>
-    </p>}
-    <div className="organisation-create">
-      <NameForm action={addOrganisation.bind(null, randomUUID())} label={t("organisationName")}
-        createLabel={t(identity.factorConfirmed ? "create" : "createTrial")} pendingLabel={t("creating")} nameLimit={organisationNameLimit} />
+    <h1 className="home-heading">{t("heading")}</h1>
+    <div className="home-layout">
+      <div className="home-main">
+        {cards.length ? <ul className="organisation-list home-organisations">
+          {cards.map(organisation => <li key={organisation.id}>
+            <Link href={"/workspace/" + organisation.id} className="organisation-link" prefetch={false}>
+              <span className="file-icon home-initial" aria-hidden="true">{Array.from(organisation.name)[0]}</span>
+              <span className="organisation-title">
+                <strong>{organisation.name}</strong>
+                <span className="role-label">{t(`roles.${organisation.role}`)}</span>
+              </span>
+              <ArrowRight size={18} aria-hidden="true" />
+            </Link>
+            <div className="home-workload">
+              {typeof organisation.reviews === "number" ? <Link data-waiting={organisation.reviews > 0}
+                href={`/workspace/${organisation.id}/reviews`} prefetch={false}>
+                {t("reviewCount", { count: organisation.reviews })}
+              </Link> : organisation.reviews === undefined && <p role="status">{t("reviewsUnavailable")}</p>}
+              {typeof organisation.questions === "number" ? <Link data-waiting={organisation.questions > 0}
+                href={`/workspace/${organisation.id}/questions`} prefetch={false}>
+                {t("questionCount", { count: organisation.questions })}
+              </Link> : organisation.questions === undefined && <p role="status">{t("questionsUnavailable")}</p>}
+              {typeof organisation.flags === "number" ? <Link data-waiting={organisation.flags > 0}
+                href={`/workspace/${organisation.id}/questions#open-clause-flags`} prefetch={false}>
+                {t("flagCount", { count: organisation.flags })}
+              </Link> : organisation.flags === undefined && <p role="status">{t("flagsUnavailable")}</p>}
+            </div>
+            {organisation.activity !== null && <RecentActivity organisationId={organisation.id} activity={organisation.activity ?? null} compact />}
+          </li>)}
+        </ul> : <section className="identity-card organisation-empty">
+          <h2>{t("empty")}</h2>
+        </section>}
+        <section className="home-create" aria-labelledby="new-organisation">
+          <h2 id="new-organisation">{t("newOrganisation")}</h2>
+          <NameForm action={addOrganisation.bind(null, randomUUID())} label={t("organisationName")}
+            createLabel={t(identity.factorConfirmed ? "create" : "createTrial")} pendingLabel={t("creating")} nameLimit={organisationNameLimit} />
+        </section>
+      </div>
+      <section className="home-account" aria-labelledby="account-settings">
+        <h2 id="account-settings">{t("account")}</h2>
+        {identity.factorConfirmed
+          ? <p className="home-security"><ShieldCheck size={18} aria-hidden="true" />{t("secondFactorOn")}</p>
+          : <Link href="/sign-in/second-factor" className="home-security"><Shield size={18} aria-hidden="true" />{t("setUpSecondFactor")}</Link>}
+        <InterfaceLanguageForm key={locale} locale={locale} label={language("label")} apply={language("apply")} saving={language("saving")} />
+      </section>
     </div>
-    {cards.length ? <ul className="organisation-list home-organisations">
-      {cards.map(organisation => <li key={organisation.id}>
-        <Link href={"/workspace/" + organisation.id} className="organisation-link" prefetch={false}>
-          <span className="file-icon" aria-hidden="true"><Building2 size={20} /></span>
-          <span className="organisation-title">
-            <strong>{organisation.name}</strong>
-            <span className="role-label">{t(`roles.${organisation.role}`)}</span>
-          </span>
-          <ArrowRight size={18} aria-hidden="true" />
-        </Link>
-        {typeof organisation.reviews === "number" && <Link className="home-workload-link stored-project-link"
-          href={`/workspace/${organisation.id}/reviews`} prefetch={false}>
-          {t("reviewCount", { count: organisation.reviews })}
-        </Link>}
-        {organisation.reviews === undefined && <p className="home-workload-link" role="status">{t("reviewsUnavailable")}</p>}
-        {typeof organisation.questions === "number" && <Link className="home-workload-link stored-project-link"
-          href={`/workspace/${organisation.id}/questions`} prefetch={false}>
-          {t("questionCount", { count: organisation.questions })}
-        </Link>}
-        {organisation.questions === undefined && <p className="home-workload-link" role="status">{t("questionsUnavailable")}</p>}
-        {typeof organisation.flags === "number" && <Link className="home-workload-link stored-project-link"
-          href={`/workspace/${organisation.id}/questions#open-clause-flags`} prefetch={false}>
-          {t("flagCount", { count: organisation.flags })}
-        </Link>}
-        {organisation.flags === undefined && <p className="home-workload-link" role="status">{t("flagsUnavailable")}</p>}
-        {organisation.activity !== null && <RecentActivity organisationId={organisation.id} activity={organisation.activity ?? null} compact />}
-      </li>)}
-    </ul> : <section className="identity-card organisation-empty">
-      <h2>{t("empty")}</h2>
-    </section>}
   </IdentityShell></RecheckOnRestore>
 }

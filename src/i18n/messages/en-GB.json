@@ -75,7 +75,10 @@
       "reader": "reader"
     },
     "createTrial": "Create trial organisation",
-    "setUpSecondFactor": "Set up two-factor authentication"
+    "setUpSecondFactor": "Set up two-factor authentication",
+    "secondFactorOn": "Two-factor authentication is on",
+    "newOrganisation": "New organisation",
+    "account": "Your account"
   },
   "findingAssignment": {
     "change": "Assign responsibility",
