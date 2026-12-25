@@ -7,6 +7,7 @@ import type { DraftingGuidance } from "./drafting-questions"
 import type { RevisionLetterhead } from "./letterheads"
 import type { ReviewDates } from "./review-dates"
 import type { TextVariable, TextVariableSources } from "./text-variables"
+import type { WorkspaceMenuContent } from "./workspace-menu"
 
 export type DraftSave = { requestId: string; base: number; draft: OrderedDraft; editorSessionId?: string }
 export type ConfirmedDraft = { revision: number; draft: OrderedDraft; savedAt?: string; governingLaw?: string | null; letterhead?: RevisionLetterhead | null; reviewDates?: ReviewDates; briefRole?: string | null }
@@ -45,7 +46,9 @@ export type StoredDraft = {
   variableSources?: TextVariableSources
   copySubstitutions?: TextVariable[]
   referencesHref?: string
-  projectMapHref?: string
+  projectMap?: { id: string; href: string; data: string }
+  menu?: WorkspaceMenuContent
+  menuHidden?: boolean
   notesHref?: string
   rationaleHref?: string
   proposalsHref?: string

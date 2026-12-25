@@ -41,13 +41,6 @@ export function linkMap(draft: OrderedDraft) {
   return { links, unresolved }
 }
 
-// A chain ends at the last step the working draft still supports.
-export function currentChain<Id extends string>(chain: readonly Id[], order: readonly Id[], links: readonly { from: Id; to: Id }[]) {
-  const end = chain.findIndex((id, index) => index === 0 ? !order.includes(id)
-    : !links.some(link => link.from === chain[index - 1] && link.to === id))
-  return end < 0 ? [...chain] : chain.slice(0, end)
-}
-
 const contextLength = 90
 
 export type LinkQuote = { before: string; words: string; after: string }

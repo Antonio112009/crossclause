@@ -66,7 +66,7 @@ try {
   const otherId = randomUUID()
   assert(await createContract(pool, { ...scope, contractId: otherId }, "Second open agreement"))
   await page.goto(contract.replace(scope.contractId, otherId))
-  await page.locator(".breadcrumbs").getByText("Second open agreement", { exact: true }).waitFor()
+  await page.getByRole("navigation", { name: "Open contracts", exact: true }).getByRole("link", { name: "Second open agreement", exact: true }).waitFor()
   await page.goto(contract + "?clause=services")
   await page.getByRole("heading", { name: title, exact: true, level: 1 }).waitFor()
   const canvas = page.getByTestId("canvas")

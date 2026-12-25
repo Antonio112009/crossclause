@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from "node:crypto"
+import { cookies } from "next/headers"
 import { notFound } from "next/navigation"
 import Link from "next/link"
 import { getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
+import { workspaceMenu } from "@/app/workspace/_menu"
 import { ContractWorkspace } from "@/components/contract-workspace"
 import { governingLawName } from "@/lib/governing-law"
 import { unfilledMarkerEvidence } from "@/lib/draft-integrity"
@@ -12,6 +14,7 @@ import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { contractLink, parseContractLink, type ContractLinkQuery } from "@/lib/contract-links"
 import { contractTabStorageKey, readContractTab } from "@/lib/contract-tabs"
 import { findStarterVersion } from "@/lib/starter-templates"
+import { editorMenuCookie } from "@/lib/workspace-menu"
 import { readClauseNote } from "@/server/contract-notes"
 import { readContract } from "@/server/contracts"
 import { readCopySubstitutions } from "@/server/copy-substitutions"
@@ -131,7 +134,9 @@ export default async function ContractPage({ params, searchParams }: {
       projectClientNames: contractHref + "/settings/project-client-names",
     } : undefined,
     referencesHref: fixed ? undefined : contractHref + "/references",
-    projectMapHref: fixed ? undefined : `${projectHref}/map?contract=${contractId}`,
+    projectMap: fixed ? undefined : { id: `${projectId}/${contractId}`.toLowerCase(), href: `${projectHref}/map?contract=${contractId}`, data: projectHref + "/map/data" },
+    menu: workspaceMenu(await getTranslations("workspaceMenu"), organisation, project).projectMenu,
+    menuHidden: (await cookies()).get(editorMenuCookie)?.value === "hidden",
     draftingGuidance,
     integrityStarter: starter && { title: starter.title, version: starter.version, clauses: starter.clauses },
     notesHref: !fixed && organisation.role !== "reader" ? contractHref + "/notes" : undefined,

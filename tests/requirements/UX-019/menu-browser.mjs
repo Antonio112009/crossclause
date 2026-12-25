@@ -136,6 +136,32 @@ try {
   await owner.getByRole("textbox").first().waitFor()
   assert.equal(await menu(owner).count(), 0)
 
+  // In a contract a narrower screen opens the menu over the page, and a click on the text or Escape closes it.
+  for (const close of [() => owner.keyboard.press("Escape"), () => owner.getByRole("complementary", { name: "Reference inspector" }).click()]) {
+    await toggle(owner).click()
+    assert.deepEqual(await labels(owner), [...projectSections, "Manage access", "Project settings"])
+    await close()
+    await menu(owner).waitFor({ state: "hidden" })
+  }
+  await toggle(owner).click()
+  await menu(owner).getByRole("link", { name: "Folders", exact: true }).click()
+  await owner.waitForURL(projectUrl + "/folders")
+  // A wide one keeps it beside the text and remembers the choice apart from the other pages.
+  await owner.setViewportSize({ width: 1440, height: 900 })
+  await owner.goto(projectUrl + "/contracts/" + contractId)
+  await menu(owner).waitFor()
+  assert.equal(await menu(owner).locator('[aria-current="true"]').textContent(), "Contracts")
+  const [beside, text] = [await menu(owner).boundingBox(), await owner.getByTestId("canvas").boundingBox()]
+  assert(beside.x + beside.width <= text.x)
+  await toggle(owner).click()
+  await menu(owner).waitFor({ state: "hidden" })
+  await owner.reload()
+  await owner.getByRole("textbox").first().waitFor()
+  assert.equal(await menu(owner).count(), 0)
+  await owner.goto(projectUrl)
+  await menu(owner).waitFor()
+  await owner.setViewportSize({ width: 1280, height: 800 })
+
   const colleagues = [
     ["reader", ["Notifications"], ["Contracts", "Folders", "Link map", "Search project", "Clients"]],
     ["reviewer", ["Contracts awaiting my review", "Open drafting questions", "Notifications"],

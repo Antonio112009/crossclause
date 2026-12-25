@@ -13,19 +13,21 @@ const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
 const browser = await chromium.launch()
-const dialog = page => page.getByRole("dialog", { name: "Open another contract", exact: true })
-const trigger = page => page.getByRole("button", { name: "Open another contract", exact: true })
 const strip = page => page.getByRole("navigation", { name: "Open contracts", exact: true })
-const titles = (page, group) => dialog(page).getByRole("region", { name: group, exact: true }).getByRole("link").allTextContents()
+const newTab = page => strip(page).getByRole("link", { name: "New tab", exact: true })
+const chooser = page => page.getByRole("main")
+const titles = async (page, group) => (await chooser(page).getByRole("region", { name: group, exact: true }).getByRole("link").allInnerTexts())
+  .map(title => title.replace(/\s*\n+\s*/g, " · "))
 
 async function openContract(page, address) {
   await page.goto(address)
   await page.locator(".ProseMirror").waitFor()
 }
 
-async function openList(page) {
-  await trigger(page).click()
-  await dialog(page).getByText("Loading contracts…", { exact: true }).waitFor({ state: "detached" })
+async function openNewTab(page) {
+  await newTab(page).click()
+  await page.waitForURL(/\/open$/)
+  await chooser(page).getByRole("status").filter({ hasText: /^$/ }).waitFor({ state: "attached" })
 }
 
 try {
@@ -55,34 +57,35 @@ try {
   for (let release = 1; release <= 9; release++) await contract(mobile, `App release ${release}`)
 
   await openContract(owner, services)
-  assert.equal(await strip(owner).count(), 0)
-  await openList(owner)
-  assert.deepEqual(await titles(owner, "Website relaunch"), ["Statement of work"])
-  assert.equal((await titles(owner, "Other projects"))[0], "App release 9 Mobile app")
-  assert.deepEqual(await titles(owner, "Project"), ["All contracts in this project", "New contract"])
-  await owner.keyboard.press("Escape")
-  await dialog(owner).waitFor({ state: "hidden" })
-  assert(await trigger(owner).evaluate(control => control === document.activeElement))
+  await openNewTab(owner)
+  assert.equal(owner.url(), relaunchPage + "/open")
+  assert.equal(await newTab(owner).getAttribute("aria-current"), "page")
+  assert.deepEqual(await titles(owner, "Website relaunch"), ["Statement of work", "Website services"])
+  assert.equal((await titles(owner, "Other projects"))[0], "App release 9 · Mobile app")
+  assert.equal(await chooser(owner).getByRole("link", { name: "New contract", exact: true }).getAttribute("href"),
+    new URL(relaunchPage).pathname + "/contracts/new")
+  await strip(owner).getByRole("link", { name: "Close New tab", exact: true }).click()
+  await owner.waitForURL(services)
 
-  // Typing narrows the list by project too, and Enter opens the first result in a tab of its own.
-  await openList(owner)
+  // Typing narrows the list by project too. The chosen contract takes the place of the new tab.
+  await openNewTab(owner)
+  await owner.waitForFunction(() => document.activeElement?.getAttribute("type") === "search")
   await owner.keyboard.type("mobile release 3")
-  await dialog(owner).getByRole("link", { name: "App release 3 Mobile app", exact: true }).waitFor()
-  await dialog(owner).getByRole("link", { name: "App release 9 Mobile app", exact: true }).waitFor({ state: "detached" })
+  await chooser(owner).getByRole("link", { name: /App release 3/ }).waitFor()
+  assert.deepEqual(await titles(owner, "Other projects"), ["App release 3 · Mobile app"])
   await owner.keyboard.press("ControlOrMeta+a")
   await owner.keyboard.type("statement")
-  await dialog(owner).getByRole("link", { name: "Statement of work", exact: true }).waitFor()
-  await owner.keyboard.press("Enter")
+  await chooser(owner).getByRole("link", { name: "Statement of work", exact: true }).click()
   await owner.waitForURL(statement)
   await strip(owner).getByRole("link", { name: "Website services", exact: true }).waitFor()
-  assert.equal(await trigger(owner).count(), 1)
-  assert.equal(await strip(owner).getByRole("button", { name: "Open another contract", exact: true }).count(), 1)
+  assert.equal(await strip(owner).getByRole("listitem").count(), 2)
+  assert.equal(await newTab(owner).count(), 1)
 
   // A failed list says so and still leads to the project.
   await owner.route("**/quick-search?**", route => route.abort())
-  await openList(owner)
-  await dialog(owner).getByText("The contract list is unavailable. You can still open the project.", { exact: true }).waitFor()
-  await dialog(owner).getByRole("link", { name: "All contracts in this project", exact: true }).click()
+  await newTab(owner).click()
+  await chooser(owner).getByText("The contract list is unavailable. You can still open the project.", { exact: true }).waitFor()
+  await chooser(owner).getByRole("link", { name: "All project contracts", exact: true }).click()
   await owner.waitForURL(relaunchPage)
   await owner.unroute("**/quick-search?**")
 
@@ -108,17 +111,15 @@ try {
   await owner.route("**/*", route => route.request().method() === "POST" ? route.abort() : route.continue())
   await owner.locator(".clause-body p").first().click()
   await owner.keyboard.type("Unsaved wording")
-  await openList(owner)
-  await dialog(owner).getByRole("link", { name: "Statement of work", exact: true }).click()
-  await dialog(owner).getByText("Save your changes before switching tabs.", { exact: true }).waitFor()
+  await newTab(owner).click()
+  await strip(owner).getByText("Save your changes before switching tabs.", { exact: true }).waitFor()
   assert.equal(owner.url(), services)
-  await owner.keyboard.press("Escape")
   await owner.unroute("**/*")
   await owner.locator(".clause-body p").first().click()
   await owner.keyboard.type(".")
   await owner.locator(".contract-status").getByText(/^Saved/).first().waitFor()
 
-  // A phone keeps the list on one line with the tabs and the map in View.
+  // A phone keeps the tabs on one line and the map in View.
   await owner.setViewportSize({ width: 390, height: 844 })
   assert.equal(await map.isVisible(), false)
   assert((await strip(owner).boundingBox()).height < 50)
@@ -127,8 +128,8 @@ try {
   await owner.getByRole("menuitemradio", { name: "Link map", exact: true }).click()
   await owner.getByRole("heading", { name: "Link map", exact: true }).waitFor()
   await owner.getByRole("button", { name: "Back to the text", exact: true }).click()
-  await openList(owner)
-  await owner.keyboard.press("Escape")
+  await openNewTab(owner)
+  assert.equal(await owner.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0)
   await owner.setViewportSize({ width: 1440, height: 900 })
   await owner.getByRole("link", { name: "Crossclause home", exact: true }).click()
   await owner.waitForURL(origin + "/workspace")
@@ -140,10 +141,13 @@ try {
   await registerColleague(owner, reader, viewer)
   await enrolFirstSession(reader, { origin, ...viewer })
   await openContract(reader, services)
-  await openList(reader)
-  assert.deepEqual(await titles(reader, "Website relaunch"), ["Statement of work"])
-  assert.equal(await dialog(reader).getByRole("region", { name: "Other projects", exact: true }).count(), 0)
-  assert.deepEqual(await titles(reader, "Project"), ["All contracts in this project"])
+  await openNewTab(reader)
+  // The latest saved contract comes first.
+  assert.deepEqual(await titles(reader, "Website relaunch"), ["Website services", "Statement of work"])
+  assert.equal(await chooser(reader).getByRole("region", { name: "Other projects", exact: true }).count(), 0)
+  assert.equal(await chooser(reader).getByRole("link", { name: "New contract", exact: true }).count(), 0)
+  const outside = `${organisation}/projects/${mobile.projectId}/open`
+  assert.equal((await reader.goto(outside)).status(), 404)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

@@ -20,7 +20,7 @@ import { SnapshotDialog } from "@/components/snapshot-dialog"
 import { ContractTabs, useContractTabs } from "@/components/contract-tabs"
 import { OrganisationSwitch } from "@/components/organisation-switch"
 import { HomeLink } from "@/components/brand"
-import { ContractPicker } from "@/components/contract-picker"
+import { useWorkspaceMenu, WorkspaceMenu, WorkspaceMenuToggle } from "@/components/workspace-menu"
 import { ContractShare } from "@/components/contract-share"
 import { ContractFileMenu } from "@/components/contract-file-menu"
 import { ContractCommands } from "@/components/contract-commands"
@@ -66,6 +66,7 @@ import { numberedClauseMentions } from "@/lib/numbered-clause-mentions"
 import { documentFootnotes } from "@/lib/document-footnotes"
 import { draftTextVariables, pendingCopySubstitutions, type TextVariable } from "@/lib/text-variables"
 import type { StoredDraft } from "@/lib/draft-save"
+import { editorMenuCookie } from "@/lib/workspace-menu"
 import {
   addClauseInEditor, clauseAt, clauseTitleLimit, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
   applyClauseMove, initialOrder, readDraft, referenceRelationships, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetTitle,
@@ -516,6 +517,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   useEffect(() => {
     if (live.status === "connected") resumeSave.current?.()
   }, [live.status])
+  const menu = useWorkspaceMenu(stored?.menuHidden ?? false, editorMenuCookie)
   const contractTabs = useContractTabs(stored?.tabs, stored?.projectHref, unsaved)
   useEffect(() => {
     if (!unsaved) return
@@ -1126,14 +1128,18 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     </section>
   </IdentityShell>
 
-  const picker = stored && <ContractPicker organisationId={stored.tabs.organisationId} contractHref={stored.contractHref} canCreate={canWrite} unsaved={unsaved}
-    project={{ id: stored.projectHref.split("/").at(-1)!, name: stored.project, href: stored.projectHref }} />
-
-  return <div ref={workspace} className="workspace" data-reading={reading} data-stored={Boolean(stored)} data-tabs={Boolean(stored) && contractTabs.strip}
+  return <div ref={workspace} className="workspace" data-reading={reading} data-stored={Boolean(stored)} data-tabs={Boolean(stored)}
+    data-menu={stored?.menu && !menu.collapsed ? "shown" : undefined} data-menu-open={menu.open || undefined}
     data-appearance={darkAppearance ? "dark" : "light"}
+    onPointerDown={event => {
+      if (menu.open && !(event.target as Element).closest(".workspace-menu, .workspace-menu-toggle")) menu.setOpen(false)
+    }}
     onKeyDown={event => {
       if (event.key !== "Escape") return
-      if (editable && clauseForm) cancelClause()
+      if (menu.open) {
+        menu.setOpen(false)
+        event.currentTarget.querySelector<HTMLElement>(".workspace-menu-toggle:not([data-wide])")?.focus()
+      } else if (editable && clauseForm) cancelClause()
       else if (viewed || footnote || mobileInspector) closeInspector()
       else if (outlineVisible) {
         setOutlineVisible(false)
@@ -1144,6 +1150,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     {pendingMove && <ClauseMoveReview move={pendingMove} stale={!canWrite || editor?.state.doc !== pendingMove.source}
       cancel={() => setPendingMove(undefined)} apply={() => confirmMove(pendingMove)} />}
     <header className="topbar">
+      {stored?.menu && <WorkspaceMenuToggle label={stored.menu.label} menu={menu} />}
       <HomeLink />
       {stored ? <div className="breadcrumbs">
         <OrganisationSwitch organisationId={stored.tabs.organisationId} organisationName={stored.organisation}
@@ -1151,7 +1158,6 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           saveError={remote.status === "retry" || remote.status === "conflict" || remote.status === "signed-out" || remote.status === "unavailable" ? remote.status : undefined}
           save={remote.save} />
         <ChevronRight /><a href={stored.projectHref} title={stored.project}>{stored.project}</a>
-        {!contractTabs.strip && <><ChevronRight /><span aria-current="page" title={stored.title}>{stored.title}</span>{picker}</>}
       </div>
         : <div className="breadcrumbs"><span>{text("studio")}</span><ChevronRight /><span>{text("contracts")}</span></div>}
       <div className="header-end">{stored
@@ -1172,7 +1178,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       </div>
     </header>
 
-    {stored && contractTabs.strip && <ContractTabs scope={stored.tabs} navigation={contractTabs} picker={picker} />}
+    {stored?.menu && <WorkspaceMenu {...stored.menu} menu={menu} reload />}
+    {stored && <ContractTabs scope={stored.tabs} projectHref={stored.projectHref} navigation={contractTabs} />}
 
     <header className="editor-bar">
       <div className="editor-controls">
@@ -1289,7 +1296,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
     <div {...drag} className="work-area" data-inspector={inspectorVisible} data-reading={reading} data-outline-collapsed={outlineCollapsed}
       style={{ "--inspector-width": `${inspectorWidth}px` } as CSSProperties}>
-      {mapped && <ClauseLinkMap draft={draft} start={mapStart ?? active} projectMap={stored?.projectMapHref} open={selectClause}
+      {mapped && <ClauseLinkMap draft={draft} title={agreement.title} start={mapStart ?? active} open={selectClause}
+        stored={stored?.projectMap && { ...stored.projectMap, revision: remote.confirmed.revision }}
         close={() => changeDocumentView(reading || !canWrite ? "read" : "write")} />}
       <nav className="outline-pane" id={outlineId} inert={mapped}
         aria-label={showingPages ? pagesText("navigation") : t("navigation")} data-open={outlineVisible}>

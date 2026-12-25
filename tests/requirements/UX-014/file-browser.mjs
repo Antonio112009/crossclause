@@ -94,8 +94,7 @@ try {
     return [shown.filter(box => box.bottom <= area.top + 1).length, shown.filter(box => box.top >= area.bottom - 1).length]
   })
   const strip = owner.getByRole("navigation", { name: "Open contracts", exact: true })
-  assert.equal(await strip.count(), 0)
-  await owner.locator('.breadcrumbs [aria-current="page"]').getByText("Editor contract details", { exact: true }).waitFor()
+  assert.equal(await strip.getByRole("link", { name: "Editor contract details", exact: true }).getAttribute("aria-current"), "page")
   assert.equal(await owner.locator(".breadcrumbs > a").getAttribute("href"), new URL(project).pathname)
   const questionsTab = panelTab(owner, "Questions")
   assert.equal(await questionsTab.getAttribute("aria-selected"), "false")
@@ -160,7 +159,7 @@ try {
   assert(await inside(owner, ".outline-move button"))
   for (const { width, height } of [{ width: 1024, height: 768 }, { width: 1280, height: 800 }]) {
     await owner.setViewportSize({ width, height })
-    assert.deepEqual(await bars(owner), [2, 1])
+    assert.deepEqual(await bars(owner), [3, 1])
     for (const name of ["Preview saved contract", "Download DOCX draft"]) {
       const control = editorToolbar.getByRole("button", { name, exact: true })
       assert.equal(await control.locator("span").isVisible(), width === 1280)
@@ -256,13 +255,13 @@ try {
   assert.equal(await item(owner, "Save version").count(), 0)
   await owner.keyboard.press("Escape")
 
-  // A second open revision brings the strip back in place of the title. Closing it removes the strip again.
-  await strip.waitFor()
+  // A second open revision adds a tab. Closing it returns to the draft.
+  await strip.getByRole("link", { name: "Editor contract details", exact: true }).waitFor()
   assert.deepEqual(await bars(owner), [3, 1])
-  assert.equal(await owner.locator('.breadcrumbs [aria-current="page"]').count(), 0)
   await strip.getByRole("button", { name: "Close Editor contract details, revision 2", exact: true }).click()
   await owner.waitForURL(contract)
-  await strip.waitFor({ state: "detached" })
+  await strip.getByRole("link", { name: "Editor contract details", exact: true }).waitFor()
+  assert.equal(await strip.getByRole("listitem").count(), 1)
 
   await owner.goto(contract)
   await owner.route(contract, route => route.request().headers()["next-action"] ? route.abort("connectionreset") : route.continue())

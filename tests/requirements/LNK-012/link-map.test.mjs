@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { readDraft, removeClause } from "../../../src/lib/contract.ts"
-import { currentChain, linkExcerpt, linkMap } from "../../../src/lib/link-map.ts"
+import { linkExcerpt, linkMap } from "../../../src/lib/link-map.ts"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
 const link = (target, attrs) => ({ type: "reference", attrs: { target, ...attrs } })
@@ -34,17 +34,6 @@ test("LNK-012 reports links to a removed clause apart from working links", () =>
   })
 })
 
-test("LNK-012 ends a chain where the working draft no longer supports the next step", () => {
-  const draft = fixture()
-  draft.clauses.payment.content = [paragraph(link("acceptance"))]
-  draft.clauses.acceptance.content = [paragraph(link("definitions"))]
-  const chain = ["payment", "acceptance", "definitions"]
-  assert.deepEqual(currentChain(chain, draft.order, linkMap(draft).links), chain)
-  draft.clauses.acceptance.content = [paragraph(text("No link."))]
-  assert.deepEqual(currentChain(chain, draft.order, linkMap(draft).links), ["payment", "acceptance"])
-  assert.deepEqual(currentChain(chain, removeClause(draft, "payment").order, []), [])
-})
-
 test("LNK-012 quotes the referring words with a bounded context", () => {
   const draft = fixture()
   const body = { type: "clause", content: [paragraph(text("Unrelated.")),
@@ -58,5 +47,5 @@ test("LNK-012 quotes the referring words with a bounded context", () => {
   assert.equal(linkExcerpt(body, "services", numbering), undefined)
 })
 
-test("LNK-012 follows chains, shows affected clauses and returns to the same place in the text in Chromium", () =>
+test("LNK-012 shows what a clause relies on and what changes with it and returns to the same place in the text in Chromium", () =>
   runBrowserFixture("tests/requirements/LNK-012/link-map-browser.mjs"))

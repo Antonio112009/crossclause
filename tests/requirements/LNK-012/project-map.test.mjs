@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { readDraft, removeClause } from "../../../src/lib/contract.ts"
 import { referenceVariable } from "../../../src/lib/contract-references.ts"
-import { affectedNodes, projectLinkMap } from "../../../src/lib/project-link-map.ts"
+import { affectedNodes, projectLinkMap, withWorkingDraft } from "../../../src/lib/project-link-map.ts"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
 const link = target => ({ type: "reference", attrs: { target } })
@@ -62,6 +62,26 @@ test("LNK-012 reports a link to a clause removed from another contract", () => {
   assert.deepEqual([map.links, map.unresolved], [[], [{ from: "a:payment", target: "b:acceptance", wording: "clause 4 of B" }]])
   // A broken link alone does not bring in another project's contract.
   assert.deepEqual(projectLinkMap([a, { ...b, project: "Other project" }], [row(first, "a", "b", "acceptance")]).contracts.map(item => item.id), ["a"])
+})
+
+test("LNK-012 puts the working draft in place of its saved copy", () => {
+  const a = source("a", clauses => {
+    clauses.payment.content = [paragraph(outside(first, "clause 4 of B"))]
+    clauses.services.content = [paragraph(link("acceptance"))]
+  })
+  const b = source("b", clauses => { clauses.definitions.content = [paragraph(outside(second, "clause 5 of A"))] })
+  const saved = projectLinkMap([a, b], [row(first, "a", "b", "acceptance"), row(second, "b", "a", "payment")])
+  assert.deepEqual(pairs(withWorkingDraft(saved, a)), ["a:services > a:acceptance", "a:payment > b:acceptance", "b:definitions > a:payment"])
+
+  // An unsaved edit adds a link inside the draft and drops the reference to the other contract.
+  const edited = { ...a, draft: structuredClone(a.draft) }
+  edited.draft.clauses.payment.content = [paragraph(link("services"))]
+  assert.deepEqual(pairs(withWorkingDraft(saved, edited)),
+    ["a:services > a:acceptance", "a:payment > a:services", "b:definitions > a:payment"])
+  // A clause removed in the draft takes its links with it.
+  assert.deepEqual(pairs(withWorkingDraft(saved, { ...a, draft: removeClause(a.draft, "payment") })), ["a:services > a:acceptance"])
+  // Without the saved map, the draft still shows its own links.
+  assert.deepEqual(pairs(withWorkingDraft({ contracts: [], links: [], unresolved: [] }, a)), ["a:services > a:acceptance"])
 })
 
 test("LNK-012 follows a chain between contracts and projects and forgets a revoked one in Chromium", { timeout: 120_000 }, () =>

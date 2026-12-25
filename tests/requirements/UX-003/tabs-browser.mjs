@@ -18,10 +18,11 @@ try {
   for (const browserPage of [page, reader]) browserPage.setDefaultTimeout(7500)
   const button = (root, name) => root.getByRole("button", { name, exact: true })
   const link = (root, name) => root.getByRole("link", { name, exact: true })
-  // One open contract shows its title beside the project link instead of a tab strip.
+  // The strip stays with one open contract and always offers a new tab.
   const onlyTab = async (root, title) => {
-    await root.locator(".breadcrumbs").getByText(title, { exact: true }).waitFor()
-    await tabs(root).waitFor({ state: "detached" })
+    await link(tabs(root), title).waitFor()
+    await root.waitForFunction(() => document.querySelectorAll(".contract-tabs li").length === 1)
+    assert.equal(await link(tabs(root), "New tab").count(), 1)
   }
   const tabs = root => root.getByRole("navigation", { name: "Open contracts" })
   await enrolFirstSession(page, { origin, email: "owner@example.test", password })
@@ -122,6 +123,16 @@ try {
     release.resolve()
     await page.unroute(catalogue)
   }
+  await onlyTab(page, appendixTitle)
+
+  // Closing the last contract leaves a new tab, which lists what to open next and closes back to the project.
+  await button(tabs(page), "Close " + appendixTitle).tap()
+  await page.waitForURL(appendix.project + "/open")
+  assert.equal(await link(tabs(page), "New tab").getAttribute("aria-current"), "page")
+  assert.equal(await tabs(page).getByRole("listitem").count(), 1)
+  assert.equal(await link(tabs(page), "Close New tab").getAttribute("href"), new URL(appendix.project).pathname)
+  await link(page.getByRole("region", { name: "Restricted project", exact: true }), appendixTitle).tap()
+  await page.waitForURL(appendix.href)
   await onlyTab(page, appendixTitle)
 
   await page.goto(main.project + "/people")
