@@ -2,7 +2,7 @@
 "use client"
 
 import { useTranslations } from "next-intl"
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent, type ReactNode } from "react"
 import { authRetrySeconds } from "@/lib/auth-retry"
 import { signInLocation } from "@/lib/contract-links"
 import { PasswordInput } from "@/components/password-input"
@@ -153,7 +153,24 @@ export function SignInForm({ destination = "/workspace" }: { destination?: strin
   </section>
 }
 
-export function SetupSecondFactor({ destination }: { destination?: string }) {
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const t = useTranslations("authentication")
+  const [result, setResult] = useState<"copied" | "copyFailed">()
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      setResult("copied")
+    } catch {
+      setResult("copyFailed")
+    }
+  }
+  return <div className="entry-copy">
+    <Button type="button" variant="outline" onClick={copy}>{label}</Button>
+    <span role="status">{result && t(result)}</span>
+  </div>
+}
+
+export function SetupSecondFactor({ destination, later }: { destination?: string; later: ReactNode }) {
   const t = useTranslations("authentication")
   const [ready, setReady] = useState(false)
   useEffect(() => setReady(true), [])
@@ -197,19 +214,26 @@ export function SetupSecondFactor({ destination }: { destination?: string }) {
 
   return <section className="identity-card">
     <h1>{t("setupTitle")}</h1>
-    {!setup ? <p>{t("setupPassword")}</p> : <div className="identity-enrolment">
-      <div>
+    <p>{t(setup ? "setupSteps" : "setupPassword")}</p>
+    {setup && <ol className="entry-steps">
+      <li>
         <h2>{t("setupKey")}</h2>
         <p>{t("setupKeyHelp")}</p>
-        <code data-testid="authenticator-key">{setup.key}</code>
-      </div>
-      <div>
+        <code className="entry-key" data-testid="authenticator-key">{setup.key}</code>
+        <CopyButton text={setup.key} label={t("copyKey")} />
+      </li>
+      <li>
         <h2>{t("recoveryCodes")}</h2>
         <p>{t("recoveryCodesHelp")}</p>
-        <ul>{setup.recovery.map(code => <li key={code}><code>{code}</code></li>)}</ul>
-      </div>
-    </div>}
-    <form className="identity-form" method="post" onSubmit={submit} key={setup ? "setup" : "password"}>
+        <ul className="identity-enrolment" data-testid="recovery-codes">{setup.recovery.map(code => <li key={code}><code>{code}</code></li>)}</ul>
+        <CopyButton text={setup.recovery.join("\n")} label={t("copyRecoveryCodes")} />
+      </li>
+      <li>
+        <h2>{t("setupCode")}</h2>
+        <p>{t("setupCodeHelp")}</p>
+      </li>
+    </ol>}
+    <form className="identity-form" data-after-steps={setup ? "" : undefined} method="post" onSubmit={submit} key={setup ? "setup" : "password"}>
       <fieldset disabled={busy || !ready}>
         {setup ? <AuthInput name="code" label={t("authenticatorCode")} code autoComplete="one-time-code" /> :
           <PasswordInput label={t("password")} />}
@@ -218,7 +242,8 @@ export function SetupSecondFactor({ destination }: { destination?: string }) {
         <Button type="submit" disabled={cooldown.seconds > 0}>{t(busy ? "verifying" : setup ? "confirm" : "continue")}</Button>
       </fieldset>
     </form>
-    <div className="mt-4"><SignOutButton destination={signInLocation("sign-in", destination)} label={t("cancelSetup")} /></div>
+    <div className="entry-later">{later}</div>
+    <div className="entry-cancel"><SignOutButton destination={signInLocation("sign-in", destination)} label={t("cancelSetup")} /></div>
   </section>
 }
 
