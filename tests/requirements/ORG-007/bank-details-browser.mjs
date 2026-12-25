@@ -12,6 +12,7 @@ import { createOrganisation, listMembershipRevocations, restoreOrganisationMembe
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { searchWorkspace } from "../../../src/server/workspace-search.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { enrolFromHome } from "../../browser/enrol-from-home.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -89,7 +90,6 @@ try {
   await field(colleague, "Email").fill(member.email)
   await field(colleague, "Password").fill(password)
   await button(colleague, "Sign in").click()
-  await colleague.getByRole("link", { name: "Set up later", exact: true }).click()
   await colleague.waitForURL(origin + "/workspace")
   assert.equal((await colleague.goto(bank)).status(), 200)
   await colleague.getByRole("link", { name: "Set up or verify your second factor", exact: true }).waitFor()
@@ -97,7 +97,7 @@ try {
   assert.equal(await colleague.getByText("CedarBankCurrent", { exact: false }).count(), 0)
   await button(colleague, "Sign out").click()
   await colleague.waitForURL(origin + "/sign-in")
-  await enrolFirstSession(colleague, { origin, ...member })
+  await enrolFromHome(colleague, { origin, ...member })
   await colleague.goto(workspace)
   await colleague.getByRole("link", { name: "Bank details", exact: true }).click()
   await colleague.getByText("CedarBankCurrent", { exact: false }).waitFor()

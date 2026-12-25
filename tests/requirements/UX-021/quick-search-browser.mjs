@@ -6,6 +6,7 @@ import { chromium } from "playwright"
 import { createContract } from "../../../src/server/contracts.ts"
 import { listProjectAccess, revokeProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -195,8 +196,7 @@ try {
 
   // The account's language applies to the search and its sections.
   await owner.goto(origin + "/workspace")
-  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await owner.getByRole("button", { name: "Apply language", exact: true }).click()
+  await chooseLanguage(owner, "ru")
   await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await owner.goto(organisation)
   const translated = owner.getByRole("dialog", { name: "Быстрый поиск", exact: true })

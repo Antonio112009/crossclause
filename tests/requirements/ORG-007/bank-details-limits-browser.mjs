@@ -117,7 +117,6 @@ try {
   await editor.getByLabel("Email", { exact: true }).fill(colleague.email)
   await editor.getByLabel("Password", { exact: true }).fill(password)
   await button(editor, "Sign in").click()
-  await editor.getByRole("link", { name: "Set up later", exact: true }).click()
   await editor.waitForURL(origin + "/workspace")
   assert.equal((await editor.goto(paymentPath)).status(), 200)
   await editor.getByText("Confirm your second factor in this session to preview bank details for inclusion.", { exact: false }).waitFor()

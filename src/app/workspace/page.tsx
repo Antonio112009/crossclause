@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { getLocale, getTranslations } from "next-intl/server"
-import { ArrowRight, ChevronDown, Lock, Plus, Shield, ShieldCheck } from "lucide-react"
+import { ArrowRight, ChevronDown, Lock, Plus, Shield, ShieldCheck, UserRound } from "lucide-react"
 import { HomePopover } from "@/components/home-popover"
 import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
@@ -42,7 +42,7 @@ export default async function WorkspacePage() {
   }))
   return <RecheckOnRestore><IdentityShell wide language={locale} actions={
     <HomePopover className="home-account" variant="ghost" title={t("account")} label={`${identity.actor.name}, ${t("account")}`}
-      trigger={<><span className="identity-account">{identity.actor.name}</span><ChevronDown data-icon="inline-end" aria-hidden="true" /></>}>
+      trigger={<><UserRound data-icon="inline-start" aria-hidden="true" /><span className="identity-account">{identity.actor.name}</span><ChevronDown data-icon="inline-end" aria-hidden="true" /></>}>
       {identity.factorConfirmed && <p className="home-security"><ShieldCheck size={18} aria-hidden="true" />{t("secondFactorOn")}</p>}
       {!identity.factorConfirmed && <p className="home-security"><Shield size={18} aria-hidden="true" />{t("secondFactorOff")}</p>}
       <InterfaceLanguageForm key={locale} locale={locale} label={language("label")} apply={language("apply")} saving={language("saving")} />

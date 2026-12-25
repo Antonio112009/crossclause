@@ -72,7 +72,7 @@ printf '%s' "$owner_password" | docker compose run --rm -T --no-deps owner provi
 unset owner_password
 ```
 
-Sign in at `/sign-in`. To open the organisation created during provisioning, enrol a time-based authenticator and save the recovery codes offline. To try the app first, choose **Set up later** and then **Create trial organisation** on Home. After enrolling an authenticator, an owner can set the organisation requirement under **Security**. Home only lists organisations the current session may open.
+Sign in at `/sign-in`. To open the organisation created during provisioning, enrol a time-based authenticator and save the recovery codes offline. To try the app first, choose **Set up later**, open **New organisation** on Home and choose **Create trial organisation**. After enrolling an authenticator, an owner can set the organisation requirement under **Security**. Home only lists organisations the current session may open.
 
 The content-free `/api/ready` endpoint returns HTTP 204 when both database logins can read their required schema objects. Test the HTTPS proxy separately from the local readiness probe.
 

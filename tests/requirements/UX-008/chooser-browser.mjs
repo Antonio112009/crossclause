@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 import { createContract } from "../../../src/server/contracts.ts"
@@ -142,8 +143,7 @@ try {
   assert.equal(await recent(owner).count(), 0)
 
   await editor.goto(origin + "/workspace")
-  await editor.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await button(editor, "Apply language").click()
+  await chooseLanguage(editor, "ru")
   await editor.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await editor.goto(chooser)
   const russianMethods = editor.getByRole("region", { name: "Как вы хотите начать?", exact: true })

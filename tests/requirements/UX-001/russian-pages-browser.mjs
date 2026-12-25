@@ -14,6 +14,7 @@ import { changeOrganisationIsolation, readOrganisationIsolation } from "../../..
 import { createProjectFolder } from "../../../src/server/project-folders.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -88,8 +89,7 @@ try {
   }
 
   await page.goto(origin + "/workspace")
-  await page.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await button(page, "Apply language").click()
+  await chooseLanguage(page, "ru")
   await page.getByRole("heading", { name: "Организации", exact: true }).waitFor()
 
   const documentText = [...new Set([

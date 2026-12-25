@@ -79,3 +79,30 @@ The separate renderer image includes [Playwright 1.66.1](https://github.com/micr
 ## Page thumbnails
 
 The editor distributes the browser build and worker from [PDF.js 6.5.438](https://github.com/mozilla/pdf.js/releases/tag/v6.5.438), Copyright 2024 Mozilla Foundation, under [Apache-2.0](https://github.com/mozilla/pdf.js/blob/v6.5.438/LICENSE). The production image retains the exact npm package and its licence at `node_modules/pdfjs-dist/LICENSE`.
+
+## uqr 0.1.3
+
+The enrolment page draws its QR code with [uqr](https://www.npmjs.com/package/uqr/v/0.1.3).
+
+MIT License
+
+Copyright (c) Project Nayuki
+Copyright (c) 2023 Anthony Fu <https://github.com/antfu>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

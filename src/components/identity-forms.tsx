@@ -175,6 +175,7 @@ export function SetupSecondFactor({ destination, later }: { destination?: string
   const t = useTranslations("authentication")
   const [ready, setReady] = useState(false)
   useEffect(() => setReady(true), [])
+  const [manual, setManual] = useState(false)
   const [setup, setSetup] = useState<{ uri: string; key: string; recovery: string[] }>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -231,12 +232,13 @@ export function SetupSecondFactor({ destination, later }: { destination?: string
         <h2>{t("setupScan")}</h2>
         <p>{t("setupScanHelp")}</p>
         <SetupCode uri={setup.uri} label={t("setupQr")} />
-        <details>
-          <summary>{t("setupManual")}</summary>
+        <button className="identity-text-button" type="button" aria-expanded={manual} aria-controls="setup-key"
+          onClick={() => setManual(!manual)}>{t("setupManual")}</button>
+        <div id="setup-key" hidden={!manual}>
           <p>{t("setupKeyHelp")}</p>
           <code className="entry-key" data-testid="authenticator-key">{setup.key}</code>
           <CopyButton text={setup.key} label={t("copyKey")} />
-        </details>
+        </div>
       </li>
       <li>
         <h2>{t("recoveryCodes")}</h2>

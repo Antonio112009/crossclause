@@ -47,7 +47,9 @@ try {
   const reviewLink = (name, revision) => page.getByRole("link", { name: `Revision ${revision} · ${name}`, exact: true })
 
   await page.goto(home)
-  await workload(primaryCard, 0).click()
+  await primaryCard.getByText("Nothing is waiting for you.", { exact: true }).waitFor()
+  assert.equal(await primaryCard.getByRole("link", { name: /awaiting my review/ }).count(), 0)
+  await page.goto(queue)
   await page.getByText("No contracts are awaiting your review.", { exact: true }).waitFor()
 
   for (const [index, owner] of [scope, second, isolated].entries()) {
@@ -69,8 +71,10 @@ try {
   await submit(isolated, 1, "Isolated agreement for review")
 
   await page.goto(home)
-  await isolatedCard.getByRole("link", { name: /Synthetic isolated owner workspace/ }).waitFor()
-  assert.equal(await isolatedCard.getByRole("link", { name: /awaiting my review/ }).count(), 0)
+  await isolatedCard.getByText("Isolated", { exact: true }).waitFor()
+  await workload(isolatedCard, 1).waitFor()
+  await isolatedCard.getByRole("link", { name: /Synthetic review agreement 3/ }).waitFor()
+  assert.equal(await primaryCard.getByRole("link", { name: /Synthetic review agreement 3/ }).count(), 0)
   await workload(primaryCard, 2).click()
   await page.waitForURL(queue)
   assert.equal(await page.getByRole("heading", { name: "Synthetic review agreement 1", exact: true }).count(), 1)
@@ -99,6 +103,7 @@ try {
   try {
     await page.goto(home)
     await primaryCard.getByRole("status").getByText("The review queue is unavailable.", { exact: true }).waitFor()
+    assert.equal(await primaryCard.getByText("Nothing is waiting for you.", { exact: true }).count(), 0)
     assert.equal(await primaryCard.getByRole("link", { name: /awaiting my review/ }).count(), 0)
     await page.goto(queue)
     await page.getByRole("status").getByText("The review queue is unavailable.", { exact: true }).waitFor()

@@ -17,6 +17,7 @@ import { saveProjectHold } from "../../../src/server/project-holds.ts"
 import { saveProjectRetention } from "../../../src/server/project-retention.ts"
 import { createProjectTemplate } from "../../../src/server/project-templates.ts"
 import { createProject, readProjectDeletionReview, requestArchivedProjectDeletion } from "../../../src/server/projects.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -315,8 +316,7 @@ try {
   assert.equal((await owner.request.get(projectHistory + "?before=invalid")).status(), 404)
 
   await owner.goto(origin + "/workspace")
-  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await owner.getByRole("button", { name: "Apply language", exact: true }).click()
+  await chooseLanguage(owner, "ru")
   await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await owner.goto(deletionReview)
   await owner.getByRole("heading", { name: "Проверка перед удалением проекта", exact: true }).waitFor()

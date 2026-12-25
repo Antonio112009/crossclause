@@ -48,6 +48,7 @@ try {
   const first = await createProjectAndDraft(firstTitle, firstWording)
 
   await owner.goto(directory)
+  await button(owner, "New organisation").click()
   await owner.getByLabel("Organisation name", { exact: true }).fill(secondName)
   await button(owner, "Create organisation").click()
   await heading(owner, secondName).waitFor()

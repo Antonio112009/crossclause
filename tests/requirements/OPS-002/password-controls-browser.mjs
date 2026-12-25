@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
 import { chromium } from "playwright"
+import { encode } from "uqr"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { createInvitationLink } from "../../browser/invite-colleague.mjs"
 
@@ -35,11 +36,26 @@ try {
   assert.equal(await ownerPassword.getAttribute("type"), "text")
   await owner.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin })
   await ownerPassword.fill(password)
+  const requests = []
+  owner.on("request", request => requests.push(new URL(request.url()).origin))
+  const enrolment = owner.waitForResponse(response => response.url().endsWith("/two-factor/enable"))
   await button(owner, "Continue").click()
+  const { totpURI } = await (await enrolment).json()
   const clipboard = () => owner.evaluate(() => navigator.clipboard.readText())
   const steps = owner.locator(".entry-steps > li")
-  await owner.getByTestId("authenticator-key").waitFor()
+  const picture = steps.nth(0).getByRole("img", { name: "QR code for your authenticator app", exact: true })
+  await picture.waitFor()
   assert.equal(await steps.count(), 3)
+  const { data } = encode(totpURI, { ecc: "M", border: 4 })
+  const drawn = await picture.locator("path").getAttribute("d")
+  assert.deepEqual([...drawn.matchAll(/M(\d+) (\d+)h1v1h-1z/g)].map(([, x, y]) => `${x},${y}`),
+    data.flatMap((row, y) => row.flatMap((dark, x) => dark ? `${x},${y}` : [])))
+  const setupKey = owner.getByTestId("authenticator-key")
+  assert.equal(await setupKey.isVisible(), false)
+  await button(owner, "Can’t scan? Type the key instead").press("Enter")
+  await setupKey.waitFor()
+  assert.equal(await setupKey.innerText(), new URL(totpURI).searchParams.get("secret"))
+  assert.deepEqual([...new Set(requests)].filter(address => address !== origin), [])
   await button(owner, "Copy key").click()
   await steps.nth(0).getByText("Copied", { exact: true }).waitFor()
   assert.equal(await clipboard(), await owner.getByTestId("authenticator-key").innerText())

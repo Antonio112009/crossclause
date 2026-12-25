@@ -54,3 +54,7 @@ The release was less than a day old at installation. Pnpm recorded release-age e
 ## Editor page thumbnails
 
 On 18 December 2026 npm and the upstream release page identified PDF.js 6.5.438 as the latest stable version. The package declares Apache-2.0, Node.js 22.13 or 24 and later, and no peer dependencies. Pin the browser library and worker together. Load them only when the editor opens page thumbnails for a saved revision. Exclude the optional Node canvas package because the browser draws the thumbnails. Keep the upstream licence with the published bundle and container. [PDF.js release](https://github.com/mozilla/pdf.js/releases/tag/v6.5.438) · [Browser support](https://github.com/mozilla/pdf.js/wiki/Frequently-Asked-Questions#which-browsersenvironments-are-supported)
+
+## Enrolment QR code
+
+The two-factor enrolment page uses [uqr 0.1.3](https://github.com/unjs/uqr/tree/v0.1.3), the registry's latest stable version on 25 December 2026. It declares MIT and has no dependencies, peers or install scripts. The browser encodes the authenticator address and draws the modules as SVG, so the setup key stays on the page. Preserve the upstream copyright and licence notice when distributing the application bundle.

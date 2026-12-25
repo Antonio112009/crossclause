@@ -10,6 +10,7 @@ import { changeContractDraftingBrief, createContract, readContract, saveContract
 import { searchWorkspace } from "../../../src/server/workspace-search.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { parseClauseSource, readClauseComparison } from "../../../src/server/clause-comparison.ts"
 import { createInvitationLink, registerColleague } from "../../browser/invite-colleague.mjs"
@@ -368,8 +369,7 @@ try {
   assert.deepEqual((await readClauseComparison(pool, readerScope, sourceKeys)).map(source => source.approval), [null, null])
 
   await owner.goto(origin + "/workspace")
-  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await owner.getByRole("button", { name: "Apply language", exact: true }).click()
+  await chooseLanguage(owner, "ru")
   await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await owner.goto(comparison)
   await owner.getByRole("heading", { name: "Сравнение пунктов", exact: true }).waitFor()
