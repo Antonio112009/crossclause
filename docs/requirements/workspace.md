@@ -64,7 +64,7 @@ From an agreement’s named snapshot, editors can link a named snapshot of anoth
 **Evidence.** [Archived project permissions and recovery](../../tests/requirements/ORG-003/archive.test.mjs), [version-pinned schedules](../../tests/requirements/ORG-003/schedules.test.mjs) and [current-revision review filters](../../tests/requirements/ORG-003/review-filter.test.mjs) and [contract types, recorded parties and project settings](../../tests/requirements/ORG-003/type-party-filter.test.mjs).
 
 <a id="org-004"></a>
-### ORG-004 · M0 · draft · Enforce access boundaries
+### ORG-004 · M0 · verified · Enforce access boundaries
 
 Check actor, organisation, project, operation and resource server-side on every read and write, including files, indices, graph, cache, events and background results. Establish a fresh transaction context for protected database rows using the authenticated actor and selected organisation. Deny organisation rows when either context value is absent. Revocation applies from the next request. Derived content requires access to every restricted input.
 
