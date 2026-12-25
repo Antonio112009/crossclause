@@ -35,7 +35,7 @@ Let users choose a conversation language or write naturally. Allow Russian expla
 **Acceptance.** Compare figures, numbering and terminology in a Russian discussion of an English clause. Mark translations stale after edits. Never replace or export the original with a reference translation.
 
 <a id="ux-003"></a>
-### UX-003 · M0 · draft · Use tabs and compare documents
+### UX-003 · M0 · verified · Use tabs and compare documents
 
 Open contracts and revisions in internal tabs. Compare two documents side by side across authorised projects. Remember panel positions, editor preferences, active tab and document positions per user. Enforce [isolation](workspace.md#org-006) across organisations.
 
@@ -200,7 +200,7 @@ Extend the [command palette](#ux-004) with English and Russian requests for navi
 
 <a id="ux-014"></a>
 
-### UX-014 · M0 · draft · Work from one editor toolbar, menus and a status bar
+### UX-014 · M0 · verified · Work from one editor toolbar, menus and a status bar
 
 Keep at most three bars above the sheet: the workspace bar, the contract tabs and one editing toolbar. The project name in the workspace bar links back to the project. The Crossclause name leads Home. Show the contract title in its [tab](#ux-003). A button at the start of the workspace bar shows and hides the [project menu](#ux-019). Keep a **Link map** button in the editing toolbar that opens the [map](connections.md#lnk-012) and returns to the text. On a phone the map is in View. Place a **File** menu and a **View** menu at the start of the editing toolbar. File offers Save version, Versions, Contract details, Tags, Download and Client preview. Page setup appears in File once [print settings](templates.md#tpl-002) are editable from the editor. View offers Write, Read and Structure from [document views](drafting.md#doc-012), [sheet appearance](#ux-015), the outline and inspector toggles and the [link map](connections.md#lnk-012). An **Insert** menu holds contract references, footnotes, variables, tables and the slash-command list. Clause links, emphasis, lists, split and merge remain toolbar buttons. Show the current view name on the View control. Keep undo and redo as toolbar buttons with the standard shortcuts. Keep the localised clause count and all available move controls visible within the outline at tablet and desktop widths. Truncate long organisation or project names in the workspace bar before they overlap navigation. From 1024 px keep the editing toolbar on one line in either interface language. Below 1280 px, and beside the project menu up to 1500 px, its link map, preview and download buttons show icons, with their names in tooltips and for assistive technology. On a phone keep the toolbar on one line with File, View, undo, redo, Insert and Format. Format holds clause links, emphasis, lists, split and merge. Use icons with accessible names where the labels do not fit. Preview and download are in File, and the outline, right panel and interface theme are in View. Keep every control of both bars within the screen.
 
@@ -260,7 +260,7 @@ A dictated decision never takes effect from speech alone. Read back the recognis
 
 <a id="ux-019"></a>
 
-### UX-019 · M0 · draft · Move between workspace sections from a side menu
+### UX-019 · M0 · verified · Move between workspace sections from a side menu
 
 Show one side menu on every organisation and project page. Keep the menu to one level at a time. In an organisation, list projects, search, contracts awaiting review, open drafting questions, notifications, the client directory and letterheads. Group the company profile, members and security under management, and link back to the organisation directory. In a project, list contracts, folders, the [link map](connections.md#lnk-012), templates, project search, clients, access and settings, and link back to the organisation. Contract pages outside the editor use the project menu and keep their own link back to the contract. Pages opened from the version history or the contract settings link back there. The editor shows the project menu to the left of its [outline](#ux-006), so that moving to another section does not require leaving the contract first.
 
