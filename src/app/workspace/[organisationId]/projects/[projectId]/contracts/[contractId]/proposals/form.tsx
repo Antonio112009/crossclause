@@ -9,7 +9,7 @@ import { rationaleReferenceLimit, rationaleSourceLimit, rationaleSourceNoteLimit
 import type { readClauseProposalPassage } from "@/lib/contract"
 
 type Passage = NonNullable<ReturnType<typeof readClauseProposalPassage>>
-type FormStatus = Exclude<ProposalResult["status"], "saved">
+type FormStatus = Exclude<ProposalResult["status"], "saved"> | "answerChanged"
 
 export function ProposalWording({ passage, replacement }: { passage: Passage; replacement?: string }) {
   const t = useTranslations("clauseProposal")
@@ -24,16 +24,17 @@ export function ProposalWording({ passage, replacement }: { passage: Passage; re
   </dl>
 }
 
-export function ProposalForm({ action, passage }: {
+export function ProposalForm({ action, passage, initialReason = "" }: {
   action: (_previous: FormStatus | null, form: FormData) => Promise<FormStatus>
   passage: Passage
+  initialReason?: string
 }) {
   const t = useTranslations("clauseProposal")
   const rationale = useTranslations("clauseRationale")
   const prefix = useId()
   const [result, submit, pending] = useActionState(action, null)
   const [replacement, setReplacement] = useState("")
-  const [explanations, setExplanations] = useState({ reason: "", expectedEffect: "", scenario: "" })
+  const [explanations, setExplanations] = useState({ reason: initialReason, expectedEffect: "", scenario: "" })
   const blankSource = { reference: "", note: "" }
   const [sources, setSources] = useState<RationaleSource[]>([blankSource])
 

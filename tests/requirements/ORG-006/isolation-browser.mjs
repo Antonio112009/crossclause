@@ -62,6 +62,26 @@ try {
   assert.equal(await changeOrganisationIsolation(pool, editorScope, 2, true), "unavailable")
   assert.equal(await readOrganisationIsolation(pool, editorScope), null)
 
+  const denied = [[editor, editorScope]]
+  for (const role of ["reviewer", "reader"]) {
+    const page = await browser.newPage()
+    page.setDefaultTimeout(7500)
+    const colleague = { email: role + "@example.test", name: "Isolation " + role, role, password }
+    await registerColleague(owner, page, colleague)
+    // The sign-in service limits how often one address may start authenticator setup.
+    await new Promise(resolve => setTimeout(resolve, 11_000))
+    await enrolFirstSession(page, { origin, ...colleague })
+    const member = (await listProjectAccess(pool, { ...scope, projectId })).find(item => item.email === colleague.email)
+    assert.equal(member?.role, role)
+    const memberScope = { ...scope, actorId: member.id }
+    await page.goto(organisation)
+    await page.getByRole("link", { name: "Isolation permissions fixture" }).waitFor()
+    assert.equal(await page.getByRole("checkbox", { name: "Keep this organisation isolated" }).count(), 0)
+    assert.equal(await changeOrganisationIsolation(pool, memberScope, 2, true), "unavailable")
+    assert.equal(await readOrganisationIsolation(pool, memberScope), null)
+    denied.push([page, memberScope])
+  }
+
   const audit = access => withOrganisationRead(pool, access, async client => (await client.query(`
     SELECT version, author_id AS author, previous_isolated AS previous, isolated
     FROM crossclause.organisation_isolation_event WHERE organisation_id = $1 ORDER BY version
@@ -85,10 +105,21 @@ try {
     { version: 2, author: scope.actorId, previous: true, isolated: false },
     { version: 3, author: scope.actorId, previous: false, isolated: true },
   ])
-  assert.deepEqual(await audit(editorScope), [])
-  assert.deepEqual(await listOrganisationIsolationEvents(pool, editorScope, null), { events: [], earlier: null })
-  assert.equal(await editor.getByRole("link", { name: "Isolation history", exact: true }).count(), 0)
-  assert.equal((await editor.request.get(organisation + "/security")).status(), 404)
+  const stored = await withOrganisationRead(pool, scope, async client => (await client.query(`
+    SELECT changed_at AS "changedAt", now() AS now FROM crossclause.organisation_isolation_event
+    WHERE organisation_id = $1 ORDER BY version
+  `, [organisationId])).rows)
+  assert.equal(stored.length, 2)
+  assert(stored[0].changedAt <= stored[1].changedAt && stored[1].changedAt <= stored[1].now)
+  assert(stored[1].now - stored[0].changedAt < 120_000)
+  for (const [page, memberScope] of denied) {
+    assert.deepEqual(await audit(memberScope), [])
+    assert.deepEqual(await listOrganisationIsolationEvents(pool, memberScope, null), { events: [], earlier: null })
+    await page.reload()
+    await page.getByRole("link", { name: "Isolation permissions fixture" }).waitFor()
+    assert.equal(await page.getByRole("link", { name: "Isolation history", exact: true }).count(), 0)
+    assert.equal((await page.request.get(organisation + "/security")).status(), 404)
+  }
 
   await owner.getByRole("link", { name: "Isolation history", exact: true }).click()
   const rows = history.getByRole("listitem")
@@ -116,7 +147,24 @@ try {
   await history.getByRole("link", { name: "Latest isolation changes" }).click()
   await rows.nth(0).getByText("Setting version 27", { exact: false }).waitFor()
   assert.equal(await rows.count(), 25)
-  assert.equal((await editor.request.get(project)).status(), 200)
+
+  await owner.goto(organisation)
+  assert.equal(await checkbox.isChecked(), true)
+  assert.equal(await changeOrganisationIsolation(pool, scope, 27, false), "saved")
+  assert.equal(await changeOrganisationIsolation(pool, scope, 28, true), "saved")
+  await checkbox.uncheck()
+  await button(owner, save).click()
+  await owner.getByRole("alert").filter({ hasText: "Isolation changed. Reload the page before changing it again." }).waitFor()
+  assert.deepEqual(await readOrganisationIsolation(pool, scope), { isolated: true, version: 29 })
+  assert.equal((await audit(scope)).length, 28)
+  await owner.reload()
+  assert.equal(await checkbox.isChecked(), true)
+  await checkbox.uncheck()
+  await button(owner, save).click()
+  await owner.getByText("Off", { exact: true }).waitFor()
+  assert.deepEqual(await readOrganisationIsolation(pool, scope), { isolated: false, version: 30 })
+  assert.deepEqual((await audit(scope)).at(-1), { version: 30, author: scope.actorId, previous: true, isolated: false })
+  for (const [page] of denied) assert.equal((await page.request.get(project)).status(), 200)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

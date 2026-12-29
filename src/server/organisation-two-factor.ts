@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
 import { hasConfirmedFactor, type AuthRuntime, type readSession } from "./auth.ts"
-import { validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
+import { listOrganisations, validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
 import { projectEventCursor } from "./project-access-events.ts"
 
 type Session = NonNullable<Awaited<ReturnType<typeof readSession>>>
@@ -26,6 +26,14 @@ export async function organisationSessionAccess(runtime: AuthRuntime, session: S
   const policy = await readOrganisationTwoFactor(runtime.applicationPool, { organisationId, actorId: session.user.id })
   if (!policy) return "unavailable"
   return policy.required ? "second-factor" : "allowed"
+}
+
+/** Without a second factor, open enrolment only when it is the way to the requested page or to any organisation at all. */
+export async function startsWithEnrolment(runtime: AuthRuntime, session: Session, destination?: string) {
+  const organisationId = destination?.split(/[/?]/)[2]
+  if (organisationId) return await organisationSessionAccess(runtime, session, organisationId) === "second-factor"
+  const usable = await listOrganisations(runtime.applicationPool, session.user.id, false)
+  return usable.length === 0 && (await listOrganisations(runtime.applicationPool, session.user.id, true)).length > 0
 }
 
 export function readOrganisationTwoFactor(pool: Pool, scope: OrganisationScope) {

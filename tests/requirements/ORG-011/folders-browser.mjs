@@ -9,6 +9,7 @@ import { createContract, readContract } from "../../../src/server/contracts.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProjectFolder, moveContractToFolder, renameProjectFolder } from "../../../src/server/project-folders.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { chooseFile } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -78,7 +79,7 @@ try {
   const label = "Procurement review"
 
   await owner.goto(contract)
-  await owner.getByRole("link", { name: "Tags", exact: true }).click()
+  await chooseFile(owner, "Tags")
   await owner.getByRole("heading", { name: "Contract tags", exact: true }).waitFor()
   await owner.getByLabel("Tag label", { exact: true }).fill(label)
   await button(owner, "Add tag").click()

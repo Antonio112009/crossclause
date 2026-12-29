@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from "node:crypto"
-import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { NextIntlClientProvider } from "next-intl"
 import { getFormatter, getLocale, getMessages, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { companyProfileComplete, companyProfileFields } from "@/lib/company-profile"
 import { readCompanyProfile } from "@/server/company-profile"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -26,9 +25,9 @@ export default async function CompanyProfilePage({ params, searchParams }: {
     typeof requested !== "string" || !/^[1-9]\d{0,9}$/.test(requested) || Number(requested) > 2_147_483_647
   ))) notFound()
 
-  const [identity, locale, t, format, { companyProfile }, home, organisationText] = await Promise.all([
+  const [identity, locale, t, format, { companyProfile }, organisationText] = await Promise.all([
     workspaceIdentity(organisationId), getLocale(), getTranslations("companyProfile"), getFormatter(),
-    getMessages(), getTranslations("home"), getTranslations("organisation"),
+    getMessages(), getTranslations("organisation"),
   ])
   const unavailable = <IdentityUnavailable language={locale} heading={t("unavailableTitle")}
     description={t("unavailableDescription")} />
@@ -45,8 +44,7 @@ export default async function CompanyProfilePage({ params, searchParams }: {
   const workspace = `/workspace/${organisationId}`
   const href = workspace + "/profile"
 
-  return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
-    <Link href={workspace} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
+  return <WorkspaceShell organisationId={organisationId}>
     <header className="workspace-intro project-heading">
       <h1>{organisationText("profile")}</h1>
       <Link href={workspace + "/bank-details"} className="stored-project-link" prefetch={false}>{organisationText("bankDetails")}</Link>
@@ -74,5 +72,5 @@ export default async function CompanyProfilePage({ params, searchParams }: {
         {t("previous")}
       </Link>}
     </section>
-  </IdentityShell>
+  </WorkspaceShell>
 }

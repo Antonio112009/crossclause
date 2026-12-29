@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { JSONContent } from "@tiptap/core"
 import { targetTitle, type ClauseId, type OrderedDraft } from "./contract.ts"
 import { draftingBriefFieldState, type DraftingBrief } from "./drafting-brief.ts"
 import { findStarterVersion, type StarterQuestion } from "./starter-templates.ts"
@@ -70,10 +71,15 @@ function questionForPaymentPreparation(brief: DraftingBrief) {
   if (currency === "open" && basis === "recorded") return paymentCurrencyQuestion
 }
 
-export function draftingQuestionCopy(question: DraftingQuestion, field: "text" | "reason", translate: (key: string) => string) {
+type QuestionCatalogue = { (key: string): string; has(key: string): boolean }
+
+export function draftingQuestionCopy(question: DraftingQuestion, field: "text" | "reason", translate: (key: string) => string,
+  catalogue?: QuestionCatalogue) {
   if (question.deepReview) return translate(`deepReview.${question.deepReview}.${field}`)
   if (question.paymentPreparation) return translate(`paymentPreparation.${question.paymentPreparation}.${field}`)
-  return question[field]
+  const entry = question.id === "change-authority" && question.clause === changeControlClause.clause ? "work-change-authority" : question.id
+  const key = `${entry}.${field}`
+  return catalogue?.has(key) ? catalogue(key) : question[field]
 }
 
 const changeControlClause = {
@@ -134,14 +140,9 @@ export function contractDraftingQuestions(
     ...(roleQuestion ? [roleQuestion] : []), ...base, ...(deepReview ? deepDraftingQuestions : [])]
 }
 
-export const draftingDecisionLabels = {
-  answered: "Answered",
-  deferred: "Deferred",
-  inapplicable: "Inapplicable",
-  reopened: "Reopened",
-} as const
+const draftingDecisionStates = ["answered", "deferred", "inapplicable", "reopened"] as const
 
-export type DraftingDecisionState = keyof typeof draftingDecisionLabels
+export type DraftingDecisionState = typeof draftingDecisionStates[number]
 export type DraftingDecision = {
   id: string
   question: string
@@ -175,11 +176,16 @@ export type DraftingGuidance = {
   questions: readonly DraftingQuestion[]
   decisions: readonly DraftingDecision[]
   scheduleEvidence?: DraftingScheduleEvidence
+  unsettledAnswers?: Record<string, JSONContent>
   actions?: Record<string, (previous: string | null, form: FormData) => Promise<string | null>>
 }
 
+export function draftingQuestionIsOpen(decision: Pick<DraftingDecision, "state" | "needsReview"> | undefined) {
+  return !decision || decision.state === "reopened" || decision.needsReview
+}
+
 export function isDraftingDecisionState(value: unknown): value is DraftingDecisionState {
-  return typeof value === "string" && Object.hasOwn(draftingDecisionLabels, value)
+  return draftingDecisionStates.some(state => state === value)
 }
 
 function normaliseQuestionHeading(heading: string) {

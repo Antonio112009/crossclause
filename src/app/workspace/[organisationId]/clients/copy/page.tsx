@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto"
 import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getLocale, getTranslations } from "next-intl/server"
+import { getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { Button } from "@/components/ui/button"
 import { previewClientNameCopy } from "@/server/client-name-copies"
 import { listOrganisations, validUuid } from "@/server/organisations"
@@ -24,8 +24,8 @@ export default async function CopyClientNamePage({ params, searchParams }: {
   if (!identity) return <IdentityUnavailable />
   const pool = identity.runtime.applicationPool
   const scope = { organisationId, actorId: identity.actor.id }
-  const [locale, t, directoryText, organisations] = await Promise.all([
-    getLocale(), getTranslations("clientDirectory.copy"), getTranslations("clientDirectory"),
+  const [t, directoryText, organisations] = await Promise.all([
+    getTranslations("clientDirectory.copy"), getTranslations("clientDirectory"),
     listOrganisations(pool, scope.actorId, identity.factorConfirmed).catch(() => null),
   ])
   if (!organisations) return <IdentityUnavailable />
@@ -39,7 +39,7 @@ export default async function CopyClientNamePage({ params, searchParams }: {
   const directory = `/workspace/${organisationId}/clients`
   const start = directory + `/copy?${new URLSearchParams({ client })}`
 
-  return <IdentityShell wide language={locale} actions={<SignOutButton />}>
+  return <WorkspaceShell organisationId={organisationId}>
     <Link href={`${directory}#client-${client}`} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {directoryText("title")}
     </Link>
@@ -70,5 +70,5 @@ export default async function CopyClientNamePage({ params, searchParams }: {
         <Button type="submit">{t("preview")}</Button>
       </form> : <p>{t("none")}</p>}
     </section>
-  </IdentityShell>
+  </WorkspaceShell>
 }

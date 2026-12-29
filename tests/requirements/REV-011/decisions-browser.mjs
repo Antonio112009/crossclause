@@ -2,13 +2,14 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { chromium } from "playwright"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const button = (page, name) => page.getByRole("button", { name, exact: true })
-const pane = page => page.locator("details.drafting-questions")
+const pane = page => page.locator(".drafting-questions")
 const scopePrompt = "What is outside scope?"
 const acceptancePrompt = "What evidence will confirm acceptance?"
 
@@ -42,6 +43,7 @@ try {
   const contract = owner.url()
   const questions = pane(owner)
   const primary = questions.locator(":scope > .drafting-question")
+  await openPanelTab(owner, "Questions")
   await primary.getByText(scopePrompt, { exact: true }).waitFor()
   await primary.getByText("Record a decision", { exact: true }).click()
   await button(primary, "Save answer").click()
@@ -54,6 +56,7 @@ try {
   await button(primary, "Defer").click()
   await questions.getByText("Saved decisions (2)", { exact: true }).waitFor()
   await owner.reload()
+  await openPanelTab(owner, "Questions")
   await questions.getByText("Saved decisions (2)", { exact: true }).click()
   const original = questions.getByRole("listitem").filter({ hasText: scopePrompt })
   const deferred = questions.getByRole("listitem").filter({ hasText: acceptancePrompt })

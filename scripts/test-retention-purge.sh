@@ -546,21 +546,42 @@ test "$(run_sql "SELECT count(*) FROM crossclause.clause_rationale
 run_sql "INSERT INTO crossclause.clause_change_proposal
   (organisation_id, project_id, contract_id, proposal_id, proposal_number, clause_id, base_revision,
     range_start, range_end, original_text, replacement_text, reason, expected_effect, sources, author_id, author_name)
-SELECT organisation_id, project_id, contract_id, gen_random_uuid(), 1, 'fixture', revision,
+SELECT organisation_id, project_id, contract_id, gen_random_uuid(), number, 'fixture', revision,
   1, 7, 'Agreed', 'Updated', 'Fictional proposal reason', 'Fictional expected effect', '[]', created_by, 'Fixture author'
-FROM crossclause.contract_revision
+FROM crossclause.contract_revision CROSS JOIN generate_series(1, 2) AS sequence(number)
 WHERE organisation_id IN ('$organisation', '$other_organisation')
   AND (project_id, contract_id, revision) = ('$project', '$contract', 1);" >/dev/null
 test "$(run_sql "SELECT count(*) FROM crossclause.clause_change_proposal
-  WHERE organisation_id IN ('$organisation', '$other_organisation') AND (project_id, contract_id) = ('$project', '$contract')")" = 2
+  WHERE organisation_id IN ('$organisation', '$other_organisation') AND (project_id, contract_id) = ('$project', '$contract')")" = 4
 run_sql "INSERT INTO crossclause.clause_proposal_decision
-  (organisation_id, project_id, contract_id, batch_id, proposal_id, reviewed_revision, status, author_id, author_name)
-SELECT organisation_id, project_id, contract_id, gen_random_uuid(), proposal_id, base_revision, 'held', author_id, author_name
-FROM crossclause.clause_change_proposal
-WHERE organisation_id IN ('$organisation', '$other_organisation')
-  AND (project_id, contract_id, proposal_number) = ('$project', '$contract', 1);" >/dev/null
+  (organisation_id, project_id, contract_id, batch_id, proposal_id, reviewed_revision, status, reason, successor_id, author_id, author_name)
+SELECT original.organisation_id, original.project_id, original.contract_id, gen_random_uuid(), original.proposal_id,
+  original.base_revision, 'superseded', 'Fictional replacement', successor.proposal_id, original.author_id, original.author_name
+FROM crossclause.clause_change_proposal AS original
+JOIN crossclause.clause_change_proposal AS successor USING (organisation_id, project_id, contract_id)
+WHERE original.organisation_id IN ('$organisation', '$other_organisation')
+  AND (original.project_id, original.contract_id, original.proposal_number, successor.proposal_number) = ('$project', '$contract', 1, 2);" >/dev/null
 test "$(run_sql "SELECT count(*) FROM crossclause.clause_proposal_decision
   WHERE organisation_id IN ('$organisation', '$other_organisation') AND (project_id, contract_id) = ('$project', '$contract')")" = 2
+
+node_image=$(sed -n 's/^FROM \([^ ]*\) AS tools$/\1/p' Dockerfile)
+test -n "$node_image"
+check_project_search() {
+  local database=$1 phase=$2
+  PGPASSWORD=$3 docker run --rm --network "container:$database" \
+    --env PGHOST=127.0.0.1 --env PGDATABASE=crossclause --env PGUSER=crossclause_app --env PGPASSWORD \
+    --mount "type=bind,source=$root/node_modules,target=/workspace/node_modules,readonly" \
+    --mount "type=bind,source=$root/package.json,target=/workspace/package.json,readonly" \
+    --mount "type=bind,source=$root/src,target=/workspace/src,readonly" \
+    --mount "type=bind,source=$root/tests/requirements/OPS-005,target=/workspace/tests/requirements/OPS-005,readonly" \
+    --workdir /workspace "$node_image" node tests/requirements/OPS-005/project-deletion-search.mjs \
+    "$phase" "$project" "$contract" "$organisation" "$discussion_owner" "$other_organisation" "$other_account"
+}
+# Restore the other fixture's owner role after the earlier owner-revocation scenario.
+run_sql "UPDATE crossclause.membership SET permission_role = 'owner'
+  WHERE organisation_id = '$other_organisation' AND account_id = '$other_account';" >/dev/null
+check_project_search "$source_db" seed crossclause-adapter-fixture
+
 mkdir "$work/project-before" "$work/project-after" "$work/incomplete-project-journal"
 run_sql "ALTER ROLE postgres IN DATABASE crossclause SET TimeZone TO 'Asia/Kolkata';" >/dev/null
 active_archive=$(CROSSCLAUSE_BACKUP_RETENTION_DAYS=7 bash scripts/backup-database.sh "$work/project-before" "${options[@]}")
@@ -576,6 +597,7 @@ run_sql "UPDATE crossclause.project SET archived_at = now() - interval '100 hour
   INSERT INTO crossclause.project_preservation_hold_event (organisation_id, project_id, version, request_id,
     active, reason, recorded_by, author_name)
   VALUES ('$organisation', '$project', 4, gen_random_uuid(), false, 'Fixture hold released', '$discussion_owner', 'Account A');" >/dev/null
+check_project_search "$source_db" archived crossclause-adapter-fixture
 
 request_project() {
   run_sql "$report_as_owner INSERT INTO crossclause.project_deletion_request
@@ -654,7 +676,7 @@ check_removed_project() {
   test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.project
     WHERE (organisation_id, project_id) IN (('$other_organisation', '$project'), ('$organisation', '$project_sibling'))")" = 2
   test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.clause_change_proposal
-    WHERE (organisation_id, project_id) = ('$other_organisation', '$project')")" = 1
+    WHERE (organisation_id, project_id) = ('$other_organisation', '$project')")" = 2
   test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.clause_proposal_decision
     WHERE (organisation_id, project_id) = ('$other_organisation', '$project')")" = 1
   test "$(docker exec "$database" "${psql[@]}" -qAt -c "SELECT count(*) FROM crossclause.clause_rationale
@@ -666,6 +688,7 @@ check_removed_project() {
     WHERE (organisation_id, project_id, client_id) = ('$organisation', '$project_sibling', '$shared_client')")" = 1
 }
 check_removed_project "$source_db"
+check_project_search "$source_db" purged crossclause-adapter-fixture
 
 after_project=$(bash scripts/backup-database.sh "$work/project-after" "${options[@]}")
 cp -- "$work/journal/.format" "$work/journal/"*.tsv "$work/incomplete-project-journal/"
@@ -701,6 +724,7 @@ for ((attempt = 0; attempt < 50; attempt++)); do
 done
 [[ $attempt -lt 50 ]]
 check_removed_project "$recovered_db"
+check_project_search "$recovered_db" restored "$CROSSCLAUSE_APP_PASSWORD"
 
 report_project() {
   bash scripts/report-project-backup-expiry.sh "$1" "$organisation" "$project" "${2:-$project_request}" "${@:3}" "${options[@]}"

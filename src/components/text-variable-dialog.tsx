@@ -6,13 +6,14 @@ import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type Ref 
 import type { Editor } from "@tiptap/react"
 import { closeHistory } from "@tiptap/pm/history"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
-import { Braces, X } from "lucide-react"
+import { X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { clauseAt, draftFromEditor, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 import { readTextVariable, textVariables, variableNameLimit, variableValueLimit, type TextVariable, type TextVariableSources } from "@/lib/text-variables"
 import type { PartyNameOption } from "@/app/workspace/[organisationId]/projects/[projectId]/contracts/[contractId]/settings/party-names/route"
 import type { TransactionTermOption } from "@/app/workspace/[organisationId]/projects/[projectId]/contracts/[contractId]/settings/transaction-terms/route"
+import type { ProjectClientNameOption } from "@/server/clients"
 import type { CompanyVariableOption } from "@/server/company-profile"
 import type { SnapshotLabelOption } from "@/server/snapshot-display-labels"
 
@@ -48,7 +49,7 @@ function TextValuePicker({ href, source, onChoose }: {
     setState({ status: "loading" })
     try {
       const response = await fetch(href, { signal: controller.signal, redirect: "error" })
-      if (!response.ok) throw Error("Text values unavailable")
+      if (!response.ok) throw Error()
       const data = await response.json()
       let options: TextValueOption[]
       switch (source) {
@@ -71,6 +72,11 @@ function TextValuePicker({ href, source, onChoose }: {
         case "snapshotLabels":
           options = (data as SnapshotLabelOption[]).map(({ id, label, revision }) => ({
             id, value: label, description: t("snapshotLabels.option", { label, revision }),
+          }))
+          break
+        case "projectClientNames":
+          options = (data as ProjectClientNameOption[]).map(({ id, value, version }) => ({
+            id, value, description: t("projectClientNames.option", { value, version }),
           }))
           break
       }
@@ -192,8 +198,7 @@ export function TextVariableDialog({ editor, triggerRef, variableSources }: {
   }
 
   return <>
-    <Button ref={triggerRef} size="icon-sm" variant="ghost" type="button" aria-label={t("title")}
-      title={t("title")} aria-haspopup="dialog" onClick={show}><Braces aria-hidden="true" /></Button>
+    <button ref={triggerRef} type="button" hidden onClick={show}>{t("title")}</button>
     <dialog aria-labelledby={id + "-title"} className="snapshot-dialog contract-share-dialog" ref={dialog}
       onClose={() => {
         setShown(false)
@@ -248,6 +253,8 @@ export function TextVariableDialog({ editor, triggerRef, variableSources }: {
             {variableSources?.companyDetails && <TextValuePicker href={variableSources.companyDetails} source="companyDetails" onChoose={useSource} />}
             {variableSources?.companyPaymentTerms && <TextValuePicker href={variableSources.companyPaymentTerms}
               source="companyPaymentTerms" onChoose={useSource} />}
+            {variableSources?.projectClientNames && <TextValuePicker href={variableSources.projectClientNames}
+              source="projectClientNames" onChoose={useSource} />}
             {variableSources?.partyNames && <TextValuePicker href={variableSources.partyNames} source="partyNames" onChoose={useSource} />}
             {variableSources?.transactionTerms && <TextValuePicker href={variableSources.transactionTerms}
               source="transactionTerms" onChoose={useSource} />}

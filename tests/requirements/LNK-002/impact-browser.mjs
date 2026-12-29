@@ -7,6 +7,7 @@ import { readDraft } from "../../../src/lib/contract.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, saveContract } from "../../../src/server/contracts.ts"
 import { readSnapshotIntegrity, recordIntegrityDecision } from "../../../src/server/snapshot-integrity.ts"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -110,6 +111,7 @@ try {
   assert.equal(await recordIntegrityDecision(pool, review, { id: randomUUID(), snapshotId: originalSnapshot.id,
     finding: closed.id, replaces: null, outcome: "dismissed", reason }), "saved")
   await page.goto(contractUrl)
+  await openPanelTab(page, "Checks")
   await button("Check saved revision").click()
   const check = inspector.getByRole("region", { name: "Integrity check", exact: true })
   const directFinding = check.getByRole("listitem").filter({ hasText: "Delivery and acceptance" })

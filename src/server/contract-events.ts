@@ -8,6 +8,7 @@ import { readContractUpdate, type ContractScope } from "./contracts.ts"
 import { joinDraft, recordDraftCursor } from "./draft-presence.ts"
 import { organisationSessionAccess } from "./organisation-two-factor.ts"
 import { validUuid } from "./organisations.ts"
+import { reportFailure } from "./diagnostics.ts"
 
 const noCache = { "cache-control": "private, no-store" }
 
@@ -53,6 +54,9 @@ export async function workingDraftEvents(runtime: AuthRuntime, request: Request,
   if (await organisationSessionAccess(runtime, session, contract.organisationId) !== "allowed") return new Response(null, { status: 403, headers: noCache })
   const scope = { ...contract, actorId: session.user.id }
   const query = new URL(request.url).searchParams
+  // A tab opened by one account must not continue under another.
+  const openedBy = query.get("actor")
+  if (openedBy && openedBy !== scope.actorId) return new Response(null, { status: 404, headers: noCache })
   let latest = contractRevisionNumber(request.headers.get("last-event-id")) ??
     contractRevisionNumber(query.get("after")) ?? 0
   const probe = request.method === "HEAD"
@@ -69,11 +73,16 @@ export async function workingDraftEvents(runtime: AuthRuntime, request: Request,
     : undefined
   let lastColleagues: string | undefined
   let lastCanEdit: boolean | undefined
+  let lastCanExport: boolean | undefined
   function revisionFrame(current: NonNullable<typeof initial>) {
     let frame = current.update ? `id: ${current.revision}\nevent: revision\ndata: ${JSON.stringify(current.update)}\n\n` : ""
     if (lastCanEdit !== current.canEdit) {
       lastCanEdit = current.canEdit
       frame += `event: editing\ndata: ${current.canEdit}\n\n`
+    }
+    if (lastCanExport !== current.canExport) {
+      lastCanExport = current.canExport
+      frame += `event: export-access\ndata: ${current.canExport}\n\n`
     }
     if (presence) {
       const colleagues = JSON.stringify(presence.colleagues())
@@ -97,7 +106,14 @@ export async function workingDraftEvents(runtime: AuthRuntime, request: Request,
         await delay(1500, undefined, { signal: request.signal })
         if (cancelled) return
         const identity = await readSession(runtime, request.headers)
-        const current = identity && identity.user.id === scope.actorId && await organisationSessionAccess(runtime, identity, scope.organisationId) === "allowed"
+        if (!identity) {
+          presence?.close()
+          if (cancelled) return
+          controller.enqueue(encode.encode("event: signed-out\ndata: {}\n\n"))
+          controller.close()
+          return
+        }
+        const current = identity.user.id === scope.actorId && await organisationSessionAccess(runtime, identity, scope.organisationId) === "allowed"
           ? await readContractUpdate(runtime.applicationPool, scope, latest)
           : null
         if (cancelled) return
@@ -115,7 +131,8 @@ export async function workingDraftEvents(runtime: AuthRuntime, request: Request,
         latest = current.revision
         presence?.renew(mode(current.canEdit))
         controller.enqueue(revisionFrame(current))
-      } catch {
+      } catch (error) {
+        reportFailure("request", error)
         presence?.close()
         if (!cancelled) controller.close()
       }

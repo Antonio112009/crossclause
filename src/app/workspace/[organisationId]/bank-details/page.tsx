@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
-import { getFormatter, getLocale, getTranslations } from "next-intl/server"
+import { getFormatter, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { SignOutButton } from "@/components/identity-forms"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { contractRevisionNumber, signInLocation } from "@/lib/contract-links"
 import { bankInstructionsLimit, canReadCompanyBankDetails, listCompanyBankViewChanges, listCompanyBankViewPermissions, readCompanyBankDetails } from "@/server/company-bank-details"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -39,20 +39,19 @@ export default async function CompanyBankDetailsPage({ params, searchParams }: {
   if (canRead === undefined) return <IdentityUnavailable />
   if (!canRead) notFound()
 
-  const [locale, t, home, format] = await Promise.all([
-    getLocale(), getTranslations("companyBankDetails"), getTranslations("home"), getFormatter(),
+  const [t, format] = await Promise.all([
+    getTranslations("companyBankDetails"), getFormatter(),
   ])
   const baseLink = <Link href={owner ? workspace + "/profile" : workspace} className="workspace-back">
     <ArrowLeft size={16} aria-hidden="true" /> {organisation.name}
   </Link>
-  const signOut = <SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />
-  if (!identity.factorConfirmed) return <IdentityShell wide language={locale} actions={signOut}>
+  if (!identity.factorConfirmed) return <WorkspaceShell organisationId={organisationId}>
     {baseLink}
     <header className="workspace-intro"><h1>{t("title")}</h1></header>
     <p>{t("verifyFirst")}{" "}
       <Link href={signInLocation("sign-in/second-factor", route)} className="stored-project-link">{t("verify")}</Link>
     </p>
-  </IdentityShell>
+  </WorkspaceShell>
 
   const before = projectEventCursor(filters.before)
   const data = await Promise.all([
@@ -72,7 +71,7 @@ export default async function CompanyBankDetailsPage({ params, searchParams }: {
     </time>
   }
 
-  return <IdentityShell wide language={locale} actions={signOut}>
+  return <WorkspaceShell organisationId={organisationId}>
     {baseLink}
     <header className="workspace-intro"><h1>{t("title")}</h1></header>
     <section className="workspace-projects" aria-labelledby="bank-details-heading">
@@ -142,5 +141,5 @@ export default async function CompanyBankDetailsPage({ params, searchParams }: {
         </Link>}
       </section>
     </>}
-  </IdentityShell>
+  </WorkspaceShell>
 }

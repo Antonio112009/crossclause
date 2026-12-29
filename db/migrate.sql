@@ -1004,6 +1004,42 @@ SELECT NOT EXISTS (
 \endif
 
 SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 110
+) AS apply_clause_proposal_dispositions \gset
+
+\if :apply_clause_proposal_dispositions
+  \ir migrations/0110_clause_proposal_dispositions.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (110);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 111
+) AS apply_contract_proposal_batch_origin \gset
+
+\if :apply_contract_proposal_batch_origin
+  \ir migrations/0111_contract_proposal_batch_origin.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (111);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 112
+) AS apply_rationale_drafting_answers \gset
+
+\if :apply_rationale_drafting_answers
+  \ir migrations/0112_rationale_drafting_answers.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (112);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 114
+) AS apply_organisation_ownership_transfers \gset
+
+\if :apply_organisation_ownership_transfers
+  \ir migrations/0114_organisation_ownership_transfers.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (114);
+\endif
+
+SELECT NOT EXISTS (
   SELECT FROM crossclause.schema_migration WHERE version = 115
 ) AS apply_company_bank_details \gset
 
@@ -1019,6 +1055,24 @@ SELECT NOT EXISTS (
 \if :apply_company_bank_details_insertion
   \ir migrations/0116_company_bank_details_insertion.sql
   INSERT INTO crossclause.schema_migration (version) VALUES (116);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 117
+) AS apply_contract_clause_links \gset
+
+\if :apply_contract_clause_links
+  \ir migrations/0117_contract_clause_links.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (117);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 118
+) AS apply_review_receipt_visibility \gset
+
+\if :apply_review_receipt_visibility
+  \ir migrations/0118_review_receipt_visibility.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (118);
 \endif
 
 COMMIT;

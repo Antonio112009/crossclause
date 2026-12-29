@@ -58,7 +58,7 @@ async function reviewChoices(client: PoolClient, keys: string[], revision: numbe
       EXISTS (SELECT FROM crossclause.clause_proposal_decision AS decision
         WHERE (decision.organisation_id, decision.project_id, decision.contract_id, decision.proposal_id)
           = (proposal.organisation_id, proposal.project_id, proposal.contract_id, proposal.proposal_id)
-          AND decision.status IN ('accepted', 'rejected')) AS closed,
+          AND decision.status <> 'held') AS closed,
       EXISTS (SELECT FROM crossclause.contract_revision AS intermediate
         WHERE (intermediate.organisation_id, intermediate.project_id, intermediate.contract_id) = ($1, $2, $3)
           AND intermediate.revision > proposal.base_revision AND intermediate.revision <= $4
@@ -139,7 +139,8 @@ export async function decideClauseProposals(
     const updatesDraft = [...choices.values()].some(choice => choice.status === "accepted")
     let appliedRevision: number | null = null
     if (updatesDraft) {
-      const saved = await saveContractInTransaction(client, scope, { base: revision, requestId: batchId, draft: review.draft })
+      const saved = await saveContractInTransaction(client, scope, { base: revision, requestId: batchId, draft: review.draft },
+        { kind: "proposal-batch" })
       if (saved.status !== "saved") return { status: saved.status === "conflict" ? "stale" : "unavailable" }
       appliedRevision = saved.revision
     }

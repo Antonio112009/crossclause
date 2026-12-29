@@ -10,6 +10,7 @@ import { chromium } from "playwright"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { chooseInsertCommands } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -45,7 +46,7 @@ try {
   await page.goto(contract)
   const first = page.getByTestId("canvas").getByText("The first passage remains on the first page.", { exact: true })
   await first.click()
-  await button(page, "Insert content").click()
+  await chooseInsertCommands(page)
   await page.getByRole("textbox", { name: "Search insertion commands", exact: true }).fill("page-break")
   await page.getByRole("textbox", { name: "Search insertion commands", exact: true }).press("Enter")
   const breakNode = page.getByTestId("canvas").getByRole("separator", { name: "Page break", exact: true })

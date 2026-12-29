@@ -3,7 +3,9 @@ import Link from "next/link"
 import { getTranslations } from "next-intl/server"
 import { redirect } from "next/navigation"
 import { SetupSecondFactor } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { EntryShell, IdentityUnavailable } from "@/components/identity-shell"
+import { buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { pageIdentity } from "@/app/_identity"
 import { hasConfirmedFactor } from "@/server/auth"
 import { workspaceContinuation, signInLocation } from "@/lib/contract-links"
@@ -17,8 +19,8 @@ export default async function SecondFactorPage({ searchParams }: { searchParams:
     hasConfirmedFactor(identity.session) ? destination ?? "/workspace" : signInLocation("sign-in", destination),
   )
   const t = await getTranslations("organisationSecurity")
-  return <IdentityShell>
-    <SetupSecondFactor destination={destination} />
-    <p className="mt-4"><Link className="stored-project-link" href="/workspace">{t("later")}</Link></p>
-  </IdentityShell>
+  return <EntryShell>
+    <SetupSecondFactor destination={destination}
+      later={<Link className={cn(buttonVariants({ variant: "outline" }))} href="/workspace">{t("later")}</Link>} />
+  </EntryShell>
 }

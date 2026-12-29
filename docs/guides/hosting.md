@@ -6,7 +6,7 @@ The Compose stack in `compose.yaml` runs the private workspace and saves project
 
 ## Preparation
 
-1. Prepare Linux with Docker Engine and Compose, persistent encrypted storage and an independent backup destination. Use the [pilot workload](../requirements/operations.md#ops-007) for sizing. Estimate local inference resources separately.
+1. Prepare Linux with Docker Engine and Compose, persistent encrypted storage and an independent backup destination. Encrypt the disk that holds Docker's volumes, because the application stores the database there unencrypted. Use the [pilot workload](../requirements/operations.md#ops-007) for sizing. Estimate local inference resources separately.
 2. Configure DNS and TLS at the reverse proxy. Expose HTTPS to users and restrict administration. Keep the database, worker and storage internal. For private installations use internal DNS and a VPN.
 3. Use a reviewed checkout for the identity trial. The Compose files and SQL migrations must come from the same source revision as the web image.
 
@@ -46,6 +46,8 @@ docker build --tag crossclause:local .
 
 The web port is bound to the host loopback address. Point a host HTTPS reverse proxy at `127.0.0.1:3000` or the configured port, and retain the original request host. PostgreSQL uses an internal Docker network and a named volume.
 
+Limit `POST` requests to `/api/auth/` per client address at the reverse proxy. Crossclause counts [sign-in attempts per account](../requirements/operations.md#ops-002) and does not read client address headers, so it cannot slow down one client that tries many different email addresses.
+
 Forward the working draft's event stream on the same origin. Disable response buffering for contract paths ending in `/events` and set a proxy idle timeout above the stream heartbeat. Enable HTTP/2 between the browser and the proxy so multiple open drafts can keep their event streams active. Check two browser sessions on the deployed HTTPS origin after configuring the proxy. See the [Next.js self-hosting guide](https://nextjs.org/docs/app/guides/self-hosting#streaming-and-suspense).
 
 The Compose web process keeps the list of connected collaborators in memory. Keep a single web instance for a shared presence list. Draft revisions are stored in PostgreSQL.
@@ -70,11 +72,21 @@ printf '%s' "$owner_password" | docker compose run --rm -T --no-deps owner provi
 unset owner_password
 ```
 
-Sign in at `/sign-in`. To open the organisation created during provisioning, enrol a time-based authenticator and save the recovery codes offline. To try the app first, choose **Set up later** and then **Create trial organisation** on Home. After enrolling an authenticator, an owner can set the organisation requirement under **Security**. Home only lists organisations the current session may open.
+Sign in at `/sign-in`. To open the organisation created during provisioning, enrol a time-based authenticator and save the recovery codes offline. To try the app first, choose **Set up later**, open **New organisation** on Home and choose **Create trial organisation**. After enrolling an authenticator, an owner can set the organisation requirement under **Security**. Home only lists organisations the current session may open.
 
 The content-free `/api/ready` endpoint returns HTTP 204 when both database logins can read their required schema objects. Test the HTTPS proxy separately from the local readiness probe.
 
 Open a project as its organisation owner and choose **Manage access**. Copy the invitation link and share it privately with the nominated recipient. The link opens the invitation on the configured Crossclause origin. The recipient can accept while signed in or create an account with the invited address. The project follows its organisation’s two-factor requirement. Remove a colleague's access from the same page. This also cancels their pending invitations to that project.
+
+## Find the cause of a failure
+
+When a page reports that a service is unavailable, read the web service log.
+
+```sh
+docker compose logs web | grep internal_failure
+```
+
+Each line names the affected area, the error type and code, the code location and any missing database object. For example, code `42P01` means that a table is missing, `42501` that a database role lacks a permission and `ECONNREFUSED` that PostgreSQL cannot be reached. An identical failure is recorded [at most once a minute](../requirements/operations.md#ops-002). The records leave out error messages, account details and contract text. Read `docker compose logs db` for PostgreSQL’s own message. Treat that log as confidential, because PostgreSQL can quote saved values in it.
 
 ## Optional Companies House lookup
 

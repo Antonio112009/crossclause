@@ -14,7 +14,6 @@ const scopeOfOpenFlags = `
     JOIN crossclause.membership AS colleague USING (organisation_id)
     WHERE organisation.organisation_id = $1 AND colleague.account_id = $2 AND colleague.revoked_at IS NULL
       AND (colleague.permission_role = 'owner' OR (NOT $3::boolean AND colleague.permission_role IN ('editor', 'reviewer')))
-      AND (NOT $3::boolean OR NOT organisation.isolated)
   ), flags AS (
     SELECT note.*, project.name AS project_name, contract.title, contract.head_revision
     FROM visible_organisation

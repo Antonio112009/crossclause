@@ -2,17 +2,20 @@
 "use client"
 
 import { useTranslations } from "next-intl"
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent, type ReactNode } from "react"
 import { authRetrySeconds } from "@/lib/auth-retry"
 import { signInLocation } from "@/lib/contract-links"
 import { PasswordInput } from "@/components/password-input"
+import { SetupCode } from "@/components/setup-code"
 import { Button } from "@/components/ui/button"
+
+class AuthenticationUnavailable extends Error {}
 
 class AuthenticationRateLimit extends Error {
   readonly seconds: number
 
   constructor(retryAfter: string | null) {
-    super("Too many attempts. Wait a minute and try again.")
+    super()
     this.seconds = authRetrySeconds(retryAfter)
   }
 }
@@ -25,19 +28,19 @@ async function postAuth(path: string, values: Record<string, string>) {
   })
   if (!response.ok) {
     if (response.status === 429) throw new AuthenticationRateLimit(response.headers.get("retry-after"))
-    if (response.status === 503) throw Error("The sign-in service is temporarily unavailable.")
+    if (response.status === 503) throw new AuthenticationUnavailable()
     return null
   }
   return response.json()
 }
 
-function errorMessage(error: unknown) {
-  return error instanceof Error && !(error instanceof TypeError)
-    ? error.message
-    : "The sign-in service could not be reached. Try again."
+function errorKey(error: unknown) {
+  if (error instanceof AuthenticationRateLimit) return "waitAndRetry"
+  return error instanceof AuthenticationUnavailable ? "serviceUnavailable" : "serviceUnreachable"
 }
 
 function useAuthenticationCooldown(action: string) {
+  const t = useTranslations("authentication")
   const [deadlines, setDeadlines] = useState<Record<string, number>>({})
   const [observedAt, setObservedAt] = useState(0)
   const deadline = deadlines[action] ?? 0
@@ -55,7 +58,7 @@ function useAuthenticationCooldown(action: string) {
   }, [deadline])
 
   function handleError(failure: unknown) {
-    if (!(failure instanceof AuthenticationRateLimit)) return errorMessage(failure)
+    if (!(failure instanceof AuthenticationRateLimit)) return t(errorKey(failure))
     const now = Date.now()
     setObservedAt(now)
     setDeadlines(current => ({ ...current, [action]: now + failure.seconds * 1000 }))
@@ -112,7 +115,7 @@ export function SignInForm({ destination = "/workspace" }: { destination?: strin
         })
         if (!result) setError("Sign-in failed. Check your email and password.")
         else if (result.twoFactorRedirect === true) setStep("totp")
-        else window.location.replace(signInLocation("sign-in/second-factor", destination === "/workspace" ? undefined : destination))
+        else window.location.replace(signInLocation("sign-in", destination === "/workspace" ? undefined : destination))
       } else {
         const result = await postAuth(action, { code: String(fields.get("code") ?? "").trim() })
         if (result) window.location.replace(destination)
@@ -151,10 +154,29 @@ export function SignInForm({ destination = "/workspace" }: { destination?: strin
   </section>
 }
 
-export function SetupSecondFactor({ destination }: { destination?: string }) {
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const t = useTranslations("authentication")
+  const [result, setResult] = useState<"copied" | "copyFailed">()
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      setResult("copied")
+    } catch {
+      setResult("copyFailed")
+    }
+  }
+  return <div className="entry-copy">
+    <Button type="button" variant="outline" onClick={copy}>{label}</Button>
+    <span role="status">{result && t(result)}</span>
+  </div>
+}
+
+export function SetupSecondFactor({ destination, later }: { destination?: string; later: ReactNode }) {
+  const t = useTranslations("authentication")
   const [ready, setReady] = useState(false)
   useEffect(() => setReady(true), [])
-  const [setup, setSetup] = useState<{ key: string; recovery: string[] }>()
+  const [manual, setManual] = useState(false)
+  const [setup, setSetup] = useState<{ uri: string; key: string; recovery: string[] }>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const action = setup ? "two-factor/verify-totp" : "two-factor/enable"
@@ -170,20 +192,20 @@ export function SetupSecondFactor({ destination }: { destination?: string }) {
       if (!setup) {
         const result = await postAuth(action, { password: String(fields.get("password") ?? "") })
         if (!result) {
-          setError("Could not start setup. Check your password.")
+          setError(t("setupFailed"))
           return
         }
         const uri = URL.canParse(result.totpURI) ? new URL(result.totpURI) : null
         const key = uri?.protocol === "otpauth:" && uri.hostname === "totp" ? uri.searchParams.get("secret") : null
         if (!key || !Array.isArray(result.backupCodes) || !result.backupCodes.every((code: unknown) => typeof code === "string")) {
-          setError("Could not read the setup information. Try again.")
+          setError(t("setupUnreadable"))
           return
         }
-        setSetup({ key, recovery: result.backupCodes })
+        setSetup({ uri: result.totpURI, key, recovery: result.backupCodes })
       } else {
         const result = await postAuth(action, { code: String(fields.get("code") ?? "").trim() })
         if (result) window.location.replace(destination ?? "/workspace")
-        else setError("That code could not be verified. Check your authenticator and try again.")
+        else setError(t("setupCodeRejected"))
       }
     } catch (failure) {
       setError(cooldown.handleError(failure))
@@ -192,36 +214,53 @@ export function SetupSecondFactor({ destination }: { destination?: string }) {
     }
   }
 
+  const form = <form className="identity-form" method="post" onSubmit={submit}>
+    <fieldset disabled={busy || !ready}>
+      {setup ? <AuthInput name="code" label={t("authenticatorCode")} code autoComplete="one-time-code" /> :
+        <PasswordInput label={t("password")} />}
+      {error && <p className="identity-error" role="alert">{error}</p>}
+      <AuthenticationRetryNotice seconds={cooldown.seconds} />
+      <Button type="submit" disabled={cooldown.seconds > 0}>{t(busy ? "verifying" : setup ? "confirm" : "continue")}</Button>
+    </fieldset>
+  </form>
+
   return <section className="identity-card">
-    <h1>Set up two-factor authentication</h1>
-    {!setup ? <p>Confirm your password to set up an authenticator app.</p> : <div className="identity-enrolment">
-      <div>
-        <h2>Setup key</h2>
-        <p>Add this key to your authenticator app under Crossclause.</p>
-        <code data-testid="authenticator-key">{setup.key}</code>
-      </div>
-      <div>
-        <h2>Recovery codes</h2>
-        <p>Save these somewhere secure before continuing. Each code works once.</p>
-        <ul>{setup.recovery.map(code => <li key={code}><code>{code}</code></li>)}</ul>
-      </div>
-    </div>}
-    <form className="identity-form" method="post" onSubmit={submit} key={setup ? "setup" : "password"}>
-      <fieldset disabled={busy || !ready}>
-        {setup ? <AuthInput name="code" label="Authenticator code" code autoComplete="one-time-code" /> :
-          <PasswordInput label="Password" />}
-        {error && <p className="identity-error" role="alert">{error}</p>}
-        <AuthenticationRetryNotice seconds={cooldown.seconds} />
-        <Button type="submit" disabled={cooldown.seconds > 0}>{busy ? "Verifying…" : setup ? "Confirm and continue" : "Continue"}</Button>
-      </fieldset>
-    </form>
-    <div className="mt-4"><SignOutButton destination={signInLocation("sign-in", destination)} label="Cancel setup" /></div>
+    <h1>{t("setupTitle")}</h1>
+    <p>{t(setup ? "setupSteps" : "setupPassword")}</p>
+    {setup ? <ol className="entry-steps">
+      <li>
+        <h2>{t("setupScan")}</h2>
+        <p>{t("setupScanHelp")}</p>
+        <SetupCode uri={setup.uri} label={t("setupQr")} />
+        <button className="identity-text-button" type="button" aria-expanded={manual} aria-controls="setup-key"
+          onClick={() => setManual(!manual)}>{t("setupManual")}</button>
+        <div id="setup-key" hidden={!manual}>
+          <p>{t("setupKeyHelp")}</p>
+          <code className="entry-key" data-testid="authenticator-key">{setup.key}</code>
+          <CopyButton text={setup.key} label={t("copyKey")} />
+        </div>
+      </li>
+      <li>
+        <h2>{t("recoveryCodes")}</h2>
+        <p>{t("recoveryCodesHelp")}</p>
+        <ul className="identity-enrolment" data-testid="recovery-codes">{setup.recovery.map(code => <li key={code}><code>{code}</code></li>)}</ul>
+        <CopyButton text={setup.recovery.join("\n")} label={t("copyRecoveryCodes")} />
+      </li>
+      <li>
+        <h2>{t("setupCode")}</h2>
+        <p>{t("setupCodeHelp")}</p>
+        {form}
+      </li>
+    </ol> : form}
+    <div className="entry-later">{later}</div>
+    <div className="entry-cancel"><SignOutButton destination={signInLocation("sign-in", destination)} label={t("cancelSetup")} /></div>
   </section>
 }
 
-export function SignOutButton({ destination = "/sign-in", label = "Sign out", failureLabel }: {
+export function SignOutButton({ destination = "/sign-in", label, failureLabel }: {
   destination?: string; label?: string; failureLabel?: string
 }) {
+  const t = useTranslations("authentication")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   async function signOut() {
@@ -229,9 +268,9 @@ export function SignOutButton({ destination = "/sign-in", label = "Sign out", fa
     setError("")
     try {
       if (await postAuth("sign-out", {})) window.location.replace(destination)
-      else setError(failureLabel ?? "Could not sign out. Try again.")
+      else setError(failureLabel ?? t("signOutFailed"))
     } catch (failure) {
-      setError(failureLabel ?? errorMessage(failure))
+      setError(failureLabel ?? t(errorKey(failure)))
     } finally {
       setBusy(false)
     }
@@ -239,6 +278,6 @@ export function SignOutButton({ destination = "/sign-in", label = "Sign out", fa
 
   return <div className="identity-signout">
     {error && <p role="alert" className="identity-error">{error}</p>}
-    <Button variant="outline" type="button" disabled={busy} onClick={signOut}>{label}</Button>
+    <Button variant="outline" type="button" disabled={busy} onClick={signOut}>{label ?? t("signOut")}</Button>
   </div>
 }

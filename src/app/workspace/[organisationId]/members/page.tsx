@@ -3,10 +3,9 @@ import { randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { getLocale, getTranslations } from "next-intl/server"
-import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { SignOutButton } from "@/components/identity-forms"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { listMembershipRevocations, listMembershipRoleChanges, listOrganisationMembers, readOrganisation, validUuid } from "@/server/organisations"
 import { projectEventCursor } from "@/server/project-access-events"
 import { removeOrganisationMember, restoreRemovedOrganisationMember, saveOrganisationMemberRole } from "./actions"
@@ -35,14 +34,18 @@ export default async function OrganisationMembersPage({ params, searchParams }: 
   if (!data) return <IdentityUnavailable />
   const [organisation, members, history, roleHistory] = data
   if (organisation?.role !== "owner" || !members.length) notFound()
-  const [locale, t, home] = await Promise.all([getLocale(), getTranslations("organisation"), getTranslations("home")])
+  const [locale, t, home, ownership] = await Promise.all([
+    getLocale(), getTranslations("organisation"), getTranslations("home"), getTranslations("organisationOwnership"),
+  ])
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" })
   const timestamp = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
   const roleOptions = invitationRoles.map(value => ({ value, label: home(`roles.${value}`) }))
 
-  return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
-    <Link href={href} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {organisation.name}</Link>
-    <header className="workspace-intro"><h1>{t("members")}</h1></header>
+  return <WorkspaceShell organisationId={organisationId}>
+    <header className="workspace-intro project-heading">
+      <h1>{t("members")}</h1>
+      <Link href={href + "/ownership"} className="stored-project-link" prefetch={false}>{ownership("title")}</Link>
+    </header>
     <section className="workspace-projects overflow-x-auto" aria-label={t("members")}>
       <table className="w-full text-left text-sm" aria-label={t("members")}>
         <thead><tr className="border-b">
@@ -133,5 +136,5 @@ export default async function OrganisationMembersPage({ params, searchParams }: 
         {t("memberEventsEarlier")}
       </Link>}
     </section>
-  </IdentityShell>
+  </WorkspaceShell>
 }

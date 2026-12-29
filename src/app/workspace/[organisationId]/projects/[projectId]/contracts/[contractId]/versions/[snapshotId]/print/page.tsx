@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getLocale, getTranslations } from "next-intl/server"
+import { getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { SignOutButton } from "@/components/identity-forms"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { SnapshotPdfDownload } from "@/components/snapshot-pdf-download"
 import { CopySubstitutionList } from "@/components/copy-substitution-list"
 import { LetterheadMarginWarnings } from "@/components/letterhead-margin-warnings"
@@ -36,10 +36,10 @@ export default async function SnapshotPrintPage({ params }: {
   if (saved === undefined || (carried.length && !saved?.canExport)) return <IdentityUnavailable />
   const substitutions = saved ? pendingCopySubstitutions(saved.draft, carried) : []
 
-  const [locale, text, home] = await Promise.all([getLocale(), getTranslations("clientPreview"), getTranslations("home")])
+  const text = await getTranslations("clientPreview")
   const versions = `/workspace/${organisationId}/projects/${projectId}/contracts/${contractId}/versions`
   const pdfHref = pdfRendererSocket() ? `${versions}/${snapshotId}/print/pdf` : undefined
-  return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}>
     <Link href={`${versions}#snapshot-${snapshotId}`} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {text("versionHistory")}
     </Link>
@@ -56,5 +56,5 @@ export default async function SnapshotPrintPage({ params }: {
       </div>
     </header>
     <SnapshotPrintFrame href={`${versions}/${snapshotId}/print/content`} pdfHref={pdfHref} />
-  </IdentityShell>
+  </WorkspaceShell>
 }

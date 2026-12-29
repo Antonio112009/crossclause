@@ -3,6 +3,7 @@ import { writableOrganisationIdentity } from "@/app/_identity"
 import { isClauseId } from "@/lib/contract"
 import { answerDocumentConversation, documentConversationsEnabled, openDocumentConversations, startDocumentConversation } from "@/server/document-conversations"
 import { validUuid } from "@/server/organisations"
+import { reportFailure } from "@/server/diagnostics"
 
 const headers = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" }
 const bodyLimit = 40_000
@@ -66,7 +67,8 @@ export async function POST(request: Request, { params }: {
       return session ? Response.json(session, { headers }) : new Response(null, { status: 404, headers })
     }
     return new Response(null, { status: 400, headers })
-  } catch {
+  } catch (error) {
+    reportFailure("request", error)
     return new Response(null, { status: 503, headers })
   }
 }

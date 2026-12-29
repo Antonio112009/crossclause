@@ -75,6 +75,30 @@ try {
   await print.click()
   await owner.locator('iframe[data-printed="true"]').waitFor()
   assert.equal(owner.url() + "/content", content)
+
+  // The document can finish loading before the page scripts start, for both outcomes.
+  async function openWithLateScripts() {
+    const scripts = Promise.withResolvers()
+    await owner.route("**/_next/static/**/*.js", async route => {
+      await scripts.promise
+      await route.continue()
+    })
+    await owner.goto(content.replace("/content", ""), { waitUntil: "commit" })
+    await owner.waitForFunction(() => {
+      const loaded = document.querySelector('iframe[title="Printable contract"]')?.contentDocument
+      return loaded?.readyState === "complete" && loaded.URL !== "about:blank"
+    })
+    assert(await print.isDisabled())
+    scripts.resolve()
+  }
+  await openWithLateScripts()
+  await owner.waitForFunction(() => [...document.querySelectorAll("button")]
+    .some(item => item.textContent.trim() === "Print or save as PDF" && !item.disabled))
+  await owner.unrouteAll({ behavior: "wait" })
+  await owner.route(content, route => route.fulfill({ status: 503, body: "Unavailable" }))
+  await openWithLateScripts()
+  await owner.getByRole("alert").getByText("Could not load the saved preview.", { exact: true }).waitFor()
+  await owner.unrouteAll({ behavior: "wait" })
   const response = await owner.request.get(content)
   assert.equal(response.status(), 200)
   assert.match(response.headers()["cache-control"], /no-store/)

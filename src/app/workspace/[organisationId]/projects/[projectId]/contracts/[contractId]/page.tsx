@@ -1,22 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from "node:crypto"
+import { cookies } from "next/headers"
 import { notFound } from "next/navigation"
 import Link from "next/link"
+import { getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
+import { workspaceMenu } from "@/app/workspace/_menu"
 import { ContractWorkspace } from "@/components/contract-workspace"
 import { governingLawName } from "@/lib/governing-law"
 import { unfilledMarkerEvidence } from "@/lib/draft-integrity"
+import { references, targetClause } from "@/lib/contract"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
-import { contractLink, parseContractLink } from "@/lib/contract-links"
+import { contractLink, parseContractLink, type ContractLinkQuery } from "@/lib/contract-links"
 import { contractTabStorageKey, readContractTab } from "@/lib/contract-tabs"
 import { findStarterVersion } from "@/lib/starter-templates"
+import { editorMenuCookie } from "@/lib/workspace-menu"
 import { readClauseNote } from "@/server/contract-notes"
 import { readContract } from "@/server/contracts"
 import { readCopySubstitutions } from "@/server/copy-substitutions"
 import { pdfRendererSocket } from "@/server/client-pdf"
 import { documentConversationsEnabled } from "@/server/document-conversations"
 import { contractDraftingQuestions, inspectionPeriodQuestion } from "@/lib/drafting-questions"
-import { listDraftingDecisions } from "@/server/drafting-decisions"
+import { listDraftingDecisions, listUnsettledAnswers } from "@/server/drafting-decisions"
 import { listDraftingScheduleEvidence } from "@/server/drafting-schedule-sources"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
@@ -24,9 +29,7 @@ import { saveDraftingDecision, writeContract } from "../../actions"
 
 export default async function ContractPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string; contractId: string }>
-  searchParams: Promise<{
-    revision?: string | string[]; clause?: string | string[]; note?: string | string[]; marker?: string | string[]
-  }>
+  searchParams: Promise<ContractLinkQuery>
 }) {
   const { organisationId, projectId, contractId } = await params
   if (![organisationId, projectId, contractId].every(validUuid)) notFound()
@@ -50,12 +53,13 @@ export default async function ContractPage({ params, searchParams }: {
   if (!contract || !project || !organisation) notFound()
   const fixed = target.revision !== undefined
   if (target.clause && !contract.draft.order.includes(target.clause)) {
+    const t = await getTranslations("versionHistory.clauseUnavailable")
     return <IdentityShell>
       <section className="identity-card">
-        <h1>Clause unavailable</h1>
-        <p>This clause is absent from {fixed ? "this revision" : "the current draft"}.</p>
+        <h1>{t("title")}</h1>
+        <p>{t(fixed ? "revision" : "draft")}</p>
         <p><Link className="stored-project-link" href={contractLink(contractHref, { revision: target.revision })}>
-          Open {fixed ? "the revision" : "the live draft"}
+          {t(fixed ? "openRevision" : "openDraft")}
         </Link></p>
       </section>
     </IdentityShell>
@@ -67,22 +71,28 @@ export default async function ContractPage({ params, searchParams }: {
   } : undefined
   const markerAnnotation = target.marker && target.clause && organisation.role !== "reader"
     ? unfilledMarkerEvidence(contract.draft.clauses[target.clause])[target.marker - 1] : undefined
+  const referenceAnnotation = target.missingReference && target.clause && organisation.role !== "reader" &&
+    !contract.draft.order.includes(target.missingReference) &&
+    references(contract.draft.clauses[target.clause]).some(reference => targetClause(reference) === target.missingReference)
+    ? target.missingReference : undefined
   const canEdit = !fixed && contract.canEdit
   const starter = canEdit ? findStarterVersion(contract.starterId, contract.starterVersion) : undefined
   const questions = canEdit ? contractDraftingQuestions(
     contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true },
   ) : []
-  const [decisions, scheduleEvidence] = await Promise.all([
+  const [decisions, scheduleEvidence, unsettledAnswers] = await Promise.all([
     canEdit ? listDraftingDecisions(pool, scope).catch(() => undefined) : undefined,
     canEdit ? listDraftingScheduleEvidence(pool, scope, contract.revision, {
       includeInspection: questions.some(question => question.id === inspectionPeriodQuestion),
     }).catch(() => undefined) : undefined,
+    canEdit ? listUnsettledAnswers(pool, scope).catch(() => undefined) : undefined,
   ])
   const draftingGuidance = questions.length || decisions?.length ? {
     preferenceKey: "crossclause:question-level:" + identity.actor.id + ":" + contractHref,
     questions,
     decisions: decisions ?? [],
     scheduleEvidence,
+    unsettledAnswers,
     actions: decisions && Object.fromEntries(questions.map(question => [question.id,
       saveDraftingDecision.bind(null, organisationId, projectId, contractId, question.id, randomUUID()),
     ])),
@@ -104,6 +114,7 @@ export default async function ContractPage({ params, searchParams }: {
     letterhead: contract.letterhead,
     origin: identity.runtime.origin,
     contractHref,
+    actorId: identity.actor.id,
     tabs: {
       organisationId: tabOrganisation,
       storageKey: contractTabStorageKey(identity.actor.id, tabOrganisation),
@@ -120,7 +131,12 @@ export default async function ContractPage({ params, searchParams }: {
       companyPaymentTerms: organisation.role === "owner" ? contractHref + "/settings/company-names?include=payment" : undefined,
       partyNames: contractHref + "/settings/party-names",
       transactionTerms: contractHref + "/settings/transaction-terms",
+      projectClientNames: contractHref + "/settings/project-client-names",
     } : undefined,
+    referencesHref: fixed ? undefined : contractHref + "/references",
+    projectMap: fixed ? undefined : { id: `${projectId}/${contractId}`.toLowerCase(), href: `${projectHref}/map?contract=${contractId}`, data: projectHref + "/map/data" },
+    menu: workspaceMenu(await getTranslations("workspaceMenu"), organisation, project).projectMenu,
+    menuHidden: (await cookies()).get(editorMenuCookie)?.value === "hidden",
     draftingGuidance,
     integrityStarter: starter && { title: starter.title, version: starter.version, clauses: starter.clauses },
     notesHref: !fixed && organisation.role !== "reader" ? contractHref + "/notes" : undefined,
@@ -132,9 +148,10 @@ export default async function ContractPage({ params, searchParams }: {
     linkedClause: target.clause,
     noteAnnotation: annotation,
     markerAnnotation,
+    referenceAnnotation,
     canEdit,
     canExport: contract.canExport,
     paginatedPreview: Boolean(pdfRendererSocket()),
-    save: canEdit ? writeContract.bind(null, organisationId, projectId, contractId) : undefined,
+    save: canEdit ? writeContract.bind(null, organisationId, projectId, contractId, identity.actor.id) : undefined,
   }} />
 }

@@ -80,32 +80,32 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**48 of 151 requirements verified.**
+**68 of 155 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
-| M0 | 48 / 65 | 17 |
-| M1 | 0 / 82 | 82 |
+| M0 | 68 / 68 | 0 |
+| M1 | 0 / 83 | 83 |
 | M2 | 0 / 4 | 4 |
 
 <details>
-<summary>M0 · A · Installation and identity — 4/10</summary>
+<summary>M0 · A · Installation and identity — 10/10 ✓</summary>
 
 - [x] [OPS-001](docs/requirements/operations.md#ops-001) Self-host the service · `verified` · `passed`
-- [ ] [OPS-002](docs/requirements/operations.md#ops-002) Protect data · `draft` · `partial`
-- [ ] [OPS-003](docs/requirements/operations.md#ops-003) Keep an audit trail · `draft` · `partial`
+- [x] [OPS-002](docs/requirements/operations.md#ops-002) Protect data · `verified` · `passed`
+- [x] [OPS-003](docs/requirements/operations.md#ops-003) Keep an audit trail · `verified` · `passed`
 - [x] [OPS-004](docs/requirements/operations.md#ops-004) Restore an installation · `verified` · `passed`
-- [ ] [OPS-005](docs/requirements/operations.md#ops-005) Manage retention · `draft` · `partial`
+- [x] [OPS-005](docs/requirements/operations.md#ops-005) Manage retention · `verified` · `passed`
 - [x] [ORG-001](docs/requirements/workspace.md#org-001) Create and switch organisations · `verified` · `passed`
-- [ ] [ORG-002](docs/requirements/workspace.md#org-002) Manage membership and permissions · `draft` · `partial`
+- [x] [ORG-002](docs/requirements/workspace.md#org-002) Manage membership and permissions · `verified` · `passed`
 - [x] [ORG-003](docs/requirements/workspace.md#org-003) Organise project material · `verified` · `passed`
-- [ ] [ORG-004](docs/requirements/workspace.md#org-004) Enforce access boundaries · `draft` · `partial`
-- [ ] [ORG-006](docs/requirements/workspace.md#org-006) Control organisation isolation · `draft` · `partial`
+- [x] [ORG-004](docs/requirements/workspace.md#org-004) Enforce access boundaries · `verified` · `passed`
+- [x] [ORG-006](docs/requirements/workspace.md#org-006) Control organisation isolation · `verified` · `passed`
 
 </details>
 
 <details>
-<summary>M0 · B · Workspace — 11/11 ✓</summary>
+<summary>M0 · B · Workspace — 14/14 ✓</summary>
 
 - [x] [OPS-006](docs/requirements/operations.md#ops-006) Support comfortable reading · `verified` · `passed`
 - [x] [ORG-007](docs/requirements/workspace.md#org-007) Maintain company details · `verified` · `passed`
@@ -118,11 +118,14 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [x] [UX-005](docs/requirements/interface.md#ux-005) Start on a personal Home page · `verified` · `passed`
 - [x] [UX-010](docs/requirements/interface.md#ux-010) Keep the contract visually prominent · `verified` · `passed`
 - [x] [UX-015](docs/requirements/interface.md#ux-015) Choose the sheet appearance while editing · `verified` · `passed`
+- [x] [UX-019](docs/requirements/interface.md#ux-019) Move between workspace sections from a side menu · `verified` · `passed`
+- [x] [UX-020](docs/requirements/interface.md#ux-020) See what needs attention in an organisation or project · `verified` · `passed`
+- [x] [UX-021](docs/requirements/interface.md#ux-021) Jump to a project, contract or section · `verified` · `passed`
 
 </details>
 
 <details>
-<summary>M0 · C · Document core — 13/15</summary>
+<summary>M0 · C · Document core — 15/15 ✓</summary>
 
 - [x] [DOC-001](docs/requirements/drafting.md#doc-001) Start a draft · `verified` · `passed`
 - [x] [DOC-002](docs/requirements/drafting.md#doc-002) Edit structure · `verified` · `passed`
@@ -131,14 +134,14 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [x] [DOC-010](docs/requirements/drafting.md#doc-010) Explain terms and abbreviations · `verified` · `passed`
 - [x] [DOC-011](docs/requirements/drafting.md#doc-011) Duplicate a contract · `verified` · `passed`
 - [x] [DOC-012](docs/requirements/drafting.md#doc-012) Switch document views · `verified` · `passed`
-- [ ] [DOC-014](docs/requirements/drafting.md#doc-014) Trace authorship and label versions · `draft` · `partial`
+- [x] [DOC-014](docs/requirements/drafting.md#doc-014) Trace authorship and label versions · `verified` · `passed`
 - [x] [DOC-017](docs/requirements/drafting.md#doc-017) Undo an individual change safely · `verified` · `passed`
 - [x] [LAW-001](docs/requirements/evidence.md#law-001) Set the scope of analysis · `verified` · `passed`
 - [x] [UX-006](docs/requirements/interface.md#ux-006) Navigate the editor from the left · `verified` · `passed`
 - [x] [UX-007](docs/requirements/interface.md#ux-007) Inspect references alongside work in progress · `verified` · `passed`
 - [x] [UX-008](docs/requirements/interface.md#ux-008) Choose how to start a contract · `verified` · `passed`
 - [x] [UX-012](docs/requirements/interface.md#ux-012) Insert structured content with slash commands · `verified` · `passed`
-- [ ] [UX-014](docs/requirements/interface.md#ux-014) Work from one editor toolbar, menus and a status bar · `draft` · `untested`
+- [x] [UX-014](docs/requirements/interface.md#ux-014) Work from one editor toolbar, menus and a status bar · `verified` · `passed`
 
 </details>
 
@@ -155,37 +158,37 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M0 · E · Templates and rendering — 4/7</summary>
+<summary>M0 · E · Templates and rendering — 7/7 ✓</summary>
 
 - [x] [DOC-006](docs/requirements/drafting.md#doc-006) Export a contract and report · `verified` · `passed`
 - [x] [DOC-009](docs/requirements/drafting.md#doc-009) Preview layout while drafting · `verified` · `passed`
-- [ ] [TPL-001](docs/requirements/templates.md#tpl-001) Create and choose a contract template · `draft` · `partial`
+- [x] [TPL-001](docs/requirements/templates.md#tpl-001) Create and choose a contract template · `verified` · `passed`
 - [x] [TPL-002](docs/requirements/templates.md#tpl-002) Separate presentation from content · `verified` · `passed`
-- [ ] [TPL-004](docs/requirements/templates.md#tpl-004) Insert contract variables · `draft` · `partial`
+- [x] [TPL-004](docs/requirements/templates.md#tpl-004) Insert contract variables · `verified` · `passed`
 - [x] [TPL-007](docs/requirements/templates.md#tpl-007) Browse the bundled starter library · `verified` · `passed`
-- [ ] [TPL-008](docs/requirements/templates.md#tpl-008) Design document branding visually · `draft` · `partial`
+- [x] [TPL-008](docs/requirements/templates.md#tpl-008) Design document branding visually · `verified` · `passed`
 
 </details>
 
 <details>
-<summary>M0 · F · Local review and search — 10/16</summary>
+<summary>M0 · F · Local review and search — 16/16 ✓</summary>
 
 - [x] [DOC-005](docs/requirements/drafting.md#doc-005) Approve a revision · `verified` · `passed`
 - [x] [DOC-015](docs/requirements/drafting.md#doc-015) Record external signing · `verified` · `passed`
-- [ ] [DOC-018](docs/requirements/drafting.md#doc-018) Propose clause changes for decision · `draft` · `partial`
-- [ ] [DOC-019](docs/requirements/drafting.md#doc-019) Keep a rationale history for each clause · `draft` · `partial`
+- [x] [DOC-018](docs/requirements/drafting.md#doc-018) Propose clause changes for decision · `verified` · `passed`
+- [x] [DOC-019](docs/requirements/drafting.md#doc-019) Keep a rationale history for each clause · `verified` · `passed`
 - [x] [LNK-001](docs/requirements/connections.md#lnk-001) Trace dependencies · `verified` · `passed`
 - [x] [LNK-002](docs/requirements/connections.md#lnk-002) Assess the impact of an edit · `verified` · `passed`
 - [x] [LNK-003](docs/requirements/connections.md#lnk-003) Find comparable clauses · `verified` · `passed`
 - [x] [LNK-007](docs/requirements/connections.md#lnk-007) Inspect references without losing position · `verified` · `passed`
-- [ ] [LNK-009](docs/requirements/connections.md#lnk-009) Search the workspace · `draft` · `partial`
+- [x] [LNK-009](docs/requirements/connections.md#lnk-009) Search the workspace · `verified` · `passed`
 - [x] [LNK-010](docs/requirements/connections.md#lnk-010) Review the impact before moving a clause · `verified` · `passed`
 - [x] [OPS-007](docs/requirements/operations.md#ops-007) Measure performance · `verified` · `passed`
 - [x] [REV-001](docs/requirements/review.md#rev-001) Run checks · `verified` · `passed`
 - [x] [REV-002](docs/requirements/review.md#rev-002) Check integrity · `verified` · `passed`
-- [ ] [REV-003](docs/requirements/review.md#rev-003) Triage findings · `draft` · `partial`
-- [ ] [REV-010](docs/requirements/review.md#rev-010) Ask proactive drafting questions · `draft` · `partial`
-- [ ] [REV-011](docs/requirements/review.md#rev-011) Turn answers into decisions · `draft` · `partial`
+- [x] [REV-003](docs/requirements/review.md#rev-003) Triage findings · `verified` · `passed`
+- [x] [REV-010](docs/requirements/review.md#rev-010) Ask proactive drafting questions · `verified` · `passed`
+- [x] [REV-011](docs/requirements/review.md#rev-011) Turn answers into decisions · `verified` · `passed`
 
 </details>
 
@@ -250,15 +253,16 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M1 · K · Contextual review — 0/21</summary>
+<summary>M1 · K · Contextual review — 0/22</summary>
 
 - [ ] [AST-004](docs/requirements/assistant.md#ast-004) Resolve contradictions on instruction · `draft` · `untested`
 - [ ] [AST-008](docs/requirements/assistant.md#ast-008) Turn discussion into proposals and rationale · `draft` · `untested`
 - [ ] [AST-009](docs/requirements/assistant.md#ast-009) Review a contract section by section · `draft` · `untested`
 - [ ] [LNK-005](docs/requirements/connections.md#lnk-005) Explore the link map · `draft` · `untested`
-- [ ] [LNK-011](docs/requirements/connections.md#lnk-011) Track references between contracts · `draft` · `untested`
-- [ ] [LNK-012](docs/requirements/connections.md#lnk-012) Explore reference chains on a link map · `draft` · `untested`
-- [ ] [LNK-013](docs/requirements/connections.md#lnk-013) Mark wording that depends on another clause · `draft` · `untested`
+- [ ] [LNK-011](docs/requirements/connections.md#lnk-011) Track references between contracts · `draft` · `partial`
+- [ ] [LNK-012](docs/requirements/connections.md#lnk-012) Explore reference chains on a link map · `draft` · `partial`
+- [ ] [LNK-013](docs/requirements/connections.md#lnk-013) Mark wording that depends on another clause · `draft` · `partial`
+- [ ] [LNK-014](docs/requirements/connections.md#lnk-014) Identify a clause by a short ID · `draft` · `partial`
 - [ ] [REV-004](docs/requirements/review.md#rev-004) Compare obligations · `draft` · `untested`
 - [ ] [REV-005](docs/requirements/review.md#rev-005) Assess completeness · `draft` · `untested`
 - [ ] [REV-006](docs/requirements/review.md#rev-006) Review independently · `draft` · `untested`

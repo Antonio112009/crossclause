@@ -51,12 +51,28 @@ Decision of 19 December 2026: keep the restrained blue direction of [UX-010](req
 | Workspace bar | 48 px | Brand, organisation and project path, Share, Preview, Download, Commands, account menu with interface theme and language |
 | Contract tabs | 40 px | Open contracts. The active tab has a details control. No save state |
 | Editing toolbar | 48 px | File and View menus, undo and redo, formatting, Insert, Clause and panel toggle ([UX-014](requirements/interface.md#ux-014)) |
-| Work area | Remaining | Outline, sheet and right panel with keyboard-accessible resize handles. The right panel switches between Clause and Chat ([UX-016](requirements/interface.md#ux-016)) |
+| Work area | Remaining | Outline, sheet and right panel with keyboard-accessible resize handles. The right panel has Clause, Questions and Checks tabs ([UX-007](requirements/interface.md#ux-007)), and later Chat ([UX-016](requirements/interface.md#ux-016)) |
 | Status bar | 32 px | Save state, revision, colleagues, current clause and open questions |
 
 Row actions in the outline appear on hover and focus: a drag handle and a menu with rename, add, move and delete. At 1024 px the outline starts closed and workspace-bar actions show icons with labels as tooltips.
 
 Status chips without their own role use a neutral surface: #EFF2F7 in light and #2A3A55 in dark. The warning surface is #FFF6E5 in light and #3A2E14 in dark. Check text contrast on both.
+
+## Workspace shell
+
+Decision of 22 December 2026: organisation and project pages share one 240 px side menu that shows a single level at a time ([UX-019](requirements/interface.md#ux-019)). The rejected alternative listed organisation sections and the open project together, which made the menu nearly twice as long.
+
+Decision of 23 December 2026: the organisation overview and the project contract list use the available width up to 1180 px ([UX-020](requirements/interface.md#ux-020)). Other pages keep the 850 px column. The overview leads with waiting work, then projects. Recent activity and organisation settings sit in a side column from 1280 px and below the projects on narrower screens.
+
+Decision of 24 December 2026: quick search uses the same dialogue as the editor’s command palette ([UX-021](requirements/interface.md#ux-021)), so one shortcut and one layout serve every page.
+
+## Link map
+
+Decision of 25 December 2026: the map shows one clause between the clauses it relies on and the clauses that change with it ([LNK-012](requirements/connections.md#lnk-012)). Each card quotes the words that make the reference, so the reader never has to trace a line. It replaces the arc diagram of 23 December, which drew every link of a contract at once and became a tangle in a contract with fifteen links. The selected clause has the primary border. Contract names on cards from other contracts use the primary colour.
+
+Decision of 25 December 2026: the link type filter is a row of buttons above the columns. It hides cards only among the clauses relied on. The clauses to check are reordered and never hidden, so a filter cannot make an edit look safer than it is.
+
+Decision of 25 December 2026: the editor shows the project menu to the left of the outline from 1440 px and over the page on narrower screens ([UX-019](requirements/interface.md#ux-019)). A new tab is a page rather than a dialogue, so closing the last contract has somewhere to lead ([UX-003](requirements/interface.md#ux-003)).
 
 ## Component recipes
 

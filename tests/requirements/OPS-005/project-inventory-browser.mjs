@@ -17,6 +17,7 @@ import { saveProjectHold } from "../../../src/server/project-holds.ts"
 import { saveProjectRetention } from "../../../src/server/project-retention.ts"
 import { createProjectTemplate } from "../../../src/server/project-templates.ts"
 import { createProject, readProjectDeletionReview, requestArchivedProjectDeletion } from "../../../src/server/projects.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -315,8 +316,7 @@ try {
   assert.equal((await owner.request.get(projectHistory + "?before=invalid")).status(), 404)
 
   await owner.goto(origin + "/workspace")
-  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await owner.getByRole("button", { name: "Apply language", exact: true }).click()
+  await chooseLanguage(owner, "ru")
   await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await owner.goto(deletionReview)
   await owner.getByRole("heading", { name: "Проверка перед удалением проекта", exact: true }).waitFor()
@@ -330,7 +330,7 @@ try {
   assert(await createProject(pool, projectScope, longProjectId, longProjectName))
   await owner.setViewportSize({ width: 390, height: 900 })
   await owner.goto(`${organisation}/projects/${longProjectId}/settings/deletion-review`)
-  await owner.getByText(longProjectName, { exact: true }).waitFor()
+  await owner.getByRole("main").getByText(longProjectName, { exact: true }).waitFor()
   const overflow = await owner.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   assert.equal(overflow, 0)
 } finally {

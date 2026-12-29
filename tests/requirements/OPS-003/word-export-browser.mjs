@@ -12,6 +12,7 @@ import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { withOrganisationRead, withOrganisationWrite } from "../../../src/server/organisations.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { listDocumentExportEvents, recordDocumentExport } from "../../../src/server/document-export-events.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -190,8 +191,7 @@ try {
   await editor.waitForFunction(url => fetch(url).then(() => false, () => true), pageUrl)
 
   await editor.goto(origin + "/workspace")
-  await editor.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await editor.getByRole("button", { name: "Apply language", exact: true }).click()
+  await chooseLanguage(editor, "ru")
   await editor.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await editor.goto(print)
   const printHeading = editor.getByRole("heading", { name: "Просмотр для печати", exact: true })

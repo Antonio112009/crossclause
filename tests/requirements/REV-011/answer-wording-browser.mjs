@@ -7,6 +7,7 @@ import { createContract, readContract, saveContract } from "../../../src/server/
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { listDraftingDecisions, recordDraftingDecision } from "../../../src/server/drafting-decisions.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -48,6 +49,7 @@ try {
   const canvas = owner.getByTestId("canvas")
   const target = canvas.locator(`[data-clause="${clause}"]`)
   const saved = owner.locator(".drafting-questions-more").filter({ hasText: "Saved decisions (1)" })
+  await openPanelTab(owner, "Questions")
   await saved.getByText("Saved decisions (1)", { exact: true }).click()
   const open = button(saved, "Preview wording")
   const dialog = owner.getByRole("dialog", { name: "Preview wording", exact: true })

@@ -5,6 +5,7 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { nameContractSnapshot, restoreContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { changeContractReviewDates, createContract, duplicateContractSnapshot, readContract } from "../../../src/server/contracts.ts"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -114,6 +115,7 @@ try {
 
       await owner.goto(contract)
       const integrity = owner.getByRole("region", { name: "Integrity check", exact: true })
+      await openPanelTab(owner, "Checks")
       await integrity.getByRole("button", { name: "Check saved revision", exact: true }).click()
       await integrity.getByText("Review scope", { exact: true }).click()
       await integrity.getByText("Scotland", { exact: true }).waitFor()

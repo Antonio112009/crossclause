@@ -19,7 +19,7 @@ export function OrganisationSwitch({ organisationId, organisationName, unsaved, 
   unsaved: boolean
   saving: boolean
   canSave: boolean
-  saveError?: "retry" | "conflict" | "unavailable"
+  saveError?: "retry" | "conflict" | "signed-out" | "unavailable"
   save: () => Promise<void>
 }) {
   const t = useTranslations("organisationSwitch")

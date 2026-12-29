@@ -27,6 +27,10 @@ export function hitHref(organisationId: string, hit: WorkspaceSearchHit, pinRevi
   const contract = `${project}/contracts/${hit.contractId}`
   if (hit.snapshotId) return `${contract}/versions#snapshot-${hit.snapshotId}`
   if (hit.decision) return `${contract}/decisions?` + new URLSearchParams({ question: hit.decision.question, entry: hit.decision.id })
+  if (hit.rationaleId && hit.clause && hit.revision) {
+    return contractLink(contract + "/rationale", { clause: hit.clause, revision: hit.revision }) +
+      "&" + new URLSearchParams({ entry: hit.rationaleId })
+  }
   if (hit.noteId) {
     const anchor = hit.replyId ? discussionReplyAnchor(hit.noteId, hit.replyId) : "note-" + hit.noteId
     return `${contract}/notes#${anchor}`
@@ -83,7 +87,7 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
             const value = comparisonValue(hit)
             const included = clauses.some(clause => clause.value === value)
             return <li className={value ? "clause-search-result" : undefined} key={href}>
-              <Link href={href} prefetch={hit.noteId || hit.decision ? false : undefined} className="organisation-link workspace-search-result">
+              <Link href={href} prefetch={hit.noteId || hit.decision || hit.rationaleId ? false : undefined} className="organisation-link workspace-search-result">
                 <span className="organisation-title">
                   <strong>{hit.question ? noteReason(hit.question.reason) :
                     hit.kind === "note" || hit.kind === "reply" || hit.kind === "decision" ? t(hit.kind) : hit.title}</strong>

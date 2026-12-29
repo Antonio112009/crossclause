@@ -22,7 +22,7 @@ export function recentOrganisationActivity(pool: Pool, scope: OrganisationScope,
         WHERE NOT $3::boolean OR EXISTS (
           SELECT FROM crossclause.organisation AS organisation
           JOIN crossclause.membership AS owner USING (organisation_id)
-          WHERE organisation.organisation_id = $1 AND NOT organisation.isolated
+          WHERE organisation.organisation_id = $1
             AND owner.account_id = $2 AND owner.permission_role = 'owner' AND owner.revoked_at IS NULL
         )
       )

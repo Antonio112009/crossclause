@@ -3,12 +3,14 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
+import { targetTitle } from "../../../src/lib/contract.ts"
 import { plainLetterhead } from "../../../src/lib/letterheads.ts"
+import { saveCompanyBankDetails } from "../../../src/server/company-bank-details.ts"
 import { saveCompanyProfile } from "../../../src/server/company-profile.ts"
 import { listContractEditGroups } from "../../../src/server/contract-edit-history.ts"
 import {
   changeContractCompanyProfile, changeContractDraftingBrief, changeContractGoverningLaw,
-  changeContractLetterhead, changeContractReviewDates, createContract,
+  changeContractLetterhead, changeContractReviewDates, createContract, readContract, saveContract,
 } from "../../../src/server/contracts.ts"
 import { saveLetterhead } from "../../../src/server/letterheads.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
@@ -136,6 +138,26 @@ try {
   await editor.goto(links[4])
   const editorComparison = editor.getByRole("region", { name: "Revision 5 compared with 6", exact: true })
   assert.equal(await editorComparison.getByRole("region", { name: "Company profile selection changed", exact: true }).count(), 0)
+
+  // Wording added from the company's bank details is an entry of its own.
+  assert.equal(await saveCompanyBankDetails(pool, scope, {
+    base: 0, requestId: randomUUID(), instructions: "Synthetic payee RowanCurrentAccount",
+  }), "saved")
+  const { draft } = await readContract(pool, scope)
+  const [clause] = draft.order
+  const inclusion = { requestId: randomUUID(), base: 33, bankDetails: { version: 1, clause } }
+  for (let attempt = 0; attempt < 2; attempt++) assert.equal((await saveContract(pool, scope, inclusion)).revision, 34)
+  assert.equal((await changeContractReviewDates(pool, scope, { requestId: randomUUID(), base: 34, dates: initialDates })).revision, 35)
+  for (const [page, author] of [[owner, "Browser Owner (you)"], [reader, "Browser Owner"]]) {
+    await page.goto(historyHref)
+    const row = rows(page).filter({ hasText: "Revision 34" })
+    await row.getByText(`Bank details added to “${targetTitle(clause, draft.clauses)}”`, { exact: true }).waitFor()
+    await row.getByText(`Revision 34 · ${author} · Editor`, { exact: true }).waitFor()
+    assert.doesNotMatch(await row.textContent(), /version/i)
+    await row.getByRole("link", { name: "View changes from revision 33 to 34", exact: true }).click()
+    await page.getByRole("region", { name: "Revision 33 compared with 34", exact: true }).getByText(/RowanCurrentAccount/).first().waitFor()
+  }
+
   await owner.goto(project + "/people")
   const revoke = owner.getByRole("button", { name: "Remove access for " + colleague.name, exact: true })
   await revoke.click()

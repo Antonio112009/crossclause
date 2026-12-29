@@ -2,6 +2,7 @@
 import { setTimeout as wait } from "node:timers/promises"
 import { Pool } from "pg"
 import { databaseSetting } from "../src/server/config.ts"
+import { reportFailure } from "../src/server/diagnostics.ts"
 import { processIntegrityRun } from "../src/server/integrity-runs.ts"
 
 const stop = new AbortController()
@@ -21,7 +22,8 @@ try {
     let delay = 1000
     try {
       if (await processIntegrityRun(pool)) continue
-    } catch {
+    } catch (error) {
+      reportFailure("integrity-check", error)
       console.error("Integrity worker could not process a run. An interrupted claim can be retried after its lease expires.")
       delay = 5000
     }

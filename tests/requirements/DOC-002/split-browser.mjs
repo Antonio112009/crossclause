@@ -6,6 +6,7 @@ import { chromium } from "playwright"
 import { readDraft, references } from "../../../src/lib/contract.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -149,8 +150,7 @@ try {
   assert.equal(await split.count(), 0)
 
   await page.goto(home)
-  await page.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await button(page, "Apply language").click()
+  await chooseLanguage(page, "ru")
   await page.locator("html[lang=ru]").waitFor({ state: "attached" })
   await page.goto(href)
   const russianSplit = button(page, "Разделить пункт")

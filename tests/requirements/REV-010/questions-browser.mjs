@@ -8,13 +8,14 @@ import { readContract, saveContract } from "../../../src/server/contracts.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { openOrganisationDraftingQuestions } from "../../../src/server/open-drafting-questions.ts"
 import { readSnapshotIntegrity } from "../../../src/server/snapshot-integrity.ts"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
 const password = process.env.CROSSCLAUSE_FIXTURE_PASSWORD
 const button = (page, name) => page.getByRole("button", { name, exact: true })
-const guidance = page => page.locator("details.drafting-questions")
+const guidance = page => page.locator(".drafting-questions")
 const canvas = page => page.getByTestId("canvas")
 const scopePrompt = "What is outside scope?"
 const acceptancePrompt = "What evidence will confirm acceptance?"
@@ -47,6 +48,7 @@ try {
   const prompts = guidance(owner)
   const outline = owner.getByRole("navigation", { name: "Document outline", exact: true })
   const acceptance = outline.getByRole("button", { name: /Acceptance$/ })
+  await openPanelTab(owner, "Questions")
   await prompts.getByText(scopePrompt, { exact: true }).waitFor()
   await acceptance.click()
   await prompts.getByText(acceptancePrompt, { exact: true }).waitFor()
@@ -72,17 +74,23 @@ try {
   const inspector = owner.getByRole("complementary", { name: "Reference inspector", exact: true })
   await inspector.getByRole("heading", { name: "Milestones", exact: true }).waitFor()
   await prompts.waitFor({ state: "hidden" })
-  await button(inspector, "Close inspector").click()
+  await button(inspector, "Back").click()
   await prompts.waitFor()
   assert.equal(await pendingAnswer.inputValue(), privateAnswer)
   await owner.waitForFunction(() => document.activeElement?.textContent?.trim() === "Inspect Clause 3 · Milestones")
   assert.equal(await editor.evaluate(element => element.editor.state.selection.from), caret)
+
+  // An unfinished answer keeps its question in place. Clearing it lets the question follow the clause again.
+  await outline.getByRole("button", { name: /Scope and deliverables$/ }).click()
+  assert.equal(await pendingAnswer.inputValue(), privateAnswer)
+  await acceptance.click()
+  await pendingAnswer.fill("")
   await questionCard.getByText("Record a decision", { exact: true }).click()
 
-  await prompts.getByText("Drafting questions", { exact: true }).click()
+  await openPanelTab(owner, "Clause")
   await outline.getByRole("button", { name: /Scope and deliverables$/ }).click()
-  assert.equal(await prompts.evaluate(element => element.open), false)
-  await prompts.getByText("Drafting questions", { exact: true }).click()
+  assert.equal(await prompts.isVisible(), false)
+  await openPanelTab(owner, "Questions")
   await prompts.getByText(scopePrompt, { exact: true }).waitFor()
   await prompts.getByText("Other questions (2)", { exact: true }).click()
   await button(prompts, "Go to Change control").click()
@@ -98,6 +106,7 @@ try {
   await acceptance.click()
   await currentQuestion.getByText(acceptancePrompt, { exact: true }).waitFor()
   await owner.reload()
+  await openPanelTab(owner, "Questions")
   await owner.waitForFunction(() => document.querySelector('.drafting-question-settings select')?.value === "Essential")
   await outline.getByRole("button", { name: /Change control$/ }).click()
   await level.selectOption("Thorough")
@@ -141,6 +150,7 @@ try {
   await button(prompts, "Hide open questions").click()
   await prompts.locator(":scope > .drafting-question").waitFor({ state: "hidden" })
   await owner.reload()
+  await openPanelTab(owner, "Questions")
   await button(prompts, "Show open questions").waitFor()
   assert.equal(await level.inputValue(), "Silent")
   await outline.getByRole("button", { name: /Scope and deliverables$/ }).click()
@@ -171,7 +181,7 @@ try {
   const xml = execFileSync("unzip", ["-p", await (await download).path(), "word/document.xml"], { encoding: "utf8" })
   assert(xml.includes(answer) && !xml.includes(scopePrompt) && !xml.includes(acceptancePrompt) && !xml.includes(changesPrompt))
   assert(!xml.includes(privateAnswer))
-  await owner.getByRole("link", { name: "Versions", exact: true }).click()
+  await owner.locator(".contract-status-details").getByRole("link").click()
   await owner.getByRole("link", { name: "Open revision 2", exact: true }).click()
   await canvas(owner).getByText(answer).waitFor()
   assert.equal(await guidance(owner).count(), 0)
@@ -188,6 +198,7 @@ try {
     await owner.getByLabel("When payment is due", { exact: true }).selectOption(value)
     await button(owner, "Save drafting brief").click()
     await owner.waitForURL(contract)
+    await openPanelTab(owner, "Questions")
   }
 
   await setPaymentTiming("after-acceptance")

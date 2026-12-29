@@ -84,6 +84,25 @@ test("REV-010 renamed and bilingual headings resolve once and competing headings
   assert.equal(ambiguous.target, undefined)
 })
 
+test("REV-010 Russian headings link every recognised topic", () => {
+  const candidates = [...contractDraftingQuestions(null, null, { paymentTiming: "after-acceptance" }),
+    ...contractDraftingQuestions(null, null, { paymentTiming: "full-prepayment" })]
+  for (const [id, headings] of Object.entries({
+    "general-agreed-scope": ["Объём работ", "ПРЕДМЕТ  ДОГОВОРА"],
+    "general-completion-evidence": ["Приёмка", "приемка", "Сдача и приёмка"],
+    "payment-inspection-period": ["Сдача и приёмка"],
+    "general-missed-deadline": ["Просрочка", "Нарушение сроков"],
+    "payment-prepaid-early-exit": ["Расторжение", "Срок и расторжение"],
+  })) {
+    const question = candidates.find(item => item.id === id)
+    for (const title of headings) {
+      const clause = "clause-" + randomUUID()
+      const [linked] = draftingQuestions([question], { order: [clause], clauses: { [clause]: { attrs: { title } } } }, clause)
+      assert.equal(linked.target, clause, `${id}: ${title}`)
+    }
+  }
+})
+
 test("REV-010 missing payment fields prompt only when the saved brief records timing and the other field", () => {
   const paymentBasis = "400 per completed batch"
   const paymentCurrency = "GBP"
@@ -108,6 +127,9 @@ test("REV-010 missing payment fields prompt only when the saved brief records ti
 
 test("REV-010 the working editor surfaces the current starter question without taking focus in Chromium", () =>
   runBrowserFixture("tests/requirements/REV-010/questions-browser.mjs"))
+
+test("REV-010 quiet or closed guidance follows the draft and leaves the approval review complete", () =>
+  runBrowserFixture("tests/requirements/REV-010/quiet-guidance-browser.mjs"))
 
 test("REV-010 Deep Review and inspection evidence stay attached to authorised saved schedules and decisions", () =>
   runBrowserFixture("tests/requirements/REV-010/schedule-sources-browser.mjs"))

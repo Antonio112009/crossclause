@@ -52,6 +52,13 @@ export function integrityFindingLabel(finding: IntegrityFinding) {
   return finding.count + " unresolved internal " + (finding.count === 1 ? "reference" : "references")
 }
 
+// Saved results keep the finding ID and its English label. The label carries the count or the repeated number.
+export function integrityFindingMessage({ id, label }: { id: string; label: string }) {
+  const kind = id.startsWith("missing:") ? "missing-section" : id.slice(id.lastIndexOf(":") + 1) as FindingCategory
+  const number = /\d+(?:\.\d+)*/.exec(label)?.[0] ?? "1"
+  return { kind, count: Number.parseInt(number, 10), number }
+}
+
 export type UnfilledMarker = { name: string; text: string; paragraphIndex: number; offset: number }
 
 function firstUnfilledMarkers(paragraphs: JSONContent[]) {

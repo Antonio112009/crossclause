@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { authRetrySeconds } from "../lib/auth-retry.ts"
-import { readSession, type AuthRuntime } from "./auth.ts"
+import { attemptSource } from "./auth-attempt-source.ts"
+import { extendSession, readSession, type AuthRuntime } from "./auth.ts"
+import { reportFailure } from "./diagnostics.ts"
 import { organisationSessionAccess } from "./organisation-two-factor.ts"
 import { readOrganisation, validUuid } from "./organisations.ts"
 
@@ -62,9 +64,8 @@ export async function authenticationRequest(runtime: AuthRuntime, request: Reque
 
   const headers = new Headers(request.headers)
   headers.delete("content-length")
-  // Use one database-backed budget per endpoint until a trusted ingress supplies client identity.
-  headers.set("x-crossclause-auth-source", "127.0.0.1")
   try {
+    headers.set("x-crossclause-auth-source", await attemptSource(runtime, path, request.headers, body))
     const response = await runtime.auth.handler(new Request(request.url, { method: request.method, headers, body }))
     response.headers.set("cache-control", noStore["cache-control"])
     if (response.status === 429) {
@@ -77,9 +78,19 @@ export async function authenticationRequest(runtime: AuthRuntime, request: Reque
     const outputHeaders = new Headers(response.headers)
     outputHeaders.delete("content-length")
     return Response.json(challenge ? { twoFactorRedirect: true } : { ok: true }, { headers: outputHeaders })
-  } catch {
+  } catch (error) {
+    reportFailure("authentication", error)
     return identityUnavailable()
   }
+}
+
+export async function renewSession(runtime: AuthRuntime, request: Request) {
+  if (request.headers.get("origin") !== runtime.origin) return failure(403, "invalid_origin")
+  const renewed = await extendSession(runtime, request.headers)
+  if (!renewed.response) return failure(401, "sign_in_required")
+  const headers = new Headers(noStore)
+  for (const cookie of renewed.headers.getSetCookie()) headers.append("set-cookie", cookie)
+  return new Response(null, { status: 204, headers })
 }
 
 export async function organisationRequest(runtime: AuthRuntime, request: Request, organisationId: string) {
@@ -96,7 +107,8 @@ export async function organisationRequest(runtime: AuthRuntime, request: Request
     })
     if (!organisation) return failure(404, "not_found")
     return Response.json(organisation, { headers: noStore })
-  } catch {
+  } catch (error) {
+    reportFailure("authentication", error)
     return identityUnavailable()
   }
 }

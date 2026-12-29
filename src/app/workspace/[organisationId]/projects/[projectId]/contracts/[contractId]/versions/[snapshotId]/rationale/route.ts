@@ -6,6 +6,7 @@ import { recordDocumentExport } from "@/server/document-export-events"
 import { organisationSessionAccess } from "@/server/organisation-two-factor"
 import { validUuid } from "@/server/organisations"
 import { rationaleMarkdown, readRationaleReport } from "@/server/rationale-report"
+import { reportFailure } from "@/server/diagnostics"
 
 const noStore = { "cache-control": "private, no-store" }
 
@@ -46,7 +47,8 @@ export async function GET(request: Request, { params }: {
     const requestId = randomUUID()
     if (!await recordDocumentExport(pool, scope, report.snapshot, requestId, "rationale-report")) return notFound()
     return new Response(markdown, { headers: { ...headers, "x-request-id": requestId } })
-  } catch {
+  } catch (error) {
+    reportFailure("request", error)
     return identityUnavailable()
   }
 }

@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { clauseOutline } from "@/lib/clause-hierarchy"
-import { useActionState, useEffect, useId, useRef, useState, type FormEvent } from "react"
+import { clauseNumber, clauseOutline } from "@/lib/clause-hierarchy"
+import { useActionState, useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react"
 import type { Editor } from "@tiptap/react"
-import { useTranslations } from "next-intl"
+import { useFormatter, useTranslations } from "next-intl"
 import { useRouter } from "next/navigation"
 import { ArrowDown, X } from "lucide-react"
 import { DraftingScheduleLinks, DraftingScheduleSources } from "@/components/drafting-schedule-sources"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { noteLength } from "@/lib/clause-notes"
-import { appendDraftingWording, clauseStart, references, targetClause, targetLabel, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
-import { contractLink } from "@/lib/contract-links"
+import { appendDraftingWording, clauseStart, isClauseId, references, selectionForNote, targetClause, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
+import { contractLink, draftingAnswerProposalLink, draftingAnswerRationaleLink } from "@/lib/contract-links"
 import {
-  conditionalDraftingQuestions, draftingDecisionLabels, draftingQuestionCopy, draftingQuestions, inspectionPeriodQuestion, schedulePrecedenceQuestion,
+  conditionalDraftingQuestions, draftingQuestionCopy, draftingQuestionIsOpen, draftingQuestions, inspectionPeriodQuestion, schedulePrecedenceQuestion,
   type DraftingDecision, type DraftingGuidance, type DraftingScheduleEvidence,
 } from "@/lib/drafting-questions"
+import { sameClauseWording } from "@/lib/draft-merge"
 
 type Question = ReturnType<typeof draftingQuestions>[number]
 type DecisionAction = NonNullable<DraftingGuidance["actions"]>[string]
-const decisionTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 const levels = ["Silent", "Essential", "Balanced", "Thorough", "Deep Review"] as const
 type Level = typeof levels[number]
 
@@ -28,29 +28,33 @@ function questionLevel(value: string | null): Level {
 }
 
 
-function DecisionForm({ action, decision, revision }: {
+function DecisionForm({ action, decision, revision, holdOrder }: {
   action: DecisionAction
   decision?: DraftingDecision
   revision: number
+  holdOrder: () => () => void
 }) {
+  const t = useTranslations("draftingQuestions")
   const [message, submit, pending] = useActionState(action, null)
   const [body, setBody] = useState(decision?.body ?? "")
   const field = useId()
+  const unfinished = body !== (decision?.body ?? "")
+  useEffect(() => unfinished ? holdOrder() : undefined, [holdOrder, unfinished])
   return <details className="drafting-decision-form">
-    <summary>{decision && decision.state !== "reopened" ? "Update decision" : "Record a decision"}</summary>
+    <summary>{t(decision && decision.state !== "reopened" ? "updateDecision" : "recordDecision")}</summary>
     <form action={submit}>
       <fieldset disabled={pending}>
         <input type="hidden" name="replaces" value={decision?.id ?? ""} />
         <input type="hidden" name="revision" value={revision} />
-        <label htmlFor={field}>Answer or reason</label>
+        <label htmlFor={field}>{t("answerOrReason")}</label>
         <textarea id={field} name="body" maxLength={noteLength} value={body}
           onChange={event => setBody(event.target.value)} rows={3} />
         <div className="drafting-decision-actions">
-          <Button size="sm" type="submit" name="state" value="answered">Save answer</Button>
-          <Button size="sm" variant="outline" type="submit" name="state" value="deferred">Defer</Button>
-          <Button size="sm" variant="outline" type="submit" name="state" value="inapplicable">Mark inapplicable</Button>
+          <Button size="sm" type="submit" name="state" value="answered">{t("saveAnswer")}</Button>
+          <Button size="sm" variant="outline" type="submit" name="state" value="deferred">{t("defer")}</Button>
+          <Button size="sm" variant="outline" type="submit" name="state" value="inapplicable">{t("markInapplicable")}</Button>
           {decision && decision.state !== "reopened" &&
-            <Button size="sm" variant="ghost" type="submit" name="state" value="reopened">Reopen question</Button>}
+            <Button size="sm" variant="ghost" type="submit" name="state" value="reopened">{t("reopen")}</Button>}
         </div>
       </fieldset>
       {message && <p className="identity-error" role="alert">{message}</p>}
@@ -119,27 +123,64 @@ function DraftingAnswerWording({ editor, target, heading, decision }: {
   </>
 }
 
-function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past, editor, scheduleEvidence, refreshSchedules }: {
+function DraftingAnswerProposal({ editor, target, heading, decision, revision, saved, contractHref, goToClause }: {
+  editor: Editor
+  target: ClauseId
+  heading: string
+  decision: DraftingDecision
+  revision: number
+  saved: boolean
+  contractHref: string
+  goToClause: (clause: ClauseId) => void
+}) {
+  const t = useTranslations("draftingDecisions")
+  const [message, setMessage] = useState<"selectForProposal" | "saveBeforeProposal">()
+
+  function propose() {
+    const selection = selectionForNote(editor.state.selection)
+    if (selection?.clause !== target) {
+      setMessage("selectForProposal")
+      goToClause(target)
+      return
+    }
+    if (!saved) return setMessage("saveBeforeProposal")
+    setMessage(undefined)
+    window.open(draftingAnswerProposalLink(contractHref, { ...selection, revision }, decision), "_blank", "noopener")
+  }
+
+  return <>
+    <Button size="sm" variant="outline" type="button" onClick={propose}>{t("proposeWording")}</Button>
+    {message && <p role="status">{t(message, { heading })}</p>}
+  </>
+}
+
+function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past, absent, editor, saved, scheduleEvidence, refreshSchedules, holdOrder }: {
   question: Question
   editor: Editor | null
+  saved: boolean
   draft: OrderedDraft
   inspect: (target: Target, origin: HTMLElement) => void
   hidden?: boolean
   past?: boolean
+  absent: boolean
   decision?: DraftingDecision
   action?: DecisionAction
   scheduleEvidence?: DraftingScheduleEvidence
   refreshSchedules: () => void
+  holdOrder: () => () => void
   revision: number
   contractHref: string
   goToClause: (clause: ClauseId) => void
 }) {
   const t = useTranslations("draftingDecisions")
-  const { target, deepReview } = question
-  const questionText = draftingQuestionCopy(question, "text", t)
-  const reason = draftingQuestionCopy(question, "reason", t)
+  const label = useTranslations("draftingQuestions")
+  const catalogue = useTranslations("questionCatalogue")
+  const format = useFormatter()
+  const { target } = question
+  const questionText = draftingQuestionCopy(question, "text", t, catalogue)
+  const reason = draftingQuestionCopy(question, "reason", t, catalogue)
   const pastReason = question.paymentPreparation ? t("paymentPreparation.earlier")
-    : question.roleSpecific ? "Recorded under an earlier drafting role." : "Recorded under an earlier payment timing."
+    : label(question.roleSpecific ? "earlierRole" : "earlierTiming")
   const followUpHref = action && target && !past && (!decision || decision.state === "reopened" ||
     decision.state === "deferred" || decision.needsReview)
     ? `${contractHref}/notes?${new URLSearchParams({ clause: target, question: question.id })}` : undefined
@@ -151,15 +192,17 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
     <p>{questionText}</p>
     <p className="drafting-question-reason">{past ? pastReason : reason}</p>
     {target && !past && <Button variant="ghost" size="sm" onClick={() => goToClause(target)}>
-      <ArrowDown aria-hidden="true" /> Go to {question.heading}
+      <ArrowDown aria-hidden="true" /> {label("goTo", { heading: question.heading })}
     </Button>}
     {followUpHref && <a className={buttonVariants({ variant: "outline", size: "sm" })} href={followUpHref}
       target="_blank" rel="noopener noreferrer">{t("prepareFollowUp")}</a>}
-    {!past && linked.length > 0 && <ul aria-label="Linked passages to review">
+    {!past && linked.length > 0 && <ul aria-label={label("linkedPassages")}>
       {linked.map(reference => <li key={reference}>
         <Button type="button" variant="ghost" size="sm" className="h-auto whitespace-normal text-left"
           onClick={event => inspect(reference, event.currentTarget)}>
-          Inspect {targetLabel(reference, clauseOutline(draft))} · {targetTitle(reference, draft.clauses)}
+          {label(isClauseId(reference) ? "inspectClause" : "inspectTerm", {
+            number: String(clauseNumber(targetClause(reference), clauseOutline(draft))), title: targetTitle(reference, draft.clauses),
+          })}
         </Button>
       </li>)}
     </ul>}
@@ -171,44 +214,62 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
       : <Button type="button" size="sm" variant="outline" onClick={refreshSchedules}>{t("deepReview.refresh")}</Button>)}
     {decision?.needsReview && !past && <p className="drafting-question-reason">{t("inspectionPeriodChanged")}</p>}
     {decision && <div className="drafting-decision">
-      <p><strong>{draftingDecisionLabels[decision.state]}</strong> · {decision.author}</p>
-      <time dateTime={decision.recordedAt}>{decisionTime.format(new Date(decision.recordedAt))} UTC</time>
+      <p><strong>{t("history.states." + decision.state)}</strong> · {decision.author}</p>
+      <time dateTime={decision.recordedAt}>{format.dateTime(new Date(decision.recordedAt), { dateStyle: "medium", timeStyle: "short" })} UTC</time>
       {decision.body && <p className="clause-note-body">{decision.body}</p>}
+      {absent && <p><strong>{t("absentTitle")}</strong> · {t("absentHelp")}</p>}
       <div className="flex flex-wrap gap-x-3">
         <a className="stored-project-link" href={contractLink(contractHref, {
           revision: decision.revision, clause: decision.clause ?? undefined,
-        })}>Open recorded revision {decision.revision}</a>
+        })}>{t("history.recordedRevision", { revision: decision.revision })}</a>
         <a className="stored-project-link" href={contractHref + "/decisions?" + new URLSearchParams({ question: question.id })}
           target="_blank" rel="noopener" aria-label={t("history.questionLink", { question: questionText })}>
           {t("history.link")}
         </a>
+        {action && decision.state === "answered" && decision.clause && !past && !decision.needsReview &&
+          <a className="stored-project-link" target="_blank" rel="noopener"
+            href={draftingAnswerRationaleLink(contractHref, { ...decision, clause: decision.clause })}>{t("useInRationale")}</a>}
       </div>
-      {editor && action && target && !past && !decision.needsReview && decision.state === "answered" && decision.body &&
-        <DraftingAnswerWording editor={editor} target={target} heading={question.heading} decision={decision} />}
+      {editor && action && target && !past && !decision.needsReview && decision.state === "answered" && decision.body && <div className="drafting-decision-actions">
+          <DraftingAnswerWording editor={editor} target={target} heading={question.heading} decision={decision} />
+          <DraftingAnswerProposal editor={editor} target={target} heading={question.heading} decision={decision}
+            revision={revision} saved={saved} contractHref={contractHref} goToClause={goToClause} />
+        </div>}
     </div>}
-    {action && <DecisionForm key={decision?.id ?? question.id} action={action} decision={decision} revision={revision} />}
+    {action && <DecisionForm key={decision?.id ?? question.id} action={action} decision={decision} revision={revision}
+      holdOrder={holdOrder} />}
   </div>
 }
 
-export function DraftingQuestions({ guidance, draft, active, hidden, goToClause, inspect, contractHref, revision, editor }: {
+export function DraftingQuestions({ guidance, draft, active, goToClause, inspect, contractHref, revision, editor, saved }: {
   editor: Editor | null
+  saved: boolean
   guidance: DraftingGuidance
   draft: OrderedDraft
   active: ClauseId
-  hidden: boolean
   contractHref: string
   revision: number
   goToClause: (clause: ClauseId) => void
   inspect: (target: Target, origin: HTMLElement) => void
 }) {
   const t = useTranslations("draftingDecisions.interview")
+  const label = useTranslations("draftingQuestions")
   const questionText = useTranslations("draftingDecisions")
+  const catalogue = useTranslations("questionCatalogue")
   const router = useRouter()
   const [interview, setInterview] = useState<{ anchor: ClauseId; scope: "draft" | "clause" } | null>(null)
   const interviewControl = useRef<HTMLButtonElement>(null)
   const levelControl = useRef<HTMLSelectElement>(null)
   const moveFocus = useRef(false)
-  const [expanded, setExpanded] = useState(true)
+  const activeClause = useRef(active)
+  activeClause.current = active
+  // An unfinished answer holds the order: moving its card to another list would discard the text.
+  const [held, setHeld] = useState<{ anchor: ClauseId; answers: number }>()
+  const holdOrder = useCallback(() => {
+    setHeld(current => ({ anchor: current?.anchor ?? activeClause.current, answers: (current?.answers ?? 0) + 1 }))
+    return () => setHeld(current => current && current.answers > 1 ? { ...current, answers: current.answers - 1 } : undefined)
+  }, [])
+  const heading = useId()
   const [level, setLevel] = useState<Level>("Balanced")
   const [requested, setRequested] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -247,12 +308,12 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
     }
   }
 
-  const ranked = draftingQuestions(guidance.questions, draft, interview?.anchor ?? active)
+  const ranked = draftingQuestions(guidance.questions, draft, interview?.anchor ?? held?.anchor ?? active)
   const decisions = new Map(guidance.decisions.map(decision => [decision.question, decision]))
   const unanswered = ranked.filter(question => {
     if (question.deepReview && level !== "Deep Review") return false
     const decision = decisions.get(question.id)
-    return !decision || decision.state === "reopened" || decision.needsReview
+    return draftingQuestionIsOpen(decision)
   })
   const open = unanswered.filter(question =>
     (interview?.scope !== "clause" || question.target === interview.anchor) &&
@@ -264,19 +325,24 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
   })
   const past = draftingQuestions(conditionalDraftingQuestions.filter(question =>
     decisions.has(question.id) && !guidance.questions.some(current => current.id === question.id)), draft, active)
+  // Marked cards keep their place, so a colleague's edit cannot close an open wording preview.
+  const absent = new Set(stored.filter(question => {
+    const decision = decisions.get(question.id)
+    const recorded = decision && guidance.unsettledAnswers?.[decision.id]
+    return decision?.clause && recorded && sameClauseWording(recorded, draft.clauses[decision.clause])
+  }).map(question => question.id))
   const [first, ...others] = open
   const showAll = level === "Thorough" || level === "Deep Review"
   const card = (question: Question, { hidden, past }: { hidden?: boolean; past?: boolean } = {}) => (
     <QuestionCard key={question.id} question={question} draft={draft} hidden={hidden} inspect={inspect} past={past}
+      absent={!past && absent.has(question.id)}
       decision={decisions.get(question.id)} action={guidance.actions?.[question.id]}
       scheduleEvidence={guidance.scheduleEvidence?.agreementRevision === revision ? guidance.scheduleEvidence : undefined}
-      refreshSchedules={() => router.refresh()}
-      revision={revision} contractHref={contractHref} goToClause={goToClause} editor={editor} />
+      refreshSchedules={() => router.refresh()} holdOrder={holdOrder}
+      revision={revision} contractHref={contractHref} goToClause={goToClause} editor={editor} saved={saved} />
   )
-  if (!ranked.length && !past.length) return null
-  return <details className="drafting-questions" hidden={hidden} open={expanded}
-    onToggle={event => setExpanded(event.currentTarget.open)}>
-    <summary>Drafting questions</summary>
+  return <section className="drafting-questions" aria-labelledby={heading}>
+    <h3 id={heading}>{label("title")}</h3>
     {interview ? <div className="drafting-question-settings">
       <Button ref={interviewControl} variant="outline" size="sm" type="button"
         onClick={() => switchInterview()}>{t("returnToList")}</Button>
@@ -285,42 +351,43 @@ export function DraftingQuestions({ guidance, draft, active, hidden, goToClause,
         ? t("clauseRemoved") : open.length ? t("remaining", { count: open.length }) : t("finished")}</p>
     </div> : <>
       <div className="drafting-question-settings">
-        <label htmlFor={levelField}>Guidance level</label>
+        <label htmlFor={levelField}>{label("level")}</label>
         <select ref={levelControl} id={levelField} value={level} onChange={event => changeLevel(event.currentTarget.value)}>
-          {levels.map(value => <option key={value} value={value}>{value === "Deep Review" ? questionText("deepReview.label") : value}</option>)}
+          {levels.map(value => <option key={value} value={value}>{value === "Deep Review" ? questionText("deepReview.label") : label("levels." + value.toLowerCase())}</option>)}
         </select>
       </div>
       {guidance.actions && unanswered.length > 0 && <div className="drafting-decision-actions">
-        <Button ref={interviewControl} variant="outline" size="sm" type="button"
+        <Button ref={interviewControl} variant="outline" size="sm" type="button" className="h-auto min-h-7 max-w-full whitespace-normal text-start"
           onClick={() => switchInterview("draft")}>{t("startDraft")}</Button>
-        {unanswered.some(question => question.target === active) && <Button variant="outline" size="sm" type="button"
+        {unanswered.some(question => question.target === active) && <Button variant="outline" size="sm" type="button" className="h-auto min-h-7 whitespace-normal text-start"
           onClick={() => switchInterview("clause")}>{t("startClause")}</Button>}
       </div>}
     </>}
     {!interview && first && level === "Silent" && <Button variant="outline" size="sm" onClick={() => setRequested(!requested)}>
-      {requested ? "Hide open questions" : "Show open questions"}
+      {label(requested ? "hideOpen" : "showOpen")}
     </Button>}
     {first ? card(first, { hidden: !showOpen }) : !interview && <p className="projects-empty">
-      {unanswered.length ? "No essential questions remain. Choose Balanced or Thorough to see other open questions." : "Every question has a recorded decision."}
+      {label(unanswered.length ? "noEssential" : "allDecided")}
     </p>}
-    {!guidance.actions && <p className="projects-empty">Decision storage is unavailable. Reopen this draft to retry.</p>}
+    {!guidance.actions && <p className="projects-empty">{label("storageUnavailable")}</p>}
     {interview && others.length > 0 && <details className="drafting-questions-more">
       <summary>{t("upcoming", { count: others.length })}</summary>
       <ol>{others.map(question => <li key={question.id}>{
-        draftingQuestionCopy(question, "text", questionText)
+        draftingQuestionCopy(question, "text", questionText, catalogue)
       }</li>)}</ol>
     </details>}
     {!interview && others.length > 0 && <details className="drafting-questions-more" hidden={!showOpen} open={showAll || moreOpen}
       onToggle={event => { if (!showAll) setMoreOpen(event.currentTarget.open) }}>
-      <summary hidden={showAll}>Other questions ({others.length})</summary>
+      <summary hidden={showAll}>{label("others", { count: others.length })}</summary>
       <ul>{others.map(question => <li key={question.id}>{card(question)}</li>)}</ul>
     </details>}
+    {absent.size > 0 && <p className="drafting-answers-absent">{questionText("absentCount", { count: absent.size })}</p>}
     {stored.length + past.length > 0 && <details className="drafting-questions-more">
-      <summary>Saved decisions ({stored.length + past.length})</summary>
+      <summary>{label("saved", { count: stored.length + past.length })}</summary>
       <ul>
         {stored.map(question => <li key={question.id}>{card(question)}</li>)}
         {past.map(question => <li key={question.id}>{card(question, { past: true })}</li>)}
       </ul>
     </details>}
-  </details>
+  </section>
 }

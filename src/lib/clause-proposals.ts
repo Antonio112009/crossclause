@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { validClauseNoteRange } from "./clause-notes.ts"
+import { validClauseNoteRange, type ClauseNoteRange } from "./clause-notes.ts"
 
 export const proposalReplacementLimit = 1500
 export const proposalExplanationLimit = 2000
@@ -7,6 +7,17 @@ export const proposalExplanationLimit = 2000
 export type ProposalResult =
   | { status: "saved"; id: string; number: number }
   | { status: "invalid" | "conflict" | "unavailable" }
+
+export type OpenClauseProposal = {
+  number: number
+  baseRevision: number
+  status: "proposed" | "held"
+  original: string
+  replacement: string
+  range: ClauseNoteRange | null
+}
+
+export type OpenClauseProposals = { entries: OpenClauseProposal[]; next: number | null }
 
 export function proposalRange(from: unknown, to: unknown) {
   if (typeof from !== "string" || typeof to !== "string" ||

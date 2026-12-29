@@ -36,8 +36,10 @@ try {
     await button(page, "Save isolation setting").click()
     await page.getByText(isolated ? "On" : "Off", { exact: true }).waitFor()
   }
+  const isolatedMark = page.locator(".home-organisations > li").filter({ hasText: "Browser Fixture Studio" }).getByText("Isolated", { exact: true })
   await setIsolation(false)
   await page.goto(home)
+  assert.equal(await isolatedMark.count(), 0)
   await feed(page).getByText("No saved document activity.", { exact: true }).waitFor()
   await setIsolation(true)
   await feed(page).getByText("No saved document activity.", { exact: true }).waitFor()
@@ -74,8 +76,9 @@ try {
   assert.equal(new URL(await link.getAttribute("href"), origin).href, allowed.contract + "?revision=2")
   assert.equal(new URL(await activity(page, restrictedTitle).getAttribute("href"), origin).href, restricted.contract + "?revision=1")
   await page.goto(home)
-  assert.equal(await feed(page).count(), 0)
-  assert.equal(await page.getByText(allowedTitle, { exact: true }).count(), 0)
+  await isolatedMark.waitFor()
+  await activity(page, allowedTitle).waitFor()
+  assert.equal(await feed(page).getByRole("link").count(), 2)
 
   await page.goto(allowed.project + "/people")
   const invitee = { email: "reader@example.test", name: "Activity Reader", role: "reader", password }
@@ -119,9 +122,8 @@ try {
   } finally {
     page.off("request", observe)
   }
-  await organisationCard.waitFor()
-  assert.equal(await feed(page).count(), 0)
-  assert.equal(await page.getByText(allowedTitle, { exact: true }).count(), 0)
+  await isolatedMark.waitFor()
+  await activity(page, allowedTitle).waitFor()
 
   const hiddenVersion = await readOrganisationIsolation(pool, scope)
   assert.equal(await changeOrganisationIsolation(pool, scope, hiddenVersion.version, false), "saved")
@@ -135,10 +137,8 @@ try {
   const restoredRequest = nextHome()
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })))
   assert.equal((await restoredRequest).status(), 200)
-  await organisationCard.waitFor()
-  assert.equal(await recentOrganisationActivity(pool, scope, "home"), null)
-  assert.equal(await feed(page).count(), 0)
-  assert.equal(await page.getByText(allowedTitle, { exact: true }).count(), 0)
+  await isolatedMark.waitFor()
+  assert.equal((await recentOrganisationActivity(pool, scope, "home")).length, 3)
   await reader.goto(organisation)
   const readerLink = activity(reader, allowedTitle)
   await readerLink.waitFor()

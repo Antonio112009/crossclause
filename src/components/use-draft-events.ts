@@ -4,9 +4,10 @@ import { validDraftCursor, type ConfirmedDraft, type DraftCursor, type DraftPart
 import { contractRevisionNumber } from "@/lib/contract-links"
 
 export function useDraftEvents(url: string | undefined, mode: DraftParticipant["mode"]) {
-  const [status, setStatus] = useState<"connecting" | "connected" | "reconnecting" | "unavailable">("connecting")
+  const [status, setStatus] = useState<"connecting" | "connected" | "reconnecting" | "signed-out" | "unavailable">("connecting")
   const [incoming, setIncoming] = useState<ConfirmedDraft>()
   const [canEdit, setCanEdit] = useState<boolean>()
+  const [canExport, setCanExport] = useState<boolean>()
   const [colleagues, setColleagues] = useState<DraftParticipant[]>([])
   const tab = useRef<string | undefined>(undefined)
   const seen = useRef<number | undefined>(undefined)
@@ -23,6 +24,32 @@ export function useDraftEvents(url: string | undefined, mode: DraftParticipant["
     const lifetime = new AbortController()
     let stream: EventSource
     let retry: number | undefined
+    let signedOut = false
+
+    function endSession() {
+      signedOut = true
+      setCanExport(false)
+      setStatus("signed-out")
+      setColleagues([])
+      retry = window.setTimeout(checkAccess, 3000)
+    }
+
+    // EventSource does not expose the HTTP status that ended a connection.
+    async function checkAccess() {
+      const probe = await fetch(channel, { method: "HEAD", signal: lifetime.signal }).catch(() => undefined)
+      if (lifetime.signal.aborted) return
+      // Signing in again can pass through a session that still needs its second factor.
+      if (probe?.status === 401 || (signedOut && probe?.status !== 404 && !probe?.ok)) {
+        endSession()
+        return
+      }
+      if (probe && [403, 404].includes(probe.status)) {
+        setStatus("unavailable")
+        return
+      }
+      retry = window.setTimeout(connect, signedOut ? 0 : 1500)
+      signedOut = false
+    }
 
     function connect() {
       if (lifetime.signal.aborted) return
@@ -32,20 +59,17 @@ export function useDraftEvents(url: string | undefined, mode: DraftParticipant["
         sentCursor.current = undefined
         setStatus("connected")
       }
-      stream.onerror = async () => {
+      stream.onerror = () => {
         if (lifetime.signal.aborted) return
         setStatus("reconnecting")
         setColleagues([])
-        if (stream.readyState !== EventSource.CLOSED) return
-        // EventSource does not expose the HTTP status that ended a connection.
-        const probe = await fetch(channel, { method: "HEAD", signal: lifetime.signal }).catch(() => undefined)
-        if (lifetime.signal.aborted) return
-        if (probe && [401, 403, 404].includes(probe.status)) {
-          setStatus("unavailable")
-          return
-        }
-        retry = window.setTimeout(connect, 1500)
+        if (stream.readyState === EventSource.CLOSED) void checkAccess()
       }
+      stream.addEventListener("signed-out", () => {
+        if (lifetime.signal.aborted) return
+        stream.close()
+        endSession()
+      })
       stream.addEventListener("unavailable", () => {
         if (lifetime.signal.aborted) return
         stream.close()
@@ -55,6 +79,10 @@ export function useDraftEvents(url: string | undefined, mode: DraftParticipant["
       stream.addEventListener("editing", (event: MessageEvent<string>) => {
         if (lifetime.signal.aborted || (event.data !== "true" && event.data !== "false")) return
         setCanEdit(event.data === "true")
+      })
+      stream.addEventListener("export-access", (event: MessageEvent<string>) => {
+        if (lifetime.signal.aborted) return
+        setCanExport(event.data === "true")
       })
       stream.addEventListener("revision", (event: MessageEvent<string>) => {
         if (lifetime.signal.aborted) return
@@ -112,5 +140,5 @@ export function useDraftEvents(url: string | undefined, mode: DraftParticipant["
     }).catch(() => { if (sequence.current === serial) sentCursor.current = undefined })
   }, [mode, url])
 
-  return { status, incoming, canEdit, colleagues, publishCursor }
+  return { status, incoming, canEdit, canExport, colleagues, publishCursor }
 }

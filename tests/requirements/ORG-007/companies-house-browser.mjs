@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { readCompanyProfile } from "../../../src/server/company-profile.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -72,8 +73,7 @@ try {
 
   const profile = owner.url()
   await owner.goto(origin + "/workspace")
-  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await owner.getByRole("button", { name: "Apply language", exact: true }).click()
+  await chooseLanguage(owner, "ru")
   await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await owner.goto(profile)
   const russianLookup = owner.getByRole("region", { name: "Поиск в реестре Companies House", exact: true })

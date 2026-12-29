@@ -36,7 +36,7 @@ try {
   const directory = organisation + "/questions"
   const project = organisation + "/projects/" + scope.projectId
   await owner.goto(home)
-  assert.equal(await questionLink(owner, 6).count(), 0)
+  await questionLink(owner, 6).waitFor()
   await owner.goto(directory)
   await owner.getByRole("link", { name: firstTitle, exact: true }).waitFor()
   await owner.getByRole("link", { name: secondTitle, exact: true }).waitFor()

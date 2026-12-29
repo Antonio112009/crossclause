@@ -7,6 +7,7 @@ import { readCompanyProfile, saveCompanyProfile } from "../../../src/server/comp
 import { createOrganisation, withOrganisationRead } from "../../../src/server/organisations.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -142,8 +143,7 @@ try {
   const englishDate = await englishTime.innerText()
 
   await owner.goto(origin + "/workspace")
-  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await owner.getByRole("button", { name: "Apply language", exact: true }).click()
+  await chooseLanguage(owner, "ru")
   await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await owner.goto(profile)
   await owner.getByRole("heading", { name: "Профиль компании", exact: true }).waitFor()
