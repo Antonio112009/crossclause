@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import test from "node:test"
+import { answerDocumentConversation, openDocumentConversations, startDocumentConversation } from "../../../src/server/document-conversations.ts"
+import { runBrowserFixture } from "../../browser/run-fixture.mjs"
+
+test("OPS-008 disabled chat and unsupported send fields stop before opening a database connection", async t => {
+  const previous = process.env.CROSSCLAUSE_LOCAL_CHAT
+  t.after(() => {
+    if (previous === undefined) delete process.env.CROSSCLAUSE_LOCAL_CHAT
+    else process.env.CROSSCLAUSE_LOCAL_CHAT = previous
+  })
+  const scope = { actorId: randomUUID(), organisationId: randomUUID(), projectId: randomUUID(), contractId: randomUUID() }
+  const question = { conversation: randomUUID(), id: randomUUID(), revision: 1, text: "Show the integrity checks" }
+  const pool = { connect: t.mock.fn(() => assert.fail("Unexpected database connection")) }
+  const outbound = t.mock.method(globalThis, "fetch", () => assert.fail("Unexpected network request"))
+  delete process.env.CROSSCLAUSE_LOCAL_CHAT
+  for (const setting of [undefined, "0"]) {
+    if (setting !== undefined) process.env.CROSSCLAUSE_LOCAL_CHAT = setting
+    assert.deepEqual(await openDocumentConversations(pool, scope), [])
+    assert.equal(await startDocumentConversation(pool, scope, randomUUID(), "Delivery"), null)
+    assert.equal(await answerDocumentConversation(pool, scope, question), null)
+  }
+  process.env.CROSSCLAUSE_LOCAL_CHAT = "1"
+  assert.equal(await answerDocumentConversation(pool, scope, { ...question, provider: "external" }), null)
+  assert.equal(pool.connect.mock.callCount(), 0)
+  assert.equal(outbound.mock.callCount(), 0)
+})
+
+test("OPS-008 local chat rejects extra parameters without changing history and reads only the authorised revision", () =>
+  runBrowserFixture("tests/requirements/OPS-008/processing-browser.mjs", {
+    ...process.env, CROSSCLAUSE_LOCAL_CHAT: "1",
+  }))

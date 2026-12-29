@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { writableOrganisationIdentity } from "@/app/_identity"
-import { isClauseId } from "@/lib/contract"
-import { answerDocumentConversation, documentConversationsEnabled, openDocumentConversations, startDocumentConversation } from "@/server/document-conversations"
+import {
+  answerDocumentConversation, documentConversationsEnabled, isConversationQuestion, openDocumentConversations, startDocumentConversation,
+} from "@/server/document-conversations"
 import { validUuid } from "@/server/organisations"
 import { reportFailure } from "@/server/diagnostics"
 
@@ -42,28 +43,27 @@ export async function POST(request: Request, { params }: {
   if (!documentConversationsEnabled() || ![organisationId, projectId, contractId].every(validUuid)) {
     return new Response(null, { status: 404, headers })
   }
+  if (new URL(request.url).search) return new Response(null, { status: 400, headers })
   const identity = await writableOrganisationIdentity(organisationId)
   if (!identity) return new Response(null, { status: 404, headers })
   const scope = { organisationId, projectId, contractId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool
   const input = await readInput(request)
   if (!input) return new Response(null, { status: 400, headers })
+  const { action, ...payload } = input
 
   try {
-    if (input.action === "open") {
+    if (action === "open" && Object.keys(payload).length === 0) {
       const sessions = await openDocumentConversations(pool, scope)
       return sessions.length ? Response.json(sessions, { headers }) : new Response(null, { status: 404, headers })
     }
-    if (typeof input.id !== "string" || !validUuid(input.id)) return new Response(null, { status: 400, headers })
-    if (input.action === "start" && typeof input.name === "string") {
-      const session = await startDocumentConversation(pool, scope, input.id, input.name)
+    if (typeof payload.id !== "string" || !validUuid(payload.id)) return new Response(null, { status: 400, headers })
+    if (action === "start" && typeof payload.name === "string" && Object.keys(payload).every(key => key === "id" || key === "name")) {
+      const session = await startDocumentConversation(pool, scope, payload.id, payload.name)
       return session ? Response.json(session, { headers }) : new Response(null, { status: 404, headers })
     }
-    if (input.action === "send" && typeof input.conversation === "string" && typeof input.text === "string" &&
-        typeof input.revision === "number" && (input.clause === undefined || isClauseId(input.clause))) {
-      const session = await answerDocumentConversation(pool, scope, {
-        conversation: input.conversation, id: input.id, text: input.text, revision: input.revision, clause: input.clause,
-      })
+    if (action === "send" && isConversationQuestion(payload)) {
+      const session = await answerDocumentConversation(pool, scope, payload)
       return session ? Response.json(session, { headers }) : new Response(null, { status: 404, headers })
     }
     return new Response(null, { status: 400, headers })

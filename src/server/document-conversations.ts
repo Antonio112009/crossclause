@@ -5,10 +5,10 @@ import { createTranslator } from "next-intl"
 import type { Pool, PoolClient } from "pg"
 import englishMessages from "../i18n/messages/en-GB.json" with { type: "json" }
 import russianMessages from "../i18n/messages/ru.json" with { type: "json" }
-import { excerpt, isClauseId, referenceRelationships, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
+import { excerpt, isClauseId, readDraft, referenceRelationships, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
 import type { ChatPassage, Conversation, ConversationQuestion } from "../lib/document-conversation.ts"
 import { checkDraftIntegrity } from "../lib/draft-integrity.ts"
-import { readContract, type ContractScope } from "./contracts.ts"
+import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationWrite } from "./organisations.ts"
 
 export function documentConversationsEnabled() {
@@ -63,6 +63,7 @@ async function addConversation(client: PoolClient, scope: ContractScope, id: str
 }
 
 export function openDocumentConversations(pool: Pool, scope: ContractScope) {
+  if (!documentConversationsEnabled()) return Promise.resolve([])
   return withOrganisationWrite(pool, scope, async client => {
     await addConversation(client, scope, randomUUID(), "Agreement conversation", true)
     return sessions(client, scope)
@@ -70,6 +71,7 @@ export function openDocumentConversations(pool: Pool, scope: ContractScope) {
 }
 
 export function startDocumentConversation(pool: Pool, scope: ContractScope, id: string, name: string) {
+  if (!documentConversationsEnabled() || typeof id !== "string" || typeof name !== "string") return Promise.resolve(null)
   const title = name.trim()
   if (!validUuid(id) || !title || title.length > 100 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(title)) return Promise.resolve(null)
   return withOrganisationWrite(pool, scope, async client => {
@@ -137,16 +139,39 @@ function localAnswer(draft: OrderedDraft, revision: number, question: string, cl
   return { answer: text.guidance, passages: [] }
 }
 
+const questionFields = new Set(["conversation", "id", "revision", "text", "clause"])
+
+export function isConversationQuestion(input: Record<string, unknown>): input is ConversationQuestion {
+  return input !== null && typeof input === "object" && !Array.isArray(input) &&
+    Object.keys(input).every(field => questionFields.has(field)) &&
+    typeof input.conversation === "string" && typeof input.id === "string" && typeof input.text === "string" &&
+    typeof input.revision === "number" && (input.clause === undefined || isClauseId(input.clause))
+}
+
 export async function answerDocumentConversation(pool: Pool, scope: ContractScope, input: ConversationQuestion) {
+  if (!documentConversationsEnabled() || !isConversationQuestion(input)) return null
   const { conversation, id, revision, clause } = input
   const question = input.text.trim()
   if (![conversation, id].every(validUuid) || !Number.isInteger(revision) || revision < 1 || revision > 2_147_483_647 ||
-      !question || question.length > 6000 || question.includes("\0") || (clause !== undefined && !isClauseId(clause))) return null
-  const saved = await readContract(pool, scope, revision, { requireEdit: true })
-  if (!saved || (clause && !saved.draft.order.includes(clause))) return null
-  const result = localAnswer(saved.draft, revision, question, clause)
+      !question || question.length > 6000 || question.includes("\0")) return null
   return withOrganisationWrite(pool, scope, async client => {
-    const values = [...keys(scope), conversation, id]
+    const sessionKeys = [...keys(scope), conversation]
+    const { rows: [saved] } = await client.query<{ draft: string }>(`
+      SELECT r.draft::text AS draft
+      FROM crossclause.document_conversation AS session
+      JOIN crossclause.contract_revision AS r
+        ON (r.organisation_id, r.project_id, r.contract_id, r.revision)
+          = (session.organisation_id, session.project_id, session.contract_id, $6)
+      WHERE (session.organisation_id, session.project_id, session.contract_id, session.actor_id, session.conversation_id)
+        = ($1, $2, $3, $4, $5)
+        AND crossclause.can_edit_project(session.organisation_id, session.project_id)
+    `, [...sessionKeys, revision])
+    if (!saved) return null
+    const draft = readDraft(saved.draft)
+    if (clause && !draft.order.includes(clause)) return null
+    const result = localAnswer(draft, revision, question, clause)
+
+    const values = [...sessionKeys, id]
     await client.query(`
       INSERT INTO crossclause.document_conversation_turn
         (organisation_id, project_id, contract_id, conversation_id, request_id, revision, clause, question, answer, passages)
