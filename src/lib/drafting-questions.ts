@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { JSONContent } from "@tiptap/core"
 import { targetTitle, type ClauseId, type OrderedDraft } from "./contract.ts"
-import { draftingBriefFieldState, type DraftingBrief } from "./drafting-brief.ts"
+import { draftingBriefFields, draftingBriefFieldState, type DraftingBrief, type DraftingBriefField } from "./drafting-brief.ts"
 import { findStarterVersion, type StarterQuestion } from "./starter-templates.ts"
 
 const acceptanceClause = {
@@ -45,8 +45,15 @@ const prepaidExitQuestion: StarterQuestion = {
 type DraftingQuestion = StarterQuestion & {
   deepReview?: "precedence" | "support"
   paymentPreparation?: "basis" | "currency"
+  projectTemplateField?: DraftingBriefField
   roleSpecific?: true
 }
+
+export const projectTemplateDraftingQuestions = draftingBriefFields.map(({ name, label }) => ({
+  id: `template-input-${name.toLowerCase()}`, clause: label, material: true, projectTemplateField: name,
+  text: `Confirm the required drafting brief field “${label}”.`,
+  reason: "The project template requires this input. Record the agreed value in the drafting brief so it is available for review.",
+} satisfies DraftingQuestion))
 
 const feesClause = {
   clause: "Fees and payment",
@@ -63,18 +70,20 @@ const paymentCurrencyQuestion: DraftingQuestion = {
   reason: "Confirm the currency so both parties can interpret the agreed amounts and invoice on the same basis.",
 }
 
-function questionForPaymentPreparation(brief: DraftingBrief) {
+function questionForPaymentPreparation(brief: DraftingBrief, required: readonly DraftingBriefField[]) {
   if (!brief.paymentTiming) return
   const basis = draftingBriefFieldState(brief, "paymentBasis")
   const currency = draftingBriefFieldState(brief, "paymentCurrency")
-  if (basis === "open" && currency === "recorded") return paymentBasisQuestion
-  if (currency === "open" && basis === "recorded") return paymentCurrencyQuestion
+  if (basis === "open" && currency === "recorded" && !required.includes("paymentBasis")) return paymentBasisQuestion
+  if (currency === "open" && basis === "recorded" && !required.includes("paymentCurrency")) return paymentCurrencyQuestion
 }
 
 type QuestionCatalogue = { (key: string): string; has(key: string): boolean }
 
 export function draftingQuestionCopy(question: DraftingQuestion, field: "text" | "reason", translate: (key: string) => string,
   catalogue?: QuestionCatalogue) {
+  if (question.projectTemplateField) return translate(field === "text"
+    ? `templateInput.questions.${question.projectTemplateField}` : "templateInput.reason")
   if (question.deepReview) return translate(`deepReview.${question.deepReview}.${field}`)
   if (question.paymentPreparation) return translate(`paymentPreparation.${question.paymentPreparation}.${field}`)
   const entry = question.id === "change-authority" && question.clause === changeControlClause.clause ? "work-change-authority" : question.id
@@ -127,17 +136,31 @@ export const deepDraftingQuestions: readonly DraftingQuestion[] = [
 export function contractDraftingQuestions(
   starterId: string | null, starterVersion: number | null,
   brief: DraftingBrief = {},
-  { deepReview = false } = {},
+  { deepReview = false, requiredFields = [] }: { deepReview?: boolean; requiredFields?: readonly DraftingBriefField[] } = {},
 ): readonly DraftingQuestion[] {
   const base = starterId === null && starterVersion === null
     ? generalDraftingQuestions
     : findStarterVersion(starterId, starterVersion)?.questions ?? []
   const paymentQuestions = brief.paymentTiming === "after-acceptance" ? acceptancePaymentQuestions
     : brief.paymentTiming === "full-prepayment" ? [prepaidExitQuestion] : []
-  const preparationQuestion = questionForPaymentPreparation(brief)
+  const requiredQuestions = projectTemplateDraftingQuestions.filter(({ projectTemplateField }) =>
+    requiredFields.includes(projectTemplateField) &&
+    draftingBriefFieldState(brief, projectTemplateField) === "open")
+  const preparationQuestion = questionForPaymentPreparation(brief, requiredFields)
   const roleQuestion = questionForRole(brief.ourRole)
-  return [...(preparationQuestion ? [preparationQuestion] : []), ...paymentQuestions,
+  return [...requiredQuestions, ...(preparationQuestion ? [preparationQuestion] : []), ...paymentQuestions,
     ...(roleQuestion ? [roleQuestion] : []), ...base, ...(deepReview ? deepDraftingQuestions : [])]
+}
+
+export function savedDraftingQuestions(contract: {
+  starterId: string | null
+  starterVersion: number | null
+  draftingBrief: DraftingBrief
+  requiredTemplateFields: readonly DraftingBriefField[]
+}) {
+  return contractDraftingQuestions(contract.starterId, contract.starterVersion, contract.draftingBrief, {
+    deepReview: true, requiredFields: contract.requiredTemplateFields,
+  })
 }
 
 const draftingDecisionStates = ["answered", "deferred", "inapplicable", "reopened"] as const
@@ -199,6 +222,7 @@ export function draftingQuestions(questions: readonly DraftingQuestion[], draft:
     return { clause, title, current: normaliseQuestionHeading(title), original: normaliseQuestionHeading(original) }
   })
   const ranked = questions.map(question => {
+    if (question.projectTemplateField) return { ...question, target: undefined, heading: question.clause }
     const headings = new Set([question.clause, ...(question.otherClauseTitles ?? [])].map(normaliseQuestionHeading))
     const matches = outline.filter(item => headings.has(item.current) || headings.has(item.original))
     const match = matches.length === 1 ? matches[0] : undefined

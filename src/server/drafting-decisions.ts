@@ -4,7 +4,7 @@ import type { Pool } from "pg"
 import { noteText } from "../lib/clause-notes.ts"
 import { clauseWithParent } from "../lib/clause-hierarchy.ts"
 import { readDraft, type ClauseId } from "../lib/contract.ts"
-import { contractDraftingQuestions, draftingQuestions, isDraftingDecisionState, type DraftingDecision, type DraftingDecisionState } from "../lib/drafting-questions.ts"
+import { savedDraftingQuestions, draftingQuestions, isDraftingDecisionState, type DraftingDecision, type DraftingDecisionState } from "../lib/drafting-questions.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 
@@ -88,9 +88,7 @@ export function listUnsettledAnswers(pool: Pool, scope: ContractScope): Promise<
 export async function readCurrentDraftingAnswer(pool: Pool, scope: ContractScope, clause: ClauseId, answer: { question: string; id: string }) {
   const contract = await readContract(pool, scope)
   if (!contract?.canEdit) return null
-  const [question] = draftingQuestions(contractDraftingQuestions(
-    contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true },
-  ).filter(item => item.id === answer.question), contract.draft, clause)
+  const [question] = draftingQuestions(savedDraftingQuestions(contract).filter(item => item.id === answer.question), contract.draft, clause)
   if (question?.target !== clause) return null
   const decision = (await listDraftingDecisions(pool, scope)).find(item => item.question === answer.question)
   return decision?.id === answer.id.toLowerCase() && decision.state === "answered" && !decision.needsReview ? decision.body : null
@@ -98,7 +96,7 @@ export async function readCurrentDraftingAnswer(pool: Pool, scope: ContractScope
 
 export function snapshotDraftingQuestionPrompts(contract: NonNullable<Awaited<ReturnType<typeof readContract>>>) {
   return contract.canEdit ? draftingQuestions(
-    contractDraftingQuestions(contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true }),
+    savedDraftingQuestions(contract),
     contract.draft, contract.draft.order[0],
   ) : undefined
 }
@@ -128,9 +126,7 @@ export async function recordDraftingDecision(pool: Pool, scope: ContractScope, i
 
   const contract = await readContract(pool, scope, revision)
   if (!contract?.canEdit) return "unavailable"
-  const selected = contractDraftingQuestions(
-    contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true },
-  ).find(item => item.id === question)
+  const selected = savedDraftingQuestions(contract).find(item => item.id === question)
   if (!selected) return "unavailable"
   const [{ target }] = draftingQuestions([selected], contract.draft, contract.draft.order[0])
 

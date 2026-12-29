@@ -13,7 +13,8 @@ import { noteLength } from "@/lib/clause-notes"
 import { appendDraftingWording, clauseStart, isClauseId, references, selectionForNote, targetClause, targetTitle, type ClauseId, type OrderedDraft, type Target } from "@/lib/contract"
 import { contractLink, draftingAnswerProposalLink, draftingAnswerRationaleLink } from "@/lib/contract-links"
 import {
-  conditionalDraftingQuestions, draftingQuestionCopy, draftingQuestionIsOpen, draftingQuestions, inspectionPeriodQuestion, schedulePrecedenceQuestion,
+  conditionalDraftingQuestions, draftingQuestionCopy, draftingQuestionIsOpen, draftingQuestions, inspectionPeriodQuestion,
+  projectTemplateDraftingQuestions, schedulePrecedenceQuestion,
   type DraftingDecision, type DraftingGuidance, type DraftingScheduleEvidence,
 } from "@/lib/drafting-questions"
 import { sameClauseWording } from "@/lib/draft-merge"
@@ -179,7 +180,8 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
   const { target } = question
   const questionText = draftingQuestionCopy(question, "text", t, catalogue)
   const reason = draftingQuestionCopy(question, "reason", t, catalogue)
-  const pastReason = question.paymentPreparation ? t("paymentPreparation.earlier")
+  const pastReason = question.projectTemplateField ? t("templateInput.earlier")
+    : question.paymentPreparation ? t("paymentPreparation.earlier")
     : label(question.roleSpecific ? "earlierRole" : "earlierTiming")
   const followUpHref = action && target && !past && (!decision || decision.state === "reopened" ||
     decision.state === "deferred" || decision.needsReview)
@@ -196,6 +198,10 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
     </Button>}
     {followUpHref && <a className={buttonVariants({ variant: "outline", size: "sm" })} href={followUpHref}
       target="_blank" rel="noopener noreferrer">{t("prepareFollowUp")}</a>}
+    {question.projectTemplateField && !past && <a className={buttonVariants({ variant: "outline", size: "sm" })}
+      href={contractHref + "/settings#brief-" + question.projectTemplateField} target="_blank" rel="noopener noreferrer">
+      {t("templateInput.openBrief")}
+    </a>}
     {!past && linked.length > 0 && <ul aria-label={label("linkedPassages")}>
       {linked.map(reference => <li key={reference}>
         <Button type="button" variant="ghost" size="sm" className="h-auto whitespace-normal text-left"
@@ -323,7 +329,7 @@ export function DraftingQuestions({ guidance, draft, active, goToClause, inspect
     if (question.deepReview && level !== "Deep Review") return Boolean(decision)
     return decision && decision.state !== "reopened" && (!decision.needsReview || !showOpen)
   })
-  const past = draftingQuestions(conditionalDraftingQuestions.filter(question =>
+  const past = draftingQuestions([...conditionalDraftingQuestions, ...projectTemplateDraftingQuestions].filter(question =>
     decisions.has(question.id) && !guidance.questions.some(current => current.id === question.id)), draft, active)
   // Marked cards keep their place, so a colleague's edit cannot close an open wording preview.
   const absent = new Set(stored.filter(question => {
