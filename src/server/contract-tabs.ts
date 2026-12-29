@@ -12,6 +12,8 @@ const visibleRevisionSources = `
   FROM unnest($2::uuid[], $3::uuid[], $4::integer[]) WITH ORDINALITY AS requested(project_id, contract_id, revision, position)
   JOIN crossclause.contract AS contract ON contract.organisation_id = $1
     AND (contract.project_id, contract.contract_id) = (requested.project_id, requested.contract_id)
+  JOIN crossclause.project AS project ON
+    (project.organisation_id, project.project_id) = (contract.organisation_id, contract.project_id)
   JOIN crossclause.contract_revision AS revision ON
     (revision.organisation_id, revision.project_id, revision.contract_id) = (contract.organisation_id, contract.project_id, contract.contract_id)
     AND revision.revision = COALESCE(requested.revision, contract.head_revision)
@@ -23,14 +25,14 @@ function targetParameters(scope: OrganisationScope, targets: readonly Target[]) 
 
 export function readVisibleContractTabs(pool: Pool, scope: OrganisationScope, targets: readonly Target[]) {
   return withOrganisationRead(pool, scope, async client => {
-    const { rows } = await client.query<{ ordinal: number; title: string }>(`
-      SELECT requested.position::integer AS ordinal, contract.title
+    const { rows } = await client.query<{ ordinal: number; title: string; projectName: string }>(`
+      SELECT requested.position::integer AS ordinal, contract.title, project.name AS "projectName"
       ${visibleRevisionSources}
       ORDER BY requested.position
     `, targetParameters(scope, targets))
-    return rows.map(({ ordinal, title }): ContractTab => {
+    return rows.map(({ ordinal, title, projectName }): ContractTab => {
       const { href, revision } = targets[ordinal - 1]
-      return { href, title, revision }
+      return { href, title, projectName, revision }
     })
   })
 }
@@ -45,8 +47,6 @@ export function readContractComparison(pool: Pool, scope: OrganisationScope, tar
       SELECT contract.title, project.name AS project, revision.revision, revision.draft,
         revision.governing_law_code AS "lawCode", revision.governing_law_custom_name AS "lawCustomName"
       ${visibleRevisionSources}
-      JOIN crossclause.project AS project ON
-        (project.organisation_id, project.project_id) = (contract.organisation_id, contract.project_id)
       ORDER BY requested.position
     `, targetParameters(scope, targets))
     if (rows.length !== 2) return null

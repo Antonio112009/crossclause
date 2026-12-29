@@ -3,7 +3,7 @@ import { contractContinuation, contractLink, contractRevisionNumber } from "./co
 
 export const contractTabLimit = 12
 
-export type ContractTab = { href: string; title: string; revision: number | null }
+export type ContractTab = { href: string; title: string; projectName: string; revision: number | null }
 export type ContractTabScope = { organisationId: string; storageKey: string; current: ContractTab }
 /** A new tab has no contract until the reader chooses one. */
 export type ContractTabStrip = Omit<ContractTabScope, "current"> & { current?: ContractTab }

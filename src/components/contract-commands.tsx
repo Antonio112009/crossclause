@@ -75,9 +75,10 @@ export function ContractCommands({ draft, editor, editable, selectClause, versio
   const terms = query.toLowerCase().trim().split(/\s+/)
   const matches = (label: string) => terms.every(term => label.toLowerCase().includes(term))
   const matchingActions = actions.filter(action => matches(action.label))
-  const matchingTabs = tabs.map(tab => ({ href: tab.href,
-    label: tab.revision ? t("tabRevision", { title: tab.title, revision: tab.revision }) : tab.title,
-  })).filter(tab => matches(`${t("tabs")} ${t("tabKeyword")} ${tab.label}`))
+  const matchingTabs = tabs.map(tab => {
+    const title = tab.revision ? t("tabRevision", { title: tab.title, revision: tab.revision }) : tab.title
+    return { href: tab.href, label: `${title} · ${tab.projectName}` }
+  }).filter(tab => matches(`${t("tabs")} ${t("tabKeyword")} ${tab.label}`))
   const codes = clauseCodes(draft.order)
   const matchingClauses = [...clauseOutline(draft).values()].map(({ id, number }) => ({
     id, number, title: targetTitle(id, draft.clauses),

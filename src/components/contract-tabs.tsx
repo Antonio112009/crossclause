@@ -145,12 +145,20 @@ export function useContractTabs(scope: ContractTabStrip | undefined, projectHref
       }
     }
 
+    function cache(event: PageTransitionEvent) {
+      if (!event.persisted) return
+      pending?.abort()
+      flushSync(() => setTabs(current ? [current] : []))
+    }
+    function restored(event: PageTransitionEvent) { if (event.persisted) void refresh() }
+
     void refresh()
     window.addEventListener("focus", refresh)
-    function restored(event: PageTransitionEvent) { if (event.persisted) void refresh() }
+    window.addEventListener("pagehide", cache)
     window.addEventListener("pageshow", restored)
     return () => {
       window.removeEventListener("focus", refresh)
+      window.removeEventListener("pagehide", cache)
       window.removeEventListener("pageshow", restored)
       pending?.abort()
     }
@@ -246,12 +254,17 @@ export function ContractTabs({ scope, projectHref, navigation }: {
   return <nav className="contract-tabs" aria-label={text("label")}>
     <ul ref={list}>
       {tabs.map(tab => {
-        const label = tab.revision ? t("tabRevision", { title: tab.title, revision: tab.revision }) : tab.title
+        const title = tab.revision ? t("tabRevision", { title: tab.title, revision: tab.revision }) : tab.title
+        const tooltip = `${title} · ${tab.projectName}`
+        const showProject = tabs.some(other => other.projectName !== tab.projectName &&
+          other.title.toLowerCase() === tab.title.toLowerCase())
+        const label = showProject ? tooltip : title
         return <li key={tab.href} data-active={tab.href === current?.href}>
-          <a href={tab.href} aria-current={tab.href === current?.href ? "page" : undefined} aria-label={label} title={label}
+          <a href={tab.href} aria-current={tab.href === current?.href ? "page" : undefined} aria-label={label} title={tooltip}
             onClick={event => follow(event, () => open(tab.href))}>
             <span>{tab.title}</span>
             {tab.revision && <small>{text("revision", { revision: tab.revision })}</small>}
+            {showProject && <span className="tab-project">{tab.projectName}</span>}
           </a>
           {current && tab.href.split("?", 1)[0] !== current.href.split("?", 1)[0] &&
             <a className={buttonVariants({ size: "icon-xs", variant: "ghost" })}

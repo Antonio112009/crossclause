@@ -116,7 +116,7 @@ try {
     await owner.keyboard.press("Control+k")
     await search(owner).fill("tab alternate")
     await palette(owner).getByRole("region", { name: "Open tabs", exact: true })
-      .getByRole("button", { name: "Synthetic alternate palette draft, revision 1", exact: true }).waitFor()
+      .getByRole("button", { name: "Synthetic alternate palette draft, revision 1 · Command palette fixture", exact: true }).waitFor()
     await owner.keyboard.press("Enter")
   }
   await switchFromPalette()

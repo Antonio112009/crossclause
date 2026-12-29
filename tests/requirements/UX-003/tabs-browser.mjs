@@ -151,7 +151,7 @@ try {
   const response = await reader.request.get(endpoint.href)
   assert.equal(response.status(), 200)
   assert.equal(response.headers()["cache-control"], "private, no-store")
-  assert.deepEqual(await response.json(), { tabs: [{ href: main.path, title: mainTitle, revision: null }] })
+  assert.deepEqual(await response.json(), { tabs: [{ href: main.path, title: mainTitle, projectName: "Principal project", revision: null }] })
   await reader.waitForFunction(({ path }) => {
     const key = Object.keys(localStorage).find(value => value.startsWith("crossclause:tabs:") && !value.endsWith(":active"))
     return localStorage.getItem(key) === JSON.stringify([path])

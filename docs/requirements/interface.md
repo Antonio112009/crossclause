@@ -246,9 +246,11 @@ The [local assistant](assistant.md#ast-005) can run without a model provider. Wh
 
 Let an author keep contracts from different projects of the same organisation open as tabs and switch between them without losing each tab’s view, position and panel state. Show the project name in each tab’s tooltip and in the workspace bar for the active tab. Apply [tab retention and access checks](#ux-003) to each tab.
 
+When open contracts share a title across projects, show the project beside each title in the tab strip, including on touch screens. Include it in the accessible names for switching, comparing and closing those tabs. In the [command palette](#ux-004), show and search by project name for every open tab offered as a destination. Keep the revision number with a fixed copy. Obtain project names with the same scoped lookup as contract titles. Store only tab identifiers in the browser. Hide other tabs while rechecking access on focus and on return from the browser’s history cache. If the lookup fails, keep the current document open and retry on the next focus.
+
 **Open question.** Whether tabs from different organisations may share one window. Option A keeps one organisation per window and asks the author to open another window for a second organisation. Option B allows mixed tabs, marks each with its organisation colour and name and asks for confirmation before pasting text from one organisation into another. Either option must preserve [isolation](workspace.md#org-006).
 
-**Acceptance.** Open contracts from two projects, move the caret in each and switch back and forth. Both keep their positions and panels. Revoking access to one project removes its tab and leaves the other open.
+**Acceptance.** Open contracts with the same title in two projects. Identify each project on a tablet and switch by project name using the keyboard. Move the caret in each and switch back and forth. Both keep their positions and panels. Revoke access to the other project and return to the editor. Its name and tab disappear from both the strip and the palette, leaving the current contract open.
 
 <a id="ux-018"></a>
 
