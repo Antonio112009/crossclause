@@ -242,15 +242,21 @@ The [local assistant](assistant.md#ast-005) can run without a model provider. Wh
 
 <a id="ux-017"></a>
 
-### UX-017 · M1 · draft · Keep several projects open in parallel tabs
+### UX-017 · M1 · verified · Keep several projects open in parallel tabs
 
 Let an author keep contracts from different projects of the same organisation open as tabs and switch between them without losing each tab’s view, position and panel state. Show the project name in each tab’s tooltip and in the workspace bar for the active tab. Apply [tab retention and access checks](#ux-003) to each tab.
 
-When open contracts share a title across projects, show the project beside each title in the tab strip, including on touch screens. Shorten long contract titles before clipping a short project name. Include it in the accessible names for switching, comparing and closing those tabs. In the [command palette](#ux-004), show and search by project name for every open tab offered as a destination. Keep the revision number with a fixed copy. Obtain project names with the same scoped lookup as contract titles. Store only tab identifiers in the browser. Hide other tabs while rechecking access on focus and on return from the browser’s history cache. If the lookup fails, keep the current document open and retry on the next focus.
+When open contracts share a title across projects, show the project beside each title in the tab strip, including on touch screens. Shorten long contract titles before clipping a short project name. Include it in the accessible names for switching, comparing and closing those tabs. In the [command palette](#ux-004), show and search by project name for every open tab offered as a destination. Keep the revision number with a fixed copy. Obtain project names with the same scoped lookup as contract titles. Keep the persistent tab list limited to identifiers. Hide other tabs while rechecking access on focus and on return from the browser’s history cache. If the lookup fails, keep the current document open and retry on the next focus.
+
+When an author switches contracts through the tab strip or command palette, remember each document's Write or Read view, collapsed outline, desktop inspector visibility and selected panel in that browser session. Restore a text caret in the same clause of the same saved revision without moving keyboard focus. Keep the position separate for each account, organisation, working draft and fixed revision. Save only identifiers, revision, cursor position and view settings. Exclude wording, labels, selections, chat messages and unsaved answers.
+
+An explicit clause or annotation link takes priority. When the revision changes, use the [usual clause position](#ux-003) instead of a stale text offset. Skip unavailable panels, transient overlays and dialogs. Ignore invalid or unavailable browser storage. Discard the session position when a tab closes or loses access. Remembering a position must never save a document revision.
 
 **Open question.** Whether tabs from different organisations may share one window. Option A keeps one organisation per window and asks the author to open another window for a second organisation. Option B allows mixed tabs, marks each with its organisation colour and name and asks for confirmation before pasting text from one organisation into another. Either option must preserve [isolation](workspace.md#org-006).
 
 **Acceptance.** Open contracts with the same title in two projects. Identify each project on a tablet and switch by project name using the keyboard. Move the caret in each and switch back and forth. Both keep their positions and panels. Revoke access to the other project and return to the editor. Its name and tab disappear from both the strip and the palette, leaving the current contract open.
+
+**Evidence.** [Project names, keyboard and touch navigation, access checks and revocation in Chromium](../../tests/requirements/UX-017/project-tabs.test.mjs) and [per-document carets, views, panels, stale revisions and explicit links in Chromium](../../tests/requirements/UX-017/restore-tabs.test.mjs).
 
 <a id="ux-018"></a>
 

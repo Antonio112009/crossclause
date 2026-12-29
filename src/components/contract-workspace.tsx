@@ -10,6 +10,7 @@ import {
   useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent, type SyntheticEvent,
 } from "react"
 import { useTranslations } from "next-intl"
+import { flushSync } from "react-dom"
 import { useRouter } from "next/navigation"
 import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import {
@@ -19,6 +20,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
 import { ContractTabs, useContractTabs } from "@/components/contract-tabs"
+import { rememberTabView, takeTabView } from "@/lib/contract-tab-view"
 import { OrganisationSwitch } from "@/components/organisation-switch"
 import { HomeLink } from "@/components/brand"
 import { HomePopover } from "@/components/home-popover"
@@ -543,7 +545,13 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     if (live.status === "connected") resumeSave.current?.()
   }, [live.status])
   const menu = useWorkspaceMenu(stored?.menuHidden ?? false, editorMenuCookie)
-  const contractTabs = useContractTabs(stored?.tabs, stored?.projectHref, unsaved)
+  const contractTabs = useContractTabs(stored?.tabs, stored?.projectHref, unsaved, () => {
+    if (!editor || !stored || !positionReady || live.status === "unavailable") return
+    rememberTabView(stored.tabs, {
+      revision: remote.confirmed.revision, clause: active, caret: editor.state.selection.head,
+      reading, collapsed: outlineCollapsed, inspector: inspectorVisible, panel: tab,
+    })
+  })
   useEffect(() => {
     if (!unsaved) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
@@ -562,12 +570,38 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         // The editor can open at its default position without browser storage.
       }
     }
-    const position = target && clauseStart(editor.state.doc, target)
     const frame = requestAnimationFrame(() => {
+      const previous = stored && takeTabView(stored.tabs, remote.confirmed.draft.order)
+      const view = stored?.linkedClause ? undefined : previous
+      if (view) {
+        const panel = inspectorTabs.find(name => name === view.panel)
+        // Restore the sheet width before measuring the caret in a long clause.
+        flushSync(() => {
+          if (panel) showTab(panel)
+          setOutlineCollapsed(view.collapsed)
+          setInspectorVisible(view.inspector)
+          if (view.reading && canWrite) {
+            writePanes.current = { outline: false, inspector: view.inspector, overlay: false }
+            setReading(true)
+          }
+        })
+        target = view.clause
+      }
+      const doc = editor.state.doc
+      let position = target && clauseStart(doc, target)
+      if (view && view.revision === remote.confirmed.revision && view.caret <= doc.content.size) {
+        const caret = doc.resolve(view.caret)
+        if (caret.parent.inlineContent && clauseAt(caret) === target) position = view.caret
+      }
       if (target && typeof position === "number") {
         editor.commands.setTextSelection(position)
         setActive(target)
         scrollToClause(editor, canvas.current, target)
+        if (view && canvas.current) {
+          const bounds = canvas.current.getBoundingClientRect()
+          const cursor = editor.view.coordsAtPos(position)
+          if (cursor.bottom > bounds.bottom) canvas.current.scrollTop += cursor.top - bounds.top - 24
+        }
         const selection = editor.state.doc.resolve(position)
         const passage = stored?.noteAnnotation ??
           (stored?.markerAnnotation && unfilledMarkerRange(selection.node(1), stored.markerAnnotation)) ??
