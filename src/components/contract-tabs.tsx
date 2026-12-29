@@ -6,6 +6,7 @@ import { flushSync } from "react-dom"
 import { Columns2, Plus, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { pruneTabViews } from "@/lib/contract-tab-view"
 import { contractComparisonHref, contractTabLimit, newContractTabHref, readContractTab, type ContractTab, type ContractTabStrip } from "@/lib/contract-tabs"
 
 function storedPaths(key: string, organisationId: string) {
@@ -22,6 +23,7 @@ function storedPaths(key: string, organisationId: string) {
 }
 
 function persistPaths(key: string, paths: string[]) {
+  pruneTabViews(key, paths)
   try {
     const next = JSON.stringify(paths)
     if (localStorage.getItem(key) !== next) localStorage.setItem(key, next)
@@ -102,7 +104,8 @@ export function ResumeContractTab({ organisationId, storageKey }: { organisation
   return <a className="workspace-back" href={tab.href}>{t("resumeTab", { title })}</a>
 }
 
-export function useContractTabs(scope: ContractTabStrip | undefined, projectHref: string | undefined, unsaved: boolean) {
+export function useContractTabs(scope: ContractTabStrip | undefined, projectHref: string | undefined, unsaved: boolean,
+  rememberView?: () => void) {
   const current = scope?.current
   const storageKey = scope?.storageKey
   const organisationId = scope?.organisationId
@@ -168,16 +171,18 @@ export function useContractTabs(scope: ContractTabStrip | undefined, projectHref
     if (!unsaved) setBlockedAction(undefined)
   }, [unsaved])
 
+  function switchTo(href: string) {
+    if (unsaved) return setBlockedAction("switch")
+    rememberView?.()
+    window.location.assign(href)
+  }
+
   function open(href: string) {
-    if (href === current?.href || !tabs.some(tab => tab.href === href)) return
-    if (unsaved) setBlockedAction("switch")
-    else window.location.assign(href)
+    if (href !== current?.href && tabs.some(tab => tab.href === href)) switchTo(href)
   }
 
   function add() {
-    if (!projectHref) return
-    if (unsaved) setBlockedAction("switch")
-    else window.location.assign(newContractTabHref(projectHref))
+    if (projectHref) switchTo(newContractTabHref(projectHref))
   }
 
   function close(href: string, trigger: HTMLButtonElement) {

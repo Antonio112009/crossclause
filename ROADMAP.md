@@ -80,12 +80,12 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**68 of 155 requirements verified.**
+**69 of 155 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
 | M0 | 68 / 68 | 0 |
-| M1 | 0 / 83 | 83 |
+| M1 | 1 / 83 | 82 |
 | M2 | 0 / 4 | 4 |
 
 <details>
@@ -193,7 +193,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M1 · G · Data boundaries and profiles — 0/9</summary>
+<summary>M1 · G · Data boundaries and profiles — 1/9</summary>
 
 - [ ] [API-010](docs/requirements/integrations.md#api-010) Populate Companies House details · `draft` · `untested`
 - [ ] [LNK-004](docs/requirements/connections.md#lnk-004) Curate reusable wording · `draft` · `untested`
@@ -203,7 +203,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [ORG-005](docs/requirements/workspace.md#org-005) Describe the parties · `draft` · `untested`
 - [ ] [ORG-008](docs/requirements/workspace.md#org-008) Link parent companies and subsidiaries · `draft` · `untested`
 - [ ] [ORG-010](docs/requirements/workspace.md#org-010) Build an evidence-based client profile · `draft` · `untested`
-- [ ] [UX-017](docs/requirements/interface.md#ux-017) Keep several projects open in parallel tabs · `draft` · `partial`
+- [x] [UX-017](docs/requirements/interface.md#ux-017) Keep several projects open in parallel tabs · `verified` · `passed`
 
 </details>
 

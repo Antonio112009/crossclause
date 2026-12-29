@@ -77,6 +77,9 @@ try {
   await editor.waitForURL(origin + first.contract)
   await link(second.label).waitFor()
 
+  const otherView = key + ":view:" + second.contract
+  assert(await editor.evaluate(key => sessionStorage.getItem(key), otherView))
+
   // A failed access check hides the other tab without losing the identifier for a retry.
   const catalogue = origin + "/api/organisations/" + organisationId + "/contract-tabs?*"
   await editor.route(catalogue, route => route.abort())
@@ -103,6 +106,7 @@ try {
   assert.deepEqual(await response.json(), { tabs: [{ href: first.contract, title, projectName: first.name, revision: null }] })
   await editor.waitForFunction(({ key, path }) => localStorage.getItem(key) === JSON.stringify([path]), { key, path: first.contract })
   assert(!(await palette.innerHTML()).includes(second.name))
+  assert.equal(await editor.evaluate(key => sessionStorage.getItem(key), otherView), null)
   assert(!(await tabs.innerHTML()).includes(second.name))
   await editor.keyboard.press("Escape")
   assert.equal(await link(title).getAttribute("aria-current"), "page")
