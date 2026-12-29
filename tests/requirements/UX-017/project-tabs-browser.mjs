@@ -23,7 +23,7 @@ try {
   await owner.waitForURL(/\/workspace\/[a-f0-9-]+$/)
   const organisation = new URL(owner.url()).pathname
   const organisationId = organisation.split("/")[2]
-  const title = "Services agreement"
+  const title = "Design services agreement for the visitor centre"
   async function project(name) {
     const scope = { organisationId, actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID,
       projectId: randomUUID(), contractId: randomUUID() }
@@ -53,7 +53,10 @@ try {
   await editor.goto(origin + second.contract)
   for (const target of [first, second]) {
     const tab = link(target.label)
-    await tab.getByText(target.name, { exact: true }).waitFor()
+    const projectName = tab.getByText(target.name, { exact: true })
+    await projectName.waitFor()
+    await editor.evaluate(() => document.fonts.ready)
+    assert(await projectName.evaluate(label => label.scrollWidth <= label.clientWidth))
     assert.equal(await tab.getAttribute("title"), target.label)
     await tabs.getByRole("button", { name: "Close " + target.label, exact: true }).waitFor()
   }
