@@ -651,7 +651,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           method: "HEAD", cache: "no-store", redirect: "error",
           headers: { "X-Crossclause-Actor": stored.actorId },
         })
-        if (!permission.ok) throw Error("Export permission is unavailable")
+        if (!permission.ok) throw Error()
       }
       const url = URL.createObjectURL(file)
       const download = document.createElement("a")
