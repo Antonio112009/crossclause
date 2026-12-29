@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
-import { changeContractDraftingBrief, createContractFromProjectTemplate, readContract } from "../../../src/server/contracts.ts"
+import { changeContractDraftingBrief, createContractFromProjectTemplate, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { openOrganisationDraftingQuestions } from "../../../src/server/open-drafting-questions.ts"
 import { recordDraftingDecision } from "../../../src/server/drafting-decisions.ts"
 import { listProjectAccess } from "../../../src/server/project-access.ts"
@@ -128,6 +128,43 @@ try {
   await reviewQuestions(owner).getByText(datesQuestion, { exact: true }).waitFor()
   await reviewQuestions(owner).getByText(currencyQuestion, { exact: true }).waitFor()
   assert.equal(await reviewQuestions(owner).getByText(answer, { exact: true }).count(), 0)
+  // A reconnected editor can receive just the latest revision. Skip the brief event
+  // once before a remote edit and again to force a conflict with a local edit.
+  await owner.addInitScript(() => {
+    window.EventSource = class extends EventSource {
+      constructor(...args) {
+        super(...args)
+        this.addEventListener("revision", event => {
+          if (["4", "6"].includes(event.lastEventId)) event.stopImmediatePropagation()
+        })
+      }
+    }
+  })
+  await owner.goto(contract)
+  await openPanelTab(owner, "Questions")
+  await button(questions, "Interview entire draft").click()
+  await primary.getByText("What have the parties agreed to deliver?", { exact: true }).waitFor()
+  const reopen = { ...saved.draftingBrief }
+  delete reopen.paymentCurrency
+  assert.equal((await changeContractDraftingBrief(pool, scope, { base: 3, requestId: randomUUID(), brief: reopen })).revision, 4)
+  const next = structuredClone(saved.draft)
+  next.clauses[next.order[0]].content = [{ type: "paragraph", content: [{ type: "text", text: "Delivery due on Friday." }] }]
+  assert.equal((await saveContract(pool, scope, { base: 4, requestId: randomUUID(), draft: next })).revision, 5)
+  const paragraph = owner.getByTestId("canvas").locator(".clause-body p").first()
+  await owner.getByTestId("canvas").getByText("Delivery due on Friday.", { exact: true }).waitFor()
+  await primary.getByText(currencyQuestion, { exact: true }).waitFor()
+
+  assert.equal((await changeContractDraftingBrief(pool, scope, { base: 5, requestId: randomUUID(), brief: saved.draftingBrief })).revision, 6)
+  await paragraph.click()
+  await owner.keyboard.press("End")
+  await owner.keyboard.insertText(" Keep the receipt.")
+  await primary.getByText("What have the parties agreed to deliver?", { exact: true }).waitFor()
+  await owner.getByText("Revision 7", { exact: true }).waitFor({ state: "attached" })
+  const resolved = await readContract(pool, scope)
+  assert.equal(resolved.revision, 7)
+  assert.deepEqual(resolved.draftingBrief, saved.draftingBrief)
+  assert.equal(resolved.draft.clauses[next.order[0]].content[0].content[0].text, "Delivery due on Friday. Keep the receipt.")
+
   await owner.goto(project + "/people")
   const invitee = { email: "reviewer@example.test", name: "Synthetic reviewer", role: "reviewer", password }
   await registerColleague(owner, reviewer, invitee)

@@ -430,6 +430,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     latest.current = next
     setDraft(next)
     remote.resolve(next)
+    if (canWrite && stored?.draftingGuidance) router.refresh()
     if (focus && editable) editor.view.focus()
   }
 
@@ -449,10 +450,12 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
   useEffect(() => {
     if (!editor || !live.incoming || live.status === "unavailable" || !remote.follow(live.incoming)) return
-    if (!sameDraft(latest.current, live.incoming.draft)) replaceDraftInEditor(editor, live.incoming.draft)
-    // A brief saved in another tab advances the revision without changing the text.
+    const textChanged = !sameDraft(latest.current, live.incoming.draft)
+    if (textChanged) replaceDraftInEditor(editor, live.incoming.draft)
+    // A brief edit may arrive on its own or be hidden by a later text revision.
     // Recompute private prompts on the server, outside the shared event stream.
-    else if (canWrite && stored?.draftingGuidance) router.refresh()
+    const skipped = live.incoming.revision > remote.confirmed.revision + 1
+    if (canWrite && stored?.draftingGuidance && (!textChanged || skipped)) router.refresh()
     latest.current = live.incoming.draft
     setDraft(live.incoming.draft)
   }, [editor, live.incoming, live.status, remote.confirmed.revision, remote.status, canWrite, stored?.draftingGuidance, router])
