@@ -10,6 +10,7 @@ import {
   useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent, type SyntheticEvent,
 } from "react"
 import { useTranslations } from "next-intl"
+import { useRouter } from "next/navigation"
 import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Download, FileText,
@@ -145,6 +146,7 @@ const DraftPageThumbnails = dynamic(() => import("@/components/draft-page-thumbn
 })
 
 function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; recovered: boolean; stored?: StoredDraft }) {
+  const router = useRouter()
   const t = useTranslations("outlineClause")
   const text = useTranslations("contractEditor")
   const linkText = useTranslations("clauseLink")
@@ -448,9 +450,12 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   useEffect(() => {
     if (!editor || !live.incoming || live.status === "unavailable" || !remote.follow(live.incoming)) return
     if (!sameDraft(latest.current, live.incoming.draft)) replaceDraftInEditor(editor, live.incoming.draft)
+    // A brief saved in another tab advances the revision without changing the text.
+    // Recompute private prompts on the server, outside the shared event stream.
+    else if (canWrite && stored?.draftingGuidance) router.refresh()
     latest.current = live.incoming.draft
     setDraft(live.incoming.draft)
-  }, [editor, live.incoming, live.status, remote.confirmed.revision, remote.status])
+  }, [editor, live.incoming, live.status, remote.confirmed.revision, remote.status, canWrite, stored?.draftingGuidance, router])
 
   useEffect(() => {
     if (!editor || !stored?.canEdit || stored.fixed || live.status !== "connected") return

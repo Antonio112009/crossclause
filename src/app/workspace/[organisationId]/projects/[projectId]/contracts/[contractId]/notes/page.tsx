@@ -12,7 +12,7 @@ import { clauseOutline } from "@/lib/clause-hierarchy"
 import { discussionReplyAnchor } from "@/lib/clause-notes"
 import { contractLink, contractRevisionNumber } from "@/lib/contract-links"
 import { isClauseId, readClauseNoteSelection, targetTitle, type OrderedDraft } from "@/lib/contract"
-import { draftingQuestionCopy, contractDraftingQuestions, draftingQuestions } from "@/lib/drafting-questions"
+import { draftingQuestionCopy, savedDraftingQuestions, draftingQuestions } from "@/lib/drafting-questions"
 import { listClauseReactions, type ClauseReaction } from "@/server/clause-reactions"
 import { listContractNotes, listDiscussionColleagues, type ClauseDiscussion, type DiscussionColleague } from "@/server/contract-notes"
 import { readContract } from "@/server/contracts"
@@ -108,9 +108,7 @@ export default async function ContractNotesPage({ params, searchParams }: {
   const selected = isClauseId(requested.clause) && draft.order.includes(requested.clause) ? requested.clause : undefined
   const followUpRequested = requested.question !== undefined
   const followUp = typeof requested.question === "string" && contract.canEdit && selected && !rangeRequested
-    ? draftingQuestions(contractDraftingQuestions(
-      contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true },
-    ), draft, selected).find(question => question.id === requested.question && question.target === selected)
+    ? draftingQuestions(savedDraftingQuestions(contract), draft, selected).find(question => question.id === requested.question && question.target === selected)
     : undefined
   const [t, catalogue, { clauseNotes, editorInspector: { noteReasons } }] = await Promise.all([
     getTranslations("clauseNotes"), getTranslations("questionCatalogue"), getMessages(),
