@@ -326,7 +326,7 @@ export default async function VersionsPage({ params, searchParams }: {
                       <ul className="discussion-history">
                         {questions.outstanding.map(question => <li key={question.id}>
                           <p><strong>{draftingQuestionCopy(question, "text", questionText, catalogue)}</strong></p>
-                          <p>{questionText(question.status === "needsReview" ? "needsReview" : `review.${question.status}`)} · {question.heading}</p>
+                          <p>{questionText(question.status === "needsReview" ? "needsReview" : `review.${question.status}`)} · {question.projectTemplateField ? briefText(`fields.${question.projectTemplateField}`) : question.heading}</p>
                         </li>)}
                       </ul>
                       <Link href={`${contractHref}/checks?${integritySnapshotQuery(snapshot.id)}#review-questions-title`}>

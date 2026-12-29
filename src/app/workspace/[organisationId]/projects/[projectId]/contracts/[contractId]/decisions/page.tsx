@@ -7,7 +7,7 @@ import { workspaceIdentity } from "@/app/_identity"
 import { IdentityUnavailable } from "@/components/identity-shell"
 import { WorkspaceShell } from "@/app/workspace/_shell"
 import { contractLink, draftingAnswerRationaleLink } from "@/lib/contract-links"
-import { draftingQuestionCopy, conditionalDraftingQuestions, contractDraftingQuestions, deepDraftingQuestions } from "@/lib/drafting-questions"
+import { draftingQuestionCopy, conditionalDraftingQuestions, contractDraftingQuestions, deepDraftingQuestions, projectTemplateDraftingQuestions } from "@/lib/drafting-questions"
 import { isDraftingQuestionKey, readDraftingDecisionHistory } from "@/server/drafting-decisions"
 import { validUuid } from "@/server/organisations"
 
@@ -51,6 +51,7 @@ export default async function DraftingDecisionHistoryPage({ params, searchParams
     ...contractDraftingQuestions(history.starterId, history.starterVersion),
     ...conditionalDraftingQuestions,
     ...deepDraftingQuestions,
+    ...projectTemplateDraftingQuestions,
   ].map(item => [item.id, draftingQuestionCopy(item, "text", questionText, catalogue)]))
   const questionTitle = (id: string) => questions.get(id) ?? t("unknownQuestion", { id })
 

@@ -20,7 +20,7 @@ import { readContract } from "@/server/contracts"
 import { readCopySubstitutions } from "@/server/copy-substitutions"
 import { pdfRendererSocket } from "@/server/client-pdf"
 import { documentConversationsEnabled } from "@/server/document-conversations"
-import { contractDraftingQuestions, inspectionPeriodQuestion } from "@/lib/drafting-questions"
+import { savedDraftingQuestions, inspectionPeriodQuestion } from "@/lib/drafting-questions"
 import { listDraftingDecisions, listUnsettledAnswers } from "@/server/drafting-decisions"
 import { listDraftingScheduleEvidence } from "@/server/drafting-schedule-sources"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -77,9 +77,7 @@ export default async function ContractPage({ params, searchParams }: {
     ? target.missingReference : undefined
   const canEdit = !fixed && contract.canEdit
   const starter = canEdit ? findStarterVersion(contract.starterId, contract.starterVersion) : undefined
-  const questions = canEdit ? contractDraftingQuestions(
-    contract.starterId, contract.starterVersion, contract.draftingBrief, { deepReview: true },
-  ) : []
+  const questions = canEdit ? savedDraftingQuestions(contract) : []
   const [decisions, scheduleEvidence, unsettledAnswers] = await Promise.all([
     canEdit ? listDraftingDecisions(pool, scope).catch(() => undefined) : undefined,
     canEdit ? listDraftingScheduleEvidence(pool, scope, contract.revision, {

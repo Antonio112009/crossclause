@@ -256,7 +256,7 @@ export default async function IntegrityPage({ params, searchParams }: {
           {questions.outstanding.map(question => <li key={question.id} className="version-row">
             <div className="organisation-title">
               <strong>{draftingQuestionCopy(question, "text", questionText, catalogue)}</strong>
-              <span>{questionText(question.status === "needsReview" ? "needsReview" : `review.${question.status}`)} · {question.heading}</span>
+              <span>{questionText(question.status === "needsReview" ? "needsReview" : `review.${question.status}`)} · {question.projectTemplateField ? briefText(`fields.${question.projectTemplateField}`) : question.heading}</span>
               {question.status === "needsReview" && <p>{questionText("inspectionPeriodChanged")}</p>}
               {question.id === inspectionPeriodQuestion && <DraftingScheduleSources sources={inspectionSources} />}
               {question.id === schedulePrecedenceQuestion && <DraftingScheduleLinks sources={scheduleCoverage.schedules.map(schedule => ({
