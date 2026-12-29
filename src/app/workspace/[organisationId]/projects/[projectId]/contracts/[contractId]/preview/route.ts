@@ -19,6 +19,8 @@ export async function GET(request: Request, { params }: {
   if (!revision || ![organisationId, projectId, contractId].every(validUuid)) return new Response(null, { status: 404, headers })
   const identity = await workspaceIdentity(organisationId)
   if (!identity) return new Response(null, { status: 503, headers })
+  const openedBy = request.headers.get("X-Crossclause-Actor")
+  if (openedBy !== null && openedBy !== identity.actor.id) return new Response(null, { status: 404, headers })
 
   try {
     const pool = identity.runtime.applicationPool
@@ -26,6 +28,7 @@ export async function GET(request: Request, { params }: {
     if (showLogo && layout !== null) return new Response(null, { status: 404, headers })
     const source = await readClientRevision(pool, scope, revision, { requireEdit: layout !== null })
     if (!source) return new Response(null, { status: 404, headers })
+    if (request.method === "HEAD" && !showLogo && layout === null) return new Response(null, { headers })
     let letterhead = source.letterhead
     if (layout === "plain") letterhead = undefined
     else if (layout !== null) {
@@ -44,3 +47,5 @@ export async function GET(request: Request, { params }: {
     return new Response(null, { status: 503, headers })
   }
 }
+
+export const HEAD = GET

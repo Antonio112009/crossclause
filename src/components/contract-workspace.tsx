@@ -197,7 +197,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     useContractReferences(stored?.referencesHref, remote.confirmed.revision)
   const [confirming, setConfirming] = useState<{ id: string; revision: number; wording: string }>()
   const [confirmFailed, setConfirmFailed] = useState<string>()
-  const exportable = stored?.canExport ?? true
+  const exportable = live.canExport ?? stored?.canExport ?? true
   const canBrowsePages = Boolean(stored?.paginatedPreview && exportable)
   const agreement = stored
     ? { title: stored.title, supplier: "", client: "", draftFilename: "contract-draft.docx" }
@@ -631,7 +631,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   }
 
   async function downloadDocx(snapshot?: OrderedDraft): Promise<boolean> {
-    if (!editor || exportState === "preparing") return false
+    if (!editor || !exportable || exportState === "preparing") return false
     setExportState("preparing")
     try {
       const draft = clientDraftFromEditor(snapshot ?? draftFromEditor(editor.state.doc), agreement)
@@ -646,6 +646,13 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         logo = { data: new Uint8Array(await response.arrayBuffer()), width, height }
       }
       const file = await writeDraftDocx(draft, letterhead ?? undefined, logo)
+      if (stored) {
+        const permission = await fetch(stored.contractHref + "/preview?revision=" + revision, {
+          method: "HEAD", cache: "no-store", redirect: "error",
+          headers: { "X-Crossclause-Actor": stored.actorId },
+        })
+        if (!permission.ok) throw Error()
+      }
       const url = URL.createObjectURL(file)
       const download = document.createElement("a")
       try {
