@@ -39,8 +39,12 @@ try {
   await page.keyboard.type("Scope of work")
   await page.keyboard.press("Shift+ArrowLeft")
   await page.keyboard.press("Shift+ArrowLeft")
+  // The editor receives the browser's selectionchange after the key event.
+  await page.waitForFunction(element => {
+    const { doc, selection } = element.editor.state
+    return doc.textBetween(selection.from, selection.to) === "rk"
+  }, await editor.elementHandle())
   const before = await selection()
-  assert.notEqual(before.anchor, before.head)
   const trigger = page.getByRole("button", { name: "Chat settings", exact: true })
   assert.equal(await page.getByRole("tab", { name: "Chat", exact: true }).count(), 0)
   await trigger.press("Enter")
