@@ -13,13 +13,14 @@ import { useTranslations } from "next-intl"
 import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Download, FileText,
-  IndentDecrease, IndentIncrease, ListTree, Moon, Network, PanelRight, Pencil, Plus, Printer, Sun, X,
+  IndentDecrease, IndentIncrease, ListTree, MessageSquare, MessageSquareOff, Moon, Network, PanelRight, Pencil, Plus, Printer, Sun, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
 import { ContractTabs, useContractTabs } from "@/components/contract-tabs"
 import { OrganisationSwitch } from "@/components/organisation-switch"
 import { HomeLink } from "@/components/brand"
+import { HomePopover } from "@/components/home-popover"
 import { useWorkspaceMenu, WorkspaceMenu, WorkspaceMenuToggle } from "@/components/workspace-menu"
 import { ContractShare } from "@/components/contract-share"
 import { ContractFileMenu } from "@/components/contract-file-menu"
@@ -193,6 +194,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     [chatAvailable, stored?.chatHref])
   const editable = canWrite && !reading && !cover
   const remote = useDraftSave(initial, draft, stored, canWrite)
+  const chatOutline = useMemo(() => chat ? clauseOutline(remote.confirmed.draft) : undefined, [chat, remote.confirmed.draft])
   const { outgoing, incoming, status: referenceStatus, refresh: refreshReferences } =
     useContractReferences(stored?.referencesHref, remote.confirmed.revision)
   const [confirming, setConfirming] = useState<{ id: string; revision: number; wording: string }>()
@@ -1309,8 +1311,15 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             setOutlineVisible(!outlineVisible)
             setMobileInspector(false)
           }}><ListTree /></Button>
-        {chat && <Button variant="outline" size="sm" disabled={mapped} aria-label={chatText("tab")} aria-controls={inspectorId}
-          onClick={() => openTab("chat")}>{chatText("tab")}</Button>}
+        {chat && <Button className="chat-trigger" variant="outline" disabled={mapped} aria-label={chatText("tab")}
+          title={chatText("tab")} aria-controls={inspectorId} onClick={() => openTab("chat")}>
+          <MessageSquare data-icon="inline-start" aria-hidden="true" /><span>{chatText("tab")}</span>
+        </Button>}
+        {stored && chatAvailable && !stored.chatHref && !mapped &&
+          <HomePopover className="chat-availability" title={chatText("disabledTitle")} label={chatText("disabledLabel")}
+            trigger={<><MessageSquareOff data-icon="inline-start" aria-hidden="true" /><span>{chatText("tab")}</span></>}>
+            <p>{chatText("disabledHelp")}</p>
+          </HomePopover>}
         <Button ref={inspectorToggle} variant="outline" size="icon" disabled={mapped} aria-label={text("toggleInspector")} title={text("toggleInspector")} aria-controls={inspectorId}
           onClick={event => {
             if (!reading && window.matchMedia("(min-width: 1050px)").matches) {
@@ -1586,8 +1595,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </InspectorPanel>}
         {chat && <InspectorPanel id={inspectorId} tab="chat" labelled hidden={shownTab !== "chat"}>
           {chatOpened && <DocumentChat source={chat} hidden={shownTab !== "chat"}
-            revision={remote.confirmed.revision} clause={remote.confirmed.draft.order.includes(active)
-              ? { id: active, label: targetTitle(active, remote.confirmed.draft.clauses) } : undefined}
+            revision={remote.confirmed.revision} clause={chatOutline?.has(active)
+              ? { id: active, label: targetLabel(active, chatOutline) + " · " + targetTitle(active, remote.confirmed.draft.clauses) } : undefined}
             browse={browseChatPassage} />}
         </InspectorPanel>}
       </aside>

@@ -3,7 +3,7 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { flushSync } from "react-dom"
-import { ArrowUp, ArrowUpRight, MessageSquarePlus } from "lucide-react"
+import { ArrowUp, ArrowUpRight, FileCheck2, Link2, MessageSquarePlus, TextQuote } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import type { ClauseId } from "@/lib/contract"
@@ -57,6 +57,11 @@ export function DocumentChat({ source, hidden, revision, clause, browse }: {
   const submissions = useRef(new Map<string, { id: string; text: string; revision: number; clause?: ClauseId }>())
   const current = conversations?.find(conversation => conversation.id === selection)
   const draft = current ? drafts[current.id] ?? "" : ""
+  const prompts = [
+    { icon: TextQuote, text: t("quoteClause"), available: Boolean(clause) },
+    { icon: Link2, text: t("showLinks"), available: Boolean(clause) },
+    { icon: FileCheck2, text: t("showChecks"), available: true },
+  ]
 
   useEffect(() => {
     const request = new AbortController()
@@ -194,6 +199,17 @@ export function DocumentChat({ source, hidden, revision, clause, browse }: {
         <Button type="submit" size="sm" disabled={busy}>{t("createSession")}</Button>
       </form>}
       {current && <>
+        {!current.messages.length && !draft && <div role="group" aria-label={t("assistant")} className="grid gap-2">
+          <p className="document-chat-speaker">{t("localScope")}</p>
+          {prompts.filter(prompt => prompt.available).map(({ icon: Icon, text }) =>
+            <Button key={text} type="button" variant="outline" size="sm" disabled={busy}
+              className="h-auto min-h-11 justify-start whitespace-normal text-left" onClick={() => {
+                setDrafts(previous => ({ ...previous, [current.id]: text }))
+                composer.current?.focus()
+              }}>
+              <Icon data-icon="inline-start" aria-hidden="true" />{text}
+            </Button>)}
+        </div>}
         <ol ref={transcript} className="document-chat-messages" aria-label={t("messages")} aria-live="polite">
           {current.messages.map(message => <li key={message.id} data-author={message.role}>
             <p className="document-chat-speaker">{t(message.role === "user" ? "you" : "assistant")}</p>

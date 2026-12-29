@@ -7,6 +7,7 @@ import { createContract, readContract, saveContract } from "../../../src/server/
 import { revokeProjectAccess, listProjectAccess } from "../../../src/server/project-access.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { openPanelTab } from "../../browser/contract-page.mjs"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -37,7 +38,7 @@ try {
   await enrolFirstSession(reader, { origin, ...viewer })
   assert(await createContract(pool, scope, "Synthetic chat agreement", { id: "sow", version: 1 }))
   const { draft } = await readContract(pool, scope)
-  const [delivery, acceptance] = draft.order
+  const [delivery, acceptance, milestones] = draft.order
   const prompt = "Show the saved clause about the delivery date"
   const firstText = "The parties confirm a five-day delivery period."
   const newerText = "The parties confirm a seven-day delivery period."
@@ -57,7 +58,14 @@ try {
   await toolbar.getByRole("button", { name: "Chat", exact: true }).click()
   const chat = editor.getByRole("region", { name: "Chat", exact: true })
   const composer = chat.getByRole("textbox", { name: "Ask about this agreement", exact: true })
-  await composer.fill("Show links")
+  const starters = chat.getByRole("group", { name: "Local assistant" })
+  await starters.getByRole("button", { name: "Show this clause" }).waitFor()
+  await starters.getByRole("button", { name: "Show the integrity checks" }).waitFor()
+  await starters.getByRole("button", { name: "Show links from this clause" }).click()
+  assert.equal(await composer.inputValue(), "Show links from this clause")
+  assert(await composer.evaluate(field => document.activeElement === field))
+  assert.equal(await chat.getByRole("listitem").count(), 0)
+  assert.equal(await starters.count(), 0)
   await chat.getByRole("button", { name: "Send message", exact: true }).click()
   await chat.getByText("The saved clause links to these passages.", { exact: true }).waitFor()
   await composer.fill("Keep this question unsent while checking the source.")
@@ -138,7 +146,51 @@ try {
   const missingReply = (await missing.json()).messages.at(-1)
   assert.equal(missingReply.text, "That clause number is absent from the saved revision.")
   assert.deepEqual(missingReply.passages, [])
+
+  // The second clause becomes 1.1. Its target is now 2, and the saved flat revision still has its own 2.
+  draft.clauses[acceptance].attrs.parent = delivery
+  draft.clauses[acceptance].content[0].content.push({ type: "reference", attrs: { target: milestones } })
+  draft.clauses[milestones].content[0].content = [{ type: "text", text: "The first milestone falls in June." }]
+  assert.equal((await saveContract(pool, scope, { base: 3, requestId: randomUUID(), draft })).status, "saved")
+  async function ask(text, revision = 4, clause = delivery) {
+    const response = await request(editor, { ...input, text, revision, clause, id: randomUUID() })
+    assert.equal(response.status(), 200)
+    return (await response.json()).messages.at(-1)
+  }
+  const root = await ask("Show clause 2", 4, acceptance)
+  assert.match(root.text, /The first milestone falls in June/)
+  assert.deepEqual(root.passages, [{ clause: milestones, revision: 4, label: "2. Milestones" }])
+  assert.deepEqual((await ask("Show clause #2")).passages, root.passages)
+  const nested = await ask("Покажи пункт 1.1")
+  assert.match(nested.text, /The client confirms acceptance by written notice/)
+  assert.deepEqual(nested.passages, [{ clause: acceptance, revision: 4, label: "1.1. Scope and deliverables" }])
+  assert.deepEqual((await ask("Покажи пункт № 1.1")).passages, nested.passages)
+  assert.deepEqual((await ask("Покажи ссылки из пункта 1.1")).passages, root.passages)
+  assert.deepEqual((await ask("Show clause 1.10")).passages, [])
+  assert.deepEqual((await ask("Show clause 2", 3)).passages.map(item => item.clause), [acceptance])
+  delete draft.clauses[acceptance].attrs.parent
+  assert.equal((await saveContract(pool, scope, { base: 4, requestId: randomUUID(), draft })).status, "saved")
+  await editor.reload()
+  await toolbar.getByRole("button", { name: "Chat", exact: true }).click()
+  const citation = chat.getByRole("button", { name: "1.1. Scope and deliverables · Revision 4", exact: true })
+  await citation.nth(1).waitFor()
+  const [historical] = await Promise.all([editor.context().waitForEvent("page"), citation.first().click()])
+  await historical.waitForURL(contract + "?revision=4&clause=" + acceptance)
+  await historical.close()
+
   assert.deepEqual((await (await request(owner, { action: "open" })).json())[0].messages, [])
+  await owner.goto(origin + "/workspace")
+  await chooseLanguage(owner, "ru")
+  await owner.getByRole("heading", { name: "Организации", exact: true, level: 1 }).waitFor()
+  await owner.goto(contract)
+  await owner.locator(".document-actions").getByRole("button", { name: "Чат", exact: true }).click()
+  const russian = owner.getByRole("region", { name: "Чат", exact: true })
+  await russian.getByRole("button", { name: "Покажи результаты проверки" }).click()
+  assert.equal(await russian.getByRole("textbox").inputValue(), "Покажи результаты проверки")
+  await russian.getByRole("button", { name: "Отправить сообщение" }).click()
+  const result = russian.getByText(/Проверка сохранённой редакции/)
+  assert.match(await result.innerText(), /4\. Dependencies · Пустой пункт/)
+  assert.doesNotMatch(await result.innerText(), /Empty clause/)
   const grant = (await listProjectAccess(pool, scope)).find(item => item.email === colleague.email)
   assert(grant)
   assert(await revokeProjectAccess(pool, scope, grant.id, grant.grantVersion))

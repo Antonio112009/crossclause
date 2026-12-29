@@ -220,7 +220,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [MDL-002](docs/requirements/models.md#mdl-002) Select default and task-specific models · `draft` · `untested`
 - [ ] [MDL-003](docs/requirements/models.md#mdl-003) Estimate and limit spending · `draft` · `untested`
 - [ ] [MDL-004](docs/requirements/models.md#mdl-004) Inspect consumption · `draft` · `untested`
-- [ ] [UX-016](docs/requirements/interface.md#ux-016) Switch the right panel between clause tools and chat · `draft` · `untested`
+- [ ] [UX-016](docs/requirements/interface.md#ux-016) Switch the right panel between clause tools and chat · `draft` · `partial`
 - [ ] [UX-018](docs/requirements/interface.md#ux-018) Dictate messages and decisions · `draft` · `untested`
 
 </details>
