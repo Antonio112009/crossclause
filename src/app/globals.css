@@ -1344,7 +1344,22 @@ a.work-reason:hover { text-decoration: underline; text-underline-offset: 3px; }
 .document-chat-speaker, .document-chat-scope { color: var(--soft); font-size: 12px; }
 .document-chat-composer { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
 .document-chat-composer textarea { resize: vertical; }
-.document-chat-composer > button { justify-self: end; }
+.document-chat-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.document-chat-actions > button { grid-area: 1 / 2; }
+.document-chat-processing { grid-area: 1 / 1 / 2 / -1; min-width: 0; font-size: 12px; }
+.document-chat-processing summary {
+  display: flex; align-items: center; gap: 6px; width: fit-content; max-width: calc(100% - 44px);
+  min-height: 32px; color: var(--primary); font-weight: 500; cursor: pointer; border-radius: 6px;
+}
+.document-chat-processing summary::-webkit-details-marker { display: none; }
+.document-chat-processing summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.document-chat-processing[open] summary svg:last-child { transform: rotate(180deg); }
+.document-chat-processing > div {
+  display: grid; gap: 8px; margin-top: 6px; padding: 10px 12px; border-radius: 8px;
+  background: var(--muted); color: var(--soft); line-height: 1.5;
+}
+.document-chat-processing dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; }
+.document-chat-processing dd { text-align: right; font-variant-numeric: tabular-nums; color: var(--foreground); }
 .workspace[data-appearance="dark"] :is(.document-chat-messages li[data-author="user"], .inspector-tab-count) {
   background: #223b59; color: var(--foreground);
 }

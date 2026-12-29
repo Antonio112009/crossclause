@@ -3,7 +3,7 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { flushSync } from "react-dom"
-import { ArrowUp, ArrowUpRight, FileCheck2, Link2, MessageSquarePlus, TextQuote } from "lucide-react"
+import { ArrowUp, ArrowUpRight, ChevronDown, FileCheck2, Link2, MessageSquarePlus, Server, TextQuote } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import type { ClauseId } from "@/lib/contract"
@@ -17,20 +17,50 @@ export type DocumentChatSource = {
   send(input: ConversationQuestion, signal: AbortSignal): Promise<Conversation>
 }
 
+function questionBody({ conversation, id, text, revision, clause }: ConversationQuestion) {
+  return JSON.stringify({ action: "send", conversation, id, text, revision, clause })
+}
+
 export function documentChatSource(href: string): DocumentChatSource {
-  async function post<Result>(body: object, signal: AbortSignal): Promise<Result> {
+  async function post<Result>(body: string, signal: AbortSignal): Promise<Result> {
     const response = await fetch(href, {
-      method: "POST", cache: "no-store", redirect: "error", signal,
-      headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+      method: "POST", mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error", signal,
+      headers: { "content-type": "application/json" }, body,
     })
     if (!response.ok) throw Error("chat_unavailable")
     return response.json()
   }
   return {
-    list: signal => post({ action: "open" }, signal),
-    start: (name, signal) => post({ action: "start", name, id: crypto.randomUUID() }, signal),
-    send: (input, signal) => post({ action: "send", ...input }, signal),
+    list: signal => post(JSON.stringify({ action: "open" }), signal),
+    start: (name, signal) => post(JSON.stringify({ action: "start", name, id: crypto.randomUUID() }), signal),
+    send: (input, signal) => post(questionBody(input), signal),
   }
+}
+
+function ProcessingDetails(question: Omit<ConversationQuestion, "id">) {
+  const t = useTranslations("documentChat")
+  const encoder = new TextEncoder()
+  // The submission UUID is generated on send. Every UUID occupies the same 36 ASCII bytes.
+  const body = question.text ? questionBody({ ...question, id: "00000000-0000-4000-8000-000000000000" }) : ""
+  return <details className="document-chat-processing">
+    <summary>
+      <Server className="size-4" aria-hidden="true" />
+      {t("localProcessing")}
+      <ChevronDown className="size-3.5" aria-hidden="true" />
+    </summary>
+    <div>
+      <p className="font-medium">{window.location.origin}</p>
+      <dl>
+        <dt>{t("questionSize")}</dt>
+        <dd data-bytes="message">{t("bytes", { count: encoder.encode(question.text).byteLength })}</dd>
+        <dt>{t("requestSize")}</dt>
+        <dd data-bytes="request">{t("bytes", { count: encoder.encode(body).byteLength })}</dd>
+        <dt>{t("externalProviders")}</dt>
+        <dd data-bytes="external">{t("bytes", { count: 0 })}</dd>
+      </dl>
+      <p>{t("processingHelp")}</p>
+    </div>
+  </details>
 }
 
 export function DocumentChat({ source, hidden, revision, clause, browse }: {
@@ -57,6 +87,7 @@ export function DocumentChat({ source, hidden, revision, clause, browse }: {
   const submissions = useRef(new Map<string, { id: string; text: string; revision: number; clause?: ClauseId }>())
   const current = conversations?.find(conversation => conversation.id === selection)
   const draft = current ? drafts[current.id] ?? "" : ""
+  const text = draft.trim()
   const prompts = [
     { icon: TextQuote, text: t("quoteClause"), available: Boolean(clause) },
     { icon: Link2, text: t("showLinks"), available: Boolean(clause) },
@@ -143,7 +174,6 @@ export function DocumentChat({ source, hidden, revision, clause, browse }: {
   }
 
   async function send() {
-    const text = draft.trim()
     if (!current || !text || pending.current) return
     const request = prepareRequest()
     try {
@@ -228,9 +258,12 @@ export function DocumentChat({ source, hidden, revision, clause, browse }: {
               const value = event.target.value
               setDrafts(previous => ({ ...previous, [current.id]: value }))
             }} />
-          <Button size="icon-sm" type="submit" aria-label={t("send")} title={t("send")} disabled={busy || !draft.trim()}>
-            <ArrowUp aria-hidden="true" />
-          </Button>
+          <div className="document-chat-actions">
+            <ProcessingDetails conversation={current.id} text={text} revision={revision} clause={clause?.id} />
+            <Button size="icon-sm" type="submit" aria-label={t("send")} title={t("send")} disabled={busy || !text}>
+              <ArrowUp aria-hidden="true" />
+            </Button>
+          </div>
           {busy && <p role="status">{t("working")}</p>}
         </form>
       </>}

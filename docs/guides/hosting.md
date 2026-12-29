@@ -111,9 +111,22 @@ docker compose -f compose.yaml -f compose.pdf.yaml up -d
 
 Set `CROSSCLAUSE_PDF_IMAGE` in your private Compose environment to use a separately built renderer image. Keep the web and renderer volumes scoped to this Compose project. The socket volume contains no export files. The renderer holds one job at a time and the web process waits up to 30 seconds. When the renderer is unavailable or busy, retry from the same preview or use browser printing. The default stack offers browser printing without the overlay. A rollback to a Word-only web image keeps its earlier export operations and history available. PDF audit records remain in the database for the newer image.
 
+<a id="enable-local-document-chat"></a>
 ## Enable local document chat
 
 Set `CROSSCLAUSE_LOCAL_CHAT=1` in the Compose environment to enable private document chat for editors. This mode handles questions about saved clauses, internal references and the saved structural checks inside the installation. It makes no requests to a model provider. Recreate the web service after changing this setting.
+
+Open **On this server** below the message box to see the installation address and the proposed transfer. The first figure measures the trimmed question in UTF-8. The second includes the question and identifiers in the JSON body, excluding HTTP headers and cookies. Both are zero until there is a question to send. The server reads the saved revision from its own database. External providers receive zero bytes.
+
+The contract's `/chat` endpoint accepts same-origin JSON POST requests. Each action accepts only the fields below.
+
+| Action | Additional fields |
+| --- | --- |
+| `open` | None |
+| `start` | `id`, `name` |
+| `send` | `id`, `conversation`, `text`, `revision` and optional `clause` |
+
+When chat is off the endpoint returns `404`. With chat enabled, an editor receives `400` for query parameters or unexpected fields, including provider and destination overrides. See [processing controls](../requirements/operations.md#ops-008).
 
 ## Run outside Compose
 

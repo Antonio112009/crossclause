@@ -198,7 +198,13 @@ The verification cycle runs shortened adapter and HTTPS workloads against dispos
 
 Block external contract transfers by default. Owners approve providers, purposes, projects, fields, retention and spending limits. Show destination and volume before sending. Offer local inference separately. Include external MCP clients.
 
+For [local document chat](assistant.md#ast-005), show the processing location beside the composer, including after the first answer. Before sending, let the author inspect the installation address, the trimmed question's UTF-8 size, the size of the JSON request body including identifiers, and the amount sent to external providers (zero bytes). Keep the saved revision and selected clause visible. Explain that local rules can use the whole saved revision for checks, that the server loads its wording locally and that completed exchanges stay in the author's private conversation. Opening the details, typing and changing clauses must not submit a question. Keep the preview in step with the selected conversation, revision and text.
+
+The [local chat setting](../guides/hosting.md#enable-local-document-chat) authorises only the installation's structural checks and lookups. The browser sends chat requests to its own origin and refuses redirects. Accept only the documented fields for opening, starting or sending to a conversation. Reject query parameters, provider choices, external destinations and other unexpected fields before opening a session, retrieving wording or recording a turn. Check the setting at the service boundary as well as the HTTP route. Load only the requested revision's draft for an authorised editor's own conversation. Exclude the private brief, organisation profile, letterhead and other conversations from the calculation. Recheck access when saving. No failure or retry may send data to another destination.
+
 **Acceptance.** Observe no outbound contract data without permission. Local failures never silently fall back to cloud. Explain stops at limits.
+
+**Local chat checks.** Compare the byte counts for a multilingual question with the actual request. Refuse a request that specifies a provider or destination without changing session history. Simulate a failed delivery, retain the unsent question and retry locally exactly once. With the setting off, refuse all three actions before accessing conversation storage.
 
 <a id="ops-009"></a>
 ### OPS-009 · M1 · draft · Handle untrusted data
