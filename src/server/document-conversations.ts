@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { clauseOutline } from "../lib/clause-hierarchy.ts"
 import { randomUUID } from "node:crypto"
+import { createTranslator } from "next-intl"
 import type { Pool, PoolClient } from "pg"
+import englishMessages from "../i18n/messages/en-GB.json" with { type: "json" }
+import russianMessages from "../i18n/messages/ru.json" with { type: "json" }
 import { excerpt, isClauseId, referenceRelationships, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
 import type { ChatPassage, Conversation, ConversationQuestion } from "../lib/document-conversation.ts"
-import { checkDraftIntegrity, integrityFindingLabel } from "../lib/draft-integrity.ts"
+import { checkDraftIntegrity } from "../lib/draft-integrity.ts"
 import { readContract, type ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationWrite } from "./organisations.ts"
 
@@ -97,19 +100,28 @@ function localAnswer(draft: OrderedDraft, revision: number, question: string, cl
     shortened: "Open the link to read the complete saved clause.",
     guidance: "I can show the saved clause, its internal references or the results of a structural check.",
   }
-  const passage = (id: ClauseId): ChatPassage => ({ clause: id, revision, label: targetTitle(id, draft.clauses) })
+  const outline = clauseOutline(draft)
+  const passage = (id: ClauseId): ChatPassage => ({
+    clause: id, revision, label: `${outline.get(id)!.number}. ${targetTitle(id, draft.clauses)}`,
+  })
   if (/\b(?:checks?|integrity|findings?)\b|проверк|замечан/iu.test(question)) {
     const report = checkDraftIntegrity(draft)
     const findings = report.findings.slice(0, 8)
     const passages = [...new Set(findings.map(finding => finding.clause))].map(passage)
-    const detail = findings.length ? findings.map(item => item.heading + " · " + integrityFindingLabel(item)).join("\n") : text.clean
+    const label = createTranslator({
+      locale: russian ? "ru" : "en-GB", messages: russian ? russianMessages : englishMessages, namespace: "integrityFindings",
+    })
+    const detail = findings.length ? findings.map(item => item.heading + " · " + label(`${item.kind}.label`, {
+      count: "count" in item ? item.count : 1,
+      number: item.kind === "repeated-number" ? item.numbering.number : "",
+    })).join("\n") : text.clean
     return { answer: [text.checked + " · " + report.findings.length, detail].join("\n\n"), passages }
   }
   const links = /\b(?:links?|references?)\b|ссылк/iu.test(question)
   const wording = /\b(?:show|quote|read)\b|покаж|прочит|цитир/iu.test(question)
   if (links || wording) {
-    const number = question.match(/(?<!\p{L})(?:clause|пункт(?:а|е)?)\s+(\d+(?:\.\d+)*)/iu)?.[1]
-    const requested = number ? draft.order[Number(number) - 1] : clause
+    const number = question.match(/(?<!\p{L})(?:clause|пункт[аеу]?)\s*(?:[№#]\s*)?(\d+(?:\.\d+)*)/iu)?.[1]
+    const requested = number ? outline.values().find(entry => String(entry.number) === number)?.id : clause
     if (!requested) return { answer: number ? text.notFound : text.missing, passages: [] }
     if (links) {
       const ids = [...new Set([...referenceRelationships(draft.clauses[requested]).keys()].map(targetClause))]
@@ -117,7 +129,7 @@ function localAnswer(draft: OrderedDraft, revision: number, question: string, cl
       return { answer: ids.length ? text.replies : text.noLinks, passages: ids.map(passage) }
     }
     const title = targetTitle(requested, draft.clauses)
-    const letters = Array.from(excerpt(draft.clauses[requested], clauseOutline(draft)))
+    const letters = Array.from(excerpt(draft.clauses[requested], outline))
     const sample = letters.slice(0, 3500).join("")
     const detail = letters.length > 3500 ? sample + "…\n\n" + text.shortened : sample
     return { answer: title + "\n\n" + detail, passages: [passage(requested)] }

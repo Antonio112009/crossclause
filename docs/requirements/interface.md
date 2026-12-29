@@ -236,7 +236,9 @@ Add **Chat** as a fourth tab beside Clause, Questions and Checks in the [right p
 
 The panel can move to the left or right edge of the work area. Remember its side and width for the account in the current browser.
 
-**Acceptance.** Type an unsent message in Chat, open a nested reference from the sheet and return to Chat with the message intact. Drag a selected sentence into Chat and see it attached with its clause number. Move the panel to the left, reload and find it there. Without model services the Chat tab is unavailable and explains why.
+The [local assistant](assistant.md#ast-005) can run without a model provider. When it is switched off and no other chat service is available, keep the conversation tab closed. Give editors a Chat control on the desktop and tablet toolbar that explains the server setting and who can enable it. Opening this explanation must not create a conversation or request its history. Omit it for read-only users and fixed revisions.
+
+**Acceptance.** Type an unsent message in Chat, open a nested reference from the sheet and return to Chat with the message intact. Drag a selected sentence into Chat and see it attached with its clause number. Move the panel to the left, reload and find it there. With chat disabled, open the explanation by keyboard and dismiss it without losing the current selection.
 
 <a id="ux-017"></a>
 
