@@ -10,6 +10,7 @@ import { chromium } from "playwright"
 import { readDraft } from "../../../src/lib/contract.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { readContract, saveContract } from "../../../src/server/contracts.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -134,8 +135,7 @@ try {
   await owner.locator('.workspace[data-appearance="dark"]').waitFor()
 
   await owner.goto(home)
-  await owner.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await button(owner, "Apply language").click()
+  await chooseLanguage(owner, "ru")
   await owner.getByRole("heading", { name: "Организации", exact: true, level: 1 }).waitFor()
   await owner.goto(contract)
   await owner.getByText("Применимое право · Scotland", { exact: true }).waitFor()

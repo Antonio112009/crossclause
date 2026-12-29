@@ -2,6 +2,7 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { chromium } from "playwright"
+import { chooseInsert } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -22,7 +23,7 @@ try {
   const introduction = section("Introduction")
   const paragraph = introduction.locator(".clause-body p")
   const addFootnote = async text => {
-    await button("Add footnote").click()
+    await chooseInsert(page, "Footnote")
     await noteDialog.getByLabel("Footnote text", { exact: true }).fill(text)
     await noteDialog.getByRole("button", { name: "Insert footnote", exact: true }).click()
   }

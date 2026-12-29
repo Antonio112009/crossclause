@@ -26,7 +26,7 @@ export default async function ProjectDeletionsPage({ params, searchParams }: {
   ])
   if (results === null) notFound()
 
-  return <RetentionDeletionHistory title={t("projectTitle")} back={organisation} backLabel={t("projectBack")}
+  return <RetentionDeletionHistory organisationId={organisationId} title={t("projectTitle")} back={organisation} backLabel={t("projectBack")}
     path={path} before={before} next={results?.next}
     items={results?.completed.map(item => ({ ...item, id: item.operationId, title: t("projectReference", { id: item.projectId }) }))} />
 }

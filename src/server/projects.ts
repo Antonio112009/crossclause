@@ -24,6 +24,23 @@ export function listProjects(pool: Pool, scope: OrganisationScope, archived = fa
   })
 }
 
+export function listActiveProjectSummaries(pool: Pool, scope: OrganisationScope) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<Project & { contracts: number; savedAt: Date | null }>(`
+      SELECT project.project_id AS id, project.name, count(contract.contract_id)::integer AS contracts,
+        max(head.created_at) AS "savedAt"
+      FROM crossclause.project AS project
+      LEFT JOIN crossclause.contract AS contract USING (organisation_id, project_id)
+      LEFT JOIN crossclause.contract_revision AS head
+        ON (head.organisation_id, head.project_id, head.contract_id, head.revision)
+          = (contract.organisation_id, contract.project_id, contract.contract_id, contract.head_revision)
+      WHERE project.organisation_id = $1 AND project.archived_at IS NULL
+      GROUP BY project.project_id, project.name ORDER BY project.name, project.project_id
+    `, [scope.organisationId])
+    return rows
+  })
+}
+
 export function listEditableProjects(pool: Pool, scope: OrganisationScope): Promise<Project[]> {
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<Project>(`

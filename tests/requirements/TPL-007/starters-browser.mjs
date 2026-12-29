@@ -97,7 +97,7 @@ try {
   await editor.keyboard.insertText(entered)
   await canvas(editor).getByText(entered, { exact: true }).waitFor()
   await saved(editor)
-  await editor.getByRole("link", { name: "Versions", exact: true }).click()
+  await editor.locator(".contract-status-details").getByRole("link").click()
   await editor.getByText("Starter template Statement of Work (SOW) · Version 1", { exact: true }).waitFor()
 
   await editor.goto(selected)

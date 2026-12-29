@@ -10,6 +10,7 @@ import { recordDraftPdfPreparation } from "@/server/document-export-events"
 import { letterheadLogoDataUrl, resolveClientLogo } from "@/server/letterhead-logo"
 import { organisationSessionAccess } from "@/server/organisation-two-factor"
 import { validUuid } from "@/server/organisations"
+import { reportFailure } from "@/server/diagnostics"
 
 export const runtime = "nodejs"
 const headers = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" }
@@ -46,7 +47,8 @@ export async function POST(request: Request, { params }: {
       "content-disposition": `inline; filename="crossclause-draft-revision-${revision}.pdf"`,
       "x-request-id": requestId,
     } })
-  } catch {
+  } catch (error) {
+    reportFailure("request", error)
     return new Response(null, { status: 503, headers })
   }
 }

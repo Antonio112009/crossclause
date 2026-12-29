@@ -3,16 +3,9 @@ import type { Pool } from "pg"
 import { withOrganisationRead } from "./organisations.ts"
 import type { ProjectScope } from "./projects.ts"
 
-export const accessEventLabels = {
-  invited: "Invitation created",
-  accepted: "Invitation accepted",
-  invitation_revoked: "Invitation revoked",
-  access_removed: "Project access removed",
-} as const
-
 type ProjectAccessEvent = {
   id: string
-  operation: keyof typeof accessEventLabels
+  operation: "invited" | "accepted" | "invitation_revoked" | "access_removed"
   actorId: string
   actor: string
   resourceId: string

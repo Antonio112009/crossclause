@@ -77,8 +77,13 @@ try {
   const allowed = await fixed.request.head(previewHref)
   assert.equal(allowed.status(), 200)
   assert.match(allowed.headers()["cache-control"], /private.*no-store/)
+  const switchedAccount = await fixed.request.head(previewHref, { headers: { "X-Crossclause-Actor": scope.actorId } })
+  assert.equal(switchedAccount.status(), 404)
+  const check = fixed.waitForRequest(request => request.url() === previewHref && request.method() === "HEAD")
   const before = fixed.waitForEvent("download")
   await button(fixed, "Download DOCX draft").click()
+  const actor = (await listOrganisationMembers(pool, scope)).find(person => person.name === colleague.name)
+  assert.equal((await check).headers()["x-crossclause-actor"], actor.id)
   assert.match((await before).suggestedFilename(), /\.docx$/i)
 
   assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
@@ -112,6 +117,10 @@ try {
   await editor.getByRole("navigation", { name: "Document pages" }).locator("canvas[data-rendered='true']").first().waitFor()
   assert.equal((await readContract(pool, scope)).revision, 2)
 
+  const restored = fixed.waitForEvent("download")
+  await button(fixed, "Download DOCX draft").click()
+  assert.match((await restored).suggestedFilename(), /\.docx$/i)
+  downloaded = false
   await fixed.context().clearCookies()
   const unauthenticated = await fixed.request.head(previewHref, { maxRedirects: 0 })
   assert.equal(unauthenticated.status(), 307)

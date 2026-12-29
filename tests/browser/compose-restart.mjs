@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process"
 import { writeFileSync } from "node:fs"
 import { PNG } from "pngjs"
 import { chromium } from "playwright"
+import { chooseLanguage } from "./account-menu.mjs"
 import { checkSavedPdf } from "./compose-pdf.mjs"
 import { enrolFirstSession } from "./first-session.mjs"
 
@@ -39,8 +40,7 @@ try {
   await page.getByRole("button", { name: "Create letterhead", exact: true }).click()
   await page.waitForURL(url => url.searchParams.has("letterhead"))
   await page.goto(origin + "/workspace")
-  await page.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await page.getByRole("button", { name: "Apply language", exact: true }).click()
+  await chooseLanguage(page, "ru")
   await page.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   await page.getByRole("link", { name: /Synthetic Organisation/ }).click()
   await page.getByLabel("Название проекта", { exact: true }).fill("Restart fixture project")
@@ -58,17 +58,16 @@ try {
   await page.locator(".clause-body p").first().click()
   await page.keyboard.insertText(body)
   await page.getByText(body, { exact: true }).waitFor()
-  await page.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
+  await page.getByRole("status").filter({ hasText: /^Сохранено.*UTC/ }).waitFor()
   await page.goto(contract + "?revision=2")
-  await page.getByText("Revision 2 · Read only", { exact: true }).waitFor()
+  await page.getByRole("status").getByText("Редакция 2 · Только чтение", { exact: true }).waitFor()
   await page.getByText(body, { exact: true }).waitFor()
   const revision = page.url()
   const chatEnabled = process.env.CROSSCLAUSE_LOCAL_CHAT === "1"
   const localQuestion = "Show the saved clause about signing"
   if (chatEnabled) {
     await page.goto(origin + "/workspace")
-    await page.getByLabel("Язык интерфейса", { exact: true }).selectOption("en-GB")
-    await page.getByRole("button", { name: "Применить язык", exact: true }).click()
+    await chooseLanguage(page, "en-GB")
     await page.getByRole("heading", { name: "Organisations", exact: true }).waitFor()
     await page.goto(contract)
     await page.locator(".document-actions").getByRole("button", { name: "Chat", exact: true }).click()
@@ -77,19 +76,18 @@ try {
     await chat.getByRole("button", { name: "Send message", exact: true }).click()
     await chat.getByText(body, { exact: false }).waitFor()
     await page.goto(origin + "/workspace")
-    await page.getByLabel("Interface language", { exact: true }).selectOption("ru")
-    await page.getByRole("button", { name: "Apply language", exact: true }).click()
+    await chooseLanguage(page, "ru")
     await page.getByRole("heading", { name: "Организации", exact: true }).waitFor()
   }
   await page.goto(contract + "/versions")
-  await page.getByLabel("Snapshot name for revision 2", { exact: true }).fill("Queued before restart")
-  await page.getByRole("button", { name: "Save snapshot", exact: true }).click()
-  await page.getByRole("link", { name: "Check integrity of snapshot Queued before restart", exact: true }).click()
-  const runs = page.getByRole("region", { name: "Saved check runs", exact: true })
+  await page.getByLabel("Название снимка для редакции 2", { exact: true }).fill("Queued before restart")
+  await page.getByRole("button", { name: "Сохранить снимок", exact: true }).click()
+  await page.getByRole("link", { name: "Проверить структуру снимка «Queued before restart»", exact: true }).click()
+  const runs = page.getByRole("region", { name: "Сохранённые запуски проверок", exact: true })
   await runs.waitFor()
   execFileSync(docker, [...compose, "stop", "integrity-worker"], { stdio: "inherit", timeout: 15_000 })
-  await runs.getByRole("button", { name: "Queue selected checks", exact: true }).click()
-  await runs.getByText("queued", { exact: true }).waitFor()
+  await runs.getByRole("button", { name: "Запустить выбранные проверки", exact: true }).click()
+  await runs.getByText("ожидает", { exact: true }).waitFor()
   const checks = page.url()
   await page.close()
 
@@ -103,8 +101,7 @@ try {
   reopened.setDefaultTimeout(10_000)
   await reopened.goto(origin + "/workspace")
   await reopened.getByRole("heading", { name: "Организации", exact: true }).waitFor()
-  await reopened.getByLabel("Язык интерфейса", { exact: true }).selectOption("en-GB")
-  await reopened.getByRole("button", { name: "Применить язык", exact: true }).click()
+  await chooseLanguage(reopened, "en-GB")
   await reopened.getByRole("heading", { name: "Organisations", exact: true }).waitFor()
   await reopened.goto(contract)
   await reopened.getByRole("heading", { name: "Restart fixture contract", exact: true, level: 1 }).waitFor()

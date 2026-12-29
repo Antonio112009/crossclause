@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
+import { useTranslations } from "next-intl"
 import { useActionState, useId, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { draftingBriefFields } from "@/lib/drafting-brief"
@@ -11,7 +12,7 @@ function wordingKey({ number, heading }: { number: string; heading: string }) {
   return `${number}:${heading}`
 }
 
-export function TemplateOutlineForm({ action, sourceOutline, initial, indentation, requiredSectionLabels, draftingDefaultLabels, wordingLabels, submitLabel = "Save template outline" }: {
+export function TemplateOutlineForm({ action, sourceOutline, initial, indentation, requiredSectionLabels, draftingDefaultLabels, wordingLabels, submitLabel }: {
   sourceOutline?: ProjectTemplateHeadings
   initial?: ProjectTemplateOutline
   indentation: string
@@ -22,6 +23,8 @@ export function TemplateOutlineForm({ action, sourceOutline, initial, indentatio
   action: (_previous: string | null, form: FormData) => Promise<string | null>
 }) {
   const [message, submit, pending] = useActionState(action, null)
+  const t = useTranslations("projectTemplates")
+  const brief = useTranslations("draftingBrief.fields")
   const formId = useId()
   const [name, setName] = useState(initial?.name ?? "")
   const [purpose, setPurpose] = useState(initial?.purpose ?? "")
@@ -57,12 +60,12 @@ export function TemplateOutlineForm({ action, sourceOutline, initial, indentatio
   return <form className="identity-form" action={submit}>
     <fieldset disabled={pending}>
       <div className="identity-input">
-        <label htmlFor={formId + "-name"}>Template name</label>
+        <label htmlFor={formId + "-name"}>{t("name")}</label>
         <input id={formId + "-name"} name="name" value={name} onChange={event => setName(event.target.value)}
           required maxLength={projectTemplateNameLimit} />
       </div>
       <div className="identity-input">
-        <label htmlFor={formId + "-purpose"}>Purpose</label>
+        <label htmlFor={formId + "-purpose"}>{t("purpose")}</label>
         <textarea id={formId + "-purpose"} name="purpose" value={purpose} onChange={event => setPurpose(event.target.value)}
           rows={2} maxLength={projectTemplatePurposeLimit} />
       </div>
@@ -75,7 +78,7 @@ export function TemplateOutlineForm({ action, sourceOutline, initial, indentatio
           }} />
       </div>)}
       {largeOutline && sourceOutline && <div className="outline-source-choices" role="group" aria-labelledby={formId + "-source-title"}>
-        <p id={formId + "-source-title"}>Choose up to {projectTemplateHeadingLimit} saved headings</p>
+        <p id={formId + "-source-title"}>{t("chooseHeadings", { count: projectTemplateHeadingLimit })}</p>
         <ul>{projectTemplateHeadingRows(sourceOutline).map(({ heading, depth, number }, index) => {
           const included = selected.includes(index)
           return <li key={number} style={depth ? { marginInlineStart: Math.min(depth, 6) * 12 } : undefined}><label>
@@ -86,11 +89,11 @@ export function TemplateOutlineForm({ action, sourceOutline, initial, indentatio
         })}</ul>
         <Button type="button" variant="outline" disabled={!selected.length}
           onClick={() => changeHeadings(projectTemplateOutlineText(sourceOutline, selected))}>
-          {headings ? "Replace outline with selected headings" : "Use selected headings"}
+          {t(headings ? "replaceHeadings" : "useHeadings")}
         </Button>
       </div>}
       <div className="identity-input">
-        <label htmlFor={formId + "-headings"}>Clause headings, one per line</label>
+        <label htmlFor={formId + "-headings"}>{t("headings")}</label>
         <textarea id={formId + "-headings"} name="headings" value={headings} onChange={event => changeHeadings(event.target.value)}
           rows={5} required maxLength={projectTemplateOutlineLimit} aria-describedby={formId + "-indentation"} />
         <p id={formId + "-indentation"}>{indentation}</p>
@@ -136,21 +139,21 @@ export function TemplateOutlineForm({ action, sourceOutline, initial, indentatio
         </div>
       </details>}
       <details className="space-y-2">
-        <summary>Inputs to collect</summary>
-        <div className="space-y-2" role="group" aria-label="Drafting brief inputs">
-          {draftingBriefFields.map(({ name, label }) => <label key={name} className="flex items-center gap-2">
+        <summary>{t("inputs")}</summary>
+        <div className="space-y-2" role="group" aria-label={t("briefInputs")}>
+          {draftingBriefFields.map(({ name }) => <label key={name} className="flex items-center gap-2">
             <input type="checkbox" name="requiredField" value={name} className="size-4" style={{ minHeight: 0, padding: 0 }}
               checked={requiredFields.includes(name)}
               onChange={event => {
                 const checked = event.target.checked
                 setRequiredFields(previous => checked ? [...previous, name] : previous.filter(field => field !== name))
               }} />
-            {label}
+            {brief(name)}
           </label>)}
         </div>
       </details>
       {message && <p className="identity-error" role="alert">{message}</p>}
-      <Button type="submit">{pending ? "Saving…" : submitLabel}</Button>
+      <Button type="submit">{pending ? t("saving") : submitLabel ?? t("save")}</Button>
     </fieldset>
   </form>
 }
@@ -159,11 +162,12 @@ export function TemplateAvailabilityForm({ action, withdrawn }: {
   action: (_previous: string | null) => Promise<string | null>
   withdrawn: boolean
 }) {
+  const t = useTranslations("projectTemplates")
   const [message, submit, pending] = useActionState(action, null)
   return <form className="identity-form" action={submit}>
     {message && <p className="identity-error" role="alert">{message}</p>}
     <Button type="submit" variant="outline" disabled={pending}>
-      {pending ? "Saving…" : withdrawn ? "Restore this version" : "Withdraw this version"}
+      {t(pending ? "saving" : withdrawn ? "restore" : "withdraw")}
     </Button>
   </form>
 }

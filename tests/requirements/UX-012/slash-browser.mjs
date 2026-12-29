@@ -7,6 +7,7 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { readDraft } from "../../../src/lib/contract.ts"
 import { saveContract } from "../../../src/server/contracts.ts"
+import { chooseInsertCommands, insertMenu } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -126,7 +127,7 @@ try {
     element.editor.view.focus()
   }, tabletPosition)
   await page.waitForFunction(from => document.querySelector(".tiptap")?.editor.state.selection.from === from, tabletPosition)
-  await button(page, "Insert content").tap()
+  await chooseInsertCommands(page, "touch")
   const tabletMenu = await menu.boundingBox()
   assert(tabletMenu.y >= 0 && tabletMenu.y + tabletMenu.height <= 810, "the full command list stays in the viewport")
   assert.equal(await menu.getByRole("button", { name: /^\/(formula|ai) / }).count(), 0)
@@ -169,7 +170,7 @@ try {
 
   const beforeContextChecks = await readDocument()
   await signature.getByRole("cell", { name: "Example Signing Company", exact: true }).click()
-  await button(page, "Insert content").click()
+  await chooseInsertCommands(page)
   await search.fill("page-break")
   await menu.getByRole("status").getByText("No matching insertion commands.", { exact: true }).waitFor()
   await page.keyboard.press("Escape")
@@ -184,7 +185,7 @@ try {
   await button(page, "Bulleted list").click()
   await editor.getByRole("list").waitFor()
   const listDraft = await readDocument()
-  await button(page, "Insert content").click()
+  await chooseInsertCommands(page)
   await search.fill("page-break")
   await menu.getByRole("status").getByText("No matching insertion commands.", { exact: true }).waitFor()
   await page.keyboard.press("Escape")
@@ -321,7 +322,7 @@ try {
   })
   const originalCaret = await editor.evaluate(element => element.editor.state.selection.from)
   const openClauseForm = async () => {
-    await button(page, "Insert content").tap()
+    await chooseInsertCommands(page, "touch")
     await menu.getByRole("button", { name: "/clause Add a clause after this one", exact: true }).tap()
     await clauseTitle.waitFor()
     await page.waitForFunction(() => document.activeElement?.id === "clause-title")
@@ -355,10 +356,10 @@ try {
   assert.deepEqual(await readDocument(), beforeDefinition)
 
   await chooseDocumentView(page, "Read")
-  assert.equal(await button(page, "Insert content").count(), 0)
+  assert.equal(await insertMenu(page).count(), 0)
   await reader.goto(contract)
   await reader.getByRole("heading", { name: "Synthetic insertion agreement", level: 1 }).waitFor()
-  assert.equal(await button(reader, "Insert content").count(), 0)
+  assert.equal(await insertMenu(reader).count(), 0)
   assert.equal(await reader.getByTestId("canvas").locator(".tiptap").getAttribute("contenteditable"), "false")
 } finally {
   await Promise.all([browser.close(), pool.end()])

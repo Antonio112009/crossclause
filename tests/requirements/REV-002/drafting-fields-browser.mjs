@@ -11,6 +11,7 @@ import { withOrganisationWrite } from "../../../src/server/organisations.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { readSnapshotIntegrity, recordIntegrityDecision } from "../../../src/server/snapshot-integrity.ts"
 import { approveSnapshot, listSnapshotReviewRequests, submitSnapshotForReview } from "../../../src/server/snapshot-review-requests.ts"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -51,6 +52,7 @@ try {
   const contract = workspace + "/projects/" + scope.projectId + "/contracts/" + scope.contractId
   await page.goto(contract)
   const inlineCheck = page.getByRole("region", { name: "Integrity check", exact: true })
+  await openPanelTab(page, "Checks")
   await button(inlineCheck, "Check saved revision").click()
   const inlineField = inlineCheck.getByRole("listitem").filter({ hasText: unfilled })
   await inlineField.getByText("Price", { exact: true }).waitFor()
@@ -142,6 +144,7 @@ try {
   draft.clauses.payment.content[0].content[0].text = "The agreed price is £100."
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 2, draft })).status, "saved")
   await page.goto(contract)
+  await openPanelTab(page, "Checks")
   await button(inlineCheck, "Check saved revision").click()
   await inlineCheck.getByText("Empty clause", { exact: true }).waitFor()
   assert.equal(await inlineCheck.getByText(unfilled, { exact: true }).count(), 0)

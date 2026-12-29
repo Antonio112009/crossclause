@@ -12,6 +12,12 @@ test("COL-001 internal links distinguish the live draft, a fixed revision and a 
   const fixedClause = contractLink(draft, { revision: 3, clause })
   assert.equal(fixedClause, `${draft}?revision=3&clause=${clause}`)
   assert.equal(contractContinuation(fixedClause), fixedClause)
+  const missingReference = contractLink(draft, { revision: 3, clause, missingReference: "payment" })
+  assert.equal(contractContinuation(missingReference), missingReference)
+  for (const suffix of ["&missingReference=services", "&marker=1", "&note=" + id]) {
+    assert.equal(contractContinuation(missingReference + suffix), undefined)
+  }
+  assert.equal(contractContinuation(draft + "?clause=services&missingReference=payment"), undefined)
   assert.equal(new URL(signInLocation("sign-in/second-factor", fixedClause), "https://example.test").searchParams.get("next"), fixedClause)
   assert.equal(parseContractLink({ revision: "0" }), null)
   assert.equal(parseContractLink({ clause: "clause-3" }), null)

@@ -8,6 +8,7 @@ import { validUuid, withOrganisationRead, type OrganisationScope } from "./organ
 
 type NamedVersionSearch = {
   projectId: string | null
+  projectClient?: string | null
   query: WorkspaceSearchQuery
   law: WorkspaceSearchLaw | null
   approval: WorkspaceSearchApproval | null
@@ -21,8 +22,9 @@ type NamedVersionSearch = {
 type NamedVersionHit = Omit<WorkspaceSearchHit, "kind" | "noteId" | "clause" | "clientId" | "folderId"> & { snapshotId: string }
 
 export function searchNamedVersions(pool: Pool, scope: OrganisationScope, options: NamedVersionSearch) {
-  const { projectId, query, law, approval, partyRole, includeArchived, dates, contractTag, starter } = options
+  const { projectId, projectClient = null, query, law, approval, partyRole, includeArchived, dates, contractTag, starter } = options
   if (projectId !== null && !validUuid(projectId)) throw Error("Invalid project filter")
+  if (projectClient !== null && !validUuid(projectClient)) throw Error("Invalid project client filter")
   return withOrganisationRead(pool, scope, async client => {
     const { rows } = await client.query<NamedVersionHit>(`
       WITH terms AS (
@@ -63,6 +65,10 @@ export function searchNamedVersions(pool: Pool, scope: OrganisationScope, option
       ) AS document
       WHERE snapshot.organisation_id = $1 AND ($2::uuid IS NULL OR snapshot.project_id = $2)
         AND ($10::boolean OR project.archived_at IS NULL)
+        AND ($15::uuid IS NULL OR EXISTS (
+          SELECT FROM crossclause.project_client AS link
+          WHERE (link.organisation_id, link.project_id, link.client_id) = (snapshot.organisation_id, snapshot.project_id, $15)
+        ))
         AND (document.label @@ terms.value OR document.original @@ terms.value)
         AND ($6::text IS NULL OR CASE $6::text
           WHEN 'unset' THEN revision.governing_law_code IS NULL
@@ -91,7 +97,7 @@ export function searchNamedVersions(pool: Pool, scope: OrganisationScope, option
       LIMIT $5
     `, [scope.organisationId, projectId, query.text, query.phrase, searchResultLimit,
       law === "unset" ? law : law?.code ?? null, law === "unset" ? null : law?.customName ?? null,
-      approval, partyRole, includeArchived, dates.start, dates.end, contractTag, starter])
+      approval, partyRole, includeArchived, dates.start, dates.end, contractTag, starter, projectClient])
     return rows.map<WorkspaceSearchHit>(hit => ({ ...hit, kind: "snapshot", noteId: null, clause: null, clientId: null, folderId: null }))
   })
 }

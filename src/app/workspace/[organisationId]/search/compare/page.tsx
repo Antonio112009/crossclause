@@ -4,9 +4,9 @@ import { notFound } from "next/navigation"
 import { getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { InspectorPassage } from "@/components/inspector-passage"
-import { SignOutButton } from "@/components/identity-forms"
 import { comparePassageWording } from "@/lib/clause-wording-diff"
 import { contractLink } from "@/lib/contract-links"
 import { parseClauseSource, readClauseComparison } from "@/server/clause-comparison"
@@ -33,7 +33,7 @@ export default async function ClauseComparisonPage({ params, searchParams }: {
   const difference = comparePassageWording(first, second)
   const [t, reviewText] = await Promise.all([getTranslations("clauseComparison"), getTranslations("workspaceSearch.reviewStatus")])
 
-  return <IdentityShell wide actions={<SignOutButton />}>
+  return <WorkspaceShell organisationId={organisationId}>
     <Link href={root + "/search"} className="workspace-back"><ArrowLeft size={16} aria-hidden="true" /> {t("back")}</Link>
     <header className="workspace-intro">
       <h1>{t("title")}</h1>
@@ -53,5 +53,5 @@ export default async function ClauseComparisonPage({ params, searchParams }: {
         </Link>
       </section>)}
     </div>
-  </IdentityShell>
+  </WorkspaceShell>
 }

@@ -52,7 +52,6 @@ try {
   await reviewer.getByLabel("Email", { exact: true }).fill(reviewerAccount.email)
   await reviewer.getByLabel("Password", { exact: true }).fill(password)
   await button(reviewer, "Sign in").click()
-  await reviewer.getByRole("link", { name: "Set up later", exact: true }).click()
   await reviewer.waitForURL(origin + "/workspace")
 
   const scope = { organisationId, projectId, contractId: randomUUID(), actorId }

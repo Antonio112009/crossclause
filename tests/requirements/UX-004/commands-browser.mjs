@@ -123,7 +123,6 @@ try {
   await tabs.getByRole("status").getByText("Save your changes before switching tabs.", { exact: true }).waitFor()
   assert.equal(owner.url(), contract)
   await owner.unroute(contract)
-  await retry.click()
   await owner.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
   await switchFromPalette()
   await owner.waitForURL(alternate)

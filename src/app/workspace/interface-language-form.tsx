@@ -19,7 +19,7 @@ export function InterfaceLanguageForm({ locale, label, apply, saving }: {
       <select id={id} name="locale" value={selection} onChange={event => setSelection(event.target.value)} disabled={pending}>
         {Object.entries(interfaceLocales).map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
       </select>
-      <Button variant="outline" type="submit" disabled={pending || selection === locale}>{pending ? saving : apply}</Button>
+      {selection !== locale && <Button type="submit" disabled={pending}>{pending ? saving : apply}</Button>}
     </div>
     {error && <p className="identity-error" role="alert">{error}</p>}
   </form>

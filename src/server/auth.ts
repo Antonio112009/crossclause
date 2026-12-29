@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { passwordMinLength, passwordMaxLength } from "../lib/account-password.ts"
-import { betterAuth } from "better-auth"
+import { APIError, betterAuth } from "better-auth"
 import { twoFactor } from "better-auth/plugins"
 import { Pool } from "pg"
 import { authSettings } from "./config.ts"
+import { reportFailure } from "./diagnostics.ts"
 
 export function createAuthRuntime(settings: ReturnType<typeof authSettings>) {
   const authConnection = new URL(settings.authDatabaseUrl)
@@ -19,9 +20,15 @@ export function createAuthRuntime(settings: ReturnType<typeof authSettings>) {
     secret: settings.secret,
     database: authPool,
     logger: { disabled: true },
+    onAPIError: {
+      onError: error => {
+        if (!(error instanceof APIError) || error.statusCode >= 500) reportFailure("authentication", error)
+      },
+    },
     emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: passwordMinLength, maxPasswordLength: passwordMaxLength },
     session: {
       expiresIn: 8 * 60 * 60,
+      updateAge: 10 * 60,
       cookieCache: { enabled: false },
       additionalFields: { factorVerified: { type: "boolean", defaultValue: false, input: false } },
     },
@@ -32,7 +39,8 @@ export function createAuthRuntime(settings: ReturnType<typeof authSettings>) {
             const path = context?.path
             // These plugin handlers create the replacement session after verification.
             const factorVerified = path === "/two-factor/verify-totp" || path === "/two-factor/verify-backup-code"
-            return { data: { ...session, factorVerified } }
+            // The attempt source is a derived rate-limit key, not the address of the person signing in.
+            return { data: { ...session, ipAddress: null, factorVerified } }
           },
         },
       },
@@ -40,7 +48,7 @@ export function createAuthRuntime(settings: ReturnType<typeof authSettings>) {
     plugins: [twoFactor({ issuer: "Crossclause", trustDeviceMaxAge: 0 })],
     advanced: {
       database: { generateId: "uuid" },
-      ipAddress: { ipAddressHeaders: ["x-crossclause-auth-source"] },
+      ipAddress: { ipAddressHeaders: ["x-crossclause-auth-source"], ipv6Subnet: 128 },
       useSecureCookies: settings.origin.startsWith("https:"),
     },
     rateLimit: {
@@ -63,8 +71,16 @@ export function getAuthRuntime() {
 }
 
 
+// Open tabs poll the session, so reading it must not count as activity.
 export function readSession(runtime: AuthRuntime, headers: Headers) {
-  return runtime.auth.api.getSession({ headers, query: { disableCookieCache: true } })
+  return runtime.auth.api.getSession({ headers, query: { disableCookieCache: true, disableRefresh: true } }).catch(error => {
+    reportFailure("authentication", error)
+    throw error
+  })
+}
+
+export function extendSession(runtime: AuthRuntime, headers: Headers) {
+  return runtime.auth.api.getSession({ headers, query: { disableCookieCache: true }, returnHeaders: true })
 }
 
 export function hasConfirmedFactor(identity: NonNullable<Awaited<ReturnType<typeof readSession>>>) {

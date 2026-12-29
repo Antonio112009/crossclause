@@ -4,6 +4,7 @@
 import { createContext, useContext, useState, type ComponentProps, type DragEvent, type ReactNode } from "react"
 import { GripVertical } from "lucide-react"
 import Link from "next/link"
+import { useTranslations } from "next-intl"
 
 const contractTransfer = "application/x-crossclause-contract"
 type Drop = { contract: string; folder: string }
@@ -20,7 +21,8 @@ export function useContractDrop(contract: string) {
 }
 
 export function ContractDragHandle({ contract }: { contract: string }) {
-  return <span className="folder-drag-handle" draggable title="Drag contract" aria-hidden="true"
+  const t = useTranslations("projectFolders")
+  return <span className="folder-drag-handle" draggable title={t("drag")} aria-hidden="true"
     onDragStart={event => {
       event.dataTransfer.effectAllowed = "move"
       event.dataTransfer.setData(contractTransfer, contract)

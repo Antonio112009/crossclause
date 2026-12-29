@@ -7,6 +7,7 @@ import type { DraftingGuidance } from "./drafting-questions"
 import type { RevisionLetterhead } from "./letterheads"
 import type { ReviewDates } from "./review-dates"
 import type { TextVariable, TextVariableSources } from "./text-variables"
+import type { WorkspaceMenuContent } from "./workspace-menu"
 
 export type DraftSave = { requestId: string; base: number; draft: OrderedDraft; editorSessionId?: string }
 export type ConfirmedDraft = { revision: number; draft: OrderedDraft; savedAt?: string; governingLaw?: string | null; letterhead?: RevisionLetterhead | null; reviewDates?: ReviewDates; briefRole?: string | null }
@@ -23,7 +24,7 @@ export function validDraftCursor(value: unknown): value is DraftCursor {
 type DraftSaveResult =
   | { status: "saved"; revision: number; savedAt: string }
   | { status: "conflict"; revision: number; current?: ConfirmedDraft }
-  | { status: "unavailable" | "retry" }
+  | { status: "unavailable" | "retry" | "signed-out" }
 
 export type StoredDraft = {
   appearanceKey?: string
@@ -37,14 +38,20 @@ export type StoredDraft = {
   briefRole?: string | null
   origin: string
   contractHref: string
+  actorId: string
   tabs: ContractTabScope
   projectHref: string
   projectSearchHref?: string
   versionsHref: string
   variableSources?: TextVariableSources
   copySubstitutions?: TextVariable[]
+  referencesHref?: string
+  projectMap?: { id: string; href: string; data: string }
+  menu?: WorkspaceMenuContent
+  menuHidden?: boolean
   notesHref?: string
   rationaleHref?: string
+  proposalsHref?: string
   chatHref?: string
   draftingGuidance?: DraftingGuidance
   integrityStarter?: IntegrityStarter
@@ -54,6 +61,7 @@ export type StoredDraft = {
   linkedClause?: ClauseId
   noteAnnotation?: ClauseNoteRange & { reason: NoteReason; href: string }
   markerAnnotation?: UnfilledMarker
+  referenceAnnotation?: ClauseId
   canEdit: boolean
   canExport: boolean
   paginatedPreview?: boolean

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { getAuthRuntime } from "@/server/auth"
+import { reportFailure } from "@/server/diagnostics"
 
 export const dynamic = "force-dynamic"
 
@@ -41,13 +42,17 @@ export async function GET() {
       `),
       applicationPool.query("SELECT governing_law_code, governing_law_custom_name, letterhead, intended_execution_date, assessment_date, drafting_brief, editor_session_id, editor_clause_id, company_profile_version, copy_review_variables FROM crossclause.contract_revision LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.snapshot_schedule_link LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.contract_clause_link LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.snapshot_display_label LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.drafting_question_decision LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.integrity_finding_decision LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.integrity_finding_assignment LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.integrity_assignment_notification LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.integrity_assignment_receipt LIMIT 0"),
-      applicationPool.query("SELECT FROM crossclause.clause_rationale LIMIT 0"),
+      applicationPool.query("SELECT decision_question, decision_id FROM crossclause.clause_rationale LIMIT 0"),
+      applicationPool.query("SELECT FROM crossclause.clause_change_proposal LIMIT 0"),
+      applicationPool.query("SELECT proposal_batch FROM crossclause.contract_revision LIMIT 0"),
+      applicationPool.query("SELECT successor_id FROM crossclause.clause_proposal_decision LIMIT 0"),
       applicationPool.query("SELECT status, result, retry_of, schedule_links, parameters_version FROM crossclause.integrity_run LIMIT 0"),
       applicationPool.query("SELECT event_type, action_count FROM crossclause.integrity_run_notification LIMIT 0"),
       applicationPool.query("SELECT format, snapshot_id FROM crossclause.document_export_event LIMIT 0"),
@@ -67,7 +72,8 @@ export async function GET() {
       applicationPool.query("SELECT outcome, rules_version FROM crossclause.snapshot_review_return LIMIT 0"),
     ])
     return new Response(null, { status: 204, headers })
-  } catch {
+  } catch (error) {
+    reportFailure("readiness", error)
     return new Response(null, { status: 503, headers })
   }
 }

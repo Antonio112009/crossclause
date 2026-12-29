@@ -61,7 +61,7 @@ try {
   const fixed = contract + "?revision=2"
   const appendix = project + "/contracts/" + appendixId
   await page.goto(appendix)
-  await tabs(page).getByRole("link", { name: appendixTitle, exact: true }).waitFor()
+  await page.getByRole("navigation", { name: "Open contracts", exact: true }).getByRole("link", { name: appendixTitle, exact: true }).waitFor()
   await page.waitForFunction(({ key, path }) => JSON.parse(localStorage.getItem(key) ?? "[]").includes(path), {
     key: contractTabStorageKey(actorId, organisationId), path: new URL(appendix).pathname,
   })

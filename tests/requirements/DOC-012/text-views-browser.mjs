@@ -7,6 +7,7 @@ import { chromium } from "playwright"
 import { createContract, listContractRevisions, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { targetTitle } from "../../../src/lib/contract.ts"
+import { chooseInsert } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -80,7 +81,7 @@ try {
   await cell.locator("p").selectText()
   await page.keyboard.insertText(revisedCell)
   await section.getByRole("cell", { name: revisedCell, exact: true }).waitFor()
-  await button(page, "Insert text variable").click()
+  await chooseInsert(page, "Text variable")
   const variableForm = page.getByRole("dialog", { name: "Insert text variable", exact: true })
   await variableForm.getByLabel("Variable", { exact: true }).selectOption({ label: variable.name })
   await variableForm.getByLabel("New text value", { exact: true }).fill(updatedValue)

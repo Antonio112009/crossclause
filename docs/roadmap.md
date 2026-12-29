@@ -17,7 +17,7 @@ Use the dependency column to schedule independent work. A package can develop ag
 | Package | Depends on | Owned IDs | Exit demonstration |
 | --- | --- | --- | --- |
 | A · Installation and identity | Shared contracts | OPS-001–005, ORG-001–004, ORG-006 | Clean self-hosted start, denied access, audit and isolated restore |
-| B · Workspace | A | ORG-007, ORG-009, ORG-011–012, UX-001, UX-003–005, UX-010, UX-015, OPS-006 | Keyboard and touch navigation, profile and folder separation |
+| B · Workspace | A | ORG-007, ORG-009, ORG-011–012, UX-001, UX-003–005, UX-010, UX-015, UX-019–021, OPS-006 | Keyboard and touch navigation, profile and folder separation |
 | C · Document core | A, editor decision | DOC-001–004, DOC-010–012, DOC-014, DOC-017, UX-006–008, UX-012, UX-014, LAW-001 | Stable identity across edits, snapshot, undo and view changes |
 | D · Collaboration | B, C | COL-001–005, DOC-013 | Two editors and one reader complete [Q](acceptance.md#q) |
 | E · Templates and rendering | C | TPL-001–002, TPL-004, TPL-007–008, DOC-006, DOC-009 | Reproducible client copies per [R](acceptance.md#r) |
@@ -31,7 +31,7 @@ Use the dependency column to schedule independent work. A package can develop ag
 | H · Model services | M0, G processing policy | MDL-001–004, AST-001, AST-003, AST-005–007, UX-016, UX-018, API-009 | Metered, scoped chat with attribution and reversal |
 | I · Legal evidence | G | LAW-002–005, LAW-007–012 | Local source changes and impact in [L](acceptance.md#l) |
 | J · Import and adaptive drafting | G, H | DOC-007, TPL-003, TPL-005–006, AST-002 | Interview and untrusted import with visible losses |
-| K · Contextual review | H, I, J | REV-004–009, REV-017–020, AST-004, AST-008–009, LNK-005, LNK-011–013, UX-002, UX-009, UX-011, UX-013 | Cited findings, contextual actions and bilingual review |
+| K · Contextual review | H, I, J | REV-004–009, REV-017–020, AST-004, AST-008–009, LNK-005, LNK-011–014, UX-002, UX-009, UX-011, UX-013 | Cited findings, contextual actions and bilingual review |
 | L · Scenarios | K | REV-012–016, SIM-001–006 | Replays with evidence, partial failure and bounded costs |
 | M · Negotiations | J, K | NEG-001–003, DOC-016, DOC-020 | Reconcile returned changes and reconstruct dated terms |
 | N · External tools | G, H | API-001–006, API-008, API-011–012 | Integrate each tool after its domain package. Prove restricted grants and revocation |
@@ -49,4 +49,4 @@ Use the dependency column to schedule independent work. A package can develop ag
 
 ## Iteration handover
 
-Choose one dependency-ready package and one testable behaviour. Record owned paths and fixture contracts, then update the canonical requirement before product edits. Add evidence, implement, run targeted tests and the full cycle, inspect regressions and report the run ID, changed IDs, remaining blockers and next dependency. Never count this plan or a completed design as feature evidence.
+Choose one dependency-ready package and one testable behaviour. Record owned paths and fixture contracts, then update the canonical requirement before product edits. Add evidence, implement, run the affected suites locally and the full cycle in GitHub Actions, inspect regressions and report the run ID, changed IDs, remaining blockers and next dependency. Never count this plan or a completed design as feature evidence.

@@ -20,6 +20,6 @@ RUN apt-get update \
  && install -o node -g node -m 0640 /dev/null /run/crossclause-pdf/.socket-directory
 COPY package.json LICENSE THIRD_PARTY_NOTICES.md ./
 COPY scripts/run-pdf-renderer.mjs ./scripts/
-COPY src/server/client-pdf.ts ./src/server/
+COPY src/server/client-pdf.ts src/server/diagnostics.ts src/server/config.ts ./src/server/
 USER node
 ENTRYPOINT ["node", "scripts/run-pdf-renderer.mjs"]

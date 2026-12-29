@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react"
 import type { Editor } from "@tiptap/react"
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model"
 import { X } from "lucide-react"
+import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { clauseParagraphEnd, insertClauseDefinition, referenceWordingLimit } from "@/lib/contract"
 import { noteLength } from "@/lib/clause-notes"
@@ -16,6 +17,7 @@ export function DefinitionDialog({ editor, location, onClose }: {
   location: DefinitionLocation
   onClose: () => void
 }) {
+  const t = useTranslations("definitionDialog")
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const term = useId()
@@ -29,19 +31,19 @@ export function DefinitionDialog({ editor, location, onClose }: {
   function insert(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editor.isEditable || !editor.state.doc.eq(location.document)) {
-      setError("The clause changed. Reopen this dialogue at the intended place.")
+      setError(t("stale"))
       return
     }
     editor.commands.setTextSelection(location.position)
     if (clauseParagraphEnd(editor.state.selection) === undefined) {
-      setError("Choose a caret in a clause paragraph.")
+      setError(t("caret"))
       return
     }
     const form = new FormData(event.currentTarget)
     const term = String(form.get("term") ?? "")
     const meaning = String(form.get("meaning") ?? "")
     if (!insertClauseDefinition(editor, `clause-${crypto.randomUUID()}`, term, meaning)) {
-      setError("Enter a term and its meaning.")
+      setError(t("required"))
       return
     }
     dialog.current?.close()
@@ -51,21 +53,21 @@ export function DefinitionDialog({ editor, location, onClose }: {
   return <dialog ref={dialog} className="snapshot-dialog contract-commands" aria-labelledby={heading} onClose={onClose}
     onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
     <header className="snapshot-header">
-      <h2 id={heading}>Create a definition</h2>
-      <Button size="icon-sm" variant="ghost" type="button" aria-label="Close definition" onClick={() => dialog.current?.close()}><X /></Button>
+      <h2 id={heading}>{t("title")}</h2>
+      <Button size="icon-sm" variant="ghost" type="button" aria-label={t("close")} onClick={() => dialog.current?.close()}><X /></Button>
     </header>
     <form className="snapshot-body identity-form" onSubmit={insert}>
-      <p>The meaning goes in a new clause after this one. The term links to it from the caret.</p>
+      <p>{t("help")}</p>
       <div className="identity-input">
-        <label htmlFor={term}>Term or abbreviation</label>
+        <label htmlFor={term}>{t("term")}</label>
         <input id={term} name="term" autoFocus autoComplete="off" maxLength={referenceWordingLimit} required />
       </div>
       <div className="identity-input">
-        <label htmlFor={meaning}>Meaning</label>
+        <label htmlFor={meaning}>{t("meaning")}</label>
         <textarea id={meaning} name="meaning" rows={4} maxLength={noteLength} required />
       </div>
       {error && <p className="identity-error" role="alert">{error}</p>}
-      <Button type="submit">Insert definition and link</Button>
+      <Button type="submit">{t("submit")}</Button>
     </form>
   </dialog>
 }

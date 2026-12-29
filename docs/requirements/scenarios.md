@@ -21,9 +21,9 @@ The reviewer receives the same revision and accessible arguments. Identify stren
 <a id="sim-003"></a>
 ### SIM-003 · M1 · draft · Run a scenario collection
 
-Version scenarios with transaction type, role, applicability, variables, questions and expected contractual behaviour. Explain selection and exclusions. Ask for unknown facts. Run one, selected or all applicable scenarios. Show the [coverage map](review.md#rev-016) and individual run states.
+Version scenarios with transaction type, role, applicability, variables, questions and expected contractual behaviour. Explain selection and exclusions. Ask for unknown facts. Run one, selected or all applicable scenarios. Show the [coverage map](review.md#rev-016) and individual run states. Include accessible scenarios in [workspace search](connections.md#lnk-009).
 
-**Acceptance.** The IT services starter set covers delayed materials, silent clients, unavailable key staff, external API outage and price rises, source code requests, use of unpaid work, termination, partial performance and client insolvency. Preserve other results on individual failure.
+**Acceptance.** The IT services starter set covers delayed materials, silent clients, unavailable key staff, external API outage and price rises, source code requests, use of unpaid work, termination, partial performance and client insolvency. Preserve other results on individual failure. Find a scenario by a phrase from its expected behaviour in workspace search.
 
 <a id="sim-004"></a>
 ### SIM-004 · M1 · draft · Turn experience into future checks

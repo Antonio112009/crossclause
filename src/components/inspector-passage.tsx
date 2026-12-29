@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Fragment, type ReactNode } from "react"
 import type { JSONContent } from "@tiptap/core"
+import { useTranslations } from "next-intl"
 import type { ClauseNumbering } from "@/lib/clause-hierarchy"
 import type { PassageHighlights, PassageRange } from "@/lib/clause-wording-diff"
-import { contractParagraphs, isTarget, listNumbering, type Target } from "@/lib/contract"
+import { contractParagraphs, dependencyMark, isTarget, listNumbering, type Target } from "@/lib/contract"
 import { passageInlineText } from "@/lib/passage-inline-text"
 
 const textMarks = { bold: "strong", italic: "em", strike: "s", underline: "u", code: "code" } as const
 
 function formatText(node: JSONContent, text: ReactNode) {
   return (node.marks ?? []).reduce<ReactNode>((content, mark) => {
+    if (mark.type === dependencyMark) return <span className="dependent-wording">{content}</span>
     if (!Object.hasOwn(textMarks, mark.type)) return content
     const Mark = textMarks[mark.type as keyof typeof textMarks]
     return <Mark>{content}</Mark>
@@ -35,8 +37,9 @@ export function InspectorPassage({ body, order, open, highlights }: {
   open?: (target: Target) => void
   highlights?: PassageHighlights
 }) {
+  const t = useTranslations("contractEditor")
   if (!contractParagraphs(body).some(paragraph => paragraph.content?.length)) {
-    return <p className="passage">This clause has no text.</p>
+    return <p className="passage">{t("emptyClause")}</p>
   }
 
   function renderBlock(block: JSONContent, index: number): ReactNode {

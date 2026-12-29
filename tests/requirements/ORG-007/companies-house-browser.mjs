@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { readCompanyProfile } from "../../../src/server/company-profile.ts"
+import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const origin = process.env.CROSSCLAUSE_URL
@@ -69,6 +70,28 @@ try {
   await search.click()
   await lookup.getByRole("alert").getByText("Companies House did not find that number.", { exact: true }).waitFor()
   assert.equal(await apply.count(), 0)
+
+  const profile = owner.url()
+  await owner.goto(origin + "/workspace")
+  await chooseLanguage(owner, "ru")
+  await owner.getByRole("heading", { name: "Организации", exact: true }).waitFor()
+  await owner.goto(profile)
+  const russianLookup = owner.getByRole("region", { name: "Поиск в реестре Companies House", exact: true })
+  const russianNumber = russianLookup.getByLabel("Публичный регистрационный номер компании", { exact: true })
+  const russianSearch = russianLookup.getByRole("button", { name: "Найти компанию", exact: true })
+  await russianNumber.fill("SC999999")
+  await russianSearch.click()
+  await russianLookup.getByRole("alert").getByText("В реестре Companies House нет компании с таким номером.", { exact: true }).waitFor()
+  await russianNumber.fill("SC123456")
+  await russianSearch.click()
+  await russianLookup.getByText("Юридическое наименование", { exact: true }).waitFor()
+  await russianLookup.getByText(saved.legalName, { exact: true }).waitFor()
+  await russianLookup.getByText("Статус в реестре Companies House", { exact: true }).waitFor()
+  await russianLookup.getByText("active", { exact: true }).waitFor()
+  assert.equal(await russianLookup.locator("dd").filter({ hasText: "12 Sample Street" }).innerText(), saved.registeredAddress)
+  await russianLookup.getByRole("button", { name: "Подставить реквизиты", exact: true }).click()
+  await russianLookup.getByRole("status").getByText(/Реквизиты добавлены в форму/).waitFor()
+  assert.deepEqual(await readCompanyProfile(pool, scope), saved)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { contractTableExtensions, validContractTables } from "./contract-tables.ts"
-import { getSchema, Node, type Editor, type JSONContent } from "@tiptap/core"
+import { getSchema, Mark, Node, type Editor, type JSONContent } from "@tiptap/core"
 import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history"
-import { Fragment, type Node as ProseMirrorNode, type ResolvedPos } from "@tiptap/pm/model"
-import { Plugin, PluginKey, Selection, TextSelection, type Transaction } from "@tiptap/pm/state"
+import { Fragment, type Mark as ProseMirrorMark, type Node as ProseMirrorNode, type ResolvedPos } from "@tiptap/pm/model"
+import { EditorState, Plugin, PluginKey, Selection, TextSelection, type Transaction } from "@tiptap/pm/state"
 import StarterKit from "@tiptap/starter-kit"
 import { noteText, validClauseNoteRange, type ClauseNoteRange } from "./clause-notes.ts"
+import { proposalReplacement } from "./clause-proposals.ts"
 import { Footnote } from "./document-footnotes.ts"
 import { readTextVariable, textVariables, TextVariable } from "./text-variables.ts"
 import { buildClauseOutline, changeClauseDepth, clauseNumber, clauseOutline, clauseWithParent, draftClauseOutline,
@@ -182,7 +183,17 @@ function branchEndPosition(document: ProseMirrorNode, end: number) {
   return document.resolve(0).posAtIndex(end)
 }
 
-function projectInline(node: JSONContent, order?: ClauseNumbering, nextFootnote?: () => number): JSONContent {
+export const dependencyMark = "dependency"
+
+function mapDependencies(node: JSONContent, change: (target: ClauseId) => ClauseId): JSONContent {
+  if (!node.marks?.some(mark => mark.type === dependencyMark)) return node
+  return { ...node, marks: node.marks.map(mark => mark.type === dependencyMark && isClauseId(mark.attrs?.target)
+    ? { type: dependencyMark, attrs: { target: change(mark.attrs.target), relationship: referenceRelationship(mark.attrs.relationship) } }
+    : mark) }
+}
+
+function projectInline(inline: JSONContent, order?: ClauseNumbering, nextFootnote?: () => number): JSONContent {
+  const node = mapDependencies(inline, target => target)
   if (node.type === "reference" && isTarget(node.attrs?.target)) {
     const { target, wording, relationship } = node.attrs
     return { ...node, attrs: order ? referenceAttributes(target, order, wording, relationship) : referenceSource(target, wording, relationship) }
@@ -207,7 +218,8 @@ function projectInline(node: JSONContent, order?: ClauseNumbering, nextFootnote?
 }
 
 export function remapDraftAnchors(draft: OrderedDraft, anchor: (id: ClauseId) => AddedId): OrderedDraft {
-  function remap(node: JSONContent): JSONContent {
+  function remap(inline: JSONContent): JSONContent {
+    const node = mapDependencies(inline, anchor)
     const target = node.attrs?.target
     if (node.type === "reference" && isTarget(target)) {
       const clause = anchor(targetClause(target))
@@ -301,8 +313,14 @@ const Clause = Node.create({
 
 function normaliseContractMarkup(tr: Transaction, outline: ClauseOutline) {
   let footnote = 0
+  let clause: unknown
   tr.doc.descendants((node, pos) => {
+    // Pasting or merging can bring dependent wording into the clause it depends on.
+    for (const mark of node.marks) {
+      if (mark.type.name === dependencyMark && mark.attrs.target === clause) tr.removeMark(pos, pos + node.nodeSize, mark)
+    }
     if (node.type.name === "clause") {
+      clause = node.attrs.id
       const entry = outline.get(node.attrs.id)
       if (entry && (node.attrs.number !== entry.number || node.attrs.depth !== entry.depth)) {
         tr.setNodeMarkup(pos, undefined, { ...node.attrs, number: entry.number, depth: entry.depth })
@@ -440,6 +458,7 @@ export function reviewClauseSplit(editor: Editor) {
   const document = editor.state.doc
   const links: SplitReference[] = []
   const occurrences = new Map<number, number>()
+  const dependentWording = countDependencies(document, point.source)
   let definedTerms = 0
   document.descendants((node, position) => {
     const target = node.attrs.target
@@ -465,7 +484,7 @@ export function reviewClauseSplit(editor: Editor) {
       after: parent.textBetween(endOfLink, end, " ", splitContextText) + (end < parent.content.size ? "…" : ""),
     })
   })
-  return { point, document, links, definedTerms }
+  return { point, document, links, definedTerms, dependentWording }
 }
 
 function splitContextText(node: ProseMirrorNode) {
@@ -531,7 +550,27 @@ export function adjacentClauses(editor: Editor): ClauseMergePair | undefined {
   if (sibling) return { first, second: doc.child(sibling.start) }
 }
 
-export function clauseMergeLinks(doc: ProseMirrorNode, removed: ClauseId) {
+/** Counts marked passages, however many formatted runs each of them holds. */
+function countDependencies(doc: ProseMirrorNode, target: ClauseId, except?: ClauseId) {
+  let count = 0
+  doc.forEach(clause => {
+    if (clause.attrs.id === except) return
+    clause.descendants(node => {
+      if (!node.isTextblock) return
+      let previous: readonly ProseMirrorMark[] = []
+      node.forEach(child => {
+        const marks = child.marks.filter(mark => mark.type.name === dependencyMark && mark.attrs.target === target)
+        count += marks.filter(mark => !mark.isInSet(previous)).length
+        // An insertion inside a passage does not divide it.
+        if (marks.length || child.isText) previous = marks
+      })
+      return false
+    })
+  })
+  return count
+}
+
+export function clauseMergeLinks(doc: ProseMirrorNode, removed: ClauseId, retained?: ClauseId) {
   let direct = 0
   let definedTerms = 0
   doc.descendants(node => {
@@ -540,7 +579,8 @@ export function clauseMergeLinks(doc: ProseMirrorNode, removed: ClauseId) {
     if (target === removed) direct++
     else definedTerms++
   })
-  return { direct, definedTerms }
+  // Wording of the retained clause stops depending on another clause once both are one.
+  return { direct: direct + countDependencies(doc, removed, retained), definedTerms }
 }
 
 export function mergeClausesInEditor(editor: Editor, pair: ClauseMergePair, links: ReturnType<typeof clauseMergeLinks>,
@@ -555,7 +595,7 @@ export function mergeClausesInEditor(editor: Editor, pair: ClauseMergePair, link
     const start = clauseStart(state.doc, retained)
     if (!first || !second || first.next !== removed || start === undefined ||
       !state.doc.child(first.start).eq(pair.first) || !state.doc.child(second.start).eq(pair.second)) return false
-    const currentLinks = clauseMergeLinks(state.doc, removed)
+    const currentLinks = clauseMergeLinks(state.doc, removed, retained)
     if (currentLinks.direct !== links.direct || currentLinks.definedTerms !== links.definedTerms) return false
 
     const position = state.doc.resolve(start).before(1)
@@ -573,8 +613,16 @@ export function mergeClausesInEditor(editor: Editor, pair: ClauseMergePair, link
     tr.doc.forEach((node, at) => {
       if (node.attrs.parent === removed) tr.setNodeAttribute(at, "parent", retained)
     })
-    if (redirect) tr.doc.descendants((node, at) => {
-      if (node.type.name === "reference" && node.attrs.target === removed) tr.setNodeAttribute(at, "target", retained)
+    tr.doc.descendants((node, at, parent) => {
+      if (redirect && node.type.name === "reference" && node.attrs.target === removed) tr.setNodeAttribute(at, "target", retained)
+      if (!parent?.isTextblock) return
+      for (const mark of node.marks) {
+        if (mark.type.name !== dependencyMark || mark.attrs.target !== removed) continue
+        const inside = clauseAt(tr.doc.resolve(at)) === retained
+        if (!inside && !redirect) continue
+        tr.removeMark(at, at + node.nodeSize, mark)
+        if (!inside) tr.addMark(at, at + node.nodeSize, mark.type.create({ ...mark.attrs, target: retained }))
+      }
     })
     normaliseContractMarkup(tr, documentClauseOutline(tr.doc)!)
     tr.setSelection(Selection.near(tr.doc.resolve(boundary))).scrollIntoView()
@@ -751,12 +799,31 @@ const PageBreak = Node.create({
     ["span", {}, "Page break"]],
 })
 
+const Dependency = Mark.create({
+  name: dependencyMark,
+  inclusive: false,
+  // The same words can depend on several clauses.
+  excludes: "",
+  addAttributes: () => ({ target: { default: null }, relationship: { default: "cross-reference" } }),
+  parseHTML: () => [{
+    tag: "span[data-dependency]",
+    getAttrs: node => {
+      const target = node.getAttribute("data-dependency")
+      return isClauseId(target) ? { target, relationship: referenceRelationship(node.getAttribute("data-dependency-relationship")) } : false
+    },
+  }],
+  renderHTML: ({ mark }) => ["span", {
+    class: "dependent-wording", "data-dependency": mark.attrs.target, "data-dependency-relationship": mark.attrs.relationship,
+  }, 0],
+})
+
 export const extensions = [
   Node.create({ name: "doc", topNode: true, content: "clause+" }),
   Clause,
   PageBreak,
   Footnote,
   TextVariable,
+  Dependency,
   ...contractTableExtensions,
   StarterKit.configure({
     document: false,
@@ -814,13 +881,95 @@ export function selectionForNote(selection: Selection) {
   return validClauseNoteRange(range) && noteSelectionQuote($from, $to) ? { clause, ...range } : null
 }
 
-export function readClauseNoteSelection(draft: OrderedDraft, clause: ClauseId, range: ClauseNoteRange) {
+function resolveClauseNoteSelection(draft: OrderedDraft, clause: ClauseId, range: ClauseNoteRange) {
   if (!validClauseNoteRange(range) || !draft.order.includes(clause)) return null
   const doc = schema.nodeFromJSON(editorDocument({ order: [clause], clauses: { [clause]: clauseWithParent(draft.clauses[clause], null) } as Draft }))
   if (range.to >= doc.content.size - 1) return null
-  const quote = noteSelectionQuote(doc.resolve(range.from + 1), doc.resolve(range.to + 1))
-  return quote ? { ...range, quote } : null
+  const from = doc.resolve(range.from + 1)
+  const to = doc.resolve(range.to + 1)
+  const quote = noteSelectionQuote(from, to)
+  return quote ? { from, to, quote } : null
 }
+
+export function readClauseNoteSelection(draft: OrderedDraft, clause: ClauseId, range: ClauseNoteRange) {
+  const resolved = resolveClauseNoteSelection(draft, clause, range)
+  return resolved ? { ...range, quote: resolved.quote } : null
+}
+
+export function readClauseProposalPassage(draft: OrderedDraft, clause: ClauseId, range: ClauseNoteRange) {
+  const resolved = resolveClauseNoteSelection(draft, clause, range)
+  if (!resolved) return null
+  const { from, to, quote } = resolved
+  const numbering = clauseOutline(draft)
+  return {
+    quote,
+    before: excerpt(from.parent.cut(0, from.parentOffset).toJSON(), numbering),
+    after: excerpt(to.parent.cut(to.parentOffset).toJSON(), numbering),
+  }
+}
+
+export type ClauseProposalEdit = ClauseNoteRange & {
+  number: number
+  clause: ClauseId
+  baseClause: JSONContent
+  original: string
+  replacement: string
+}
+
+type ProposalPreview =
+  | { status: "ready"; draft: OrderedDraft; numbers: number[] }
+  | { status: "invalid" }
+  | { status: "conflict"; changed: number[]; overlapping: number[] }
+
+export function previewClauseProposalEdits(current: OrderedDraft, proposals: ClauseProposalEdit[]): ProposalPreview {
+  const numbers = proposals.map(proposal => proposal.number).sort((a, b) => a - b)
+  if (!numbers.length || new Set(numbers).size !== numbers.length) return { status: "invalid" }
+
+  const doc = schema.nodeFromJSON(editorDocument(current))
+  const clauses = new Map<ClauseId, { start: number; size: number }>()
+  doc.forEach((node, offset) => clauses.set(node.attrs.id, { start: offset + 1, size: node.nodeSize }))
+  const edits: { from: number; to: number; number: number; replacement: string }[] = []
+  const changed: number[] = []
+  for (const proposal of proposals) {
+    const { clause, baseClause, original, number } = proposal
+    const node = clauses.get(clause)
+    const replacement = proposalReplacement(proposal.replacement)
+    if (!node || !validClauseNoteRange(proposal) || proposal.to >= node.size - 1 || !replacement || replacement === original ||
+      JSON.stringify(clauseWithParent(current.clauses[clause], null)) !== JSON.stringify(clauseWithParent(baseClause, null))) {
+      changed.push(number)
+      continue
+    }
+    const from = node.start + proposal.from
+    const to = node.start + proposal.to
+    if (noteSelectionQuote(doc.resolve(from), doc.resolve(to)) !== original) {
+      changed.push(number)
+      continue
+    }
+    edits.push({ from, to, number, replacement })
+  }
+
+  edits.sort((a, b) => a.from - b.from)
+  const overlapping = new Set<number>()
+  let furthest = edits[0]
+  for (const edit of edits.slice(1)) {
+    if (furthest.to > edit.from) {
+      overlapping.add(furthest.number)
+      overlapping.add(edit.number)
+    }
+    if (edit.to > furthest.to) furthest = edit
+  }
+  if (changed.length || overlapping.size) return {
+    status: "conflict",
+    changed: changed.sort((a, b) => a - b),
+    overlapping: [...overlapping].sort((a, b) => a - b),
+  }
+
+  const transaction = EditorState.create({ doc }).tr
+  for (const { from, to, replacement } of edits.reverse()) transaction.insertText(replacement, from, to)
+  transaction.doc.check()
+  return { status: "ready", draft: draftFromEditor(transaction.doc), numbers }
+}
+
 export const storageKey = "crossclause:local-editor:services-agreement:v1"
 
 export function readDraft(value: string | null): OrderedDraft {
@@ -844,6 +993,7 @@ export function readDraft(value: string | null): OrderedDraft {
   if (!validContractTables(node)) throw Error("Unsupported contract table")
   node.descendants(child => {
     if (child.type.name === "reference" && !isTarget(child.attrs.target)) throw Error("Invalid target")
+    if (child.marks.some(mark => mark.type.name === dependencyMark && !isClauseId(mark.attrs.target))) throw Error("Invalid target")
   })
   textVariables(node)
   return draftFromEditor(node)
@@ -937,7 +1087,7 @@ function clientInline(node: JSONContent, order: ClauseNumbering): ClientInline {
   }
   const text = node.type === "textVariable" ? readTextVariable(node.attrs)?.value : node.type === "text" ? node.text : undefined
   if (typeof text === "string") {
-    const marks = (node.marks ?? []).map(mark => {
+    const marks = (node.marks ?? []).filter(mark => mark.type !== dependencyMark).map(mark => {
       const match = exportMarks.find(supported => supported === mark.type)
       if (!match) throw Error("Unsupported contract formatting")
       return match

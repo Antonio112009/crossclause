@@ -16,8 +16,8 @@ test("REV-003 reference evidence keeps the first passage per missing destination
     ] }] }] },
   ] }
   assert.deepEqual(unresolvedReferenceExcerpts(body, ["services", "acceptance"], ["definitions", "payment"]), [
-    { before: "See ", label: "quoted prices (unresolved reference)", after: " for the fee." },
-    { before: "Read ", label: "Unresolved reference", after: " and Clause 1 first." },
+    { missingReference: "payment", before: "See ", label: "quoted prices (unresolved reference)", after: " for the fee." },
+    { missingReference: "definitions", before: "Read ", label: "Unresolved reference", after: " and Clause 1 first." },
   ])
 })
 

@@ -5,9 +5,12 @@ import { Pool } from "pg"
 import { chromium } from "playwright"
 import { changeContractDraftingBrief, changeContractReviewDates, createContract, readContract } from "../../../src/server/contracts.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
-import { listDraftingDecisions, recordDraftingDecision } from "../../../src/server/drafting-decisions.ts"
+import {
+  listDraftingDecisions, listUnsettledAnswers, readCurrentDraftingAnswer, recordDraftingDecision,
+} from "../../../src/server/drafting-decisions.ts"
 import { openOrganisationDraftingQuestions } from "../../../src/server/open-drafting-questions.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -57,6 +60,7 @@ try {
   const baseline = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 2, name: "Five-day inspection" })
   const originalDecision = await decision(scope, silenceKey)
   assert.equal(originalDecision.needsReview, false)
+  assert.equal(await readCurrentDraftingAnswer(pool, scope, clause, { question: silenceKey, id: originalDecision.id }), previousAnswer)
   assert(baseline)
   const reviewUrl = snapshot => contract + "/checks?snapshot=" + snapshot.id
   const updateDate = async base => {
@@ -73,6 +77,8 @@ try {
   await updateDate(3)
   assert.equal(await ans(scope, periodKey, 4, "Ten business days.", (await decision(scope, periodKey)).id), "saved")
   assert.equal((await decision(scope, silenceKey)).needsReview, true)
+  assert.equal(await readCurrentDraftingAnswer(pool, scope, clause, { question: silenceKey, id: originalDecision.id }), null)
+  assert(!(originalDecision.id in await listUnsettledAnswers(pool, scope)))
   assert.equal((await decision(scope, silenceKey, 2)).needsReview, false)
   const changed = await nameContractSnapshot(pool, scope, { id: randomUUID(), revision: 4, name: "Ten-day inspection" })
   assert(changed)
@@ -94,7 +100,8 @@ try {
 
   await updateDate(4)
   await owner.goto(selectedClause)
-  const pane = owner.locator("details.drafting-questions")
+  const pane = owner.locator(".drafting-questions")
+  await openPanelTab(owner, "Questions")
   const card = pane.locator(".drafting-question").filter({ has: owner.getByText(silenceQuestion, { exact: true }) })
   await card.getByText(changeMessage, { exact: true }).waitFor()
   await card.locator(".clause-note-body").getByText(previousAnswer, { exact: true }).waitFor()
@@ -121,7 +128,7 @@ try {
   await registerColleague(owner, reader, invite)
   await enrolFirstSession(reader, { origin, ...invite })
   await reader.goto(selectedClause)
-  assert.equal(await reader.locator("details.drafting-questions").count(), 0)
+  assert.equal(await reader.locator(".drafting-questions").count(), 0)
   assert.equal((await reader.request.get(reviewUrl(changed))).status(), 404)
 
   assert.equal((await changeContractDraftingBrief(pool, scope, {

@@ -34,9 +34,9 @@ After an editor checks the saved draft, offer the governing law, execution date,
 <a id="law-002"></a>
 ### LAW-002 · M1 · draft · Register a source
 
-Owners add a URL, file or excerpt. Record type, publisher, precise section link, territory, effective and retrieval dates, storage and reuse rights, version checksum and reviewer. Distinguish legislation, judgments, guidance, internal policy, deal terms and samples.
+Owners add a URL, file or excerpt. Record type, publisher, precise section link, territory, effective and retrieval dates, storage and reuse rights, version checksum and reviewer. Distinguish legislation, judgments, guidance, internal policy, deal terms and samples. Include accessible sources in [workspace search](connections.md#lnk-009).
 
-**Acceptance.** Store only metadata where copying is unauthorised. Deduplicate identical versions. Unknown effective periods block automatic legal conclusions.
+**Acceptance.** Store only metadata where copying is unauthorised. Deduplicate identical versions. Find a source by its publisher in workspace search. Unknown effective periods block automatic legal conclusions.
 
 <a id="law-003"></a>
 ### LAW-003 · M1 · draft · Validate and publish a rule
@@ -76,9 +76,9 @@ Owners independently enable local collections, official lookups, user-initiated 
 <a id="law-008"></a>
 ### LAW-008 · M1 · draft · Collect transaction evidence
 
-Editors attach files or paste text with type, author, date, access and agreement status. Support legislation, judgments, legal commentary, earlier contracts, templates, policies, lawyers’ letters, client correspondence, proposals, technical specifications and minutes. Separate project attachments from [source registration](#law-002). Extract attributed terms from selected passages for [comparison](review.md#rev-017).
+Editors attach files or paste text with type, author, date, access and agreement status. Support legislation, judgments, legal commentary, earlier contracts, templates, policies, lawyers’ letters, client correspondence, proposals, technical specifications and minutes. Separate project attachments from [source registration](#law-002). Extract attributed terms from selected passages for [comparison](review.md#rev-017). Include accessible attachments in [workspace search](connections.md#lnk-009).
 
-**Acceptance.** Compare the initial proposal, later correspondence and agreement on price, scope and deadlines. Show changes and outstanding terms. The latest email is not automatically accepted. Keep private legal letters out of client replies.
+**Acceptance.** Compare the initial proposal, later correspondence and agreement on price, scope and deadlines. Show changes and outstanding terms. The latest email is not automatically accepted. Keep private legal letters out of client replies. Find an attachment by a phrase from its text. A colleague without access finds neither the match nor its count.
 
 <a id="law-009"></a>
 ### LAW-009 · M1 · draft · Notify users of potential legal changes

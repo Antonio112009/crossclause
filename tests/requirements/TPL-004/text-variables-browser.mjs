@@ -8,6 +8,7 @@ import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { createContract, readContract } from "../../../src/server/contracts.ts"
 import { createProject, readProjectSettings, setProjectArchived } from "../../../src/server/projects.ts"
 import { saveSnapshotDisplayLabel } from "../../../src/server/snapshot-display-labels.ts"
+import { chooseInsert, insertMenu } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -52,7 +53,7 @@ try {
   const id = await firstToken.getAttribute("data-text-variable")
 
   await outline.getByRole("button", { name: /Scope and deliverables$/ }).click()
-  await button(page, "Insert text variable").click()
+  await chooseInsert(page, "Text variable")
   await form.getByLabel("Variable", { exact: true }).selectOption({ label: name })
   await form.getByText("Current value · " + value, { exact: true }).waitFor()
   await button(form, "Insert variable").click()
@@ -100,7 +101,7 @@ try {
 
   await page.goto(href)
   await outline.getByRole("button", { name: /Scope and deliverables$/ }).click()
-  await button(page, "Insert text variable").click()
+  await chooseInsert(page, "Text variable")
   await form.getByLabel("Variable", { exact: true }).selectOption({ label: name })
   const uses = form.getByRole("list", { name: "Current uses" })
   await uses.getByText(/^1\. Engagement and main agreement$/).waitFor()
@@ -142,7 +143,7 @@ try {
 
   await page.goto(href)
   await outline.getByRole("button", { name: /Scope and deliverables$/ }).click()
-  await button(page, "Insert text variable").click()
+  await chooseInsert(page, "Text variable")
   await form.getByLabel("Variable name", { exact: true }).fill("Issued version")
   const field = form.getByLabel("Text value", { exact: true })
   await field.fill("Manual value remains available")
@@ -182,7 +183,7 @@ try {
   await enrolFirstSession(reader, { origin, ...invitee })
   assert((await reader.goto(href)).ok())
   await reader.getByRole("heading", { name: "Synthetic variables agreement", level: 1, exact: true }).waitFor()
-  assert.equal(await button(reader, "Insert text variable").count(), 0)
+  assert.equal(await insertMenu(reader).count(), 0)
   assert.equal((await reader.request.get(labelsHref)).status(), 404)
 
   const settings = await readProjectSettings(pool, scope)

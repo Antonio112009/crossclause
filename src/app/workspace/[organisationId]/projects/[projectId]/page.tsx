@@ -2,19 +2,19 @@
 import { createHash, randomUUID } from "node:crypto"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getLocale, getTranslations } from "next-intl/server"
-import { ArrowLeft, ArrowRight, FileText } from "lucide-react"
-import { SignOutButton } from "@/components/identity-forms"
+import { NextIntlClientProvider } from "next-intl"
+import { getFormatter, getLocale, getMessages, getTranslations } from "next-intl/server"
+import { Check, FileText, Undo2 } from "lucide-react"
 import { ContractListLayout } from "@/components/contract-list-layout"
 import { ContractCardThumbnail } from "@/components/contract-card-thumbnail"
 import { ContractTagFilter } from "@/components/contract-tag-filter"
 import { ContractTagLabels } from "@/components/contract-tag-labels"
 import { listContractCardPreviews } from "@/server/contract-card-previews"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { DraftCreationForm } from "@/components/draft-creation-form"
 import { buttonVariants } from "@/components/ui/button"
 import { contractTagFilter } from "@/lib/contract-tags"
-import { projectFoldersHref } from "@/lib/project-folders"
 import { findStarterTemplate } from "@/lib/starter-templates"
 import { workspaceIdentity } from "@/app/_identity"
 import { readOrganisation, validUuid } from "@/server/organisations"
@@ -63,7 +63,9 @@ export default async function ProjectPage({ params, searchParams }: {
   const parent = await Promise.all([readProject(pool, scope, projectId), readOrganisation(pool, scope)]).catch(() => null)
   if (!parent) return <IdentityUnavailable />
   const [project, organisation] = parent
-  const [locale, t, home] = await Promise.all([getLocale(), getTranslations("project"), getTranslations("home")])
+  const [locale, format, t, { governingLawFields, project: projectMessages }] = await Promise.all([
+    getLocale(), getFormatter(), getTranslations("project"), getMessages(),
+  ])
   if (!project || !organisation) notFound()
   const projectScope = { ...scope, projectId }
   const results = await Promise.all([
@@ -101,7 +103,7 @@ export default async function ProjectPage({ params, searchParams }: {
       if (!parties.has(key)) parties.set(key, name)
       return key
     })
-    return { ...contract, type, partyIds }
+    return { ...contract, type, typeName, partyIds }
   })
   const contractType = typeof search.type === "string" && types.has(search.type) ? search.type : undefined
   const recordedParty = typeof search.party === "string" && parties.has(search.party) ? search.party : undefined
@@ -128,42 +130,20 @@ export default async function ProjectPage({ params, searchParams }: {
     return query.size ? projectHref + "?" + query : projectHref
   }
 
-  return <IdentityShell wide language={locale} actions={<SignOutButton label={home("signOut")} failureLabel={home("signOutFailed")} />}>
-    <Link href={`/workspace/${organisationId}`} className="workspace-back">
-      <ArrowLeft size={16} aria-hidden="true" /> {organisation.name}
-    </Link>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId} overview><NextIntlClientProvider messages={{ governingLawFields, project: projectMessages }}>
     <header className="workspace-intro project-heading">
       <h1>{project.name}</h1>
       {project.archivedAt && <span className="role-label">{t("archived")}</span>}
-      <div className="project-heading-actions">
-        {canCreate && <Link className={buttonVariants()} href={projectHref + "/contracts/new"}>{t("newContract")}</Link>}
-        {!project.archivedAt && <Link className={buttonVariants({ variant: "outline" })}
-          href={`/workspace/${organisationId}/search?project=${projectId}`}>{t("search")}</Link>}
-        <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/clients"}>{t("clients")}</Link>
-        <Link className={buttonVariants({ variant: "outline" })} href={projectFoldersHref(projectHref)}>{t("folders")}</Link>
-        {organisation.role === "owner" && <>
-          <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/people"}>{t("access")}</Link>
-          <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/settings"}>{t("settings")}</Link>
-        </>}
-      </div>
+      {canCreate && <Link className={buttonVariants()} href={projectHref + "/contracts/new"}>{t("newContract")}</Link>}
     </header>
     <section className="workspace-projects" aria-labelledby="project-contracts-title">
       <h2 id="project-contracts-title">{t("contracts")}</h2>
-      {canCreate && <div className="contract-create-actions">
-        <DraftCreationForm action={addContract.bind(null, organisationId, projectId, randomUUID())}
-          createLabel={t("createBlank")} nameLimit={contractTitleLimit}
-          labels={{ title: t("contractTitle"), creating: t("creating"), lawFields: {
-            law: t("governingLaw"), later: t("chooseLawLater"), other: t("otherLaw"), custom: t("customLaw"),
-          } }} />
-        <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/templates"}>{t("browseStarters")}</Link>
-      </div>}
       <nav className="revision-navigation" aria-label={t("contractList")}>
         <Link href={viewHref(false)} aria-current={favouritesOnly ? undefined : "page"}>{t("allContracts")}</Link>
         <Link href={viewHref(true)} aria-current={favouritesOnly ? "page" : undefined}>{t("favourites")}</Link>
       </nav>
       <ContractTagFilter key={`[${reviewFilter ?? ""},${contractType ?? ""},${recordedParty ?? ""},${tagFilter.selected ?? ""}]`}
         action={projectHref} choices={tagFilter.choices} selected={tagFilter.selected}
-        labels={{ tag: t("tag"), all: t("allTags"), apply: t("applyFilters") }}
         context={favouritesOnly ? { name: "view", value: "favourites" } : undefined}>
         {canSeeReview && <div className="identity-input">
           <label htmlFor="contract-review-filter">{t("reviewStatus")}</label>
@@ -177,27 +157,40 @@ export default async function ProjectPage({ params, searchParams }: {
         <ProjectListFacet name="party" label={t("recordedParty")} all={t("allRecordedParties")}
           choices={sortedFacets(parties)} selected={recordedParty} />
       </ContractTagFilter>
-      <ContractListLayout key={projectId} labels={{ group: t("layout"), list: t("list"), cards: t("cards") }} storageKey={`crossclause:contract-layout:${identity.actor.id}:${projectId}`}>
+      <ContractListLayout key={projectId} storageKey={`crossclause:contract-layout:${identity.actor.id}:${projectId}`}>
         {visible.length ? groups.filter(group => group.items.length > 0).map(group => <section key={group.title} className="contract-layout-group"
           aria-label={group.title || (favouritesOnly ? t("otherFavourites") : t("otherContracts"))}>
           {group.title && <h3>{group.title}</h3>}
-          <ul className="organisation-list">
+          <p className="project-contract-columns" aria-hidden="true">
+            <span>{t("contractTitle")}</span><span>{t("type")}</span><span>{canSeeReview && t("status")}</span><span>{t("lastSave")}</span>
+          </p>
+          <ul className="organisation-list project-contract-list">
             {group.items.map(contract => <li key={contract.id} className="project-contract-entry">
               <Link href={`${projectHref}/contracts/${contract.id}`} className="organisation-link"
                 aria-labelledby={`contract-title-${contract.id}`}
                 aria-describedby={[
                   contract.reviewStatus && `contract-review-status-${contract.id}`,
                   tags.has(contract.id) && `contract-tags-${contract.id}`,
+                  `contract-type-${contract.id}`, contract.savedAt && `contract-saved-${contract.id}`,
                 ].filter(Boolean).join(" ") || undefined}>
                 <span className="file-icon" aria-hidden="true"><FileText size={20} /></span>
                 <span className="organisation-title">
                   <strong id={`contract-title-${contract.id}`}>{contract.title}</strong>
-                  {contract.reviewStatus && <span id={`contract-review-status-${contract.id}`} className="contract-review-status">
-                    {t(`reviewStatuses.${contract.reviewStatus}`)}
-                  </span>}
                   <ContractTagLabels id={`contract-tags-${contract.id}`} labels={tags.get(contract.id)} />
                 </span>
-                <ArrowRight className="project-contract-arrow" size={18} aria-hidden="true" />
+                <span id={`contract-type-${contract.id}`} className="project-contract-type">{contract.typeName}</span>
+                <span className="project-contract-status">
+                  {contract.reviewStatus && <span id={`contract-review-status-${contract.id}`} className="contract-review-status"
+                    data-status={contract.reviewStatus}>
+                    {contract.reviewStatus === "approved" && <Check size={14} aria-hidden="true" />}
+                    {contract.reviewStatus === "returned" && <Undo2 size={14} aria-hidden="true" />}
+                    {t(`reviewStatuses.${contract.reviewStatus}`)}
+                  </span>}
+                </span>
+                {contract.savedAt && <span id={`contract-saved-${contract.id}`} className="project-contract-saved">
+                  <span>{contract.savedBy}</span>{" "}
+                  <time dateTime={contract.savedAt.toISOString()}>{format.dateTime(contract.savedAt, { dateStyle: "medium" })}</time>
+                </span>}
                 {previews?.has(contract.id) && <ContractCardThumbnail title={contract.title} excerpt={previews.get(contract.id) ?? null} />}
               </Link>
               <div className="project-contract-shortcuts">
@@ -214,5 +207,13 @@ export default async function ProjectPage({ params, searchParams }: {
           favouritesOnly ? t("emptyFavourites") : t("empty")}</p>}
       </ContractListLayout>
     </section>
-  </IdentityShell>
+    {canCreate && <section className="workspace-projects" aria-labelledby="quick-draft-title">
+      <h2 id="quick-draft-title">{t("quickDraft")}</h2>
+      <div className="contract-create-actions">
+        <DraftCreationForm action={addContract.bind(null, organisationId, projectId, randomUUID())}
+          createLabel={t("createBlank")} nameLimit={contractTitleLimit} />
+        <Link className={buttonVariants({ variant: "outline" })} href={projectHref + "/templates"}>{t("browseStarters")}</Link>
+      </div>
+    </section>}
+  </NextIntlClientProvider></WorkspaceShell>
 }

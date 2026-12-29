@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from "node:crypto"
-import { ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { getLocale, getTranslations } from "next-intl/server"
+import { NextIntlClientProvider } from "next-intl"
+import { getLocale, getMessages, getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { listOrganisationClients, listProjectClientHistory, listProjectClientLinks } from "@/server/clients"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
@@ -37,10 +37,10 @@ export default async function ProjectClientsPage({ params, searchParams }: {
     listProjectClientLinks(pool, scope),
     canLink ? listOrganisationClients(pool, scope) : [],
     owner ? listProjectClientHistory(pool, scope, before) : null,
-    getTranslations("clientLinks"), getLocale(),
+    getTranslations("clientLinks"), getLocale(), getTranslations("projectClients"), getMessages(),
   ]).catch(() => undefined)
   if (!rows) return <IdentityUnavailable />
-  const [linked, directory, history, t, locale] = rows
+  const [linked, directory, history, t, locale, text, { projectClients }] = rows
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
   const linkedIds = new Set(linked.map(client => client.id))
   const candidates = directory.filter(client => !linkedIds.has(client.id))
@@ -49,28 +49,27 @@ export default async function ProjectClientsPage({ params, searchParams }: {
   const directoryHref = organisationHref + "/clients"
   const clientsHref = projectHref + "/clients"
 
-  return <IdentityShell wide actions={<SignOutButton />}>
-    <Link href={projectHref} className="workspace-back">
-      <ArrowLeft size={16} aria-hidden="true" /> {project.name}
-    </Link>
-    <header className="workspace-intro"><h1>Project clients</h1><p>{organisation.name} · {project.name}</p></header>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}>
+    <header className="workspace-intro"><h1>{text("title")}</h1><p>{organisation.name} · {project.name}</p></header>
     <section className="workspace-projects" aria-labelledby="project-clients-title">
-      <h2 id="project-clients-title">Linked clients</h2>
+      <h2 id="project-clients-title">{text("linked")}</h2>
       {linked.length ? <ul className="organisation-list">
         {linked.map(({ id, name, associationId }) => <li key={id} id={"client-" + id} className="version-row">
           <div className="organisation-title"><strong>{name}</strong>
-            {owner && <Link href={directoryHref + "#client-" + id}>Open client record</Link>}
+            {owner && <Link href={directoryHref + "#client-" + id}>{text("openRecord")}</Link>}
           </div>
           {canLink && <RemoveClientLinkForm label={t("remove", { client: name })}
             confirmation={t("confirmation", { client: name, project: project.name })} submitLabel={t("submit")}
             action={removeClientLink.bind(null, organisationId, projectId, id, randomUUID(), associationId)} />}
         </li>)}
-      </ul> : <p className="projects-empty">No clients linked to this project.</p>}
+      </ul> : <p className="projects-empty">{text("empty")}</p>}
     </section>
     {canLink && <section className="workspace-projects" aria-labelledby="link-client-title">
-      <h2 id="link-client-title">Link a client</h2>
-      {candidates.length ? <LinkClientForm options={candidates} action={addClientLink.bind(null, organisationId, projectId, randomUUID())} />
-        : <Link className="workspace-back" href={directoryHref}>Open client directory</Link>}
+      <h2 id="link-client-title">{text("linkHeading")}</h2>
+      {candidates.length ? <NextIntlClientProvider messages={{ projectClients }}>
+        <LinkClientForm options={candidates} action={addClientLink.bind(null, organisationId, projectId, randomUUID())} />
+      </NextIntlClientProvider>
+        : <Link className="workspace-back" href={directoryHref}>{text("openDirectory")}</Link>}
     </section>}
     {history && <section className="workspace-projects" aria-labelledby="client-link-history">
       <h2 id="client-link-history">{t("history")}</h2>
@@ -94,5 +93,5 @@ export default async function ProjectClientsPage({ params, searchParams }: {
         {t("earlier")}
       </Link>}
     </section>}
-  </IdentityShell>
+  </WorkspaceShell>
 }

@@ -7,10 +7,10 @@ export type CompaniesHouseMatch = {
   fields: Partial<Pick<CompanyProfileDetails, RegistryField>>
   status: string | null
 }
-export type CompaniesHouseLookup = { match: CompaniesHouseMatch | null; error?: string }
+type CompaniesHouseError = "unverified" | "profileUnavailable" | "disabled" | "invalidNumber" | "notFound" | "registryUnavailable"
+export type CompaniesHouseLookup = { match: CompaniesHouseMatch | null; error?: CompaniesHouseError }
 
 const registry = "https://api.company-information.service.gov.uk"
-const unavailable = "Companies House is unavailable. Try again later."
 
 export function companiesHouseKey() {
   const configured = process.env.CROSSCLAUSE_COMPANIES_HOUSE_API_KEY?.trim()
@@ -56,7 +56,7 @@ function address(value: unknown) {
 
 export async function lookupCompaniesHouseProfile(value: unknown, key: string, fetchProfile = fetch): Promise<CompaniesHouseLookup> {
   const number = companyNumber(value)
-  if (!number) return { match: null, error: "Enter an eight-character company number, including any leading zero." }
+  if (!number) return { match: null, error: "invalidNumber" }
   try {
     const response = await fetchProfile(registry + "/company/" + number, {
       headers: { authorization: "Basic " + Buffer.from(key + ":", "utf8").toString("base64"), accept: "application/json" },
@@ -64,16 +64,16 @@ export async function lookupCompaniesHouseProfile(value: unknown, key: string, f
       redirect: "error",
       signal: AbortSignal.timeout(5000),
     })
-    if (response.status === 404) return { match: null, error: "Companies House did not find that number." }
-    if (!response.ok) return { match: null, error: unavailable }
+    if (response.status === 404) return { match: null, error: "notFound" }
+    if (!response.ok) return { match: null, error: "registryUnavailable" }
     const profile = record(await response.json())
     const nameLimit = companyProfileFields.find(field => field.name === "legalName")!.limit
     const legalName = singleLine(profile.company_name, nameLimit)
-    if (!legalName || companyNumber(profile.company_number) !== number) return { match: null, error: unavailable }
+    if (!legalName || companyNumber(profile.company_number) !== number) return { match: null, error: "registryUnavailable" }
     const registeredAddress = address(profile.registered_office_address)
     const status = singleLine(profile.company_status, 60)?.replaceAll("-", " ") ?? null
     return { match: { fields: { legalName, registrationNumber: number, ...(registeredAddress ? { registeredAddress } : {}) }, status } }
   } catch {
-    return { match: null, error: unavailable }
+    return { match: null, error: "registryUnavailable" }
   }
 }

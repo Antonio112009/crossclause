@@ -5,8 +5,8 @@ import { notFound } from "next/navigation"
 import { getFormatter, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { integrityDeletionCursor, listIntegrityDeletionCandidates } from "@/server/integrity-deletion-requests"
 import { validUuid } from "@/server/organisations"
 import { readProjectRetention } from "@/server/project-retention"
@@ -38,7 +38,7 @@ export default async function IntegrityDeletionPage({ params, searchParams }: {
   ])
   const date = (value: Date) => format.dateTime(value, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })
 
-  return <IdentityShell wide actions={<SignOutButton />}>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}>
     <Link href={settings} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {t("back")}
     </Link>
@@ -80,5 +80,5 @@ export default async function IntegrityDeletionPage({ params, searchParams }: {
         {review?.next && <Link href={path + "?after=" + encodeURIComponent(review.next)} className="text-primary underline">{t("nextPage")}</Link>}
       </nav>}
     </div>
-  </IdentityShell>
+  </WorkspaceShell>
 }

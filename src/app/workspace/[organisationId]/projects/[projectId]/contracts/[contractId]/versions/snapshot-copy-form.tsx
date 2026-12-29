@@ -57,6 +57,7 @@ export function SnapshotCopyForm({ initialName, nameLimit, variables, projects, 
   action: (_previous: string | null, form: FormData) => Promise<string | null>
 }) {
   const t = useTranslations("snapshotCopy")
+  const actionText = useTranslations("versionActions")
   const router = useRouter()
   const [message, submit, pending] = useActionState(action, null)
   const [copyRequestId] = useState(requestId)
@@ -79,11 +80,11 @@ export function SnapshotCopyForm({ initialName, nameLimit, variables, projects, 
       {!available && <Button type="button" variant="outline" disabled={pending} onClick={() => router.refresh()}>{t("refresh")}</Button>}
     </div>
     <div className="identity-input">
-      <label htmlFor="copy-name">New draft title</label>
+      <label htmlFor="copy-name">{actionText("copy.title")}</label>
       <input id="copy-name" name="name" value={title} onChange={event => setTitle(event.target.value)} required maxLength={nameLimit} />
     </div>
-    {variables.length ? <fieldset className="identity-form" aria-label="Text variables">
-      <legend>Text variables</legend>
+    {variables.length ? <fieldset className="identity-form" aria-label={actionText("copy.variables")}>
+      <legend>{actionText("copy.variables")}</legend>
       {variables.map(field => <div className="identity-input" key={field.id}>
         <label htmlFor={"copy-variable-" + field.id}>{field.name}</label>
         <input id={"copy-variable-" + field.id} name={"copy-variable-" + field.id} value={values[field.id]}
@@ -92,10 +93,10 @@ export function SnapshotCopyForm({ initialName, nameLimit, variables, projects, 
             setValues(current => ({ ...current, [field.id]: value }))
           }} />
       </div>)}
-    </fieldset> : <p>This snapshot contains no text variables.</p>}
+    </fieldset> : <p>{actionText("copy.noVariables")}</p>}
     {available && <ScheduleSelection key={project} project={project} loadSchedules={loadSchedules} submitting={pending}
       loading={loadingSchedules} setLoading={setLoadingSchedules} />}
-    <Button type="submit" disabled={pending || loadingSchedules || !available}>{pending ? "Creating…" : "Create copy"}</Button>
+    <Button type="submit" disabled={pending || loadingSchedules || !available}>{actionText(pending ? "creating" : "copy.submit")}</Button>
     {message && <p className="identity-error" role="alert">{message}</p>}
   </form>
 }

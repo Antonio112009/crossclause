@@ -48,6 +48,7 @@ try {
   const first = await createProjectAndDraft(firstTitle, firstWording)
 
   await owner.goto(directory)
+  await button(owner, "New organisation").click()
   await owner.getByLabel("Organisation name", { exact: true }).fill(secondName)
   await button(owner, "Create organisation").click()
   await heading(owner, secondName).waitFor()
@@ -76,7 +77,7 @@ try {
   await owner.getByLabel("Our party’s role", { exact: true }).fill(role)
   await button(owner, "Save drafting brief").click()
   await owner.waitForURL(first.contract)
-  await owner.getByRole("banner").getByText(`· Our role · ${role}`, { exact: true }).waitFor()
+  await owner.getByTestId("canvas").getByText(`· Our role · ${role}`, { exact: true }).waitFor()
   await button(owner.getByRole("banner"), "Switch organisation").getByText(firstName, { exact: true }).waitFor()
   await owner.getByRole("banner").getByText(projectName, { exact: true }).waitFor()
 
@@ -105,9 +106,10 @@ try {
   await button(owner, "Search").click()
   await owner.getByText("No matches. Try different words or another project.", { exact: true }).waitFor()
   await owner.goto(second.contract)
-  const tabs = owner.getByRole("navigation", { name: "Open contracts", exact: true })
-  await tabs.getByRole("link", { name: secondTitle, exact: true }).waitFor()
-  assert.equal(await tabs.getByRole("link", { name: firstTitle, exact: true }).count(), 0)
+  const openContracts = owner.getByRole("navigation", { name: "Open contracts", exact: true })
+  await openContracts.getByRole("link", { name: secondTitle, exact: true }).waitFor()
+  assert.equal(await openContracts.getByRole("listitem").count(), 1)
+  assert.equal(await owner.getByText(firstTitle, { exact: true }).count(), 0)
   assert.equal(await owner.getByText(role, { exact: false }).count(), 0)
 
   await owner.goto(first.project + "/people")

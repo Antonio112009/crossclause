@@ -126,7 +126,6 @@ try {
   assert.deepEqual(await readContract(pool, contractScope), initial)
   await canvas.getByText(localWording, { exact: true }).waitFor()
   await editor.unroute(contract)
-  await button(editor, "Retry").click()
   await editor.getByRole("status").filter({ hasText: /^Saved/ }).waitFor()
   const reopened = await readContract(pool, contractScope)
   assert.equal(reopened.revision, 2)

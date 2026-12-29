@@ -9,15 +9,15 @@ export async function lookupOrganisationCompany(organisationId: string, _previou
   form: FormData): Promise<CompaniesHouseLookup> {
   const identity = await writableOrganisationIdentity(organisationId)
   if (!identity || !validUuid(organisationId)) {
-    return { match: null, error: "Could not verify this lookup." }
+    return { match: null, error: "unverified" }
   }
   const scope = { organisationId, actorId: identity.actor.id }
   const pool = identity.runtime.applicationPool
   const owner = () => readOrganisation(pool, scope).then(organisation => organisation?.role === "owner").catch(() => false)
-  if (!await owner()) return { match: null, error: "This company profile is unavailable." }
+  if (!await owner()) return { match: null, error: "profileUnavailable" }
   const key = companiesHouseKey()
-  if (!key) return { match: null, error: "Companies House lookup is unavailable for this installation." }
+  if (!key) return { match: null, error: "disabled" }
 
   const result = await lookupCompaniesHouseProfile(form.get("registrationNumber"), key)
-  return result.match && !await owner() ? { match: null, error: "This company profile is unavailable." } : result
+  return result.match && !await owner() ? { match: null, error: "profileUnavailable" } : result
 }

@@ -5,8 +5,8 @@ import { notFound } from "next/navigation"
 import { getFormatter, getTranslations } from "next-intl/server"
 import { ArrowLeft } from "lucide-react"
 import { workspaceIdentity } from "@/app/_identity"
-import { SignOutButton } from "@/components/identity-forms"
-import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
+import { IdentityUnavailable } from "@/components/identity-shell"
+import { WorkspaceShell } from "@/app/workspace/_shell"
 import { validUuid } from "@/server/organisations"
 import { readProjectDeletionReview } from "@/server/projects"
 import { DeletionConfirmationForm } from "../deletion-confirmation-form"
@@ -42,7 +42,7 @@ export default async function ProjectDeletionReviewPage({ params }: {
     dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
   }) + " UTC"
 
-  return <IdentityShell wide actions={<SignOutButton />}>
+  return <WorkspaceShell organisationId={organisationId} projectId={projectId}>
     <Link href={settings} className="workspace-back">
       <ArrowLeft size={16} aria-hidden="true" /> {t("back")}
     </Link>
@@ -97,5 +97,5 @@ export default async function ProjectDeletionReviewPage({ params }: {
         </>}
       </section>}
     </> : <p role="status">{t("unavailable")}</p>}
-  </IdentityShell>
+  </WorkspaceShell>
 }

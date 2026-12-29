@@ -27,6 +27,10 @@ export function hitHref(organisationId: string, hit: WorkspaceSearchHit, pinRevi
   const contract = `${project}/contracts/${hit.contractId}`
   if (hit.snapshotId) return `${contract}/versions#snapshot-${hit.snapshotId}`
   if (hit.decision) return `${contract}/decisions?` + new URLSearchParams({ question: hit.decision.question, entry: hit.decision.id })
+  if (hit.rationaleId && hit.clause && hit.revision) {
+    return contractLink(contract + "/rationale", { clause: hit.clause, revision: hit.revision }) +
+      "&" + new URLSearchParams({ entry: hit.rationaleId })
+  }
   if (hit.noteId) {
     const anchor = hit.replyId ? discussionReplyAnchor(hit.noteId, hit.replyId) : "note-" + hit.noteId
     return `${contract}/notes#${anchor}`
@@ -83,7 +87,7 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
             const value = comparisonValue(hit)
             const included = clauses.some(clause => clause.value === value)
             return <li className={value ? "clause-search-result" : undefined} key={href}>
-              <Link href={href} prefetch={hit.noteId || hit.decision ? false : undefined} className="organisation-link workspace-search-result">
+              <Link href={href} prefetch={hit.noteId || hit.decision || hit.rationaleId ? false : undefined} className="organisation-link workspace-search-result">
                 <span className="organisation-title">
                   <strong>{hit.question ? noteReason(hit.question.reason) :
                     hit.kind === "note" || hit.kind === "reply" || hit.kind === "decision" ? t(hit.kind) : hit.title}</strong>
@@ -106,10 +110,11 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
   </div>
 }
 
-export function WorkspaceSearch({ organisationId, projects, project, starters, canFilterReview, canFilterRole, action }: {
+export function WorkspaceSearch({ organisationId, projects, project, clients, starters, canFilterReview, canFilterRole, action }: {
   organisationId: string
   projects: { id: string; name: string; archived: boolean }[]
   project?: string
+  clients: { id: string; name: string; hasActiveProject: boolean }[]
   starters: { id: string; title: string }[]
   canFilterReview: boolean
   canFilterRole: boolean
@@ -119,6 +124,7 @@ export function WorkspaceSearch({ organisationId, projects, project, starters, c
   const [state, submit, pending] = useActionState(action, { hits: null })
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState(project ?? "")
+  const [projectClient, setProjectClient] = useState("")
   const [includeArchived, setIncludeArchived] = useState(false)
   const [includeNamedVersions, setIncludeNamedVersions] = useState(false)
   const [includeLinkedDefinitions, setIncludeLinkedDefinitions] = useState(false)
@@ -136,7 +142,7 @@ export function WorkspaceSearch({ organisationId, projects, project, starters, c
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
-    setFiltered(Boolean(law || approval || partyRole.trim() || contractTag.trim() || starter || purpose || fields.get("dateStart") || fields.get("dateEnd")))
+    setFiltered(Boolean(projectClient || law || approval || partyRole.trim() || contractTag.trim() || starter || purpose || fields.get("dateStart") || fields.get("dateEnd")))
     startTransition(() => submit(fields))
   }
 
@@ -164,6 +170,15 @@ export function WorkspaceSearch({ organisationId, projects, project, starters, c
           </option>)}
         </select>
       </div>
+      {clients.length > 0 && <div className="identity-input">
+        <label htmlFor="workspace-search-client">{t("projectClient")}</label>
+        <select id="workspace-search-client" name="projectClient" value={projectClient}
+          onChange={event => setProjectClient(event.target.value)}>
+          <option value="">{t("anyProjectClient")}</option>
+          {clients.filter(item => includeArchived || item.hasActiveProject).map(item =>
+            <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </div>}
       <div className="identity-input">
         <label htmlFor="workspace-search-law">{t("law")}</label>
         <select id="workspace-search-law" name="law" value={law} onChange={event => setLaw(event.target.value)}>
@@ -221,6 +236,7 @@ export function WorkspaceSearch({ organisationId, projects, project, starters, c
         <input type="checkbox" name="includeArchived" checked={includeArchived} onChange={event => {
           const checked = event.currentTarget.checked
           if (!checked && projects.some(item => item.id === selected && item.archived)) setSelected("")
+          if (!checked && clients.some(item => item.id === projectClient && !item.hasActiveProject)) setProjectClient("")
           setIncludeArchived(checked)
         }} />
         {t("includeArchived")}

@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+"use client"
+
+import { useEffect, useId, useMemo, useState } from "react"
+import { ArrowLeft } from "lucide-react"
+import { useTranslations } from "next-intl"
+import { LinkExplorer } from "@/components/link-explorer"
+import { Button, buttonVariants } from "@/components/ui/button"
+import type { ClauseId, OrderedDraft } from "@/lib/contract"
+import { nodeKey, withWorkingDraft, type ProjectMap } from "@/lib/project-link-map"
+
+const none: ProjectMap = { contracts: [], links: [], unresolved: [] }
+
+/** Reads links with other contracts again after each save and on focus, because access to them can end. */
+function useProjectMap(href: string | undefined, revision: number | undefined) {
+  const [state, setState] = useState<{ map: ProjectMap; failed: boolean }>({ map: none, failed: false })
+  useEffect(() => {
+    if (!href) return
+    let request: AbortController | undefined
+    async function refresh() {
+      request?.abort()
+      const controller = new AbortController()
+      request = controller
+      try {
+        const response = await fetch(href!, { cache: "no-store", redirect: "error", signal: controller.signal })
+        if (!response.ok) throw Error()
+        const map = await response.json() as ProjectMap
+        if (!controller.signal.aborted) setState({ map, failed: false })
+      } catch {
+        if (!controller.signal.aborted) setState({ map: none, failed: true })
+      }
+    }
+    void refresh()
+    const focused = () => void refresh()
+    window.addEventListener("focus", focused)
+    return () => {
+      window.removeEventListener("focus", focused)
+      request?.abort()
+    }
+  }, [href, revision])
+  return state
+}
+
+export function ClauseLinkMap({ draft, title, start, stored, open, close }: {
+  draft: OrderedDraft
+  title: string
+  start: ClauseId
+  /** A working draft also shows its links with other contracts. */
+  stored?: { id: string; href: string; data: string; revision: number }
+  open: (clause: ClauseId) => void
+  close: () => void
+}) {
+  const t = useTranslations("linkMap")
+  const titleId = useId()
+  const { map: saved, failed } = useProjectMap(stored?.data, stored?.revision)
+  const own = stored?.id ?? "draft"
+  const map = useMemo(() => withWorkingDraft(saved, { id: own, title, href: "", draft }), [saved, own, title, draft])
+
+  return <section className="link-map" aria-labelledby={titleId}>
+    <header className="link-map-header">
+      <Button size="sm" variant="outline" onClick={close}><ArrowLeft aria-hidden="true" />{t("close")}</Button>
+      <h2 id={titleId}>{t("title")}</h2>
+      {stored && <a className={buttonVariants({ size: "sm", variant: "ghost" })} href={`${stored.href}&${new URLSearchParams({ clause: start })}`}
+        target="_blank" rel="noreferrer">{t("wholeProject")}</a>}
+    </header>
+    <LinkExplorer map={map} own={own} listed={map.contracts.slice(0, 1)} start={nodeKey(own, start)} focusStart
+      note={failed && <p role="status" className="link-map-empty">{t("othersUnavailable")}</p>}
+      open={(key, title) => key.startsWith(own + ":")
+        ? <Button size="sm" variant="outline" aria-label={t("openNamed", { title })} onClick={() => open(key.slice(own.length + 1) as ClauseId)}>{t("open")}</Button>
+        : <a className={buttonVariants({ size: "sm", variant: "outline" })} aria-label={t("openNewTab", { title })} target="_blank" rel="noreferrer"
+          href={map.contracts.flatMap(contract => contract.nodes).find(node => node.key === key)?.href}>{t("open")}</a>} />
+  </section>
+}

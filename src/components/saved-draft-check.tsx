@@ -20,8 +20,8 @@ type Result = {
   findings: ReturnType<typeof integrityReviewFindings>
 }
 
-export function SavedDraftCheck({ saved, starter, href, unsaved, hidden }: {
-  saved: ConfirmedDraft; starter?: IntegrityStarter; href: string; unsaved: boolean; hidden: boolean
+export function SavedDraftCheck({ saved, starter, href, unsaved }: {
+  saved: ConfirmedDraft; starter?: IntegrityStarter; href: string; unsaved: boolean
 }) {
   const t = useTranslations("draftCheck")
   const [result, setResult] = useState<Result>()
@@ -39,7 +39,7 @@ export function SavedDraftCheck({ saved, starter, href, unsaved, hidden }: {
       findings: integrityReviewFindings(report.findings, basis?.missing ?? []) })
   }
 
-  return <section className="draft-check" aria-labelledby={heading} hidden={hidden}>
+  return <section className="draft-check" aria-labelledby={heading}>
     <h3 id={heading}>{t("title")}</h3>
     <div className="draft-check-actions">
       <Button ref={runButton} type="button" size="sm" variant="outline" aria-controls={result ? results : undefined}

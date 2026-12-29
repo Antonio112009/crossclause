@@ -8,6 +8,8 @@ import { createContract, readContract, saveContract } from "../../../src/server/
 import { changeOrganisationIsolation, readOrganisationIsolation } from "../../../src/server/organisation-isolation.ts"
 import { createOrganisation } from "../../../src/server/organisations.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { chooseLanguage, openAccountMenu } from "../../browser/account-menu.mjs"
+import { chooseInsert } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { registerColleague } from "../../browser/invite-colleague.mjs"
 
@@ -54,11 +56,10 @@ try {
   await register.close()
 
   await page.goto(home)
-  await page.getByLabel("Interface language", { exact: true }).selectOption("ru")
-  await button(page, "Apply language").click()
+  await chooseLanguage(page, "ru")
   await heading(page, "Организации").waitFor()
   assert.equal(await page.locator("html").getAttribute("lang"), "ru")
-  await page.getByText("0 открытых пометок к пунктам", { exact: true }).waitFor()
+  await page.getByRole("link", { name: /^\d+ открыт\S+ вопрос\S* по черновикам$/ }).waitFor()
   await page.getByText("Сохранены правки", { exact: true }).waitFor()
   await page.getByText(title, { exact: true }).waitFor()
   const [preference] = (await page.context().cookies()).filter(cookie => cookie.name.startsWith("crossclause_language_"))
@@ -67,7 +68,8 @@ try {
   await page.reload()
   await heading(page, "Организации").waitFor()
   await page.goto(workspace)
-  await page.getByRole("link", { name: "Поиск по организации", exact: true }).waitFor()
+  await page.getByRole("navigation", { name: "Меню рабочего пространства", exact: true })
+    .getByRole("link", { name: "Поиск", exact: true }).waitFor()
   await page.getByRole("heading", { name: "Проекты", exact: true }).waitFor()
   await page.getByText("Ваша роль", { exact: true }).waitFor()
   const isolate = page.getByRole("checkbox", { name: "Изолировать эту организацию", exact: true })
@@ -144,7 +146,7 @@ try {
 
   const paragraph = page.getByTestId("canvas").locator(".tiptap p").filter({ hasText: wording })
   await paragraph.click()
-  await button(page, "Вставить текстовую переменную").click()
+  await chooseInsert(page, "Текстовая переменная")
   const variableForm = page.getByRole("dialog", { name: "Вставить текстовую переменную", exact: true })
   await variableForm.getByLabel("Текстовое значение", { exact: true }).waitFor()
   await button(variableForm, "Загрузить метки сохранённых версий").click()
@@ -152,7 +154,7 @@ try {
   await button(variableForm, "Закрыть форму переменной").click()
   await variableForm.waitFor({ state: "hidden" })
   await paragraph.click()
-  await button(page, "Вставить в договор").click()
+  await chooseInsert(page, "Все команды ( / )")
   const menu = page.getByRole("dialog", { name: "Вставка в позиции курсора", exact: true })
   const search = menu.getByRole("textbox", { name: "Поиск по командам вставки", exact: true })
   const footnote = menu.getByRole("button", { name: /\/footnote.*Добавить сноску/ })
@@ -203,11 +205,13 @@ try {
   assert.equal(await page.locator("html").getAttribute("lang"), "ru")
 
   await page.goto(home)
+  await openAccountMenu(page)
   await button(page, "Выйти").click()
   await page.waitForURL("**/sign-in")
   await enrolFirstSession(page, { origin, ...reader })
   await heading(page, "Organisations").waitFor()
   assert.equal(await page.locator("html").getAttribute("lang"), "en-GB")
+  await openAccountMenu(page)
   await button(page, "Sign out").click()
   await page.waitForURL("**/sign-in")
   await page.getByLabel("Email", { exact: true }).fill("owner@example.test")
@@ -217,8 +221,7 @@ try {
   await page.getByLabel("Recovery code", { exact: true }).fill(recovery)
   await button(page, "Verify").click()
   await heading(page, "Организации").waitFor()
-  await page.getByLabel("Язык интерфейса", { exact: true }).selectOption("en-GB")
-  await button(page, "Применить язык").click()
+  await chooseLanguage(page, "en-GB")
   await heading(page, "Organisations").waitFor()
   assert.equal(await page.locator("html").getAttribute("lang"), "en-GB")
   await page.goto(project)
