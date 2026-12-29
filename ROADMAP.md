@@ -203,7 +203,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [ORG-005](docs/requirements/workspace.md#org-005) Describe the parties · `draft` · `untested`
 - [ ] [ORG-008](docs/requirements/workspace.md#org-008) Link parent companies and subsidiaries · `draft` · `untested`
 - [ ] [ORG-010](docs/requirements/workspace.md#org-010) Build an evidence-based client profile · `draft` · `untested`
-- [ ] [UX-017](docs/requirements/interface.md#ux-017) Keep several projects open in parallel tabs · `draft` · `untested`
+- [ ] [UX-017](docs/requirements/interface.md#ux-017) Keep several projects open in parallel tabs · `draft` · `partial`
 
 </details>
 

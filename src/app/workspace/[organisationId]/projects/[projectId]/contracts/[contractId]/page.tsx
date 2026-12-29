@@ -116,7 +116,7 @@ export default async function ContractPage({ params, searchParams }: {
     tabs: {
       organisationId: tabOrganisation,
       storageKey: contractTabStorageKey(identity.actor.id, tabOrganisation),
-      current: { href: tab.href, title: contract.title, revision: tab.revision },
+      current: { href: tab.href, title: contract.title, projectName: project.name, revision: tab.revision },
     },
     projectHref,
     projectSearchHref: project.archivedAt ? undefined : `/workspace/${organisationId}/search?project=${projectId}`,

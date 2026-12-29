@@ -44,6 +44,11 @@ button:not([disabled]) { cursor: pointer; }
 .contract-tabs a[aria-current="page"] { font-weight: 650; }
 .contract-tabs li > a span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .contract-tabs li > a small { flex: 0 0 auto; color: var(--soft); }
+.contract-tabs li:has(.tab-project) { max-width: min(324px, 72vw); }
+.contract-tabs .tab-project {
+  flex: 0 0 auto; max-width: 40%; border-inline-start: 1px solid var(--border); padding-inline-start: 6px;
+  color: var(--soft); font-size: 12px; font-weight: 500;
+}
 .contract-tabs > p { flex-basis: 100%; padding: 2px 12px 5px; font-size: 12px; }
 
 .topbar { display: flex; align-items: center; background: white; border-bottom: 1px solid var(--border); padding-inline: 27px; }
