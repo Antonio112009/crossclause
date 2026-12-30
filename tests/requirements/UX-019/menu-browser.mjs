@@ -51,10 +51,11 @@ try {
   const projectUrl = organisation + "/projects/" + project.projectId
 
   const shared = ["Organisations", "Projects", "Search organisation"]
-  assert.deepEqual(await labels(owner), [...shared, "Contracts awaiting my review", "Open drafting questions", "Notifications",
+  assert.deepEqual(await labels(owner), [...shared, "Memory & rechecks", "Contracts awaiting my review", "Open drafting questions", "Notifications",
     "Client directory", "Letterheads", "Company profile", "Members", "Security", "AI permissions"])
   await capture(owner, "organisation")
-  await openEach(owner, organisation, [["Search organisation", "/search"], ["Contracts awaiting my review", "/reviews"],
+  await openEach(owner, organisation, [["Search organisation", "/search"], ["Memory & rechecks", "/memory"],
+    ["Contracts awaiting my review", "/reviews"],
     ["Open drafting questions", "/questions"], ["Notifications", "/notifications"], ["Client directory", "/clients"],
     ["Letterheads", "/letterheads"], ["Company profile", "/profile"], ["Members", "/members"], ["Security", "/security"],
     ["AI permissions", "/ai"], ["Projects", ""]])
@@ -181,7 +182,7 @@ try {
     ["reader", ["Notifications"], ["Contracts", "Folders", "Link map", "Search project", "Clients"]],
     ["reviewer", ["Contracts awaiting my review", "Open drafting questions", "Notifications"],
       ["Contracts", "Folders", "Link map", "Search project", "Clients"]],
-    ["editor", ["Open drafting questions", "Notifications"], ["Contracts", "Folders", "Link map", "Templates", "Search project", "Clients"]],
+    ["editor", ["Memory & rechecks", "Open drafting questions", "Notifications"], ["Contracts", "Folders", "Link map", "Templates", "Search project", "Clients"]],
   ]
   for (const [role, organisationSections, sections] of colleagues) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
@@ -193,6 +194,11 @@ try {
     await enrolFirstSession(page, { origin, email, password })
     await page.goto(organisation)
     assert.deepEqual(await labels(page), [...shared, ...organisationSections])
+    if (role === "editor") await openEach(page, organisation, [["Memory & rechecks", "/memory"]])
+    else {
+      assert.equal((await page.goto(organisation + "/memory")).status(), 404)
+      assert.equal(await page.locator(".memory-dashboard").count(), 0)
+    }
     await page.goto(projectUrl)
     assert.deepEqual(await labels(page), [studio, ...sections])
     assert.equal((await page.goto(projectUrl + "/settings")).status(), 404)
