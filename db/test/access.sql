@@ -11,6 +11,11 @@ BEGIN
      OR has_table_privilege('crossclause.document_conversation_turn', 'DELETE') THEN
     RAISE EXCEPTION 'LAW-005 research must inherit the read and append privileges of private conversation turns';
   END IF;
+  IF NOT has_column_privilege('crossclause.document_conversation_turn', 'contract_review', 'SELECT')
+     OR NOT has_column_privilege('crossclause.document_conversation_turn', 'contract_review', 'INSERT')
+     OR has_column_privilege('crossclause.document_conversation_turn', 'contract_review', 'UPDATE') THEN
+    RAISE EXCEPTION 'REV-004 review groups must be readable and append-only under the private conversation policies';
+  END IF;
   IF EXISTS (SELECT FROM crossclause.account)
      OR EXISTS (SELECT FROM crossclause.organisation)
      OR EXISTS (SELECT FROM crossclause.membership) THEN

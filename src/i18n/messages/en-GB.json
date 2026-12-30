@@ -560,6 +560,31 @@
     "jumpsUnavailable": "Clause jumps are unavailable for these pages.",
     "imageUnavailable": "Page image unavailable"
   },
+  "agreementReview": {
+    "action": "Review agreement",
+    "prompt": "Compare obligations, deadlines and exceptions across clauses. Flag conflicts and risks for each party.",
+    "withEdits": "Compare the saved clauses. You can review related edits together before changing the agreement.",
+    "readOnly": "Compare the saved clauses. Your organisation allows findings only.",
+    "preview": "The model receives your question and all {count} clauses of revision {revision}, including headings, references, field values and footnotes. Chat history, notes, the brief and other documents stay private.",
+    "checked": "Revision {revision} · {count} clauses checked",
+    "none": "The model reported no conflicts or related risks.",
+    "limitations": "AI may miss risks or misread the text. Check the cited wording. This review does not check legislation.",
+    "affected": "Affected party",
+    "all": "All parties",
+    "contradiction": "Contradiction",
+    "risk": "Related risk",
+    "high": "High severity",
+    "medium": "Medium severity",
+    "low": "Low severity",
+    "clarify": "To clarify",
+    "revision": "Revision {revision}",
+    "accept": "Accept all edits",
+    "reject": "Reject all edits",
+    "acceptSet": "Apply {count, plural, one {this edit} other {all # edits}} in one new revision?",
+    "rejectSet": "Reject {count, plural, one {this edit} other {all # edits}} and keep the current text?",
+    "sharing": "Your team will see the proposed changes, your name, decision and reasons. The private review stays in this chat.",
+    "stale": "The draft has changed. Run a new agreement review before applying edits."
+  },
   "legalResearch": {
     "action": "Research",
     "preliminary": "Preliminary risk assessment · {ids}",
@@ -595,6 +620,8 @@
     "editSources": "Sections cited for this edit"
   },
   "modelChat": {
+    "reviewScope": "Save wording in at least two clauses to compare them. No model request was made.",
+    "invalidReview": "The response could not be verified. The cost was recorded. No findings or edits were saved.",
     "researchScope": "Research covers England and Wales only. Check the intended execution date and assessment date in Contract details. The assessment date must be today or earlier.",
     "researchUnavailable": "Could not verify the statutory text. No model request was made. Try the lookup again.",
     "invalidResearch": "The model returned citations or edits that could not be verified. The cost was recorded. No edits were created.",

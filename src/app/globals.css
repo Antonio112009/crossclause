@@ -1387,8 +1387,16 @@ a.work-reason:hover { text-decoration: underline; text-underline-offset: 3px; }
 .chat-model-question > label { align-items: start; }
 .chat-model-question > label > span:not(.sr-only) { font-size: 12px; }
 .chat-model-question p { line-height: 1.35; }
-.document-chat-thread[data-empty-research] > .chat-discussion { display: none; }
-.document-chat-thread[data-empty-research] > .chat-compose-area { flex: 1; min-height: 0; max-height: none; align-content: start; }
+.document-chat-thread[data-empty-review] > .chat-discussion { display: none; }
+.document-chat-thread[data-empty-review] > .chat-compose-area { flex: 1; min-height: 0; max-height: none; align-content: start; }
+.chat-model:has([data-review-action]) { grid-template-columns: minmax(0, 1fr); }
+.chat-model:has([data-review-action]) .chat-model-question > button:first-child { grid-area: auto; }
+.chat-model-actions [data-review-action] { flex-grow: 1; }
+.review-finding[data-severity="high"] .review-severity {
+  color: var(--foreground); background: color-mix(in srgb, #ed9255 22%, var(--background)); border-radius: 4px; padding-inline: 4px;
+}
+.review-finding [data-review-evidence] button { min-height: 30px; color: var(--primary); }
+.review-finding blockquote { font: 15px/1.4 var(--serif); }
 .research-disclosure, .research-evidence, .research-cases, .research-section {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; overflow-wrap: anywhere;
 }

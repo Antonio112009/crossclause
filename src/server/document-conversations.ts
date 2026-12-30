@@ -7,6 +7,7 @@ import englishMessages from "../i18n/messages/en-GB.json" with { type: "json" }
 import russianMessages from "../i18n/messages/ru.json" with { type: "json" }
 import { excerpt, isClauseId, readDraft, referenceRelationships, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
 import type { ChatPassage, Conversation, ConversationQuestion } from "../lib/document-conversation.ts"
+import type { ContractReview } from "../lib/contract-review.ts"
 import type { LegalResearch } from "../lib/legal-research.ts"
 import type { ModelQuestion, ModelUsage } from "../lib/model-chat.ts"
 import { checkDraftIntegrity } from "../lib/draft-integrity.ts"
@@ -15,6 +16,7 @@ import { validUuid, withOrganisationWrite } from "./organisations.ts"
 import type { AgentEdit } from "../lib/agent-edits.ts"
 import { documentConversationsEnabled } from "./chat-enabled.ts"
 import { loadAgentDecisions, researchReferences } from "./agent-decisions.ts"
+import { loadReviewDecisions, validReviewGroups } from "./review-decisions.ts"
 
 export { documentConversationsEnabled }
 
@@ -27,6 +29,7 @@ type Turn = {
   conversation: string; id: string; question: string; answer: string; revision: number
   clause: string | null; passages: ChatPassage[]; usage: ModelUsage | null; createdAt: Date; edits: AgentEdit[] | null
   research: LegalResearch | null
+  review: ContractReview | null
 }
 
 async function sessions(client: PoolClient, scope: ContractScope, only?: string): Promise<Conversation[]> {
@@ -41,7 +44,7 @@ async function sessions(client: PoolClient, scope: ContractScope, only?: string)
   if (!rows.length) return []
   const { rows: turns } = await client.query<Turn>(`
     SELECT conversation_id AS conversation, request_id AS id, question, answer, passages, clause, revision,
-      model_usage AS usage, created_at AS "createdAt", agent_edits AS edits, legal_research AS research
+      model_usage AS usage, created_at AS "createdAt", agent_edits AS edits, legal_research AS research, contract_review AS review
     FROM crossclause.document_conversation_turn
     WHERE (organisation_id, project_id, contract_id, actor_id) = ($1, $2, $3, $4)
       AND ($5::uuid IS NULL OR conversation_id = $5)
@@ -50,6 +53,7 @@ async function sessions(client: PoolClient, scope: ContractScope, only?: string)
   const edits = turns.flatMap(turn => turn.edits ?? [])
   const resolved = edits.length ? await loadAgentDecisions(client, scope, edits) : []
   const decisions = new Map(resolved.map(edit => [edit.id, edit]))
+  const reviewed = await loadReviewDecisions(client, scope, turns)
   const bySession = Map.groupBy(turns, turn => turn.conversation)
   return rows.map(session => ({
     ...session, messages: (bySession.get(session.id) ?? []).flatMap(turn => [
@@ -57,16 +61,24 @@ async function sessions(client: PoolClient, scope: ContractScope, only?: string)
       { id: turn.id + "-answer", role: "assistant", text: turn.answer, passages: turn.passages,
         ...(turn.edits && { turnId: turn.id, edits: turn.edits.map(edit => decisions.get(edit.id) ?? edit) }),
         ...(turn.research && { research: turn.research }),
+        ...(turn.review && { turnId: turn.id, review: {
+          ...turn.review, findings: turn.review.findings.map(finding => reviewed.get(finding.id) ?? finding),
+        } }),
         ...(turn.usage && { usage: { ...turn.usage, revision: turn.revision, createdAt: turn.createdAt.toISOString() } }) },
     ]),
   }))
 }
 
 export async function recordModelTurn(pool: Pool, scope: ContractScope, input: ModelQuestion, result: {
-  id: string; version: number; text: string; usage: ModelUsage; passages: ChatPassage[]; edits?: AgentEdit[]; research?: LegalResearch
+  id: string; version: number; text: string; usage: ModelUsage; passages: ChatPassage[]
+  edits?: AgentEdit[]; research?: LegalResearch; review?: ContractReview
 }) {
   if (!documentConversationsEnabled()) return null
-  const { research, edits } = result
+  const { research, edits, review } = result
+  if (Boolean(review) !== Boolean(input.consistency) || (review && (
+    input.purpose !== "review" || input.field !== "document" || input.clause || input.agent || input.research ||
+    input.includeHistory || research || edits || !validReviewGroups(review, input.revision)
+  ))) return null
   if (research && (input.purpose !== "drafting" || input.field !== "clause" || !input.clause ||
       !researchReferences(research, research.sources))) return null
   if (edits?.some(edit => (research && edit.clause !== input.clause) || !researchReferences(research, edit.sources))) return null
@@ -75,17 +87,20 @@ export async function recordModelTurn(pool: Pool, scope: ContractScope, input: M
     const inserted = await client.query(`
       INSERT INTO crossclause.document_conversation_turn
         (organisation_id, project_id, contract_id, conversation_id, request_id, revision, clause, question, answer,
-         passages, model_usage, agent_edits, legal_research)
+         passages, model_usage, agent_edits, legal_research, contract_review)
       SELECT c.organisation_id, c.project_id, c.contract_id, c.conversation_id, $6, $7, $8, $9, $10,
-        $11::jsonb, $12::jsonb, $14::jsonb, $15::jsonb
+        $11::jsonb, $12::jsonb, $14::jsonb, $15::jsonb, $16::jsonb
       FROM crossclause.document_conversation AS c
       WHERE (c.organisation_id, c.project_id, c.contract_id, c.actor_id, c.conversation_id) = ($1, $2, $3, $4, $5)
         AND crossclause.can_edit_project(c.organisation_id, c.project_id)
-        AND EXISTS (SELECT FROM crossclause.project_ai_policy($1, $2) WHERE version = $13)
+        AND EXISTS (SELECT FROM crossclause.project_ai_policy($1, $2) WHERE version = $13
+          AND ($16::jsonb IS NULL OR ('review' = ANY(purposes) AND fields @> ARRAY['question', 'document']
+            AND (NOT $17::boolean OR 'drafting' = ANY(purposes)))))
       ON CONFLICT DO NOTHING
     `, [...keys(scope), input.conversation, result.id, input.revision, input.clause ?? null, input.question.trim(),
       result.text, JSON.stringify(result.passages), JSON.stringify(result.usage), result.version,
-      edits ? JSON.stringify(edits) : null, research ? JSON.stringify(research) : null])
+      edits ? JSON.stringify(edits) : null, research ? JSON.stringify(research) : null,
+      review ? JSON.stringify(review) : null, review?.findings.some(finding => finding.edits.length > 0) ?? false])
     if (!inserted.rowCount) return null
     const [conversation] = await sessions(client, scope, input.conversation)
     return conversation ?? null
