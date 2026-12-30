@@ -26,6 +26,16 @@ BEGIN
          AND attname <> 'state' AND has_column_privilege(attrelid, attnum, 'UPDATE')) THEN
     RAISE EXCEPTION 'SIM-001 the application may change only private proceedings and cannot reassign their owner or revision';
   END IF;
+  IF NOT has_column_privilege('crossclause.company_experience_rule', 'state', 'INSERT')
+     OR has_column_privilege('crossclause.company_experience_rule', 'actor_id', 'INSERT')
+     OR has_column_privilege('crossclause.company_experience_rule', 'recorded_at', 'INSERT')
+     OR has_any_column_privilege('crossclause.company_experience_rule', 'UPDATE')
+     OR has_table_privilege('crossclause.company_experience_rule', 'DELETE')
+     OR NOT has_column_privilege('crossclause.contract_experience_check', 'status', 'INSERT')
+     OR has_any_column_privilege('crossclause.contract_experience_check', 'UPDATE')
+     OR has_table_privilege('crossclause.contract_experience_check', 'DELETE') THEN
+    RAISE EXCEPTION 'SIM-004 experience and revision checks must be append-only with protected authorship';
+  END IF;
   IF EXISTS (SELECT FROM crossclause.account)
      OR EXISTS (SELECT FROM crossclause.organisation)
      OR EXISTS (SELECT FROM crossclause.membership) THEN

@@ -1,4 +1,134 @@
 {
+  "companyExperience": {
+    "title": "Company experience",
+    "close": "Close company experience",
+    "intro": "Turn a past problem into a check for future contracts.",
+    "results": "Results",
+    "library": "Rule library",
+    "create": "New check",
+    "cost": "Local · £0 · No AI",
+    "notice": "Company experience · {count} to review in revision {revision}",
+    "revision": "Saved revision {revision}",
+    "version": "Rule v{version}",
+    "unsaved": "Unsaved changes have not been checked.",
+    "history": "Results for revision",
+    "show": "Show revision",
+    "latest": "Back to revision {revision}",
+    "open": "Open {label} in revision {revision} in a new tab",
+    "empty": "No checks ran on this revision. Active rules run on new contracts and the next save of existing ones.",
+    "noRules": "No rules yet. Use New check to start with a past incident or a common event.",
+    "statuses": {
+      "missing": "Safeguards missing",
+      "conflict": "Potential conflict",
+      "matched": "Possible match",
+      "outside": "Outside scope",
+      "failed": "Check failed"
+    },
+    "missing": "Questions to resolve",
+    "note": "Incident note",
+    "private": "Optional. The note stays in this form and is discarded when you leave it.",
+    "example": "For example, a client declined to pay for extra revisions.",
+    "suggest": "Suggest check",
+    "unknown": "We could not identify a familiar event. Choose one below.",
+    "topic": "Event",
+    "choose": "Choose a common event",
+    "expected": "Expected safeguards",
+    "scope": "Scope",
+    "topics": {
+      "rework": "Unpaid rework",
+      "payment": "Late payment",
+      "acceptance": "Delayed acceptance",
+      "termination": "Early termination",
+      "handover": "Handover before payment",
+      "delay": "Delivery delay"
+    },
+    "events": {
+      "rework": "The client asks for extra revisions and later disputes the fee.",
+      "payment": "An invoice remains unpaid after the expected date.",
+      "acceptance": "The client does not confirm whether the work is accepted.",
+      "termination": "The agreement ends before all work is complete.",
+      "handover": "The client asks for deliverables or rights before settling the invoice.",
+      "delay": "A delay puts an agreed delivery date at risk."
+    },
+    "signals": {
+      "charge": "Separate fee",
+      "approval": "Written approval",
+      "deadline": "Time limit in days",
+      "notice": "Written notice",
+      "settlement": "Full or prior payment, or payment for work done on termination",
+      "extension": "Extension of time"
+    },
+    "scopes": {
+      "all": "All contracts",
+      "relevant": "Contracts mentioning this event"
+    },
+    "scopeHint": {
+      "all": "Flags missing wording even if the event is never mentioned.",
+      "relevant": "An agreement without this event will be marked outside scope."
+    },
+    "shared": "What colleagues will see",
+    "discard": "Only the choices below are shared. All note text, including names, figures and project details, is discarded.",
+    "needSignal": "Choose at least one safeguard.",
+    "start": "Describe the incident or select a common event to preview a rule.",
+    "limits": "Checks look for the event and each safeguard in the same English sentence. A match is a cue for review and cannot establish legal protection.",
+    "confirmScope": "Confirm scope",
+    "confirm": {
+      "all": "I approve this check for all contracts in {organisation}, on creation and every future save.",
+      "relevant": "I approve this check in {organisation} for contracts mentioning this event, on creation and every future save."
+    },
+    "cancel": "Cancel",
+    "activateNow": "Confirm activation",
+    "propose": "Propose check",
+    "activate": "Activate check",
+    "states": {
+      "proposed": "Awaiting review",
+      "active": "Active",
+      "paused": "Paused",
+      "withdrawn": "Withdrawn"
+    },
+    "warning": {
+      "pause": "Pause future checks across {organisation}? Past results will remain available.",
+      "withdraw": "Permanently withdraw this rule across {organisation}? It cannot be resumed. Past results will remain available."
+    },
+    "edit": {
+      "proposed": "Review proposal",
+      "active": "Revise check",
+      "paused": "Resume check"
+    },
+    "pause": "Pause check",
+    "withdraw": "Withdraw check",
+    "action": {
+      "pause": "Confirm pause",
+      "withdraw": "Confirm withdrawal"
+    },
+    "policy": "Editors can propose rules for {organisation}. Only the owner can activate or change them. Past results keep the version that ran.",
+    "refresh": "Reload rules",
+    "loading": "Updating checks…",
+    "limit": "This organisation has reached the limit of 32 rules. The owner can withdraw a rule to make room.",
+    "error": {
+      "denied": "Editing access is required. Check your permissions.",
+      "invalid": "These choices could not be saved. Check the rule and try again.",
+      "conflict": "The rule or library has changed. Reload and review it before deciding.",
+      "unavailable": "The server could not confirm the result. Reload the rules before trying again."
+    },
+    "success": {
+      "propose": "Proposal saved for owner review. No checks will run until approval.",
+      "activate": "Rule active for new contracts and future saves.",
+      "pause": "Rule paused for future saves.",
+      "withdraw": "Rule withdrawn permanently."
+    },
+    "clause": "Clause {label}",
+    "conflictHint": "Check whether an exception, a waiver or an alternative reading could undermine this safeguard.",
+    "awaiting": "{count, plural, one {# proposal needs your review} other {# proposals need your review}} in the rule library.",
+    "questions": {
+      "charge": "Which work costs extra and how will the fee be agreed?",
+      "approval": "Who must approve this in writing before work proceeds?",
+      "deadline": "How many days are allowed and what starts the clock?",
+      "notice": "Who must give written notice and how will receipt be confirmed?",
+      "settlement": "What must be paid before handover or if the agreement ends early?",
+      "extension": "How will a delay affect the agreed delivery date?"
+    }
+  },
   "scenarioLibrary": {
     "conditional": "If applicable · {finding}",
     "exposures": "Revision {revision} · {count, plural, one {# potential new risk or weaker safeguard} other {# possible risks from new or weaker terms}}",

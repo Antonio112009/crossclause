@@ -1,0 +1,78 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.experience-dialog, .experience-launch { --experience-risk: #9d3535; --experience-select: #768399; }
+.workspace[data-appearance="dark"] :is(.experience-dialog, .experience-launch) {
+  --experience-risk: #ffbcbc; --experience-select: #8192ac;
+}
+.experience-launch [data-experience-summary] { margin-top: 6px; color: var(--soft); font-size: 12px; overflow-wrap: anywhere; }
+.experience-launch :is([data-status=missing], [data-status=failed], [data-status=conflict]) { color: var(--experience-risk); }
+
+.experience-dialog[open] {
+  position: fixed; inset: 0; padding: 0; margin: auto; width: min(950px, 100vw - 32px); height: min(805px, 100dvh - 44px);
+  max-height: none; max-width: none; border: 1px solid var(--border); border-radius: 15px; box-shadow: 0 24px 76px #0c224340;
+  display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden;
+  background: var(--background); color: var(--foreground); font: 14px/1.5 system-ui, sans-serif; overflow-wrap: anywhere;
+}
+.experience-dialog::backdrop { background: #0f23415c; }
+.experience-dialog > header, .experience-dialog > nav, .experience-dialog article > header, .experience-actions {
+  display: flex; gap: 10px; align-items: center;
+}
+.experience-dialog > header { padding: 16px 22px; }
+.experience-dialog > header > svg { color: var(--primary); flex: none; }
+.experience-dialog > header > div { flex: 1; }
+.experience-dialog h2 { font-size: 21px; font-weight: 680; letter-spacing: -.025em; line-height: 1.3; }
+.experience-dialog h3 { font-size: 18px; font-weight: 650; letter-spacing: -.015em; }
+.experience-dialog h4 { font-size: 16px; font-weight: 660; }
+.experience-dialog p, .experience-dialog small { color: var(--soft); font-size: 13px; }
+.experience-dialog > nav { border-block: 1px solid var(--border); padding: 9px 20px; background: var(--muted); flex-wrap: wrap; }
+.experience-dialog > nav [aria-pressed=true] { color: var(--primary); background: var(--background); box-shadow: 0 1px 4px #0f23411c; }
+.experience-dialog > nav button:last-child { margin-left: auto; }
+.experience-dialog button { min-height: 36px; height: auto; white-space: normal; }
+.experience-body { overflow: auto; overscroll-behavior: contain; padding: 20px 24px; }
+.experience-body > * + *, .experience-body article, .experience-dialog [role=alert] button { margin-top: 12px; }
+.experience-body > [role=status], .experience-body > [role=alert] { padding: 10px 14px; border-radius: 8px; background: var(--muted); }
+.experience-body > [role=alert] { color: var(--experience-risk); }
+.experience-body > [role=alert] button { display: block; }
+.experience-dialog article { padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; }
+.experience-dialog article > header { justify-content: space-between; margin-bottom: 10px; color: var(--primary); font-size: 13px; }
+.experience-dialog article:is([data-status=missing], [data-status=conflict], [data-status=failed]) > header,
+.experience-missing strong { color: var(--experience-risk); }
+.experience-dialog article:is([data-state=paused], [data-state=withdrawn]) > header { color: var(--soft); }
+.experience-description ul { padding-left: 19px; margin: 7px 0; list-style: disc; }
+.experience-description li::marker { color: var(--primary); }
+.experience-description + * { margin-top: 12px; }
+.experience-dialog article > a { display: block; color: var(--primary); font-weight: 550; padding-block: 4px; }
+.experience-dialog article > a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.experience-dialog article > a svg { display: inline; vertical-align: middle; }
+.experience-missing { border-left: 3px solid var(--experience-risk); padding-left: 10px; margin-bottom: 9px; }
+.experience-actions { flex-wrap: wrap; align-items: end; gap: 9px; }
+.experience-dialog :is(label, legend) { color: var(--foreground); font-size: 13px; font-weight: 600; }
+.experience-dialog :is(textarea, select, input[type=number]) {
+  display: block; min-width: 0; width: 100%; max-width: 100%; min-height: 36px; margin-top: 5px; padding: 6px 9px;
+  border: 1px solid var(--experience-select); border-radius: 7px; font-size: 14px; font-weight: 400;
+  background: var(--background); color: var(--foreground);
+}
+.experience-dialog input[aria-invalid=true] { border-color: var(--experience-risk); }
+.experience-dialog textarea { resize: vertical; margin-bottom: 8px; }
+.experience-dialog input[type=checkbox] { flex: none; width: 17px; height: 17px; margin-top: 2px; accent-color: var(--primary); }
+.experience-editor { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: 24px; }
+.experience-fields, .experience-preview { display: grid; min-width: 0; gap: 13px; grid-template-columns: minmax(0, 1fr); }
+.experience-note label, .experience-signals label, .experience-dialog .experience-confirm { display: flex; align-items: start; gap: 8px; }
+.experience-note label { align-items: center; margin-bottom: 4px; }
+.experience-note [role=status] { color: var(--experience-risk); margin-top: 6px; }
+.experience-signals label { margin-top: 7px; font-weight: 450; cursor: pointer; }
+.experience-preview { padding: 18px; background: var(--muted); border-radius: 12px; }
+.experience-preview [data-experience-preview] { background: var(--background); padding: 14px; border-radius: 8px; }
+.experience-dialog .experience-confirm { cursor: pointer; }
+@media (pointer: coarse) {
+  .experience-dialog button, .experience-dialog :is(input[type=number], select) { min-height: 44px; }
+  .experience-signals label { padding-block: 8px; }
+}
+@media (max-width: 730px) {
+  .experience-dialog[open] { width: 100vw; height: 100dvh; border: none; border-radius: 0; }
+  .experience-dialog > header, .experience-dialog > nav { padding: 10px 14px; gap: 5px; }
+  .experience-dialog h2 { font-size: 18px; }
+  .experience-dialog > nav button { padding-inline: 6px; font-size: 13px; }
+  .experience-body { padding: 14px; }
+  .experience-editor { grid-template-columns: minmax(0, 1fr); }
+}
+@media print { .experience-launch, .experience-dialog[open], .experience-dialog::backdrop { display: none; } }

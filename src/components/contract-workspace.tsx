@@ -48,6 +48,7 @@ import { ClauseLinkMap } from "@/components/clause-link-map"
 import { ContractStructure } from "@/components/contract-structure"
 import { ContractViewMenu, type ContractView } from "@/components/contract-view-menu"
 import { DraftColleagues } from "@/components/draft-colleagues"
+import { CompanyExperience } from "@/components/company-experience"
 import { ScenarioChecks } from "@/components/scenario-checks"
 import { SavedDraftCheck } from "@/components/saved-draft-check"
 import { DraftingQuestions } from "@/components/drafting-questions"
@@ -228,7 +229,12 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const unapplied = restoredValues.filter(field => currentValues?.get(field.id)?.value === field.value)
   const [inspectorVisible, setInspectorVisible] = useState(true)
   const [focusRequested, setFocusRequested] = useState(false)
+  const [experienceNotice, setExperienceNotice] = useState<{ count: number; label: string }>()
   const [scenarioNotice, setScenarioNotice] = useState<{ count: number; label: string }>()
+  const checksNotice = scenarioNotice && experienceNotice ? {
+    count: scenarioNotice.count + experienceNotice.count,
+    label: [scenarioNotice.label, experienceNotice.label].join(", "),
+  } : scenarioNotice ?? experienceNotice
   const [mobileInspector, setMobileInspector] = useState(false)
   const [chosenTab, setChosenTab] = useState<InspectorTab>("clause")
   const [expandedLinks, setExpandedLinks] = useState<ClauseId>()
@@ -1584,7 +1590,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       <aside className="inspector" id={inspectorId} ref={inspector} inert={mapped} aria-label={text("inspector")} data-open={mobileInspector}>
         <div className="pane-label inspector-heading">
           {inspectorTabs.length > 1
-            ? <InspectorTabs scenarioNotice={scenarioNotice} id={inspectorId} tabs={inspectorTabs} selected={shownTab} select={showTab}
+            ? <InspectorTabs scenarioNotice={checksNotice} id={inspectorId} tabs={inspectorTabs} selected={shownTab} select={showTab}
               openQuestions={questions !== undefined && displayQuestions ? { count: questions, label: displayQuestions } : undefined} />
             : <h2>{inspectorText("tabs.clause")}</h2>}
           <Button ref={inspectorClose} size="icon-xs" variant="ghost" aria-label={text("closeInspector")} onClick={() => closeInspector()}><X /></Button>
@@ -1676,6 +1682,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           <SavedDraftCheck saved={remote.confirmed} starter={stored.integrityStarter} href={stored.contractHref} unsaved={unsaved} />
           {stored.loadScenarioBasis && <ScenarioChecks onNotice={setScenarioNotice} saved={remote.confirmed} load={stored.loadScenarioBasis}
             href={stored.contractHref} unsaved={unsaved} />}
+          {stored.manageExperience && <CompanyExperience initial={stored.initialExperience} visible={shownTab === "checks"}
+            manage={stored.manageExperience}
+            organisationName={stored.organisation} revision={remote.confirmed.revision} href={stored.contractHref}
+            unsaved={unsaved} onNotice={setExperienceNotice} />}
         </InspectorPanel>}
         {chat && <InspectorPanel id={inspectorId} tab="chat" labelled hidden={shownTab !== "chat"}>
           {chatOpened && <DocumentChat source={chat} hidden={shownTab !== "chat" || (wideInspector && !reading && !inspectorVisible)} modelOptions={stored?.modelChat}
