@@ -53,6 +53,7 @@ export type StoredDraft = {
   rationaleHref?: string
   proposalsHref?: string
   chatHref?: string
+  onlineResearch?: boolean
   agentTarget?: Pick<import("./model-chat.ts").ModelChatOptions, "organisationId" | "projectId" | "contractId">
   modelChat?: import("./model-chat.ts").ModelChatOptions
   draftingGuidance?: DraftingGuidance

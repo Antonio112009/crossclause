@@ -228,11 +228,11 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 <details>
 <summary>M1 · I · Legal evidence — 0/10</summary>
 
-- [ ] [LAW-002](docs/requirements/evidence.md#law-002) Register a source · `draft` · `untested`
+- [ ] [LAW-002](docs/requirements/evidence.md#law-002) Register a source · `draft` · `partial`
 - [ ] [LAW-003](docs/requirements/evidence.md#law-003) Validate and publish a rule · `draft` · `untested`
 - [ ] [LAW-004](docs/requirements/evidence.md#law-004) Refresh the collection · `draft` · `untested`
 - [ ] [LAW-005](docs/requirements/evidence.md#law-005) Provide verifiable citations · `draft` · `untested`
-- [ ] [LAW-007](docs/requirements/evidence.md#law-007) Configure sources independently · `draft` · `untested`
+- [ ] [LAW-007](docs/requirements/evidence.md#law-007) Configure sources independently · `draft` · `partial`
 - [ ] [LAW-008](docs/requirements/evidence.md#law-008) Collect transaction evidence · `draft` · `untested`
 - [ ] [LAW-009](docs/requirements/evidence.md#law-009) Notify users of potential legal changes · `draft` · `untested`
 - [ ] [LAW-010](docs/requirements/evidence.md#law-010) Assess implications and prepare updates · `draft` · `untested`

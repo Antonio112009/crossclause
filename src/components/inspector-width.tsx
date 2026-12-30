@@ -1,32 +1,74 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useRef, type KeyboardEvent, type PointerEvent } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react"
 import { useTranslations } from "next-intl"
 
-const minimum = 256
-const maximum = 384
+const ordinary = { minimum: 256, maximum: 384, reset: 302 }
+const focused = { minimum: 302, maximum: 520, reset: 416 }
 const step = 16
-export const defaultInspectorWidth = 302
 
-function clampWidth(width: number) {
-  return Math.min(maximum, Math.max(minimum, Math.round(width)))
+function storedWidth(key: string, { minimum, maximum, reset }: typeof ordinary) {
+  try {
+    const width = Number(localStorage.getItem(key))
+    if (Number.isInteger(width) && width >= minimum && width <= maximum) return width
+  } catch {
+    // Both layouts remain adjustable without browser storage.
+  }
+  return reset
 }
 
-export function storedInspectorWidth(value: string | null) {
-  if (value === null) return defaultInspectorWidth
-  const width = Number(value)
-  return Number.isInteger(width) && width >= minimum && width <= maximum ? width : defaultInspectorWidth
+export function useInspectorWidth(inspectorKey: string, chatFocus: boolean) {
+  const [normalWidth, setNormalWidth] = useState(ordinary.reset)
+  const [chatWidth, setChatWidth] = useState(focused.reset)
+  const [chatLimit, setChatLimit] = useState(focused.maximum)
+  const [previewWidth, preview] = useState<number>()
+  const normalKey = inspectorKey + ":width"
+  const chatKey = inspectorKey + ":chat-width"
+
+  useEffect(() => {
+    setNormalWidth(storedWidth(normalKey, ordinary))
+    setChatWidth(storedWidth(chatKey, focused))
+  }, [normalKey, chatKey])
+
+  useEffect(() => {
+    // Know the limit before the layout switch measures the caret. Never persist a viewport clamp.
+    function syncLimit() {
+      setChatLimit(Math.max(focused.minimum, Math.min(focused.maximum, window.innerWidth - 620)))
+    }
+    syncLimit()
+    window.addEventListener("resize", syncLimit)
+    return () => window.removeEventListener("resize", syncLimit)
+  }, [])
+
+  function save(width: number) {
+    preview(undefined)
+    if (chatFocus) setChatWidth(width)
+    else setNormalWidth(width)
+    try {
+      localStorage.setItem(chatFocus ? chatKey : normalKey, String(width))
+    } catch {
+      // Keep the choice for this session.
+    }
+  }
+
+  const limits = chatFocus ? { ...focused, maximum: chatLimit } : ordinary
+  const width = Math.min(limits.maximum, Math.max(limits.minimum, previewWidth ?? (chatFocus ? chatWidth : normalWidth)))
+  return { ...limits, width, preview, save }
 }
 
-export function InspectorWidth({ width, panelId, preview, save }: {
-  width: number
-  panelId: string
-  preview: (width: number) => void
-  save: (width: number) => void
-}) {
+export function InspectorWidth({ width, panelId, preview, save, minimum, maximum, reset }:
+  ReturnType<typeof useInspectorWidth> & { panelId: string }) {
   const t = useTranslations("editorInspector")
   const drag = useRef<{ pointerId: number; x: number; width: number } | null>(null)
+
+  useEffect(() => () => {
+    if (drag.current) preview(undefined)
+  }, [preview])
+
+  function clampWidth(width: number) {
+    return Math.min(maximum, Math.max(minimum, Math.round(width)))
+  }
 
   function pointerWidth(event: PointerEvent<HTMLDivElement>) {
     const origin = drag.current
@@ -37,7 +79,7 @@ export function InspectorWidth({ width, panelId, preview, save }: {
     const origin = drag.current
     if (origin?.pointerId !== event.pointerId) return
     drag.current = null
-    preview(origin.width)
+    preview(undefined)
   }
 
   function resizeByKey(event: KeyboardEvent<HTMLDivElement>) {
@@ -48,7 +90,7 @@ export function InspectorWidth({ width, panelId, preview, save }: {
       case "ArrowRight": next = width - step; break
       case "Home": next = minimum; break
       case "End": next = maximum; break
-      case "Enter": next = defaultInspectorWidth; break
+      case "Enter": next = reset; break
       default: return
     }
     event.preventDefault()
@@ -56,6 +98,7 @@ export function InspectorWidth({ width, panelId, preview, save }: {
   }
 
   return <div className="inspector-resize" role="separator" tabIndex={0} aria-label={t("resize")}
+    title={t("resizeHelp")} onDoubleClick={() => save(clampWidth(reset))}
     aria-orientation="vertical" aria-controls={panelId} aria-valuemin={minimum} aria-valuemax={maximum}
     aria-valuenow={width} aria-valuetext={t("width", { width })} onKeyDown={resizeByKey}
     onPointerDown={event => {
@@ -70,7 +113,9 @@ export function InspectorWidth({ width, panelId, preview, save }: {
     }} onPointerUp={event => {
       const next = pointerWidth(event)
       if (next === undefined) return
+      const dragStart = drag.current?.width
       drag.current = null
-      save(next)
+      if (next === dragStart) preview(undefined)
+      else save(next)
     }} onPointerCancel={cancel} onLostPointerCapture={cancel} />
 }

@@ -9,7 +9,7 @@ import type { AgentEdit } from "@/lib/agent-edits"
 import { proposalExplanationLimit } from "@/lib/clause-proposals"
 
 type Decision = "accepted" | "rejected"
-type EditControls = {
+export type EditControls = {
   revision: number
   busy: boolean
   canDecide: boolean
@@ -20,40 +20,41 @@ type EditControls = {
   problem?: { id: string; status: "stale" | "invalid" | "unavailable" | "moved" }
 }
 
-export function AgentEditCards({ edits, ...controls }: EditControls & { edits: AgentEdit[] }) {
+export function AgentEditCard({ edit, number, total, ...controls }: EditControls & {
+  edit: AgentEdit
+  number: number
+  total: number
+}) {
   const t = useTranslations("agentEdits")
-  return edits.map((edit, index) => {
-    const id = "agent-edit-" + edit.id
-    const number = index + 1
-    return <section key={edit.id} id={id} aria-labelledby={id + "-title"} data-agent-edit={edit.id}
-      data-status={edit.status} data-selected={controls.selected === edit.id}
-      className="mt-2 grid w-full min-w-0 grid-cols-1 gap-2 rounded-lg border border-border bg-background p-2.5 wrap-anywhere data-[selected=true]:border-primary">
-      <h4 id={id + "-title"} className="grid gap-0.5 font-semibold">
-        <span className="flex flex-wrap justify-between gap-x-2 text-xs text-primary">
-          <span>{t("ordinal", { number, total: edits.length })}</span>
-          <span>{t(edit.status)}</span>
-        </span>
-        <bdi>{edit.label}</bdi>
-      </h4>
-      <dl className="grid grid-cols-1 gap-1">
-        <dt className="document-chat-speaker">{t("before")}</dt>
-        <dd><del className="whitespace-pre-wrap" dir="auto">{edit.original}</del></dd>
-        <dt className="document-chat-speaker">{t("after")}</dt>
-        <dd><ins className="bg-(--selection) font-medium whitespace-pre-wrap no-underline" dir="auto">{edit.replacement}</ins></dd>
-      </dl>
-      <div className="grid grid-cols-1 gap-1 border-t border-border pt-2">
-        <p className="document-chat-speaker">{t("judgement")}</p>
-        <p><strong>{t("why")}</strong> <bdi className="whitespace-pre-wrap">{edit.reason}</bdi></p>
-        <p><strong>{t("effect")}</strong> <bdi className="whitespace-pre-wrap">{edit.expectedEffect}</bdi></p>
-      </div>
-      {edit.status === "pending"
-        ? <EditDecision key={controls.revision} {...controls} edit={edit} number={number} />
-        : <div className="document-chat-speaker">
-          {edit.proposalNumber !== undefined && <p>{t("proposal", { number: edit.proposalNumber })}</p>}
-          {edit.appliedRevision !== undefined && <p>{t("applied", { revision: edit.appliedRevision })}</p>}
-        </div>}
-    </section>
-  })
+  const id = "agent-edit-" + edit.id
+  return <section id={id} aria-labelledby={id + "-title"} data-agent-edit={edit.id}
+    data-status={edit.status} data-selected={controls.selected === edit.id}
+    className="agent-edit-card grid w-full min-w-0 grid-cols-1 gap-3 wrap-anywhere">
+    <h4 id={id + "-title"} className="grid gap-0.5 font-semibold">
+      <span className="flex flex-wrap justify-between gap-x-2 text-xs text-primary">
+        <span>{t("ordinal", { number, total })}</span>
+        <span>{t(edit.status)}</span>
+      </span>
+      <bdi>{edit.label}</bdi>
+    </h4>
+    <dl className="agent-comparison">
+      <dt className="document-chat-speaker">{t("before")}</dt>
+      <dd><del className="whitespace-pre-wrap" dir="auto">{edit.original}</del></dd>
+      <dt className="document-chat-speaker">{t("after")}</dt>
+      <dd><ins className="font-medium whitespace-pre-wrap no-underline" dir="auto">{edit.replacement}</ins></dd>
+    </dl>
+    <div className="grid grid-cols-1 gap-1 border-t border-border pt-2">
+      <p><strong>{t("why")}</strong> <bdi className="whitespace-pre-wrap">{edit.reason}</bdi></p>
+      <p><strong>{t("effect")}</strong> <bdi className="whitespace-pre-wrap">{edit.expectedEffect}</bdi></p>
+      <p className="document-chat-speaker">{t("judgement")}</p>
+    </div>
+    {edit.status === "pending"
+      ? <EditDecision key={controls.revision} {...controls} edit={edit} number={number} />
+      : <div className="document-chat-speaker">
+        {edit.proposalNumber !== undefined && <p>{t("proposal", { number: edit.proposalNumber })}</p>}
+        {edit.appliedRevision !== undefined && <p>{t("applied", { revision: edit.appliedRevision })}</p>}
+      </div>}
+  </section>
 }
 
 function EditDecision({ edit, number, revision, busy, canDecide, selected, revealSheet, preview, decide, problem }:
@@ -102,12 +103,13 @@ function EditDecision({ edit, number, revision, busy, canDecide, selected, revea
     {issue && <p role="alert" className="font-medium">{t(issue)}</p>}
     <div hidden={Boolean(confirming)}>
       <div className="flex flex-wrap gap-1.5">
-        <Button type="button" size="sm" variant="outline" className="min-h-8 w-full" aria-pressed={showing}
+        <Button type="button" size="icon" variant="outline" className="min-h-8" aria-pressed={showing}
+          aria-label={t(showing ? "hide" : "show")} title={t(showing ? "hide" : "show")}
           disabled={disabled || changed} onClick={() => {
             preview(showing ? null : edit)
             if (!showing) revealSheet?.()
           }}>
-          <TextSearch data-icon="inline-start" aria-hidden="true" />{t(showing ? "hide" : "show")}
+          <TextSearch aria-hidden="true" />
         </Button>
         <Button type="button" size="sm" className="min-h-8 grow" disabled={disabled || changed}
           onClick={event => review("accepted", event.currentTarget)}>
