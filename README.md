@@ -66,7 +66,7 @@ In a draft where payment depends on acceptance, the local drafting questions ask
 
 ## Principles behind the design
 
-**Keep the draft usable without a model.** The first milestone covers editing, collaboration, structural checks, search and export on your own server. AI-assisted review comes later. External processing will require an explicit policy.
+**Keep the draft usable without a model.** The first milestone covers editing, collaboration, structural checks, search and export on your own server. Optional [document chat](docs/guides/hosting.md#optional-openai-requests) supports task-specific models, reasoning depth and private history. Owners control which connections and data are permitted and can inspect estimated costs without reading private conversations.
 
 **Keep organisations separate by default.** Managing two companies should not silently give one access to the other’s agreements. Reusing material across organisations requires permission on both sides. [Sharing rules](docs/requirements/workspace.md#org-006)
 

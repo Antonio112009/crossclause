@@ -1,36 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { readFileSync } from "node:fs"
+import { modelSecret, type modelConnection } from "./model-catalogue.ts"
 import { openAiModels, type OpenAiModel } from "../lib/model-chat.ts"
 
 const endpoint = "https://api.openai.com/v1"
 export const outputLimit = 2048
 export const inputByteLimit = 128 * 1024
-export const retentionDays = 30
-
-export function openAiKey() {
-  const value = process.env.CROSSCLAUSE_OPENAI_API_KEY?.trim()
-  if (value) return value
-  try {
-    return readFileSync("/run/secrets/CROSSCLAUSE_OPENAI_API_KEY", "utf8").trim() || null
-  } catch {
-    return null
-  }
-}
+export const openAiKey = () => modelSecret("CROSSCLAUSE_OPENAI_API_KEY")
 
 export function conversionRate() {
   const value = process.env.CROSSCLAUSE_OPENAI_PENCE_PER_USD
   return value && /^[1-9]\d{0,2}$/.test(value) ? Number(value) : null
 }
 
-// Standard short-context text pricing. Use the higher cache-write rate for every input
-// token so cache hits cannot inflate the available budget. See the dated hosting guide.
-export function estimatedPence(model: OpenAiModel, rate: number, input: number, output: number) {
-  const [writeTenths, outputTenths] = model === "gpt-6.3-astra" ? [100, 400] : [25, 100]
-  return Math.ceil((input * writeTenths + output * outputTenths) * rate / 10_000_000)
-}
-
-async function request(key: string, path: string, body?: string) {
-  const response = await fetch(endpoint + path, {
+async function request(key: string, url: string, body?: string) {
+  const response = await fetch(url, {
     method: body ? "POST" : "GET", body, redirect: "error", cache: "no-store",
     signal: AbortSignal.timeout(body ? 90_000 : 8_000),
     headers: { authorization: "Bearer " + key, "content-type": "application/json" },
@@ -56,18 +39,31 @@ async function request(key: string, path: string, body?: string) {
 export async function checkOpenAiModel(model: OpenAiModel) {
   const key = openAiKey()
   if (!key || !openAiModels.includes(model)) return false
-  const result = await request(key, "/models/" + model).catch(() => null)
+  const result = await request(key, endpoint + "/models/" + model).catch(() => null)
   return result?.id === model && result.object === "model"
 }
 
-export async function requestOpenAiAnswer(key: string, body: string, model: OpenAiModel) {
-  const response = await request(key, "/responses", body).catch(() => null)
-  if (response?.model !== model || response.status !== "completed" || !Array.isArray(response.output) ||
+export async function requestModelAnswer(connection: NonNullable<ReturnType<typeof modelConnection>>, body: string) {
+  const { key, endpoint, compatible, choice } = connection
+  const response = await request(key, endpoint, body).catch(() => null)
+  if (response?.model !== choice.model ||
       (response.service_tier !== undefined && response.service_tier !== "default")) return null
-  const inputTokens = response.usage?.input_tokens
-  const outputTokens = response.usage?.output_tokens
+  const inputTokens = compatible ? response.usage?.prompt_tokens : response.usage?.input_tokens
+  const outputTokens = compatible ? response.usage?.completion_tokens : response.usage?.output_tokens
+  const cachedTokens = (compatible ? response.usage?.prompt_tokens_details : response.usage?.input_tokens_details)?.cached_tokens ?? null
+  if (cachedTokens !== null && (!Number.isSafeInteger(cachedTokens) || cachedTokens < 0 || cachedTokens > inputTokens)) return null
   if (!Number.isSafeInteger(inputTokens) || inputTokens < 1 || inputTokens > Buffer.byteLength(body) + 512 ||
       !Number.isSafeInteger(outputTokens) || outputTokens < 1 || outputTokens > outputLimit) return null
+  if (compatible) {
+    if (!Array.isArray(response.choices) || response.choices.length !== 1) return null
+    const reply = response.choices[0]
+    const message = reply?.message
+    if (reply?.finish_reason !== "stop" || message?.role !== "assistant" || message.tool_calls?.length ||
+        message.function_call || message.refusal || typeof message.content !== "string") return null
+    const text = message.content.trim()
+    return text && !text.includes("\0") && !text.includes(key) ? { text, inputTokens, outputTokens, cachedTokens } : null
+  }
+  if (response.status !== "completed" || !Array.isArray(response.output)) return null
   const parts: string[] = []
   for (const item of response.output) {
     if (item?.type === "reasoning") continue
@@ -78,5 +74,5 @@ export async function requestOpenAiAnswer(key: string, body: string, model: Open
     }
   }
   const text = parts.join("\n").trim()
-  return text && !text.includes(key) ? { text, inputTokens, outputTokens } : null
+  return text && !text.includes("\0") && !text.includes(key) ? { text, inputTokens, outputTokens, cachedTokens } : null
 }

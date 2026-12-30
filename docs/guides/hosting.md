@@ -128,6 +128,7 @@ The contract's `/chat` endpoint accepts same-origin JSON POST requests. Each act
 
 When chat is off the endpoint returns `404`. With chat enabled, an editor receives `400` for query parameters or unexpected fields, including provider and destination overrides. See [processing controls](../requirements/operations.md#ops-008).
 
+<a id="optional-openai-requests"></a>
 ## Optional OpenAI requests
 
 An installation can run without a model key. The optional connection uses the [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create/) at `https://api.openai.com/v1`. Only the web service needs outbound HTTPS access. One server key serves all organisations on this installation. Each organisation has separate approvals and accounting. Use separate installations if you need separate provider credentials or invoices.
@@ -140,16 +141,56 @@ An installation can run without a model key. The optional connection uses the [R
 docker compose -f compose.yaml -f compose.openai.yaml up -d --wait
 ```
 
-4. As an owner, open **AI permissions** in the organisation menu. **Check model access** makes two [model lookups](https://developers.openai.com/api/reference/resources/models/methods/retrieve/) without document content. Availability by ID does not guarantee a successful generation. Choose OpenAI, select specific projects, tasks and fields, set a size limit, retention allowance and positive GBP limits, then save. Other provider choices record policy only.
-5. Reopen an approved draft as an editor. Choose **Chat → Ask OpenAI**. Pick the task and context. Preview a synthetic question before sending. Check the input, destination, estimated reservation and returned usage. The one-off answer disappears when you leave this mode. Copy anything you need before switching back to the local assistant.
+4. As an owner, open **AI permissions** in the organisation menu. **Check model access** makes two [model lookups](https://developers.openai.com/api/reference/resources/models/methods/retrieve/) without document content. Availability by ID does not guarantee a successful generation. Choose OpenAI, select specific projects, tasks and fields, set a size limit, retention allowance and positive GBP limits, then save. Choose default model and reasoning settings, then override either for any task. To allow switching models in chat, tick the alternatives under **Additional models in chat**. Existing permissions keep their original model assignments.
+5. Reopen an approved draft as an editor. Choose **Chat → Ask OpenAI** or **Ask a model**. Select the task, provider and model, reasoning depth and context. Automatic depth omits the reasoning parameter. The other choices request low, medium or high effort. A compatible connection with fixed reasoning only allows automatic depth. Preview a synthetic question and check the destination, exact text and reservation before sending. The next request returns to the task preset.
+6. Open **AI permissions → AI usage** as the owner. Select a UTC month and filter by project, contract, model, task or settlement. Expand a call for its receipt and conversion rate. Cached tokens are part of the input count. Older calls may have no model or token data. Reservations remain visible separately. This report contains no conversation text.
+
+**Conversation privacy.** Completed exchanges stay in the editor's own conversation in PostgreSQL, including after model access is withdrawn. Protect server backups accordingly. Use the conversation selector to start a separate discussion and search within the current one. Unsent drafts survive a switch between conversations in the same open editor. To include earlier questions and answers, the owner must enable **Recent conversation history** and the editor must tick **Include history** for the individual request. Check the preview for up to six recent exchanges from the same conversation, task and destination. Compatible connections use separate histories per configured model. The text of the original agreement is only attached when selected separately. Answers can still quote it. Changed permissions exclude prior exchanges that relied on a withdrawn field.
 
 **Privacy.** The connection asks OpenAI not to store the response. Standard [data controls](https://developers.openai.com/api/docs/guides/your-data) allow abuse monitoring logs for up to 30 days, with exceptions. Crossclause requires an allowance of at least 30 days. Leave access disabled if the provider's exceptions are unacceptable. Review the exact text, including any personal or payment details already typed into a question or a clause. The connector does not fetch separate private notes or profiles.
 
 **Budget calculation.** The initial [standard text tariff](https://developers.openai.com/api/docs/pricing) was checked on 29 December 2026. For a conservative estimate, each million input tokens is priced at the cache-write rate and each million output tokens at the standard output rate. The estimate uses $2.50 and $10 respectively for [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) and $10 and $40 for [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra). The connector caps JSON at 128 KiB and reserves for one input token per byte plus 512 framing tokens and 2,048 output tokens. It rounds each charge up to a penny. Confirmation expires after five minutes.
 
-On a successful response the ledger uses reported input and output token counts with the same conservative rates. A timeout, missing usage or unexpected model leaves the full reservation in place for that UTC month. Check the provider invoice before making another request. Rate changes, cache discounts and taxes can make the invoice differ from these internal estimates. Set separate controls with the provider. Review the rates in `src/server/openai.ts` when tariffs change.
+On a successful response the ledger uses reported input and output token counts with the same conservative rates. A timeout, missing usage or unexpected model leaves the full reservation in place for that UTC month. Check the provider invoice before making another request. Rate changes, cache discounts and taxes can make the invoice differ from these internal estimates. Set separate controls with the provider. Review the rates in `src/server/model-catalogue.ts` when tariffs change.
 
-**Withdrawal and recovery.** Use **Revoke access** to block subsequent requests from the organisation. For installation-wide shutdown omit the OpenAI overlay and recreate the web service without the key. The database retains approval history and accounting, including outstanding reservations. The backup does not provision the connection. Restore without the overlay first and review the restored grants before supplying the key again.
+### Additional compatible models
+
+The web service can use trusted HTTPS Chat Completions servers with or without a direct OpenAI connection. Set `CROSSCLAUSE_LOCAL_CHAT=1`, the same `CROSSCLAUSE_OPENAI_PENCE_PER_USD` rate and `CROSSCLAUSE_CHAT_MODELS` on the web service. Supply the latter as a JSON array. The example values are illustrative. Replace the endpoint, model, verified retention and conservative price caps before use.
+
+```json
+[
+  {
+    "provider": "Office inference",
+    "model": "example-instruct",
+    "endpoint": "https://inference.example.test/v1/chat/completions",
+    "keyRef": "CROSSCLAUSE_CHAT_KEY_OFFICE",
+    "reasoning": true,
+    "retentionDays": 7,
+    "inputCents": 250,
+    "outputCents": 1000
+  }
+]
+```
+
+Each key reference starts with `CROSSCLAUSE_CHAT_KEY_`. Supply the corresponding bearer token as a web-only environment variable or a file under `/run/secrets/`. For Compose, use a private override like this one and add it with `-f` when starting the stack. Keep the JSON and credentials outside the repository. The OpenAI overlay is optional for a compatible-only installation.
+
+```yaml
+services:
+  web:
+    environment:
+      CROSSCLAUSE_CHAT_MODELS: ${CROSSCLAUSE_CHAT_MODELS:?Supply a model catalogue}
+      CROSSCLAUSE_OPENAI_PENCE_PER_USD: ${CROSSCLAUSE_OPENAI_PENCE_PER_USD:?Set a rate}
+    secrets: [CROSSCLAUSE_CHAT_KEY_OFFICE]
+secrets:
+  CROSSCLAUSE_CHAT_KEY_OFFICE:
+    environment: CROSSCLAUSE_CHAT_KEY_OFFICE
+```
+
+Register up to 24 unique provider and model pairs. Prices are whole US cents per million tokens, from zero to 100,000. Use zero only for verified free units. Check that the endpoint accepts `store: false`, `max_completion_tokens`, system and user messages, and optionally `reasoning_effort`. It must return the requested model ID, a final text answer and prompt and completion counts. Confirm the server's data handling independently. An invalid catalogue disables all custom entries. Native APIs using other request formats require an adapter.
+
+As the owner, select the compatible provider for exclusive use or OpenAI for a mixed list. Explicitly tick each compatible connection, including any task default. Confirm a fresh grant after changing the destination, price, capabilities, retention, model or key reference. Test with synthetic wording. **Check model access** only covers the two direct OpenAI models. The other provider names without an adapter record policy only.
+
+**Withdrawal and recovery.** Use **Revoke access** to block subsequent requests from the organisation. For installation-wide shutdown remove all model overlays and recreate the web service without model credentials. The database retains approval history and accounting, including outstanding reservations. The backup does not provision the connection. Restore without the overlay first and review the restored grants before supplying the key again.
 
 ## Run outside Compose
 

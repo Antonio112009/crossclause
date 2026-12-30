@@ -11,13 +11,13 @@ globalThis.fetch = async (input, init) => {
   }
   if (request.method !== "POST" || url.pathname !== "/v1/responses") return new Response(null, { status: 400 })
   const payload = await request.json()
-  if (payload.store !== false || payload.tools?.length || payload.max_output_tokens !== 2048 ||
+  if (payload.reasoning?.effort !== "high" || payload.store !== false || payload.tools?.length || payload.max_output_tokens !== 2048 ||
       payload.model !== "gpt-6.3-astra" || JSON.parse(payload.input).question !== "Check these terms" ||
       !payload.input.includes("Engagement and main agreement") || payload.input.includes("Private position") || payload.input.includes("Milestones")) {
     return new Response(null, { status: 422 })
   }
   return Response.json({
-    model: payload.model, status: "completed", usage: { input_tokens: 180, output_tokens: 100 },
+    model: payload.model, status: "completed", usage: { input_tokens: 180, input_tokens_details: { cached_tokens: 40 }, output_tokens: 100 },
     output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: "Synthetic review <b>only</b>" }] }],
   })
 }

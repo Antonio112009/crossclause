@@ -1332,7 +1332,7 @@ a.work-reason:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .chat-availability .home-popover { gap: 6px; background: var(--background); color: var(--foreground); font-size: 14px; }
 .document-chat:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 14px; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
-.document-chat select, .document-chat input, .document-chat textarea {
+.document-chat select, .document-chat input:not([type="checkbox"]), .document-chat textarea {
   width: 100%; min-width: 0; padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px;
   background: var(--background); color: var(--foreground);
 }

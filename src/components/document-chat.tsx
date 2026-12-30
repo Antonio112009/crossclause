@@ -4,9 +4,9 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { ArrowUp, ArrowUpRight, ChevronDown, FileCheck2, Link2, MessageSquarePlus, Server, TextQuote } from "lucide-react"
-import { useTranslations } from "next-intl"
+import { useFormatter, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
-import { ModelQuestionPanel } from "@/components/model-question"
+import { ModelQuestionPanel, type ModelDraft } from "@/components/model-question"
 import type { ModelChatOptions } from "@/lib/model-chat"
 import type { ClauseId } from "@/lib/contract"
 
@@ -74,10 +74,14 @@ export function DocumentChat({ source, hidden, revision, clause, browse, modelOp
   browse: (passage: ChatPassage, origin: HTMLButtonElement) => void
 }) {
   const t = useTranslations("documentChat")
+  const modelT = useTranslations("modelChat")
+  const format = useFormatter()
   const messageId = useId()
   const [conversations, setConversations] = useState<Conversation[]>()
   const [selection, setSelection] = useState<string>()
   const [modelMode, setModelMode] = useState(false)
+  const [modelDrafts, setModelDrafts] = useState<Record<string, ModelDraft>>({})
+  const [search, setSearch] = useState("")
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [attempt, setAttempt] = useState(0)
   const [problem, setProblem] = useState<"loadFailed" | "startFailed" | "sendFailed">()
@@ -92,6 +96,13 @@ export function DocumentChat({ source, hidden, revision, clause, browse, modelOp
   const current = conversations?.find(conversation => conversation.id === selection)
   const draft = current ? drafts[current.id] ?? "" : ""
   const text = draft.trim()
+  const needle = search.trim().toLocaleLowerCase()
+  const visible = current?.messages.filter((message, index, all) =>
+    !needle || [message, all[index % 2 ? index - 1 : index + 1]].some(item => item?.text.toLocaleLowerCase().includes(needle))) ?? []
+  const activeModel = modelMode && modelOptions
+  const modelDraft = current && activeModel && (modelDrafts[current.id] ?? {
+    question: "", purpose: activeModel.purposes[0], field: "question" as const,
+  })
   const prompts = [
     { icon: TextQuote, text: t("quoteClause"), available: Boolean(clause) },
     { icon: Link2, text: t("showLinks"), available: Boolean(clause) },
@@ -168,6 +179,7 @@ export function DocumentChat({ source, hidden, revision, clause, browse, modelOp
       if (request.signal.aborted) return
       setConversations(previous => [...(previous ?? []), session])
       setSelection(session.id)
+      setSearch("")
       setStarting(false)
       requestAnimationFrame(() => composer.current?.focus())
     } catch {
@@ -191,6 +203,7 @@ export function DocumentChat({ source, hidden, revision, clause, browse, modelOp
       if (request.signal.aborted) return
       if (updated.id !== current.id) throw Error("unexpected_conversation")
       submissions.current.delete(current.id)
+      setSearch("")
       setConversations(previous => previous?.map(conversation => conversation.id === current.id ? updated : conversation))
       setDrafts(previous => ({ ...previous, [current.id]: "" }))
       requestAnimationFrame(() => composer.current?.focus())
@@ -201,12 +214,9 @@ export function DocumentChat({ source, hidden, revision, clause, browse, modelOp
     }
   }
 
-  if (modelMode && modelOptions && !restoring) return <section hidden={hidden} className="document-chat" aria-label={t("tab")}>
-    <ModelQuestionPanel options={modelOptions} revision={revision} clause={clause} close={() => setModelMode(false)} />
-  </section>
   return <section hidden={hidden} className="document-chat" aria-label={t("tab")}>
-    {modelOptions && !restoring && <Button size="sm" variant="outline" disabled={busy}
-      onClick={() => setModelMode(true)}>{t("modelQuestion")}<ArrowUpRight data-icon="inline-end" aria-hidden="true" />
+    {modelOptions && !modelMode && current && !restoring && <Button size="sm" variant="outline" disabled={busy}
+      onClick={() => setModelMode(true)}>{t(modelOptions.models.every(item => item.provider === "OpenAI") ? "modelQuestion" : "askModel")}<ArrowUpRight data-icon="inline-end" aria-hidden="true" />
     </Button>}
     {(!conversations || restoring) && (problem === "loadFailed" ? <div>
       <p role="alert">{t("loadFailed")}</p>
@@ -218,6 +228,7 @@ export function DocumentChat({ source, hidden, revision, clause, browse, modelOp
           <span>{t("session")}</span>
           <select value={selection} disabled={busy} onChange={event => {
             setSelection(event.target.value)
+            setSearch("")
             setStarting(false)
             setProblem(undefined)
           }}>
@@ -239,7 +250,10 @@ export function DocumentChat({ source, hidden, revision, clause, browse, modelOp
         <Button type="submit" size="sm" disabled={busy}>{t("createSession")}</Button>
       </form>}
       {current && <>
-        {!current.messages.length && !draft && <div role="group" aria-label={t("assistant")} className="grid gap-2">
+        {current.messages.length > 0 && <input type="search" placeholder={t("search")} aria-label={t("search")}
+          value={search} onChange={event => setSearch(event.target.value)} />}
+        {needle && !visible.length && <p role="status">{t("noMatches")}</p>}
+        {!activeModel && !current.messages.length && !draft && <div role="group" aria-label={t("assistant")} className="grid gap-2">
           <p className="document-chat-speaker">{t("localScope")}</p>
           {prompts.filter(prompt => prompt.available).map(({ icon: Icon, text }) =>
             <Button key={text} type="button" variant="outline" size="sm" disabled={busy}
@@ -251,16 +265,36 @@ export function DocumentChat({ source, hidden, revision, clause, browse, modelOp
             </Button>)}
         </div>}
         <ol ref={transcript} className="document-chat-messages" aria-label={t("messages")} aria-live="polite">
-          {current.messages.map(message => <li key={message.id} data-author={message.role}>
-            <p className="document-chat-speaker">{t(message.role === "user" ? "you" : "assistant")}</p>
+          {visible.map(message => <li key={message.id} data-author={message.role}>
+            {message.usage ? <div className="document-chat-speaker">
+              <strong>{message.usage.provider} · {message.usage.model}</strong>
+              <p>{modelT(message.usage.purpose)} · {modelT(message.usage.depth)} · {t("revision", { revision: message.usage.revision })}</p>
+              <time dateTime={message.usage.createdAt}>{format.dateTime(new Date(message.usage.createdAt),
+                { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })} UTC</time>
+            </div> : <p className="document-chat-speaker">{t(message.role === "user" ? "you" : "assistant")}</p>}
             <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>
+            {message.usage && <div className="document-chat-speaker">
+              <p>{modelT(message.usage.field)}{message.usage.historyCount > 0 &&
+                " · " + modelT("historyCount", { count: message.usage.historyCount })}</p>
+              <p>{modelT("usage", { input: message.usage.inputTokens, output: message.usage.outputTokens,
+                cost: format.number(message.usage.pence / 100, { style: "currency", currency: "GBP" }) })}</p>
+            </div>}
             {message.passages?.map(passage => <Button key={passage.revision + ":" + passage.clause} size="sm" variant="outline"
               onClick={event => browse(passage, event.currentTarget)}>
               <ArrowUpRight aria-hidden="true" />{passage.label} · {t("revision", { revision: passage.revision })}
             </Button>)}
           </li>)}
         </ol>
-        <form className="document-chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
+        {activeModel && modelDraft ? <ModelQuestionPanel key={current.id} options={activeModel} revision={revision} clause={clause}
+          conversation={current.id} resumed={current.messages.some(message => message.usage)} pending={busy} setPending={setBusy} close={() => setModelMode(false)}
+          draft={modelDraft} update={value => setModelDrafts(previous => ({ ...previous, [current.id]: value }))}
+          complete={session => {
+            if (session.id !== current.id) return
+            setConversations(previous => previous?.map(item => item.id === session.id ? session : item))
+            setModelDrafts(previous => ({ ...previous, [session.id]: { question: "", purpose: modelDraft.purpose, field: "question" } }))
+            setSearch("")
+            requestAnimationFrame(() => transcript.current?.lastElementChild?.scrollIntoView({ block: "nearest" }))
+          }} /> : <form className="document-chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
           <p className="document-chat-scope">{t("revision", { revision })}{clause && " · " + clause.label}</p>
           <label className="sr-only" htmlFor={messageId}>{t("message")}</label>
           <textarea id={messageId} ref={composer} value={draft} rows={3} maxLength={6000}
@@ -275,7 +309,7 @@ export function DocumentChat({ source, hidden, revision, clause, browse, modelOp
             </Button>
           </div>
           {busy && <p role="status">{t("working")}</p>}
-        </form>
+        </form>}
       </>}
       {problem && problem !== "loadFailed" && <p className="identity-error" role="alert">{t(problem)}</p>}
     </>}
