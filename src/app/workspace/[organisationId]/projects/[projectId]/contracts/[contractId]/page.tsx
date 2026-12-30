@@ -25,6 +25,7 @@ import { listDraftingDecisions, listUnsettledAnswers } from "@/server/drafting-d
 import { listDraftingScheduleEvidence } from "@/server/drafting-schedule-sources"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
+import { modelChatOptions } from "@/server/model-chat"
 import { saveDraftingDecision, writeContract } from "../../actions"
 
 export default async function ContractPage({ params, searchParams }: {
@@ -123,6 +124,7 @@ export default async function ContractPage({ params, searchParams }: {
     versionsHref: contractHref + "/versions",
     copySubstitutions,
     chatHref: canEdit && documentConversationsEnabled() ? contractHref + "/chat" : undefined,
+    modelChat: canEdit ? await modelChatOptions(pool, scope).catch(() => undefined) : undefined,
     variableSources: canEdit ? {
       snapshotLabels: contractHref + "/versions/labels",
       companyDetails: organisation.role === "owner" ? contractHref + "/settings/company-names?include=details" : undefined,

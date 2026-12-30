@@ -128,6 +128,29 @@ The contract's `/chat` endpoint accepts same-origin JSON POST requests. Each act
 
 When chat is off the endpoint returns `404`. With chat enabled, an editor receives `400` for query parameters or unexpected fields, including provider and destination overrides. See [processing controls](../requirements/operations.md#ops-008).
 
+## Optional OpenAI requests
+
+An installation can run without a model key. The optional connection uses the [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create/) at `https://api.openai.com/v1`. Only the web service needs outbound HTTPS access. One server key serves all organisations on this installation. Each organisation has separate approvals and accounting. Use separate installations if you need separate provider credentials or invoices.
+
+1. Keep the key outside source control. Set `CROSSCLAUSE_OPENAI_API_KEY` in the private installation environment. The Compose overlay mounts this as a web-only secret. Outside Compose supply it directly to the web process or mount `/run/secrets/CROSSCLAUSE_OPENAI_API_KEY`.
+2. Set `CROSSCLAUSE_LOCAL_CHAT=1` and `CROSSCLAUSE_OPENAI_PENCE_PER_USD` to your approved accounting rate in whole pence per US dollar (1–999). Check this rate, tariffs and the provider's own spending controls before use. An absent or invalid rate disables paid requests.
+3. Recreate the web service with the overlay. Retain any other overlays you already use.
+
+```sh
+docker compose -f compose.yaml -f compose.openai.yaml up -d --wait
+```
+
+4. As an owner, open **AI permissions** in the organisation menu. **Check model access** makes two [model lookups](https://developers.openai.com/api/reference/resources/models/methods/retrieve/) without document content. Availability by ID does not guarantee a successful generation. Choose OpenAI, select specific projects, tasks and fields, set a size limit, retention allowance and positive GBP limits, then save. Other provider choices record policy only.
+5. Reopen an approved draft as an editor. Choose **Chat → Ask OpenAI**. Pick the task and context. Preview a synthetic question before sending. Check the input, destination, estimated reservation and returned usage. The one-off answer disappears when you leave this mode. Copy anything you need before switching back to the local assistant.
+
+**Privacy.** The connection asks OpenAI not to store the response. Standard [data controls](https://developers.openai.com/api/docs/guides/your-data) allow abuse monitoring logs for up to 30 days, with exceptions. Crossclause requires an allowance of at least 30 days. Leave access disabled if the provider's exceptions are unacceptable. Review the exact text, including any personal or payment details already typed into a question or a clause. The connector does not fetch separate private notes or profiles.
+
+**Budget calculation.** The initial [standard text tariff](https://developers.openai.com/api/docs/pricing) was checked on 29 December 2026. For a conservative estimate, each million input tokens is priced at the cache-write rate and each million output tokens at the standard output rate. The estimate uses $2.50 and $10 respectively for [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) and $10 and $40 for [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra). The connector caps JSON at 128 KiB and reserves for one input token per byte plus 512 framing tokens and 2,048 output tokens. It rounds each charge up to a penny. Confirmation expires after five minutes.
+
+On a successful response the ledger uses reported input and output token counts with the same conservative rates. A timeout, missing usage or unexpected model leaves the full reservation in place for that UTC month. Check the provider invoice before making another request. Rate changes, cache discounts and taxes can make the invoice differ from these internal estimates. Set separate controls with the provider. Review the rates in `src/server/openai.ts` when tariffs change.
+
+**Withdrawal and recovery.** Use **Revoke access** to block subsequent requests from the organisation. For installation-wide shutdown omit the OpenAI overlay and recreate the web service without the key. The database retains approval history and accounting, including outstanding reservations. The backup does not provision the connection. Restore without the overlay first and review the restored grants before supplying the key again.
+
 ## Run outside Compose
 
 Provision three database logins in a dedicated PostgreSQL database before running `psql -X -f db/migrate.sql` as `crossclause_migrator`. The web process uses `crossclause_auth_app` for authentication and `crossclause_app` for application data. Run operator actions with the migration credential in a separate process.

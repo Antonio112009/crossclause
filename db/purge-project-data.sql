@@ -20,6 +20,7 @@ DECLARE
     'project_template'
   ];
   retained constant text[] := ARRAY[
+    'ai_budget_reservation',
     'discussion_backup_expiry_report', 'discussion_deletion_outcome', 'discussion_deletion_request',
     'integrity_backup_expiry_report', 'integrity_deletion_outcome', 'integrity_deletion_request',
     'project_deletion_request', 'project_deletion_operation', 'project_backup_expiry_report'

@@ -53,6 +53,7 @@ export type StoredDraft = {
   rationaleHref?: string
   proposalsHref?: string
   chatHref?: string
+  modelChat?: import("./model-chat.ts").ModelChatOptions
   draftingGuidance?: DraftingGuidance
   integrityStarter?: IntegrityStarter
   revision: number

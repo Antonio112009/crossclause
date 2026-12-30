@@ -1075,4 +1075,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (118);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 119
+) AS apply_ai_policy \gset
+
+\if :apply_ai_policy
+  \ir migrations/0119_ai_policy.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (119);
+\endif
+
 COMMIT;
