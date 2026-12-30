@@ -234,10 +234,12 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [focusRequested, setFocusRequested] = useState(false)
   const [experienceNotice, setExperienceNotice] = useState<{ count: number; label: string }>()
   const [scenarioNotice, setScenarioNotice] = useState<{ count: number; label: string }>()
-  const checksNotice = scenarioNotice && experienceNotice ? {
-    count: scenarioNotice.count + experienceNotice.count,
-    label: [scenarioNotice.label, experienceNotice.label].join(", "),
-  } : scenarioNotice ?? experienceNotice
+  const [testNotice, setTestNotice] = useState<{ count: number; label: string }>()
+  const notices = [scenarioNotice, experienceNotice, testNotice].filter(item => item !== undefined)
+  const checksNotice = notices.length ? {
+    count: notices.reduce((total, item) => total + item.count, 0),
+    label: notices.map(item => item.label).join(", "),
+  } : undefined
   const [mobileInspector, setMobileInspector] = useState(false)
   const [chosenTab, setChosenTab] = useState<InspectorTab>("clause")
   const [expandedLinks, setExpandedLinks] = useState<ClauseId>()
@@ -1694,7 +1696,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         {canWrite && stored && <InspectorPanel id={inspectorId} tab="checks" labelled hidden={shownTab !== "checks"}>
           <SavedDraftCheck saved={remote.confirmed} starter={stored.integrityStarter} href={stored.contractHref} unsaved={unsaved} />
           {stored.contractTests && <ContractTests saved={remote.confirmed} active={active} unsaved={unsaved}
-            manage={stored.contractTests} models={stored.modelChat} />}
+            manage={stored.contractTests} models={stored.modelChat} visible={shownTab === "checks"} onNotice={setTestNotice} />}
           {stored.dealHref && <Button type="button" variant="outline" disabled={unsaved} data-deal-open=""
             onClick={() => window.location.assign(stored.dealHref!)}>
             <FileSearch data-icon="inline-start" aria-hidden="true" />{dealText("title")}

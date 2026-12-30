@@ -9,6 +9,7 @@ export type PartyFact = {
   kind: "confirmed" | "unknown" | "hypothetical"
   text: string
   source: string
+  memory?: TestRef
 }
 export const counterparty = (role: ScenarioRole) => role === "supplier" ? "client" : "supplier"
 export type TestDefinition = {
@@ -34,7 +35,7 @@ export type ChainPassage = {
   links: { to: string; type: string }[]
 }
 export type TestChain = ChainPassage[]
-export type TestComparison = { before: TestChain; after: TestChain }
+export type TestComparison = { before: TestChain; after: TestChain; stamp: string }
 
 export function changedLinks(a: ChainPassage, b: ChainPassage) {
   const keys = (item: ChainPassage) => item.links.map(link => link.to + "/" + link.type).sort()
@@ -58,7 +59,34 @@ export type TestFinding = {
   evidence: TestCitation[]
 }
 export type TestAssessment = { summary: string; findings: TestFinding[]; conditional: boolean }
+export type MemoryInput = Pick<PartyFact, "kind" | "text" | "source"> & { clientId: string | null }
+export type MemoryFact = MemoryInput & TestRef & { updated: string }
+export type MemoryData = { facts: MemoryFact[]; clients: { id: string; name: string }[] }
+export type MemoryOperation =
+  | { action: "memory" }
+  | { action: "remember"; fact: MemoryInput; ref?: TestRef }
+  | { action: "forget"; ref: TestRef }
+export type MemoryResponse = ({ status: "memory" } & MemoryData) | { status: "invalid" | "stale" | "denied" | "limit" }
+
+export type HistoryCitation = Pick<ChainPassage, "key" | "href" | "number" | "contract" | "revision"> & { side: "before" | "after" }
+export type HistoryRun = {
+  id: string
+  date: string
+  version: number
+  revision: number
+  definition: TestDefinition
+  evaluation?: { assessment: TestAssessment; model: string; pence: number; citations: HistoryCitation[] }
+}
+export type ImpactReason = "wording" | "inputs" | "memory" | "unavailable" | "ai"
+export type TestImpact = TestRef & { reasons: ImpactReason[]; stamp?: string; checked?: { date: string; revision: number; ai: boolean } }
+export type TrackingOperation =
+  | { action: "impact"; revision: number }
+  | { action: "history" | "clearHistory"; test: TestRef }
+  | { action: "record"; revision: number; test: TestRef; stamp: string }
+  | { action: "replay"; test: TestRef; id: string }
+
 export type TestOperation =
+  | MemoryOperation | TrackingOperation
   | { action: "list" }
   | { action: "save"; revision: number; definition: TestDefinition; test?: TestRef }
   | { action: "delete"; test: TestRef }
@@ -66,6 +94,12 @@ export type TestOperation =
   | { action: "review"; revision: number; test: TestRef; locale: "en-GB" | "ru"; route: string; depth: ReasoningDepth; approval?: string }
 
 export type TestResponse =
+  | MemoryResponse
+  | { status: "impact"; tests: TestImpact[] }
+  | { status: "history"; runs: HistoryRun[] }
+  | { status: "replayed"; snapshot: TestComparison }
+  | { status: "recorded" }
+  | { status: "memoryChanged" }
   | { status: "listed"; tests: SavedTest[] }
   | { status: "saved"; test: SavedTest }
   | { status: "deleted" }

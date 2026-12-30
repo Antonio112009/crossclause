@@ -212,7 +212,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 
 - [ ] [API-009](docs/requirements/integrations.md#api-009) Share agent activity between the app and MCP · `draft` · `untested`
 - [ ] [AST-001](docs/requirements/assistant.md#ast-001) Ask, suggest and draft within any session · `draft` · `partial`
-- [ ] [AST-003](docs/requirements/assistant.md#ast-003) Manage memory · `draft` · `untested`
+- [ ] [AST-003](docs/requirements/assistant.md#ast-003) Manage memory · `draft` · `partial`
 - [ ] [AST-005](docs/requirements/assistant.md#ast-005) Resume or start scoped chat sessions · `draft` · `partial`
 - [ ] [AST-006](docs/requirements/assistant.md#ast-006) Mention sources with @ · `draft` · `untested`
 - [ ] [AST-007](docs/requirements/assistant.md#ast-007) Inspect and reverse AI actions · `draft` · `untested`

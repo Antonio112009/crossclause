@@ -13,7 +13,7 @@ import type { ContractScope } from "./contracts.ts"
 import { validRevision } from "./negotiation-assessment.ts"
 import { validUuid } from "./organisations.ts"
 
-type ChainOptions = { revision: number; baseline?: number; pins?: ChainPin[]; model?: boolean; lock?: boolean }
+type ChainOptions = { revision: number; baseline?: number; pins?: ChainPin[]; model?: boolean; lock?: boolean; cache?: ChainCache }
 type ChainResult = { status: "ready"; chain: TestChain; pins: ChainPin[] }
   | { status: "incomplete" | "size" | "stale" | "denied" }
 type Address = Pick<ChainPin, "projectId" | "contractId">
@@ -68,6 +68,9 @@ async function readDocument(client: PoolClient, organisationId: string, address:
 }
 
 type Document = NonNullable<Awaited<ReturnType<typeof readDocument>>>
+// A single read-only impact scan can share a parse of an agreement across tests.
+// Never reuse across transactions. Every walk still rechecks its grants and heads.
+export type ChainCache = Map<string, Document>
 
 // The walk can span several READ COMMITTED statements. Check every generation,
 // head and grant together before any passages can leave the transaction.
@@ -108,7 +111,7 @@ export async function testSourcesCurrent(client: PoolClient, scope: ContractScop
 }
 
 export async function readTestChain(client: PoolClient, scope: ContractScope, clause: ClauseId,
-  { revision, baseline, pins, model = false, lock = false }: ChainOptions): Promise<ChainResult> {
+  { revision, baseline, pins, model = false, lock = false, cache }: ChainOptions): Promise<ChainResult> {
   if (!validRevision(revision) || !isClauseId(clause) || (baseline !== undefined &&
       (!validRevision(baseline) || baseline > revision || pins))) return { status: "incomplete" }
   if (pins && (!pins.length || pins.length > maxPassages || pins.some(pin => !validRevision(pin.revision) ||
@@ -127,8 +130,10 @@ export async function readTestChain(client: PoolClient, scope: ContractScope, cl
       const pin = pinned?.get(id)
       if (pinned && !pin) return { status: "incomplete" }
       const selected = pin?.revision ?? (source === root ? baseline : undefined)
-      doc = await readDocument(client, scope.organisationId, source, selected, cutoff, lock)
+      const cacheKey = JSON.stringify([id, selected, cutoff])
+      doc = (!lock && cache?.get(cacheKey)) || await readDocument(client, scope.organisationId, source, selected, cutoff, lock)
       if (!doc) return { status: source === root && !selected ? "denied" : "incomplete" }
+      if (!lock && cache && cache.size < 100) cache.set(cacheKey, doc)
       if (pin && doc.pin.requestId !== pin.requestId) return { status: "incomplete" }
       if (source === root) {
         if (doc.head !== revision) return { status: "stale" }
