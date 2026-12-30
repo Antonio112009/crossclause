@@ -3,17 +3,20 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { flushSync } from "react-dom"
-import { BookOpen, ArrowUp, ArrowUpRight, Columns2, PanelsLeftBottom, ChevronDown, FileCheck2, Link2, ListChecks, MessageSquarePlus, Scale, Server, TextQuote } from "lucide-react"
+import { BookOpen, ArrowUp, ArrowUpRight, Columns2, PanelsLeftBottom, ChevronDown, FileCheck2, FileSearch, Link2, ListChecks, MessageSquarePlus, Scale, Server, TextQuote } from "lucide-react"
 import { useFormatter, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
-import { ModelQuestionPanel, type ModelDraft } from "@/components/model-question"
+import { ModelQuestionPanel, reviewDraft, type ModelDraft } from "@/components/model-question"
 import type { Editor } from "@tiptap/react"
 import { ChatSources } from "@/components/chat-sources"
 import { ResearchEvidence } from "@/components/legal-research"
 import type { ResearchTopic } from "@/lib/legal-research"
 import { AgentReview, matchesEdit, ReviewLink } from "@/components/agent-review"
+import { AgreementReview, recordReviewDecision } from "@/components/agreement-review"
 import { confirmAgentDecision } from "@/app/workspace/agent-decision"
+import { confirmReviewDecision } from "@/app/workspace/review-decision"
 import type { AgentDecision, AgentEdit } from "@/lib/agent-edits"
+import type { ReviewDecision, ReviewDecisionResult } from "@/lib/contract-review"
 import type { ConfirmedDraft, StoredDraft } from "@/lib/draft-save"
 import type { ModelChatOptions } from "@/lib/model-chat"
 import type { ClauseId } from "@/lib/contract"
@@ -94,6 +97,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
   const t = useTranslations("documentChat")
   const modelT = useTranslations("modelChat")
   const researchT = useTranslations("legalResearch")
+  const reviewT = useTranslations("agreementReview")
   const format = useFormatter()
   const messageId = useId()
   const [conversations, setConversations] = useState<Conversation[]>()
@@ -124,7 +128,10 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
   const needle = search.trim().toLocaleLowerCase()
   const visible = current?.messages.filter((message, index, all) =>
     !needle || [message, all[index % 2 ? index - 1 : index + 1]].some(item =>
-      item?.text.toLocaleLowerCase().includes(needle) || item?.edits?.some(edit => matchesEdit(edit, needle)))) ?? []
+      item?.text.toLocaleLowerCase().includes(needle) || item?.edits?.some(edit => matchesEdit(edit, needle)) ||
+      item?.review?.findings.some(finding => finding.edits.some(edit => matchesEdit(edit, needle)) ||
+        [finding.title, finding.party, finding.risk, finding.question, ...finding.evidence.map(item => item.quote)]
+          .some(field => field.toLocaleLowerCase().includes(needle))))) ?? []
   const canDecide = Boolean(agentTarget && editor && saved && !hidden && !restoring && !showSources)
   function closeSources() {
     setShowSources(false)
@@ -148,10 +155,14 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
     modelOptions?.fields.includes("document") ? "document" : undefined
   const canResearch = Boolean(onlineResearch && modelOptions?.research && modelOptions.purposes.includes("drafting") &&
     modelOptions.fields.includes("clause") && modelOptions.fields.includes("question"))
+  const canReview = Boolean(modelOptions?.purposes.includes("review") && modelOptions.fields.includes("document"))
   const activeModel = modelMode && modelOptions
-  const modelDraft = current && activeModel && (modelDrafts[current.id] ?? {
-    question: "", purpose: activeModel.purposes[0], field: "question" as const,
-  })
+  const modelDraft: ModelDraft | undefined = current && activeModel ? modelDrafts[current.id] ?? {
+    question: "", purpose: activeModel.purposes[0], field: "question",
+  } : undefined
+  function draftQuestion(prior?: ModelDraft) {
+    return prior?.consistency && prior.question === reviewT("prompt") ? "" : prior?.question ?? ""
+  }
   const prompts = [
     { icon: TextQuote, text: t("quoteClause"), available: Boolean(clause) },
     { icon: Link2, text: t("showLinks"), available: Boolean(clause) },
@@ -203,7 +214,11 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
   }, [])
   useEffect(() => {
     const messages = transcript.current
-    if (messages?.getClientRects().length && !messages.querySelector(".agent-review")) messages.scrollTop = messages.scrollHeight
+    if (!messages?.getClientRects().length || messages.querySelector(".agent-review")) return
+    const last = messages.lastElementChild
+    if (last?.querySelector("[data-agreement-review]")) {
+      messages.scrollTop += last.getBoundingClientRect().top - messages.getBoundingClientRect().top - 8
+    } else messages.scrollTop = messages.scrollHeight
   }, [current?.messages.length, selection])
 
   function prepareRequest() {
@@ -269,6 +284,30 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
     }
   }
 
+  async function decideReview(turn: string, finding: string, status: ReviewDecision["status"], reason?: string):
+    Promise<ReviewDecisionResult["status"]> {
+    if (!canDecide || !current || busy || pending.current) return "unavailable"
+    const request = prepareRequest()
+    try {
+      const result = await confirmReviewDecision(agentTarget, {
+        conversation: current.id, turn, finding, revision, status, ...(reason && { reason }),
+      })
+      if (request.signal.aborted) return "unavailable"
+      if (result.status !== "saved") return result.status
+      setConversations(previous => previous?.map(session => session.id !== current.id ? session : {
+        ...session, messages: session.messages.map(item => item.turnId !== turn || !item.review ? item : {
+          ...item, review: recordReviewDecision(item.review, finding, status, result),
+        }),
+      }))
+      if (result.update) onRevision(result.update)
+      return "saved"
+    } catch {
+      return "unavailable"
+    } finally {
+      finishRequest(request)
+    }
+  }
+
   async function send() {
     if (!current || !text || pending.current) return
     const request = prepareRequest()
@@ -313,7 +352,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
         <ChatSources target={agentTarget} online={Boolean(onlineResearch)} close={closeSources} />
       </div>}
     <div className="document-chat-thread" hidden={showSources}
-      data-empty-research={current && !current.messages.length && activeModel && modelDrafts[current.id]?.research ? true : undefined}>
+      data-empty-review={current && !current.messages.length && (modelDraft?.research || modelDraft?.consistency) ? true : undefined}>
       {(!conversations || restoring) && (problem === "loadFailed" ? <div>
         <p role="alert">{t("loadFailed")}</p>
         <Button size="sm" variant="outline" onClick={() => { setProblem(undefined); setAttempt(value => value + 1) }}>{t("retry")}</Button>
@@ -369,7 +408,11 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
                     t(message.role === "user" ? "you" : "assistant")}
                 </p>
                 {message.research && <strong>{researchT("preliminary", { ids: message.research.sources.join(", ") })}</strong>}
-                <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>
+                {message.review && message.usage && message.turnId
+                  ? <AgreementReview review={message.review} checked={message.usage.revision} summary={message.text} revision={revision}
+                    canDecide={canDecide} busy={busy} browse={browse}
+                    decide={(finding, status, reason) => decideReview(message.turnId!, finding, status, reason)} />
+                  : <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>}
                 {message.edits?.length === 0 && <p className="document-chat-speaker">{modelT("noEdits")}</p>}
                 {!!message.edits?.length && message.turnId && (reviewTurn === message.turnId
                   ? <AgentReview editor={editor} message={message} edits={message.edits} close={backToChat} online={Boolean(onlineResearch)}
@@ -388,7 +431,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
                   <ArrowUpRight aria-hidden="true" />{passage.label} · {t("revision", { revision: passage.revision })}
                 </Button>)}
                 {message.usage && <RequestDetails label={t("details")}>
-                  <p>{message.usage.provider} · {message.research ? researchT("action") : message.edits ? modelT("agent") : modelT(message.usage.purpose)} · {modelT(message.usage.depth)}</p>
+                  <p>{message.usage.provider} · {message.review ? reviewT("action") : message.research ? researchT("action") : message.edits ? modelT("agent") : modelT(message.usage.purpose)} · {modelT(message.usage.depth)}</p>
                   <time dateTime={message.usage.createdAt}>{format.dateTime(new Date(message.usage.createdAt),
                     { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })} UTC</time>
                   <p>{modelT(message.usage.field)}{message.usage.historyCount > 0 &&
@@ -404,8 +447,9 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
               <Button size="sm" variant="outline" disabled={busy} className="grow" onClick={() => {
                 setModelDrafts(previous => {
                   const existing = previous[current.id]
-                  return existing?.agent ? { ...previous, [current.id]: {
-                    question: existing.question, purpose: modelOptions.purposes[0], field: "question",
+                  return existing?.agent || existing?.consistency ? { ...previous, [current.id]: {
+                    question: draftQuestion(existing),
+                    purpose: modelOptions.purposes[0], field: "question",
                   } } : previous
                 })
                 setModelMode(true)
@@ -416,7 +460,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
               {modelOptions.purposes.includes("drafting") && agentField && <Button size="sm" disabled={busy || !saved}
                 className="grow" title={!saved ? modelT("saveFirst") : undefined} onClick={() => {
                   setModelDrafts(previous => ({ ...previous, [current.id]: {
-                    question: previous[current.id]?.question ?? "", purpose: "drafting", agent: true, field: agentField,
+                    question: draftQuestion(previous[current.id]), purpose: "drafting", agent: true, field: agentField,
                   } }))
                   setModelMode(true)
                 }}>
@@ -425,16 +469,28 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
               {canResearch && <Button size="sm" variant="outline" disabled={busy || !saved || !clause}
                 className="grow" title={!saved ? modelT("saveFirst") : researchT("action")} onClick={() => {
                   setModelDrafts(previous => ({ ...previous, [current.id]: {
-                    question: previous[current.id]?.question ?? "", purpose: "drafting", agent: true, field: "clause", research: "auto",
+                    question: draftQuestion(previous[current.id]), purpose: "drafting", agent: true, field: "clause", research: "auto",
                   } }))
                   setModelMode(true)
                 }}>
                 <Scale data-icon="inline-start" aria-hidden="true" />{researchT("action")}
               </Button>}
+              {canReview && <Button type="button" size="sm" variant="outline" className="grow" data-review-action
+                disabled={busy || !saved} title={!saved ? modelT("saveFirst") : undefined}
+                onClick={() => {
+                  setModelDrafts(previous => {
+                    const prior = previous[current.id]
+                    return { ...previous, [current.id]: prior?.consistency ? prior :
+                      reviewDraft(prior?.question.trim() ? prior.question : reviewT("prompt")) }
+                  })
+                  setModelMode(true)
+                }}>
+                <FileSearch data-icon="inline-start" aria-hidden="true" />{reviewT("action")}
+              </Button>}
             </div>}
 
             {activeModel && modelDraft ? <ModelQuestionPanel key={current.id} options={activeModel} revision={revision} clause={clause}
-              canResearch={canResearch} assessment={assessment}
+              canResearch={canResearch} canReview={canReview} assessment={assessment}
               conversation={current.id} saved={saved} resumed={current.messages.some(message => message.usage)} pending={busy} setPending={setBusy} close={() => setModelMode(false)}
               draft={modelDraft} update={value => setModelDrafts(previous => ({ ...previous, [current.id]: value }))}
               complete={session => {
@@ -444,7 +500,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
                 setSearch("")
                 const answer = session.messages.at(-1)
                 setReviewTurn(answer?.edits?.length ? answer.turnId : undefined)
-                if (!answer?.edits?.length) requestAnimationFrame(() => transcript.current?.lastElementChild?.scrollIntoView({ block: "nearest" }))
+                if (!answer?.edits?.length && !answer?.review) requestAnimationFrame(() => transcript.current?.lastElementChild?.scrollIntoView({ block: "nearest" }))
               }} /> : <form className="document-chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
               <p className="document-chat-scope">{t("revision", { revision })}{clause && " · " + clause.label}</p>
               <label className="sr-only" htmlFor={messageId}>{t("message")}</label>

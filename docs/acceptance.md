@@ -18,6 +18,8 @@ Create North Ltd and South Ltd with a Pilot project each. In North draft a servi
 
 Set clause 4.2 to “The Customer must pay each invoice within 30 calendar days of receipt.” Schedule A allows 14 from receipt for the same payment. First omit precedence, then add a specific advance-payment exception. Compare results. Repeat with unsupported governing law. Textual differences remain visible without legal conclusions.
 
+For [coordinated corrections](requirements/assistant.md#ast-004), give the same final invoice deadlines of 30 and 21 days. A deposit is due seven days after signing. Allow termination for late approval without specifying when approval is due. Ask for a 14-day final invoice period. Verify the two quotes and distinguish the missing approval deadline from the contradiction. Accept both invoice changes in one revision. The deposit and approval wording must stay unchanged. Repeat with a manual edit before acceptance and confirm neither correction is applied.
+
 <a id="c"></a>
 ## C. Missing heading and false citation
 

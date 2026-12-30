@@ -255,7 +255,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 <details>
 <summary>M1 · K · Contextual review — 0/22</summary>
 
-- [ ] [AST-004](docs/requirements/assistant.md#ast-004) Resolve contradictions on instruction · `draft` · `untested`
+- [ ] [AST-004](docs/requirements/assistant.md#ast-004) Resolve contradictions on instruction · `draft` · `partial`
 - [ ] [AST-008](docs/requirements/assistant.md#ast-008) Turn discussion into proposals and rationale · `draft` · `untested`
 - [ ] [AST-009](docs/requirements/assistant.md#ast-009) Review a contract section by section · `draft` · `untested`
 - [ ] [LNK-005](docs/requirements/connections.md#lnk-005) Explore the link map · `draft` · `untested`
@@ -263,7 +263,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [LNK-012](docs/requirements/connections.md#lnk-012) Explore reference chains on a link map · `draft` · `partial`
 - [ ] [LNK-013](docs/requirements/connections.md#lnk-013) Mark wording that depends on another clause · `draft` · `partial`
 - [ ] [LNK-014](docs/requirements/connections.md#lnk-014) Identify a clause by a short ID · `draft` · `partial`
-- [ ] [REV-004](docs/requirements/review.md#rev-004) Compare obligations · `draft` · `untested`
+- [ ] [REV-004](docs/requirements/review.md#rev-004) Compare obligations · `draft` · `partial`
 - [ ] [REV-005](docs/requirements/review.md#rev-005) Assess completeness · `draft` · `untested`
 - [ ] [REV-006](docs/requirements/review.md#rev-006) Review independently · `draft` · `untested`
 - [ ] [REV-007](docs/requirements/review.md#rev-007) Summarise the agreement · `draft` · `untested`

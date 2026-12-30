@@ -38,6 +38,10 @@ Store a contract decision as an entry in the clause’s [rationale](drafting.md#
 
 Explain each conflict using [alignment checks](review.md#rev-017). When instructed, automatically repair one or more unambiguous conflicts in a separate draft. Explain each substitution, show the diff, affected clauses and recheck results. Ask when a commercial decision or legal applicability is uncertain.
 
+**Coordinated corrections in chat.** In a [whole agreement review](review.md#rev-004), keep all changes needed to resolve one finding together. Require drafting permission for the model to propose edits. Only propose changes in the cited clauses. If commercial intent is unclear, ask for a decision and leave the finding without edits. Apply the same anchoring, explanation, replacement and total edit limits as [individual suggestions](#ast-001). Show all before and after pairs, reasons and expected effects before confirmation. The author may accept the complete set or reject it with a reason. No caller can apply just one part.
+
+Use one server transaction for the shared proposals and decisions. Acceptance creates one attributed revision for all replacements. Rejection creates no revision. A repeated identical decision returns the recorded result. Keep explanations of the risk, private quotes and questions in chat. A newer revision invalidates pending sets unless every intervening revision was an accepted, independent set in this same review and neither set changes a clause cited by the other. Recheck the head, the user's access and all original passages at decision time. On any mismatch, preserve the draft, do not publish partial proposals and offer a fresh review. Retain the original review as historical evidence.
+
 **Acceptance.** Given an agreed 14-day term, repair inconsistent references to that payment but preserve separate deposit dates. Never invent an agreed term. Stop on base revision changes. Allow undo and preserve approved snapshots.
 
 <a id="ast-005"></a>

@@ -22,6 +22,22 @@ export type EditControls = {
   problem?: { id: string; status: "stale" | "invalid" | "unavailable" | "moved" }
 }
 
+export function EditComparison({ edit }: { edit: AgentEdit }) {
+  const t = useTranslations("agentEdits")
+  return <>
+    <dl className="agent-comparison">
+      <dt className="document-chat-speaker">{t("before")}</dt>
+      <dd><del className="whitespace-pre-wrap" dir="auto">{edit.original}</del></dd>
+      <dt className="document-chat-speaker">{t("after")}</dt>
+      <dd><ins className="font-medium whitespace-pre-wrap no-underline" dir="auto">{edit.replacement}</ins></dd>
+    </dl>
+    <div className="grid grid-cols-1 gap-1 border-t border-border pt-2">
+      <p><strong>{t("why")}</strong> <bdi className="whitespace-pre-wrap">{edit.reason}</bdi></p>
+      <p><strong>{t("effect")}</strong> <bdi className="whitespace-pre-wrap">{edit.expectedEffect}</bdi></p>
+    </div>
+  </>
+}
+
 export function AgentEditCard({ edit, number, total, research, online, ...controls }: EditControls & {
   research?: LegalResearch
   online: boolean
@@ -41,17 +57,8 @@ export function AgentEditCard({ edit, number, total, research, online, ...contro
       </span>
       <bdi>{edit.label}</bdi>
     </h4>
-    <dl className="agent-comparison">
-      <dt className="document-chat-speaker">{t("before")}</dt>
-      <dd><del className="whitespace-pre-wrap" dir="auto">{edit.original}</del></dd>
-      <dt className="document-chat-speaker">{t("after")}</dt>
-      <dd><ins className="font-medium whitespace-pre-wrap no-underline" dir="auto">{edit.replacement}</ins></dd>
-    </dl>
-    <div className="grid grid-cols-1 gap-1 border-t border-border pt-2">
-      <p><strong>{t("why")}</strong> <bdi className="whitespace-pre-wrap">{edit.reason}</bdi></p>
-      <p><strong>{t("effect")}</strong> <bdi className="whitespace-pre-wrap">{edit.expectedEffect}</bdi></p>
-      <p className="document-chat-speaker">{t("judgement")}</p>
-    </div>
+    <EditComparison edit={edit} />
+    <p className="document-chat-speaker">{t("judgement")}</p>
     {research && !!edit.sources?.length && <EditEvidence snapshot={research} sources={edit.sources} online={online} />}
     {edit.status === "pending"
       ? <EditDecision key={controls.revision} {...controls} edit={edit} number={number} />

@@ -37,6 +37,7 @@ export type ModelQuestion = {
   conversation: string
   includeHistory?: boolean
   agent?: boolean
+  consistency?: true
   research?: ResearchTopic
   route?: string
   depth?: ReasoningDepth
@@ -62,6 +63,6 @@ export type ModelUsage = {
 }
 export type ModelResult =
   | { status: "preview"; model: string; provider: string; origin: string; depth: ReasoningDepth; bytes: number; input: string; instructions: string
-      maxPence: number; pencePerDollar: number; approval: string; historyCount: number; research?: ResearchSnapshot }
+      maxPence: number; pencePerDollar: number; approval: string; historyCount: number; research?: ResearchSnapshot; clauseCount?: number }
   | { status: "answered"; conversation: Conversation }
-  | { status: "denied" | "budget" | "size" | "retention" | "expired" | "duplicate" | "unavailable" | "uncertain" | "withheld" | "invalidEdits" | "researchScope" | "researchUnavailable" | "invalidResearch" }
+  | { status: "denied" | "budget" | "size" | "retention" | "expired" | "duplicate" | "unavailable" | "uncertain" | "withheld" | "invalidEdits" | "researchScope" | "researchUnavailable" | "invalidResearch" | "reviewScope" | "invalidReview" }

@@ -9,7 +9,7 @@ import { proposalExplanationLimit, proposalReplacement, proposalReplacementLimit
 import { normaliseRationaleText } from "../lib/clause-rationale.ts"
 import { editorDocument, excerpt, extensions, previewClauseProposalEdits, targetTitle, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
 
-const maxEdits = 8
+export const maxEdits = 8
 const answerLimit = 524288
 const reasonLimit = 1200 // Reserve space for attribution in the shared proposal.
 const schema = getSchema(extensions)
@@ -41,12 +41,12 @@ export const researchInstructions = [
   "If the topic is mismatched, explain why the supplied sections are insufficient and return no edits.",
 ].join(" ")
 
-function exact(value: unknown, keys: string[]): value is Record<string, unknown> {
+export function exact(value: unknown, keys: string[]): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value) &&
     Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key))
 }
 
-function prose(value: unknown, limit: number) {
+export function prose(value: unknown, limit: number) {
   if (typeof value !== "string" || value.length > limit || /[\ud800-\udfff\ufffe\uffff]|<[a-z/!?][^<>]*>/iu.test(value)) return null
   return normaliseRationaleText(value, limit)
 }
@@ -68,7 +68,7 @@ function anchor(clause: Node, displayed: string, quote: string) {
   return from ? { from, to: from + quote.length } : null
 }
 
-const editKeys = ["clause", "original", "replacement", "reason", "expectedEffect"]
+export const editKeys = ["clause", "original", "replacement", "reason", "expectedEffect"]
 
 function citations(value: unknown, allowed: string[]): value is string[] {
   return Array.isArray(value) && value.length > 0 && value.length <= allowed.length &&
