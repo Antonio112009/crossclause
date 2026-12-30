@@ -1387,11 +1387,24 @@ a.work-reason:hover { text-decoration: underline; text-underline-offset: 3px; }
 .chat-model-question > label { align-items: start; }
 .chat-model-question > label > span:not(.sr-only) { font-size: 12px; }
 .chat-model-question p { line-height: 1.35; }
+.document-chat-thread:has([data-attack-action][aria-pressed=true]) > .chat-discussion { min-height: 84px; }
+.chat-compose-area:has([data-attack-action][aria-pressed=true]) { max-height: max(57%, 100% - 186px); }
 .document-chat-thread[data-empty-review] > .chat-discussion { display: none; }
 .document-chat-thread[data-empty-review] > .chat-compose-area { flex: 1; min-height: 0; max-height: none; align-content: start; }
-.chat-model:has([data-review-action]) { grid-template-columns: minmax(0, 1fr); }
-.chat-model:has([data-review-action]) .chat-model-question > button:first-child { grid-area: auto; }
-.chat-model-actions [data-review-action] { flex-grow: 1; }
+.chat-model:has([data-review-action], [data-attack-action]) { grid-template-columns: minmax(0, 1fr); }
+.chat-model:has([data-review-action], [data-attack-action]) .chat-model-question > button:first-child { grid-area: auto; }
+.chat-model-actions [data-review-action], .chat-model-actions [data-attack-action][aria-pressed=true] { flex-grow: 1; }
+.chat-compose-area [data-attack-action]:not([aria-pressed]) { color: var(--primary); background: var(--muted); }
+.chat-compose-area [data-attack-action]:hover:not([disabled]) { border-color: var(--primary); }
+.dispute-arguments, .dispute-context {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; line-height: 1.42;
+}
+.dispute-arguments dt, .dispute-context dt { font-size: 12px; color: var(--soft); font-weight: 600; }
+.dispute-arguments { gap: 0; }
+.dispute-arguments > div { padding: 7px 9px; border-inline-start: 3px solid var(--border); }
+.dispute-arguments [data-exchange=defence] { background: var(--muted); border-color: var(--primary); }
+.dispute-arguments [data-exchange=defence] dt, .dispute-context [data-exchange=question] dt { color: var(--primary); }
+.dispute-context [data-exchange=question] { border-radius: 6px; background: var(--muted); padding: 7px 9px; }
 .review-finding[data-severity="high"] .review-severity {
   color: var(--foreground); background: color-mix(in srgb, #ed9255 22%, var(--background)); border-radius: 4px; padding-inline: 4px;
 }

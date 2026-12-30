@@ -3,16 +3,18 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useFormatter, useTranslations } from "next-intl"
-import { ArrowLeft, ArrowUp, ArrowUpRight, ChevronDown, FileSearch, ListChecks, Scale, SlidersHorizontal } from "lucide-react"
+import { ArrowLeft, ArrowUp, ArrowUpRight, ChevronDown, FileSearch, ListChecks, Scale, ShieldAlert, SlidersHorizontal } from "lucide-react"
 import { askModel } from "@/app/workspace/model-question"
+import { AttackFields, AttackSummary } from "@/components/contract-attack"
 import { ResearchDisclosure, ResearchEvidence } from "@/components/legal-research"
 import { Button } from "@/components/ui/button"
+import { validAttackRoles } from "@/lib/contract-attack"
 import type { Conversation } from "@/lib/document-conversation"
 import { depthFor, modelFor, reasoningDepths, type ReasoningDepth, type ModelChatOptions, type ModelQuestion, type ModelResult } from "@/lib/model-chat"
 import type { AiPurpose } from "@/lib/ai-policy"
 import { researchTopics, suggestTopic, type ResearchTopic } from "@/lib/legal-research"
 
-export type ModelDraft = Pick<ModelQuestion, "question" | "purpose" | "field" | "route" | "depth" | "agent" | "consistency"> & {
+export type ModelDraft = Pick<ModelQuestion, "question" | "purpose" | "field" | "route" | "depth" | "agent" | "consistency" | "attack"> & {
   research?: ResearchTopic | "auto"
 }
 
@@ -20,12 +22,13 @@ export function reviewDraft(question: string): ModelDraft {
   return { question, purpose: "review", field: "document", consistency: true }
 }
 
-export function ModelQuestionPanel({ options, revision, clause, canResearch, canReview, assessment, conversation, saved, resumed, draft, update, complete, pending, setPending, close }: {
+export function ModelQuestionPanel({ options, revision, clause, canResearch, canReview, toggleAttack, assessment, conversation, saved, resumed, draft, update, complete, pending, setPending, close }: {
   options: ModelChatOptions
   revision: number
   clause?: { id: string; label: string; topic?: ResearchTopic }
   canResearch: boolean
   canReview: boolean
+  toggleAttack: () => void
   assessment?: string | null
   conversation: string
   saved: boolean
@@ -41,9 +44,10 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
   const chat = useTranslations("documentChat")
   const research = useTranslations("legalResearch")
   const review = useTranslations("agreementReview")
+  const challenge = useTranslations("contractAttack")
   const format = useFormatter()
   const pounds = (pence: number) => format.number(pence / 100, { style: "currency", currency: "GBP" })
-  const { research: choice, ...request } = draft
+  const { research: choice, attack, ...request } = draft
   const { purpose, field, question, agent, consistency: reviewing } = request
   const researching = choice !== undefined
   const fixedScope = researching || reviewing
@@ -52,7 +56,8 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
   const agentField = options.fields.includes("clause") && clause ? "clause" : options.fields.includes("document") ? "document" : null
   const canSuggest = options.purposes.includes("drafting") && agentField
   const blocked = (agent && (!saved || field === "question")) || (researching && (!canResearch || !clause || !topic)) ||
-    (reviewing && (!canReview || !saved))
+    (reviewing && (!canReview || !saved)) || (attack && (!reviewing || !validAttackRoles(attack.protectedParty, attack.opponent) ||
+      (attack.focus !== undefined && attack.focus !== clause?.id)))
   const preset = modelFor(purpose, options.routes)
   const available = options.models.filter(model => model.id === preset || options.routes?.choices?.includes(model.id))
   const selected = available.find(model => model.id === (draft.route ?? preset))
@@ -71,6 +76,10 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
   const input: ModelQuestion = {
     ...request, route: selected?.id, depth, conversation, includeHistory: !fixedScope && includeHistory, revision,
     clause: field === "clause" ? clause?.id : undefined, ...(topic && { research: topic }),
+    ...(attack && { attack: {
+      profile: attack.profile, protectedParty: attack.protectedParty.trim(), opponent: attack.opponent.trim(),
+      ...(attack.focus && { focus: attack.focus }),
+    } }),
   }
   const result = !blocked && last && last.input.revision === revision && last.input.clause === input.clause &&
     last.input.research === topic && last.input.consistency === reviewing ? last.result : undefined
@@ -127,7 +136,7 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
         }}>
         <Scale data-icon={researching ? "inline-start" : undefined} aria-hidden="true" />{researching && research("action")}
       </Button>}
-      {(canReview || reviewing) && <Button type="button" variant="outline" size="sm" className="model-agent-toggle"
+      {!attack && (canReview || reviewing) && <Button type="button" variant="outline" size="sm" className="model-agent-toggle"
         data-review-action aria-pressed={Boolean(reviewing)} disabled={pending || (!reviewing && !saved)}
         onClick={() => {
           setLast(undefined)
@@ -138,9 +147,15 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
         }}>
         <FileSearch data-icon="inline-start" aria-hidden="true" />{review("action")}
       </Button>}
+      {(canReview || attack) && <Button type="button" variant="outline" size={attack ? "sm" : "icon-sm"}
+        data-attack-action className="model-agent-toggle" aria-label={challenge("action")} title={challenge("action")}
+        aria-pressed={Boolean(attack)} disabled={pending || (!attack && !saved)} onClick={toggleAttack}>
+        <ShieldAlert data-icon={attack ? "inline-start" : undefined} aria-hidden="true" />
+        {attack && challenge("action")}
+      </Button>}
     </div>
     {agent && (!researching || !saved) && <p className="document-chat-speaker" role="status">{t(saved ? "agentHelp" : "saveFirst")}</p>}
-    {reviewing && <p className="document-chat-speaker" role="status">
+    {reviewing && (!attack || !saved || !options.purposes.includes("drafting")) && <p className="document-chat-speaker" role="status">
       {saved ? review(options.purposes.includes("drafting") ? "withEdits" : "readOnly") : t("saveFirst")}
     </p>}
     {!resumed && !fixedScope && <p className="document-chat-speaker">{t("privateHistory")}</p>}
@@ -202,17 +217,20 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
           </select>
         </label>
       </div>
-      <p className="document-chat-speaker">{(reviewing || (!expanded && !agent)) && t(field) + " · "}{t("revision", { revision })}{field === "clause" && clause && " · " + clause.label}</p>
+      <p className="document-chat-speaker">{attack ? challenge("scope") + " · " :
+        (reviewing || (!expanded && !agent)) && t(field) + " · "}{t("revision", { revision })}{field === "clause" && clause && " · " + clause.label}</p>
+      {attack && <AttackFields attack={attack} clause={clause} pending={pending}
+        update={value => { setLast(undefined); update({ ...draft, attack: value }) }} />}
       {!fixedScope && options.fields.includes("history") && <label className="flex items-start gap-2">
         <input type="checkbox" className="size-4 shrink-0 accent-primary" disabled={pending} checked={includeHistory} onChange={event => setIncludeHistory(event.target.checked)} />
         <span>{t("includeHistory")}{(expanded || includeHistory) && <small className="document-chat-speaker block">{t("historyHelp")}</small>}</span>
       </label>}
       <div className="chat-model-input" data-compact={compact}>
         <label className="grid min-w-0 gap-1">
-          <span className="sr-only">{t("prompt")}</span>
-          <textarea placeholder={researching ? research("prompt") : agent ? t("agentPrompt") : resumed ? chat("followUp") : t("prompt")}
+          <span className={attack ? undefined : "sr-only"}>{t("prompt")}</span>
+          <textarea placeholder={attack ? challenge("scenario") : researching ? research("prompt") : agent ? t("agentPrompt") : resumed ? chat("followUp") : t("prompt")}
             value={question} onChange={event => update({ ...draft, question: event.target.value })} disabled={pending}
-            rows={reviewing ? 4 : resumed ? 2 : 3} maxLength={6000} required />
+            rows={attack ? 3 : reviewing ? 4 : resumed ? 2 : 3} maxLength={6000} required />
         </label>
         {researching && <>
           <label className="grid gap-1">{research("topic")}
@@ -234,11 +252,16 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
       </div>
     </form>
     {pending ? <p role="status">{t("working")}</p> : result?.status === "preview" ?
-      <div ref={preview} data-review-preview={reviewing} className="grid min-w-0 gap-2 rounded-lg border border-border bg-muted p-3">
+      <div ref={preview} data-review-preview={reviewing} data-attack-preview={attack ? true : undefined}
+        className="grid min-w-0 gap-2 rounded-lg border border-border bg-muted p-3">
         <strong>{t("destination", { origin: result.origin })}</strong>
         <code>{result.model} · {t(result.depth)}</code>
         {agent && !researching && <p className="font-medium">{t("agentPreview")}</p>}
         <p>{t("volume", { bytes: result.bytes, charge: pounds(result.maxPence) })}</p>
+        {input.attack && <>
+          <AttackSummary attack={input.attack} focusLabel={input.attack.focus ? clause?.label : undefined} />
+          <p>{challenge("preview")}</p>
+        </>}
         {reviewing && result.clauseCount !== undefined && <p>{review("preview", { count: result.clauseCount, revision })}</p>}
         {result.research && <ResearchEvidence snapshot={result.research} online={canResearch} />}
         {includeHistory && <p>{t("historyCount", { count: result.historyCount })}</p>}
@@ -253,6 +276,8 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
         <Button type="button" className="mt-1 h-auto min-h-9 min-w-0 whitespace-normal wrap-anywhere" onClick={() => void run(result.approval)}>
           {t("send", { provider: result.provider })}<ArrowUpRight data-icon="inline-end" aria-hidden="true" />
         </Button>
-      </div> : result && result.status !== "answered" && <p className="identity-error" role="alert">{t(result.status)}</p>}
+      </div> : result && result.status !== "answered" && <p className="identity-error" role="alert">
+        {attack && result.status === "invalidReview" ? challenge("invalid") : t(result.status)}
+      </p>}
   </div>
 }

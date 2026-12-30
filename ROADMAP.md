@@ -283,12 +283,12 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 <details>
 <summary>M1 · L · Scenarios — 0/11</summary>
 
-- [ ] [REV-012](docs/requirements/review.md#rev-012) Attack My Contract · `draft` · `untested`
+- [ ] [REV-012](docs/requirements/review.md#rev-012) Attack My Contract · `draft` · `partial`
 - [ ] [REV-013](docs/requirements/review.md#rev-013) Clarify contextual risks and replay scenarios · `draft` · `untested`
 - [ ] [REV-014](docs/requirements/review.md#rev-014) Ask What If · `draft` · `untested`
 - [ ] [REV-015](docs/requirements/review.md#rev-015) Change one assumption in conversation · `draft` · `untested`
 - [ ] [REV-016](docs/requirements/review.md#rev-016) Map scenario coverage · `draft` · `untested`
-- [ ] [SIM-001](docs/requirements/scenarios.md#sim-001) Simulate multiple rounds · `draft` · `untested`
+- [ ] [SIM-001](docs/requirements/scenarios.md#sim-001) Simulate multiple rounds · `draft` · `partial`
 - [ ] [SIM-002](docs/requirements/scenarios.md#sim-002) Assess both positions · `draft` · `untested`
 - [ ] [SIM-003](docs/requirements/scenarios.md#sim-003) Run a scenario collection · `draft` · `untested`
 - [ ] [SIM-004](docs/requirements/scenarios.md#sim-004) Turn experience into future checks · `draft` · `untested`

@@ -5,6 +5,7 @@ import { clauseOutline } from "../lib/clause-hierarchy.ts"
 import { excerpt, isClauseId, readClauseProposalPassage, readDraft } from "../lib/contract.ts"
 import { contractRevisionNumber } from "../lib/contract-links.ts"
 import { independentReviewFindings, type ContractReview, type ReviewDecision, type ReviewDecisionResult, type ReviewFinding } from "../lib/contract-review.ts"
+import { maxChallenges, readDispute, validAttack } from "./contract-attack.ts"
 import { documentConversationsEnabled } from "./chat-enabled.ts"
 import { prepareClauseProposalDecisions } from "./clause-proposal-decisions.ts"
 import { prepareClauseProposal } from "./clause-proposals.ts"
@@ -17,7 +18,13 @@ const proposalReason = (model: string, edit: AgentEdit) => "AI · " + model + " 
 
 // These IDs and original passages come from the private turn, never the decision request.
 export function validReviewGroups(review: ContractReview, revision: number) {
-  if (!Array.isArray(review.findings) || review.findings.length > 6) return false
+  const { attack } = review
+  if (!Array.isArray(review.findings) || review.findings.length > (attack ? maxChallenges : 6)) return false
+  if (attack !== undefined) {
+    if (!attack) return false
+    const { focusLabel, ...setup } = attack
+    if (!validAttack(setup) || (setup.focus ? !focusLabel : focusLabel !== undefined)) return false
+  }
   const ids = new Set<string>()
   let count = 0
   for (const finding of review.findings) {
@@ -25,7 +32,11 @@ export function validReviewGroups(review: ContractReview, revision: number) {
         !Array.isArray(finding.evidence)) return false
     ids.add(finding.id)
     const cited = new Set(finding.evidence.map(item => item?.clause))
-    if (cited.size < 2 || cited.size !== finding.evidence.length || finding.evidence.some(item => !isClauseId(item?.clause) || item.revision !== revision ||
+    if (attack) {
+      if (!readDispute(finding.dispute) || finding.kind !== "risk" || finding.party !== attack.protectedParty ||
+          !finding.question || (attack.focus && !finding.evidence.some(source => source?.clause === attack.focus))) return false
+    } else if (finding.dispute !== undefined) return false
+    if (cited.size < (attack ? 1 : 2) || cited.size !== finding.evidence.length || finding.evidence.some(item => !isClauseId(item?.clause) || item.revision !== revision ||
         typeof item.quote !== "string" || !item.quote.trim())) return false
     for (const edit of finding.edits) {
       if (!identifier(edit?.id) || ids.has(edit.id) || edit.status !== "pending" ||

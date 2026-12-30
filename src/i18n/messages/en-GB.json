@@ -560,6 +560,74 @@
     "jumpsUnavailable": "Clause jumps are unavailable for these pages.",
     "imageUnavailable": "Page image unavailable"
   },
+  "contractAttack": {
+    "action": "Attack My Contract",
+    "profile": "Opponent profile",
+    "supplier": "Supplier",
+    "client": "Client",
+    "protectedParty": "Protected party",
+    "opponent": "Opponent",
+    "swap": "Swap roles",
+    "roleError": "Use two distinct roles with at least one letter or digit each. Limit each to {count} characters.",
+    "focus": "Focus on active clause",
+    "focusLabel": "Focus",
+    "focusChanged": "The selected clause is no longer active. Return to it or clear the focus before previewing.",
+    "whole": "Whole agreement",
+    "scope": "One model plays both sides. Even with a focus, it receives all clauses to check for other protections.",
+    "prompt": "Test the strongest challenge to our position. What could change the outcome?",
+    "scenario": "Describe the opponent’s goal or a hypothetical event.",
+    "preview": "The model also receives the profile, role names and any focus number. It simulates one exchange per challenge.",
+    "limitations": "One model played both sides. These scenarios are hypothetical. They cannot establish intent or predict a ruling.",
+    "none": "The model reported no supported challenge. Other risks may remain.",
+    "reuse": "Reuse scenario",
+    "sharing": "Check the wording and explanations before sharing. The model may have paraphrased private details.",
+    "invalid": "The simulated exchange could not be verified. No findings or edits were saved. Check your usage and budget before trying again.",
+    "evidence": "Agreement wording",
+    "profiles": {
+      "difficult": {
+        "name": "Difficult client",
+        "strategy": "Press for extra work at the agreed price by testing scope and acceptance terms."
+      },
+      "nonPayment": {
+        "name": "Non-paying client",
+        "strategy": "Challenge when payment falls due, including silence after delivery and disputed invoices."
+      },
+      "negotiator": {
+        "name": "Aggressive negotiator",
+        "strategy": "Seek concessions using unilateral changes, unequal exit rights or remedies."
+      },
+      "counsel": {
+        "name": "Opposing counsel",
+        "strategy": "Argue a competing reading using exceptions, notices, proof and precedence."
+      },
+      "compliance": {
+        "name": "Compliance reviewer",
+        "strategy": "Test contractual duties, records and audit rights. External rules are outside this check."
+      },
+      "neutral": {
+        "name": "Neutral reviewer",
+        "strategy": "Test reciprocity, one-sided protections and practical costs for both parties."
+      },
+      "future": {
+        "name": "Future dispute",
+        "strategy": "Test renewal, handover and obligations that may survive termination."
+      }
+    },
+    "exchange": {
+      "event": "Hypothetical event",
+      "assumption": "Assumption",
+      "objective": "Objective",
+      "claim": "Claim",
+      "defence": "Defence",
+      "reply": "Reply",
+      "missingEvidence": "Missing evidence",
+      "risk": "Risk",
+      "counterRisk": "Risk",
+      "question": "Decisive question",
+      "compromise": "Possible compromise",
+      "tradeOff": "Trade-off"
+    }
+  },
   "agreementReview": {
     "action": "Review agreement",
     "prompt": "Compare obligations, deadlines and exceptions across clauses. Flag conflicts and risks for each party.",

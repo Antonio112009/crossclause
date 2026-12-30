@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { AttackSetup, Dispute } from "./contract-attack.ts"
 import type { AgentEdit } from "./agent-edits.ts"
 import type { ChatPassage } from "./document-conversation.ts"
 
@@ -10,11 +11,13 @@ export type ReviewFinding = {
   party: string
   risk: string
   question: string
+  dispute?: Dispute
   evidence: (ChatPassage & { quote: string })[]
   edits: AgentEdit[]
 }
 export type ContractReview = {
   clauseCount: number
+  attack?: AttackSetup & { focusLabel?: string }
   findings: ReviewFinding[]
 }
 
