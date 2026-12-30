@@ -18,18 +18,19 @@ function storedWidth(key: string, { minimum, maximum, reset }: typeof ordinary) 
   return reset
 }
 
-export function useInspectorWidth(inspectorKey: string, chatFocus: boolean) {
+export function useInspectorWidth(inspectorKey: string, chatFocus: boolean, chatting: boolean) {
   const [normalWidth, setNormalWidth] = useState(ordinary.reset)
   const [chatWidth, setChatWidth] = useState(focused.reset)
   const [chatLimit, setChatLimit] = useState(focused.maximum)
   const [previewWidth, preview] = useState<number>()
+  const normalReset = chatting ? 360 : ordinary.reset
   const normalKey = inspectorKey + ":width"
   const chatKey = inspectorKey + ":chat-width"
 
   useEffect(() => {
-    setNormalWidth(storedWidth(normalKey, ordinary))
+    setNormalWidth(storedWidth(normalKey, { ...ordinary, reset: normalReset }))
     setChatWidth(storedWidth(chatKey, focused))
-  }, [normalKey, chatKey])
+  }, [normalKey, chatKey, normalReset])
 
   useEffect(() => {
     // Know the limit before the layout switch measures the caret. Never persist a viewport clamp.

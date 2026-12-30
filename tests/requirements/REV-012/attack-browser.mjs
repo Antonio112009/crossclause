@@ -89,7 +89,8 @@ try {
 
   await page.getByTestId("canvas").getByText(agreement[0].text, { exact: true }).first().click()
   await open.click()
-  await button(chat, "Attack My Contract").click()
+  await button(chat, "Tools").click()
+  await chat.getByRole("menuitem", { name: "Attack My Contract", exact: true }).click()
   const profile = chat.getByRole("combobox", { name: "Opponent profile" })
   const protectedParty = textbox("Protected party")
   const opponent = textbox("Opponent")

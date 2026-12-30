@@ -68,7 +68,7 @@ Decision of 24 December 2026: quick search uses the same dialogue as the editorâ
 
 ## Link map
 
-The [link map](requirements/connections.md#lnk-012) uses the blue workspace surface. Read it from left to right in the direction of possible impact. A change to delivery can affect acceptance, which in turn can affect support. Solid curves join the selected card to its direct neighbours. A dashed branch joins an indirect result to the next clause on its route. Keep the words that establish the relationship on the card. On narrow screens the headings and named routes carry the same meaning without the diagram.
+The [link map](requirements/connections.md#lnk-012) uses the blue workspace surface. The reference graph groups draggable clause cards inside dashed contract boundaries. Arrows run from the wording making a reference to its target. Keep the selected text beside the canvas. Label the direction explicitly when switching to edit impact, where the reader follows possible consequences instead. A change to delivery can affect acceptance, which in turn can affect support. Solid curves join the selected card to its direct neighbours. A dashed branch joins an indirect result to the next clause on its route. Keep the words that establish the relationship on the card. On narrow screens the headings and named routes carry the same meaning without the diagram.
 
 In the [inspector](requirements/interface.md#ux-007), lead with the current clause number and title. Keep the stable ID secondary and the map action nearby. Use distinct group headings for references and affected clauses. Keep the same visual distinction for indirect dependencies as on the map.
 

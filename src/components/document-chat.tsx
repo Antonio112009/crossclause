@@ -3,7 +3,10 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { flushSync } from "react-dom"
-import { BookOpen, ArrowUp, ArrowUpRight, Columns2, PanelsLeftBottom, ChevronDown, FileCheck2, FileSearch, Link2, ListChecks, MessageSquarePlus, MessagesSquare, Scale, Server, ShieldAlert, TextQuote } from "lucide-react"
+import { Menu } from "@base-ui/react/menu"
+import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, ChevronDown, ChevronUp, Columns2, FileCheck2, FileSearch, Link2,
+  ListChecks, MessageSquare, MessageSquarePlus, MessagesSquare, PanelsLeftBottom, Scale, Search, Server, ShieldAlert,
+  TextQuote, X } from "lucide-react"
 import { useFormatter, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { ModelQuestionPanel, reviewDraft, type ModelDraft } from "@/components/model-question"
@@ -24,6 +27,7 @@ import type { ModelChatOptions } from "@/lib/model-chat"
 import type { ClauseId } from "@/lib/contract"
 
 import type { ChatPassage, Conversation, ConversationQuestion } from "@/lib/document-conversation"
+import "./document-chat.css"
 export type { ChatPassage } from "@/lib/document-conversation"
 
 export type DocumentChatSource = {
@@ -119,6 +123,9 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
   const [attackSession, setAttackSession] = useState<string>()
   const [attackDrafts, setAttackDrafts] = useState<Record<string, ModelDraft | undefined>>({})
   const [search, setSearch] = useState("")
+  const [searching, setSearching] = useState(false)
+  const searchButton = useRef<HTMLButtonElement>(null)
+  const toolsPortal = useRef<HTMLDivElement>(null)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [attempt, setAttempt] = useState(0)
   const [problem, setProblem] = useState<"loadFailed" | "startFailed" | "sendFailed">()
@@ -143,6 +150,11 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
           ...finding.evidence.map(item => item.quote), item.review?.attack?.opponent ?? ""]
           .some(field => field.toLocaleLowerCase().includes(needle))))) ?? []
   const canDecide = Boolean(agentTarget && editor && saved && !hidden && !restoring && !showSources)
+  function closeSearch() {
+    setSearching(false)
+    setSearch("")
+    searchButton.current?.focus({ preventScroll: true })
+  }
   function closeSources() {
     setShowSources(false)
     requestAnimationFrame(() => sourcesButton.current?.focus({ preventScroll: true }))
@@ -187,6 +199,40 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
   function draftQuestion(prior?: ModelDraft) {
     return prior?.consistency && prior.question === reviewT("prompt") ? "" : prior?.question ?? ""
   }
+  const questionLabel = t(modelOptions?.models.every(item => item.provider === "OpenAI") ? "modelQuestion" : "askModel")
+  const canEdit = Boolean(modelOptions?.purposes.includes("drafting") && agentField)
+  const task = attacking ? "attack" : modelDraft?.research ? "research" : modelDraft?.consistency ? "review" :
+    modelDraft?.agent ? "edit" : "question"
+  const taskLabel = { attack: attackT("action"), review: reviewT("action"), research: researchT("action"),
+    edit: modelT("agent"), question: questionLabel }
+  const hasTools = canEdit || canResearch || canReview || canSimulate
+  function chooseTask(next: typeof task) {
+    if (!current || !modelOptions || busy) return
+    if (next === "attack") return startAttack()
+    const previous = modelDrafts[current.id]
+    const question = draftQuestion(previous)
+    let value: ModelDraft
+    if (next === "review") {
+      value = previous?.consistency ? previous : reviewDraft(question.trim() ? question : reviewT("prompt"))
+    } else if (next === "research") {
+      value = { question, purpose: "drafting", agent: true, field: "clause", research: "auto" }
+    } else if (next === "edit" && agentField) {
+      value = { question, purpose: "drafting", agent: true, field: agentField }
+    } else {
+      value = previous && !previous.agent && !previous.consistency ? previous :
+        { question, purpose: modelOptions.purposes[0], field: "question" }
+    }
+    setAttackSession(undefined)
+    setModelDrafts(previous => ({ ...previous, [current.id]: value }))
+    setModelMode(true)
+  }
+  const tools = [
+    { task: "question", icon: MessageSquare, available: activeModel },
+    { task: "edit", icon: ListChecks, available: canEdit },
+    { task: "research", icon: Scale, available: canResearch },
+    { task: "review", icon: FileSearch, available: canReview },
+    { task: "attack", icon: ShieldAlert, available: canReview },
+  ] as const
   const prompts = [
     { icon: TextQuote, text: t("quoteClause"), available: Boolean(clause) },
     { icon: Link2, text: t("showLinks"), available: Boolean(clause) },
@@ -271,6 +317,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
       setSelection(session.id)
       setReviewTurn(undefined)
       setSearch("")
+      setSearching(false)
       setStarting(false)
       requestAnimationFrame(() => composer.current?.focus())
     } catch {
@@ -349,6 +396,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
       if (updated.id !== current.id) throw Error("unexpected_conversation")
       submissions.current.delete(current.id)
       setSearch("")
+      setSearching(false)
       setReviewTurn(undefined)
       setConversations(previous => previous?.map(conversation => conversation.id === current.id ? updated : conversation))
       setDrafts(previous => ({ ...previous, [current.id]: "" }))
@@ -364,22 +412,6 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
     {canSimulate && modelOptions && contractHref && current && simulation?.conversation === current.id && !hidden &&
       <DisputeSimulation options={modelOptions} contractHref={contractHref} conversation={current.id} revision={revision}
         saved={saved} clause={clause} seed={simulation.seed} close={() => setSimulation(undefined)} />}
-    {(focusLayout || agentTarget || canSimulate) && <div className="chat-layout-tools">
-      {agentTarget && <Button ref={sourcesButton} variant="ghost" size="sm" type="button"
-        aria-expanded={showSources} disabled={busy || restoring} onClick={() => setShowSources(value => !value)}>
-        <BookOpen data-icon="inline-start" aria-hidden="true" />{sourcesT("title")}
-      </Button>}
-      {focusLayout && <Button type="button" size="sm" variant="outline" aria-pressed={focusLayout.active}
-        aria-label={t("focus")} title={t(focusLayout.active ? "restore" : "focus")} onClick={focusLayout.toggle}>
-        {focusLayout.active ? <PanelsLeftBottom data-icon="inline-start" aria-hidden="true" /> :
-          <Columns2 data-icon="inline-start" aria-hidden="true" />}
-        {t(focusLayout.active ? "restore" : "focus")}
-      </Button>}
-      {canSimulate && current && <Button type="button" size="sm" variant="outline" className="grow" aria-haspopup="dialog"
-        disabled={busy} onClick={() => setSimulation({ conversation: current.id })}>
-        <MessagesSquare data-icon="inline-start" aria-hidden="true" />{simulationT("title")}
-      </Button>}
-    </div>}
     {showSources && agentTarget && !restoring &&
       <div className="chat-sources-pane">
         <ChatSources target={agentTarget} online={Boolean(onlineResearch)} close={closeSources} />
@@ -392,27 +424,56 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
       </div> : <p role="status">{t("loading")}</p>)}
       {conversations && !restoring && <>
         <div className="chat-session-bar">
-          {conversations.length > 0 && <label className="grid flex-1 min-w-0 gap-1">
-            <span className="sr-only">{t("session")}</span>
-            <select value={selection} disabled={busy} onChange={event => {
-              setReviewTurn(undefined)
-              setAttackSession(undefined)
-              setSelection(event.target.value)
-              setSearch("")
-              setStarting(false)
-              setProblem(undefined)
-            }}>
-              {conversations.map(conversation => <option key={conversation.id} value={conversation.id}>
-                {conversation.isDefault ? t("defaultSession") : conversation.name}
-              </option>)}
-            </select>
-          </label>}
-          {current && current.messages.length > 0 && <input type="search" placeholder={t("search")} aria-label={t("search")}
-            value={search} onChange={event => { setSearch(event.target.value); setReviewTurn(undefined) }} />}
-          <Button size={conversations.length ? "icon-sm" : "sm"} variant="outline" disabled={busy}
-            aria-label={t("newSession")} title={t("newSession")} aria-expanded={starting} onClick={() => setStarting(value => !value)}>
-            <MessageSquarePlus aria-hidden="true" />{!conversations.length && t("newSession")}
-          </Button>
+          <div className="chat-session-actions">
+            {conversations.length > 0 && <label className="grid flex-1 min-w-0 gap-1">
+              <span className="sr-only">{t("session")}</span>
+              <select title={current?.isDefault ? t("defaultSession") : current?.name} value={selection} disabled={busy} onChange={event => {
+                setReviewTurn(undefined)
+                setAttackSession(undefined)
+                setSelection(event.target.value)
+                setSearch("")
+                setSearching(false)
+                setStarting(false)
+                setProblem(undefined)
+              }}>
+                {conversations.map(conversation => <option key={conversation.id} value={conversation.id}>
+                  {conversation.isDefault ? t("defaultSession") : conversation.name}
+                </option>)}
+              </select>
+            </label>}
+            {current && current.messages.length > 0 && <Button ref={searchButton} type="button" size="icon-sm" variant="ghost"
+              aria-expanded={searching} aria-label={t("search")} title={t("search")} onClick={() => {
+                if (searching) closeSearch()
+                else { setStarting(false); setSearching(true) }
+              }}><Search aria-hidden="true" /></Button>}
+            {agentTarget && <Button ref={sourcesButton} variant="ghost" size="icon-sm" type="button"
+              aria-label={sourcesT("title")} title={sourcesT("title")}
+              aria-expanded={showSources} disabled={busy} onClick={() => setShowSources(true)}>
+              <BookOpen aria-hidden="true" />
+            </Button>}
+            <Button size={conversations.length ? "icon-sm" : "sm"} variant="ghost" disabled={busy}
+              aria-label={t("newSession")} title={t("newSession")} aria-expanded={starting} onClick={() => {
+                setSearching(false)
+                setSearch("")
+                setStarting(value => !value)
+              }}>
+              <MessageSquarePlus aria-hidden="true" />{!conversations.length && t("newSession")}
+            </Button>
+            {focusLayout && <Button type="button" size={focusLayout.active ? "sm" : "icon-sm"} variant="ghost"
+              aria-pressed={focusLayout.active} aria-label={t("focus")} title={t(focusLayout.active ? "restore" : "focus")} onClick={focusLayout.toggle}>
+              {focusLayout.active ? <><PanelsLeftBottom data-icon="inline-start" aria-hidden="true" /><span>{t("restore")}</span></> :
+                <Columns2 aria-hidden="true" />}
+            </Button>}
+          </div>
+          {searching && <div className="chat-session-search">
+            <input type="search" autoFocus placeholder={t("search")} aria-label={t("search")}
+              value={search} onKeyDown={event => {
+                if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeSearch() }
+              }} onChange={event => { setSearch(event.target.value); setReviewTurn(undefined) }} />
+            <Button type="button" size="icon-sm" variant="ghost" aria-label={t("closeSearch")} onClick={closeSearch}>
+              <X aria-hidden="true" />
+            </Button>
+          </div>}
         </div>
         {starting && <form className="grid gap-2" onSubmit={event => {
           event.preventDefault()
@@ -425,10 +486,13 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
           {needle && !visible.length && <p role="status">{t("noMatches")}</p>}
           <div className="chat-discussion">
             {!activeModel && !current.messages.length && !draft && <div role="group" aria-label={t("assistant")} className="grid gap-2">
-              <p className="document-chat-speaker">{t("localScope")}</p>
+              <div className="chat-welcome">
+                <h3>{t("localScope")}</h3>
+                <p>{t("numberedExample")}</p>
+              </div>
               {prompts.filter(prompt => prompt.available).map(({ icon: Icon, text }) =>
                 <Button key={text} type="button" variant="outline" size="sm" disabled={busy}
-                  className="h-auto min-h-11 justify-start whitespace-normal text-left" onClick={() => {
+                  className="h-auto min-h-9 justify-start whitespace-normal text-left" onClick={() => {
                     setDrafts(previous => ({ ...previous, [current.id]: text }))
                     composer.current?.focus()
                   }}>
@@ -479,63 +543,48 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
               </li>)}
             </ol>
           </div>
+          <div ref={toolsPortal} />
           <div className="chat-compose-area">
-            {modelOptions && !modelMode && current && !restoring && <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" disabled={busy} className="grow" onClick={() => {
-                setModelDrafts(previous => {
-                  const existing = previous[current.id]
-                  return existing?.agent || existing?.consistency ? { ...previous, [current.id]: {
-                    question: draftQuestion(existing),
-                    purpose: modelOptions.purposes[0], field: "question",
-                  } } : previous
-                })
-                setModelMode(true)
-              }}>
-                {t(modelOptions.models.every(item => item.provider === "OpenAI") ? "modelQuestion" : "askModel")}
-                <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
-              </Button>
-              {modelOptions.purposes.includes("drafting") && agentField && <Button size="sm" disabled={busy || !saved}
-                className="grow" title={!saved ? modelT("saveFirst") : undefined} onClick={() => {
-                  setModelDrafts(previous => ({ ...previous, [current.id]: {
-                    question: draftQuestion(previous[current.id]), purpose: "drafting", agent: true, field: agentField,
-                  } }))
-                  setModelMode(true)
+            {modelOptions && <div className="chat-mode-bar">
+              {hasTools && <Menu.Root modal={false}>
+                <Menu.Trigger disabled={busy} render={<Button variant="ghost" size="sm" type="button" />}>
+                  <span>{task === "question" ? t("tools") : taskLabel[task]}</span>
+                  <ChevronUp data-icon="inline-end" aria-hidden="true" />
+                </Menu.Trigger>
+                <Menu.Portal container={toolsPortal}>
+                  <Menu.Positioner side="top" align="start" sideOffset={6} collisionPadding={8} className="z-10">
+                    <Menu.Popup className="chat-tool-menu" aria-label={t("tools")}
+                      onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
+                      {tools.map(({ task: action, icon: Icon, available }) => available && action !== task &&
+                        <Menu.Item key={action} disabled={busy || (action !== "question" && !saved) || (action === "research" && !clause)}
+                          title={action !== "question" && !saved ? modelT("saveFirst") : undefined}
+                          onClick={() => chooseTask(action)}>
+                          <Icon size={16} aria-hidden="true" />{taskLabel[action]}
+                        </Menu.Item>)}
+                      {canSimulate && <Menu.Item disabled={busy} onClick={() => setSimulation({ conversation: current.id })}>
+                        <MessagesSquare size={16} aria-hidden="true" />{simulationT("title")}
+                      </Menu.Item>}
+                    </Menu.Popup>
+                  </Menu.Positioner>
+                </Menu.Portal>
+              </Menu.Root>}
+              {activeModel ? <Button size="sm" variant="ghost" type="button" aria-label={modelT("back")} title={modelT("back")}
+                disabled={busy} onClick={() => {
+                  setAttackSession(undefined)
+                  setModelMode(false)
+                  requestAnimationFrame(() => composer.current?.focus())
                 }}>
-                <ListChecks data-icon="inline-start" aria-hidden="true" />{modelT("agent")}
-              </Button>}
-              {canResearch && <Button size="sm" variant="outline" disabled={busy || !saved || !clause}
-                className="grow" title={!saved ? modelT("saveFirst") : researchT("action")} onClick={() => {
-                  setModelDrafts(previous => ({ ...previous, [current.id]: {
-                    question: draftQuestion(previous[current.id]), purpose: "drafting", agent: true, field: "clause", research: "auto",
-                  } }))
-                  setModelMode(true)
-                }}>
-                <Scale data-icon="inline-start" aria-hidden="true" />{researchT("action")}
-              </Button>}
-              {canReview && <Button type="button" size="sm" variant="outline" className="grow" data-review-action
-                disabled={busy || !saved} title={!saved ? modelT("saveFirst") : undefined}
-                onClick={() => {
-                  setModelDrafts(previous => {
-                    const prior = previous[current.id]
-                    return { ...previous, [current.id]: prior?.consistency ? prior :
-                      reviewDraft(prior?.question.trim() ? prior.question : reviewT("prompt")) }
-                  })
-                  setModelMode(true)
-                }}>
-                <FileSearch data-icon="inline-start" aria-hidden="true" />{reviewT("action")}
-              </Button>}
-              {canReview && <Button type="button" size="sm" variant="outline" className="grow" data-attack-action
-                disabled={busy || !saved} title={!saved ? modelT("saveFirst") : undefined} onClick={() => startAttack()}>
-                <ShieldAlert data-icon="inline-start" aria-hidden="true" />{attackT("action")}
+                <ArrowLeft data-icon="inline-start" aria-hidden="true" /><span>{t("local")}</span>
+              </Button> : <Button size="sm" variant="outline" type="button" disabled={busy} onClick={() => chooseTask("question")}>
+                <span>{questionLabel}</span>
               </Button>}
             </div>}
 
-            {activeModel && modelDraft ? <ModelQuestionPanel key={current.id + (attacking ? "-attack" : "")}
+            {activeModel && modelDraft ? <ModelQuestionPanel key={current.id + ":" + task}
+              localDraft={task === "question" ? draft : ""}
               options={activeModel} revision={revision} clause={clause}
               canResearch={canResearch} canReview={canReview} assessment={assessment}
-              toggleAttack={() => attacking ? setAttackSession(undefined) : startAttack()}
               conversation={current.id} saved={saved} resumed={current.messages.some(message => message.usage)} pending={busy} setPending={setBusy}
-              close={() => { setAttackSession(undefined); setModelMode(false) }}
               draft={modelDraft} update={value => {
                 if (attacking) setAttackDrafts(previous => ({ ...previous, [current.id]: value }))
                 else setModelDrafts(previous => ({ ...previous, [current.id]: value }))
@@ -548,11 +597,12 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
                   setAttackSession(undefined)
                 } else setModelDrafts(previous => ({ ...previous, [session.id]: { question: "", purpose: modelDraft.purpose, field: "question" } }))
                 setSearch("")
+                setSearching(false)
                 const answer = session.messages.at(-1)
                 setReviewTurn(answer?.edits?.length ? answer.turnId : undefined)
                 if (!answer?.edits?.length && !answer?.review) requestAnimationFrame(() => transcript.current?.lastElementChild?.scrollIntoView({ block: "nearest" }))
               }} /> : <form className="document-chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
-              <p className="document-chat-scope">{t("revision", { revision })}{clause && " · " + clause.label}</p>
+              <p className="document-chat-scope" title={clause?.label}>{t("revision", { revision })}{clause && " · " + clause.label}</p>
               <label className="sr-only" htmlFor={messageId}>{t("message")}</label>
               <textarea id={messageId} ref={composer} value={draft} rows={3} maxLength={6000}
                 placeholder={current.messages.length ? t("followUp") : t("message")} disabled={busy} onChange={event => {

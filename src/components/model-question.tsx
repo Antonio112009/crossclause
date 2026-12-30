@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useFormatter, useTranslations } from "next-intl"
-import { ArrowLeft, ArrowUp, ArrowUpRight, ChevronDown, FileSearch, ListChecks, Scale, ShieldAlert, SlidersHorizontal } from "lucide-react"
+import { ArrowUpRight, ChevronDown, Copy, SlidersHorizontal } from "lucide-react"
 import { askModel } from "@/app/workspace/model-question"
 import { AttackFields, AttackSummary } from "@/components/contract-attack"
 import { ResearchDisclosure, ResearchEvidence } from "@/components/legal-research"
@@ -22,13 +22,13 @@ export function reviewDraft(question: string): ModelDraft {
   return { question, purpose: "review", field: "document", consistency: true }
 }
 
-export function ModelQuestionPanel({ options, revision, clause, canResearch, canReview, toggleAttack, assessment, conversation, saved, resumed, draft, update, complete, pending, setPending, close }: {
+export function ModelQuestionPanel({ options, revision, clause, canResearch, canReview, localDraft, assessment, conversation, saved, resumed, draft, update, complete, pending, setPending }: {
   options: ModelChatOptions
   revision: number
   clause?: { id: string; label: string; topic?: ResearchTopic }
   canResearch: boolean
   canReview: boolean
-  toggleAttack: () => void
+  localDraft: string
   assessment?: string | null
   conversation: string
   saved: boolean
@@ -38,7 +38,6 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
   complete: (conversation: Conversation) => void
   pending: boolean
   setPending: (value: boolean) => void
-  close: () => void
 }) {
   const t = useTranslations("modelChat")
   const chat = useTranslations("documentChat")
@@ -53,8 +52,6 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
   const fixedScope = researching || reviewing
   const topic = choice === "auto" ? suggestTopic(question) ?? clause?.topic : choice
   const submitLabel = researching ? research("lookup") : t("preview")
-  const agentField = options.fields.includes("clause") && clause ? "clause" : options.fields.includes("document") ? "document" : null
-  const canSuggest = options.purposes.includes("drafting") && agentField
   const blocked = (agent && (!saved || field === "question")) || (researching && (!canResearch || !clause || !topic)) ||
     (reviewing && (!canReview || !saved)) || (attack && (!reviewing || !validAttackRoles(attack.protectedParty, attack.opponent) ||
       (attack.focus !== undefined && attack.focus !== clause?.id)))
@@ -63,8 +60,8 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
   const selected = available.find(model => model.id === (draft.route ?? preset))
   const defaultDepth = depthFor(purpose, options.routes)
   const depth = draft.depth ?? defaultDepth
-  const [expanded, setExpanded] = useState(!resumed && !agent && !reviewing)
-  const compact = resumed && !expanded && !fixedScope
+  const [expanded, setExpanded] = useState(false)
+  const prompt = useRef<HTMLTextAreaElement>(null)
   const preview = useRef<HTMLDivElement>(null)
   const active = useRef(true)
   useEffect(() => {
@@ -110,60 +107,15 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
     }
   }
   return <div className="chat-model">
-    <div className="chat-model-actions">
-      <Button variant="ghost" size="icon-sm" aria-label={t("back")} title={t("back")} disabled={pending} onClick={close}>
-        <ArrowLeft aria-hidden="true" />
-      </Button>
-      {!fixedScope && (canSuggest || agent) && <Button type="button" className="model-agent-toggle" variant="outline" size="sm"
-        aria-pressed={Boolean(agent)} disabled={pending || (!saved && !agent)}
-        onClick={() => {
-          setLast(undefined)
-          setIncludeHistory(false)
-          setExpanded(Boolean(agent))
-          update({ ...draft, agent: !agent, purpose: "drafting", route: undefined, depth: undefined,
-            field: agent ? "question" : agentField ?? "question" })
-        }}>
-        <ListChecks data-icon="inline-start" aria-hidden="true" />{t("agent")}
-      </Button>}
-      {!reviewing && (canResearch || researching) && <Button type="button" variant="outline" size={researching ? "sm" : "icon-sm"}
-        className="model-agent-toggle" title={research("action")} aria-label={research("action")} aria-pressed={researching}
-        disabled={pending || (!researching && (!saved || !clause))} onClick={() => {
-          setLast(undefined)
-          setIncludeHistory(false)
-          setExpanded(false)
-          update(researching ? { question, purpose: "drafting", field: "question" } :
-            { question, purpose: "drafting", field: "clause", agent: true, research: "auto" })
-        }}>
-        <Scale data-icon={researching ? "inline-start" : undefined} aria-hidden="true" />{researching && research("action")}
-      </Button>}
-      {!attack && (canReview || reviewing) && <Button type="button" variant="outline" size="sm" className="model-agent-toggle"
-        data-review-action aria-pressed={Boolean(reviewing)} disabled={pending || (!reviewing && !saved)}
-        onClick={() => {
-          setLast(undefined)
-          setIncludeHistory(false)
-          setExpanded(false)
-          update(reviewing ? { question: question === review("prompt") ? "" : question, purpose: "review", field: "question" }
-            : reviewDraft(question.trim() ? question : review("prompt")))
-        }}>
-        <FileSearch data-icon="inline-start" aria-hidden="true" />{review("action")}
-      </Button>}
-      {(canReview || attack) && <Button type="button" variant="outline" size={attack ? "sm" : "icon-sm"}
-        data-attack-action className="model-agent-toggle" aria-label={challenge("action")} title={challenge("action")}
-        aria-pressed={Boolean(attack)} disabled={pending || (!attack && !saved)} onClick={toggleAttack}>
-        <ShieldAlert data-icon={attack ? "inline-start" : undefined} aria-hidden="true" />
-        {attack && challenge("action")}
-      </Button>}
-    </div>
-    {agent && (!researching || !saved) && <p className="document-chat-speaker" role="status">{t(saved ? "agentHelp" : "saveFirst")}</p>}
+    {agent && (!saved || (expanded && !researching)) && <p className="document-chat-speaker" role="status">{t(saved ? "agentHelp" : "saveFirst")}</p>}
     {reviewing && (!attack || !saved || !options.purposes.includes("drafting")) && <p className="document-chat-speaker" role="status">
       {saved ? review(options.purposes.includes("drafting") ? "withEdits" : "readOnly") : t("saveFirst")}
     </p>}
-    {!resumed && !fixedScope && <p className="document-chat-speaker">{t("privateHistory")}</p>}
     <form className="chat-model-question" onSubmit={event => {
       event.preventDefault()
       void run()
     }} onChange={() => setLast(undefined)}>
-      <button type="button" disabled={pending} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
+      <button type="button" disabled={pending} aria-expanded={expanded} title={selected && selected.provider + " · " + selected.model + " · " + t(depth)} onClick={() => setExpanded(!expanded)}
         className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-border bg-muted p-2 text-left hover:border-primary">
         <SlidersHorizontal className="size-4 shrink-0 text-primary" aria-hidden="true" />
         <span className="grid min-w-0 flex-1">
@@ -173,6 +125,7 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
         <ChevronDown className={expanded ? "size-4 rotate-180" : "size-4"} aria-hidden="true" />
       </button>
       <div hidden={!expanded} className="grid min-w-0 gap-2">
+        {!fixedScope && <p className="document-chat-speaker">{t("privateHistory")}</p>}
         {!fixedScope && <label className="grid gap-1">{t("task")}
           <select value={purpose} disabled={pending} onChange={event => {
             setIncludeHistory(false)
@@ -210,14 +163,14 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
           }}>{t("reset")}</Button>}
       </div>
       <div hidden={fixedScope || (!expanded && !agent)}>
-        <label className="grid gap-1">{t("context")}
+        <label className="grid gap-1"><span className={expanded ? undefined : "sr-only"}>{t("context")}</span>
           <select value={field} disabled={pending} onChange={event => update({ ...draft, field: event.target.value as ModelQuestion["field"] })}>
             {options.fields.filter(item => item !== "history" && item !== "negotiation" && item !== "deal" && !(agent && item === "question")).map(item =>
               <option key={item} value={item} disabled={item === "clause" && !clause}>{t(item)}</option>)}
           </select>
         </label>
       </div>
-      <p className="document-chat-speaker">{attack ? challenge("scope") + " · " :
+      <p className="document-chat-speaker chat-model-scope" title={field === "clause" ? clause?.label : undefined}>{attack ? challenge("scope") + " · " :
         (reviewing || (!expanded && !agent)) && t(field) + " · "}{t("revision", { revision })}{field === "clause" && clause && " · " + clause.label}</p>
       {attack && <AttackFields attack={attack} clause={clause} pending={pending}
         update={value => { setLast(undefined); update({ ...draft, attack: value }) }} />}
@@ -225,12 +178,20 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
         <input type="checkbox" className="size-4 shrink-0 accent-primary" disabled={pending} checked={includeHistory} onChange={event => setIncludeHistory(event.target.checked)} />
         <span>{t("includeHistory")}{(expanded || includeHistory) && <small className="document-chat-speaker block">{t("historyHelp")}</small>}</span>
       </label>}
-      <div className="chat-model-input" data-compact={compact}>
+      <div className="chat-model-input">
+        {!question && localDraft.trim() && <Button variant="ghost" size="sm" type="button" disabled={pending}
+          className="h-auto min-h-8 whitespace-normal" onClick={() => {
+            setLast(undefined)
+            update({ ...draft, question: localDraft })
+            prompt.current?.focus()
+          }}>
+          <Copy data-icon="inline-start" aria-hidden="true" />{chat("copyDraft")}
+        </Button>}
         <label className="grid min-w-0 gap-1">
           <span className={attack ? undefined : "sr-only"}>{t("prompt")}</span>
-          <textarea placeholder={attack ? challenge("scenario") : researching ? research("prompt") : agent ? t("agentPrompt") : resumed ? chat("followUp") : t("prompt")}
+          <textarea ref={prompt} placeholder={attack ? challenge("scenario") : researching ? research("prompt") : agent ? t("agentPrompt") : resumed ? chat("followUp") : chat("modelExample")}
             value={question} onChange={event => update({ ...draft, question: event.target.value })} disabled={pending}
-            rows={attack ? 3 : reviewing ? 4 : resumed ? 2 : 3} maxLength={6000} required />
+            rows={reviewing ? 4 : 2} maxLength={6000} required />
         </label>
         {researching && <>
           <label className="grid gap-1">{research("topic")}
@@ -244,10 +205,10 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
           {choice === "auto" && topic && <p className="document-chat-speaker">{research("suggested")}</p>}
           <ResearchDisclosure topic={topic} assessment={assessment} />
         </>}
-        {result?.status !== "preview" && <Button type="submit" size={compact ? "icon" : "default"}
+        {result?.status !== "preview" && <Button type="submit" size="default"
           aria-label={submitLabel} title={submitLabel}
           disabled={pending || blocked || !selected || (!selected.reasoning && depth !== "auto") || !question.trim() || (field === "clause" && !clause)}>
-          {compact ? <ArrowUp aria-hidden="true" /> : submitLabel}
+          {submitLabel}
         </Button>}
       </div>
     </form>

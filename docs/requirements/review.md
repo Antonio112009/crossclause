@@ -266,6 +266,12 @@ Editors optionally save a question and selected assumptions from chat or an atta
 
 A saved scenario can be cited as a risk-scenario source by a [proposal](drafting.md#doc-018) or [rationale entry](drafting.md#doc-019) under the [source rules](evidence.md#law-012). When its results become stale, flag the proposals and entries that cite it.
 
+**Proposed contract tests.** From a clause or saved situation, let an editor name a test, select relevant [party facts](workspace.md#org-005), add hypothetical conditions separately and describe the protection each side expects in plain language. Preview the test and the versions of its inputs before saving it to this project. Keep raw notes and identifying facts out of [shared company rules](scenarios.md#sim-004). Never send party facts to a model without specific [processing permission](operations.md#ops-008) and approval of the exact input.
+
+Show each expectation alongside the actual wording, exceptions, missing evidence and [effect on each party](#rev-018). Trace the [chain of affected clauses](connections.md#lnk-012) from the starting point across accessible agreements. Identify the revision of each document checked. After a relevant edit, identify which tests need [rerunning](scenarios.md#sim-006) and let the editor compare results with the same facts and assumptions. Flag a changed fact separately from a change in protection. Mark incomplete checks explicitly if a source is missing or access is lost.
+
+**Test example.** Given an uninsured project, follow a duty to maintain cover through a linked schedule and flag a potential conflict. Edit the schedule to allow an exception and show exactly which condition still needs confirmation. A client trading in the US prompts a question about this deal’s scope without changing the selected [governing law](evidence.md#law-001).
+
 **Acceptance.** Where clause 8 covers cancellation notice and payment covers only completed stages, explain partial coverage of unfinished work. Mark affected results stale after editing clause 8 and offer batch rechecks. Preserve previous results. Enforce [source access](workspace.md#org-004) and avoid overall protection percentages based on selected examples. A proposal citing the scenario shows it as stale after the clause 8 edit.
 
 <a id="rev-017"></a>
@@ -287,6 +293,8 @@ A model review needs current edit access, review permission, question and docume
 ### REV-018 · M1 · draft · Assess balance and compare alternatives
 
 Select our side on new or imported documents. Explain beneficiary, burdens and risks by clause and topic. Classify as favouring us, favouring the counterparty, balanced, mixed or uncertain. Warn about excessive asymmetry, negotiation risks and objections even when we benefit. Discuss possible court challenges conditionally with [verifiable authority](evidence.md#law-005). Weigh exceptions and reciprocal concessions. On request compare alternatives favouring either side, balanced wording and a negotiation compromise with consequences and diffs.
+
+**Proposed assessment.** Lead with the terms that materially change a party’s cost, ability to perform or available remedies. For each, cite the wording, state which facts matter and explain what either party gains or gives up. Distinguish commercial impact from a legal requirement and identify what could change the assessment. Explain when a term appears neutral for both parties and when the evidence is insufficient to tell. Never infer an advantage solely from the name of the governing law. Do not count favourable clauses or report a single fairness percentage.
 
 **Acceptance.** Switching sides changes perspective. Flag possible objections to favourable unilateral termination without predicting judgment. Neutral clauses cannot mask a material risk. Balance never substitutes for legal review. Selecting an alternative alone leaves the draft unchanged.
 

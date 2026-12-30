@@ -2,7 +2,8 @@
 "use client"
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
-import { ArrowLeft, CircleAlert, Focus, GitFork, ListChecks, Search, X } from "lucide-react"
+import dynamic from "next/dynamic"
+import { Network, ArrowLeft, CircleAlert, Focus, GitFork, ListChecks, Search, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { LinkFlow } from "@/components/link-flow"
@@ -10,6 +11,8 @@ import { matchesClauseCode } from "@/lib/clause-code"
 import type { ReferenceRelationship } from "@/lib/contract"
 import { linkTypes, type LinkQuote } from "@/lib/link-map"
 import { affectedNodes, type NodeKey, type ProjectMap, type ProjectMapLink } from "@/lib/project-link-map"
+
+const ReferenceGraph = dynamic(() => import("./reference-graph"))
 
 const context = 50
 
@@ -21,7 +24,7 @@ function Quote({ before, words, after }: LinkQuote) {
 }
 
 /** Shows one clause between the clauses it relies on and the clauses that depend on it. Choosing a neighbour puts it in the middle. */
-export function LinkExplorer({ map: { contracts, links, unresolved }, start, own, listed = contracts, header, note, open, focusStart = false }: {
+export function LinkExplorer({ map, start, own, listed = map.contracts, header, note, open, discuss, focusStart = false }: {
   map: ProjectMap
   start?: NodeKey
   /** The contract on screen, which needs no name beside its clauses. */
@@ -29,9 +32,12 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
   listed?: ProjectMap["contracts"]
   header?: (key: NodeKey | undefined) => ReactNode
   note?: ReactNode
+  discuss?: (key: NodeKey) => void
   open: (key: NodeKey, title: string) => ReactNode
   focusStart?: boolean
 }) {
+  const { contracts, links, unresolved } = map
+  const [graph, setGraph] = useState(true)
   const t = useTranslations("linkMap")
   const typeText = useTranslations("clauseLink.relationships")
   const impactText = useTranslations("clauseImpact")
@@ -73,19 +79,19 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
     const { top, bottom } = scroller.getBoundingClientRect()
     if (selected.top < top) scroller.scrollTop -= top - selected.top
     else if (selected.bottom > bottom) scroller.scrollTop += selected.bottom - bottom
-  }, [current, query])
+  }, [current, query, graph])
   useLayoutEffect(() => {
     // Only the map scrolls. Keep the underlying document's caret and scroll position intact.
     if (view.current) view.current.scrollTop = 0
     if (!own && heading.current === document.activeElement) heading.current?.scrollIntoView({ block: "nearest" })
   }, [current, own])
   useEffect(() => {
-    if (!focusStart) return
+    if (!focusStart || graph) return
     const focused = document.activeElement
-    if (!focused || focused === document.body || focused.closest("[inert]")) {
+    if (focused?.closest(".link-modes") || !focused || focused === document.body || focused.closest("[inert]")) {
       list.current?.querySelector<HTMLButtonElement>('[aria-current="true"]')?.focus({ preventScroll: true })
     }
-  }, [focusStart])
+  }, [focusStart, graph])
 
   if (!current) return header?.(undefined) ?? null
   const selected = clauses.get(current)!
@@ -143,7 +149,18 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
     </li>
   }
 
-  return <>{header?.(current)}<div className="link-explorer">
+  return <>{header?.(current)}<div className="link-presentation">
+    <div className="link-modes">
+      <Button size="sm" variant="ghost" aria-pressed={graph} onClick={() => setGraph(true)}>
+        <Network aria-hidden="true" />{t("graph")}
+      </Button>
+      <Button size="sm" variant="ghost" aria-pressed={!graph} onClick={() => setGraph(false)}>
+        <ListChecks aria-hidden="true" />{t("impact")}
+      </Button>
+      <span>{graph ? t("graphHint") : t("selectedHint")}</span>
+    </div>
+    {graph ? <ReferenceGraph map={map} selected={trail.at(-1)} select={key => setVisited([key])} note={note} open={open}
+      discuss={discuss} own={own} /> : <div className="link-explorer">
     <div className="link-index">
       <div className="link-search">
         <Search size={15} aria-hidden="true" />
@@ -238,5 +255,6 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
         </section>
       </LinkFlow>
     </div>
+    </div>}
   </div></>
 }

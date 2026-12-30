@@ -66,7 +66,8 @@ try {
   }
 
   await open.click()
-  await button(chat, "Research").click()
+  await button(chat, "Tools").click()
+  await chat.getByRole("menuitem", { name: "Research", exact: true }).click()
   await chat.getByRole("textbox", { name: "Your request" }).fill(question)
   const topic = chat.getByRole("combobox", { name: "Research topic" })
   assert.equal(await topic.inputValue(), "liability")

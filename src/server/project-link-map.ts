@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
+import { documentConversationsEnabled } from "./chat-enabled.ts"
 import { readDraft } from "../lib/contract.ts"
 import { projectLinkMap, type ContractLinkRow, type ProjectMap } from "../lib/project-link-map.ts"
 import { withOrganisationRead } from "./organisations.ts"
@@ -20,9 +21,10 @@ export function readProjectLinkMap(pool: Pool, scope: ProjectScope): Promise<Pro
       WHERE link.organisation_id = $1 AND $2::uuid IN (link.project_id, link.target_project_id)
       ORDER BY link.link_id
     `, [organisationId, projectId])
-    const { rows } = await client.query<{ id: string; contractId: string; projectId: string; title: string; project: string; draft: unknown }>(`
+    const { rows } = await client.query<{ id: string; contractId: string; projectId: string; title: string; project: string; draft: unknown; canEdit: boolean }>(`
       SELECT contract.project_id || '/' || contract.contract_id AS id, contract.contract_id AS "contractId",
-        contract.project_id AS "projectId", contract.title, project.name AS project, saved.draft
+        contract.project_id AS "projectId", contract.title, project.name AS project, saved.draft,
+        crossclause.can_edit_project(contract.organisation_id, contract.project_id) AS "canEdit"
       FROM crossclause.contract
       JOIN crossclause.project USING (organisation_id, project_id)
       JOIN crossclause.contract_revision AS saved ON (saved.organisation_id, saved.project_id, saved.contract_id, saved.revision)
@@ -30,10 +32,15 @@ export function readProjectLinkMap(pool: Pool, scope: ProjectScope): Promise<Pro
       WHERE contract.organisation_id = $1 AND (contract.project_id = $2 OR contract.project_id || '/' || contract.contract_id = ANY($3::text[]))
       ORDER BY contract.project_id <> $2, project.name, project.project_id, contract.title, contract.contract_id
     `, [organisationId, projectId, [...new Set(links.flatMap(link => [link.source, link.target]))]])
-    return projectLinkMap(rows.map(row => ({
+    const map = projectLinkMap(rows.map(row => ({
       id: row.id, title: row.title, draft: readDraft(JSON.stringify(row.draft)),
       href: `/workspace/${organisationId}/projects/${row.projectId}/contracts/${row.contractId}`,
       ...(row.projectId !== projectId.toLowerCase() && { project: row.project }),
     })), links)
+    if (documentConversationsEnabled()) {
+      const editable = new Set(rows.filter(row => row.canEdit).map(row => row.id))
+      for (const contract of map.contracts) if (editable.has(contract.id)) contract.canDiscuss = true
+    }
+    return map
   })
 }

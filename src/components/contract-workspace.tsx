@@ -295,7 +295,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const canFocusChat = Boolean(chat && wideInspector && editable && inspectorVisible && tab === "chat")
   const chatFocus = focusRequested && canFocusChat
   const hideOutline = chatFocus || outlineCollapsed
-  const inspectorSize = useInspectorWidth(inspectorPreferenceKey, chatFocus)
+  const inspectorSize = useInspectorWidth(inspectorPreferenceKey, chatFocus, tab === "chat")
   useLayoutEffect(() => {
     if (!focusRequested || canFocusChat) return
     setFocusRequested(false)
@@ -635,6 +635,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         editor.commands.setTextSelection(position)
         setActive(target)
         scrollToClause(editor, canvas.current, target)
+        if (stored?.linkedClause && chat && window.location.hash === "#chat") openTab("chat")
         if (view && canvas.current) {
           const bounds = canvas.current.getBoundingClientRect()
           const cursor = editor.view.coordsAtPos(position)
@@ -1440,6 +1441,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     <div {...drag} className="work-area" data-inspector={inspectorVisible} data-reading={reading} data-outline-collapsed={hideOutline}
       style={{ "--inspector-width": `${inspectorSize.width}px` } as CSSProperties}>
       {mapped && <ClauseLinkMap draft={draft} title={agreement.title} start={mapStart ?? active} open={selectClause}
+        discuss={chat && !reading ? id => {
+          selectClause(id)
+          openTab("chat")
+        } : undefined}
         stored={stored?.projectMap && { ...stored.projectMap, revision: remote.confirmed.revision }}
         close={() => changeDocumentView(reading || !canWrite ? "read" : "write")} />}
       <nav className="outline-pane" id={outlineId} inert={mapped}
