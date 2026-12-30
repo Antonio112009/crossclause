@@ -11,10 +11,11 @@ import type { ModelQuestion, ModelUsage } from "../lib/model-chat.ts"
 import { checkDraftIntegrity } from "../lib/draft-integrity.ts"
 import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationWrite } from "./organisations.ts"
+import type { AgentEdit } from "../lib/agent-edits.ts"
+import { documentConversationsEnabled } from "./chat-enabled.ts"
+import { loadAgentDecisions } from "./agent-decisions.ts"
 
-export function documentConversationsEnabled() {
-  return process.env.CROSSCLAUSE_LOCAL_CHAT === "1"
-}
+export { documentConversationsEnabled }
 
 function keys(scope: ContractScope) {
   return [scope.organisationId, scope.projectId, scope.contractId, scope.actorId]
@@ -23,7 +24,7 @@ function keys(scope: ContractScope) {
 type Session = Omit<Conversation, "messages">
 type Turn = {
   conversation: string; id: string; question: string; answer: string; revision: number
-  clause: string | null; passages: ChatPassage[]; usage: ModelUsage | null; createdAt: Date
+  clause: string | null; passages: ChatPassage[]; usage: ModelUsage | null; createdAt: Date; edits: AgentEdit[] | null
 }
 
 async function sessions(client: PoolClient, scope: ContractScope, only?: string): Promise<Conversation[]> {
@@ -38,39 +39,43 @@ async function sessions(client: PoolClient, scope: ContractScope, only?: string)
   if (!rows.length) return []
   const { rows: turns } = await client.query<Turn>(`
     SELECT conversation_id AS conversation, request_id AS id, question, answer, passages, clause, revision,
-      model_usage AS usage, created_at AS "createdAt"
+      model_usage AS usage, created_at AS "createdAt", agent_edits AS edits
     FROM crossclause.document_conversation_turn
     WHERE (organisation_id, project_id, contract_id, actor_id) = ($1, $2, $3, $4)
       AND ($5::uuid IS NULL OR conversation_id = $5)
     ORDER BY position
   `, values)
+  const edits = turns.flatMap(turn => turn.edits ?? [])
+  const resolved = edits.length ? await loadAgentDecisions(client, scope, edits) : []
+  const decisions = new Map(resolved.map(edit => [edit.id, edit]))
   const bySession = Map.groupBy(turns, turn => turn.conversation)
   return rows.map(session => ({
     ...session, messages: (bySession.get(session.id) ?? []).flatMap(turn => [
       { id: turn.id, role: "user", text: turn.question },
       { id: turn.id + "-answer", role: "assistant", text: turn.answer, passages: turn.passages,
+        ...(turn.edits && { turnId: turn.id, edits: turn.edits.map(edit => decisions.get(edit.id) ?? edit) }),
         ...(turn.usage && { usage: { ...turn.usage, revision: turn.revision, createdAt: turn.createdAt.toISOString() } }) },
     ]),
   }))
 }
 
 export async function recordModelTurn(pool: Pool, scope: ContractScope, input: ModelQuestion, result: {
-  id: string; version: number; text: string; usage: ModelUsage; passages: ChatPassage[]
+  id: string; version: number; text: string; usage: ModelUsage; passages: ChatPassage[]; edits?: AgentEdit[]
 }) {
   if (!documentConversationsEnabled()) return null
   return withOrganisationWrite(pool, scope, async client => {
     // Settlement remains valid after withdrawal. Saving the private reply requires the original grant.
     const inserted = await client.query(`
       INSERT INTO crossclause.document_conversation_turn
-        (organisation_id, project_id, contract_id, conversation_id, request_id, revision, clause, question, answer, passages, model_usage)
-      SELECT c.organisation_id, c.project_id, c.contract_id, c.conversation_id, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb
+        (organisation_id, project_id, contract_id, conversation_id, request_id, revision, clause, question, answer, passages, model_usage, agent_edits)
+      SELECT c.organisation_id, c.project_id, c.contract_id, c.conversation_id, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, $14::jsonb
       FROM crossclause.document_conversation AS c
       WHERE (c.organisation_id, c.project_id, c.contract_id, c.actor_id, c.conversation_id) = ($1, $2, $3, $4, $5)
         AND crossclause.can_edit_project(c.organisation_id, c.project_id)
         AND EXISTS (SELECT FROM crossclause.project_ai_policy($1, $2) WHERE version = $13)
       ON CONFLICT DO NOTHING
     `, [...keys(scope), input.conversation, result.id, input.revision, input.clause ?? null, input.question.trim(),
-      result.text, JSON.stringify(result.passages), JSON.stringify(result.usage), result.version])
+      result.text, JSON.stringify(result.passages), JSON.stringify(result.usage), result.version, result.edits ? JSON.stringify(result.edits) : null])
     if (!inserted.rowCount) return null
     const [conversation] = await sessions(client, scope, input.conversation)
     return conversation ?? null

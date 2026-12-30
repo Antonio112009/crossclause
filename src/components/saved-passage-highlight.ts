@@ -8,6 +8,28 @@ type HighlightRange = ClauseNoteRange & { descriptionId: string } & (
   { kind: "note" | "marker" | "reference" } |
   { kind: "proposal"; number: number; replacement: string; proposedLabel: string }
 )
+type AgentMarks = {
+  kind: "agent"
+  edits: (ClauseNoteRange & { id: string; label: string })[]
+  selected: string
+  replacement: string
+  proposedLabel: string
+}
+
+function insertion(to: number, labelText: string, replacement: string) {
+  return Decoration.widget(to, view => {
+    const node = view.dom.ownerDocument.createElement("ins")
+    node.className = "saved-proposal-insertion"
+    node.contentEditable = "false"
+    node.title = labelText
+    const label = node.ownerDocument.createElement("span")
+    label.className = "sr-only"
+    label.textContent = labelText + " "
+    node.append(label, replacement)
+    return node
+  }, { side: 1, ignoreSelection: true })
+}
+
 const key = new PluginKey<DecorationSet>("savedPassageHighlight")
 
 export const SavedPassageHighlight = Extension.create({
@@ -18,9 +40,22 @@ export const SavedPassageHighlight = Extension.create({
       state: {
         init: () => DecorationSet.empty,
         apply(transaction, previous) {
-          const selection: HighlightRange | null | undefined = transaction.getMeta(key)
+          const selection: HighlightRange | AgentMarks | null | undefined = transaction.getMeta(key)
           if (selection === undefined) return transaction.docChanged ? DecorationSet.empty : previous
           if (!selection) return DecorationSet.empty
+          if (selection.kind === "agent") {
+            const marks: Decoration[] = []
+            for (const { id, from, to, label } of selection.edits) {
+              const chosen = id === selection.selected
+              marks.push(Decoration.inline(from, to, {
+                nodeName: "mark", class: chosen ? "saved-proposal-highlight" : "agent-underline",
+                "data-agent-mark": id, "aria-describedby": "agent-edit-" + id,
+                "aria-label": label, tabindex: "0", role: "button",
+              }))
+              if (chosen) marks.push(insertion(to, selection.proposedLabel, selection.replacement))
+            }
+            return DecorationSet.create(transaction.doc, marks)
+          }
           const { from, to, descriptionId, kind } = selection
           if (from < 1 || from >= to || to >= transaction.doc.content.size) return DecorationSet.empty
           if (kind === "reference") return DecorationSet.create(transaction.doc, [
@@ -30,17 +65,7 @@ export const SavedPassageHighlight = Extension.create({
             nodeName: "mark", class: `saved-${kind}-highlight`, "aria-describedby": descriptionId,
             ...(kind === "proposal" ? { "data-proposal": String(selection.number), tabindex: "-1" } : {}),
           })]
-          if (kind === "proposal") decorations.push(Decoration.widget(to, view => {
-            const insertion = view.dom.ownerDocument.createElement("ins")
-            insertion.className = "saved-proposal-insertion"
-            insertion.contentEditable = "false"
-            insertion.title = selection.proposedLabel
-            const label = insertion.ownerDocument.createElement("span")
-            label.className = "sr-only"
-            label.textContent = selection.proposedLabel + " "
-            insertion.append(label, selection.replacement)
-            return insertion
-          }, { side: 1, ignoreSelection: true }))
+          if (kind === "proposal") decorations.push(insertion(to, selection.proposedLabel, selection.replacement))
           return DecorationSet.create(transaction.doc, decorations)
         },
       },
@@ -49,6 +74,6 @@ export const SavedPassageHighlight = Extension.create({
   },
 })
 
-export function showSavedPassageHighlight(editor: Editor, range: HighlightRange | null) {
+export function showSavedPassageHighlight(editor: Editor, range: HighlightRange | AgentMarks | null) {
   editor.view.dispatch(editor.state.tr.setMeta(key, range).setMeta("addToHistory", false))
 }

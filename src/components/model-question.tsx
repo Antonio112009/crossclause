@@ -3,20 +3,21 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useFormatter, useTranslations } from "next-intl"
-import { ArrowLeft, ArrowUpRight, ChevronDown, SlidersHorizontal } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, ChevronDown, ListChecks, SlidersHorizontal } from "lucide-react"
 import { askModel } from "@/app/workspace/model-question"
 import { Button } from "@/components/ui/button"
 import type { Conversation } from "@/lib/document-conversation"
 import { depthFor, modelFor, reasoningDepths, type ReasoningDepth, type ModelChatOptions, type ModelQuestion, type ModelResult } from "@/lib/model-chat"
 import type { AiPurpose } from "@/lib/ai-policy"
 
-export type ModelDraft = Pick<ModelQuestion, "question" | "purpose" | "field" | "route" | "depth">
+export type ModelDraft = Pick<ModelQuestion, "question" | "purpose" | "field" | "route" | "depth" | "agent">
 
-export function ModelQuestionPanel({ options, revision, clause, conversation, resumed, draft, update, complete, pending, setPending, close }: {
+export function ModelQuestionPanel({ options, revision, clause, conversation, saved, resumed, draft, update, complete, pending, setPending, close }: {
   options: ModelChatOptions
   revision: number
   clause?: { id: string; label: string }
   conversation: string
+  saved: boolean
   resumed: boolean
   draft: ModelDraft
   update: (draft: ModelDraft) => void
@@ -28,13 +29,16 @@ export function ModelQuestionPanel({ options, revision, clause, conversation, re
   const t = useTranslations("modelChat")
   const format = useFormatter()
   const pounds = (pence: number) => format.number(pence / 100, { style: "currency", currency: "GBP" })
-  const { purpose, field, question } = draft
+  const { purpose, field, question, agent } = draft
+  const agentField = options.fields.includes("clause") && clause ? "clause" : options.fields.includes("document") ? "document" : null
+  const canSuggest = options.purposes.includes("drafting") && agentField
+  const blocked = agent && (!saved || field === "question")
   const preset = modelFor(purpose, options.routes)
   const available = options.models.filter(model => model.id === preset || options.routes?.choices?.includes(model.id))
   const selected = available.find(model => model.id === (draft.route ?? preset))
   const defaultDepth = depthFor(purpose, options.routes)
   const depth = draft.depth ?? defaultDepth
-  const [expanded, setExpanded] = useState(!resumed)
+  const [expanded, setExpanded] = useState(!resumed || Boolean(agent))
   const preview = useRef<HTMLDivElement>(null)
   const active = useRef(true)
   useEffect(() => {
@@ -46,10 +50,10 @@ export function ModelQuestionPanel({ options, revision, clause, conversation, re
   const input: ModelQuestion = {
     ...draft, route: selected?.id, depth, conversation, includeHistory, revision, clause: field === "clause" ? clause?.id : undefined,
   }
-  const result = last && last.input.revision === revision && last.input.clause === input.clause ? last.result : undefined
+  const result = !blocked && last && last.input.revision === revision && last.input.clause === input.clause ? last.result : undefined
   const { organisationId, projectId, contractId } = options
   async function run(approval?: string) {
-    if (pending || !selected) return
+    if (pending || !selected || blocked) return
     setPending(true)
     try {
       const answer = await askModel({ organisationId, projectId, contractId }, input, approval)
@@ -70,9 +74,23 @@ export function ModelQuestionPanel({ options, revision, clause, conversation, re
     }
   }
   return <div className="grid min-w-0 gap-3">
-    <Button variant="ghost" size="sm" className="justify-self-start" disabled={pending} onClick={close}>
-      <ArrowLeft data-icon="inline-start" aria-hidden="true" />{t("back")}
-    </Button>
+    <div className="flex flex-wrap items-center justify-between gap-1">
+      <Button variant="ghost" size="sm" disabled={pending} onClick={close}>
+        <ArrowLeft data-icon="inline-start" aria-hidden="true" />{t("back")}
+      </Button>
+      {(canSuggest || agent) && <Button type="button" variant={agent ? "secondary" : "outline"} size="sm"
+        aria-pressed={Boolean(agent)} disabled={pending || (!saved && !agent)}
+        onClick={() => {
+          setLast(undefined)
+          setIncludeHistory(false)
+          setExpanded(true)
+          update({ ...draft, agent: !agent, purpose: "drafting", route: undefined, depth: undefined,
+            field: agent ? "question" : agentField ?? "question" })
+        }}>
+        <ListChecks data-icon="inline-start" aria-hidden="true" />{t("agent")}
+      </Button>}
+    </div>
+    {agent && <p className="document-chat-speaker" role="status">{t(saved ? "agentHelp" : "saveFirst")}</p>}
     {!resumed && <p className="document-chat-speaker">{t("privateHistory")}</p>}
     <form className="grid min-w-0 gap-3" onSubmit={event => {
       event.preventDefault()
@@ -83,7 +101,7 @@ export function ModelQuestionPanel({ options, revision, clause, conversation, re
         <SlidersHorizontal className="size-4 shrink-0 text-primary" aria-hidden="true" />
         <span className="grid min-w-0 flex-1">
           <span className="font-semibold">{selected ? selected.provider + " · " + selected.model : t("missingModel")}</span>
-          <span className="document-chat-speaker">{t(purpose)} · {t(depth)}</span>
+          <span className="document-chat-speaker">{agent ? t("agent") : t(purpose)} · {t(depth)}</span>
         </span>
         <ChevronDown className={expanded ? "size-4 rotate-180" : "size-4"} aria-hidden="true" />
       </button>
@@ -91,7 +109,7 @@ export function ModelQuestionPanel({ options, revision, clause, conversation, re
         <label className="grid gap-1">{t("task")}
           <select value={purpose} disabled={pending} onChange={event => {
             setIncludeHistory(false)
-            update({ ...draft, purpose: event.target.value as AiPurpose, route: undefined, depth: undefined })
+            update({ ...draft, agent: false, purpose: event.target.value as AiPurpose, route: undefined, depth: undefined })
           }}>
             {options.purposes.map(item => <option key={item} value={item}>{t(item)}</option>)}
           </select>
@@ -125,7 +143,7 @@ export function ModelQuestionPanel({ options, revision, clause, conversation, re
           }}>{t("reset")}</Button>}
         <label className="grid gap-1">{t("context")}
           <select value={field} disabled={pending} onChange={event => update({ ...draft, field: event.target.value as ModelQuestion["field"] })}>
-            {options.fields.filter(item => item !== "history").map(item =>
+            {options.fields.filter(item => item !== "history" && !(agent && item === "question")).map(item =>
               <option key={item} value={item} disabled={item === "clause" && !clause}>{t(item)}</option>)}
           </select>
         </label>
@@ -136,10 +154,10 @@ export function ModelQuestionPanel({ options, revision, clause, conversation, re
         <span>{t("includeHistory")}{(expanded || includeHistory) && <small className="document-chat-speaker block">{t("historyHelp")}</small>}</span>
       </label>}
       <label className="grid gap-1">{t("prompt")}
-        <textarea value={question} onChange={event => update({ ...draft, question: event.target.value })} disabled={pending}
+        <textarea placeholder={agent ? t("agentPrompt") : undefined} value={question} onChange={event => update({ ...draft, question: event.target.value })} disabled={pending}
           rows={3} maxLength={6000} required />
       </label>
-      {result?.status !== "preview" && <Button type="submit" disabled={pending || !selected || (!selected.reasoning && depth !== "auto") || !question.trim() || (field === "clause" && !clause)}>
+      {result?.status !== "preview" && <Button type="submit" disabled={pending || blocked || !selected || (!selected.reasoning && depth !== "auto") || !question.trim() || (field === "clause" && !clause)}>
         {t("preview")}
       </Button>}
     </form>
@@ -147,6 +165,7 @@ export function ModelQuestionPanel({ options, revision, clause, conversation, re
       <div ref={preview} className="grid min-w-0 gap-2 rounded-lg border border-border bg-muted p-3">
         <strong>{t("destination", { origin: result.origin })}</strong>
         <code>{result.model} · {t(result.depth)}</code>
+        {agent && <p className="font-medium">{t("agentPreview")}</p>}
         <p>{t("volume", { bytes: result.bytes, charge: pounds(result.maxPence) })}</p>
         {includeHistory && <p>{t("historyCount", { count: result.historyCount })}</p>}
         <p className="document-chat-speaker">{t("estimate", { rate: result.pencePerDollar })}</p>

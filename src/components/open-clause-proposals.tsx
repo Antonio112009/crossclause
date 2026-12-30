@@ -11,7 +11,7 @@ import type { OpenClauseProposal, OpenClauseProposals as ProposalPage } from "@/
 import { clauseStart, selectionForNote, type ClauseId } from "@/lib/contract"
 import { proposalHistoryLink } from "@/lib/contract-links"
 
-function locateProposal(editor: Editor, clause: ClauseId, { range, original }: OpenClauseProposal) {
+export function locateProposal(editor: Editor, clause: ClauseId, { range, original }: Pick<OpenClauseProposal, "range" | "original">) {
   const { doc } = editor.state
   const position = clauseStart(doc, clause)
   if (position === undefined || !range) return null

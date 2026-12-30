@@ -1006,6 +1006,19 @@ a.work-reason:hover { text-decoration: underline; text-underline-offset: 3px; }
 .clause-note-heading span { padding: 2px 6px; border-radius: 4px; background: #fff3cc; color: #674910; font-size: 11px; }
 .clause-note-body { margin-block: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .saved-note-highlight, .saved-marker-highlight, .saved-reference-highlight { background: #ffeda3; color: inherit; text-decoration: underline dotted #9e6d13; }
+@media screen {
+  .agent-underline {
+    background: var(--selection);
+    color: inherit;
+    text-decoration: underline dotted var(--primary) 2px;
+    text-underline-offset: .2em;
+  }
+  [data-agent-mark] { cursor: pointer; }
+  [data-agent-mark]:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+}
+@media print {
+  .agent-underline { color: inherit; background: transparent; }
+}
 .saved-proposal-highlight { background: #ffe8d7; color: inherit; text-decoration: line-through; }
 .saved-proposal-insertion { margin-inline: .25em; background: #d7f0e2; color: inherit; overflow-wrap: anywhere; white-space: pre-wrap; }
 
@@ -1338,7 +1351,10 @@ a.work-reason:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 .document-chat-messages { display: grid; align-content: start; gap: 12px; max-height: 48dvh; overflow-y: auto; margin: 0; padding: 0; }
 .document-chat-messages:empty { display: none; }
-.document-chat-messages li { display: grid; justify-items: start; gap: 5px; padding: 8px 10px; }
+.inspector:has(.document-chat [data-agent-edit]) { scroll-padding-block-start: 56px; }
+.document-chat [data-agent-edit] { scroll-margin-block-start: 6px; }
+.document-chat-messages:has([data-agent-edit][data-status="pending"]) { max-height: 61dvh; }
+.document-chat-messages li { min-width: 0; grid-template-columns: minmax(0, 1fr); display: grid; justify-items: start; gap: 5px; padding: 8px 10px; }
 .document-chat-messages li[data-author="user"] { background: var(--selection); border-radius: 8px; }
 .document-chat-messages button { max-width: 100%; height: auto; white-space: normal; text-align: left; }
 .document-chat-speaker, .document-chat-scope { color: var(--soft); font-size: 12px; }

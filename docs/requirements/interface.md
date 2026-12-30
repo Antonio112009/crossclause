@@ -141,6 +141,8 @@ Use the selected interface language for the chooser, method descriptions, availa
 
 Underline text with a relevant AI suggestion. Click, tap or focus and activate to open the explanation, evidence, impact and proposed change. Use accessible labels and distinguish suggestions from references and team flags. For missing content, propose a marker at the nearest heading or a document-level question if there is no suitable anchor. Respect [prompt intensity](review.md#rev-010).
 
+For [agent edits](assistant.md#ast-001), let the author locate each pending suggestion on the sheet from its conversation and inspect the exact removal and insertion alongside the saved text. Keep the diff and the explanation in the inspector. Preserve keyboard access to review and confirmation. Dismiss the preview on a decision, session switch, changed draft or departure from the chat. Mark stale passages clearly and never carry private decorations into client copies.
+
 **Acceptance.** Typing retains focus. Opening an underline never applies an edit. A missing clause is discoverable without inventing source text. Resolving a suggestion clears its marker. Print preview, DOCX and PDF contain no review decorations.
 
 <a id="ux-010"></a>

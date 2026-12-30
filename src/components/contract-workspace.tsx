@@ -72,7 +72,7 @@ import { clauseImpact } from "@/lib/clause-impact"
 import { numberedClauseMentions } from "@/lib/numbered-clause-mentions"
 import { documentFootnotes } from "@/lib/document-footnotes"
 import { draftTextVariables, pendingCopySubstitutions, type TextVariable } from "@/lib/text-variables"
-import type { StoredDraft } from "@/lib/draft-save"
+import type { ConfirmedDraft, StoredDraft } from "@/lib/draft-save"
 import { editorMenuCookie } from "@/lib/workspace-menu"
 import {
   addClauseInEditor, clauseAt, clauseTitleLimit, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
@@ -450,16 +450,20 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     }
   }, [editor, draft, remote.conflict, remote.confirmed.draft])
 
-  useEffect(() => {
-    if (!editor || !live.incoming || live.status === "unavailable" || !remote.follow(live.incoming)) return
-    const textChanged = !sameDraft(latest.current, live.incoming.draft)
-    if (textChanged) replaceDraftInEditor(editor, live.incoming.draft)
+  function followRevision(next: ConfirmedDraft) {
+    if (!editor || editor.isDestroyed || live.status === "unavailable" || !remote.follow(next)) return
+    const textChanged = !sameDraft(latest.current, next.draft)
+    if (textChanged) replaceDraftInEditor(editor, next.draft)
     // A brief edit may arrive on its own or be hidden by a later text revision.
     // Recompute private prompts on the server, outside the shared event stream.
-    const skipped = live.incoming.revision > remote.confirmed.revision + 1
+    const skipped = next.revision > remote.confirmed.revision + 1
     if (canWrite && stored?.draftingGuidance && (!textChanged || skipped)) router.refresh()
-    latest.current = live.incoming.draft
-    setDraft(live.incoming.draft)
+    latest.current = next.draft
+    setDraft(next.draft)
+  }
+
+  useEffect(() => {
+    if (live.incoming) followRevision(live.incoming)
   }, [editor, live.incoming, live.status, remote.confirmed.revision, remote.status, canWrite, stored?.draftingGuidance, router])
 
   useEffect(() => {
@@ -1636,7 +1640,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           <SavedDraftCheck saved={remote.confirmed} starter={stored.integrityStarter} href={stored.contractHref} unsaved={unsaved} />
         </InspectorPanel>}
         {chat && <InspectorPanel id={inspectorId} tab="chat" labelled hidden={shownTab !== "chat"}>
-          {chatOpened && <DocumentChat source={chat} hidden={shownTab !== "chat"} modelOptions={stored?.modelChat}
+          {chatOpened && <DocumentChat source={chat} hidden={shownTab !== "chat" || (wideInspector && !reading && !inspectorVisible)} modelOptions={stored?.modelChat}
+            editor={editor} agentTarget={stored?.agentTarget} onRevision={followRevision}
+            saved={!unsaved && !cover && positionReady && canWrite && !reading}
+            showReview={() => { setInspectorVisible(true); setMobileInspector(true) }}
+            revealSheet={wideInspector ? undefined : () => closeInspector()}
             revision={remote.confirmed.revision} clause={chatOutline?.has(active)
               ? { id: active, label: targetLabel(active, chatOutline) + " · " + targetTitle(active, remote.confirmed.draft.clauses) } : undefined}
             browse={browseChatPassage} />}
