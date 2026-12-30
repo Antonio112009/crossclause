@@ -75,6 +75,10 @@ export async function recordModelTurn(pool: Pool, scope: ContractScope, input: M
 }) {
   if (!documentConversationsEnabled()) return null
   const { research, edits, review } = result
+  if (Boolean(review?.attack) !== Boolean(input.attack) || (input.attack && (
+    review?.attack?.profile !== input.attack.profile || review.attack.protectedParty !== input.attack.protectedParty ||
+    review.attack.opponent !== input.attack.opponent || review.attack.focus !== input.attack.focus
+  ))) return null
   if (Boolean(review) !== Boolean(input.consistency) || (review && (
     input.purpose !== "review" || input.field !== "document" || input.clause || input.agent || input.research ||
     input.includeHistory || research || edits || !validReviewGroups(review, input.revision)

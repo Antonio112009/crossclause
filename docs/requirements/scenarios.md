@@ -9,6 +9,8 @@ A scenario tests an event. Simulation explores it through opposing arguments. Bo
 
 Start Dispute Simulation from an [attack](review.md#rev-012), [hypothesis](review.md#rev-014) or clause. Select dispute, facts, assumptions, evidence and round limit. The proposed default assigns two agents to opposing parties and an independent reviewer. A human may take one side. Form opening positions independently, then exchange arguments. Share only accessible material and released statements. Keep private notes and advice separate.
 
+**Single exchange in chat.** In [Attack My Contract](review.md#rev-012) one confirmed request uses one model to simulate both positions in sequence. Disclose this limit before sending and in the result. Show the hypothetical event and assumptions separately from the agreement's words. Follow the opponent's claim with the protected party's defence and the opponent's reply. Show what evidence could change the outcome, the effect on each side, the decisive question and a possible concession with its trade-off. Each exchange stands on its own. Do not claim independent agents, infer missing evidence, predict a ruling or invoke follow-up calls automatically.
+
 **Acceptance.** For a payment dispute show claim, objection and reply linked to terms. Wait for human turns. Allow interruption with partial results. Never invent delivery evidence.
 
 <a id="sim-002"></a>

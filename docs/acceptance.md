@@ -89,6 +89,8 @@ Start an interview, provide a price, choose three instalments and defer support.
 
 [SIM-001](requirements/scenarios.md#sim-001) · [SIM-006](requirements/scenarios.md#sim-006) · [MDL-003](requirements/models.md#mdl-003)
 
+For the chat exchange, require written acceptance before payment and make public use count as acceptance in a schedule. Choose the supplier as the protected party. Ask how the client could contest payment after launching a campaign without signing off the work. Check what the client argues, what the supplier can rely on, the reply and the evidence still needed. Inspect the concession and the cost of offering it. Apply only the proposed change to the payment trigger. Reopen the discussion and reuse the scenario. Confirm a second charge requires another explicit decision to send.
+
 Run two rounds about refusal of acceptance using test models. Save an anonymised scenario. Change a negative in a linked exception. Verify zero manual-mode calls before confirmation. In automatic mode batch several edits without replaying the dispute. Simulate concurrent runs with funds for only one. Reconcile reservation, per-model charges and previous report availability.
 
 <a id="l"></a>

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from "node:crypto"
+import type { AttackSetup } from "../lib/contract-attack.ts"
 import type { ContractReview, ReviewFinding } from "../lib/contract-review.ts"
 import { clauseOutline } from "../lib/clause-hierarchy.ts"
 import { excerpt, referenceRelationships, targetClause, targetTitle, type OrderedDraft } from "../lib/contract.ts"
 import { noteSelectionLimit } from "../lib/clause-notes.ts"
+import { maxChallenges, readDispute, repeatsPrivateText, validAttack } from "./contract-attack.ts"
 import { outputLimit } from "./openai.ts"
 import { editKeys, exact, maxEdits, parseAgentSuggestions, prose } from "./agent-suggestions.ts"
 
@@ -51,31 +53,41 @@ export function reviewWording(draft: OrderedDraft) {
   })
 }
 
-export function parseContractReview(text: string, draft: OrderedDraft, revision: number, drafting: boolean):
+export function parseContractReview(text: string, draft: OrderedDraft, revision: number, drafting: boolean,
+  attack?: AttackSetup, privateQuestion?: string):
   { summary: string; review: ContractReview } | null {
   if (typeof text !== "string" || text.length > 262144) return null
   try {
+    if (attack !== undefined && !validAttack(attack)) return null
+    const required = attack ? [...findingKeys, "dispute"] : findingKeys
     const reply: unknown = JSON.parse(text)
     if (!exact(reply, ["summary", "findings"]) || !Array.isArray(reply.findings) ||
-        reply.findings.length > maxFindings) return null
+        reply.findings.length > (attack ? maxChallenges : maxFindings)) return null
     const summary = prose(reply.summary, 3000)
     if (!summary) return null
     const wording = reviewWording(draft)
     const clauses = new Map(wording.map((item, i) => [item.clause, { ...item, id: draft.order[i] }]))
+    const focus = attack?.focus && wording[draft.order.findIndex(id => id === attack.focus)]
+    if (attack?.focus && (!focus || !focus.text.trim())) return null
     const findings: ReviewFinding[] = []
     const changes: unknown[] = []
     const groups: number[] = []
     let keys = 2
     for (const entry of reply.findings) {
-      if (!exact(entry, findingKeys) || (entry.kind !== "contradiction" && entry.kind !== "risk") ||
+      if (!exact(entry, required) || (entry.kind !== "contradiction" && entry.kind !== "risk") ||
           (entry.severity !== "high" && entry.severity !== "medium" && entry.severity !== "low") ||
-          !Array.isArray(entry.evidence) || entry.evidence.length < 2 || entry.evidence.length > maxPassages ||
+          !Array.isArray(entry.evidence) || entry.evidence.length < (attack ? 1 : 2) || entry.evidence.length > maxPassages ||
           !Array.isArray(entry.edits) || entry.edits.length + changes.length > maxEdits) return null
       const title = prose(entry.title, 180)
       const party = prose(entry.party, 160)
       const risk = prose(entry.risk, 1600)
       const question = prose(entry.question, 800)
-      if (!title || !party || !risk || question === null || (entry.edits.length && (!drafting || question))) return null
+      if (!title || !party || !risk || question === null || (entry.edits.length && !drafting)) return null
+      const dispute = attack && readDispute(entry.dispute)
+      if (attack) {
+        if (!dispute || !question || entry.kind !== "risk" || party !== attack.protectedParty) return null
+        keys += Object.keys(dispute).length
+      } else if (entry.edits.length && question) return null
       const evidence: ReviewFinding["evidence"] = []
       const quotes = new Map<string, string>()
       for (const source of entry.evidence) {
@@ -88,14 +100,15 @@ export function parseContractReview(text: string, draft: OrderedDraft, revision:
         quotes.set(source.clause, quote)
         evidence.push({ clause: clause.id, revision, label: source.clause + ". " + clause.heading, quote })
       }
+      if (focus && !quotes.has(focus.clause)) return null
       for (const edit of entry.edits) {
         if (!exact(edit, editKeys) || typeof edit.clause !== "string" || typeof edit.original !== "string" ||
             !quotes.get(edit.clause)?.includes(edit.original)) return null
         changes.push(edit)
         groups.push(findings.length)
       }
-      keys += findingKeys.length + evidence.length * 2 + entry.edits.length * editKeys.length
-      findings.push({ id: randomUUID(), kind: entry.kind, severity: entry.severity, title, party, risk, question, evidence, edits: [] })
+      keys += required.length + evidence.length * 2 + entry.edits.length * editKeys.length
+      findings.push({ id: randomUUID(), kind: entry.kind, severity: entry.severity, title, party, risk, question, evidence, edits: [], ...(dispute && { dispute }) })
     }
     // Check the original wire format before re-serialising edits, including duplicate keys.
     if (text.replace(/"(?:[^"\\]|\\.)*"/gu, "").split(":").length - 1 !== keys) return null
@@ -105,8 +118,10 @@ export function parseContractReview(text: string, draft: OrderedDraft, revision:
       const parsed = parseAgentSuggestions(JSON.stringify({ summary, edits: changes }), draft, draft.order)
       if (!parsed) return null
       parsed.edits.forEach((edit, index) => findings[groups[index]].edits.push(edit))
+      if (attack && repeatsPrivateText(findings, privateQuestion)) return null
     }
-    const review = { clauseCount: draft.order.length, findings }
+    const review: ContractReview = { clauseCount: draft.order.length, findings }
+    if (attack) review.attack = { ...attack, ...(focus && { focusLabel: focus.clause + ". " + focus.heading }) }
     if (Buffer.byteLength(JSON.stringify(review)) > 240000) return null
     return { summary, review }
   } catch {

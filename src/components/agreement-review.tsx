@@ -3,11 +3,13 @@
 
 import { useRef, useState } from "react"
 import { useTranslations } from "next-intl"
-import { Check, TextSearch, X } from "lucide-react"
+import { Check, RotateCcw, TextSearch, X } from "lucide-react"
 import { EditComparison } from "@/components/agent-edit-cards"
+import { AttackSummary, DisputeExchange } from "@/components/contract-attack"
 import { Button } from "@/components/ui/button"
 import { proposalExplanationLimit } from "@/lib/clause-proposals"
 import { independentReviewFindings, type ContractReview, type ReviewDecision, type ReviewDecisionResult, type ReviewFinding } from "@/lib/contract-review"
+import type { AttackSetup } from "@/lib/contract-attack"
 import type { ChatPassage } from "@/lib/document-conversation"
 
 type Decision = ReviewDecision["status"]
@@ -31,12 +33,14 @@ export function recordReviewDecision(review: ContractReview, finding: string, st
   }
 }
 
-export function AgreementReview({ review, checked, summary, ...controls }: Controls & {
+export function AgreementReview({ review, checked, summary, reuse, ...controls }: Controls & {
   review: ContractReview
   checked: number
   summary: string
+  reuse?: (attack: AttackSetup) => void
 }) {
   const t = useTranslations("agreementReview")
+  const challenge = useTranslations("contractAttack")
   const [party, setParty] = useState("")
   const parties = [...new Set(review.findings.map(finding => finding.party))]
   const accepted = review.findings.filter(finding => finding.edits[0]?.status === "accepted")
@@ -44,11 +48,20 @@ export function AgreementReview({ review, checked, summary, ...controls }: Contr
   const revisions = new Set(accepted.map(finding => finding.edits[0].appliedRevision))
   const changed = revisions.size !== controls.revision - checked ||
     [...revisions].some(revision => !revision || revision <= checked || revision > controls.revision)
-  return <div data-agreement-review className="grid w-full min-w-0 grid-cols-1 gap-2">
+  const attack = review.attack
+  return <div data-agreement-review data-attack-profile={attack?.profile} className="grid w-full min-w-0 grid-cols-1 gap-2">
     <h3 className="font-semibold">{t("checked", { revision: checked, count: review.clauseCount })}</h3>
+    {attack && <div className="grid min-w-0 gap-1 rounded-lg bg-muted p-2">
+      <AttackSummary attack={attack} focusLabel={attack.focusLabel} />
+      <p className="document-chat-speaker">{challenge("limitations")}</p>
+      {reuse && <Button type="button" size="sm" variant="outline" disabled={controls.busy || !controls.canDecide}
+        onClick={() => reuse(attack)}>
+        <RotateCcw data-icon="inline-start" aria-hidden="true" />{challenge("reuse")}
+      </Button>}
+    </div>}
     <p className="whitespace-pre-wrap" dir="auto">{summary}</p>
-    {!review.findings.length && <p>{t("none")}</p>}
-    <p className="document-chat-speaker">{t("limitations")}</p>
+    {!review.findings.length && <p>{attack ? challenge("none") : t("none")}</p>}
+    {!attack && <p className="document-chat-speaker">{t("limitations")}</p>}
     {parties.length > 1 && <label className="grid min-w-0 gap-1">
       {t("affected")}
       <select value={party} disabled={controls.busy} onChange={event => setParty(event.target.value)}>
@@ -57,12 +70,12 @@ export function AgreementReview({ review, checked, summary, ...controls }: Contr
       </select>
     </label>}
     {review.findings.filter(finding => !party || party === finding.party).map(finding =>
-      <Finding key={finding.id} finding={finding} {...controls}
+      <Finding key={finding.id} finding={finding} attack={attack} {...controls}
         stale={changed || accepted.some(other => !independentReviewFindings(finding, other))} />)}
   </div>
 }
 
-function Finding({ finding, stale, browse, ...controls }: Controls & { finding: ReviewFinding; stale: boolean }) {
+function Finding({ finding, stale, browse, attack, ...controls }: Controls & { finding: ReviewFinding; stale: boolean; attack?: AttackSetup }) {
   const t = useTranslations("agreementReview")
   const edits = useTranslations("agentEdits")
   const model = useTranslations("modelChat")
@@ -78,8 +91,12 @@ function Finding({ finding, stale, browse, ...controls }: Controls & { finding: 
       <h4 className="mt-1 text-sm font-semibold" dir="auto">{finding.title}</h4>
       <p className="document-chat-speaker">{t("affected")} · <bdi>{finding.party}</bdi></p>
     </div>
-    <p className="whitespace-pre-wrap" dir="auto">{finding.risk}</p>
-    {finding.question && <p className="rounded-md bg-muted p-2"><strong>{t("clarify")}</strong> <bdi>{finding.question}</bdi></p>}
+    {attack && finding.dispute
+      ? <DisputeExchange attack={attack} dispute={finding.dispute} risk={finding.risk} question={finding.question} />
+      : <>
+        <p className="whitespace-pre-wrap" dir="auto">{finding.risk}</p>
+        {finding.question && <p className="rounded-md bg-muted p-2"><strong>{t("clarify")}</strong> <bdi>{finding.question}</bdi></p>}
+      </>}
     {finding.evidence.map(item => <div key={item.clause} data-review-evidence={item.clause}>
       <Button type="button" size="sm" variant="ghost" className="h-auto justify-start px-1"
         onClick={event => browse(item, event.currentTarget)}>
@@ -110,6 +127,7 @@ function GroupDecision({ finding, revision, busy, decide, problem }: Pick<Contro
   problem: (issue?: Exclude<Outcome, "saved">) => void
 }) {
   const t = useTranslations("agreementReview")
+  const challenge = useTranslations("contractAttack")
   const edits = useTranslations("agentEdits")
   const [choice, setChoice] = useState<Decision>()
   const [reason, setReason] = useState("")
@@ -152,6 +170,7 @@ function GroupDecision({ finding, revision, busy, decide, problem }: Pick<Contro
         <legend className="float-left w-full font-semibold">{t(rejecting ? "rejectSet" : "acceptSet", { count: finding.edits.length })}</legend>
         <p><bdi>{finding.title}</bdi> · {edits("revision", { revision })}</p>
         <p className="text-xs">{t("sharing")}</p>
+        {finding.dispute && <p className="text-xs font-semibold">{challenge("sharing")}</p>}
         {rejecting && <label className="grid min-w-0 gap-1">{edits("reason")}
           <textarea required autoFocus rows={3} maxLength={proposalExplanationLimit} value={reason}
             onChange={event => setReason(event.target.value)} />

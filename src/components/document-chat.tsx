@@ -3,7 +3,7 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { flushSync } from "react-dom"
-import { BookOpen, ArrowUp, ArrowUpRight, Columns2, PanelsLeftBottom, ChevronDown, FileCheck2, FileSearch, Link2, ListChecks, MessageSquarePlus, Scale, Server, TextQuote } from "lucide-react"
+import { BookOpen, ArrowUp, ArrowUpRight, Columns2, PanelsLeftBottom, ChevronDown, FileCheck2, FileSearch, Link2, ListChecks, MessageSquarePlus, Scale, Server, ShieldAlert, TextQuote } from "lucide-react"
 import { useFormatter, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { ModelQuestionPanel, reviewDraft, type ModelDraft } from "@/components/model-question"
@@ -16,6 +16,7 @@ import { AgreementReview, recordReviewDecision } from "@/components/agreement-re
 import { confirmAgentDecision } from "@/app/workspace/agent-decision"
 import { confirmReviewDecision } from "@/app/workspace/review-decision"
 import type { AgentDecision, AgentEdit } from "@/lib/agent-edits"
+import type { AttackSetup } from "@/lib/contract-attack"
 import type { ReviewDecision, ReviewDecisionResult } from "@/lib/contract-review"
 import type { ConfirmedDraft, StoredDraft } from "@/lib/draft-save"
 import type { ModelChatOptions } from "@/lib/model-chat"
@@ -98,6 +99,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
   const modelT = useTranslations("modelChat")
   const researchT = useTranslations("legalResearch")
   const reviewT = useTranslations("agreementReview")
+  const attackT = useTranslations("contractAttack")
   const format = useFormatter()
   const messageId = useId()
   const [conversations, setConversations] = useState<Conversation[]>()
@@ -110,6 +112,8 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
   const [decisionProblem, setDecisionProblem] = useState<{ id: string; status: "invalid" | "stale" | "unavailable" }>()
   const [modelMode, setModelMode] = useState(false)
   const [modelDrafts, setModelDrafts] = useState<Record<string, ModelDraft>>({})
+  const [attackSession, setAttackSession] = useState<string>()
+  const [attackDrafts, setAttackDrafts] = useState<Record<string, ModelDraft | undefined>>({})
   const [search, setSearch] = useState("")
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [attempt, setAttempt] = useState(0)
@@ -130,7 +134,8 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
     !needle || [message, all[index % 2 ? index - 1 : index + 1]].some(item =>
       item?.text.toLocaleLowerCase().includes(needle) || item?.edits?.some(edit => matchesEdit(edit, needle)) ||
       item?.review?.findings.some(finding => finding.edits.some(edit => matchesEdit(edit, needle)) ||
-        [finding.title, finding.party, finding.risk, finding.question, ...finding.evidence.map(item => item.quote)]
+        [finding.title, finding.party, finding.risk, finding.question, ...Object.values(finding.dispute ?? {}),
+          ...finding.evidence.map(item => item.quote), item.review?.attack?.opponent ?? ""]
           .some(field => field.toLocaleLowerCase().includes(needle))))) ?? []
   const canDecide = Boolean(agentTarget && editor && saved && !hidden && !restoring && !showSources)
   function closeSources() {
@@ -157,9 +162,23 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
     modelOptions.fields.includes("clause") && modelOptions.fields.includes("question"))
   const canReview = Boolean(modelOptions?.purposes.includes("review") && modelOptions.fields.includes("document"))
   const activeModel = modelMode && modelOptions
-  const modelDraft: ModelDraft | undefined = current && activeModel ? modelDrafts[current.id] ?? {
+  const attacking = Boolean(canReview && current && attackSession === current.id)
+  const modelDraft: ModelDraft | undefined = current && activeModel ? (attacking ? attackDrafts : modelDrafts)[current.id] ?? {
     question: "", purpose: activeModel.purposes[0], field: "question",
   } : undefined
+  // Keep scenario text separate from every other model task, even when switching back before sending.
+  function startAttack(source?: { setup: AttackSetup; turn: string }) {
+    if (!current || !canReview || !saved || busy) return
+    const previous = source && current.messages.find(message => message.role === "user" && message.id === source.turn)
+    const setup: AttackSetup = source?.setup ?? {
+      profile: "difficult", protectedParty: attackT("supplier"), opponent: attackT("client"),
+    }
+    const { profile, protectedParty, opponent, focus } = setup
+    const next = { ...reviewDraft(previous?.text ?? attackT("prompt")), attack: { profile, protectedParty, opponent, focus } }
+    setAttackDrafts(prior => !source && prior[current.id] ? prior : { ...prior, [current.id]: next })
+    setAttackSession(current.id)
+    setModelMode(true)
+  }
   function draftQuestion(prior?: ModelDraft) {
     return prior?.consistency && prior.question === reviewT("prompt") ? "" : prior?.question ?? ""
   }
@@ -242,6 +261,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
       const session = await source.start(name, request.signal)
       if (request.signal.aborted) return
       setConversations(previous => [...(previous ?? []), session])
+      setAttackSession(undefined)
       setSelection(session.id)
       setReviewTurn(undefined)
       setSearch("")
@@ -363,6 +383,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
             <span className="sr-only">{t("session")}</span>
             <select value={selection} disabled={busy} onChange={event => {
               setReviewTurn(undefined)
+              setAttackSession(undefined)
               setSelection(event.target.value)
               setSearch("")
               setStarting(false)
@@ -411,6 +432,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
                 {message.review && message.usage && message.turnId
                   ? <AgreementReview review={message.review} checked={message.usage.revision} summary={message.text} revision={revision}
                     canDecide={canDecide} busy={busy} browse={browse}
+                    reuse={canReview && !attacking ? setup => startAttack({ setup, turn: message.turnId! }) : undefined}
                     decide={(finding, status, reason) => decideReview(message.turnId!, finding, status, reason)} />
                   : <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>}
                 {message.edits?.length === 0 && <p className="document-chat-speaker">{modelT("noEdits")}</p>}
@@ -431,7 +453,8 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
                   <ArrowUpRight aria-hidden="true" />{passage.label} · {t("revision", { revision: passage.revision })}
                 </Button>)}
                 {message.usage && <RequestDetails label={t("details")}>
-                  <p>{message.usage.provider} · {message.review ? reviewT("action") : message.research ? researchT("action") : message.edits ? modelT("agent") : modelT(message.usage.purpose)} · {modelT(message.usage.depth)}</p>
+                  <p>{message.usage.provider} · {message.review?.attack ? attackT("action") : message.review ? reviewT("action") :
+                    message.research ? researchT("action") : message.edits ? modelT("agent") : modelT(message.usage.purpose)} · {modelT(message.usage.depth)}</p>
                   <time dateTime={message.usage.createdAt}>{format.dateTime(new Date(message.usage.createdAt),
                     { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })} UTC</time>
                   <p>{modelT(message.usage.field)}{message.usage.historyCount > 0 &&
@@ -487,16 +510,29 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
                 }}>
                 <FileSearch data-icon="inline-start" aria-hidden="true" />{reviewT("action")}
               </Button>}
+              {canReview && <Button type="button" size="sm" variant="outline" className="grow" data-attack-action
+                disabled={busy || !saved} title={!saved ? modelT("saveFirst") : undefined} onClick={() => startAttack()}>
+                <ShieldAlert data-icon="inline-start" aria-hidden="true" />{attackT("action")}
+              </Button>}
             </div>}
 
-            {activeModel && modelDraft ? <ModelQuestionPanel key={current.id} options={activeModel} revision={revision} clause={clause}
+            {activeModel && modelDraft ? <ModelQuestionPanel key={current.id + (attacking ? "-attack" : "")}
+              options={activeModel} revision={revision} clause={clause}
               canResearch={canResearch} canReview={canReview} assessment={assessment}
-              conversation={current.id} saved={saved} resumed={current.messages.some(message => message.usage)} pending={busy} setPending={setBusy} close={() => setModelMode(false)}
-              draft={modelDraft} update={value => setModelDrafts(previous => ({ ...previous, [current.id]: value }))}
+              toggleAttack={() => attacking ? setAttackSession(undefined) : startAttack()}
+              conversation={current.id} saved={saved} resumed={current.messages.some(message => message.usage)} pending={busy} setPending={setBusy}
+              close={() => { setAttackSession(undefined); setModelMode(false) }}
+              draft={modelDraft} update={value => {
+                if (attacking) setAttackDrafts(previous => ({ ...previous, [current.id]: value }))
+                else setModelDrafts(previous => ({ ...previous, [current.id]: value }))
+              }}
               complete={session => {
                 if (session.id !== current.id) return
                 setConversations(previous => previous?.map(item => item.id === session.id ? session : item))
-                setModelDrafts(previous => ({ ...previous, [session.id]: { question: "", purpose: modelDraft.purpose, field: "question" } }))
+                if (attacking) {
+                  setAttackDrafts(previous => ({ ...previous, [session.id]: undefined }))
+                  setAttackSession(undefined)
+                } else setModelDrafts(previous => ({ ...previous, [session.id]: { question: "", purpose: modelDraft.purpose, field: "question" } }))
                 setSearch("")
                 const answer = session.messages.at(-1)
                 setReviewTurn(answer?.edits?.length ? answer.turnId : undefined)

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { AttackSetup } from "./contract-attack.ts"
 import type { AiField, AiPurpose, AiRoutes } from "./ai-policy.ts"
 import type { ResearchSnapshot, ResearchTopic } from "./legal-research.ts"
 import type { Conversation } from "./document-conversation.ts"
@@ -38,6 +39,7 @@ export type ModelQuestion = {
   includeHistory?: boolean
   agent?: boolean
   consistency?: true
+  attack?: AttackSetup
   research?: ResearchTopic
   route?: string
   depth?: ReasoningDepth
