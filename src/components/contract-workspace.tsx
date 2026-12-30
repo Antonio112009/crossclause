@@ -50,6 +50,7 @@ import { ContractViewMenu, type ContractView } from "@/components/contract-view-
 import { DraftColleagues } from "@/components/draft-colleagues"
 import { CompanyExperience } from "@/components/company-experience"
 import { ScenarioChecks } from "@/components/scenario-checks"
+import { ContractTests } from "@/components/contract-tests"
 import { SavedDraftCheck } from "@/components/saved-draft-check"
 import { DraftingQuestions } from "@/components/drafting-questions"
 import { ContractToolbar } from "@/components/contract-toolbar"
@@ -1692,6 +1693,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </InspectorPanel>}
         {canWrite && stored && <InspectorPanel id={inspectorId} tab="checks" labelled hidden={shownTab !== "checks"}>
           <SavedDraftCheck saved={remote.confirmed} starter={stored.integrityStarter} href={stored.contractHref} unsaved={unsaved} />
+          {stored.contractTests && <ContractTests saved={remote.confirmed} active={active} unsaved={unsaved}
+            manage={stored.contractTests} models={stored.modelChat} />}
           {stored.dealHref && <Button type="button" variant="outline" disabled={unsaved} data-deal-open=""
             onClick={() => window.location.assign(stored.dealHref!)}>
             <FileSearch data-icon="inline-start" aria-hidden="true" />{dealText("title")}

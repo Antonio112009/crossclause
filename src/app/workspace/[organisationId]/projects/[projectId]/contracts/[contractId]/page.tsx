@@ -8,6 +8,7 @@ import { workspaceIdentity } from "@/app/_identity"
 import { workspaceMenu } from "@/app/workspace/_menu"
 import { manageCompanyExperience } from "@/server/company-experience"
 import { confirmScenarioDecision, reviewScenario } from "@/app/workspace/review-scenario"
+import { contractTest } from "@/app/workspace/contract-test"
 import { generateScenario } from "@/app/workspace/generate-scenario"
 import { companyExperience } from "@/app/workspace/company-experience"
 import { scenarioBasis } from "@/app/workspace/scenario-basis"
@@ -137,6 +138,7 @@ export default async function ContractPage({ params, searchParams }: {
     initialExperience: experience?.status === "ready" ? experience : undefined,
     manageExperience: canEdit ? companyExperience.bind(null, organisationId, projectId, contractId) : undefined,
     loadScenarioBasis: canEdit ? scenarioBasis.bind(null, organisationId, projectId, contractId) : undefined,
+    contractTests: canEdit ? contractTest.bind(null, organisationId, projectId, contractId) : undefined,
     agentTarget: canEdit && documentConversationsEnabled() ? { organisationId, projectId, contractId } : undefined,
     modelChat,
     decideScenario: modelChat?.semanticReview && modelChat.purposes.includes("drafting")

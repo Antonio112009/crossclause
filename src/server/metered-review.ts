@@ -25,6 +25,8 @@ type ReviewInput = { route: string; depth: ReasoningDepth; revision: number }
 
 type ReviewJob<T> = {
   binding: readonly (string | number)[]
+  // Pin server-resolved sources even when two versions have identical wording.
+  sourceBinding?: (data: T) => string
   // Only used to disclose and sign a projected successor. Dispatch still
   // requires the real, saved successor and the exact same request body.
   previewNext?: boolean
@@ -33,8 +35,8 @@ type ReviewJob<T> = {
   instructions: string
   fields: ["question"] | ["question", "document"] | ["question", "document", "negotiation" | "deal"]
   enabled: (policy: AiPolicy) => boolean
-  prepare: (client: PoolClient) => Promise<{ input: string; data: T } | "empty" | null>
-  current?: (client: PoolClient, lock: boolean) => Promise<boolean>
+  prepare: (client: PoolClient) => Promise<{ input: string; data: T } | "empty" | "size" | null>
+  current?: (client: PoolClient, lock: boolean, prepared: T) => Promise<boolean>
 }
 
 type MeteredReview<T> =
@@ -68,11 +70,6 @@ export async function runMeteredReview<T>(pool: Pool, scope: ContractScope, secr
   const { model, provider, origin, retentionDays } = choice
   if ((!connection.compatible && policy.provider !== "openai") || (depth !== "auto" && !choice.reasoning)) return { status: "denied" }
   if (retentionDays > policy.retentionDays) return { status: "retention" }
-  const current = async (client: PoolClient, lock = false) => {
-    const created = await currentContract(client, scope, revision, version, lock)
-    if (!created || (job.current && !await job.current(client, lock))) return
-    return created
-  }
   const { created, payload } = await withOrganisationRead(pool, scope, async client => {
     // Preparation resolves any selected rule. Revalidate it separately only
     // during admission and after the provider returns.
@@ -80,8 +77,14 @@ export async function runMeteredReview<T>(pool: Pool, scope: ContractScope, secr
     return { created, payload: created && (!job.basis || job.basis.created === created) ? await job.prepare(client) : null }
   })
   if (!created || !payload) return { status: "denied" }
-  if (payload === "empty") return { status: "empty" }
+  if (payload === "empty" || payload === "size") return { status: payload }
   const { input, data } = payload
+  const binding = job.sourceBinding ? [...job.binding, job.sourceBinding(data)] : job.binding
+  const current = async (client: PoolClient, lock = false) => {
+    const generation = await currentContract(client, scope, revision, version, lock)
+    if (!generation || (job.current && !await job.current(client, lock, data))) return
+    return generation
+  }
   const { instructions } = job
   const body = modelRequestBody(connection, instructions, input, depth)
   const bytes = Buffer.byteLength(body)
@@ -89,7 +92,7 @@ export async function runMeteredReview<T>(pool: Pool, scope: ContractScope, secr
   const maxPence = estimatedPence(choice, rate, bytes + 512, outputLimit)
   if (maxPence > policy.runPence) return { status: "budget" }
   const sign = (id: string, issued: string) => createHmac("sha256", secret).update(JSON.stringify([
-    job.binding, id, issued, actorId, organisationId, projectId, contractId, created, job.previewNext ? revision + 1 : revision,
+    binding, id, issued, actorId, organisationId, projectId, contractId, created, job.previewNext ? revision + 1 : revision,
     version, route, choice, key, rate, maxPence, body,
   ])).digest("base64url")
   if (approval === undefined) {
