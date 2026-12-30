@@ -86,6 +86,7 @@ for setting in CROSSCLAUSE_IMAGE CROSSCLAUSE_ORIGIN CROSSCLAUSE_WEB_PORT; do
   test -n "$expected" && expect_setting "$setting" "$expected" installation.env || exit 1
 done
 expect_setting CROSSCLAUSE_LOCAL_CHAT "${CROSSCLAUSE_LOCAL_CHAT:-0}" installation.env
+expect_setting CROSSCLAUSE_LEGAL_RESEARCH "${CROSSCLAUSE_LEGAL_RESEARCH:-0}" installation.env
 expect_setting CROSSCLAUSE_ONLINE_RESEARCH "${CROSSCLAUSE_ONLINE_RESEARCH:-0}" installation.env
 expect_setting compose_project "$project" installation-info.txt
 expect_setting companies_house false installation-info.txt
@@ -135,7 +136,7 @@ for ((attempt = 0; attempt < 100; attempt++)); do
 done
 origin="https://127.0.0.1:$(cat "$work/recovery.port")"
 (
-  grep -E '^CROSSCLAUSE_(IMAGE|PDF_IMAGE|LOCAL_CHAT|ONLINE_RESEARCH)=' "$archive/installation.env"
+  grep -E '^CROSSCLAUSE_(IMAGE|PDF_IMAGE|LOCAL_CHAT|ONLINE_RESEARCH|LEGAL_RESEARCH)=' "$archive/installation.env"
   grep '^CROSSCLAUSE_AUTH_SECRET=' "$fixture"
   printf 'CROSSCLAUSE_ORIGIN=%s\nCROSSCLAUSE_WEB_PORT=0\n' "$origin"
 ) > "$work/recovery.env"

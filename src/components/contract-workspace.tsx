@@ -74,6 +74,7 @@ import { documentFootnotes } from "@/lib/document-footnotes"
 import { draftTextVariables, pendingCopySubstitutions, type TextVariable } from "@/lib/text-variables"
 import type { ConfirmedDraft, StoredDraft } from "@/lib/draft-save"
 import { editorMenuCookie } from "@/lib/workspace-menu"
+import { suggestTopic } from "@/lib/legal-research"
 import {
   addClauseInEditor, clauseAt, clauseTitleLimit, clientDraftFromEditor, clauseStart, draftFromEditor, editorDocument, excerpt, extensions, isTarget,
   applyClauseMove, initialOrder, readDraft, referenceRelationship, referenceRelationships, renameClauseInEditor, replaceDraftInEditor, sample, sampleAgreement, storageKey, targetClause, targetTitle,
@@ -209,6 +210,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     : sampleAgreement
   const [saveState, setSaveState] = useState<SaveState>(recovered ? "recover" : "ready")
   const [active, setActive] = useState<ClauseId>(stored?.linkedClause ?? initial.order[0])
+  const clauseTopic = useMemo(() => {
+    if (!stored?.modelChat?.research || !chatOutline?.has(active)) return
+    const clauses = remote.confirmed.draft.clauses
+    return suggestTopic(excerpt(clauses[active], chatOutline)) ?? suggestTopic(targetTitle(active, clauses))
+  }, [active, chatOutline, remote.confirmed.draft, stored?.modelChat?.research])
   const [positionReady, setPositionReady] = useState(false)
   const positionKey = stored?.positionKey
   const [trail, setTrail] = useState<Target[]>([])
@@ -1674,8 +1680,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             saved={!unsaved && !cover && positionReady && canWrite && !reading}
             showReview={() => { setInspectorVisible(true); setMobileInspector(true) }}
             revealSheet={wideInspector ? undefined : () => closeInspector()}
-            revision={remote.confirmed.revision} clause={chatOutline?.has(active)
-              ? { id: active, label: targetLabel(active, chatOutline) + " · " + targetTitle(active, remote.confirmed.draft.clauses) } : undefined}
+            revision={remote.confirmed.revision} assessment={assessment} clause={chatOutline?.has(active)
+              ? { id: active, label: targetLabel(active, chatOutline) + " · " + targetTitle(active, remote.confirmed.draft.clauses), topic: clauseTopic } : undefined}
             browse={browseChatPassage} />}
         </InspectorPanel>}
       </aside>

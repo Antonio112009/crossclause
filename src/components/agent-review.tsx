@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { ChevronLeft, ChevronRight, ChevronUp, ListChecks, Search, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import type { Editor } from "@tiptap/react"
@@ -36,6 +36,7 @@ export function ReviewLink({ edits, open, busy, trigger }: {
 }
 
 type ReviewProps = Omit<EditControls, "preview" | "selected"> & {
+  online: boolean
   editor: Editor | null
   message: ChatMessage
   edits: AgentEdit[]
@@ -44,7 +45,7 @@ type ReviewProps = Omit<EditControls, "preview" | "selected"> & {
   showReview: () => void
 }
 
-export function AgentReview({ editor, message, edits, initialSearch, showReview, close, ...controls }: ReviewProps) {
+export function AgentReview({ editor, message, edits, initialSearch, showReview, close, online, ...controls }: ReviewProps) {
   const t = useTranslations("agentEdits")
   const model = useTranslations("modelChat")
   const [query, setQuery] = useState(initialSearch)
@@ -61,7 +62,8 @@ export function AgentReview({ editor, message, edits, initialSearch, showReview,
   const count = edits.filter(edit => edit.status === "pending").length
   const selected = controls.canDecide && !dismissed && current?.status === "pending" ? current.id : undefined
 
-  function focusReview() {
+  const research = Boolean(message.research)
+  const focusReview = useCallback(() => {
     return requestAnimationFrame(() => {
       heading.current?.focus({ preventScroll: true })
       const transcript = heading.current?.closest("ol")
@@ -70,11 +72,13 @@ export function AgentReview({ editor, message, edits, initialSearch, showReview,
         const previous = turn?.previousElementSibling
         const fits = previous && heading.current.parentElement!.getBoundingClientRect().bottom -
           previous.getBoundingClientRect().top <= transcript.clientHeight - 8
-        const location = (fits ? previous : turn ?? heading.current).getBoundingClientRect().top
+        const start = (fits ? previous : turn ?? heading.current).getBoundingClientRect().top
+        const headingTop = heading.current.getBoundingClientRect().top
+        const location = research && headingTop - start > transcript.clientHeight / 3 ? headingTop : start
         transcript.scrollTop += location - transcript.getBoundingClientRect().top - 4
       }
     })
-  }
+  }, [research])
 
   function jump(id: string) {
     setChosen(id)
@@ -92,7 +96,7 @@ export function AgentReview({ editor, message, edits, initialSearch, showReview,
   useEffect(() => {
     const frame = focusReview()
     return () => cancelAnimationFrame(frame)
-  }, [])
+  }, [focusReview])
 
   function filter(value: string) {
     setQuery(value)
@@ -159,6 +163,7 @@ export function AgentReview({ editor, message, edits, initialSearch, showReview,
     </div>
     {!controls.canDecide && current?.status === "pending" && <p className="document-chat-speaker">{model("saveFirst")}</p>}
     {current && <AgentEditCard key={current.id} {...controls} edit={current} number={edits.indexOf(current) + 1}
+      research={message.research} online={online}
       total={edits.length} problem={moved ?? controls.problem} selected={selected}
       preview={edit => setDismissed(!edit)} decide={decide} />}
   </div>

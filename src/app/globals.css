@@ -1387,6 +1387,19 @@ a.work-reason:hover { text-decoration: underline; text-underline-offset: 3px; }
 .chat-model-question > label { align-items: start; }
 .chat-model-question > label > span:not(.sr-only) { font-size: 12px; }
 .chat-model-question p { line-height: 1.35; }
+.document-chat-thread[data-empty-research] > .chat-discussion { display: none; }
+.document-chat-thread[data-empty-research] > .chat-compose-area { flex: 1; min-height: 0; max-height: none; align-content: start; }
+.research-disclosure, .research-evidence, .research-cases, .research-section {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; overflow-wrap: anywhere;
+}
+.research-disclosure { gap: 3px; padding: 8px; border-radius: 6px; background: var(--muted); }
+.research-evidence { width: 100%; gap: 8px; line-height: 1.5; }
+.research-evidence a, .research-section summary { color: var(--primary); cursor: pointer; }
+.research-evidence a { text-decoration: underline; text-underline-offset: 3px; }
+.research-section { gap: 3px; padding-inline-start: 10px; border-inline-start: 3px solid var(--selection); font-size: 13px; }
+[data-agent-edit] .research-evidence { gap: 3px; }
+.research-section blockquote { margin-top: 6px; font-family: var(--serif); font-size: 15px; }
+.research-cases { border-top: 1px solid var(--border); padding-block-start: 8px; }
 @container dialogue (max-width: 367px) {
   .chat-model { grid-template-columns: minmax(0, 1fr); }
   .chat-model-actions { justify-content: space-between; }

@@ -3,12 +3,14 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { flushSync } from "react-dom"
-import { BookOpen, ArrowUp, ArrowUpRight, Columns2, PanelsLeftBottom, ChevronDown, FileCheck2, Link2, ListChecks, MessageSquarePlus, Server, TextQuote } from "lucide-react"
+import { BookOpen, ArrowUp, ArrowUpRight, Columns2, PanelsLeftBottom, ChevronDown, FileCheck2, Link2, ListChecks, MessageSquarePlus, Scale, Server, TextQuote } from "lucide-react"
 import { useFormatter, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { ModelQuestionPanel, type ModelDraft } from "@/components/model-question"
 import type { Editor } from "@tiptap/react"
 import { ChatSources } from "@/components/chat-sources"
+import { ResearchEvidence } from "@/components/legal-research"
+import type { ResearchTopic } from "@/lib/legal-research"
 import { AgentReview, matchesEdit, ReviewLink } from "@/components/agent-review"
 import { confirmAgentDecision } from "@/app/workspace/agent-decision"
 import type { AgentDecision, AgentEdit } from "@/lib/agent-edits"
@@ -71,7 +73,7 @@ function ProcessingDetails(question: Omit<ConversationQuestion, "id">) {
   </details>
 }
 
-export function DocumentChat({ source, hidden, revision, clause, browse, modelOptions,
+export function DocumentChat({ source, hidden, revision, clause, assessment, browse, modelOptions,
   editor, agentTarget, onRevision, saved, showReview, revealSheet, focusLayout, onlineResearch }: {
   onlineResearch?: boolean
   focusLayout?: { active: boolean; toggle: () => void }
@@ -85,11 +87,13 @@ export function DocumentChat({ source, hidden, revision, clause, browse, modelOp
   modelOptions?: ModelChatOptions
   hidden: boolean
   revision: number
-  clause?: { id: ClauseId; label: string }
+  clause?: { id: ClauseId; label: string; topic?: ResearchTopic }
+  assessment?: string | null
   browse: (passage: ChatPassage, origin: HTMLButtonElement) => void
 }) {
   const t = useTranslations("documentChat")
   const modelT = useTranslations("modelChat")
+  const researchT = useTranslations("legalResearch")
   const format = useFormatter()
   const messageId = useId()
   const [conversations, setConversations] = useState<Conversation[]>()
@@ -142,6 +146,8 @@ export function DocumentChat({ source, hidden, revision, clause, browse, modelOp
   }, [selection, reviewTurn, revision, canDecide])
   const agentField = modelOptions?.fields.includes("clause") && clause ? "clause" :
     modelOptions?.fields.includes("document") ? "document" : undefined
+  const canResearch = Boolean(onlineResearch && modelOptions?.research && modelOptions.purposes.includes("drafting") &&
+    modelOptions.fields.includes("clause") && modelOptions.fields.includes("question"))
   const activeModel = modelMode && modelOptions
   const modelDraft = current && activeModel && (modelDrafts[current.id] ?? {
     question: "", purpose: activeModel.purposes[0], field: "question" as const,
@@ -306,7 +312,8 @@ export function DocumentChat({ source, hidden, revision, clause, browse, modelOp
       <div className="chat-sources-pane">
         <ChatSources target={agentTarget} online={Boolean(onlineResearch)} close={closeSources} />
       </div>}
-    <div className="document-chat-thread" hidden={showSources}>
+    <div className="document-chat-thread" hidden={showSources}
+      data-empty-research={current && !current.messages.length && activeModel && modelDrafts[current.id]?.research ? true : undefined}>
       {(!conversations || restoring) && (problem === "loadFailed" ? <div>
         <p role="alert">{t("loadFailed")}</p>
         <Button size="sm" variant="outline" onClick={() => { setProblem(undefined); setAttempt(value => value + 1) }}>{t("retry")}</Button>
@@ -361,10 +368,11 @@ export function DocumentChat({ source, hidden, revision, clause, browse, modelOp
                   {message.usage ? <>{message.usage.model} · {t("revision", { revision: message.usage.revision })}</> :
                     t(message.role === "user" ? "you" : "assistant")}
                 </p>
+                {message.research && <strong>{researchT("preliminary", { ids: message.research.sources.join(", ") })}</strong>}
                 <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>
                 {message.edits?.length === 0 && <p className="document-chat-speaker">{modelT("noEdits")}</p>}
                 {!!message.edits?.length && message.turnId && (reviewTurn === message.turnId
-                  ? <AgentReview editor={editor} message={message} edits={message.edits} close={backToChat}
+                  ? <AgentReview editor={editor} message={message} edits={message.edits} close={backToChat} online={Boolean(onlineResearch)}
                     initialSearch={message.edits.some(edit => matchesEdit(edit, needle)) ? search : ""}
                     busy={busy} canDecide={canDecide} revision={revision} showReview={showReview} revealSheet={revealSheet}
                     problem={decisionProblem} decide={(edit, status, reason) => decide(message.turnId!, edit, status, reason)} />
@@ -374,12 +382,13 @@ export function DocumentChat({ source, hidden, revision, clause, browse, modelOp
                     else reviewLinks.current.delete(message.turnId!)
                   }}
                   open={() => setReviewTurn(message.turnId)} />)}
+                {message.research && <ResearchEvidence snapshot={message.research} online={Boolean(onlineResearch)} />}
                 {message.passages?.map(passage => <Button key={passage.revision + ":" + passage.clause} size="sm" variant="outline"
                   onClick={event => browse(passage, event.currentTarget)}>
                   <ArrowUpRight aria-hidden="true" />{passage.label} · {t("revision", { revision: passage.revision })}
                 </Button>)}
                 {message.usage && <RequestDetails label={t("details")}>
-                  <p>{message.usage.provider} · {message.edits ? modelT("agent") : modelT(message.usage.purpose)} · {modelT(message.usage.depth)}</p>
+                  <p>{message.usage.provider} · {message.research ? researchT("action") : message.edits ? modelT("agent") : modelT(message.usage.purpose)} · {modelT(message.usage.depth)}</p>
                   <time dateTime={message.usage.createdAt}>{format.dateTime(new Date(message.usage.createdAt),
                     { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })} UTC</time>
                   <p>{modelT(message.usage.field)}{message.usage.historyCount > 0 &&
@@ -413,9 +422,19 @@ export function DocumentChat({ source, hidden, revision, clause, browse, modelOp
                 }}>
                 <ListChecks data-icon="inline-start" aria-hidden="true" />{modelT("agent")}
               </Button>}
+              {canResearch && <Button size="sm" variant="outline" disabled={busy || !saved || !clause}
+                className="grow" title={!saved ? modelT("saveFirst") : researchT("action")} onClick={() => {
+                  setModelDrafts(previous => ({ ...previous, [current.id]: {
+                    question: previous[current.id]?.question ?? "", purpose: "drafting", agent: true, field: "clause", research: "auto",
+                  } }))
+                  setModelMode(true)
+                }}>
+                <Scale data-icon="inline-start" aria-hidden="true" />{researchT("action")}
+              </Button>}
             </div>}
 
             {activeModel && modelDraft ? <ModelQuestionPanel key={current.id} options={activeModel} revision={revision} clause={clause}
+              canResearch={canResearch} assessment={assessment}
               conversation={current.id} saved={saved} resumed={current.messages.some(message => message.usage)} pending={busy} setPending={setBusy} close={() => setModelMode(false)}
               draft={modelDraft} update={value => setModelDrafts(previous => ({ ...previous, [current.id]: value }))}
               complete={session => {

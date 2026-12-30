@@ -5,6 +5,12 @@ BEGIN
      OR pg_has_role(current_user, 'crossclause_migrator', 'MEMBER') THEN
     RAISE EXCEPTION 'OPS-001 the test connection must be the independent application login';
   END IF;
+  IF NOT has_column_privilege('crossclause.document_conversation_turn', 'legal_research', 'SELECT')
+     OR NOT has_column_privilege('crossclause.document_conversation_turn', 'legal_research', 'INSERT')
+     OR has_column_privilege('crossclause.document_conversation_turn', 'legal_research', 'UPDATE')
+     OR has_table_privilege('crossclause.document_conversation_turn', 'DELETE') THEN
+    RAISE EXCEPTION 'LAW-005 research must inherit the read and append privileges of private conversation turns';
+  END IF;
   IF EXISTS (SELECT FROM crossclause.account)
      OR EXISTS (SELECT FROM crossclause.organisation)
      OR EXISTS (SELECT FROM crossclause.membership) THEN

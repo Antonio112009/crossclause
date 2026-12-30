@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { AiField, AiPurpose, AiRoutes } from "./ai-policy.ts"
+import type { ResearchSnapshot, ResearchTopic } from "./legal-research.ts"
 import type { Conversation } from "./document-conversation.ts"
 
 export const openAiModels = ["gpt-6.2-sol", "gpt-6.3-astra"] as const
@@ -30,11 +31,13 @@ export type ModelChatOptions = {
   purposes: AiPurpose[]
   routes?: AiRoutes
   models: ModelChoice[]
+  research?: boolean
 }
 export type ModelQuestion = {
   conversation: string
   includeHistory?: boolean
   agent?: boolean
+  research?: ResearchTopic
   route?: string
   depth?: ReasoningDepth
   purpose: AiPurpose
@@ -59,6 +62,6 @@ export type ModelUsage = {
 }
 export type ModelResult =
   | { status: "preview"; model: string; provider: string; origin: string; depth: ReasoningDepth; bytes: number; input: string; instructions: string
-      maxPence: number; pencePerDollar: number; approval: string; historyCount: number }
+      maxPence: number; pencePerDollar: number; approval: string; historyCount: number; research?: ResearchSnapshot }
   | { status: "answered"; conversation: Conversation }
-  | { status: "denied" | "budget" | "size" | "retention" | "expired" | "duplicate" | "unavailable" | "uncertain" | "withheld" | "invalidEdits" }
+  | { status: "denied" | "budget" | "size" | "retention" | "expired" | "duplicate" | "unavailable" | "uncertain" | "withheld" | "invalidEdits" | "researchScope" | "researchUnavailable" | "invalidResearch" }
