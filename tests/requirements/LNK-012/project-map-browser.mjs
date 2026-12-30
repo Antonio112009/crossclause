@@ -33,6 +33,14 @@ const text = value => ({ type: "text", text: value })
 const link = target => ({ type: "reference", attrs: { target } })
 const fits = page => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
 
+async function openProjectMap(editor, href, title) {
+  const [page] = await Promise.all([editor.waitForEvent("popup"), editor.getByRole("link", { name: "Show the whole project", exact: true }).click()])
+  page.setDefaultTimeout(7500)
+  assert.equal(await selected(page), title)
+  assert.equal(new URL(page.url()).pathname, new URL(href + "/map").pathname)
+  return page
+}
+
 async function store(scope, title, clauses) {
   assert(await createContract(pool, scope, title))
   const order = Object.keys(clauses)
@@ -88,17 +96,15 @@ try {
   await owner.goto(sowHref + "?clause=" + fees)
   await owner.locator(".outline-item[aria-current=location]").getByText("Fees", { exact: true }).waitFor()
   await chooseDocumentView(owner, "Link map")
-  const [whole] = await Promise.all([owner.waitForEvent("popup"), owner.getByRole("link", { name: "Show the whole project", exact: true }).click()])
-  whole.setDefaultTimeout(7500)
-  assert.equal(await selected(whole), "Fees")
+  const whole = await openProjectMap(owner, projectHref, "Fees")
   assert.deepEqual(await cards(whole, "Relies on"), [
     "Price schedule · clause 2 | Rates | After Clause 2 the client pays the scheduled rates. | Obligation dependency",
     "Statement of work · clause 2 | Testing | After Clause 2 the client pays the scheduled rates.",
   ])
   await card(whole, "Relies on", "Rates").click()
   await card(whole, "Relies on", "Ombrant ceiling").click()
-  await column(whole, "Changes with it").getByText("Check 2 clauses after an edit. 2 of them are in other contracts.", { exact: true }).waitFor()
-  assert.deepEqual(await cards(whole, "Changes with it"), [
+  await column(whole, "What to check").getByText("Check 2 clauses after an edit. 2 of them are in other contracts.", { exact: true }).waitFor()
+  assert.deepEqual(await cards(whole, "What to check"), [
     "Price schedule · clause 2 | Rates | Rates stay within the agreed ceiling. | Obligation dependency",
     "Statement of work · clause 3 | Fees | Via Rates",
   ])
@@ -120,11 +126,39 @@ try {
   // The columns stay side by side at 1024 px and stack on a narrow screen.
   for (const [width, beside] of [[1024, true], [390, false]]) {
     await whole.setViewportSize({ width, height: 800 })
-    const [middle, side] = [await column(whole, "Selected clause").boundingBox(), await column(whole, "Changes with it").boundingBox()]
+    const [middle, side] = [await column(whole, "Selected clause").boundingBox(), await column(whole, "What to check").boundingBox()]
     assert.equal(side.x >= middle.x + middle.width, beside, `columns at ${width} px`)
+    const flow = map(whole).locator("svg.link-flow")
+    await flow.waitFor({ state: beside ? "visible" : "hidden" })
+    if (beside) {
+      // A horizontal SVG path can have zero height and still draw a visible stroke.
+      await whole.waitForFunction(() => {
+        const edges = [...document.querySelectorAll("svg.link-flow path.link-edge")]
+        return edges.length === 2 && edges.every(edge => edge.getTotalLength() > 0 && getComputedStyle(edge).stroke !== "none")
+      })
+    }
     assert(await fits(whole), `page width at ${width} px`)
     await capture(whole, `project-map-${width}`)
   }
+
+  // Back includes the initial selection even when no clause was requested in the URL.
+  await whole.goto(projectHref + "/map")
+  const initial = await selected(whole)
+  await column(whole, "Relies on").getByRole("button").first().click()
+  assert.notEqual(await selected(whole), initial)
+  await button(map(whole), `Back to “${initial}”`).click()
+  assert.equal(await selected(whole), initial)
+
+  // Follow the current selection from the editor, including a clause in another project.
+  const relies = owner.getByRole("region", { name: "Relies on", exact: true })
+  await relies.getByRole("button", { name: /Rates/ }).click()
+  const ratesMap = await openProjectMap(owner, projectHref, "Rates")
+  assert.equal(new URL(ratesMap.url()).searchParams.get("contract"), schedule.contractId)
+  await ratesMap.close()
+  await relies.getByRole("button", { name: /Ombrant ceiling/ }).click()
+  const outsideMap = await openProjectMap(owner, projectHref, "Ombrant ceiling")
+  await group(outsideMap, "Zephyrine agreement").getByText("Project: Quillon project", { exact: true }).waitFor()
+  await outsideMap.close()
 
   // A reader of both projects sees the same chain. Without the second project, nothing of it is left.
   const colleague = { email: "map-reader@example.test", name: "Synthetic Project Reader", role: "reader", password }

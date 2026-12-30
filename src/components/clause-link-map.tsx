@@ -2,12 +2,12 @@
 "use client"
 
 import { useEffect, useId, useMemo, useState } from "react"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, ArrowUpRight } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { LinkExplorer } from "@/components/link-explorer"
 import { Button, buttonVariants } from "@/components/ui/button"
 import type { ClauseId, OrderedDraft } from "@/lib/contract"
-import { nodeKey, withWorkingDraft, type ProjectMap } from "@/lib/project-link-map"
+import { nodeKey, withWorkingDraft, type NodeKey, type ProjectMap } from "@/lib/project-link-map"
 
 const none: ProjectMap = { contracts: [], links: [], unresolved: [] }
 
@@ -56,14 +56,20 @@ export function ClauseLinkMap({ draft, title, start, stored, open, close }: {
   const own = stored?.id ?? "draft"
   const map = useMemo(() => withWorkingDraft(saved, { id: own, title, href: "", draft }), [saved, own, title, draft])
 
-  return <section className="link-map" aria-labelledby={titleId}>
-    <header className="link-map-header">
-      <Button size="sm" variant="outline" onClick={close}><ArrowLeft aria-hidden="true" />{t("close")}</Button>
+  function header(current: NodeKey | undefined) {
+    const [id, clause] = current?.split(":") ?? []
+    const [project, contract] = id?.split("/") ?? []
+    const params = new URLSearchParams({ contract, clause })
+    if (project && !own.startsWith(project + "/")) params.set("sourceProject", project)
+    return <header className="link-map-header">
+      <Button size="sm" variant="outline" onClick={close}><ArrowLeft data-icon="inline-start" aria-hidden="true" />{t("close")}</Button>
       <h2 id={titleId}>{t("title")}</h2>
-      {stored && <a className={buttonVariants({ size: "sm", variant: "ghost" })} href={`${stored.href}&${new URLSearchParams({ clause: start })}`}
-        target="_blank" rel="noreferrer">{t("wholeProject")}</a>}
+      {stored && <a className={buttonVariants({ size: "sm", variant: "ghost" })} href={current ? `${stored.href}?${params}` : stored.href}
+        target="_blank" rel="noreferrer">{t("wholeProject")}<ArrowUpRight data-icon="inline-end" aria-hidden="true" /></a>}
     </header>
-    <LinkExplorer map={map} own={own} listed={map.contracts.slice(0, 1)} start={nodeKey(own, start)} focusStart
+  }
+  return <section className="link-map" aria-labelledby={titleId}>
+    <LinkExplorer header={header} map={map} own={own} listed={map.contracts.slice(0, 1)} start={nodeKey(own, start)} focusStart
       note={failed && <p role="status" className="link-map-empty">{t("othersUnavailable")}</p>}
       open={(key, title) => key.startsWith(own + ":")
         ? <Button size="sm" variant="outline" aria-label={t("openNamed", { title })} onClick={() => open(key.slice(own.length + 1) as ClauseId)}>{t("open")}</Button>

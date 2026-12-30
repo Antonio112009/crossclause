@@ -24,6 +24,25 @@ const selected = page => column(page, "Selected clause").getByRole("heading", { 
 const cards = async (page, name) => (await column(page, name).getByRole("button").allInnerTexts()).map(card => card.replace(/\s*\n+\s*/g, " | "))
 const card = (page, name, title) => column(page, name).getByRole("button").filter({ has: page.getByText(title, { exact: true }) })
 const capture = (page, name) => screenshots && page.screenshot({ path: `${screenshots}/${name}.png` })
+// The ends must meet their own cards even when captions wrap or the filter reorders links.
+async function checkEdges(page, direct, indirect = 0) {
+  await page.waitForFunction(({ direct, indirect }) => {
+    const flow = document.querySelector("svg.link-flow")
+    const centre = document.querySelector(".link-selected article").getBoundingClientRect()
+    const cards = [...document.querySelectorAll(".link-direct .link-card")]
+    const edges = [...flow.querySelectorAll("g:not([data-indirect]) .link-edge")]
+    return edges.length === direct && cards.length === direct &&
+      flow.querySelectorAll("g[data-indirect] .link-edge").length === indirect && edges.every((edge, i) => {
+        const neighbour = cards[i].getBoundingClientRect()
+        const [from, to] = neighbour.x < centre.x ? [neighbour, centre] : [centre, neighbour]
+        const point = distance => edge.getPointAtLength(distance).matrixTransform(edge.getScreenCTM())
+        const start = point(0)
+        const end = point(edge.getTotalLength())
+        return Math.abs(start.x - from.right) < 2 && Math.abs(end.x - to.left) < 2 &&
+          start.y > from.top && start.y < from.bottom && end.y > to.top && end.y < to.bottom
+      })
+  }, { direct, indirect })
+}
 const text = value => ({ type: "text", text: value })
 const link = (target, attrs) => ({ type: "reference", attrs: { target, ...attrs } })
 const paragraph = (...content) => ({ type: "paragraph", content })
@@ -70,22 +89,49 @@ try {
     "Clause 4 | Acceptance | The client pays within 30 days of acceptance for the work in Clause 2.",
     "Clause 2 | Scope | … within 30 days of acceptance for the work in Clause 2. | Obligation dependency",
   ])
-  await column(owner, "Changes with it").getByText("No clause refers to this one.", { exact: true }).waitFor()
+  await column(owner, "What to check").getByText("No clause refers to this one.", { exact: true }).waitFor()
+  await checkEdges(owner, 2)
+  const search = map(owner).getByRole("searchbox")
+  for (const term of ["5", "pAYmEnT", (await map(owner).locator(".clause-code").innerText()).toLowerCase()]) {
+    await search.fill(term)
+    // The starter also contains "Fees and payment".
+    assert.equal(await list(owner).getByRole("button").count(), term === "pAYmEnT" ? 2 : 1)
+    assert.equal(await list(owner).getByRole("button", { name: /Payment/ }).count(), 1)
+  }
+  await search.fill("pAYmEnT")
+  await search.press("ArrowDown")
+  await owner.keyboard.press("ArrowDown")
+  assert(await list(owner).getByRole("button", { name: /Fees and payment/ }).evaluate(node => node === document.activeElement))
+  await search.fill("no such heading")
+  await list(owner).getByRole("status").waitFor()
+  assert.equal(await selected(owner), "Payment")
+  await checkEdges(owner, 2)
+  await search.press("Escape")
+  assert.equal(await list(owner).getByRole("button").count(), draft.order.length)
+  await card(owner, "Relies on", "Scope").hover()
+  const active = map(owner).locator("svg.link-flow g[data-active]")
+  await active.waitFor({ state: "attached" })
+  await card(owner, "Relies on", "Acceptance").focus()
+  assert(await active.evaluate(group => group === group.parentNode.firstElementChild))
+  await capture(owner, "map-branch")
 
   // A neighbour moves to the middle, so the chain can be followed in both directions and back.
   await card(owner, "Relies on", "Acceptance").click()
   assert.equal(await selected(owner), "Acceptance")
   assert.equal(await owner.evaluate(() => document.activeElement?.textContent), "Acceptance")
+  await checkEdges(owner, 2)
+  await capture(owner, "map-chain")
   await card(owner, "Relies on", "Working days").click()
-  await column(owner, "Changes with it").getByText("Check 2 clauses after an edit.", { exact: true }).waitFor()
-  assert.deepEqual(await cards(owner, "Changes with it"), [
+  await column(owner, "What to check").getByText("Check 2 clauses after an edit.", { exact: true }).waitFor()
+  assert.deepEqual(await cards(owner, "What to check"), [
     "Clause 4 | Acceptance | The client tests the work within five working days. | Definition", "Clause 5 | Payment | Via Acceptance",
   ])
   await column(owner, "Relies on").getByText("This clause refers to no other clause.", { exact: true }).waitFor()
+  await checkEdges(owner, 1, 1)
   await capture(owner, "map")
   await button(map(owner), "Back to “Acceptance”").click()
   assert.equal(await selected(owner), "Acceptance")
-  await card(owner, "Changes with it", "Payment").click()
+  await card(owner, "What to check", "Payment").click()
   assert.equal(await selected(owner), "Payment")
   const place = column(owner, "Selected clause").getByRole("heading", { level: 4 })
   await owner.getByRole("button", { name: "Dark appearance", exact: true }).click()
@@ -103,19 +149,20 @@ try {
   assert.deepEqual(await cards(owner, "Relies on"), [
     "Clause 2 | Scope | … within 30 days of acceptance for the work in Clause 2. | Obligation dependency"])
   await column(owner, "Relies on").getByText("1 link of another type is hidden.", { exact: true }).waitFor()
+  await checkEdges(owner, 1)
   await list(owner).getByRole("button", { name: /Working days/ }).click()
   assert.deepEqual(await pressed(), ["Obligation dependency 0"])
-  await column(owner, "Changes with it").getByText("Check 2 clauses after an edit.", { exact: true }).waitFor()
-  await column(owner, "Changes with it").getByRole("heading", { name: "Links of other types", exact: true }).waitFor()
-  assert.deepEqual(await cards(owner, "Changes with it"), [
+  await column(owner, "What to check").getByText("Check 2 clauses after an edit.", { exact: true }).waitFor()
+  await column(owner, "What to check").getByRole("heading", { name: "Links of other types", exact: true }).waitFor()
+  assert.deepEqual(await cards(owner, "What to check"), [
     "Clause 4 | Acceptance | The client tests the work within five working days. | Definition", "Clause 5 | Payment | Via Acceptance",
   ])
   await capture(owner, "map-filter")
   await filter.getByRole("button", { name: /^Definition/ }).click()
-  assert.equal(await column(owner, "Changes with it").getByRole("heading", { name: "Links of other types", exact: true }).count(), 0)
-  await column(owner, "Changes with it").getByText("Check 2 clauses after an edit.", { exact: true }).waitFor()
+  assert.equal(await column(owner, "What to check").getByRole("heading", { name: "Links of other types", exact: true }).count(), 0)
+  await column(owner, "What to check").getByText("Check 2 clauses after an edit.", { exact: true }).waitFor()
   await filter.getByRole("button", { name: "All links", exact: true }).click()
-  assert.equal(await column(owner, "Changes with it").getByRole("heading", { name: "Links of other types", exact: true }).count(), 0)
+  assert.equal(await column(owner, "What to check").getByRole("heading", { name: "Links of other types", exact: true }).count(), 0)
 
   // The arrow keys move through the list, which starts a chain anew.
   await list(owner).getByRole("button", { name: /Working days/ }).focus()
@@ -153,12 +200,13 @@ try {
   const edited = structuredClone(latest.draft)
   edited.clauses[days].content = [paragraph(text("See "), link(scopeOfWork), text("."))]
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: latest.revision, draft: edited })).status, "saved")
-  await card(owner, "Changes with it", "Working days").waitFor()
-  const order = async () => (await cards(owner, "Changes with it")).map(card => card.split(" | ")[1])
+  await card(owner, "What to check", "Working days").waitFor()
+  const order = async () => (await cards(owner, "What to check")).map(card => card.split(" | ")[1])
   assert.deepEqual(await order(), ["Working days", "Payment", "Acceptance"])
   await filter.getByRole("button", { name: /^Obligation dependency/ }).click()
   assert.deepEqual(await order(), ["Payment", "Working days", "Acceptance"])
-  await column(owner, "Changes with it").getByText("Check 3 clauses after an edit.", { exact: true }).waitFor()
+  await checkEdges(owner, 2, 1)
+  await column(owner, "What to check").getByText("Check 3 clauses after an edit.", { exact: true }).waitFor()
   await filter.getByRole("button", { name: "All links", exact: true }).click()
 
   // References between contracts show in both directions, first in their column. Losing them leaves the rest of the map.
@@ -177,7 +225,7 @@ try {
     revision: linked.revision, relationship: "cross-reference", wording: "the agreed scope" }))
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: linked.revision, draft: joined })).status, "saved")
   await card(owner, "Relies on", "Day rates").waitFor()
-  assert.equal((await cards(owner, "Changes with it"))[0], "Rate card · clause 1 | Day rates | Rates apply to the agreed scope.")
+  assert.equal((await cards(owner, "What to check"))[0], "Rate card · clause 1 | Day rates | Rates apply to the agreed scope.")
   await card(owner, "Relies on", "Day rates").click()
   assert.equal(await map(owner).getByRole("link", { name: "Open “Day rates” in a new browser tab", exact: true }).getAttribute("href"),
     `${new URL(contract).pathname.replace(scope.contractId, annex.contractId)}?clause=${rates}`)
@@ -198,9 +246,10 @@ try {
   await list(reader).getByRole("button", { name: /Payment/ }).click()
   await card(reader, "Relies on", "Acceptance").click()
   assert.equal(await selected(reader), "Acceptance")
+  assert(await map(reader).locator(".link-view").evaluate(element => element.scrollTop === 0))
   assert(await reader.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
   assert(await map(reader).locator(".link-view").evaluate(element => element.scrollWidth <= element.clientWidth))
-  const tops = await Promise.all(["Selected clause", "Relies on", "Changes with it"].map(async name => (await column(reader, name).boundingBox()).y))
+  const tops = await Promise.all(["Selected clause", "Relies on", "What to check"].map(async name => (await column(reader, name).boundingBox()).y))
   assert(tops[0] < tops[1] && tops[1] < tops[2])
   await capture(reader, "map-narrow")
   await button(map(reader), "Open “Acceptance” in the text").click()

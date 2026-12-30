@@ -2,9 +2,12 @@
 "use client"
 
 import type { KeyboardEvent, ReactNode } from "react"
+import { CircleQuestionMark, ListChecks, MessageSquare, TextQuote } from "lucide-react"
 import { useTranslations } from "next-intl"
 
 export type InspectorTab = "clause" | "questions" | "checks" | "chat"
+
+const tabIcons = { clause: TextQuote, questions: CircleQuestionMark, checks: ListChecks, chat: MessageSquare }
 
 export function InspectorTabs({ id, tabs, selected, select, openQuestions, scenarioNotice }: {
   id: string
@@ -35,10 +38,14 @@ export function InspectorTabs({ id, tabs, selected, select, openQuestions, scena
   return <div className="inspector-tabs" role="tablist" aria-label={t("tabs.label")} onKeyDown={move}>
     {tabs.map(tab => {
       const counted = tab === "questions" && openQuestions?.count ? openQuestions : tab === "checks" ? scenarioNotice : undefined
+      const Icon = tabIcons[tab]
       return <button key={tab} type="button" role="tab" id={`${id}-${tab}`} aria-controls={`${id}-${tab}-panel`}
         aria-selected={tab === selected} tabIndex={tab === selected ? 0 : -1}
         aria-label={counted && `${t(`tabs.${tab}`)}, ${counted.label}`} onClick={() => select(tab)}>
-        {t(`tabs.${tab}`)}{counted && <span className="inspector-tab-count">{counted.count}</span>}
+        <span className="inspector-tab-icon" aria-hidden="true">
+          <Icon size={16} />{counted && <span className="inspector-tab-count">{counted.count}</span>}
+        </span>
+        {t(`tabs.${tab}`)}
       </button>
     })}
   </div>

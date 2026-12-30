@@ -15,7 +15,7 @@ import { readProject } from "@/server/projects"
 
 export default async function ProjectMapPage({ params, searchParams }: {
   params: Promise<{ organisationId: string; projectId: string }>
-  searchParams: Promise<{ contract?: string | string[]; clause?: string | string[] }>
+  searchParams: Promise<{ contract?: string | string[]; clause?: string | string[]; sourceProject?: string | string[] }>
 }) {
   const { organisationId, projectId } = await params
   const identity = await workspaceIdentity(organisationId)
@@ -28,10 +28,13 @@ export default async function ProjectMapPage({ params, searchParams }: {
   if (!found) return <IdentityUnavailable />
   const [project, map] = found
   if (!project) notFound()
-  const [t, { clauseImpact, clauseLink, linkMap, projectLinkMap }, { contract, clause }] =
+  const [t, { clauseImpact, clauseLink, linkMap, projectLinkMap }, { contract, clause, sourceProject }] =
     await Promise.all([getTranslations("projectLinkMap"), getMessages(), searchParams])
-  const start = typeof contract === "string" && isClauseId(clause)
-    ? nodeKey(`${projectId}/${contract}`.toLowerCase(), clause) : undefined
+  // A linked contract can belong to another project. Only select within the authorised map.
+  const origin = typeof sourceProject === "string" && validUuid(sourceProject) ? sourceProject : projectId
+  const selected = typeof contract === "string" && validUuid(contract)
+    ? map.contracts.find(item => item.id === `${origin}/${contract}`.toLowerCase()) : undefined
+  const start = selected && isClauseId(clause) ? nodeKey(selected.id, clause) : undefined
 
   return <RecheckOnRestore><WorkspaceShell organisationId={organisationId} projectId={projectId} overview>
     <header className="workspace-intro"><h1>{t("title")}</h1><p>{t("description")}</p></header>

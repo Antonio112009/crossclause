@@ -68,7 +68,9 @@ Decision of 24 December 2026: quick search uses the same dialogue as the editorâ
 
 ## Link map
 
-Decision of 25 December 2026: the map shows one clause between the clauses it relies on and the clauses that change with it ([LNK-012](requirements/connections.md#lnk-012)). Each card quotes the words that make the reference, so the reader never has to trace a line. It replaces the arc diagram of 23 December, which drew every link of a contract at once and became a tangle in a contract with fifteen links. The selected clause has the primary border. Contract names on cards from other contracts use the primary colour.
+The [link map](requirements/connections.md#lnk-012) uses the blue workspace surface. Read it from left to right in the direction of possible impact. A change to delivery can affect acceptance, which in turn can affect support. Solid curves join the selected card to its direct neighbours. A dashed branch joins an indirect result to the next clause on its route. Keep the words that establish the relationship on the card. On narrow screens the headings and named routes carry the same meaning without the diagram.
+
+In the [inspector](requirements/interface.md#ux-007), lead with the current clause number and title. Keep the stable ID secondary and the map action nearby. Use distinct group headings for references and affected clauses. Keep the same visual distinction for indirect dependencies as on the map.
 
 Decision of 25 December 2026: the link type filter is a row of buttons above the columns. It hides cards only among the clauses relied on. The clauses to check are reordered and never hidden, so a filter cannot make an edit look safer than it is.
 

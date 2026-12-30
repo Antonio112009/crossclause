@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useId } from "react"
 import { clauseOutline } from "@/lib/clause-hierarchy"
-import { ArrowRight } from "lucide-react"
+import { ChevronRight, GitFork } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { IncomingContractReferences, type PassageMark } from "@/components/contract-reference-lists"
 import { useTargetLabel } from "@/components/use-target-label"
@@ -38,14 +38,14 @@ export function ClauseImpact({ affected, draft, target, inspect, title, incoming
   }
 
   return <section className="clause-impact linked" aria-labelledby={heading}>
-    <h4 id={heading}>{t("title", { count: affected.length + incoming.length })}</h4>
+    <h4 id={heading} className="reference-heading"><GitFork size={15} aria-hidden="true" />{t("title", { count: affected.length + incoming.length })}</h4>
     {title && affected.length > 0 && <p className="reference-group">{contractText("thisContract", { title })}</p>}
     {affected.length > 0 && <ul>
       {affected.map(({ clause, via }) => <li key={clause}>
         <button type="button" className="reference-card" data-impact-target={clause} {...mark(clause)}
-          onClick={event => inspect(clause, event.currentTarget)}>
+          data-indirect={via.length > 0 || undefined} onClick={event => inspect(clause, event.currentTarget)}>
           <span className="reference-card-label">{targetLabel(clause, clauseOutline(draft))}</span>
-          <span className="reference-card-title">{targetTitle(clause, draft.clauses)}<ArrowRight size={16} aria-hidden="true" /></span>
+          <span className="reference-card-title">{targetTitle(clause, draft.clauses)}<ChevronRight size={16} aria-hidden="true" /></span>
           <span className="reference-card-label">{via.length
             ? t("via", { path: via.map(id => targetTitle(id, draft.clauses)).join(" → ") }) : describeDirectLink(clause)}</span>
         </button>
