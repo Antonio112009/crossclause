@@ -1210,4 +1210,22 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (133);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 134
+) AS apply_memory_versions \gset
+
+\if :apply_memory_versions
+  \ir migrations/0134_memory_versions.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (134);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 135
+) AS apply_memory_conflicts \gset
+
+\if :apply_memory_conflicts
+  \ir migrations/0135_memory_conflicts.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (135);
+\endif
+
 COMMIT;

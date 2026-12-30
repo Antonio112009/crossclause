@@ -16,6 +16,7 @@ export function workspaceMenu(t: Translate, { id, name, role }: Organisation, pr
   const organisationGroups: MenuGroup[] = [{ sections: [
     { href: workspace, label: t("projects"), exact: true, also: [workspace + "/project-deletions"] },
     { href: workspace + "/search", label: t("search") },
+    ...owner || role === "editor" ? [{ href: workspace + "/memory", label: t("memory") }] : [],
     ...owner || role === "reviewer" ? [{ href: workspace + "/reviews", label: t("reviews") }] : [],
     ...role === "reader" ? [] : [{ href: workspace + "/questions", label: t("questions") }],
     { href: workspace + "/notifications", label: t("notifications") },

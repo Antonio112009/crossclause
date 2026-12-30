@@ -11,7 +11,7 @@ import { clearTestHistory, listTestRuns } from "./contract-test-history.ts"
 import { deleteContractTest, listContractTests, readContractTest, saveContractTest } from "./contract-test-store.ts"
 import { comparisonStamp, currentFacts, recordResult, replayRun, testImpact } from "./contract-test-tracking.ts"
 import { manageMemory } from "./party-memory.ts"
-import { runMeteredReview } from "./metered-review.ts"
+import { runMeteredReview, type ReviewBatchContext } from "./metered-review.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 
 const revision = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 2147483647
@@ -32,10 +32,10 @@ function validDefinition(input: TestDefinition) {
       (fact.kind === "confirmed" || fact.kind === "unknown" || fact.kind === "hypothetical"))
 }
 
-type ComparisonOperation = Extract<TestOperation, { action: "review" | "compare" | "record" }>
+type ComparisonOperation = Pick<Extract<TestOperation, { action: "review" | "compare" | "record" }>, "action" | "test" | "revision">
 type Compared = { status: "ready"; definition: TestDefinition; comparison: TestComparison; before: ChainPin[]; after: ChainPin[] }
 
-async function compare(client: PoolClient, scope: ContractScope, request: ComparisonOperation, lock = false):
+export async function compareContractTest(client: PoolClient, scope: ContractScope, request: ComparisonOperation, lock = false):
   Promise<Compared | { status: "stale" | "incomplete" | "size" | "denied" | "memoryChanged" }> {
   const stored = await readContractTest(client, scope, request.test, lock)
   if (!stored) return { status: "stale" }
@@ -51,33 +51,35 @@ async function compare(client: PoolClient, scope: ContractScope, request: Compar
   return { status: "ready", definition, comparison, before: before.pins, after: after.pins }
 }
 
-async function review(pool: Pool, scope: ContractScope, secret: string, request: Extract<TestOperation, { action: "review" }>): Promise<TestResponse> {
+export async function reviewContractTest(pool: Pool, scope: ContractScope, secret: string,
+  request: Extract<TestOperation, { action: "review" }>, batch?: ReviewBatchContext) {
   const { test, locale, approval } = request
   const keys = ["action", "revision", "test", "locale", "route", "depth"]
   if (!exact(request, approval === undefined ? keys : [...keys, "approval"]) ||
-      (locale !== "en-GB" && locale !== "ru")) return { status: "invalid" }
+      (locale !== "en-GB" && locale !== "ru")) return { status: "invalid" } as const
 
   let memoryChanged = false
   const result = await runMeteredReview<Compared>(pool, scope, secret, request, approval, {
+    batch,
     binding: ["contract-test-history-v2", test.id, test.version, locale],
     sourceBinding: data => data.comparison.stamp,
     enabled: policy => semanticReviewEnabled(policy) && policy.fields.includes("deal"),
     fields: ["question", "document", "deal"],
     instructions: data => testInstructions(locale, data.definition.role),
     prepare: async client => {
-      const data = await compare(client, scope, request)
+      const data = await compareContractTest(client, scope, request)
       memoryChanged = data.status === "memoryChanged"
       if (data.status !== "ready") return data.status === "size" ? "size" : null
       if (![...data.comparison.before, ...data.comparison.after].some(item => item.text.trim())) return "empty"
       return { input: testPayload(data.definition, data.comparison), data }
     },
     current: async (client, lock, prepared) => {
-      const latest = await compare(client, scope, request, lock)
+      const latest = await compareContractTest(client, scope, request, lock)
       return latest.status === "ready" && latest.comparison.stamp === prepared.comparison.stamp &&
         testPayload(latest.definition, latest.comparison) === testPayload(prepared.definition, prepared.comparison)
     },
   })
-  if (result.status === "denied" && memoryChanged) return { status: "memoryChanged" }
+  if (result.status === "denied" && memoryChanged) return { status: "memoryChanged" } as const
   if (result.status === "preview") {
     const { data, ...receipt } = result
     return { ...receipt, comparison: data.comparison }
@@ -85,11 +87,11 @@ async function review(pool: Pool, scope: ContractScope, secret: string, request:
   if (result.status !== "completed") return result
   const { data, text, model, pence } = result
   const assessment = parseTestAssessment(text, data.definition, data.comparison)
-  if (!assessment) return { status: "invalidReview" }
+  if (!assessment) return { status: "invalidReview" } as const
   const recorded = await withOrganisationWrite(pool, scope, client =>
     recordResult(client, scope, test, data, { assessment, model, pence, version: result.version }))
-  if (!recorded) return { status: "withheld" }
-  return { status: "reviewed", comparison: data.comparison, assessment, model, pence }
+  if (!recorded) return { status: "withheld" } as const
+  return { status: "reviewed", comparison: data.comparison, assessment, model, pence } as const
 }
 
 export async function runContractTest(pool: Pool, scope: ContractScope, secret: string, operation: TestOperation): Promise<TestResponse> {
@@ -146,7 +148,7 @@ export async function runContractTest(pool: Pool, scope: ContractScope, secret: 
   if (operation.action === "record" && exact(operation, ["action", "test", "revision", "stamp"]) &&
       revision(operation.revision) && typeof operation.stamp === "string" && /^[a-f0-9]{64}$/.test(operation.stamp)) {
     return withOrganisationWrite<TestResponse>(pool, scope, async client => {
-      const result = await compare(client, scope, operation, true)
+      const result = await compareContractTest(client, scope, operation, true)
       if (result.status !== "ready") return result
       if (result.comparison.stamp !== operation.stamp) return { status: "stale" }
       return await recordResult(client, scope, operation.test, result) ? { status: "recorded" } : { status: "stale" }
@@ -155,10 +157,10 @@ export async function runContractTest(pool: Pool, scope: ContractScope, secret: 
   if (operation.action === "delete" && exact(operation, ["action", "test"])) {
     return withOrganisationWrite(pool, scope, client => deleteContractTest(client, scope, operation.test))
   }
-  if (operation.action === "review") return review(pool, scope, secret, operation)
+  if (operation.action === "review") return reviewContractTest(pool, scope, secret, operation)
   if (operation.action === "compare" && exact(operation, ["action", "revision", "test"]) && revision(operation.revision)) {
     return withOrganisationRead<TestResponse>(pool, scope, async client => {
-      const result = await compare(client, scope, operation)
+      const result = await compareContractTest(client, scope, operation)
       return result.status === "ready" ? { status: "compared", comparison: result.comparison } : result
     })
   }

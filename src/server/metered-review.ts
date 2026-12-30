@@ -23,7 +23,15 @@ async function currentContract(client: PoolClient, scope: ContractScope, revisio
 
 type ReviewInput = { route: string; depth: ReasoningDepth; revision: number }
 
+// Server-only context for a multi-call approval. Replaying a preview with the
+// same nonce lets the batch compare every signature before its first dispatch.
+export type ReviewBatchContext = {
+  issuance?: { id: string; issued: string }
+  settled?: (pence: number) => void
+}
+
 type ReviewJob<T> = {
+  batch?: ReviewBatchContext
   binding: readonly (string | number)[]
   // Pin server-resolved sources even when two versions have identical wording.
   sourceBinding?: (data: T) => string
@@ -96,8 +104,7 @@ export async function runMeteredReview<T>(pool: Pool, scope: ContractScope, secr
     version, route, choice, key, rate, maxPence, body,
   ])).digest("base64url")
   if (approval === undefined) {
-    const id = randomUUID()
-    const issued = String(Date.now())
+    const { id, issued } = job.batch?.issuance ?? { id: randomUUID(), issued: String(Date.now()) }
     return { status: "preview", data, model, provider, origin, depth, retentionDays, instructions, input, bytes, maxPence,
       approval: [id, issued, sign(id, issued)].join(".") }
   }
@@ -127,6 +134,7 @@ export async function runMeteredReview<T>(pool: Pool, scope: ContractScope, secr
   const { text, ...tokens } = answer
   const pence = estimatedPence(choice, rate, tokens.inputTokens, tokens.outputTokens)
   if (!await settleAiRun(pool, scope, id, pence, { model, ...tokens }).catch(() => false)) return { status: "uncertain" }
+  job.batch?.settled?.(pence)
   if (!job.enabled(policy) || await withOrganisationRead(pool, scope, current).catch(() => null) !== created) return { status: "withheld" }
   return { status: "completed", text, model, data, pence, created, version }
 }

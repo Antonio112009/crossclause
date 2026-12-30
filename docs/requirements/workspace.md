@@ -91,6 +91,12 @@ Select specific facts for a test. Allow the company and at most one directory co
 
 Use [Smart Memory Extraction](assistant.md#ast-003) to propose individual statements from a description in chat. A project note must never silently become a general fact about either party.
 
+**Memory Intelligence Dashboard.** From the organisation menu or document chat, an owner or editor can browse their private company and client memory across currently editable agreements in this organisation. Deduplicate by fact and directory identity, never by name. Require an editable agreement for the company and an editable project with an agreement linked to the exact client for each client profile. Search statements and private sources and filter by profile. Show the classification, version, last change, linked tests and agreements, [possible conflicts](assistant.md#ast-003) and [rechecks](review.md#rev-016). Allow a correction with the existing version and access checks. Never aggregate colleagues' entries or expose a profile through a stale test link. Check current access on return, before changes and on every server action.
+
+**Fact history.** Preserve the previous statement, classification, source, version and change time on each successful correction including changes made from the editor and chat. Show all available versions in order, indicating where earlier data predates capture. Do not reconstruct missing versions from test copies. Apply the current fact's visibility to every version. Forgetting the fact also removes its private change history and links to possible conflicts. Independently saved test snapshots and run history follow their own retention rules.
+
+**Acceptance for the dashboard.** One client linked to two projects appears once, two clients with the same name remain distinct and a revoked or archived last project hides its private profile. After an edit, compare the original with the current source. No failed update creates a history entry.
+
 **Acceptance.** From “Our client supplies US customers. We have no insurance for this project”, let the editor save the first statement for the client and the second for this engagement alone. Missing proof of cover must leave cover unknown. Profile updates leave old reports intact. Offer to confirm the new version before rerunning. Analysis cannot reveal a restricted profile.
 
 <a id="org-006"></a>

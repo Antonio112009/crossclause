@@ -2,7 +2,7 @@
 "use client"
 
 import { useEffect, useEffectEvent, useRef, useState } from "react"
-import { ArrowLeft, ArrowRight, Brain, Check, LockKeyhole, RotateCcw, Sparkles } from "lucide-react"
+import { ArrowLeft, ArrowRight, Brain, Check, LayoutDashboard, LockKeyhole, RotateCcw, Sparkles } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { MemorySuggestion } from "./memory-suggestion"
@@ -164,6 +164,10 @@ export function SmartMemory({ options, revision, saved, initial, manage, extract
         data-smart-back="" disabled={busy === "saving"} onClick={leave}><ArrowLeft aria-hidden="true" /></Button>
       <h3>{t("title")}</h3>
       <LockKeyhole size={15} aria-label={t("private")} />
+      <a href={`/workspace/${options.organisationId}/memory`} target="_blank" rel="noopener noreferrer"
+        aria-label={t("dashboard")} title={t("dashboard")} className="p-1 text-primary">
+        <LayoutDashboard size={17} aria-hidden="true" />
+      </a>
     </header>
     <div className="smem-body" ref={body} tabIndex={-1} inert={rechecking} style={rechecking ? { visibility: "hidden" } : undefined}>
       {!saved && <p role="alert">{t("unsaved")}</p>}

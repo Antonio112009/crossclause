@@ -60,6 +60,13 @@ BEGIN
      OR has_column_privilege('crossclause.contract_test_run', 'actor_id', 'INSERT')
      OR has_column_privilege('crossclause.contract_test_run_slot', 'actor_id', 'INSERT')
      OR EXISTS (SELECT FROM crossclause.party_memory)
+     OR NOT has_table_privilege('crossclause.party_memory_version', 'SELECT')
+     OR has_any_column_privilege('crossclause.party_memory_version', 'INSERT, UPDATE')
+     OR has_table_privilege('crossclause.party_memory_version', 'DELETE')
+     OR has_any_column_privilege('crossclause.party_memory_conflict', 'UPDATE')
+     OR has_table_privilege('crossclause.party_memory_conflict', 'DELETE')
+     OR EXISTS (SELECT FROM crossclause.party_memory_version)
+     OR EXISTS (SELECT FROM crossclause.party_memory_conflict)
      OR EXISTS (SELECT FROM crossclause.contract_test_run)
      OR EXISTS (SELECT FROM crossclause.contract_test_run_slot) THEN
     RAISE EXCEPTION 'AST-003 memory ownership and REV-016 historical snapshots must be protected';
