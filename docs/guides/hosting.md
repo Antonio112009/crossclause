@@ -186,6 +186,15 @@ To stop new reviews, remove the project's review or whole document permission. W
 4. Compare the proposed protection with the suggested compromise. Check all wording and explanations for sensitive details before confirming a team proposal. The service rejects direct copies of private statements under the [attack rules](../requirements/review.md#rev-012), but cannot identify every paraphrase. A rejected model reply may still incur a charge. Check **AI usage** before retrying.
 5. Choose **Reuse scenario** for a fresh preview after a change. Check the parties, focus and current revision again. Opening a previous exchange or refilling the form does not contact the provider.
 
+**Local scenario checks.** Editors can open **Checks → Scenario checks** in a live agreement. This feature uses the existing saved revisions and needs no model key, chat service or new database migration. The server checks current editing access and the latest revision before returning the reference text to the editor. The browser compares the wording locally. This action never starts an AI request or a dispute.
+
+1. Choose **Supplier** or **Client** and a reference revision. The default is the previous saved revision, where available. Choose **Pin current** before editing to follow a negotiation across several saves.
+2. Search the IT services library by event or protection. For each relevant case answer the applicability question. **No** excludes it. **Not sure** leaves the result conditional. Run a single check, your selection or all applicable scenarios.
+3. Inspect **Changes** and follow the links for the exact wording in each revision. Check the changed words, linked definitions and any clauses outside coverage. The starter rules recognise a limited set of English phrases. A missed phrase can reflect other wording. A positive match does not establish that a term applies or is enforceable.
+4. By default the editor marks results for review on a newer save. **Recheck after saving** batches changes after a short pause while this agreement stays open. **Previous checks** restores the settings and result of a recent check in manual mode. The last ten checks stay in this editor session only. Reloading clears them. Saved contract revisions remain available for a fresh comparison.
+
+To roll back, restore the previous web image. There is no scenario data migration or separate worker to reverse.
+
 **Dispute Simulation.** Apply migration `0126` before upgrading the web service. It creates private proceedings linked to a saved revision and an editor's document conversation. The web operator controls this optional M1 feature under [SIM-001](../requirements/scenarios.md#sim-001). Keep its separate switch off until the installation is ready for multiple paid requests. With a configured model connection, set these values in the private installation environment and recreate the web service with your usual overlays.
 
 ```dotenv
