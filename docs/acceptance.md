@@ -117,7 +117,9 @@ Change one fictional source section. With models off, check alerts link to affec
 <a id="m"></a>
 ## M. Negotiation and revision history
 
-[NEG-001](requirements/negotiation.md#neg-001) · [NEG-003](requirements/negotiation.md#neg-003) · [DOC-016](requirements/drafting.md#doc-016)
+[NEG-001](requirements/negotiation.md#neg-001) · [NEG-002](requirements/negotiation.md#neg-002) · [NEG-003](requirements/negotiation.md#neg-003) · [DOC-016](requirements/drafting.md#doc-016)
+
+Give the assistant a text PDF with a single proposed paragraph. Select the sent payment clause and check that the other clauses are untouched. With a synthetic model, upload a tracked Word return changing payment from 14 to 45 days and omitting the liability cap. Select the sent revision, then inspect the current draft's later change to the cap. Check both sides of each risk. Request a 21-day counter and clarification of the missing cap in an English reply from the Russian interface. The team should see only an explicitly recorded proposal. Confirm that no private assessment, round label or later internal wording enters the reply. Change the position and check that the old reply cannot be copied with the copy button. Check that a withdrawn grant prevents further analysis.
 
 After sending V2 edit the price locally. Import a reply to V2 with Word revisions and a competing price edit. Compare with V3, partly agree and explain a rejection. Exclude private notes and verify nothing was sent. Mark the agreed snapshot signed without a file. Apply three amendments on different dates. Verify attribution, lineage and historical integrity in the consolidated view.
 

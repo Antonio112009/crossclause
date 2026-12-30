@@ -302,9 +302,9 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 
 - [ ] [DOC-016](docs/requirements/drafting.md#doc-016) Consolidate amendments as at a date · `draft` · `untested`
 - [ ] [DOC-020](docs/requirements/drafting.md#doc-020) Follow versions across a contract set · `draft` · `untested`
-- [ ] [NEG-001](docs/requirements/negotiation.md#neg-001) Record the sent version and receive a response · `draft` · `untested`
-- [ ] [NEG-002](docs/requirements/negotiation.md#neg-002) Assess client changes · `draft` · `untested`
-- [ ] [NEG-003](docs/requirements/negotiation.md#neg-003) Prepare a counterproposal and reply · `draft` · `untested`
+- [ ] [NEG-001](docs/requirements/negotiation.md#neg-001) Record the sent version and receive a response · `draft` · `partial`
+- [ ] [NEG-002](docs/requirements/negotiation.md#neg-002) Assess client changes · `draft` · `partial`
+- [ ] [NEG-003](docs/requirements/negotiation.md#neg-003) Prepare a counterproposal and reply · `draft` · `partial`
 
 </details>
 

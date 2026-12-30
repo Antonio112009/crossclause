@@ -29,6 +29,7 @@ web_format=$(cat <<'TEMPLATE'
   {{- if eq $key "CROSSCLAUSE_DISPUTE_SIMULATION" -}}{{- printf "simulation=%q\n" (join (slice $chunks 1) "=") -}}{{- end -}}
   {{- if eq $key "CROSSCLAUSE_EXPERIENCE_GENERATOR" -}}{{- printf "generator=%q\n" (join (slice $chunks 1) "=") -}}{{- end -}}
   {{- if eq $key "CROSSCLAUSE_SEMANTIC_REVIEW" -}}{{- printf "semantic=%q\n" (join (slice $chunks 1) "=") -}}{{- end -}}
+  {{- if eq $key "CROSSCLAUSE_NEGOTIATION" -}}{{- printf "negotiation=%q\n" (join (slice $chunks 1) "=") -}}{{- end -}}
   {{- if eq $key "CROSSCLAUSE_LEGAL_RESEARCH" -}}{{- printf "legal=%q\n" (join (slice $chunks 1) "=") -}}{{- end -}}
   {{- if eq $key "CROSSCLAUSE_ONLINE_RESEARCH" -}}{{- printf "research=%q\n" (join (slice $chunks 1) "=") -}}{{- end -}}
   {{- if eq $key "CROSSCLAUSE_PDF_SOCKET" -}}{{- $pdf = ne (join (slice $chunks 1) "=") "" -}}{{- end -}}
@@ -60,7 +61,7 @@ field() {
 capture_settings() {
   local target=$1 web_id db_id renderer_id= web_raw db_raw renderer_raw
   local web_image web_image_id db_image db_image_id pdf_image pdf_image_id
-  local project origin chat research=0 legal=0 simulation=0 generator=0 semantic=0 bind port pdf companies
+  local project origin chat research=0 legal=0 simulation=0 generator=0 semantic=0 negotiation=0 bind port pdf companies
 
   web_id=$("${compose[@]}" ps --all --quiet web 2>/dev/null) || return 1
   db_id=$("${compose[@]}" ps --quiet db 2>/dev/null) || return 1
@@ -80,6 +81,9 @@ capture_settings() {
   if grep -q '^semantic=' <<< "$web_raw"; then
     semantic=$(field semantic "$web_raw") || return 1
   fi
+  if grep -q '^negotiation=' <<< "$web_raw"; then
+    negotiation=$(field negotiation "$web_raw") || return 1
+  fi
   if grep -q '^simulation=' <<< "$web_raw"; then
     simulation=$(field simulation "$web_raw") || return 1
   fi
@@ -91,12 +95,12 @@ capture_settings() {
   fi
   [[ "$web_image" =~ $image_pattern && "$db_image" =~ $image_pattern &&
     "$web_image_id" =~ ^sha256:[0-9a-f]{64}$ && "$db_image_id" =~ ^sha256:[0-9a-f]{64}$ &&
-    "$project" =~ ^[a-z0-9][a-z0-9_-]*$ && "$origin" =~ $origin_pattern && "$chat" =~ ^[01]$ && "$research" =~ ^[01]$ && "$legal" =~ ^[01]$ && "$simulation" =~ ^[01]$ && "$generator" =~ ^[01]$ && "$semantic" =~ ^[01]$ &&
+    "$project" =~ ^[a-z0-9][a-z0-9_-]*$ && "$origin" =~ $origin_pattern && "$chat" =~ ^[01]$ && "$research" =~ ^[01]$ && "$legal" =~ ^[01]$ && "$simulation" =~ ^[01]$ && "$generator" =~ ^[01]$ && "$semantic" =~ ^[01]$ && "$negotiation" =~ ^[01]$ &&
     "$bind" == 127.0.0.1 && "$port" =~ ^[0-9]{1,5}$ && "$pdf" =~ ^(true|false)$ && "$companies" =~ ^(true|false)$ ]] || return 1
   ((10#$port <= 65535)) || return 1
 
-  printf 'CROSSCLAUSE_IMAGE=%s\nCROSSCLAUSE_ORIGIN=%s\nCROSSCLAUSE_WEB_PORT=%s\nCROSSCLAUSE_LOCAL_CHAT=%s\nCROSSCLAUSE_ONLINE_RESEARCH=%s\nCROSSCLAUSE_LEGAL_RESEARCH=%s\nCROSSCLAUSE_DISPUTE_SIMULATION=%s\nCROSSCLAUSE_EXPERIENCE_GENERATOR=%s\nCROSSCLAUSE_SEMANTIC_REVIEW=%s\n' \
-    "$web_image" "$origin" "$port" "$chat" "$research" "$legal" "$simulation" "$generator" "$semantic" > "$target/installation.env" || return 1
+  printf 'CROSSCLAUSE_IMAGE=%s\nCROSSCLAUSE_ORIGIN=%s\nCROSSCLAUSE_WEB_PORT=%s\nCROSSCLAUSE_LOCAL_CHAT=%s\nCROSSCLAUSE_ONLINE_RESEARCH=%s\nCROSSCLAUSE_LEGAL_RESEARCH=%s\nCROSSCLAUSE_DISPUTE_SIMULATION=%s\nCROSSCLAUSE_EXPERIENCE_GENERATOR=%s\nCROSSCLAUSE_SEMANTIC_REVIEW=%s\nCROSSCLAUSE_NEGOTIATION=%s\n' \
+    "$web_image" "$origin" "$port" "$chat" "$research" "$legal" "$simulation" "$generator" "$semantic" "$negotiation" > "$target/installation.env" || return 1
   printf 'format=crossclause-compose-settings-1\ncompose_project=%s\nweb_image_id=%s\ndatabase_image=%s\ndatabase_image_id=%s\npdf=%s\ncompanies_house=%s\n' \
     "$project" "$web_image_id" "$db_image" "$db_image_id" "$pdf" "$companies" > "$target/installation-info.txt" || return 1
 
