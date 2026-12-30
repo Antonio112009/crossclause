@@ -27,6 +27,8 @@ BEGIN
     RAISE EXCEPTION 'SIM-001 the application may change only private proceedings and cannot reassign their owner or revision';
   END IF;
   IF NOT has_column_privilege('crossclause.company_experience_rule', 'state', 'INSERT')
+     OR NOT has_column_privilege('crossclause.company_experience_rule', 'custom', 'INSERT')
+     OR NOT has_column_privilege('crossclause.company_experience_rule', 'reviewed', 'INSERT')
      OR has_column_privilege('crossclause.company_experience_rule', 'actor_id', 'INSERT')
      OR has_column_privilege('crossclause.company_experience_rule', 'recorded_at', 'INSERT')
      OR has_any_column_privilege('crossclause.company_experience_rule', 'UPDATE')
