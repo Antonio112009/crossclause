@@ -586,12 +586,12 @@
     "outstanding": "The publisher flags outstanding changes.",
     "read": "Read section {id}",
     "modified": "Last modified · {date}",
-    "licence": "© Crown copyright · Open Government Licence v3.0",
+    "licence": "© Crown copyright. Contains public sector information licensed under the Open Government Licence v3.0.",
     "cases": "Potentially relevant cases",
     "caseNotice": "For you to review. The model receives no case results.",
     "caseError": "The case search was unavailable.",
     "noCases": "The search returned no cases.",
-    "caseLicence": "Find Case Law · Open Justice Licence",
+    "caseLicence": "Find Case Law. Contains information licensed under the Open Justice - Licence v2.0.",
     "editSources": "Sections cited for this edit"
   },
   "modelChat": {

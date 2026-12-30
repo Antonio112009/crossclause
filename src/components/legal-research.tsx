@@ -7,6 +7,7 @@ import { researchTopics, type LegalResearch, type ResearchSnapshot, type Researc
 import { legalSearchSites } from "@/lib/legal-search"
 
 const licence = "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
+const justiceLicence = "https://caselaw.nationalarchives.gov.uk/open-justice-licence/version/2"
 const statuteHost = new URL(legalSearchSites.legislation.address).hostname
 const caseHost = new URL(legalSearchSites.judgment.address).hostname
 
@@ -74,7 +75,9 @@ export function ResearchEvidence({ snapshot, online }: { snapshot: ResearchSnaps
         <Citation title={item.title} url={item.url} online={online} />
         <p className="document-chat-speaker">{item.citation} · <time dateTime={item.date}>{item.date}</time></p>
       </div>) : <p>{t(cases === null ? "caseError" : "noCases")}</p>}
-      <p className="document-chat-speaker">{t("caseLicence")}</p>
+      {!!cases?.length && <p className="document-chat-speaker">
+        <Citation title={t("caseLicence")} url={justiceLicence} online={online} />
+      </p>}
     </div>
   </div>
 }

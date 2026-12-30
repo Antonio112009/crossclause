@@ -80,6 +80,8 @@ try {
   assert.deepEqual(requests(), [])
   await button(chat, "Look up sources").click()
   await checkLink(preview, caseUrl)
+  await checkLink(preview, "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/")
+  await checkLink(preview, "https://caselaw.nationalarchives.gov.uk/open-justice-licence/version/2")
   assert((await preview.innerText()).includes(assessment))
   await readSection(preview, "S1", 3)
   await readSection(preview, "S2", 11)

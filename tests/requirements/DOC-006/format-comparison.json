@@ -1,8 +1,8 @@
 {
-  "sourceCommit": "fb25104d70511909efb6526789f82aa6d24153a5",
-  "sourceTree": "6ecbe0adecb3d1e845886ef6f4e6fdec6652df1f",
-  "reviewedAt": "2026-12-25T15:19:21.833Z",
-  "reviewedBy": "Claude",
+  "sourceCommit": "fbae083dd69a1a0f24dc49f61c9687b2b8221be1",
+  "sourceTree": "f4fa768626999ac1e372a8afd7d8518786eed6eb",
+  "reviewedAt": "2026-12-30T03:05:19.651Z",
+  "reviewedBy": "Codex",
   "libreOffice": "LibreOfficeDev 26.8.0.0.alpha0 2c87e51eeaa2b413ff4ae097b2705eea1995d8e5",
   "requirementSha256": "1e1c055b7401b751c816fc91e53036fcff7258e1ea4ce337475c73653f3d2b4d",
   "snapshot": {
@@ -13,8 +13,8 @@
     "wordLinks": 3,
     "textAndFootnotePresent": true,
     "privateTextAbsent": true,
-    "pdfPreviewImageSha256": "af671beed8e1171f0d2234908675de04ec12cf4225f452154f333ad4e34b8ea6",
-    "pdfDownloadImageSha256": "af671beed8e1171f0d2234908675de04ec12cf4225f452154f333ad4e34b8ea6"
+    "pdfPreviewImageSha256": "a60327e2d950a1ead67812b728920e8333676284b0f640c2be7ccc310b5f89e7",
+    "pdfDownloadImageSha256": "a60327e2d950a1ead67812b728920e8333676284b0f640c2be7ccc310b5f89e7"
   },
   "table": {
     "wordPages": 3,
@@ -23,9 +23,9 @@
     "pdfEntries": 60
   },
   "observations": [
-    "The client PDF and the in-app PDF view have identical searchable text and rasterised pages.",
-    "LibreOffice substitutes installed fonts and renders its native footnote at the foot of the page. The client PDF uses the explanations section after the clauses.",
-    "Both table copies retain all entries in order and repeat the header on each of three pages."
+    "Poppler produced identical searchable text and identical 42 dpi PNGs for the client download and in-app preview.",
+    "LibreOffice renders the native footnote at the foot of the page. The client PDF places it under Footnotes after the two clauses.",
+    "Both copies repeat the table header on three pages. Entries 24 and 52 start the later pages in LibreOffice, compared with 21 and 49 in Chromium. All 60 entries remain in order."
   ],
-  "sourceInputsSha256": "23525e144527f2e83467c3fab7b6c1ab2c1fe64308f73fb42ee336bf75b819f6"
+  "sourceInputsSha256": "91adecc356ae07ce6f0dee3dab5112039b462502746aa019790f4eab6cca3beb"
 }

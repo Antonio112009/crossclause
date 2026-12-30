@@ -586,12 +586,12 @@
     "outstanding": "По данным издателя, в тексте ещё не учтены все изменения.",
     "read": "Прочитать источник {id}",
     "modified": "Последнее изменение · {date}",
-    "licence": "© Crown copyright · Open Government Licence v3.0",
+    "licence": "© Crown copyright. Contains public sector information licensed under the Open Government Licence v3.0.",
     "cases": "Дела, которые стоит проверить",
     "caseNotice": "Для самостоятельной проверки. Результаты поиска дел не передаются модели.",
     "caseError": "Поиск судебных решений недоступен.",
     "noCases": "Поиск не нашёл судебных решений.",
-    "caseLicence": "Find Case Law · Open Justice Licence",
+    "caseLicence": "Find Case Law. Contains information licensed under the Open Justice - Licence v2.0.",
     "editSources": "Статьи, на которые опирается правка"
   },
   "modelChat": {
