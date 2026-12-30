@@ -1,0 +1,57 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.semantic-review {
+  --semantic-risk: var(--experience-risk, var(--risk));
+  min-width: 0; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5;
+}
+.experience-dialog .semantic-review { margin-block: 12px; }
+.semantic-review button { width: fit-content; max-width: 100%; height: auto; min-height: 36px; white-space: normal; }
+.semantic-review [data-semantic-toggle] svg { color: var(--primary); }
+.semantic-review [aria-expanded=true] [data-icon=inline-end] { transform: rotate(180deg); }
+.semantic-review p { color: var(--soft); font-size: 13px; }
+.semantic-review [role=alert] { color: var(--semantic-risk); }
+.semantic-stack:not([hidden]) { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.semantic-panel { margin-top: 10px; padding: 15px; border-radius: 10px; background: var(--muted); }
+.semantic-settings { display: flex; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
+.semantic-settings label { flex: 1 1 135px; min-width: 0; font-size: 13px; font-weight: 600; }
+.semantic-settings label:has([data-semantic-model]) { flex: 2 1 205px; }
+.semantic-review .semantic-settings select {
+  width: 100%; margin-top: 4px; height: auto; min-height: 36px; padding-block: 6px;
+  border-color: var(--experience-select, var(--soft)); cursor: pointer;
+}
+.semantic-request, .semantic-finding { padding: 14px; border-radius: 8px; background: var(--background); }
+.semantic-situation > p:last-child { font-weight: 550; color: var(--primary); }
+.semantic-request ul { list-style: disc; padding-left: 19px; }
+.semantic-request summary { cursor: pointer; color: var(--primary); font-weight: 550; }
+.semantic-request pre {
+  max-height: 200px; margin-top: 8px; padding: 10px; border-radius: 6px; overflow: auto;
+  white-space: pre-wrap; background: var(--muted); font-size: 12px;
+}
+.semantic-review .semantic-summary { color: var(--foreground); font-weight: 500; font-size: 15px; }
+.semantic-verdict { color: var(--primary); font-size: 13px; }
+.semantic-finding:is([data-semantic-coverage=adverse], [data-semantic-coverage=conflict]) .semantic-verdict {
+  color: var(--semantic-risk);
+}
+.semantic-finding h5 { font-size: 15px; font-weight: 620; }
+.semantic-finding p { font-size: 14px; color: var(--foreground); }
+.semantic-finding strong:not(.semantic-verdict) { display: block; font-size: 13px; font-weight: 650; }
+.semantic-consequence { border-inline-start: 3px solid var(--primary); padding-inline-start: 10px; }
+.semantic-citations { margin-top: 7px; }
+.semantic-citations li { position: relative; padding: 0 0 14px 18px; }
+.semantic-citations li:last-child { padding-bottom: 0; }
+.semantic-citations li::before {
+  content: ""; position: absolute; left: 0; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary);
+}
+.semantic-citations li:not(:last-child)::after {
+  content: ""; position: absolute; left: 3px; top: 15px; bottom: -7px; width: 2px; background: var(--border);
+}
+.semantic-citations a { color: var(--primary); font-size: 13px; font-weight: 560; }
+.semantic-citations a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.semantic-citations svg { display: inline; width: 13px; height: 13px; vertical-align: middle; }
+.semantic-citations blockquote { margin-block: 6px; font: 15px/1.5 var(--serif); white-space: pre-wrap; }
+.semantic-citations p { color: var(--soft); font-size: 13px; }
+@media (pointer: coarse) {
+  .semantic-review button, .semantic-review .semantic-settings select { min-height: 44px; }
+}
+@media (max-width: 520px) {
+  .semantic-panel, .semantic-request, .semantic-finding { padding: 10px; }
+}

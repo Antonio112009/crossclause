@@ -45,6 +45,8 @@ export type CompanyExperienceProps = {
   manage: ManageExperience
   draft: OrderedDraft
   generate?: GenerateScenario
+  semantic?: import("./semantic-scenario.ts").SemanticAccess
+  briefRole?: string | null
   models?: import("./model-chat.ts").ModelChatOptions
   initial?: Extract<ExperienceResponse, { status: "ready" }>
   visible: boolean

@@ -1,5 +1,49 @@
 {
+  "semanticReview": {
+    "title": "Review meaning with AI",
+    "scope": "Review the whole of revision {revision} for the selected party ({role}). AI can trace related clauses, exceptions and gaps. Preview the request before deciding whether to send it.",
+    "side": "Protected party for this review",
+    "unsaved": "Save the agreement before reviewing its latest wording.",
+    "preparing": "Preparing your preview…",
+    "sending": "Review in progress… Closing this review discards the answer and may still incur a charge.",
+    "applies": "You confirmed this scenario applies.",
+    "tentative": "Applicability is uncertain. Treat the findings as conditional.",
+    "payload": "Inspect the exact instructions and input ({count, plural, one {# clause} other {# clauses}})",
+    "disclosure": "Confirm one request containing the scenario and all saved clauses. The answer stays in this review. Your agreement and local results stay unchanged.",
+    "confirm": "Send and review",
+    "reviewed": "Revision {revision} · {role} · {model} · £{cost} charged",
+    "reset": "Dismiss and set up a new review",
+    "coverage": {
+      "supported": "Potential safeguard",
+      "partial": "Partial protection",
+      "conflict": "Conflicting terms",
+      "adverse": "Potentially adverse wording",
+      "missing": "No supporting wording found",
+      "unclear": "Effect uncertain"
+    },
+    "risk": "Remaining risk",
+    "chain": "How the clauses interact",
+    "evidence": "Relevant clause",
+    "noEvidence": "No passage cited. Confirm any apparent gap against the full agreement.",
+    "clarify": "What to clarify",
+    "limits": "Check the AI interpretation against the quoted clauses. A matching passage alone cannot establish legal protection. Closing this review discards the answer.",
+    "errors": {
+      "denied": "Check your editing access, AI permissions, revision and scenario version.",
+      "invalid": "Check the scenario, selected party and model settings.",
+      "budget": "The estimated cost exceeds the available budget or the per-request limit.",
+      "size": "The entire agreement must fit within the request limit. No partial review was sent.",
+      "retention": "This provider retains data longer than permitted.",
+      "expired": "The preview changed or expired. Check a fresh preview before sending.",
+      "duplicate": "This request has already been submitted. Check AI usage before trying again.",
+      "unavailable": "Review unavailable. Check the model settings and preview again.",
+      "uncertain": "The charge is uncertain. Check AI usage before sending again.",
+      "withheld": "Access, the agreement or the rule changed. The answer was withheld. Check usage before retrying.",
+      "invalidReview": "The response or its evidence could not be validated. The call was charged. Review the wording manually.",
+      "empty": "Add and save some clause text before reviewing this scenario."
+    }
+  },
   "companyExperience": {
+    "optionalAi": "Local checks · Optional paid AI review",
     "title": "Company experience",
     "close": "Close company experience",
     "intro": "Turn a past problem into a check for future contracts.",
@@ -185,6 +229,7 @@
     }
   },
   "scenarioLibrary": {
+    "optionalAi": "Local checks £0 · Optional paid AI review",
     "conditional": "If applicable · {finding}",
     "exposures": "Revision {revision} · {count, plural, one {# potential new risk or weaker safeguard} other {# possible risks from new or weaker terms}}",
     "earlyUse": "The wording permits use before payment. Check whether a licence or delivery condition elsewhere still limits that right.",

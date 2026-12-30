@@ -8,6 +8,7 @@ import {
   ArrowRight, ArrowUpRight, CircleAlert, CircleHelp, ChevronRight, GitBranch, Layers, ListChecks, LoaderCircle,
   Minus, MonitorCheck, Pin, Play, Search, ShieldCheck, TrendingDown, TrendingUp, X,
 } from "lucide-react"
+import { SemanticReview } from "./semantic-review"
 import { Button } from "@/components/ui/button"
 import { diffClauseWording } from "@/lib/clause-wording-diff"
 import { contractLink } from "@/lib/contract-links"
@@ -132,7 +133,7 @@ function Status({ id, finding, affected, settings }: {
   return <span data-change={finding.change}><Icon aria-hidden="true" /><Verdict finding={finding} /></span>
 }
 
-export function ScenarioLibrary({ href, revision, unsaved, history, notice, settings, configure, run, busy, error, report, affected, stale }: ScenarioLibraryProps) {
+export function ScenarioLibrary({ semantic, href, revision, unsaved, history, notice, settings, configure, run, busy, error, report, affected, stale }: ScenarioLibraryProps) {
   const locale = useLocale()
   const t = useTranslations("scenarioLibrary")
   const title = useId()
@@ -247,7 +248,7 @@ export function ScenarioLibrary({ href, revision, unsaved, history, notice, sett
           setChosen(undefined)
           setInvalidBaseline(undefined)
         }}>{history}</div>}
-        <span className="scenario-cost"><MonitorCheck className="size-4" aria-hidden="true" />{t("cost")}</span>
+        <span className="scenario-cost"><MonitorCheck className="size-4" aria-hidden="true" />{t(semantic ? "optionalAi" : "cost")}</span>
         <Button size="icon" variant="ghost" type="button" aria-label={t("close")} title={t("close")} onClick={() => setHost(null)}>
           <X aria-hidden="true" />
         </Button>
@@ -345,6 +346,9 @@ export function ScenarioLibrary({ href, revision, unsaved, history, notice, sett
               <div><dt><CircleAlert aria-hidden="true" />{t("risk")}</dt><dd>{active.risk}</dd></div>
               <div><dt><ShieldCheck aria-hidden="true" />{t("expected")}</dt><dd>{active.expected}</dd></div>
             </dl>
+            {semantic && answers[active.id] !== "no" && <SemanticReview access={semantic} href={href} revision={revision}
+              role={role} unsaved={unsaved} target={{ kind: "starter", id: active.id, version: scenarioVersion,
+                answer: answers[active.id] === "yes" ? "yes" : "unknown" }} />}
             {report && finding ? <Comparison report={report} href={href} finding={finding} />
               : <p className="scenario-placeholder">{t(answers[active.id] === "no" ? "excluded" :
                 selected.includes(active.id) ? "prompt" : "notSelected")}</p>}

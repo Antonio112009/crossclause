@@ -52,6 +52,7 @@ export type ScenarioBasis = { status: "ready"; draft: import("./contract.ts").Or
 export type LoadScenarioBasis = (baseline: number, revision: number) => Promise<ScenarioBasis>
 
 export type ScenarioLibraryProps = {
+  semantic?: import("./semantic-scenario.ts").SemanticAccess
   href: string
   revision: number
   unsaved: boolean

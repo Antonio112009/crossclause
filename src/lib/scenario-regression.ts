@@ -7,8 +7,12 @@ import { scenarioIds, type ScenarioAnswer, type ScenarioEvidence, type ScenarioF
 
 type Outcome = Pick<ScenarioFinding, "change" | "reason">
 
+export function protectedRole(briefRole?: string | null): ScenarioRole {
+  return /^(client|customer|buyer|purchaser|заказчик|клиент)$/iu.test(briefRole?.trim() ?? "") ? "client" : "supplier"
+}
+
 export function initialScenarios(revision: number, briefRole?: string | null): ScenarioSettings {
-  const role = /^(client|customer|buyer|purchaser|заказчик|клиент)$/iu.test(briefRole?.trim() ?? "") ? "client" : "supplier"
+  const role = protectedRole(briefRole)
   const answers = Object.fromEntries(scenarioIds.map(id => [id, "unknown"])) as Record<ScenarioId, ScenarioAnswer>
   return { baseline: Math.max(1, revision - 1), role, answers, selected: [...scenarioIds], automatic: false }
 }

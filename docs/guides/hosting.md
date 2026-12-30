@@ -195,6 +195,22 @@ To stop new reviews, remove the project's review or whole document permission. W
 
 To roll back, restore the previous web image. There is no scenario data migration or separate worker to reverse.
 
+**Semantic scenario review.** This optional [SIM-003](../requirements/scenarios.md#sim-003) feature compares one scenario with all clauses of the current saved agreement. It has a separate installation switch, off by default. An operator can enable it independently of the scenario generator or dispute simulation. Reassess the switch at the M1 review gate.
+
+Configure a model connection, set the following private installation values and recreate the web service with the usual overlays.
+
+```dotenv
+CROSSCLAUSE_LOCAL_CHAT=1
+CROSSCLAUSE_SEMANTIC_REVIEW=1
+```
+
+1. In AI permissions the owner allows the project, review, questions and whole-document input. Choose a review model and set retention, request size and spending limits. Drafting and conversation history are unnecessary.
+2. In **Checks → Scenario checks**, choose a situation and the party to protect. Answer the applicability question if known. Alternatively open **Company experience** and choose an active check in **Rule library** or its current revision result. Select **Review meaning with AI**.
+3. Check the protected side, model and depth. Preview the destination, maximum charge and full instructions and input. **Send and review** transmits the scenario and the saved clauses, including values, inline references and footnotes. These may identify the parties. If disclosure is inappropriate, close the preview. If the whole agreement exceeds the limit the request stops.
+4. Follow the quoted clauses through the scenario. Check the interpretation, remaining exposure and question for each safeguard. A valid quotation confirms its location only. Conclusions can be wrong. The private answer is discarded on closing the review or changing context. A confirmed request can still incur a charge if the answer is invalid, the review closes or access changes. Check usage before retrying. Saving and automatic local comparisons never invoke this review.
+
+No new migration or worker is required on installations already running migration `0128`. The switch is included in installation backups. Set `CROSSCLAUSE_SEMANTIC_REVIEW=0` and recreate the service to stop new reviews. Local results, existing rules and usage records remain available.
+
 **Company experience.** Apply migration `0127` before starting the updated web service. [Company checks](../requirements/scenarios.md#sim-004) use PostgreSQL and local English wording checks. No model, credentials or background worker are needed. Each organisation starts with no rules enabled.
 
 1. Open **Checks → Company experience → New check** in a live draft. Describe a past incident in English or Russian, then choose **Suggest check**. Alternatively, select an event directly. The original note stays in the open form. Verify the generic event, safeguards and scope in the preview.
