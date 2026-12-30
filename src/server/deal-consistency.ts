@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { createHash } from "node:crypto"
 import type { Pool } from "pg"
-import { isClauseId } from "../lib/contract.ts"
-import { dealSourceLimit, dealTextLimit, type DealContext, type DealInput, type DealRequest, type DealResult } from "../lib/deal-consistency.ts"
+import type { AiPolicy } from "../lib/ai-policy.ts"
+import { isClauseId, type OrderedDraft } from "../lib/contract.ts"
+import { dealSourceLimit, dealTargets, dealTextLimit, successorSource, type DealContext, type DealInput, type DealRequest, type DealResult } from "../lib/deal-consistency.ts"
 import { exact } from "./agent-suggestions.ts"
 import { documentConversationsEnabled } from "./chat-enabled.ts"
+import { reviewWording } from "./contract-review.ts"
 import type { ContractScope } from "./contracts.ts"
 import { dealInstructions, parseDeal } from "./deal-assessment.ts"
-import { dealCurrent, readDealBase, readDealVersion, resolveDeal } from "./deal-sources.ts"
+import { canResolveDeal, dealCurrent, readDealBase, readDealVersion, resolutionDraft, resolveDeal } from "./deal-sources.ts"
+import { comparison, type DealBatch } from "./deal-ticket.ts"
 import { runMeteredReview } from "./metered-review.ts"
 import { validRevision } from "./negotiation-assessment.ts"
 import { validUuid, withOrganisationRead } from "./organisations.ts"
@@ -66,23 +70,54 @@ function selection(item: DealInput) {
   return [item.kind]
 }
 
-export async function reviewDeal(pool: Pool, scope: ContractScope, secret: string, request: DealRequest,
-  approval?: string): Promise<DealResult> {
+export function dealPolicy(policy: AiPolicy) {
+  return dealEnabled() && documentConversationsEnabled() && policy.enabled &&
+    policy.purposes.includes("review") && policy.fields.includes("question") &&
+    policy.fields.includes("document") && policy.fields.includes("deal")
+}
+
+export function evidenceDigest(context: DealContext) {
+  return createHash("sha256").update(JSON.stringify(context)).digest("base64url")
+}
+
+export function reviewDeal(pool: Pool, scope: ContractScope, secret: string, request: DealRequest, approval?: string) {
+  return compare(pool, scope, secret, request, approval)
+}
+
+type Recheck = Pick<DealBatch, "version" | "created" | "batch" | "request">
+
+export function recheckDeal(pool: Pool, scope: ContractScope, secret: string, set: Recheck,
+  choice: { projection: OrderedDraft } | { approval: string }) {
+  const { request } = set
+  const next = { ...request, revision: request.revision + 1,
+    sources: request.sources.map(item => successorSource(item, scope.contractId)) }
+  return "projection" in choice
+    ? compare(pool, scope, secret, request, undefined, { set, next, projection: choice.projection })
+    : compare(pool, scope, secret, next, choice.approval, { set, next })
+}
+
+async function compare(pool: Pool, scope: ContractScope, secret: string, request: DealRequest,
+  approval?: string, replay?: { set: Recheck; next: DealRequest; projection?: OrderedDraft }): Promise<DealResult> {
   if (!dealScope(scope)) return { status: "denied" }
   if (!validDeal(request)) return { status: "invalid" }
-  const result = await runMeteredReview<DealContext>(pool, scope, secret, request, approval, {
-    binding: ["deal-consistency-v1", request.locale, JSON.stringify(request.sources.map(selection))],
+  const result = await runMeteredReview<{ context: DealContext; drafting: boolean }>(pool, scope, secret, request, approval, {
+    binding: ["deal-consistency-v1", request.locale, JSON.stringify((replay?.next ?? request).sources.map(selection)),
+      ...(replay ? ["replay", replay.set.batch] : [])],
+    basis: replay?.set,
+    previewNext: !!replay?.projection,
     fields: ["question", "document", "deal"],
-    enabled: policy => dealEnabled() && documentConversationsEnabled() && policy.enabled &&
-      policy.purposes.includes("review") && policy.fields.includes("question") &&
-      policy.fields.includes("document") && policy.fields.includes("deal"),
+    enabled: dealPolicy,
     instructions: dealInstructions(request.locale),
     current: (client, lock) => dealCurrent(client, scope, request, lock),
     prepare: async client => {
-      const data = await resolveDeal(client, scope, request)
-      if (!data) return null
-      if (!data.clauses.some(item => item.text.trim())) return "empty"
-      return { data, input: JSON.stringify(data) }
+      const context = await resolveDeal(client, scope, request)
+      if (!context) return null
+      if (replay?.projection) {
+        context.clauses = reviewWording(replay.projection).map(({ clause, heading, text }) => ({ clause, heading, text }))
+      } else if (replay && !await resolutionDraft(client, scope, request.revision, replay.set.batch)) return null
+      if (!context.clauses.some(item => item.text.trim())) return "empty"
+      const drafting = approval !== undefined && await canResolveDeal(client, scope)
+      return { data: { context, drafting }, input: JSON.stringify(context) }
     },
   })
   if (result.status === "preview") {
@@ -90,6 +125,12 @@ export async function reviewDeal(pool: Pool, scope: ContractScope, secret: strin
     return preview
   }
   if (result.status !== "completed") return result
-  const findings = parseDeal(result.text, result.data)
-  return findings ? { status: "reviewed", findings, pence: result.pence, model: result.model } : { status: "invalidReview" }
+  const { data: { context, drafting }, pence, model, created, version } = result
+  const findings = parseDeal(result.text, context)
+  if (!findings) return { status: "invalidReview" }
+  const targets = dealTargets(findings, request.sources)
+  const resolution = drafting && targets.length ? comparison.issue(secret, scope, {
+    request, targets, created, version, digest: evidenceDigest(context),
+  }) : undefined
+  return { status: "reviewed", findings, pence, model, ...(resolution && { resolution }) }
 }

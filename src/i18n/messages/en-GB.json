@@ -1,4 +1,50 @@
 {
+  "dealRecheck": {
+    "saved": "Changes saved in revision {revision}",
+    "open": "Open revision",
+    "skipped": "No recheck requested. You can compare the saved revision with the same sources above.",
+    "failed": "The changes are saved. The recheck produced no usable report. Check usage and start a new comparison when ready.",
+    "compared": "Revision {before} compared with revision {after} against the same sources",
+    "matched": "The model found matching terms. Check the exact wording below.",
+    "unconfirmed": "No clear match in the new report. Check the clause yourself.",
+    "outstanding": "Still needs review",
+    "extra": "{count, plural, one {# concern has} other {# concerns have}} no exact match in the earlier report. Check the findings below.",
+    "prior": "Earlier contract",
+    "savedQuote": "In the new revision",
+    "term": "Agreed term"
+  },
+  "dealResolution": {
+    "title": "Deal Resolution",
+    "eligibility": "To request edits, check drafting and discussion access. The source must be agreed and take precedence over the draft.",
+    "select": "Choose up to eight conflicts to resolve together. Each source below is marked as agreed and takes precedence over the draft.",
+    "clause": "Clause {number}",
+    "count": "{count} of {total} selected",
+    "prepare": "Preview request for edits",
+    "preview": "Check the request for edits",
+    "requestNotice": "Send the saved contract, all comparison sources and the selected conflicts. You will review the proposed changes before anything is saved.",
+    "confirm": "Send and propose edits",
+    "charged": "{model} · Proposal £{cost}",
+    "clarify": "Clarify the terms first",
+    "choose": "Review selection",
+    "recheck": "Optional AI recheck",
+    "recheckNotice": "Apply the edits in one revision, then send the saved wording and the same sources for one comparison. Approval expires after five minutes. Your edits stay saved if the recheck fails.",
+    "noPreview": "An automatic recheck is unavailable. You can compare the saved revision separately.",
+    "acceptReplay": "Apply all and recheck · Up to £{cost}",
+    "accept": "Apply all without recheck · £0",
+    "plan": {
+      "denied": "Refresh the versions and check access to drafting, discussion and deal evidence.",
+      "invalid": "Check your selection and run a fresh comparison.",
+      "expired": "The comparison or preview has expired. Start a new comparison."
+    },
+    "decision": {
+      "denied": "Check your permissions before starting a new comparison.",
+      "invalid": "The decision could not be validated. Run a fresh comparison.",
+      "expired": "The proposal has expired. Run a fresh comparison.",
+      "stale": "The contract, a source or the decision has changed. Refresh versions and compare again.",
+      "unavailable": "Could not confirm your decision. Check the contract history and AI usage before trying again.",
+      "uncertain": "The connection was interrupted. Check the contract history and AI usage before trying again."
+    }
+  },
   "deal": {
     "emptyRevision": "No wording found. Choose another revision or clause.",
     "title": "Deal Consistency",

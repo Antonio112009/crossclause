@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { ArrowUpRight, FileSearch, LockKeyhole } from "lucide-react"
 import { isClauseId } from "@/lib/contract"
@@ -14,9 +14,10 @@ type Props = {
   sources: Evidence[]
   current: DealVersion
   href: string
+  children?: ReactNode
 }
 
-export function DealResults({ result, sources, current, href }: Props) {
+export function DealResults({ result, sources, current, href, children }: Props) {
   const t = useTranslations("deal")
   const [filter, setFilter] = useState("")
   const { findings } = result
@@ -36,6 +37,7 @@ export function DealResults({ result, sources, current, href }: Props) {
       </label>
     </div>
     <p className="deal-caption deal-row"><LockKeyhole aria-hidden="true" />{t("limits")}</p>
+    {children}
     {shown.map((item, index) => <Finding key={index} item={item} source={sources[item.source - 1]}
       current={current} href={href} />)}
   </section>

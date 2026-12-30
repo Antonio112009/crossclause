@@ -10,7 +10,7 @@ import { createProject, setProjectArchived } from "../../../src/server/projects.
 import { chooseLanguage } from "../../browser/account-menu.mjs"
 import { openPanelTab } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
-import { journal, findings } from "./deal-fixture.mjs"
+import { journal, confirmed as findings, corrections } from "./deal-fixture.mjs"
 import { message, old, proposal, revise, setupDeal } from "./deal-example.mjs"
 
 const requests = () => existsSync(journal) ? readFileSync(journal, "utf8").trim().split("\n").map(line => JSON.parse(line)) : []
@@ -53,7 +53,7 @@ try {
   await page.goto(home)
   await chooseLanguage(page, "ru")
   await page.getByRole("heading", { name: "Организации", level: 1, exact: true }).waitFor()
-  assert(await saveAiPolicy(pool, scope, 0, { enabled: true, provider: "openai", purposes: ["review"],
+  assert(await saveAiPolicy(pool, scope, 0, { enabled: true, provider: "openai", purposes: ["review", "drafting"],
     fields: ["question", "document", "deal"], projectIds: [scope.projectId], maxBytes: 16_384, retentionDays: 30, monthlyPence: 1000, runPence: 500 }))
   await page.goto(href + "/deal-consistency")
   assert(await field("preview").isDisabled())
@@ -79,6 +79,7 @@ try {
   await field("load").click()
   await field("clause").selectOption("2")
   await field("standing").selectOption("agreed")
+  await field("priority").selectOption("source")
   await field("add").click()
   await field("kind").selectOption("round")
   await field("term").selectOption("0")
@@ -122,6 +123,51 @@ try {
   assert.equal(await field("finding").count(), 1)
   assert.equal(await field("wording").count(), 0)
   await field("filter").selectOption("")
+  assert(await field("plan").isDisabled())
+  assert.equal(await field("target-id").count(), 2)
+  await page.locator('[data-deal-target-id="4"]').check()
+  await field("plan").click()
+  const planText = () => field("plan-request").locator("pre").last().textContent()
+  assert.deepEqual(JSON.parse(await planText()).targets.map(item => item.finding), [4])
+  await field("plan-cancel").click()
+  await page.locator('[data-deal-target-id="3"]').check()
+  await field("plan").click()
+  const chosen = await planText()
+  assert.deepEqual(JSON.parse(chosen).targets.map(item => item.finding), [3, 4])
+  assert.equal(requests().length, 1)
+  await field("plan-confirm").click()
+  await field("accept-recheck").waitFor()
+  assert.match(await field("accept-recheck").innerText(), /Принять всё и сверить/)
+  assert.doesNotMatch(await field("resolve").innerText(), /dealResolution\./)
+  assert.equal(requests()[1].input, chosen)
+  assert.equal(await field("summary").innerText(), corrections.summary)
+  assert.equal(await field("edit-id").count(), 2)
+  for (const edit of corrections.edits) {
+    const card = await page.locator('[data-deal-edit-id="' + edit.finding + '"]').innerText()
+    for (const text of [edit.original, edit.replacement, edit.expectedEffect, edit.reason]) assert(card.includes(text), card)
+  }
+  await field("reject").click()
+  assert(await field("reject-confirm").isDisabled())
+  await field("reason").fill("Уточнить график")
+  await field("reason").press("Escape")
+  assert(await field("accept").isEnabled())
+  const projection = await field("replay-request").locator("pre").last().textContent()
+  assert.equal((await readContract(pool, scope)).revision, 2)
+  assert.equal(requests().length, 2)
+  await page.setViewportSize({ width: 768, height: 1024 })
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await field("accept-recheck").click()
+  await field("saved").waitFor()
+  assert.match(await field("saved").innerText(), /Правки сохранены в версии 3/)
+  assert.doesNotMatch(await field("saved").innerText(), /dealRecheck\.|dealResolution\./)
+  assert.equal(await field("saved").getAttribute("data-deal-saved"), "3")
+  assert.equal(await page.locator('[data-deal-after="matched"]').count(), 2)
+  assert.equal(await field("edit-id").count(), 0)
+  assert.equal(await field("finding").count(), 4)
+  assert.equal(requests()[2].input, projection)
+  assert.deepEqual(JSON.parse(projection).sources, JSON.parse(approved).sources)
+  assert.equal((await readContract(pool, scope)).revision, 3)
+  await page.setViewportSize({ width: 1440, height: 960 })
   await page.setViewportSize({ width: 768, height: 1024 })
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await revise(pool, earlier, 2, [old[0], "New deadline.", old[2]])
@@ -132,8 +178,8 @@ try {
   await field("remove").nth(2).click()
   assert.equal(await field("source").count(), 3)
   assert(await field("preview").isEnabled())
-  assert.equal((await readContract(pool, scope)).revision, 2)
-  assert.equal(requests().length, 1)
+  assert.equal((await readContract(pool, scope)).revision, 3)
+  assert.equal(requests().length, 3)
   assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
   await field("refresh").click()
   await field("stale").waitFor()

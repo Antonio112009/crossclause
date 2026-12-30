@@ -88,6 +88,8 @@ Open Deal Consistency on a saved contract. Upload a fictional proposal for £9,5
 
 Withhold the deal evidence permission while allowing conversation and negotiation history. Check that comparison cannot be sent. Grant the field, inspect the exact input and verify that a note, client identity from the round, original file and unselected clauses from the earlier agreement stay out. Edit a passage after preview and confirm a fresh request. Change the source during a call. Verify the withheld result, cost and unchanged draft. Revoke access and confirm that refreshing the comparison hides the saved content.
 
+For [Deal Resolution](requirements/assistant.md#ast-004), confirm that the delivery schedule and payment agreement take priority. Allow drafting. Choose those two conflicts. Exclude the unconfirmed price and training request. Check the proposed date and 21-day payment deadline, reasons, practical effects and both request previews. Accept with recheck. Confirm one attributed revision, one follow-up request against the same four sources and a comparison with the actual new clauses. Reverse the order of findings and omit one match. Check that a missing answer remains open. Repeat with a rejected set, a failed recheck, free acceptance, concurrent retries and a changed negotiation round.
+
 <a id="k"></a>
 ## K. Dispute and rerun budget
 
