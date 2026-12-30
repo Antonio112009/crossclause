@@ -17,6 +17,19 @@ const ruleData = `
   ))
 `
 
+// Check the latest version before testing state, even when a caller supplies
+// the id of an older active rule. Paused and withdrawn versions supersede it.
+export async function activeExperienceRule(client: PoolClient, organisationId: string, id: string, version: number) {
+  const { rows: [row] } = await client.query<{ rule: ExperienceRule }>(`
+    SELECT ${ruleData} AS rule FROM (
+      SELECT rule_id, version, state, topic, scope, safeguards, custom
+      FROM crossclause.company_experience_rule WHERE organisation_id = $1 AND rule_id = $2
+      ORDER BY version DESC LIMIT 1
+    ) r WHERE r.state = 'active' AND r.version = $3
+  `, [organisationId, id, version])
+  return row?.rule
+}
+
 async function latestRules(client: PoolClient, organisationId: string, activeOnly: boolean) {
   // Filtering before selecting the latest version would uncover old active
   // versions of paused or withdrawn rules.

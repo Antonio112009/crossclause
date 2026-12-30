@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { AiPolicy } from "../lib/ai-policy.ts"
 
+export function semanticReviewEnabled(policy: AiPolicy) {
+  return documentConversationsEnabled() && process.env.CROSSCLAUSE_SEMANTIC_REVIEW === "1" &&
+    policy.enabled && policy.purposes.includes("review") && policy.fields.includes("question") && policy.fields.includes("document")
+}
+
 export function experienceGeneratorEnabled(policy: AiPolicy) {
   return documentConversationsEnabled() && process.env.CROSSCLAUSE_EXPERIENCE_GENERATOR === "1" &&
     policy.enabled && policy.purposes.includes("review") && policy.purposes.includes("drafting") &&

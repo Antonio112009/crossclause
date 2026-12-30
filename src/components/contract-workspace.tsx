@@ -1250,6 +1250,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     </section>
   </IdentityShell>
 
+  const semantic = stored?.reviewScenario && stored.modelChat?.semanticReview
+    ? { review: stored.reviewScenario, models: stored.modelChat } : undefined
   return <div ref={workspace} className="workspace" data-reading={reading} data-stored={Boolean(stored)} data-tabs={Boolean(stored)}
     data-chat-focus={chatFocus || undefined}
     data-menu={stored?.menu && !visibleMenu.collapsed ? "shown" : undefined} data-menu-open={visibleMenu.open || undefined}
@@ -1680,11 +1682,11 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </InspectorPanel>}
         {canWrite && stored && <InspectorPanel id={inspectorId} tab="checks" labelled hidden={shownTab !== "checks"}>
           <SavedDraftCheck saved={remote.confirmed} starter={stored.integrityStarter} href={stored.contractHref} unsaved={unsaved} />
-          {stored.loadScenarioBasis && <ScenarioChecks onNotice={setScenarioNotice} saved={remote.confirmed} load={stored.loadScenarioBasis}
+          {stored.loadScenarioBasis && <ScenarioChecks semantic={semantic} onNotice={setScenarioNotice} saved={remote.confirmed} load={stored.loadScenarioBasis}
             href={stored.contractHref} unsaved={unsaved} />}
           {stored.manageExperience && <CompanyExperience initial={stored.initialExperience} visible={shownTab === "checks"}
             manage={stored.manageExperience} draft={remote.confirmed.draft} models={stored.modelChat}
-            generate={stored.generateScenario}
+            generate={stored.generateScenario} semantic={semantic} briefRole={remote.confirmed.briefRole}
             organisationName={stored.organisation} revision={remote.confirmed.revision} href={stored.contractHref}
             unsaved={unsaved} onNotice={setExperienceNotice} />}
         </InspectorPanel>}

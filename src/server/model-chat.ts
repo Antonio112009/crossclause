@@ -9,7 +9,7 @@ import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead } from "./organisations.ts"
 import { readProjectAiPolicy, reserveAiRun, settleAiRun } from "./ai-policy.ts"
 import { documentConversationsEnabled, recordModelTurn } from "./document-conversations.ts"
-import { experienceGeneratorEnabled, simulationEnabled } from "./chat-enabled.ts"
+import { experienceGeneratorEnabled, semanticReviewEnabled, simulationEnabled } from "./chat-enabled.ts"
 import { conversionRate, inputByteLimit, modelRequestBody, outputLimit, requestModelAnswer } from "./openai.ts"
 import { researchTopics, type ResearchSnapshot } from "../lib/legal-research.ts"
 import { lookUpResearch, researchEnabled } from "./legal-research.ts"
@@ -34,6 +34,8 @@ export async function modelChatOptions(pool: Pool, scope: ContractScope): Promis
   if (!models.length) return
   const { organisationId, projectId, contractId } = scope
   return { organisationId, projectId, contractId, models, fields: policy.fields, purposes: policy.purposes, routes: policy.routes,
+    ...(semanticReviewEnabled(policy) && models.some(model =>
+      model.id === modelFor("review", policy.routes) || policy.routes?.choices?.includes(model.id)) && { semanticReview: true }),
     ...(experienceGeneratorEnabled(policy) && { experienceGenerator: true }),
     ...(simulationEnabled(policy) && { simulation: true }),
     ...(researchEnabled() && policy.purposes.includes("drafting") && policy.fields.includes("clause") && { research: true }) }

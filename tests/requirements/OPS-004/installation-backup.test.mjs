@@ -41,7 +41,7 @@ case "$1 $2" in
   'container inspect')
     case "\${@: -1}" in
       '${web}')
-        [[ "$*" == *'range .Config.Env'* && "$*" == *'CROSSCLAUSE_ORIGIN'* && "$*" == *'CROSSCLAUSE_ONLINE_RESEARCH'* && "$*" == *'CROSSCLAUSE_LEGAL_RESEARCH'* && "$*" == *'CROSSCLAUSE_DISPUTE_SIMULATION'* && "$*" == *'CROSSCLAUSE_EXPERIENCE_GENERATOR'* ]]
+        [[ "$*" == *'range .Config.Env'* && "$*" == *'CROSSCLAUSE_ORIGIN'* && "$*" == *'CROSSCLAUSE_ONLINE_RESEARCH'* && "$*" == *'CROSSCLAUSE_LEGAL_RESEARCH'* && "$*" == *'CROSSCLAUSE_DISPUTE_SIMULATION'* && "$*" == *'CROSSCLAUSE_EXPERIENCE_GENERATOR'* && "$*" == *'CROSSCLAUSE_SEMANTIC_REVIEW'* ]]
         [[ "$*" != *'{{json .Config}}'* && "$*" != *'{{json .Config.Env}}'* ]]
         [[ "$*" == *'.State.Running'* && "$*" == *'.NetworkSettings.Ports'* && "$*" == *'.HostConfig.PortBindings'* ]]
         port=32081
@@ -61,6 +61,11 @@ case "$1 $2" in
             printf 'generator="on"\\n'
           else
             printf 'generator="1"\\n'
+          fi
+          if [[ "$INSTALLATION_FIXTURE_MODE" == invalid-semantic ]]; then
+            printf 'semantic="on"\\n'
+          else
+            printf 'semantic="1"\\n'
           fi
           if [[ "$INSTALLATION_FIXTURE_MODE" == invalid-simulation ]]; then
             printf 'simulation="yes"\\n'
@@ -110,7 +115,7 @@ test("OPS-004 installation backup publishes private checksummed Compose settings
   assert.equal(await readFile(join(archive, "installation.env"), "utf8"), [
     "CROSSCLAUSE_IMAGE=crossclause:local", "CROSSCLAUSE_ORIGIN=https://contracts.example.org", "CROSSCLAUSE_WEB_PORT=32081",
     "CROSSCLAUSE_LOCAL_CHAT=1", "CROSSCLAUSE_ONLINE_RESEARCH=1", "CROSSCLAUSE_LEGAL_RESEARCH=1",
-    "CROSSCLAUSE_DISPUTE_SIMULATION=1", "CROSSCLAUSE_EXPERIENCE_GENERATOR=1", "CROSSCLAUSE_PDF_IMAGE=crossclause-pdf:local", "",
+    "CROSSCLAUSE_DISPUTE_SIMULATION=1", "CROSSCLAUSE_EXPERIENCE_GENERATOR=1", "CROSSCLAUSE_SEMANTIC_REVIEW=1", "CROSSCLAUSE_PDF_IMAGE=crossclause-pdf:local", "",
   ].join("\n"))
   const info = await readFile(join(archive, "installation-info.txt"), "utf8")
   assert.equal(info, ["format=crossclause-compose-settings-1", "compose_project=chosen-project", `web_image_id=sha256:${web}`,
@@ -140,6 +145,7 @@ test("OPS-004 installation backup omits renderer settings for the base Compose d
   assert.match(config, /^CROSSCLAUSE_LEGAL_RESEARCH=0$/m)
   assert.match(config, /^CROSSCLAUSE_DISPUTE_SIMULATION=0$/m)
   assert.match(config, /^CROSSCLAUSE_EXPERIENCE_GENERATOR=0$/m)
+  assert.match(config, /^CROSSCLAUSE_SEMANTIC_REVIEW=0$/m)
   assert.doesNotMatch(config, /CROSSCLAUSE_PDF_IMAGE/)
   assert.match(info, /pdf=false\ncompanies_house=false\n$/)
 })
@@ -148,6 +154,7 @@ test("OPS-004 inconsistent settings, an ambiguous deployment and a failed dump l
   for (const [mode, diagnostic] of [["unsafe", "Could not capture settings"], ["ambiguous", "Could not capture settings"],
     ["invalid-legal", "Could not capture settings"],
     ["invalid-generator", "Could not capture settings"],
+    ["invalid-semantic", "Could not capture settings"],
     ["invalid-simulation", "Could not capture settings"],
     ["invalid-research", "Could not capture settings"],
     ["dump-failed", "Could not complete the PostgreSQL backup"], ["changed", "The Compose deployment changed during backup"]]) {

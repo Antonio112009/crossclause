@@ -5,6 +5,8 @@ import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } f
 import { createPortal } from "react-dom"
 import { useTranslations } from "next-intl"
 import { ArrowUpRight, BookOpenCheck, ChevronRight, LockKeyhole, Plus, X } from "lucide-react"
+import { SemanticReview } from "./semantic-review"
+import { protectedRole } from "@/lib/scenario-regression"
 import { CustomEditor, CustomRuleText, ScenarioGenerator } from "./scenario-generator"
 import { criterionKeys } from "@/lib/custom-scenario"
 import { Button } from "@/components/ui/button"
@@ -128,7 +130,8 @@ function Editor({ rule, owner, organisation, busy, save }: {
   </div>
 }
 
-function LibraryEntry({ rule, organisation, owner, busy, edit, save }: {
+function LibraryEntry({ rule, organisation, owner, busy, edit, save, review }: {
+  review: React.ReactNode
   rule: ExperienceRule; organisation: string; owner: boolean; busy: boolean; edit: () => void; save: Save
 }) {
   const t = useTranslations("companyExperience")
@@ -137,6 +140,7 @@ function LibraryEntry({ rule, organisation, owner, busy, edit, save }: {
   return <article data-experience-rule={id} data-topic={rule.topic} data-state={state} data-version={version}>
     <header><strong>{t(`states.${state}`)}</strong><small>{t("version", { version })}</small></header>
     <RuleText rule={rule} />
+    {review}
     {owner && state !== "withdrawn" && (decision ? <>
       <p>{t(`warning.${decision}`, { organisation })}</p>
       <div className="experience-actions">
@@ -152,7 +156,8 @@ function LibraryEntry({ rule, organisation, owner, busy, edit, save }: {
   </article>
 }
 
-function Results({ report, href, revision, busy, read }: {
+function Results({ report, href, revision, busy, read, renderReview }: {
+  renderReview: (rule: ExperienceRule) => React.ReactNode
   report: Report; href: string; revision: number; busy: boolean; read: (revision: number) => void
 }) {
   const t = useTranslations("companyExperience")
@@ -187,6 +192,7 @@ function Results({ report, href, revision, busy, read }: {
             target="_blank" rel="noopener noreferrer" aria-label={t("open", { label, revision })}>
             <bdi>{t("clause", { label })}</bdi> <ArrowUpRight className="size-3.5" aria-hidden="true" />
           </a>)}
+          {renderReview(rule)}
         </article>)}
     </section>
   </>
@@ -196,7 +202,7 @@ export function CompanyExperience(props: CompanyExperienceProps) {
   return <ExperiencePanel key={props.href} {...props} />
 }
 
-function ExperiencePanel({ href, revision, draft, generate, models, unsaved, organisationName, manage, onNotice, initial, visible }: CompanyExperienceProps) {
+function ExperiencePanel({ semantic, briefRole, href, revision, draft, generate, models, unsaved, organisationName, manage, onNotice, initial, visible }: CompanyExperienceProps) {
   const t = useTranslations("companyExperience")
   // A tablet can hide the inspector mid-edit. Keep the form in the themed workspace.
   const [host, setHost] = useState<Element | null>(null)
@@ -283,6 +289,12 @@ function ExperiencePanel({ href, revision, draft, generate, models, unsaved, org
   const limit = (latest?.rules.filter(rule => rule.state !== "withdrawn").length ?? 0) >= 32
   const blocked = busy || Boolean(error)
   const aiAvailable = generate && models?.experienceGenerator
+  function renderReview({ id, version }: ExperienceRule) {
+    if (!semantic || error || !current || (page === "results" && report?.revision !== revision) ||
+        !current.rules.some(rule => rule.id === id && rule.version === version && rule.state === "active")) return null
+    return <SemanticReview access={semantic} href={href} role={protectedRole(briefRole)}
+      revision={revision} unsaved={unsaved} target={{ kind: "company", id, version }} />
+  }
   const customEditor = { revision, unsaved, organisationName, draft, owner: !!latest?.owner, busy: blocked || !current, save: request }
   return <>
     <div className="scenario-launch experience-launch">
@@ -307,7 +319,7 @@ function ExperiencePanel({ href, revision, draft, generate, models, unsaved, org
       onCancel={event => { event.preventDefault(); switchPage() }} onKeyDown={event => event.stopPropagation()}>
       <header>
         <BookOpenCheck aria-hidden="true" />
-        <div><h2 id={title}>{t("title")}</h2><p><bdi>{organisationName}</bdi> · {t(page === "generator" ? "generator.cost" : "cost")}</p></div>
+        <div><h2 id={title}>{t("title")}</h2><p><bdi>{organisationName}</bdi> · {t(page === "generator" ? "generator.cost" : semantic ? "optionalAi" : "cost")}</p></div>
         <Button type="button" size="icon" variant="ghost" aria-label={t("close")} onClick={() => switchPage()}>
           <X aria-hidden="true" />
         </Button>
@@ -334,13 +346,13 @@ function ExperiencePanel({ href, revision, draft, generate, models, unsaved, org
         {success && <p role="status">{t(`success.${success}`)}</p>}
         {unsaved && <p>{t("unsaved")}</p>}
         {limit && <p>{t("limit")}</p>}
-        {page === "results" && report && <Results report={report} href={href} revision={revision} busy={busy}
+        {page === "results" && report && <Results renderReview={renderReview} report={report} href={href} revision={revision} busy={busy}
           read={revision => void request({ action: "read", revision })} />}
         {page === "library" && latest && <>
           <h3>{t("library")}</h3>
           <p>{t("policy", { organisation: organisationName })}</p>
           {!latest.rules.length && <p>{t("noRules")}</p>}
-          {latest.rules.map(rule => <LibraryEntry key={rule.id + rule.version} rule={rule} owner={latest.owner}
+          {latest.rules.map(rule => <LibraryEntry review={renderReview(rule)} key={rule.id + rule.version} rule={rule} owner={latest.owner}
             organisation={organisationName} busy={blocked} edit={() => switchPage(rule)} save={request} />)}
         </>}
         {latest && page === "generator" && generate && models?.experienceGenerator &&

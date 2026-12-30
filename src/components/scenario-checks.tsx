@@ -10,6 +10,7 @@ import { ScenarioLibrary } from "./scenario-library"
 
 type Check = { number: number; saved: ConfirmedDraft; report: ScenarioReport; settings: ScenarioSettings }
 type Props = {
+  semantic?: import("@/lib/semantic-scenario").SemanticAccess
   href: string
   saved: ConfirmedDraft
   unsaved: boolean
@@ -21,7 +22,7 @@ function checkKey(settings: ScenarioSettings) {
   return JSON.stringify([settings.baseline, settings.role, includedScenarios(settings).map(id => [id, settings.answers[id]])])
 }
 
-export function ScenarioChecks({ href, saved, unsaved, load, onNotice }: Props) {
+export function ScenarioChecks({ semantic, href, saved, unsaved, load, onNotice }: Props) {
   const t = useTranslations("scenarioLibrary")
   const [settings, setSettings] = useState(() => initialScenarios(saved.revision, saved.briefRole))
   const [error, setError] = useState<"denied" | "unavailable">()
@@ -111,7 +112,7 @@ export function ScenarioChecks({ href, saved, unsaved, load, onNotice }: Props) 
     setCurrent(past)
   }
 
-  return <ScenarioLibrary notice={notice} href={href} revision={saved.revision} unsaved={unsaved} busy={busy} error={error}
+  return <ScenarioLibrary semantic={semantic} notice={notice} href={href} revision={saved.revision} unsaved={unsaved} busy={busy} error={error}
     settings={settings} configure={configure} run={run} report={current?.report} affected={affected} stale={stale}
     history={history.length > 0 && <select aria-label={t("history")} value={current?.number ?? ""} disabled={busy}
       onChange={event => reopen(event.target.value)}>
