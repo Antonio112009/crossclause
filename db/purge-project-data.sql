@@ -10,7 +10,8 @@ DECLARE
     'clause_proposal_decision', 'clause_change_proposal', 'clause_note_activity', 'clause_note_reaction',
     'clause_rationale', 'clause_reply_receipt', 'contract_clause_link', 'contract_clause_search',
     'contract_edit_receipt', 'contract_experience_check', 'contract_favourite', 'contract_legal_bookmark',
-    'contract_tag', 'contract_test', 'document_conversation_turn', 'negotiation_round',
+    'contract_tag', 'contract_test_run', 'contract_test_run_slot', 'contract_test',
+    'document_conversation_turn', 'negotiation_round',
     'dispute_simulation', 'document_export_event', 'word_export_event', 'drafting_question_decision',
     'integrity_assignment_receipt', 'integrity_finding_assignment', 'integrity_finding_decision', 'integrity_run_receipt',
     'project_access_event', 'project_client', 'project_client_link_event', 'project_grant', 'project_invitation',
@@ -42,6 +43,17 @@ BEGIN
         WHERE attrelid = relation.oid AND attname IN ('organisation_id', 'project_id') AND NOT attisdropped)
   ) THEN
     RAISE EXCEPTION 'A project table has no retention rule';
+  END IF;
+
+  -- A test on another project can quote a provision from this one. Drop
+  -- the corresponding slot and its result, leaving unrelated runs intact.
+  IF to_regclass('crossclause.contract_test_run') IS NOT NULL THEN
+    DELETE FROM crossclause.contract_test_run_slot s USING crossclause.contract_test_run r
+    WHERE (s.organisation_id, s.project_id, s.contract_id, s.actor_id, s.test_id, s.run_id)
+      = (r.organisation_id, r.project_id, r.contract_id, r.actor_id, r.test_id, r.run_id)
+      AND r.organisation_id = target_organisation AND r.project_id <> target_project
+      AND EXISTS (SELECT FROM jsonb_array_elements(r.before_pins || r.after_pins) AS pin
+        WHERE (pin->>'projectId')::uuid = target_project);
   END IF;
 
   -- The contract head points back to its revision until the contract row is deleted.

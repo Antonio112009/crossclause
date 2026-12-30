@@ -1192,4 +1192,22 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (131);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 132
+) AS apply_party_memory \gset
+
+\if :apply_party_memory
+  \ir migrations/0132_party_memory.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (132);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 133
+) AS apply_contract_test_history \gset
+
+\if :apply_contract_test_history
+  \ir migrations/0133_contract_test_history.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (133);
+\endif
+
 COMMIT;

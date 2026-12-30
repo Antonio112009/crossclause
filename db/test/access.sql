@@ -50,6 +50,20 @@ BEGIN
              AND has_column_privilege(attrelid, attnum, 'INSERT')))) THEN
     RAISE EXCEPTION 'ORG-005 private tests must protect ownership, version and timestamps';
   END IF;
+  IF NOT has_column_privilege('crossclause.party_memory', 'statement', 'UPDATE')
+     OR has_column_privilege('crossclause.party_memory', 'client_id', 'UPDATE')
+     OR has_column_privilege('crossclause.party_memory', 'actor_id', 'INSERT')
+     OR has_column_privilege('crossclause.party_memory', 'version', 'UPDATE')
+     OR has_any_column_privilege('crossclause.contract_test_run', 'UPDATE')
+     OR has_any_column_privilege('crossclause.contract_test_run_slot', 'UPDATE')
+     OR has_table_privilege('crossclause.contract_test_run', 'DELETE')
+     OR has_column_privilege('crossclause.contract_test_run', 'actor_id', 'INSERT')
+     OR has_column_privilege('crossclause.contract_test_run_slot', 'actor_id', 'INSERT')
+     OR EXISTS (SELECT FROM crossclause.party_memory)
+     OR EXISTS (SELECT FROM crossclause.contract_test_run)
+     OR EXISTS (SELECT FROM crossclause.contract_test_run_slot) THEN
+    RAISE EXCEPTION 'AST-003 memory ownership and REV-016 historical snapshots must be protected';
+  END IF;
   IF EXISTS (SELECT FROM crossclause.account)
      OR EXISTS (SELECT FROM crossclause.organisation)
      OR EXISTS (SELECT FROM crossclause.membership) THEN
