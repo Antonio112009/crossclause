@@ -41,7 +41,7 @@ case "$1 $2" in
   'container inspect')
     case "\${@: -1}" in
       '${web}')
-        [[ "$*" == *'range .Config.Env'* && "$*" == *'CROSSCLAUSE_ORIGIN'* ]]
+        [[ "$*" == *'range .Config.Env'* && "$*" == *'CROSSCLAUSE_ORIGIN'* && "$*" == *'CROSSCLAUSE_ONLINE_RESEARCH'* ]]
         [[ "$*" != *'{{json .Config}}'* && "$*" != *'{{json .Config.Env}}'* ]]
         [[ "$*" == *'.State.Running'* && "$*" == *'.NetworkSettings.Ports'* && "$*" == *'.HostConfig.PortBindings'* ]]
         port=32081
@@ -53,9 +53,15 @@ case "$1 $2" in
           printf 'origin="https://contracts.example.org"\\n'
         fi
         if [[ "$INSTALLATION_FIXTURE_MODE" == base ]]; then
+          # A container deployed before the online research setting was introduced.
           printf 'chat="0"\\npdf="false"\\ncompanies="false"\\n'
         else
           printf 'chat="1"\\npdf="true"\\ncompanies="true"\\n'
+          if [[ "$INSTALLATION_FIXTURE_MODE" == invalid-research ]]; then
+            printf 'research="true"\\n'
+          else
+            printf 'research="1"\\n'
+          fi
         fi
         printf 'bind="127.0.0.1"\\nport="%s"\\n' "$port" ;;
       '${db}') printf 'image="postgres:19"\\nimage_id="sha256:${db}"\\n' ;;
@@ -88,7 +94,7 @@ test("OPS-004 installation backup publishes private checksummed Compose settings
   assert.equal(await readFile(join(archive, "database.dump"), "utf8"), "synthetic database archive\n")
   assert.equal(await readFile(join(archive, "installation.env"), "utf8"), [
     "CROSSCLAUSE_IMAGE=crossclause:local", "CROSSCLAUSE_ORIGIN=https://contracts.example.org", "CROSSCLAUSE_WEB_PORT=32081",
-    "CROSSCLAUSE_LOCAL_CHAT=1", "CROSSCLAUSE_PDF_IMAGE=crossclause-pdf:local", "",
+    "CROSSCLAUSE_LOCAL_CHAT=1", "CROSSCLAUSE_ONLINE_RESEARCH=1", "CROSSCLAUSE_PDF_IMAGE=crossclause-pdf:local", "",
   ].join("\n"))
   const info = await readFile(join(archive, "installation-info.txt"), "utf8")
   assert.equal(info, ["format=crossclause-compose-settings-1", "compose_project=chosen-project", `web_image_id=sha256:${web}`,
@@ -114,12 +120,14 @@ test("OPS-004 installation backup omits renderer settings for the base Compose d
   const config = await readFile(join(stdout.trim(), "installation.env"), "utf8")
   const info = await readFile(join(stdout.trim(), "installation-info.txt"), "utf8")
   assert.match(config, /CROSSCLAUSE_LOCAL_CHAT=0/)
+  assert.match(config, /^CROSSCLAUSE_ONLINE_RESEARCH=0$/m)
   assert.doesNotMatch(config, /CROSSCLAUSE_PDF_IMAGE/)
   assert.match(info, /pdf=false\ncompanies_house=false\n$/)
 })
 
 test("OPS-004 inconsistent settings, an ambiguous deployment and a failed dump leave no installation archive", async t => {
   for (const [mode, diagnostic] of [["unsafe", "Could not capture settings"], ["ambiguous", "Could not capture settings"],
+    ["invalid-research", "Could not capture settings"],
     ["dump-failed", "Could not complete the PostgreSQL backup"], ["changed", "The Compose deployment changed during backup"]]) {
     const { backup, destination } = await installationFixture(t)
     await assert.rejects(backup(mode), error => error.code === 1 && error.stderr.includes(diagnostic) && !error.stderr.includes(secret), mode)

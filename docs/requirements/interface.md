@@ -143,6 +143,8 @@ Underline text with a relevant AI suggestion. Click, tap or focus and activate t
 
 For [agent edits](assistant.md#ast-001), let the author locate each pending suggestion on the sheet from its conversation and inspect the exact removal and insertion alongside the saved text. Keep the diff and the explanation in the inspector. Preserve keyboard access to review and confirmation. Dismiss the preview on a decision, session switch, changed draft or departure from the chat. Mark stale passages clearly and never carry private decorations into client copies.
 
+**Review a set of edits.** Render proposals inside the assistant's reply. Keep the surrounding conversation and the next message field available. Expand the first suggestion with its summary, affected clause, comparison and decision controls together. Show how many edits are still awaiting a decision. Let the author move between proposals, search their wording and explanations, or collapse the review at any time. Clearly distinguish an empty search from a completed review. A confirmed choice updates the count and advances to the next outstanding edit without confirming it. Keep previous decisions accessible with their status. Reviewing, navigating, searching and resizing must not send another request or change the agreement.
+
 **Acceptance.** Typing retains focus. Opening an underline never applies an edit. A missing clause is discoverable without inventing source text. Resolving a suggestion clears its marker. Print preview, DOCX and PDF contain no review decorations.
 
 <a id="ux-010"></a>
@@ -235,6 +237,10 @@ The dark sheet is a screen preference only. Client preview, page thumbnails, pri
 ### UX-016 · M1 · draft · Switch the right panel between clause tools and chat
 
 Add **Chat** as a fourth tab beside Clause, Questions and Checks in the [right panel](#ux-007). Chat holds the [scoped chat session](assistant.md#ast-005) alone. Show the switch above the panel content and keep its position the same in every tab. Each tab keeps its scroll position, unfinished input and selection when the user switches. Opening a reference from the sheet switches to Clause and returns to Chat on Back, following [inspector continuity](#ux-007). An author can drag selected wording from the sheet into Chat to attach it as context, with the same scope rules as [selection actions](#ux-011).
+
+**Contract and chat.** In desktop Write view, offer one labelled control in Chat that temporarily hides both the project menu and the outline. Show the agreement and a wider right panel side by side. Offer a clear return to the previous layout, keeping the original visibility and inspector width preferences intact. Give the divider a visible grip and explain how to resize it. Support dragging, keyboard adjustment and a reset. Remember the preferred focus width separately for the same account. Keep the agreement readable when the viewport narrows. Keep the current clause, selection and unfinished chat message. A reference opened during this task can return to the same chat. Leaving desktop Write restores normal panel behaviour. On smaller screens use the existing overlay, with a route from a highlighted passage back to its explanation.
+
+**Chat first.** Keep the message history and composer together. Make the current destination, selected clause or document, and use of history visible before sending. Let the author ask a follow-up or request an edit from the same composer. Keep model settings and [legal research](evidence.md#law-007) on demand. Never send an unsent message, earlier exchange or saved link as a side effect of switching tools.
 
 The panel can move to the left or right edge of the work area. Remember its side and width for the account in the current browser.
 

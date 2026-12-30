@@ -1111,4 +1111,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (122);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 123
+) AS apply_private_legal_bookmarks \gset
+
+\if :apply_private_legal_bookmarks
+  \ir migrations/0123_private_legal_bookmarks.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (123);
+\endif
+
 COMMIT;

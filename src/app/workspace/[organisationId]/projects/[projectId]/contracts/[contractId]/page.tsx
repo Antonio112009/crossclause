@@ -124,6 +124,7 @@ export default async function ContractPage({ params, searchParams }: {
     versionsHref: contractHref + "/versions",
     copySubstitutions,
     chatHref: canEdit && documentConversationsEnabled() ? contractHref + "/chat" : undefined,
+    onlineResearch: canEdit && documentConversationsEnabled() && process.env.CROSSCLAUSE_ONLINE_RESEARCH === "1",
     agentTarget: canEdit && documentConversationsEnabled() ? { organisationId, projectId, contractId } : undefined,
     modelChat: canEdit ? await modelChatOptions(pool, scope).catch(() => undefined) : undefined,
     variableSources: canEdit ? {

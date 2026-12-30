@@ -128,6 +128,13 @@ The contract's `/chat` endpoint accepts same-origin JSON POST requests. Each act
 
 When chat is off the endpoint returns `404`. With chat enabled, an editor receives `400` for query parameters or unexpected fields, including provider and destination overrides. See [processing controls](../requirements/operations.md#ops-008).
 
+<a id="legal-links"></a>
+## Legal links beside the conversation
+
+With document chat enabled, choose **Sources** to save a private link, title and optional note for the current agreement. The same editor can find it across conversations in that agreement. These are unverified bookmarks. The installation stores metadata in PostgreSQL and does not download the page, include the bookmark in a model request or publish it to the team. Protect backups as you would for conversation history.
+
+External searches are off by default. To offer them, set `CROSSCLAUSE_ONLINE_RESEARCH=1` alongside `CROSSCLAUSE_LOCAL_CHAT=1` and recreate the web service. The browser can then open a new tab for a title search on [legislation.gov.uk](https://www.legislation.gov.uk/) or a keyword search on [Find Case Law](https://caselaw.nationalarchives.gov.uk/). Only enter public search terms. Opening a search sends them to that site and may leave them in browser history. No contract or conversation text is added. Copy a result's official HTTPS address into **Add bookmark** to keep it. Disabling searches leaves saved addresses available as plain text.
+
 <a id="optional-openai-requests"></a>
 ## Optional OpenAI requests
 
@@ -145,7 +152,9 @@ docker compose -f compose.yaml -f compose.openai.yaml up -d --wait
 5. Reopen an approved draft as an editor. Choose **Chat → Ask OpenAI** or **Ask a model**. Select the task, provider and model, reasoning depth and context. Automatic depth omits the reasoning parameter. The other choices request low, medium or high effort. A compatible connection with fixed reasoning only allows automatic depth. Preview a synthetic question and check the destination, exact text and reservation before sending. The next request returns to the task preset.
 6. Open **AI permissions → AI usage** as the owner. Select a UTC month and filter by project, contract, model, task or settlement. Expand a call for its receipt and conversion rate. Cached tokens are part of the input count. Older calls may have no model or token data. Reservations remain visible separately. This report contains no conversation text.
 
-**Review agent edits.** Allow **Drafting and editing** and either **Saved clause** or **Whole saved document** for the project. In Write view, wait for the draft to save. Open **Chat → Agent edits**, describe a change, inspect the selected text and estimated cost, then confirm the request. Each suggested replacement stays within one paragraph. Select an underlined passage to read the reason and likely effect. If the response cannot be matched safely, check the recorded spend before trying again. There is no automatic retry.
+**Review agent edits.** Allow **Drafting and editing** and either **Saved clause** or **Whole saved document** for the project. In Write view, wait for the draft to save. Open **Chat → Agent edits**, describe a change, inspect the selected text and estimated cost, then confirm the request. Each suggested replacement stays within one paragraph.
+
+Choose **Contract and chat** on a desktop to hide the two left panels. Drag the divider or use the arrow keys to resize the chat. Double-click it or press Enter to reset the width. **Restore panels** brings back your usual layout. Select an underlined passage or use the arrows in the review to compare the original wording with one proposed replacement at a time. Search within the response by wording or explanation. Use **Collapse edits** to shorten the reply. The composer stays available for a follow-up. Include earlier messages only when needed. If the response cannot be matched safely, check the recorded spend before trying again. There is no automatic retry.
 
 Confirm each choice separately. The team sees the confirmed proposal, its explanation and your decision, including any required rejection reason. Only acceptance creates a new revision. Use revision history for recovery. If someone changed the clause, review the new wording and request fresh suggestions. [Decision rules](../requirements/assistant.md#ast-001)
 
@@ -227,7 +236,7 @@ Run this command from the installation checkout against the existing single-serv
 bash scripts/backup-installation.sh /mnt/crossclause-backups
 ```
 
-The completed directory contains the PostgreSQL archive and two companion files, `installation.env` and `installation-info.txt`. The companion environment file records the deployed image reference, public origin, loopback port and local chat setting. The inventory identifies the web and database images and records enabled overlays. A deployed PDF renderer contributes its image reference and identifier. Drafts and stored assets such as letterhead logos are included in PostgreSQL. [Docker container inspection reference](https://docs.docker.com/reference/cli/docker/container/inspect/)
+The completed directory contains the PostgreSQL archive and two companion files, `installation.env` and `installation-info.txt`. The companion environment file records the deployed image reference, public origin, loopback port, local chat setting and external research setting. The inventory identifies the web and database images and records enabled overlays. A deployed PDF renderer contributes its image reference and identifier. Drafts and stored assets such as letterhead logos are included in PostgreSQL. [Docker container inspection reference](https://docs.docker.com/reference/cli/docker/container/inspect/)
 
 Verify `SHA256SUMS` and `INSTALLATION-SHA256SUMS` from within the completed directory. Preserve the authentication material and host reverse proxy configuration on the operator’s separately protected storage. Keep custom Compose overrides with that configuration. For a manually selected Compose project, append its existing `--env-file` and `--project-name` options. Rerun the backup after a deployment change so the database snapshot and recovery settings refer to the same deployment.
 

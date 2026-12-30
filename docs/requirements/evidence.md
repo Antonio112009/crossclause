@@ -36,6 +36,8 @@ After an editor checks the saved draft, offer the governing law, execution date,
 
 Owners add a URL, file or excerpt. Record type, publisher, precise section link, territory, effective and retrieval dates, storage and reuse rights, version checksum and reviewer. Distinguish legislation, judgments, guidance, internal policy, deal terms and samples. Include accessible sources in [workspace search](connections.md#lnk-009).
 
+**Personal links from chat.** An editor with document chat can bookmark an HTTPS address on legislation.gov.uk or caselaw.nationalarchives.gov.uk, with a short title and an optional private note. Treat these as unverified references. Show the publisher's domain and distinguish legislation from judgments. Do not fetch the link, retrieve a page preview, or send the address or note to a model. Bookmarks belong to the author and contract across conversations. Allow removal, deduplicate addresses, enforce current project and organisation access on every operation, deny writes in archives and purge with the project. They never enter the agreement, team history or export. Registering a reviewed source remains a separate owner action.
+
 **Acceptance.** Store only metadata where copying is unauthorised. Deduplicate identical versions. Find a source by its publisher in workspace search. Unknown effective periods block automatic legal conclusions.
 
 <a id="law-003"></a>
@@ -70,6 +72,8 @@ Each pack specifies sources, territory, language, rules and control cases. Requi
 ### LAW-007 · M1 · draft · Configure sources independently
 
 Owners independently enable local collections, official lookups, user-initiated web searches, scheduled updates and model analysis. Configure allowed sources, projects, schedules and alerts. Display origin, date and retrieval method. Draft from verified company details and selected material.
+
+**External search links in chat.** When the installation enables online research, offer separate links for legislation by title and court decisions by keyword in [personal links](#law-002). Only follow a link on an explicit action. Show the exact destination and let the author enter independent search terms. Never prefill from a document or conversation. Open the public results in a separate tab without a referrer or access to the editor. Keep bookmarks available with online search turned off. A search result is not a legal finding.
 
 **Acceptance.** Local mode makes no network requests. Synchronisation without AI queues versions without model calls. Failure never broadens allowed sources.
 

@@ -10,7 +10,7 @@ import { locateProposal } from "@/components/open-clause-proposals"
 import { showSavedPassageHighlight } from "@/components/saved-passage-highlight"
 
 export function useAgentPreview(editor: Editor | null, message: ChatMessage | undefined, selected: string | undefined,
-  reveal: (id: string) => void) {
+  reveal: (id: string) => void, revision: number) {
   const t = useTranslations("modelChat")
   const proposed = useTranslations("clauseProposal")("proposed")
   const [moved, setMoved] = useState<string>()
@@ -53,6 +53,6 @@ export function useAgentPreview(editor: Editor | null, message: ChatMessage | un
       root.removeEventListener("keydown", activate, true)
       if (!editor.isDestroyed) showSavedPassageHighlight(editor, null)
     }
-  }, [editor, edits, selected, proposed, t])
+  }, [editor, edits, selected, proposed, t, revision])
   return selected && moved === selected ? { id: selected, status: "moved" as const } : undefined
 }

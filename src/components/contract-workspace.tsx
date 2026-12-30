@@ -57,7 +57,7 @@ import { SavedPassageHighlight, showSavedPassageHighlight } from "@/components/s
 import { unfilledMarkerRange } from "@/lib/draft-integrity"
 import { unresolvedReferenceRange } from "@/lib/integrity-reference-evidence"
 import { IdentityShell } from "@/components/identity-shell"
-import { defaultInspectorWidth, InspectorWidth, storedInspectorWidth } from "@/components/inspector-width"
+import { InspectorWidth, useInspectorWidth } from "@/components/inspector-width"
 import { OpenClauseProposals } from "@/components/open-clause-proposals"
 import { InspectorPassage } from "@/components/inspector-passage"
 import { useDraftSave } from "@/components/use-draft-save"
@@ -185,7 +185,6 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const appearanceKey = stored?.appearanceKey ?? "crossclause:editor-appearance:sample"
   const sheetPreferenceKey = appearanceKey + ":sheet"
   const inspectorPreferenceKey = appearanceKey + ":inspector"
-  const inspectorWidthKey = inspectorPreferenceKey + ":width"
   const inspectorId = useId()
   const outlineId = useId()
   const passageDescriptionId = useId()
@@ -221,7 +220,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const currentValues = restoredValues.length ? draftTextVariables(draft) : undefined
   const unapplied = restoredValues.filter(field => currentValues?.get(field.id)?.value === field.value)
   const [inspectorVisible, setInspectorVisible] = useState(true)
-  const [inspectorWidth, setInspectorWidth] = useState(defaultInspectorWidth)
+  const [focusRequested, setFocusRequested] = useState(false)
   const [mobileInspector, setMobileInspector] = useState(false)
   const [chosenTab, setChosenTab] = useState<InspectorTab>("clause")
   const [expandedLinks, setExpandedLinks] = useState<ClauseId>()
@@ -276,6 +275,16 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     ...canWrite && stored ? ["checks" as const] : [], ...chat ? ["chat" as const] : []]
   const tab = inspectorTabs.includes(chosenTab) ? chosenTab : "clause"
   const shownTab = inspecting ? "clause" : tab
+  // Inspecting a reference replaces the visible tools temporarily. The underlying tab stays put.
+  const canFocusChat = Boolean(chat && wideInspector && editable && inspectorVisible && tab === "chat")
+  const chatFocus = focusRequested && canFocusChat
+  const hideOutline = chatFocus || outlineCollapsed
+  const inspectorSize = useInspectorWidth(inspectorPreferenceKey, chatFocus)
+  useLayoutEffect(() => {
+    if (!focusRequested || canFocusChat) return
+    setFocusRequested(false)
+    if (!wideInspector && editable && tab === "chat" && inspectorVisible) setMobileInspector(true)
+  }, [canFocusChat, focusRequested, wideInspector, editable, tab, inspectorVisible])
   const editor = useEditor({
     content: editorDocument(initial),
     extensions: editorExtensions,
@@ -301,23 +310,12 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       setDarkAppearance(localStorage.getItem(appearanceKey) === "dark")
       setDarkSheet(localStorage.getItem(sheetPreferenceKey) === "dark")
       setInspectorVisible(localStorage.getItem(inspectorPreferenceKey) !== "hidden")
-      setInspectorWidth(storedInspectorWidth(localStorage.getItem(inspectorWidthKey)))
     } catch {
       setDarkAppearance(false)
       setDarkSheet(false)
       setInspectorVisible(true)
-      setInspectorWidth(defaultInspectorWidth)
     }
-  }, [appearanceKey, inspectorPreferenceKey, inspectorWidthKey, sheetPreferenceKey])
-
-  function saveInspectorWidth(width: number) {
-    setInspectorWidth(width)
-    try {
-      localStorage.setItem(inspectorWidthKey, String(width))
-    } catch {
-      // The inspector remains adjustable without browser storage.
-    }
-  }
+  }, [appearanceKey, inspectorPreferenceKey, sheetPreferenceKey])
 
   function toggleAppearance() {
     const next = !darkAppearance
@@ -355,6 +353,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       left: text.left + 2, top: Math.max(bounds.top, text.top) + 2,
     })?.pos ?? head
     layoutAnchor.current = { position, offset: editor.view.coordsAtPos(position).top - bounds.top, restoreFocus }
+  }
+
+  function changeChatFocus(next: boolean) {
+    if (chatFocus === next) return
+    rememberLayoutAnchor(false)
+    if (next) menu.setOpen(false)
+    setHint(null)
+    setFocusRequested(next)
   }
 
   function changeReadingMode(next: boolean) {
@@ -424,7 +430,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     const position = Math.min(anchor.position, editor.state.doc.content.size)
     const top = editor.view.coordsAtPos(position).top - scroller.getBoundingClientRect().top
     scroller.scrollTop += top - anchor.offset
-  }, [editor, editable, reading, outlineCollapsed, cover])
+  }, [editor, editable, reading, outlineCollapsed, cover, chatFocus])
 
   function applyConflictResolution(next: OrderedDraft, focus = true) {
     if (!editor) return
@@ -549,6 +555,18 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     if (live.status === "connected") resumeSave.current?.()
   }, [live.status])
   const menu = useWorkspaceMenu(stored?.menuHidden ?? false, editorMenuCookie)
+  // Hiding the menu for chat must not change the user's usual menu cookie.
+  const visibleMenu: typeof menu = chatFocus ? {
+    ...menu, collapsed: true, open: false,
+    collapse: () => {
+      changeChatFocus(false)
+      if (menu.collapsed) menu.collapse()
+    },
+    setOpen: open => {
+      changeChatFocus(false)
+      menu.setOpen(open)
+    },
+  } : menu
   const contractTabs = useContractTabs(stored?.tabs, stored?.projectHref, unsaved, () => {
     if (!editor || !stored || !positionReady || live.status === "unavailable") return
     rememberTabView(stored.tabs, {
@@ -741,6 +759,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   function showTab(next: InspectorTab) {
     rememberTabScroll()
     stopInspecting()
+    if (next !== "chat") changeChatFocus(false)
     if (next === "chat") setChatOpened(true)
     setChosenTab(next)
   }
@@ -783,6 +802,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   }
 
   function closeInspector(keepOpen = false) {
+    if (!inspecting && !keepOpen) changeChatFocus(false)
     setTrail([])
     setDocumentReference(null)
     setFootnote(null)
@@ -917,6 +937,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   }
 
   function openContractReference(link: string, clause: ClauseId) {
+    changeChatFocus(false)
     if (source.current) delete source.current.dataset.inspecting
     source.current = null
     setHint(null)
@@ -1094,6 +1115,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     const doc = editor.state.doc
     const clause = clauseAt(doc.resolve(position))
     if (!clause) return
+    changeChatFocus(false)
     const cursor = { position, doc, outlineWasOpen: outlineVisible, outlineWasCollapsed: outlineCollapsed }
     setClauseTitleError(null)
     setClauseForm(kind === "add" ? { kind, after: clause, cursor }
@@ -1215,16 +1237,20 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   </IdentityShell>
 
   return <div ref={workspace} className="workspace" data-reading={reading} data-stored={Boolean(stored)} data-tabs={Boolean(stored)}
-    data-menu={stored?.menu && !menu.collapsed ? "shown" : undefined} data-menu-open={menu.open || undefined}
+    data-chat-focus={chatFocus || undefined}
+    data-menu={stored?.menu && !visibleMenu.collapsed ? "shown" : undefined} data-menu-open={visibleMenu.open || undefined}
     data-appearance={darkAppearance ? "dark" : "light"}
     onPointerDown={event => {
       if (menu.open && !(event.target as Element).closest(".workspace-menu, .workspace-menu-toggle")) menu.setOpen(false)
     }}
     onKeyDown={event => {
-      if (event.key !== "Escape") return
+      if (event.key !== "Escape" || (chatFocus && (event.defaultPrevented || event.nativeEvent.isComposing))) return
       if (menu.open) {
         menu.setOpen(false)
         event.currentTarget.querySelector<HTMLElement>(".workspace-menu-toggle:not([data-wide])")?.focus()
+      } else if (chatFocus) {
+        if (inspecting) closeInspector(true)
+        else changeChatFocus(false)
       } else if (editable && clauseForm) cancelClause()
       else if (viewed || footnote || mobileInspector) closeInspector()
       else if (outlineVisible) {
@@ -1236,7 +1262,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     {pendingMove && <ClauseMoveReview move={pendingMove} stale={!canWrite || editor?.state.doc !== pendingMove.source}
       cancel={() => setPendingMove(undefined)} apply={() => confirmMove(pendingMove)} />}
     <header className="topbar">
-      {stored?.menu && <WorkspaceMenuToggle label={stored.menu.label} menu={menu} />}
+      {stored?.menu && <WorkspaceMenuToggle label={stored.menu.label} menu={visibleMenu} />}
       <HomeLink />
       {stored ? <div className="breadcrumbs">
         <OrganisationSwitch organisationId={stored.tabs.organisationId} organisationName={stored.organisation}
@@ -1279,7 +1305,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           changeSheet={changeSheet} container={workspace} trigger={viewTrigger}
           theme={{ dark: darkAppearance, toggle: toggleAppearance }}
           outline={{
-            open: wideOutline && !reading ? !outlineCollapsed : outlineVisible,
+            open: wideOutline && !reading ? !hideOutline : outlineVisible,
             toggle: () => (wideOutline && !reading ? desktopOutlineToggle : outlineControl).current?.click(),
           }}
           inspector={{ open: wideInspector && !reading ? inspectorVisible : mobileInspector, toggle: () => inspectorToggle.current?.click() }}
@@ -1335,14 +1361,15 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         {!stored && exportable && <Button className="print-control" variant="outline" aria-label={text("printDraft")} title={text("printDraft")}
           disabled={!editor} onClick={() => window.print()}><Printer /><span>{text("print")}</span></Button>}
         <Button ref={desktopOutlineToggle} className="outline-toggle" data-desktop variant="outline" size="icon" aria-label={t("toggle")} disabled={mapped}
-          aria-controls={outlineId} aria-expanded={!outlineCollapsed} onClick={() => {
+          aria-controls={outlineId} aria-expanded={!hideOutline} onClick={() => {
             rememberLayoutAnchor(false)
-            if (!outlineCollapsed && clauseForm) {
+            if (!hideOutline && clauseForm) {
               setClauseForm(null)
               setClauseTitleError(null)
               setOutlineVisible(false)
             }
-            setOutlineCollapsed(!outlineCollapsed)
+            setFocusRequested(false)
+            setOutlineCollapsed(!hideOutline)
           }}><ListTree /></Button>
         <Button ref={outlineControl} className="outline-toggle" data-overlay variant="outline" size="icon" aria-label={t("toggle")} disabled={mapped}
           aria-controls={outlineId} aria-expanded={outlineVisible}
@@ -1358,7 +1385,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             setMobileInspector(false)
           }}><ListTree /></Button>
         {chat && <Button className="chat-trigger" variant="outline" disabled={mapped} aria-label={chatText("tab")}
-          title={chatText("tab")} aria-controls={inspectorId} onClick={() => openTab("chat")}>
+          title={chatText("tab")} aria-controls={inspectorId}
+          aria-pressed={shownTab === "chat" && (wideInspector && !reading ? inspectorVisible : mobileInspector)}
+          onClick={() => openTab("chat")}>
           <MessageSquare data-icon="inline-start" aria-hidden="true" /><span>{chatText("tab")}</span>
         </Button>}
         {stored && chatAvailable && !stored.chatHref && !mapped &&
@@ -1388,8 +1417,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       </div>
     </header>
 
-    <div {...drag} className="work-area" data-inspector={inspectorVisible} data-reading={reading} data-outline-collapsed={outlineCollapsed}
-      style={{ "--inspector-width": `${inspectorWidth}px` } as CSSProperties}>
+    <div {...drag} className="work-area" data-inspector={inspectorVisible} data-reading={reading} data-outline-collapsed={hideOutline}
+      style={{ "--inspector-width": `${inspectorSize.width}px` } as CSSProperties}>
       {mapped && <ClauseLinkMap draft={draft} title={agreement.title} start={mapStart ?? active} open={selectClause}
         stored={stored?.projectMap && { ...stored.projectMap, revision: remote.confirmed.revision }}
         close={() => changeDocumentView(reading || !canWrite ? "read" : "write")} />}
@@ -1543,8 +1572,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </div>
       </main>
 
-      {editable && inspectorVisible && <InspectorWidth width={inspectorWidth} panelId={inspectorId}
-        preview={setInspectorWidth} save={saveInspectorWidth} />}
+      {editable && inspectorVisible && <InspectorWidth key={String(chatFocus)} {...inspectorSize} panelId={inspectorId} />}
       <aside className="inspector" id={inspectorId} ref={inspector} inert={mapped} aria-label={text("inspector")} data-open={mobileInspector}>
         <div className="pane-label inspector-heading">
           {inspectorTabs.length > 1
@@ -1641,7 +1669,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </InspectorPanel>}
         {chat && <InspectorPanel id={inspectorId} tab="chat" labelled hidden={shownTab !== "chat"}>
           {chatOpened && <DocumentChat source={chat} hidden={shownTab !== "chat" || (wideInspector && !reading && !inspectorVisible)} modelOptions={stored?.modelChat}
-            editor={editor} agentTarget={stored?.agentTarget} onRevision={followRevision}
+            focusLayout={canFocusChat ? { active: chatFocus, toggle: () => changeChatFocus(!chatFocus) } : undefined}
+            editor={editor} agentTarget={stored?.agentTarget} onlineResearch={stored?.onlineResearch} onRevision={followRevision}
             saved={!unsaved && !cover && positionReady && canWrite && !reading}
             showReview={() => { setInspectorVisible(true); setMobileInspector(true) }}
             revealSheet={wideInspector ? undefined : () => closeInspector()}

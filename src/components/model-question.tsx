@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useFormatter, useTranslations } from "next-intl"
-import { ArrowLeft, ArrowUpRight, ChevronDown, ListChecks, SlidersHorizontal } from "lucide-react"
+import { ArrowLeft, ArrowUp, ArrowUpRight, ChevronDown, ListChecks, SlidersHorizontal } from "lucide-react"
 import { askModel } from "@/app/workspace/model-question"
 import { Button } from "@/components/ui/button"
 import type { Conversation } from "@/lib/document-conversation"
@@ -27,6 +27,7 @@ export function ModelQuestionPanel({ options, revision, clause, conversation, sa
   close: () => void
 }) {
   const t = useTranslations("modelChat")
+  const chat = useTranslations("documentChat")
   const format = useFormatter()
   const pounds = (pence: number) => format.number(pence / 100, { style: "currency", currency: "GBP" })
   const { purpose, field, question, agent } = draft
@@ -38,7 +39,7 @@ export function ModelQuestionPanel({ options, revision, clause, conversation, sa
   const selected = available.find(model => model.id === (draft.route ?? preset))
   const defaultDepth = depthFor(purpose, options.routes)
   const depth = draft.depth ?? defaultDepth
-  const [expanded, setExpanded] = useState(!resumed || Boolean(agent))
+  const [expanded, setExpanded] = useState(!resumed && !agent)
   const preview = useRef<HTMLDivElement>(null)
   const active = useRef(true)
   useEffect(() => {
@@ -73,17 +74,17 @@ export function ModelQuestionPanel({ options, revision, clause, conversation, sa
       if (active.current) setPending(false)
     }
   }
-  return <div className="grid min-w-0 gap-3">
-    <div className="flex flex-wrap items-center justify-between gap-1">
-      <Button variant="ghost" size="sm" disabled={pending} onClick={close}>
-        <ArrowLeft data-icon="inline-start" aria-hidden="true" />{t("back")}
+  return <div className="chat-model">
+    <div className="chat-model-actions">
+      <Button variant="ghost" size="icon-sm" aria-label={t("back")} title={t("back")} disabled={pending} onClick={close}>
+        <ArrowLeft aria-hidden="true" />
       </Button>
-      {(canSuggest || agent) && <Button type="button" variant={agent ? "secondary" : "outline"} size="sm"
+      {(canSuggest || agent) && <Button type="button" className="model-agent-toggle" variant="outline" size="sm"
         aria-pressed={Boolean(agent)} disabled={pending || (!saved && !agent)}
         onClick={() => {
           setLast(undefined)
           setIncludeHistory(false)
-          setExpanded(true)
+          setExpanded(Boolean(agent))
           update({ ...draft, agent: !agent, purpose: "drafting", route: undefined, depth: undefined,
             field: agent ? "question" : agentField ?? "question" })
         }}>
@@ -92,7 +93,7 @@ export function ModelQuestionPanel({ options, revision, clause, conversation, sa
     </div>
     {agent && <p className="document-chat-speaker" role="status">{t(saved ? "agentHelp" : "saveFirst")}</p>}
     {!resumed && <p className="document-chat-speaker">{t("privateHistory")}</p>}
-    <form className="grid min-w-0 gap-3" onSubmit={event => {
+    <form className="chat-model-question" onSubmit={event => {
       event.preventDefault()
       void run()
     }} onChange={() => setLast(undefined)}>
@@ -141,6 +142,8 @@ export function ModelQuestionPanel({ options, revision, clause, conversation, sa
             setLast(undefined)
             update({ ...draft, route: undefined, depth: undefined })
           }}>{t("reset")}</Button>}
+      </div>
+      <div hidden={!expanded && !agent}>
         <label className="grid gap-1">{t("context")}
           <select value={field} disabled={pending} onChange={event => update({ ...draft, field: event.target.value as ModelQuestion["field"] })}>
             {options.fields.filter(item => item !== "history" && !(agent && item === "question")).map(item =>
@@ -148,18 +151,24 @@ export function ModelQuestionPanel({ options, revision, clause, conversation, sa
           </select>
         </label>
       </div>
-      <p className="document-chat-speaker">{!expanded && t(field) + " · "}{t("revision", { revision })}{field === "clause" && clause && " · " + clause.label}</p>
+      <p className="document-chat-speaker">{!expanded && !agent && t(field) + " · "}{t("revision", { revision })}{field === "clause" && clause && " · " + clause.label}</p>
       {options.fields.includes("history") && <label className="flex items-start gap-2">
         <input type="checkbox" className="size-4 shrink-0 accent-primary" disabled={pending} checked={includeHistory} onChange={event => setIncludeHistory(event.target.checked)} />
         <span>{t("includeHistory")}{(expanded || includeHistory) && <small className="document-chat-speaker block">{t("historyHelp")}</small>}</span>
       </label>}
-      <label className="grid gap-1">{t("prompt")}
-        <textarea placeholder={agent ? t("agentPrompt") : undefined} value={question} onChange={event => update({ ...draft, question: event.target.value })} disabled={pending}
-          rows={3} maxLength={6000} required />
-      </label>
-      {result?.status !== "preview" && <Button type="submit" disabled={pending || blocked || !selected || (!selected.reasoning && depth !== "auto") || !question.trim() || (field === "clause" && !clause)}>
-        {t("preview")}
-      </Button>}
+      <div className="chat-model-input" data-compact={resumed && !expanded}>
+        <label className="grid min-w-0 gap-1">
+          <span className="sr-only">{t("prompt")}</span>
+          <textarea placeholder={agent ? t("agentPrompt") : resumed ? chat("followUp") : t("prompt")}
+            value={question} onChange={event => update({ ...draft, question: event.target.value })} disabled={pending}
+            rows={resumed ? 2 : 3} maxLength={6000} required />
+        </label>
+        {result?.status !== "preview" && <Button type="submit" size={resumed && !expanded ? "icon" : "default"}
+          aria-label={t("preview")} title={t("preview")}
+          disabled={pending || blocked || !selected || (!selected.reasoning && depth !== "auto") || !question.trim() || (field === "clause" && !clause)}>
+          {resumed && !expanded ? <ArrowUp aria-hidden="true" /> : t("preview")}
+        </Button>}
+      </div>
     </form>
     {pending ? <p role="status">{t("working")}</p> : result?.status === "preview" ?
       <div ref={preview} className="grid min-w-0 gap-2 rounded-lg border border-border bg-muted p-3">
