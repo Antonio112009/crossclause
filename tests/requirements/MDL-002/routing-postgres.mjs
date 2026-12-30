@@ -5,6 +5,7 @@ import { mock } from "node:test"
 import { Pool } from "pg"
 import { readAiPolicy, saveAiPolicy } from "../../../src/server/ai-policy.ts"
 import { changeContractDraftingBrief, createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
+import { openDocumentConversations } from "../../../src/server/document-conversations.ts"
 import { runModelQuestion } from "../../../src/server/model-chat.ts"
 import { createOrganisation, listOrganisations } from "../../../src/server/organisations.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
@@ -44,7 +45,8 @@ try {
   }
   const ask = (input, approval, target = scope) => runModelQuestion(pool, target, secret, input, approval)
   const question = "Когда поставка?"
-  const chat = { revision: 3, question: "  " + question + "  ", purpose: "chat", field: "question" }
+  const [session] = await openDocumentConversations(pool, scope)
+  const chat = { conversation: session.id, revision: 3, question: "  " + question + "  ", purpose: "chat", field: "question" }
   assert.deepEqual(await ask(chat), { status: "denied" })
   assert(await saveAiPolicy(pool, scope, 0, { ...grant, retentionDays: 29 }))
   assert.deepEqual(await ask(chat), { status: "retention" })
@@ -90,7 +92,11 @@ try {
     assert.equal(requests.length, sent)
     respond = () => Response.json(answer(model))
     const result = await ask(input, plan.approval)
-    assert.deepEqual(result, { status: "answered", model, text: "Synthetic answer", inputTokens: 80, outputTokens: 1000, pence })
+    assert.equal(result.status, "answered")
+    const reply = result.conversation.messages.at(-1)
+    assert.equal(reply.text, "Synthetic answer")
+    assert.deepEqual([reply.usage.model, reply.usage.pence, reply.usage.inputTokens, reply.usage.outputTokens,
+      reply.usage.cachedTokens, reply.usage.purpose, reply.usage.revision], [model, pence, 80, 1000, null, input.purpose, 3])
     assert.deepEqual(await ask(input, plan.approval), { status: "duplicate" })
     assert.equal(requests.length, ++sent)
     const request = requests.at(-1)
@@ -136,7 +142,7 @@ try {
     assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
     return Response.json(answer(sol))
   }
-  assert.deepEqual(await ask(chat, final.approval), { status: "denied" })
+  assert.deepEqual(await ask(chat, final.approval), { status: "withheld" })
   assert.equal((await readAiPolicy(pool, scope)).spentPence, spent + 2)
 } finally {
   transport.mock.restore()
