@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { createHash } from "node:crypto"
 import type { PoolClient } from "pg"
 import { clauseOutline } from "../lib/clause-hierarchy.ts"
 import { excerpt, isClauseId, readDraft, targetTitle, type ClauseId } from "../lib/contract.ts"
@@ -58,6 +59,8 @@ async function readDocument(client: PoolClient, organisationId: string, address:
   const { links, unresolved } = linkMap(draft)
   return {
     title: row.title, saved: row.saved, head: row.head, draft, outline: clauseOutline(draft),
+    // Keep authored numbers and custom wording. Only automatic labels get a stable target.
+    stableNumbers: new Map(draft.order.map(id => [id, { number: id }])),
     pin: { projectId, contractId, revision: row.revision, requestId: row.requestId },
     outgoing: Map.groupBy(links, link => link.from), broken: new Set(unresolved.map(link => link.from)),
     references: new Map(references.map(link => [link.id, link])), ids: new Set(references.map(link => link.id)),
@@ -158,6 +161,7 @@ export async function readTestChain(client: PoolClient, scope: ContractScope, cl
     const href = `/workspace/${scope.organisationId}/projects/${source.projectId}/contracts/${source.contractId}`
     chain.push({
       key, contract: doc.title, revision: doc.pin.revision, number: String(placement.number),
+      wordingId: createHash("sha256").update(excerpt(body, doc.stableNumbers)).digest("hex"),
       title: targetTitle(from, doc.draft.clauses), text, links: [...edges.values()],
       href: contractLink(href, { revision: doc.pin.revision, clause: from }),
     })

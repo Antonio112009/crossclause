@@ -4,11 +4,13 @@ import type { ReasoningDepth } from "./model-chat.ts"
 import type { ScenarioRole } from "./scenarios.ts"
 
 export type PartyFact = {
+  /** The stored client slot belongs to the counterparty, whatever our role. */
   party: "company" | "client"
   kind: "confirmed" | "unknown" | "hypothetical"
   text: string
   source: string
 }
+export const counterparty = (role: ScenarioRole) => role === "supplier" ? "client" : "supplier"
 export type TestDefinition = {
   title: string
   role: ScenarioRole
@@ -27,18 +29,31 @@ export type ChainPassage = {
   number: string
   title: string
   text: string
+  wordingId: string
   href: string
   links: { to: string; type: string }[]
 }
 export type TestChain = ChainPassage[]
 export type TestComparison = { before: TestChain; after: TestChain }
+
+export function changedLinks(a: ChainPassage, b: ChainPassage) {
+  const keys = (item: ChainPassage) => item.links.map(link => link.to + "/" + link.type).sort()
+  return JSON.stringify(keys(a)) !== JSON.stringify(keys(b))
+}
+
+export function passageChange(a?: ChainPassage, b?: ChainPassage) {
+  if (!a) return "added"
+  if (!b) return "removed"
+  if (a.title !== b.title || changedLinks(a, b) || (a.wordingId ?? a.text) !== (b.wordingId ?? b.text)) return "changed"
+  return a.text === b.text && a.number === b.number ? "same" : "renumbered"
+}
 export type TestChange = "weaker" | "stronger" | "unchanged" | "unclear"
 export type TestCitation = { side: "before" | "after"; key: string; quote: string }
 export type TestFinding = {
   change: TestChange
   reason: string
   company: string
-  client: string
+  counterparty: string
   next: string
   evidence: TestCitation[]
 }

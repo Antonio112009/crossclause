@@ -32,7 +32,7 @@ type ReviewJob<T> = {
   previewNext?: boolean
   // A follow-up must still belong to the original contract and policy.
   basis?: { created: string; version: number }
-  instructions: string
+  instructions: string | ((data: T) => string)
   fields: ["question"] | ["question", "document"] | ["question", "document", "negotiation" | "deal"]
   enabled: (policy: AiPolicy) => boolean
   prepare: (client: PoolClient) => Promise<{ input: string; data: T } | "empty" | "size" | null>
@@ -85,7 +85,7 @@ export async function runMeteredReview<T>(pool: Pool, scope: ContractScope, secr
     if (!generation || (job.current && !await job.current(client, lock, data))) return
     return generation
   }
-  const { instructions } = job
+  const instructions = typeof job.instructions === "string" ? job.instructions : job.instructions(data)
   const body = modelRequestBody(connection, instructions, input, depth)
   const bytes = Buffer.byteLength(body)
   if (bytes > Math.min(policy.maxBytes, inputByteLimit)) return { status: "size" }

@@ -57,7 +57,7 @@ async function review(pool: Pool, scope: ContractScope, secret: string, request:
     sourceBinding: data => data.sources,
     enabled: policy => semanticReviewEnabled(policy) && policy.fields.includes("deal"),
     fields: ["question", "document", "deal"],
-    instructions: testInstructions(locale),
+    instructions: data => testInstructions(locale, data.definition.role),
     prepare: async client => {
       const data = await compare(client, scope, request)
       if (data.status !== "ready") return data.status === "size" ? "size" : null

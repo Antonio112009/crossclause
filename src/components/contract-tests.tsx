@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { clauseOutline } from "@/lib/clause-hierarchy"
 import { diffClauseWording } from "@/lib/clause-wording-diff"
 import { targetTitle, type ClauseId } from "@/lib/contract"
+import { counterparty, passageChange } from "@/lib/contract-tests"
 import type {
   ChainPassage, PartyFact, RunContractTest, SavedTest, TestComparison, TestDefinition, TestOperation, TestResponse,
 } from "@/lib/contract-tests"
@@ -108,7 +109,7 @@ function DefinitionForm({ saved, active, existing, disabled, submit, cancel, dir
         <div className="ct-row">
           <label>{t("party")}
             <select data-test-party="" value={fact.party} onChange={e => edit(i, { party: e.target.value as PartyFact["party"] })}>
-              <option value="company">{t("company")}</option><option value="client">{t("client")}</option>
+              <option value="company">{t("company")}</option><option value="client">{t(counterparty(values.role))}</option>
             </select>
           </label>
           <label>{t("kind")}
@@ -120,7 +121,7 @@ function DefinitionForm({ saved, active, existing, disabled, submit, cancel, dir
             onClick={() => set({ facts: facts.filter((_, index) => index !== i) })}><X aria-hidden="true" /></Button>}
         </div>
         <textarea data-test-fact="" aria-label={t("fact", { number: i + 1 })} required rows={2} maxLength={400}
-          placeholder={t(fact.party === "company" ? "exampleCompany" : "exampleClient")}
+          placeholder={t(fact.party === "company" ? "exampleCompany" : values.role === "client" ? "exampleSupplier" : "exampleClient")}
           aria-invalid={invalidText(fact.text)} value={fact.text} onChange={e => edit(i, { text: e.target.value })} />
         <input data-test-source="" aria-label={t("source", { number: i + 1 })} maxLength={200}
           placeholder={t("sourceHint")} value={fact.source} onChange={e => edit(i, { source: e.target.value })} />
@@ -153,10 +154,7 @@ function pairedPassages({ before, after }: TestComparison) {
   const pairs = [...new Set([...current.keys(), ...previous.keys()])].map(key => {
     const a = previous.get(key)
     const b = current.get(key)
-    const change = !a ? "added" : !b ? "removed" :
-      a.text !== b.text || a.number !== b.number || a.title !== b.title || JSON.stringify(a.links) !== JSON.stringify(b.links)
-        ? "changed" : "same"
-    return { key, a, b, change }
+    return { key, a, b, change: passageChange(a, b) }
   })
   return { previous, current, pairs }
 }
@@ -165,13 +163,13 @@ function LocalComparison({ comparison }: { comparison: TestComparison }) {
   const t = useTranslations("contractTests")
   const rel = useTranslations("clauseLink.relationships")
   const { previous, current, pairs } = useMemo(() => pairedPassages(comparison), [comparison])
-  const count = pairs.filter(pair => pair.change !== "same").length
+  const count = pairs.filter(pair => pair.change !== "same" && pair.change !== "renumbered").length
   return <section className="ct-comparison" data-test-comparison="">
     <h4>{t("chain")}</h4>
     <p className="ct-hint">{t("changes", { count, total: pairs.length })}</p>
     {pairs.map(({ key, a, b, change }, index) => {
       const diff = a && b && a.text !== b.text ? diffClauseWording(a.text, b.text) : undefined
-      return <details key={key} open={change !== "same" || (!count && index === 0)}
+      return <details key={key} open={(change !== "same" && change !== "renumbered") || (!count && index === 0)}
         data-test-passage="" data-change={change}>
         <summary><span>{t(change)}</span> <bdi>{(b ?? a)!.number} · {(b ?? a)!.title}</bdi></summary>
         <div className="ct-pair">
@@ -204,7 +202,7 @@ function LocalComparison({ comparison }: { comparison: TestComparison }) {
 
 const icons = { weaker: TrendingDown, stronger: TrendingUp, unchanged: Minus, unclear: CircleAlert }
 
-function Findings({ result }: { result: Assessment }) {
+function Findings({ result, role }: { result: Assessment; role: TestDefinition["role"] }) {
   const t = useTranslations("contractTests")
   const { assessment, comparison } = result
   return <section data-test-result="" className="ct-findings" tabIndex={-1}>
@@ -219,7 +217,7 @@ function Findings({ result }: { result: Assessment }) {
         <p dir="auto">{finding.reason}</p>
         <dl>
           <dt>{t("company")}</dt><dd dir="auto">{finding.company}</dd>
-          <dt>{t("client")}</dt><dd dir="auto">{finding.client}</dd>
+          <dt>{t(counterparty(role))}</dt><dd dir="auto">{finding.counterparty}</dd>
         </dl>
         {finding.evidence.map(({ key, side, quote }, number) => {
           const passage = comparison[side].find(p => p.key === key)
@@ -449,7 +447,7 @@ function TestDialog({ saved, active, unsaved, manage, models, close }: Props & {
             })}</p>
             <p dir="auto">{chosen.definition.expectation}</p>
             <ul className="ct-facts">{chosen.definition.facts.map((fact, i) => <li key={i}>
-              <span>{t(fact.party)} · {t(fact.kind)}</span> <bdi>{fact.text}</bdi>
+              <span>{t(fact.party === "company" ? fact.party : counterparty(chosen.definition.role))} · {t(fact.kind)}</span> <bdi>{fact.text}</bdi>
               {fact.source && <p className="ct-hint">{t("sourceLabel")} · <bdi>{fact.source}</bdi></p>}
             </li>)}</ul>
             <div className="ct-row">
@@ -458,7 +456,7 @@ function TestDialog({ saved, active, unsaved, manage, models, close }: Props & {
               </Button>
               <p className="ct-hint">{t("refresh")}</p>
             </div>
-            {result?.status === "reviewed" && <Findings result={result} />}
+            {result?.status === "reviewed" && <Findings result={result} role={chosen.definition.role} />}
             <ModelCheck models={models} disabled={blocked} report={result}
               clear={() => { if (result) show({ status: "compared", comparison: result.comparison }) }}
               send={(route, depth, approval) => void request({ action: "review", revision, locale, route, depth,

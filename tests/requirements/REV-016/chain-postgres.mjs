@@ -3,9 +3,11 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { referenceVariable } from "../../../src/lib/contract-references.ts"
+import { passageChange } from "../../../src/lib/contract-tests.ts"
 import { saveAiPolicy } from "../../../src/server/ai-policy.ts"
 import { linkContractClause } from "../../../src/server/contract-references.ts"
 import { readTestChain, testSourcesCurrent } from "../../../src/server/contract-test-chain.ts"
+import { parseTestAssessment } from "../../../src/server/contract-test-evidence.ts"
 import { saveContractTest } from "../../../src/server/contract-test-store.ts"
 import { createContract, saveContract } from "../../../src/server/contracts.ts"
 import { listOrganisations, withOrganisationRead, withOrganisationWrite } from "../../../src/server/organisations.ts"
@@ -139,6 +141,24 @@ try {
     ...Object.fromEntries(ids.map(id => [id, [text("Term.")]])),
   })
   assert.deepEqual(await load({ revision: 6 }), { status: "size" })
+
+  // An inserted clause changes the printed label but not the linked obligation.
+  const terms = { payment: [text("Pay on acceptance under "), internal("acceptance")], acceptance: [text("Inspect within 3 days.")] }
+  await save(agreement, 6, terms)
+  const earlier = await load({ revision: 7 })
+  await save(agreement, 7, { payment: terms.payment, services: [text("Design.")], acceptance: terms.acceptance })
+  const latest = await load({ revision: 8 })
+  const [a, b] = [earlier.chain[0], latest.chain[0]]
+  assert.equal(a.text, "Pay on acceptance under Clause 2")
+  assert.equal(b.text, "Pay on acceptance under Clause 3")
+  assert.equal(passageChange(a, b), "renumbered")
+  const response = JSON.stringify({ summary: "Acceptance changed.", findings: [{
+    change: "weaker", reason: "The reference number increased.", company: "Wait longer.", client: "More time.",
+    next: "Check the delay.", evidence: [{ side: "before", key: "C1", quote: a.text }, { side: "after", key: "C1", quote: b.text }],
+  }] })
+  assert.equal(parseTestAssessment(response, definition, { before: earlier.chain, after: latest.chain }), null)
+  await save(agreement, 8, { ...terms, payment: [text("Pay in 60 days under "), internal("acceptance")] })
+  assert.equal(passageChange(a, (await load({ revision: 9 })).chain[0]), "changed")
 } finally {
   await pool.end()
 }

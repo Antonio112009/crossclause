@@ -22,6 +22,15 @@ const finding = {
 const response = (...findings) => JSON.stringify({ summary: "Payment may be delayed.", findings })
 const read = (f, pair = versions) => parseTestAssessment(response(f), definition, pair)
 
+test("REV-016 distinguishes the supplier from our company when we are the client", () => {
+  const buyer = { ...definition, role: "client" }
+  const { client, company, ...terms } = finding
+  const result = parseTestAssessment(response({ ...terms, change: "stronger", supplier: company, company: client }), buyer, versions)
+  assert.equal(result.findings[0].company, client)
+  assert.equal(result.findings[0].counterparty, company)
+  assert.equal(parseTestAssessment(response(finding), buyer, versions), null)
+})
+
 test("REV-016 sends the same classified facts for both versions and aliases repeated clauses across documents", () => {
   const body = testPayload(definition, versions)
   assert.doesNotMatch(body, /private|Customer name|Bank statement|source|finance plan/i)
