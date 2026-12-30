@@ -7,7 +7,7 @@ import { modelFor } from "@/lib/model-chat"
 import { dealEnabled, loadDeal } from "@/server/deal-consistency"
 import { modelChatOptions } from "@/server/model-chat"
 import { validUuid } from "@/server/organisations"
-import { compareDeal, inspectVersion, refreshDeal } from "./actions"
+import { compareDeal, inspectVersion, proposeDeal, refreshDeal, saveDealDecision } from "./actions"
 import "@/app/deal-consistency.css"
 
 export default async function DealPage({ params }: {
@@ -28,5 +28,6 @@ export default async function DealPage({ params }: {
     options.fields.includes("question") && options.fields.includes("document")
     ? options.models.filter(model => model.id === modelFor("review", options.routes) || options.routes?.choices?.includes(model.id)) : []
   return <DealConsistency href={href} initial={initial} models={options && models.length ? { ...options, models } : undefined}
+    plan={proposeDeal.bind(null, scope)} decide={saveDealDecision.bind(null, scope)}
     version={inspectVersion.bind(null, scope)} review={compareDeal.bind(null, scope)} refresh={refreshDeal.bind(null, scope)} />
 }

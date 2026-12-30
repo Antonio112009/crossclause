@@ -41,6 +41,27 @@ export async function readDealVersion(client: PoolClient, scope: ContractScope, 
   return savedVersion(client, scope, id, revision)
 }
 
+export async function canResolveDeal(client: PoolClient, scope: ContractScope) {
+  const result = await client.query(`
+    SELECT FROM crossclause.contract c WHERE ${access} AND c.contract_id = $3
+      AND crossclause.can_discuss_contract($1, $2, $3)
+      AND EXISTS (SELECT FROM crossclause.project_ai_policy($1, $2) WHERE 'drafting' = ANY(purposes))
+  `, keys(scope))
+  return !!result.rowCount
+}
+
+// Only the exact saved result of this editor's accepted set can consume
+// approval for a projected recheck, even if another revision reads the same.
+export async function resolutionDraft(client: PoolClient, scope: ContractScope, revision: number, batch?: string) {
+  const { rows: [row] } = await client.query<{ draft: string }>(`
+    SELECT r.draft::text FROM crossclause.contract c
+    JOIN crossclause.contract_revision r USING (organisation_id, project_id, contract_id)
+    WHERE ${access} AND c.contract_id = $3 AND c.head_revision = $5 AND r.revision = c.head_revision
+      AND ($6::uuid IS NULL OR (r.proposal_batch AND r.request_id = $6 AND r.created_by = $4))
+  `, [...keys(scope), revision, batch ?? null])
+  return row ? readDraft(row.draft) : null
+}
+
 // Read only explicit agreements. An intervening offer or concession must
 // advance the history version without replacing the comparison baseline.
 async function confirmedTerms(client: PoolClient, scope: ContractScope) {

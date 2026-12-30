@@ -88,3 +88,23 @@ test("REV-017 reject duplicate JSON keys, partial or overlong answers and unexpe
     JSON.stringify({ findings: [null, ...findings] }),
   ]) assert.equal(parseDeal(bad, context), null)
 })
+
+test("REV-017 keep spaced thousands and fractional amounts whole in both source and contract quotations", () => {
+  for (const separator of [" ", "\u00a0", "\u202f"]) {
+    const amount = "£12" + separator + "500"
+    const data = {
+      sources: [{ ...sources[0], text: "The fee is " + amount + "." }],
+      clauses: [{ ...clauses[0], text: "The fee is " + amount + ".50." }],
+    }
+    const row = { ...price, term: amount, wording: amount + ".50" }
+    assert.deepEqual(parse([row], data), [row])
+    for (const partial of ["£12", "500", "12" + separator]) {
+      assert.equal(parse([{ ...row, term: partial }], data), null)
+      assert.equal(parse([{ ...row, wording: partial }], data), null)
+    }
+    assert.equal(parse([{ ...row, wording: amount }], data), null)
+    data.sources[0].text = (amount + ". ").repeat(5000) + "A separate item costs £500."
+    const valid = { ...row, term: "500" }
+    assert.deepEqual(parse([valid], data), [valid])
+  }
+})

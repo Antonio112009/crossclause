@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { dealFindingLimit, type DealContext, type DealFinding, type DealRequest } from "../lib/deal-consistency.ts"
 import { exact, prose } from "./agent-suggestions.ts"
+import { numberInteriors } from "./deal-numbers.ts"
 import { outputLimit } from "./openai.ts"
 
 export function dealInstructions(locale: DealRequest["locale"]) {
@@ -37,13 +38,9 @@ function excerpt(value: unknown, original: string): value is string {
       /[\ud800-\udfff\p{Bidi_Control}]/u.test(value)) return false
   // A literal substring can still turn 130 days into 30 days, or £12,500
   // into £12. Look for an occurrence which preserves the quoted numbers.
-  const startsWithNumber = /^\p{N}/u.test(value)
-  const endsWithNumber = /\p{N}$/u.test(value)
+  const split = numberInteriors(original)
   for (let i = original.indexOf(value); i !== -1; i = original.indexOf(value, i + 1)) {
-    const end = i + value.length
-    if (startsWithNumber && /\p{N}[.,]?$/u.test(original.slice(Math.max(0, i - 3), i))) continue
-    if (endsWithNumber && /^[.,]?\p{N}/u.test(original.slice(end, end + 3))) continue
-    return true
+    if (!split[i] && !split[i + value.length]) return true
   }
   return false
 }

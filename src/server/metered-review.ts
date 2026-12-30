@@ -28,6 +28,8 @@ type ReviewJob<T> = {
   // Only used to disclose and sign a projected successor. Dispatch still
   // requires the real, saved successor and the exact same request body.
   previewNext?: boolean
+  // A follow-up must still belong to the original contract and policy.
+  basis?: { created: string; version: number }
   instructions: string
   fields: ["question"] | ["question", "document"] | ["question", "document", "negotiation" | "deal"]
   enabled: (policy: AiPolicy) => boolean
@@ -55,7 +57,7 @@ export async function runMeteredReview<T>(pool: Pool, scope: ContractScope, secr
   const { revision, route, depth } = request
   if (job.previewNext && approval !== undefined) return { status: "invalid" }
   const grant = await readProjectAiPolicy(pool, scope)
-  if (!grant || !job.enabled(grant.policy)) return { status: "denied" }
+  if (!grant || !job.enabled(grant.policy) || (job.basis && job.basis.version !== grant.version)) return { status: "denied" }
   const { policy, version } = grant
   if ((policy.provider !== "openai" && !(policy.provider === "compatible" && policy.routes)) ||
       (route !== modelFor("review", policy.routes) && !policy.routes?.choices?.includes(route))) return { status: "denied" }
@@ -75,7 +77,7 @@ export async function runMeteredReview<T>(pool: Pool, scope: ContractScope, secr
     // Preparation resolves any selected rule. Revalidate it separately only
     // during admission and after the provider returns.
     const created = await currentContract(client, scope, revision, version)
-    return { created, payload: created ? await job.prepare(client) : null }
+    return { created, payload: created && (!job.basis || job.basis.created === created) ? await job.prepare(client) : null }
   })
   if (!created || !payload) return { status: "denied" }
   if (payload === "empty") return { status: "empty" }

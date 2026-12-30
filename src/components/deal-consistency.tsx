@@ -7,15 +7,17 @@ import { ArrowLeft, ArrowUpRight, FileCheck2, Files, LockKeyhole, Pencil, Refres
 import { Button } from "./ui/button"
 import { DealSource, outdated, type Evidence } from "./deal-source"
 import { DealResults } from "./deal-results"
+import { DealResolution } from "./deal-resolution"
+import { DealRecheck, type AcceptedDeal } from "./deal-recheck"
 import { contractLink } from "@/lib/contract-links"
-import { dealSourceLimit, dealTextLimit, type DealProps, type DealResult } from "@/lib/deal-consistency"
+import { dealSourceLimit, dealTextLimit, successorSource, type DealDecision, type DealPlan, type DealProps, type DealResult, type DealSaved } from "@/lib/deal-consistency"
 import { depthFor, modelFor, reasoningDepths, type ReasoningDepth } from "@/lib/model-chat"
 
 function focus(id: string) {
   requestAnimationFrame(() => document.getElementById(id)?.focus())
 }
 
-export function DealConsistency({ href, initial, models, version, review, refresh }: DealProps) {
+export function DealConsistency({ href, initial, models, version, review, refresh, plan, decide }: DealProps) {
   const t = useTranslations("deal")
   const client = useTranslations("negotiation")
   const generator = useTranslations("companyExperience.generator")
@@ -28,8 +30,9 @@ export function DealConsistency({ href, initial, models, version, review, refres
   const [editor, setEditor] = useState(0)
   const [route, setRoute] = useState(modelFor("review", models?.routes))
   const [depth, setDepth] = useState<ReasoningDepth>(depthFor("review", models?.routes))
-  const [result, setResult] = useState<DealResult>()
-  const [pending, setPending] = useState<"refresh" | "preparing" | "sending">()
+  const [result, showResult] = useState<DealResult>()
+  const [accepted, setAccepted] = useState<AcceptedDeal>()
+  const [pending, setPending] = useState<"refresh" | "preparing" | "sending" | "resolving">()
   const [changed, setChanged] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
   const locked = useRef(false)
@@ -41,6 +44,11 @@ export function DealConsistency({ href, initial, models, version, review, refres
   const remaining = sources.reduce((left, item, index) => index !== editing && "text" in item.input
     ? left - item.input.text.length : left, dealTextLimit)
   const ready = choice && sources.length > 0 && !privateDraft && !stale && !unavailable
+
+  function setResult(value: DealResult | undefined) {
+    setAccepted(undefined)
+    showResult(value)
+  }
 
   useEffect(() => {
     if (!privateDraft && !sources.length) return
@@ -95,6 +103,48 @@ export function DealConsistency({ href, initial, models, version, review, refres
       if (outcome.status === "preview") focus("deal-disclosure")
     } catch {
       setResult({ status: approval ? "uncertain" : "unavailable" })
+    } finally {
+      locked.current = false
+      setPending(undefined)
+    }
+  }
+
+  async function propose(selected: number[], approval?: string): Promise<DealPlan> {
+    if (locked.current || !ready || result?.status !== "reviewed" || !result.resolution) return { status: "denied" }
+    locked.current = true
+    setPending("resolving")
+    try {
+      return await plan(result.resolution, selected, approval)
+    } finally {
+      locked.current = false
+      setPending(undefined)
+    }
+  }
+
+  async function saveDecision(input: DealDecision): Promise<DealSaved> {
+    if (locked.current || !ready || result?.status !== "reviewed" || !result.resolution) return { status: "denied" }
+    locked.current = true
+    setPending("resolving")
+    try {
+      const outcome = await decide(input)
+      if (outcome.status !== "saved" || !outcome.revision) return outcome
+      const { revision, replay, targeted } = outcome
+      const next = await refresh().catch(() => null)
+      const updated = sources.map(item => {
+        const input = successorSource(item.input, current.id)
+        return input === item.input ? item : { ...item, input,
+          version: item.version && { ...item.version, head: revision } }
+      })
+      const matches = next?.current.revision === revision && !updated.some(item => outdated(item, next))
+      setSources(updated)
+      if (next) setBase(next)
+      setUnavailable(!next)
+      setChanged(!!next && next.current.revision !== revision)
+      showResult(matches && replay?.status === "reviewed" ? replay : undefined)
+      setAccepted({ revision, targeted: targeted ?? [], before: result.findings,
+        status: matches ? replay?.status : "withheld" })
+      focus("deal-saved")
+      return outcome
     } finally {
       locked.current = false
       setPending(undefined)
@@ -211,7 +261,7 @@ export function DealConsistency({ href, initial, models, version, review, refres
                 </select>
               </label>}
               {privateDraft && <p className="deal-notice">{t("unsaved")}</p>}
-              {pending && pending !== "refresh" && <p role="status">{semantic(pending)}</p>}
+              {(pending === "preparing" || pending === "sending") && <p role="status">{semantic(pending)}</p>}
               {result?.status === "preview" ? <div className="deal-stack deal-disclosure" data-deal-request="">
                 <h3 id="deal-disclosure" tabIndex={-1}>{t("beforeSending")}</h3>
                 <p><strong>{result.provider} · {result.model}</strong><br />{result.origin}</p>
@@ -238,7 +288,11 @@ export function DealConsistency({ href, initial, models, version, review, refres
           </fieldset>
         </aside>
       </div>
-      {!unavailable && result?.status === "reviewed" && <DealResults result={result} sources={sources} current={current} href={href} />}
+      {accepted && <DealRecheck accepted={accepted} href={href} report={!unavailable && result?.status === "reviewed" ? result : undefined} />}
+      {!unavailable && result?.status === "reviewed" && <DealResults key={current.revision} result={result}
+        sources={sources} current={current} href={href}>
+        <DealResolution report={result} sources={sources} busy={busy} plan={propose} decide={saveDecision} />
+      </DealResults>}
     </div>
   </main>
 }
