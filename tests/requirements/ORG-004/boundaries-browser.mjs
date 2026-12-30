@@ -232,6 +232,8 @@ try {
   const text = async (page, path) => {
     await page.goto(`${origin}/workspace/${organisationId}${path}`)
     await page.getByRole("heading").first().waitFor()
+    // Compare the complete graph, including the zoom reported after fitting the visible contracts.
+    if (path.split("?")[0].endsWith("/map")) await page.locator(".graph-zoom").getByText(/^\d+%$/).waitFor()
     return page.locator("body").evaluate(body => {
       const copy = body.cloneNode(true)
       copy.querySelectorAll("script, style, [hidden]").forEach(element => element.remove())

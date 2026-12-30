@@ -3904,6 +3904,10 @@
   },
   "linkMap": {
     "graph": "Reference graph",
+    "nodeHelp": "Use Tab to reach the button on the card. Press Enter to expand or collapse a contract or read a clause.",
+    "edgeHelp": "The arrow points from the source to the contract or clause it cites.",
+    "port": "Connection point",
+    "attribution": "Graph powered by React Flow",
     "impact": "Edit impact",
     "graphHint": "Arrows point to the clause being cited.",
     "expand": "Expand “{title}”",

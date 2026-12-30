@@ -104,7 +104,17 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
   const [layoutOffsets, moveLayout] = useState(new Map<string, XYPosition>())
   const [chainOffsets, moveChain] = useState(new Map<string, XYPosition>())
   const [flow, ready] = useState<ReactFlowInstance<Card, Edge>>()
-  const [zoom, scale] = useState(1)
+  const [zoom, scale] = useState<number>()
+  const canvas = useRef<HTMLDivElement>(null)
+  const descriptions = useMemo(() => ({
+    "node.a11yDescription.default": t("nodeHelp"),
+    "edge.a11yDescription.default": t("edgeHelp"),
+    "handle.ariaLabel": t("port"),
+  }), [t])
+  useEffect(() => {
+    // React Flow renders its credit separately from the configurable graph descriptions.
+    canvas.current?.querySelector(".react-flow__attribution a")?.setAttribute("aria-label", t("attribution"))
+  }, [flow, t])
   const [target, reveal] = useState<NodeKey>()
   const input = useRef<HTMLInputElement>(null)
   const [root, focus] = useState<NodeKey>()
@@ -154,6 +164,7 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
       lastLayout.current = groups
       const initial = origin && groups.has(all.get(origin)?.contract.id ?? "") && window.innerWidth < 720
       void flow.fitView(initial ? { ...fitOptions, nodes: [{ id: origin! }] } : fitOptions)
+        .then(() => scale(flow.getZoom()))
     })
     return () => cancelAnimationFrame(frame)
   }, [flow, groups, target])
@@ -297,7 +308,7 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
     </div>
     {note}
     <div className="graph-body">
-      <div className="graph-canvas">
+      <div className="graph-canvas" ref={canvas}>
         <ReactFlow<Card, Edge> nodes={nodes} edges={[...edges.values()]} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onInit={ready}
           onNodesChange={changes => {
             const positions = changes.getByType("position")
@@ -314,12 +325,12 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
           onMoveEnd={(_, view) => scale(view.zoom)}
           nodesConnectable={false} edgesReconnectable={false} elementsSelectable={false}
           deleteKeyCode={null} minZoom={0.08} maxZoom={2} fitView fitViewOptions={fitOptions}
-          aria-label={t("graph")} zoomOnDoubleClick={false}>
+          ariaLabelConfig={descriptions} aria-label={t("graph")} zoomOnDoubleClick={false}>
           <Background gap={20} color="color-mix(in srgb, var(--primary) 25%, transparent)" />
         </ReactFlow>
         <div className="graph-zoom">
           <Button size="icon-sm" variant="ghost" title={t("zoomOut")} aria-label={t("zoomOut")} onClick={() => flow?.zoomOut()}><Minus /></Button>
-          <span>{Math.round(zoom * 100)}%</span>
+          <span>{zoom === undefined ? "…" : Math.round(zoom * 100) + "%"}</span>
           <Button size="icon-sm" variant="ghost" title={t("zoomIn")} aria-label={t("zoomIn")} onClick={() => flow?.zoomIn()}><Plus /></Button>
           <Button size="icon-sm" variant="ghost" title={t("fit")} aria-label={t("fit")} onClick={() => flow?.fitView(fitOptions)}><Maximize /></Button>
           <Button size="icon-sm" variant="ghost" title={t("reset")} aria-label={t("reset")} onClick={() => {
