@@ -193,8 +193,10 @@ export function PermissionsForm({ action, policy, projects, catalogue }: {
         <div className="flex flex-wrap gap-x-3">
           {aiFields.map(value => <Choice key={value} name="fields" value={value} label={t(`fields.${value}`)}
             initial={value === "question" || policy.fields.includes(value)} required={value === "question"}
-            describedBy={value === "history" ? "ai-history-hint" : value === "negotiation" ? "ai-negotiation-hint" : undefined} />)}
+            describedBy={value === "history" ? "ai-history-hint" : value === "negotiation" ? "ai-negotiation-hint" :
+              value === "deal" ? "ai-deal-hint" : undefined} />)}
         </div>
+        <p id="ai-deal-hint" className="mb-1 text-sm text-[color:var(--soft)]">{t("dealHint")}</p>
         <p id="ai-negotiation-hint" className="mb-1 text-sm text-[color:var(--soft)]">{t("negotiationHint")}</p>
         <p id="ai-history-hint" className="mb-1 text-sm text-[color:var(--soft)]">{t("historyHint")}</p>
         <p className="text-sm text-[color:var(--soft)]">{t("excluded")}</p>

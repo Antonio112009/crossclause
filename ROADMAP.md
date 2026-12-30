@@ -233,7 +233,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [LAW-004](docs/requirements/evidence.md#law-004) Refresh the collection · `draft` · `untested`
 - [ ] [LAW-005](docs/requirements/evidence.md#law-005) Provide verifiable citations · `draft` · `partial`
 - [ ] [LAW-007](docs/requirements/evidence.md#law-007) Configure sources independently · `draft` · `partial`
-- [ ] [LAW-008](docs/requirements/evidence.md#law-008) Collect transaction evidence · `draft` · `untested`
+- [ ] [LAW-008](docs/requirements/evidence.md#law-008) Collect transaction evidence · `draft` · `partial`
 - [ ] [LAW-009](docs/requirements/evidence.md#law-009) Notify users of potential legal changes · `draft` · `untested`
 - [ ] [LAW-010](docs/requirements/evidence.md#law-010) Assess implications and prepare updates · `draft` · `untested`
 - [ ] [LAW-011](docs/requirements/evidence.md#law-011) Collect lawyer and user feedback · `draft` · `untested`
@@ -269,7 +269,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [REV-007](docs/requirements/review.md#rev-007) Summarise the agreement · `draft` · `untested`
 - [ ] [REV-008](docs/requirements/review.md#rev-008) Edit language · `draft` · `untested`
 - [ ] [REV-009](docs/requirements/review.md#rev-009) Compare company policy and deal terms · `draft` · `untested`
-- [ ] [REV-017](docs/requirements/review.md#rev-017) Check alignment with earlier agreements · `draft` · `untested`
+- [ ] [REV-017](docs/requirements/review.md#rev-017) Check alignment with earlier agreements · `draft` · `partial`
 - [ ] [REV-018](docs/requirements/review.md#rev-018) Assess balance and compare alternatives · `draft` · `untested`
 - [ ] [REV-019](docs/requirements/review.md#rev-019) Inspect a revision in Contract Overview · `draft` · `untested`
 - [ ] [REV-020](docs/requirements/review.md#rev-020) Track open questions with triggers · `draft` · `untested`

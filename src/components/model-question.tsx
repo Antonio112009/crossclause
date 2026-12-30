@@ -212,7 +212,7 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
       <div hidden={fixedScope || (!expanded && !agent)}>
         <label className="grid gap-1">{t("context")}
           <select value={field} disabled={pending} onChange={event => update({ ...draft, field: event.target.value as ModelQuestion["field"] })}>
-            {options.fields.filter(item => item !== "history" && item !== "negotiation" && !(agent && item === "question")).map(item =>
+            {options.fields.filter(item => item !== "history" && item !== "negotiation" && item !== "deal" && !(agent && item === "question")).map(item =>
               <option key={item} value={item} disabled={item === "clause" && !clause}>{t(item)}</option>)}
           </select>
         </label>

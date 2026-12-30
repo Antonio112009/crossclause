@@ -80,9 +80,13 @@ Enable sharing at both ends. Search across companies, link a template from the f
 <a id="j"></a>
 ## J. From interview to correction
 
-[AST-002](requirements/assistant.md#ast-002) · [TPL-005](requirements/templates.md#tpl-005) · [REV-017](requirements/review.md#rev-017) · [API-009](requirements/integrations.md#api-009)
+[AST-002](requirements/assistant.md#ast-002) · [TPL-005](requirements/templates.md#tpl-005) · [LAW-008](requirements/evidence.md#law-008) · [REV-017](requirements/review.md#rev-017) · [API-009](requirements/integrations.md#api-009)
 
 Start an interview, provide a price, choose three instalments and defer support. Change prompt intensity and revisit the flag with a colleague. Verify recalculation and question persistence. Initiate master agreement comparison via MCP and open the same result in the editor. Compare alternatives for both parties, request a correction and undo it. Verify the log and unchanged snapshot.
+
+Open Deal Consistency on a saved contract. Upload a fictional proposal for £9,500, paste an email asking for two training sessions, select one delivery clause from an earlier agreement and include a confirmed 21-day payment term. Use a synthetic model. Check the proposed fee against £12,000, the possible gap in training, unresolved delivery dates and the 45-day wording in the draft. Check each quotation and link. Filter the report to possible omissions. Keep the email unconfirmed. A historical example must never imply breach.
+
+Withhold the deal evidence permission while allowing conversation and negotiation history. Check that comparison cannot be sent. Grant the field, inspect the exact input and verify that a note, client identity from the round, original file and unselected clauses from the earlier agreement stay out. Edit a passage after preview and confirm a fresh request. Change the source during a call. Verify the withheld result, cost and unchanged draft. Revoke access and confirm that refreshing the comparison hides the saved content.
 
 <a id="k"></a>
 ## K. Dispute and rerun budget

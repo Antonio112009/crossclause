@@ -29,7 +29,7 @@ type ReviewJob<T> = {
   // requires the real, saved successor and the exact same request body.
   previewNext?: boolean
   instructions: string
-  fields: ["question"] | ["question", "document"] | ["question", "document", "negotiation"]
+  fields: ["question"] | ["question", "document"] | ["question", "document", "negotiation" | "deal"]
   enabled: (policy: AiPolicy) => boolean
   prepare: (client: PoolClient) => Promise<{ input: string; data: T } | "empty" | null>
   current?: (client: PoolClient, lock: boolean) => Promise<boolean>
