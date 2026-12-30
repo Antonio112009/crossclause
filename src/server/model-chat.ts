@@ -9,7 +9,8 @@ import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead } from "./organisations.ts"
 import { readProjectAiPolicy, reserveAiRun, settleAiRun } from "./ai-policy.ts"
 import { documentConversationsEnabled, recordModelTurn } from "./document-conversations.ts"
-import { conversionRate, inputByteLimit, outputLimit, requestModelAnswer } from "./openai.ts"
+import { simulationEnabled } from "./chat-enabled.ts"
+import { conversionRate, inputByteLimit, modelRequestBody, outputLimit, requestModelAnswer } from "./openai.ts"
 import { researchTopics, type ResearchSnapshot } from "../lib/legal-research.ts"
 import { lookUpResearch, researchEnabled } from "./legal-research.ts"
 import { attackInstructions, validAttack } from "./contract-attack.ts"
@@ -33,6 +34,7 @@ export async function modelChatOptions(pool: Pool, scope: ContractScope): Promis
   if (!models.length) return
   const { organisationId, projectId, contractId } = scope
   return { organisationId, projectId, contractId, models, fields: policy.fields, purposes: policy.purposes, routes: policy.routes,
+    ...(simulationEnabled(policy) && { simulation: true }),
     ...(researchEnabled() && policy.purposes.includes("drafting") && policy.fields.includes("clause") && { research: true }) }
 }
 
@@ -169,13 +171,7 @@ export async function runModelQuestion(
   if (previous.length) used.add("history")
   for (const turn of previous) for (const field of turn.fields) used.add(field)
   const fields = [...used]
-  const body = JSON.stringify(compatible ? {
-    model, messages: [{ role: "system", content: instructions }, { role: "user", content }],
-    store: false, stream: false, max_completion_tokens: outputLimit, ...(depth !== "auto" && { reasoning_effort: depth }),
-  } : {
-    model, instructions, input: content, store: false, tools: [], max_output_tokens: outputLimit, service_tier: "default",
-    ...(depth !== "auto" && { reasoning: { effort: depth } }),
-  })
+  const body = modelRequestBody(connection, instructions, content, depth)
   const bytes = Buffer.byteLength(body)
   if (bytes > Math.min(policy.maxBytes, inputByteLimit)) return { status: "size" }
   // One token per byte plus a framing allowance. Hold the full output limit, including reasoning.

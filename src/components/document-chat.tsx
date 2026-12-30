@@ -3,7 +3,7 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { flushSync } from "react-dom"
-import { BookOpen, ArrowUp, ArrowUpRight, Columns2, PanelsLeftBottom, ChevronDown, FileCheck2, FileSearch, Link2, ListChecks, MessageSquarePlus, Scale, Server, ShieldAlert, TextQuote } from "lucide-react"
+import { BookOpen, ArrowUp, ArrowUpRight, Columns2, PanelsLeftBottom, ChevronDown, FileCheck2, FileSearch, Link2, ListChecks, MessageSquarePlus, MessagesSquare, Scale, Server, ShieldAlert, TextQuote } from "lucide-react"
 import { useFormatter, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { ModelQuestionPanel, reviewDraft, type ModelDraft } from "@/components/model-question"
@@ -13,6 +13,7 @@ import { ResearchEvidence } from "@/components/legal-research"
 import type { ResearchTopic } from "@/lib/legal-research"
 import { AgentReview, matchesEdit, ReviewLink } from "@/components/agent-review"
 import { AgreementReview, recordReviewDecision } from "@/components/agreement-review"
+import { DisputeSimulation, type SimulationSeed } from "@/components/dispute-simulation"
 import { confirmAgentDecision } from "@/app/workspace/agent-decision"
 import { confirmReviewDecision } from "@/app/workspace/review-decision"
 import type { AgentDecision, AgentEdit } from "@/lib/agent-edits"
@@ -77,7 +78,7 @@ function ProcessingDetails(question: Omit<ConversationQuestion, "id">) {
   </details>
 }
 
-export function DocumentChat({ source, hidden, revision, clause, assessment, browse, modelOptions,
+export function DocumentChat({ source, hidden, revision, clause, assessment, browse, modelOptions, contractHref,
   editor, agentTarget, onRevision, saved, showReview, revealSheet, focusLayout, onlineResearch }: {
   onlineResearch?: boolean
   focusLayout?: { active: boolean; toggle: () => void }
@@ -89,6 +90,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
   revealSheet?: () => void
   source: DocumentChatSource
   modelOptions?: ModelChatOptions
+  contractHref?: string
   hidden: boolean
   revision: number
   clause?: { id: ClauseId; label: string; topic?: ResearchTopic }
@@ -100,6 +102,8 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
   const researchT = useTranslations("legalResearch")
   const reviewT = useTranslations("agreementReview")
   const attackT = useTranslations("contractAttack")
+  const simulationT = useTranslations("simulation")
+  const [simulation, setSimulation] = useState<{ conversation: string; seed?: SimulationSeed }>()
   const format = useFormatter()
   const messageId = useId()
   const [conversations, setConversations] = useState<Conversation[]>()
@@ -127,6 +131,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
   const transcript = useRef<HTMLOListElement>(null)
   const submissions = useRef(new Map<string, { id: string; text: string; revision: number; clause?: ClauseId }>())
   const current = conversations?.find(conversation => conversation.id === selection)
+  const canSimulate = Boolean(modelOptions?.simulation && contractHref && current && !restoring)
   const draft = current ? drafts[current.id] ?? "" : ""
   const text = draft.trim()
   const needle = search.trim().toLocaleLowerCase()
@@ -216,6 +221,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
       pendingList.current?.abort()
       flushSync(() => {
         setRestoring(true)
+        setSimulation(undefined)
         setBusy(false)
         setProblem(undefined)
       })
@@ -355,7 +361,10 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
   }
 
   return <section hidden={hidden} className="document-chat" aria-label={t("tab")}>
-    {(focusLayout || agentTarget) && <div className="chat-layout-tools">
+    {canSimulate && modelOptions && contractHref && current && simulation?.conversation === current.id && !hidden &&
+      <DisputeSimulation options={modelOptions} contractHref={contractHref} conversation={current.id} revision={revision}
+        saved={saved} clause={clause} seed={simulation.seed} close={() => setSimulation(undefined)} />}
+    {(focusLayout || agentTarget || canSimulate) && <div className="chat-layout-tools">
       {agentTarget && <Button ref={sourcesButton} variant="ghost" size="sm" type="button"
         aria-expanded={showSources} disabled={busy || restoring} onClick={() => setShowSources(value => !value)}>
         <BookOpen data-icon="inline-start" aria-hidden="true" />{sourcesT("title")}
@@ -365,6 +374,10 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
         {focusLayout.active ? <PanelsLeftBottom data-icon="inline-start" aria-hidden="true" /> :
           <Columns2 data-icon="inline-start" aria-hidden="true" />}
         {t(focusLayout.active ? "restore" : "focus")}
+      </Button>}
+      {canSimulate && current && <Button type="button" size="sm" variant="outline" className="grow" aria-haspopup="dialog"
+        disabled={busy} onClick={() => setSimulation({ conversation: current.id })}>
+        <MessagesSquare data-icon="inline-start" aria-hidden="true" />{simulationT("title")}
       </Button>}
     </div>}
     {showSources && agentTarget && !restoring &&
@@ -432,6 +445,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
                 {message.review && message.usage && message.turnId
                   ? <AgreementReview review={message.review} checked={message.usage.revision} summary={message.text} revision={revision}
                     canDecide={canDecide} busy={busy} browse={browse}
+                    simulate={canSimulate ? seed => setSimulation({ conversation: current.id, seed }) : undefined}
                     reuse={canReview && !attacking ? setup => startAttack({ setup, turn: message.turnId! }) : undefined}
                     decide={(finding, status, reason) => decideReview(message.turnId!, finding, status, reason)} />
                   : <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>}

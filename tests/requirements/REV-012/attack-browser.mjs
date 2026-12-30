@@ -44,7 +44,7 @@ try {
   assert(await createClauseNote(pool, scope, { id: randomUUID(), revision: 2, clause: order[0], reason: "note", body: note }))
   assert(await saveAiPolicy(pool, scope, 0, {
     enabled: true, provider: "openai", purposes: ["review", "drafting"], projectIds: [scope.projectId],
-    fields: ["question", "document"], maxBytes: 16_384, retentionDays: 30, monthlyPence: 1000, runPence: 500,
+    fields: ["question", "document", "history"], maxBytes: 16_384, retentionDays: 30, monthlyPence: 1000, runPence: 500,
   }))
   const proposals = async () => (await readClauseProposals(pool, scope, { clause: order[0] })).entries
   await page.goto(page.url() + "/projects/" + scope.projectId + "/contracts/" + scope.contractId)
@@ -110,6 +110,15 @@ try {
   assert.deepEqual(requests(), [])
   await button(preview, "Send to OpenAI").click()
   await checkExchange()
+  await button(finding, "Simulate this dispute").click()
+  const simulation = page.getByRole("dialog", { name: "Dispute simulation", exact: true })
+  await simulation.waitFor()
+  for (const [name, value] of [["Claimant", attack.opponent], ["Respondent", attack.protectedParty],
+    ["Dispute", debate.event], ["Shared facts", ""], ["Assumptions", ""], ["Available evidence", ""]]) {
+    assert.equal(await simulation.getByRole("textbox", { name, exact: true }).inputValue(), value)
+  }
+  await page.keyboard.press("Escape")
+  await simulation.waitFor({ state: "hidden" })
   const sent = requests()
   assert.equal(sent.length, 1)
   const [{ method, url, redirect, payload }] = sent

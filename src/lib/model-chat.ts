@@ -33,6 +33,7 @@ export type ModelChatOptions = {
   routes?: AiRoutes
   models: ModelChoice[]
   research?: boolean
+  simulation?: boolean
 }
 export type ModelQuestion = {
   conversation: string

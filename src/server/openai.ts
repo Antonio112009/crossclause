@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { modelSecret, type modelConnection } from "./model-catalogue.ts"
-import { openAiModels, type OpenAiModel } from "../lib/model-chat.ts"
+import { openAiModels, type OpenAiModel, type ReasoningDepth } from "../lib/model-chat.ts"
 
 const endpoint = "https://api.openai.com/v1"
 export const outputLimit = 2048
@@ -41,6 +41,18 @@ export async function checkOpenAiModel(model: OpenAiModel) {
   if (!key || !openAiModels.includes(model)) return false
   const result = await request(key, endpoint + "/models/" + model).catch(() => null)
   return result?.id === model && result.object === "model"
+}
+
+export function modelRequestBody(connection: NonNullable<ReturnType<typeof modelConnection>>, instructions: string,
+  content: string, depth: ReasoningDepth) {
+  const { choice: { model }, compatible } = connection
+  return JSON.stringify(compatible ? {
+    model, messages: [{ role: "system", content: instructions }, { role: "user", content }],
+    store: false, stream: false, max_completion_tokens: outputLimit, ...(depth !== "auto" && { reasoning_effort: depth }),
+  } : {
+    model, instructions, input: content, store: false, tools: [], max_output_tokens: outputLimit, service_tier: "default",
+    ...(depth !== "auto" && { reasoning: { effort: depth } }),
+  })
 }
 
 export async function requestModelAnswer(connection: NonNullable<ReturnType<typeof modelConnection>>, body: string) {

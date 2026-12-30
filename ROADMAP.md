@@ -289,7 +289,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [REV-015](docs/requirements/review.md#rev-015) Change one assumption in conversation · `draft` · `untested`
 - [ ] [REV-016](docs/requirements/review.md#rev-016) Map scenario coverage · `draft` · `untested`
 - [ ] [SIM-001](docs/requirements/scenarios.md#sim-001) Simulate multiple rounds · `draft` · `partial`
-- [ ] [SIM-002](docs/requirements/scenarios.md#sim-002) Assess both positions · `draft` · `untested`
+- [ ] [SIM-002](docs/requirements/scenarios.md#sim-002) Assess both positions · `draft` · `partial`
 - [ ] [SIM-003](docs/requirements/scenarios.md#sim-003) Run a scenario collection · `draft` · `untested`
 - [ ] [SIM-004](docs/requirements/scenarios.md#sim-004) Turn experience into future checks · `draft` · `untested`
 - [ ] [SIM-005](docs/requirements/scenarios.md#sim-005) Identify affected scenarios · `draft` · `untested`
