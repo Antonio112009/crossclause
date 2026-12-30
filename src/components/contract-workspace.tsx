@@ -14,7 +14,7 @@ import { flushSync } from "react-dom"
 import { useRouter } from "next/navigation"
 import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Download, FileText, MessagesSquare,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Download, FileSearch, FileText, MessagesSquare,
   IndentDecrease, IndentIncrease, ListTree, MessageSquare, MessageSquareOff, Moon, Network, PanelRight, Pencil, Plus, Printer, Sun, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -164,6 +164,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const viewText = useTranslations("editorView")
   const appearance = useTranslations("editorAppearance")
   const inspectorText = useTranslations("editorInspector")
+  const dealText = useTranslations("deal")
   const negotiationText = useTranslations("negotiation")
   const proposalText = useTranslations("clauseProposal")
   const copyReviewText = useTranslations("clientPreview.copyReview")
@@ -1684,6 +1685,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </InspectorPanel>}
         {canWrite && stored && <InspectorPanel id={inspectorId} tab="checks" labelled hidden={shownTab !== "checks"}>
           <SavedDraftCheck saved={remote.confirmed} starter={stored.integrityStarter} href={stored.contractHref} unsaved={unsaved} />
+          {stored.dealHref && <Button type="button" variant="outline" disabled={unsaved} data-deal-open=""
+            onClick={() => window.location.assign(stored.dealHref!)}>
+            <FileSearch data-icon="inline-start" aria-hidden="true" />{dealText("title")}
+          </Button>}
           {stored.negotiationHref && <Button type="button" variant="outline" disabled={unsaved} data-neg-open=""
             onClick={() => window.location.assign(stored.negotiationHref!)}>
             <MessagesSquare data-icon="inline-start" aria-hidden="true" />{negotiationText("title")}

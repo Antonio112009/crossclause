@@ -90,6 +90,8 @@ Show absent or unavailable case results separately. Fail closed if the required 
 
 Editors attach files or paste text with type, author, date, access and agreement status. Support legislation, judgments, legal commentary, earlier contracts, templates, policies, lawyers’ letters, client correspondence, proposals, technical specifications and minutes. Separate project attachments from [source registration](#law-002). Extract attributed terms from selected passages for [comparison](review.md#rev-017). Include accessible attachments in [workspace search](connections.md#lnk-009).
 
+**Private material for [Deal Consistency](review.md#rev-017).** Allow a one-off comparison without publishing a project attachment. Support pasted material and local extraction from DOCX, searchable PDF or UTF-8 text. Show extraction limits and allow corrections. Require a source reference, distinguish proposals, correspondence, prior contracts and records of agreement and show optional author and date locally. Send only the selected wording and comparison settings after explicit review. Keep files, filenames and attribution out of the model request. No mailbox connection or persistent upload is implied.
+
 **Acceptance.** Compare the initial proposal, later correspondence and agreement on price, scope and deadlines. Show changes and outstanding terms. The latest email is not automatically accepted. Keep private legal letters out of client replies. Find an attachment by a phrase from its text. A colleague without access finds neither the match nor its count.
 
 <a id="law-009"></a>
