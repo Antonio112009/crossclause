@@ -11,6 +11,7 @@ export type AgentEdit = {
   replacement: string
   reason: string
   expectedEffect: string
+  sources?: string[]
   status: "pending" | "accepted" | "rejected"
   proposalNumber?: number
   appliedRevision?: number

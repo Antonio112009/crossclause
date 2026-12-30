@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react"
 import { Check, TextSearch, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
+import { EditEvidence } from "@/components/legal-research"
 import type { AgentEdit } from "@/lib/agent-edits"
+import type { LegalResearch } from "@/lib/legal-research"
 import { proposalExplanationLimit } from "@/lib/clause-proposals"
 
 type Decision = "accepted" | "rejected"
@@ -20,7 +22,9 @@ export type EditControls = {
   problem?: { id: string; status: "stale" | "invalid" | "unavailable" | "moved" }
 }
 
-export function AgentEditCard({ edit, number, total, ...controls }: EditControls & {
+export function AgentEditCard({ edit, number, total, research, online, ...controls }: EditControls & {
+  research?: LegalResearch
+  online: boolean
   edit: AgentEdit
   number: number
   total: number
@@ -48,6 +52,7 @@ export function AgentEditCard({ edit, number, total, ...controls }: EditControls
       <p><strong>{t("effect")}</strong> <bdi className="whitespace-pre-wrap">{edit.expectedEffect}</bdi></p>
       <p className="document-chat-speaker">{t("judgement")}</p>
     </div>
+    {research && !!edit.sources?.length && <EditEvidence snapshot={research} sources={edit.sources} online={online} />}
     {edit.status === "pending"
       ? <EditDecision key={controls.revision} {...controls} edit={edit} number={number} />
       : <div className="document-chat-speaker">
@@ -133,6 +138,7 @@ function EditDecision({ edit, number, revision, busy, canDecide, selected, revea
         <legend className="float-left w-full font-semibold">{t(rejecting ? "rejectEdit" : "acceptEdit", { number })}</legend>
         <p>{t("clause", { clause: edit.label })}<br />{t("revision", { revision })}</p>
         <p className="text-xs">{t("sharing")}</p>
+        {!!edit.sources?.length && <p className="text-xs">{t("sharedSources", { ids: edit.sources.join(", ") })}</p>}
         {rejecting && <label className="flex min-w-0 flex-col gap-1">
           {t("reason")}
           <textarea required autoFocus rows={3} maxLength={proposalExplanationLimit}

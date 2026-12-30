@@ -135,6 +135,24 @@ With document chat enabled, choose **Sources** to save a private link, title and
 
 External searches are off by default. To offer them, set `CROSSCLAUSE_ONLINE_RESEARCH=1` alongside `CROSSCLAUSE_LOCAL_CHAT=1` and recreate the web service. The browser can then open a new tab for a title search on [legislation.gov.uk](https://www.legislation.gov.uk/) or a keyword search on [Find Case Law](https://caselaw.nationalarchives.gov.uk/). Only enter public search terms. Opening a search sends them to that site and may leave them in browser history. No contract or conversation text is added. Copy a result's official HTTPS address into **Add bookmark** to keep it. Disabling searches leaves saved addresses available as plain text.
 
+### Research a saved clause
+
+The web operator controls the experimental [research assistant](../requirements/evidence.md#law-005). It is off by default. Apply migration `0124` using the usual upgrade procedure. Enable [model requests](#optional-openai-requests) for an approved project with **Drafting and editing**, the question and **Saved clause**. Set these three values in the private Compose environment and recreate the web service with your usual overlays.
+
+```dotenv
+CROSSCLAUSE_LOCAL_CHAT=1
+CROSSCLAUSE_ONLINE_RESEARCH=1
+CROSSCLAUSE_LEGAL_RESEARCH=1
+```
+
+1. Use a synthetic business agreement governed by England and Wales. Set the intended execution and assessment dates in the agreement settings. Pick an assessment date no later than today (UTC). Select a saved clause and open **Chat → Research**.
+2. Ask, for instance, “What could go wrong with this liability cap, and what would you change?” Check the suggested topic. The first catalogue covers negligence, contractual liability limits, late payment, services, goods and third-party rights. Each topic selects two sections. Coverage is deliberately limited.
+3. Choose **Look up sources**. Allow outbound HTTPS from the web service to `www.legislation.gov.uk` and `caselaw.nationalarchives.gov.uk`. The section requests and the court search disclose the topic, assessment date and installation's network address. The publishers do not receive your question or clause. The application reads [dated statutory XML](https://www.legislation.gov.uk/developer/formats/xml) and a single [Find Case Law search feed](https://nationalarchives.github.io/ds-find-caselaw-docs/public). It lists up to three matching case links for human review. No judgment text is downloaded or analysed. Review the [National Archives guidance](https://caselaw.nationalarchives.gov.uk/when-you-need-permission) before enabling this feature for your intended use.
+4. Inspect the statutory text, model input and maximum charge. The model receives the question, saved clause and public section extracts only on confirmation. It cannot browse. A missing statute stops the request. A failed court search is shown separately. If a paid answer has invalid references or edits, the charge still appears in AI usage. Inspect that record before retrying.
+5. Open a cited section to check its wording. Check amendments, territorial extent, exceptions and applicability with a qualified reviewer. Citation matching does not verify the model's interpretation. Open any case separately to check its facts and reasoning. Review each proposed change before accepting or declining it. Both decisions record the edit's cited public section links in the team proposal. The rest of the research stays in the private conversation.
+
+**Rollback.** Set `CROSSCLAUSE_LEGAL_RESEARCH=0` and recreate the web service to stop new assisted lookups. Keep the additive column for existing evidence. Set `CROSSCLAUSE_ONLINE_RESEARCH=0` as well to disable external links. Installation backups retain these settings. Review flags and source permissions before restoring network access. The web operator should reassess the separate pilot switch against [LAW-007](../requirements/evidence.md#law-007) at the M1 source controls review.
+
 <a id="optional-openai-requests"></a>
 ## Optional OpenAI requests
 
