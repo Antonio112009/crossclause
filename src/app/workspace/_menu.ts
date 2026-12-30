@@ -28,6 +28,7 @@ export function workspaceMenu(t: Translate, { id, name, role }: Organisation, pr
     { href: workspace + "/profile", label: t("profile"), also: [workspace + "/bank-details"] },
     { href: workspace + "/members", label: t("members"), also: [workspace + "/ownership"] },
     { href: workspace + "/security", label: t("security") },
+    { href: workspace + "/ai", label: t("ai") },
   ] })
   if (!project) return { workspace, organisationGroups }
 

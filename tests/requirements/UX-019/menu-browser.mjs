@@ -52,12 +52,12 @@ try {
 
   const shared = ["Organisations", "Projects", "Search organisation"]
   assert.deepEqual(await labels(owner), [...shared, "Contracts awaiting my review", "Open drafting questions", "Notifications",
-    "Client directory", "Letterheads", "Company profile", "Members", "Security"])
+    "Client directory", "Letterheads", "Company profile", "Members", "Security", "AI permissions"])
   await capture(owner, "organisation")
   await openEach(owner, organisation, [["Search organisation", "/search"], ["Contracts awaiting my review", "/reviews"],
     ["Open drafting questions", "/questions"], ["Notifications", "/notifications"], ["Client directory", "/clients"],
     ["Letterheads", "/letterheads"], ["Company profile", "/profile"], ["Members", "/members"], ["Security", "/security"],
-    ["Projects", ""]])
+    ["AI permissions", "/ai"], ["Projects", ""]])
 
   await owner.goto(projectUrl)
   const projectSections = [studio, "Contracts", "Folders", "Link map", "Templates", "Search project", "Clients"]

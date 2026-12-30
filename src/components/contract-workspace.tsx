@@ -1636,7 +1636,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           <SavedDraftCheck saved={remote.confirmed} starter={stored.integrityStarter} href={stored.contractHref} unsaved={unsaved} />
         </InspectorPanel>}
         {chat && <InspectorPanel id={inspectorId} tab="chat" labelled hidden={shownTab !== "chat"}>
-          {chatOpened && <DocumentChat source={chat} hidden={shownTab !== "chat"}
+          {chatOpened && <DocumentChat source={chat} hidden={shownTab !== "chat"} modelOptions={stored?.modelChat}
             revision={remote.confirmed.revision} clause={chatOutline?.has(active)
               ? { id: active, label: targetLabel(active, chatOutline) + " · " + targetTitle(active, remote.confirmed.draft.clauses) } : undefined}
             browse={browseChatPassage} />}

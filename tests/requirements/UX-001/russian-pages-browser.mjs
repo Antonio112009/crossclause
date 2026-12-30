@@ -103,7 +103,7 @@ try {
   const project = "/projects/" + scope.projectId
   const contract = project + "/contracts/" + scope.contractId
   const paths = [
-    "", "/bank-details", "/clients", "/letterheads", "/members", "/notifications", "/ownership", "/profile",
+    "", "/ai", "/bank-details", "/clients", "/letterheads", "/members", "/notifications", "/ownership", "/profile",
     "/project-deletions", "/questions", "/reviews", "/search", "/security",
     ...["", "/clients", "/contracts/new", "/folders", "/map", "/people", "/settings", "/settings/check-deletions",
       "/settings/check-deletions/completed", "/settings/deletion-review", "/settings/discussion-review",

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+services:
+  web:
+    secrets: [CROSSCLAUSE_OPENAI_API_KEY]
+    environment:
+      CROSSCLAUSE_OPENAI_PENCE_PER_USD: ${CROSSCLAUSE_OPENAI_PENCE_PER_USD:?Set an accounting rate in whole pence per US dollar}
+
+secrets:
+  CROSSCLAUSE_OPENAI_API_KEY:
+    environment: CROSSCLAUSE_OPENAI_API_KEY

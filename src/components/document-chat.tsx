@@ -6,6 +6,8 @@ import { flushSync } from "react-dom"
 import { ArrowUp, ArrowUpRight, ChevronDown, FileCheck2, Link2, MessageSquarePlus, Server, TextQuote } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
+import { ModelQuestionPanel } from "@/components/model-question"
+import type { ModelChatOptions } from "@/lib/model-chat"
 import type { ClauseId } from "@/lib/contract"
 
 import type { ChatPassage, Conversation, ConversationQuestion } from "@/lib/document-conversation"
@@ -63,8 +65,9 @@ function ProcessingDetails(question: Omit<ConversationQuestion, "id">) {
   </details>
 }
 
-export function DocumentChat({ source, hidden, revision, clause, browse }: {
+export function DocumentChat({ source, hidden, revision, clause, browse, modelOptions }: {
   source: DocumentChatSource
+  modelOptions?: ModelChatOptions
   hidden: boolean
   revision: number
   clause?: { id: ClauseId; label: string }
@@ -74,6 +77,7 @@ export function DocumentChat({ source, hidden, revision, clause, browse }: {
   const messageId = useId()
   const [conversations, setConversations] = useState<Conversation[]>()
   const [selection, setSelection] = useState<string>()
+  const [modelMode, setModelMode] = useState(false)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [attempt, setAttempt] = useState(0)
   const [problem, setProblem] = useState<"loadFailed" | "startFailed" | "sendFailed">()
@@ -197,7 +201,13 @@ export function DocumentChat({ source, hidden, revision, clause, browse }: {
     }
   }
 
+  if (modelMode && modelOptions && !restoring) return <section hidden={hidden} className="document-chat" aria-label={t("tab")}>
+    <ModelQuestionPanel options={modelOptions} revision={revision} clause={clause} close={() => setModelMode(false)} />
+  </section>
   return <section hidden={hidden} className="document-chat" aria-label={t("tab")}>
+    {modelOptions && !restoring && <Button size="sm" variant="outline" disabled={busy}
+      onClick={() => setModelMode(true)}>{t("modelQuestion")}<ArrowUpRight data-icon="inline-end" aria-hidden="true" />
+    </Button>}
     {(!conversations || restoring) && (problem === "loadFailed" ? <div>
       <p role="alert">{t("loadFailed")}</p>
       <Button size="sm" variant="outline" onClick={() => { setProblem(undefined); setAttempt(value => value + 1) }}>{t("retry")}</Button>

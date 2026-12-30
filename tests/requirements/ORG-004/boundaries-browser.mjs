@@ -411,7 +411,25 @@ try {
   const offer = randomUUID()
   const spare = randomUUID()
   assert(await createOrganisationClient(pool, kept, spare, "Spare client"))
+  const aiProject = [organisationId, lost.projectId]
+  const aiRun = [...aiProject, randomUUID()]
+  const approval = "$1, 0, true, 'openai', ARRAY['chat'], ARRAY[$2::uuid], ARRAY['question'], 1024, 30, 100, 10"
+  const reservation = "$1, $2, $3, 1, 'openai', 'chat', ARRAY['question'], 32, 30, 10"
+  async function approveAi(connection) {
+    const { rows } = await connection.query(`SELECT crossclause.save_ai_policy(${approval}) AS saved`, aiProject)
+    assert(rows[0].saved)
+    return []
+  }
   const calls = {
+    save_ai_policy: [approval, aiProject],
+    project_ai_policy: ["$1, $2", aiProject, approveAi],
+    reserve_ai_run: [reservation, aiRun, approveAi],
+    settle_ai_run: ["$1, $2, $3, 7", aiRun, async connection => {
+      await approveAi(connection)
+      const { rows } = await connection.query(`SELECT crossclause.reserve_ai_run(${reservation}) AS result`, aiRun)
+      assert.equal(rows[0].result, "reserved")
+      return []
+    }],
     can_include_company_bank_details: ["$1", [organisationId]],
     can_read_current_company_bank_details: ["$1", [organisationId]],
     read_current_company_bank_details: ["$1", [organisationId]],
@@ -450,7 +468,12 @@ try {
         // The owner prepares valid arguments, so a refusal is about the caller.
         const prepared = await prepare?.(connection) ?? []
         await become(connection, id, organisationId)
-        return granted(await connection.query(`SELECT * FROM crossclause.${name}(${parameters})`, [...values, ...prepared]))
+        const result = await connection.query(`SELECT * FROM crossclause.${name}(${parameters})`, [...values, ...prepared])
+        if (name === "reserve_ai_run") {
+          assert.equal(result.rows[0].reserve_ai_run, person === "owner" ? "reserved" : "denied")
+          return result.rows[0].reserve_ai_run === "reserved"
+        }
+        return granted(result)
       })
       if (allowed !== (person === "owner")) answers.push(`${name} ${person} ${allowed}`)
     }
