@@ -10,7 +10,7 @@ DECLARE
     'clause_proposal_decision', 'clause_change_proposal', 'clause_note_activity', 'clause_note_reaction',
     'clause_rationale', 'clause_reply_receipt', 'contract_clause_link', 'contract_clause_search',
     'contract_edit_receipt', 'contract_experience_check', 'contract_favourite', 'contract_legal_bookmark',
-    'contract_tag', 'document_conversation_turn',
+    'contract_tag', 'document_conversation_turn', 'negotiation_round',
     'dispute_simulation', 'document_export_event', 'word_export_event', 'drafting_question_decision',
     'integrity_assignment_receipt', 'integrity_finding_assignment', 'integrity_finding_decision', 'integrity_run_receipt',
     'project_access_event', 'project_client', 'project_client_link_event', 'project_grant', 'project_invitation',

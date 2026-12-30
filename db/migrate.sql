@@ -1165,4 +1165,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (128);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 129
+) AS apply_negotiation_ledger \gset
+
+\if :apply_negotiation_ledger
+  \ir migrations/0129_negotiation_ledger.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (129);
+\endif
+
 COMMIT;

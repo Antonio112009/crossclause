@@ -18,14 +18,14 @@ export function negotiationsEnabled() {
   return process.env.CROSSCLAUSE_NEGOTIATION === "1"
 }
 
-function authorisedScope(scope: ContractScope) {
+export function authorisedScope(scope: ContractScope) {
   return negotiationsEnabled() && [scope.organisationId, scope.projectId, scope.contractId, scope.actorId]
     .every(id => typeof id === "string" && validUuid(id))
 }
 
 // Read both versions under the same database snapshot. A clause's display
 // number can change between revisions. Only a stable ID identifies the clause.
-async function versions(client: PoolClient, scope: ContractScope, sent?: number, lock = false) {
+export async function versions(client: PoolClient, scope: ContractScope, sent?: number, lock = false) {
   const { rows: [row] } = await client.query<{
     title: string; revision: number; sent: number; saved: Date; original: string; current: string | null
   }>(`
