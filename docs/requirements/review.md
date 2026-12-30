@@ -237,7 +237,11 @@ Extend [template prompts](#rev-010) to free text, schedules and permitted deal f
 
 After edits apply [rerun settings](scenarios.md#sim-006) to offer or execute the same scenario on a new snapshot with identical assumptions. Compare resolved, remaining, newly introduced and unverified risks.
 
-**Acceptance.** Cite a deadline found only in schedule prose without asking again. Adding a deadline without consequences for silence leaves risk open. An interview about late delivery asks what each party must do and what evidence it keeps. Model failure preserves template questions and marks contextual checks skipped.
+**Replay after scenario strengthening.** After accepting a [coordinated scenario set](scenarios.md#sim-003), immediately rerun the local check for the same scenario, side and assumptions on the saved revision. Show the before and after signals as provisional. Keep a free acceptance path. Separately offer acceptance with one automatic, read-only semantic recheck. Obtain explicit approval first with the projected clauses, exact input, destination, model, retention and maximum cost. Use the same role, rule, answers, language, model and depth. Send only after a successful commit and only for the matching attributed revision and approved payload. Use the same disclosure, budget, replay and revocation controls as the first review. Do not send the earlier verdict or initiate another repair. Never charge twice on a retry.
+
+Compare the original and new findings by safeguard with linked evidence, residual risks and follow-up questions. Indicate apparent gains, remaining or new exposure and inconclusive results without claiming a legal resolution. Label both revisions, distinguish later changes and preserve the previous interpretation in the open review. If the recheck cannot run or validation fails, show the saved outcome and mark semantic coverage unconfirmed. Neither undo accepted wording nor automatically retry a paid call.
+
+**Acceptance.** Repair the linked approval and invoicing passages together and show the remaining exception on replay. Reject a modified set or newer base without recording part of it. Rejecting or accepting locally incurs no further charge. Cite a deadline found only in schedule prose without asking again. Adding a deadline without consequences for silence leaves risk open. An interview about late delivery asks what each party must do and what evidence it keeps. Model failure preserves template questions and marks contextual checks skipped.
 
 <a id="rev-014"></a>
 ### REV-014 · M1 · draft · Ask What If

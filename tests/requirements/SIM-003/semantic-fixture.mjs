@@ -32,6 +32,35 @@ export function reading(ru) {
   }
 }
 
+export const updated = [
+  "Except where written sign-off is required, deliverables are deemed approved after five working days without objection.",
+  "The supplier may invoice on deemed approval or on receipt of the required written sign-off.",
+  terms[2],
+]
+
+export function responseFor(payload) {
+  const ru = payload.instructions.includes("in Russian")
+  const result = reading(ru)
+  if (payload.instructions.includes("coordinated change set")) {
+    result.edits = [
+      { clause: "1", original: terms[0], replacement: updated[0],
+        reason: ru ? "В общем правиле не видно исключения." : "The default rule obscures the exception.",
+        expectedEffect: ru ? "Для хостинга сохраняется особый порядок." : "Keep a separate path for hosted services." },
+      { clause: "2", original: terms[1], replacement: updated[1],
+        reason: ru ? "Условие оплаты допускает разные толкования." : "The billing trigger is ambiguous.",
+        expectedEffect: ru ? "Связать право выставить счёт с обоими способами приёмки." : "Cover both routes to invoicing." },
+    ]
+  } else if (JSON.parse(payload.input).clauses[0].text === updated[0]) {
+    result.summary = "Порядок оплаты уточнён, срок ответа по хостингу остаётся открытым."
+    result.findings[0].explanation = "Оба основания для выставления счёта указаны, но подписание акта всё ещё можно отложить."
+    result.findings[0].risk = "Без письменного подтверждения хостинга поставщик пока не сможет выставить счёт."
+    result.findings[0].evidence[0].effect = "Исключение для письменной приёмки указано прямо."
+    result.findings[0].evidence[1].effect = "Момент выставления счёта зависит от способа приёмки."
+    result.findings[0].evidence.forEach((item, i) => { item.quote = updated[i] })
+  }
+  return result
+}
+
 // Preload only the transport in fixture processes. No provider requests leave the local server.
 if (process.env.CROSSCLAUSE_FIXTURE_SERVER_LOG && process.env.CROSSCLAUSE_ORIGIN === process.env.CROSSCLAUSE_URL) {
   const original = globalThis.fetch
@@ -45,6 +74,6 @@ if (process.env.CROSSCLAUSE_FIXTURE_SERVER_LOG && process.env.CROSSCLAUSE_ORIGIN
     appendFileSync(journal, JSON.stringify({ method, url, redirect, payload }) + "\n")
     if (!allowed) return new Response(null, { status: 403 })
     return Response.json({ model: payload.model, status: "completed", usage: { input_tokens: 420, output_tokens: 140 },
-      output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(reading(payload.instructions.includes("in Russian"))) }] }] })
+      output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(responseFor(payload)) }] }] })
   }
 }

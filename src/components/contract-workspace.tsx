@@ -1251,7 +1251,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   </IdentityShell>
 
   const semantic = stored?.reviewScenario && stored.modelChat?.semanticReview
-    ? { review: stored.reviewScenario, models: stored.modelChat } : undefined
+    ? { review: stored.reviewScenario, models: stored.modelChat, decide: stored.decideScenario, onRevision: followRevision }
+    : undefined
   return <div ref={workspace} className="workspace" data-reading={reading} data-stored={Boolean(stored)} data-tabs={Boolean(stored)}
     data-chat-focus={chatFocus || undefined}
     data-menu={stored?.menu && !visibleMenu.collapsed ? "shown" : undefined} data-menu-open={visibleMenu.open || undefined}
