@@ -29,7 +29,7 @@ const slot = "(organisation_id, project_id, contract_id, actor_id, test_id, run_
 
 // Serialise rotation and explicit clearance, even if the caller already holds
 // a shared lock on the checked version of the test.
-async function lockHistory(client: PoolClient, scope: ContractScope, test: TestRef) {
+export async function lockHistory(client: PoolClient, scope: ContractScope, test: TestRef) {
   await client.query("SELECT pg_advisory_xact_lock(hashtextextended('test-runs:' || $1::uuid::text, 0))", [test.id])
   const result = await client.query(`SELECT FROM crossclause.contract_test t WHERE ${current} FOR SHARE`,
     [...keys(scope), test.id, test.version])

@@ -54,7 +54,8 @@ export function MemorySuggestion({ suggestion, data, clientId, clientName, manag
     try {
       const response = await manage({
         action: "remember", fact: { clientId: profile, kind, text: text.trim(), source: source.trim() },
-        ...(previous && { ref: { id: previous.id, version: previous.version } }),
+        ...(previous ? { ref: { id: previous.id, version: previous.version } } :
+          relation === "conflict" ? { conflicts: matches } : {}),
       })
       if (response.status === "memory") {
         record("saved")
@@ -125,6 +126,7 @@ export function MemorySuggestion({ suggestion, data, clientId, clientName, manag
             {t("general")}
           </label>}
           {previous && <p className="smem-meta">{t("replacing", { version: previous.version })}</p>}
+          {!previous && relation === "conflict" && <p className="smem-meta">{t("linkConflicts")}</p>}
           {duplicate && <p role="status">{t("identical")}</p>}
           {error && <p role="alert">{ct("memory." + error)}</p>}
           <div className="smem-row">

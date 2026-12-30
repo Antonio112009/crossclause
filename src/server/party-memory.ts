@@ -109,10 +109,14 @@ export async function manageMemory(pool: Pool, scope: ContractScope, operation: 
   }
   if (operation?.action !== "remember" && operation?.action !== "forget") return { status: "invalid" }
   const { ref } = operation
+  const conflicts = operation.action === "remember" ? operation.conflicts : undefined
+  if (conflicts !== undefined && (ref !== undefined || !Array.isArray(conflicts) ||
+      conflicts.length < 1 || conflicts.length > 100 || !Array.from(conflicts).every(validRef) ||
+      new Set(conflicts.map(item => item.id.toLowerCase())).size !== conflicts.length)) return { status: "invalid" }
   const fact = operation.action === "remember" ? readFact(operation.fact) : null
   if (operation.action === "forget"
     ? !validRef(ref) || !exact(operation, ["action", "ref"])
-    : !fact || !exact(operation, ref === undefined ? ["action", "fact"] : ["action", "fact", "ref"]) ||
+    : !fact || !exact(operation, ["action", "fact", ...(conflicts ? ["conflicts"] : ref ? ["ref"] : [])]) ||
       (ref !== undefined && !validRef(ref))) return { status: "invalid" }
 
   return withOrganisationWrite<MemoryResponse>(pool, scope, async client => {
@@ -134,7 +138,18 @@ export async function manageMemory(pool: Pool, scope: ContractScope, operation: 
         await client.query(`DELETE FROM crossclause.party_memory ${filter}`, identity)
       if (!result.rowCount) return { status: "stale" }
     } else if (fact) {
-      const result = await client.query(`
+      // The editor's write lock covers validation and both inserts. Reject
+      // the whole suggestion if any compared statement has since changed.
+      if (conflicts) {
+        const matches = await client.query(`
+          SELECT FROM jsonb_to_recordset($4::jsonb) r(id uuid, version integer)
+          JOIN crossclause.party_memory p ON (p.fact_id, p.version) = (r.id, r.version)
+          WHERE p.organisation_id = $1 AND p.actor_id = $2 AND p.client_id IS NOT DISTINCT FROM $3
+          FOR SHARE OF p
+        `, [...owner, fact.clientId, JSON.stringify(conflicts)])
+        if (matches.rowCount !== conflicts.length) return { status: "stale" }
+      }
+      const result = await client.query<{ fact_id: string }>(`
         INSERT INTO crossclause.party_memory (organisation_id, client_id, slot, kind, statement, source)
         SELECT $1::uuid, $3::uuid, available.slot, $4, $5, $6
         FROM generate_series(1, 100) AS available(slot)
@@ -142,8 +157,15 @@ export async function manageMemory(pool: Pool, scope: ContractScope, operation: 
           SELECT FROM crossclause.party_memory p WHERE p.organisation_id = $1 AND p.actor_id = $2
             AND p.client_id IS NOT DISTINCT FROM $3 AND p.slot = available.slot
         ) ORDER BY available.slot LIMIT 1
+        RETURNING fact_id
       `, [...owner, fact.clientId, fact.kind, fact.text, fact.source])
       if (!result.rowCount) return { status: "limit" }
+      if (conflicts) {
+        await client.query(`
+          INSERT INTO crossclause.party_memory_conflict (organisation_id, left_id, right_id, right_version)
+          SELECT $1, $2, id, version FROM jsonb_to_recordset($3::jsonb) r(id uuid, version integer)
+        `, [scope.organisationId, result.rows[0].fact_id, JSON.stringify(conflicts)])
+      }
     }
     return response(await visible(client, scope))
   })

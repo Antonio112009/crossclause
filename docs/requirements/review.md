@@ -280,7 +280,15 @@ Show potential losses first. Explain the consequences for us and the other party
 
 **Acceptance for history.** Reopen a saved finding after an unrelated edit and follow the cited revision. Correct a fact and verify the original assessment retains its inputs. Revoke access to a contributing project and hide its results. A duplicate approval, malformed answer or preview must not create a successful run.
 
-**Proposed extensions.** Start a test from a saved situation and offer batch rechecks.
+**Recheck selected agreements.** From the [memory dashboard](workspace.md#org-005), show private tests grouped by editable agreement, their latest check and [reasons to repeat](scenarios.md#sim-006). Allow selection by agreement or individual test. Show outdated linked inputs alongside their current versions. Updating a test to the displayed facts needs a separate explicit decision and must preserve the baseline and old runs. A removed, unlinked or restricted input requires manual review. Explain why a test is blocked and link to Checks. Agreements without tests need a test before assessment.
+
+For up to ten selected tests at once offer a free local comparison or approved AI review. Before execution show the exact checked versions, mode, individual and total maximum cost in GBP, and for AI the destination, model, depth, retention, volume, instructions and content for each call. Use the organisation review preset and the [budget and reservation rules](models.md#mdl-003). Preparing a quote neither records a check nor sends information to a provider. Unknown charges, stale inputs or unavailable permissions cannot be presented as a free or ready AI check. Require a fresh preview if selection, scope, test, evidence, model, tariff or access changes.
+
+One explicit confirmation starts only the quoted checks. Bind the batch to its editor, organisation, exact items, mode and short-lived quote. Recheck every item before starting and at dispatch. Use the same history and validation rules as individual tests. Do not automatically retry or silently switch modes. Report success, failures and unattempted items separately, distinguish known charges from uncertainty and preserve successful checks if a later one fails.
+
+**Acceptance for batches.** Select two agreements, inspect both requests and their total, and confirm once. A changed linked clause, altered selection or revoked permission invalidates the quote. A replay cannot charge twice. A free comparison makes no provider call. If a later call fails, show the first result and the remaining status without prompting a rerun of the whole batch.
+
+**Proposed extensions.** Start a test from a saved situation.
 
 Show each expectation alongside the actual wording, exceptions, missing evidence and [effect on each party](#rev-018). Trace the [chain of affected clauses](connections.md#lnk-012) from the starting point across accessible agreements. Identify the revision of each document checked. After a relevant edit, identify which tests need [rerunning](scenarios.md#sim-006) and let the editor compare results with the same facts and assumptions. Flag a changed fact separately from a change in protection. Mark incomplete checks explicitly if a source is missing or access is lost.
 

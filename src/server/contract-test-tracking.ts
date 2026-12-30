@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import type { PoolClient } from "pg"
 import type {
   ChainPin, HistoryCitation, MemoryData, TestAssessment, TestChain, TestComparison, TestDefinition,
-  TestImpact, TestRef, TestResponse,
+  SavedTest, TestImpact, TestRef, TestResponse,
 } from "../lib/contract-tests.ts"
 import type { ContractScope } from "./contracts.ts"
 import { readTestChain, testSourcesCurrent, type ChainCache } from "./contract-test-chain.ts"
@@ -51,11 +51,11 @@ async function head(client: PoolClient, scope: ContractScope) {
   return row?.revision
 }
 
-export async function testImpact(client: PoolClient, scope: ContractScope, revision: number): Promise<TestResponse> {
+export async function testImpact(client: PoolClient, scope: ContractScope, revision: number, snapshot?: SavedTest[]): Promise<TestResponse> {
   const current = await head(client, scope)
   if (!current) return { status: "denied" }
   if (revision !== current) return { status: "stale" }
-  const saved = await listContractTests(client, scope)
+  const saved = snapshot ?? await listContractTests(client, scope)
   if (!saved.length) return { status: "impact", tests: [] }
   const memory = saved.some(test => test.definition.facts.some(f => f.memory)) ? await readMemory(client, scope) : null
   const latest = await latestTestRuns(client, scope)
