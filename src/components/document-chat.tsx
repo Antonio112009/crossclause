@@ -4,7 +4,7 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { Menu } from "@base-ui/react/menu"
-import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, ChevronDown, ChevronUp, Columns2, FileCheck2, FileSearch, Link2,
+import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, Brain, ChevronDown, ChevronUp, Columns2, FileCheck2, FileSearch, Link2,
   ListChecks, MessageSquare, MessageSquarePlus, MessagesSquare, PanelsLeftBottom, Scale, Search, Server, ShieldAlert,
   TextQuote, X } from "lucide-react"
 import { useFormatter, useTranslations } from "next-intl"
@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button"
 import { ModelQuestionPanel, reviewDraft, type ModelDraft } from "@/components/model-question"
 import type { Editor } from "@tiptap/react"
 import { ChatSources } from "@/components/chat-sources"
+import { SmartMemory } from "@/components/smart-memory"
+import type { RunContractTest } from "@/lib/contract-tests"
 import { ResearchEvidence } from "@/components/legal-research"
 import type { ResearchTopic } from "@/lib/legal-research"
 import { AgentReview, matchesEdit, ReviewLink } from "@/components/agent-review"
@@ -82,7 +84,7 @@ function ProcessingDetails(question: Omit<ConversationQuestion, "id">) {
   </details>
 }
 
-export function DocumentChat({ source, hidden, revision, clause, assessment, browse, modelOptions, contractHref,
+export function DocumentChat({ source, hidden, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
   editor, agentTarget, onRevision, saved, showReview, revealSheet, focusLayout, onlineResearch }: {
   onlineResearch?: boolean
   focusLayout?: { active: boolean; toggle: () => void }
@@ -94,6 +96,9 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
   revealSheet?: () => void
   source: DocumentChatSource
   modelOptions?: ModelChatOptions
+  manageMemory?: RunContractTest
+  extractMemory?: StoredDraft["extractMemory"]
+  memoryChanged: () => void
   contractHref?: string
   hidden: boolean
   revision: number
@@ -115,6 +120,9 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
   const [reviewTurn, setReviewTurn] = useState<string>()
   const [showSources, setShowSources] = useState(false)
   const sourcesButton = useRef<HTMLButtonElement>(null)
+  const memoryButton = useRef<HTMLButtonElement>(null)
+  const [memory, setMemory] = useState<{ session: string; message: string }>()
+  const memoryT = useTranslations("smartMemory")
   const sourcesT = useTranslations("chatSources")
   const reviewLinks = useRef(new Map<string, HTMLButtonElement>())
   const [decisionProblem, setDecisionProblem] = useState<{ id: string; status: "invalid" | "stale" | "unavailable" }>()
@@ -149,7 +157,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
         [finding.title, finding.party, finding.risk, finding.question, ...Object.values(finding.dispute ?? {}),
           ...finding.evidence.map(item => item.quote), item.review?.attack?.opponent ?? ""]
           .some(field => field.toLocaleLowerCase().includes(needle))))) ?? []
-  const canDecide = Boolean(agentTarget && editor && saved && !hidden && !restoring && !showSources)
+  const canDecide = Boolean(agentTarget && editor && saved && !hidden && !restoring && !showSources && !memory)
   function closeSearch() {
     setSearching(false)
     setSearch("")
@@ -267,6 +275,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
       pendingList.current?.abort()
       flushSync(() => {
         setRestoring(true)
+        setMemory(undefined)
         setSimulation(undefined)
         setBusy(false)
         setProblem(undefined)
@@ -416,7 +425,14 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
       <div className="chat-sources-pane">
         <ChatSources target={agentTarget} online={Boolean(onlineResearch)} close={closeSources} />
       </div>}
-    <div className="document-chat-thread" hidden={showSources}
+    {memory && memory.session === current?.id && modelOptions && extractMemory && manageMemory &&
+      <SmartMemory options={modelOptions} manage={manageMemory} extract={extractMemory} hidden={hidden}
+        initial={memory.message} revision={revision} saved={saved}
+        changed={memoryChanged} close={() => {
+          setMemory(undefined)
+          requestAnimationFrame(() => memoryButton.current?.focus({ preventScroll: true }))
+        }} />}
+    <div className="document-chat-thread" hidden={showSources || !!memory}
       data-empty-review={current && !current.messages.length && (modelDraft?.research || modelDraft?.consistency) ? true : undefined}>
       {(!conversations || restoring) && (problem === "loadFailed" ? <div>
         <p role="alert">{t("loadFailed")}</p>
@@ -568,6 +584,12 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
                   </Menu.Positioner>
                 </Menu.Portal>
               </Menu.Root>}
+              {extractMemory && manageMemory && <Button type="button" variant="ghost" size="sm"
+                ref={memoryButton} data-smart-open="" disabled={busy || !saved} aria-label={memoryT("open")}
+                title={saved ? memoryT("title") : modelT("saveFirst")}
+                onClick={() => setMemory({ session: current.id, message: task === "question" ? modelDraft?.question ?? draft : "" })}>
+                <Brain data-icon="inline-start" aria-hidden="true" /><span>{memoryT("open")}</span>
+              </Button>}
               {activeModel ? <Button size="sm" variant="ghost" type="button" aria-label={modelT("back")} title={modelT("back")}
                 disabled={busy} onClick={() => {
                   setAttackSession(undefined)

@@ -36,6 +36,7 @@ export type ModelChatOptions = {
   simulation?: boolean
   experienceGenerator?: boolean
   semanticReview?: boolean
+  memoryExtraction?: boolean
 }
 export type ModelQuestion = {
   conversation: string

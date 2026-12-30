@@ -9,7 +9,7 @@ import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead } from "./organisations.ts"
 import { readProjectAiPolicy, reserveAiRun, settleAiRun } from "./ai-policy.ts"
 import { documentConversationsEnabled, recordModelTurn } from "./document-conversations.ts"
-import { experienceGeneratorEnabled, semanticReviewEnabled, simulationEnabled } from "./chat-enabled.ts"
+import { experienceGeneratorEnabled, memoryExtractionEnabled, semanticReviewEnabled, simulationEnabled } from "./chat-enabled.ts"
 import { conversionRate, inputByteLimit, modelRequestBody, outputLimit, requestModelAnswer } from "./openai.ts"
 import { researchTopics, type ResearchSnapshot } from "../lib/legal-research.ts"
 import { lookUpResearch, researchEnabled } from "./legal-research.ts"
@@ -32,10 +32,12 @@ export async function modelChatOptions(pool: Pool, scope: ContractScope): Promis
   const ids = new Set([...policy.purposes.map(task => modelFor(task, policy.routes)), ...policy.routes?.choices ?? []])
   const models = modelCatalogue().filter(item => ids.has(item.id) && modelConnection(item.id))
   if (!models.length) return
+  const hasReviewModel = models.some(model =>
+    model.id === modelFor("review", policy.routes) || policy.routes?.choices?.includes(model.id))
   const { organisationId, projectId, contractId } = scope
   return { organisationId, projectId, contractId, models, fields: policy.fields, purposes: policy.purposes, routes: policy.routes,
-    ...(semanticReviewEnabled(policy) && models.some(model =>
-      model.id === modelFor("review", policy.routes) || policy.routes?.choices?.includes(model.id)) && { semanticReview: true }),
+    ...(semanticReviewEnabled(policy) && hasReviewModel && { semanticReview: true }),
+    ...(memoryExtractionEnabled(policy) && hasReviewModel && { memoryExtraction: true }),
     ...(experienceGeneratorEnabled(policy) && { experienceGenerator: true }),
     ...(simulationEnabled(policy) && { simulation: true }),
     ...(researchEnabled() && policy.purposes.includes("drafting") && policy.fields.includes("clause") && { research: true }) }

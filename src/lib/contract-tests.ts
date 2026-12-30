@@ -63,7 +63,7 @@ export type MemoryInput = Pick<PartyFact, "kind" | "text" | "source"> & { client
 export type MemoryFact = MemoryInput & TestRef & { updated: string }
 export type MemoryData = { facts: MemoryFact[]; clients: { id: string; name: string }[] }
 export type MemoryOperation =
-  | { action: "memory" }
+  | { action: "memory"; targets?: { projectId: string; contractId: string; clientId: string | null }[] }
   | { action: "remember"; fact: MemoryInput; ref?: TestRef }
   | { action: "forget"; ref: TestRef }
 export type MemoryResponse = ({ status: "memory" } & MemoryData) | { status: "invalid" | "stale" | "denied" | "limit" }
