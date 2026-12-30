@@ -68,6 +68,7 @@ export type NegotiationOffer = {
 }
 
 export type NegotiationProps = {
+  history: import("./negotiation-history.ts").HistoryAccess
   letters: Record<"en-GB" | "ru", Record<string, string>>
   title: string
   href: string

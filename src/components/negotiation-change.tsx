@@ -3,6 +3,9 @@ import { useMemo, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 import { ArrowUpRight, CircleAlert, LockKeyhole, UsersRound } from "lucide-react"
 import { Button } from "./ui/button"
+import { Findings, Flags } from "./negotiation-strategy"
+import type { Concession, RedLine, StrategyFinding } from "@/lib/negotiation-history"
+import type { LocalWarning } from "@/lib/negotiation-warnings"
 import { noteSelectionLimit } from "@/lib/clause-notes"
 import { proposalExplanationLimit, proposalReplacementLimit } from "@/lib/clause-proposals"
 import { rationaleReferenceLimit } from "@/lib/clause-rationale"
@@ -19,6 +22,8 @@ export type ReplyPoint = {
   question?: string
   reason?: string
   counter?: string
+  concession?: Concession
+  agreed?: string
 }
 type Row = {
   change: ReturnChange
@@ -35,6 +40,10 @@ type Row = {
   full: boolean
   update: (patch: Partial<ReplyPoint>) => void
   toggle: () => void
+  strategy?: { checked: boolean; full: boolean; toggle: () => void }
+  findings: StrategyFinding[]
+  flags: LocalWarning[]
+  rules: RedLine[]
 }
 
 function Wording({ sent, change, base }: Pick<Row, "sent" | "change" | "base">) {
@@ -137,24 +146,32 @@ function Share({ sent, base, change, point, source, href, propose, setSharing }:
 }
 
 export function NegotiationChange(row: Row) {
-  const { change, sent, base, point, href, index, checked, toggle, ai, full, update } = row
+  const { change, sent, base, point, href, index, checked, toggle, ai, full, update, strategy, findings, flags, rules } = row
   const t = useTranslations("negotiation")
-  return <article className="neg-sheet neg-stack" data-neg-change={change.kind}>
+  return <article className="neg-sheet neg-stack" data-neg-change={change.kind} id={"neg-change-" + index} tabIndex={-1}>
     <div className="neg-actions">
       <h3>{sent && isClauseId(sent.id)
         ? <a target="_blank" rel="noopener noreferrer" href={contractLink(href, { clause: sent.id, revision: base.sent })}>
           <bdi>{sent.clause}. {sent.heading}</bdi> <ArrowUpRight aria-hidden="true" />
         </a> : t("addition", { index: index + 1 })}</h3>
-      {ai && !point.finding && <label className="neg-line neg-check">
-        <input type="checkbox" data-neg-selected="" disabled={full && !checked} checked={checked} onChange={toggle} />
-        {t("include")}
-      </label>}
+      <div className="neg-line">
+        {ai && !point.finding && <label className="neg-line neg-check">
+          <input type="checkbox" data-neg-selected="" disabled={full && !checked} checked={checked} onChange={toggle} />
+          {t("include")}
+        </label>}
+        {strategy && <label className="neg-line neg-check">
+          <input type="checkbox" data-neg-strategy-selected="" disabled={strategy.full && !strategy.checked}
+            checked={strategy.checked} onChange={strategy.toggle} />{t("strategy.select")}
+        </label>}
+      </div>
     </div>
     <p className={change.uncertain ? "neg-warning" : "neg-small"}>
       {t(`kind.${change.kind}`)}{change.uncertain && <> · {t("uncertain")}</>}
     </p>
     <Wording sent={sent} base={base} change={change} />
+    <Flags flags={flags.filter(flag => flag.source === "client")} rules={rules} />
     {point.finding && <Assessment finding={point.finding} model={point.model} index={index} />}
+    <Findings findings={findings} />
     <div className="neg-answer neg-stack">
       <label className="neg-field">{t("position")}
         <select data-neg-position="" value={point.position}
@@ -168,19 +185,40 @@ export function NegotiationChange(row: Row) {
           value={point.subject ?? ""} onChange={event => update({ subject: event.target.value })} />
       </label>}
       {(point.position === "counter" || point.position === "decline") && <label className="neg-field">{t("why")}
-        <textarea data-neg-why="" required rows={2} spellCheck={false} dir="auto" value={point.reason ?? ""}
+        <textarea data-neg-why="" required rows={2} maxLength={2000} spellCheck={false} dir="auto" value={point.reason ?? ""}
           onChange={event => update({ reason: event.target.value })} />
       </label>}
       {point.position === "counter" && <label className="neg-field">{t("wording")}
-        <textarea data-neg-counter="" required rows={3} spellCheck={false} dir="auto" value={point.counter ?? ""}
+        <textarea data-neg-counter="" required rows={3} maxLength={1500} spellCheck={false} dir="auto" value={point.counter ?? ""}
           onChange={event => update({ counter: event.target.value })} />
       </label>}
       {point.position === "clarify" && <label className="neg-field">{t("ask")}
-        <textarea data-neg-question="" required rows={2} spellCheck={false} dir="auto" value={point.question ?? ""}
+        <textarea data-neg-question="" required rows={2} maxLength={2000} spellCheck={false} dir="auto" value={point.question ?? ""}
           onChange={event => update({ question: event.target.value })} />
       </label>}
+      <Flags flags={flags.filter(flag => flag.source === "position")} rules={rules} />
       {sent ? <Share {...row} sent={sent} /> : (point.position === "accept" || point.position === "counter") &&
         <p className="neg-small">{t("manualShare")}</p>}
+    </div>
+    <div className="neg-stack neg-concession">
+      <div className="neg-pair">
+        <label className="neg-field">{t("rounds.concession")}
+          <select data-neg-concession="" value={point.concession ?? "none"}
+            onChange={event => update({ concession: event.target.value as Concession })}>
+            {(["none", "us", "them", "both"] as const).map(key => <option value={key} key={key}>{t(`rounds.concessions.${key}`)}</option>)}
+          </select>
+        </label>
+        <label className="neg-line neg-check">
+          <input type="checkbox" data-neg-agreed-toggle="" checked={point.agreed !== undefined}
+            onChange={event => update({ agreed: event.target.checked ? "" : undefined })} />{t("rounds.confirm")}
+        </label>
+      </div>
+      {point.agreed !== undefined && <label className="neg-field">{t("rounds.agreed")}
+        <textarea data-neg-agreed="" required maxLength={2000} spellCheck={false} dir="auto" value={point.agreed}
+          rows={3} onChange={event => update({ agreed: event.target.value })} />
+      </label>}
+      <p className="neg-small">{t(point.agreed === undefined ? "rounds.unconfirmed" : sent ? "rounds.baseline" : "rounds.unmatched")}</p>
+      <Flags flags={flags.filter(flag => flag.source === "agreed")} rules={rules} />
     </div>
   </article>
 }

@@ -80,12 +80,12 @@ The [editor evaluation](docs/editor.md) records the prototype trials and the M0 
 Expand a work package to inspect individual checks. Ticks follow the [evidence rules](docs/verification.md). The [latest workflow run](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) checks this committed snapshot.
 
 <!-- progress:start -->
-**69 of 155 requirements verified.**
+**69 of 157 requirements verified.**
 
 | Milestone | Confirmed | Open |
 | --- | ---: | ---: |
 | M0 | 68 / 68 | 0 |
-| M1 | 1 / 83 | 82 |
+| M1 | 1 / 85 | 84 |
 | M2 | 0 / 4 | 4 |
 
 <details>
@@ -298,13 +298,15 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 </details>
 
 <details>
-<summary>M1 · M · Negotiations — 0/5</summary>
+<summary>M1 · M · Negotiations — 0/7</summary>
 
 - [ ] [DOC-016](docs/requirements/drafting.md#doc-016) Consolidate amendments as at a date · `draft` · `untested`
 - [ ] [DOC-020](docs/requirements/drafting.md#doc-020) Follow versions across a contract set · `draft` · `untested`
 - [ ] [NEG-001](docs/requirements/negotiation.md#neg-001) Record the sent version and receive a response · `draft` · `partial`
 - [ ] [NEG-002](docs/requirements/negotiation.md#neg-002) Assess client changes · `draft` · `partial`
 - [ ] [NEG-003](docs/requirements/negotiation.md#neg-003) Prepare a counterproposal and reply · `draft` · `partial`
+- [ ] [NEG-004](docs/requirements/negotiation.md#neg-004) Keep the negotiation history of an agreement · `draft` · `partial`
+- [ ] [NEG-005](docs/requirements/negotiation.md#neg-005) Check the negotiating position against company red lines · `draft` · `partial`
 
 </details>
 

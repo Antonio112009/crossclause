@@ -31,7 +31,7 @@ Each section owns its requirements. Every action has an ID, milestone, status an
 - **Project to review** — [Folders](workspace.md#org-011) → [Views and pins](workspace.md#org-012) → [Selection actions](interface.md#ux-011) → [Chat sessions](assistant.md#ast-005) → [@ mentions](assistant.md#ast-006) → [Contract Overview](review.md#rev-019).
 - **From Home to a clause** — [Company cards](interface.md#ux-005) → [New contract](interface.md#ux-008) → [Outline and thumbnails](interface.md#ux-006) → [Suggestions](interface.md#ux-009) → [Inspector](interface.md#ux-007).
 - **Dispute and replay** — [Simulation](scenarios.md#sim-001) → [Company experience](scenarios.md#sim-004) → [Edit impact](scenarios.md#sim-005) → [Budget](models.md#mdl-003).
-- **Negotiations** — [Client profile](workspace.md#org-010) → [Incoming changes](negotiation.md#neg-001) → [Reply](negotiation.md#neg-003) → [History](drafting.md#doc-014) → [Consolidation](drafting.md#doc-016).
+- **Negotiations** — [Client profile](workspace.md#org-010) → [Incoming changes](negotiation.md#neg-001) → [Reply](negotiation.md#neg-003) → [Rounds](negotiation.md#neg-004) → [Red lines](negotiation.md#neg-005) → [History](drafting.md#doc-014) → [Consolidation](drafting.md#doc-016).
 - **Legal updates** — [Sources](evidence.md#law-007) → [Affected clauses](evidence.md#law-009) → [Impact](evidence.md#law-010) → [Feedback](evidence.md#law-011).
 - **Workspace** — [Tabs](interface.md#ux-003) → [Global search](connections.md#lnk-009) → [Translation](interface.md#ux-002).
 - **Client copy** — [Template](templates.md#tpl-001) → [Presentation](templates.md#tpl-002) → [Reading](operations.md#ops-006) → [Preview](drafting.md#doc-009) → [Export](drafting.md#doc-006).

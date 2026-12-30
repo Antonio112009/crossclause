@@ -3,7 +3,7 @@ import { depthFor, modelFor, openAiModels, reasoningDepths, type ModelChoice, ty
 
 export const aiProviders = ["ollama", "openai", "anthropic", "gemini", "openrouter", "compatible"] as const
 export const aiPurposes = ["chat", "drafting", "review", "translation"] as const
-export const aiFields = ["question", "clause", "document", "history"] as const
+export const aiFields = ["question", "clause", "document", "history", "negotiation"] as const
 
 export type AiProvider = typeof aiProviders[number]
 export type AiPurpose = typeof aiPurposes[number]

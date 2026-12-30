@@ -47,7 +47,7 @@ export type ModelQuestion = {
   route?: string
   depth?: ReasoningDepth
   purpose: AiPurpose
-  field: Exclude<AiField, "history">
+  field: Exclude<AiField, "history" | "negotiation">
   revision: number
   clause?: string
   question: string

@@ -117,9 +117,13 @@ Change one fictional source section. With models off, check alerts link to affec
 <a id="m"></a>
 ## M. Negotiation and revision history
 
-[NEG-001](requirements/negotiation.md#neg-001) · [NEG-002](requirements/negotiation.md#neg-002) · [NEG-003](requirements/negotiation.md#neg-003) · [DOC-016](requirements/drafting.md#doc-016)
+[NEG-001](requirements/negotiation.md#neg-001) · [NEG-002](requirements/negotiation.md#neg-002) · [NEG-003](requirements/negotiation.md#neg-003) · [NEG-004](requirements/negotiation.md#neg-004) · [NEG-005](requirements/negotiation.md#neg-005) · [DOC-016](requirements/drafting.md#doc-016)
 
 Give the assistant a text PDF with a single proposed paragraph. Select the sent payment clause and check that the other clauses are untouched. With a synthetic model, upload a tracked Word return changing payment from 14 to 45 days and omitting the liability cap. Select the sent revision, then inspect the current draft's later change to the cap. Check both sides of each risk. Request a 21-day counter and clarification of the missing cap in an English reply from the Russian interface. The team should see only an explicitly recorded proposal. Confirm that no private assessment, round label or later internal wording enters the reply. Change the position and check that the old reply cannot be copied with the copy button. Check that a withdrawn grant prevents further analysis.
+
+Set a 30-day maximum as owner. Record 21 days as agreed with a concession. Reopen the history as a second editor. Check the author, revisions and exact agreement. An open 35-day counter to a 45-day request should flag two separate risks. Change the letter to 28 days. Check that the limit warning clears while the earlier agreement still triggers a warning. Confirm that a follow-up clears both marks and that an unchanged sent clause can be explicitly confirmed. Try an identical retry, concurrent append, withdrawn grant, archived project and purge.
+
+With only conversation history enabled, check that the model cannot receive negotiation details. Grant negotiation history separately. Preview a synthetic strategy assessment. Exclude the prior letter, editor identity and unrelated clauses. Change a company limit and try to use the former confirmation. Start a fresh request, record a competing round during dispatch and ensure that usage is counted while the result is withheld. Keep internal guidance out of the letter and proposal.
 
 After sending V2 edit the price locally. Import a reply to V2 with Word revisions and a competing price edit. Compare with V3, partly agree and explain a rejection. Exclude private notes and verify nothing was sent. Mark the agreed snapshot signed without a file. Apply three amendments on different dates. Verify attribution, lineage and historical integrity in the consolidated view.
 

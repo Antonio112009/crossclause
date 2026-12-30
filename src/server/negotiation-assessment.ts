@@ -11,7 +11,7 @@ export function validRevision(value: number) {
 const language = (locale: string) => locale === "ru" ? "Russian" : "British English"
 const validLocale = (locale: string) => locale === "ru" || locale === "en-GB"
 
-function validChange(change: ReturnChange) {
+export function validChange(change: ReturnChange) {
   if (!exact(change, ["clause", "kind", "incoming", "uncertain"]) || typeof change.incoming !== "string" ||
       typeof change.uncertain !== "boolean" || change.incoming.length > incomingLimit ||
       /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\ud800-\udfff]/u.test(change.incoming)) return false

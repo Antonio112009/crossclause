@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { ArrowLeft, ArrowRight, ArrowUpRight, FileCheck2, FileUp, GitCompareArrows, LockKeyhole } from "lucide-react"
 import { Button } from "./ui/button"
+import { NegotiationHistory } from "./negotiation-history"
 import { NegotiationReview } from "./negotiation-review"
 import { contractLink } from "@/lib/contract-links"
 import { compareReturn } from "@/lib/negotiation-diff"
@@ -29,6 +30,9 @@ export function NegotiationWorkspace(props: NegotiationProps) {
   const [failed, setFailed] = useState(false)
   const [pending, setPending] = useState<"file" | "version">()
   const [changes, setChanges] = useState<ReturnChange[]>()
+  const [ledger, setLedger] = useState(props.history.initial)
+  const [busy, setBusy] = useState(false)
+  const [refreshError, setRefreshError] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const lock = useRef(false)
@@ -87,6 +91,15 @@ export function NegotiationWorkspace(props: NegotiationProps) {
     requestAnimationFrame(() => heading.current?.focus())
   }
 
+  async function refresh() {
+    const data = await props.history.refresh().catch(() => null)
+    setRefreshError(!data)
+    // Discard private previews and advice whenever we lose confirmation of
+    // the current versions, including after a successful write.
+    setLedger(previous => data ?? { ...previous })
+  }
+  const access = { ledger, history: props.history, refresh, busy, setBusy }
+
   return <main className="neg-workspace">
     <header className="neg-mast">
       <div className="neg-line">
@@ -98,11 +111,14 @@ export function NegotiationWorkspace(props: NegotiationProps) {
     <div className="neg-page">
       <div className="neg-title">
         <h1 tabIndex={-1} ref={heading}>{t("title")}</h1>
-        {changes && <Button type="button" variant="outline" data-neg-reset="" onClick={() => {
+        {changes && <Button type="button" variant="outline" disabled={busy} data-neg-reset="" onClick={() => {
           if (!changes.length || window.confirm(t("resetConfirm"))) show()
         }}><ArrowLeft data-icon="inline-start" aria-hidden="true" />{t("editSource")}</Button>}
       </div>
-      {changes ? <NegotiationReview {...props} base={base} changes={changes} source={source.trim() || t("sourceDefault")} />
+      <NegotiationHistory access={access} href={href} />
+      {refreshError && <p role="alert">{t("rounds.refreshError")}</p>}
+      {changes ? <NegotiationReview {...props} access={access}
+        base={mode === "extract" ? { ...base, clauses: base.clauses.filter(item => item.clause === target) } : base} changes={changes} source={source.trim()} />
         : <fieldset className="neg-intake" disabled={!!pending}>
           <section className="neg-sheet neg-stack">
             <h2><FileCheck2 aria-hidden="true" />{t("baseline")}</h2>
