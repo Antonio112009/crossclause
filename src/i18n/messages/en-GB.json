@@ -1,5 +1,37 @@
 {
   "semanticReview": {
+    "strengthen": "Suggest coordinated edits to strengthen our position",
+    "draftDisclosure": "Send the scenario and all saved clauses for one review with suggested edits. Nothing changes until you accept the set.",
+    "noEdits": "The model proposed no changes. Check the open questions before relying on this wording.",
+    "set": "{count, plural, one {One proposed edit} other {# edits to review together}}",
+    "sharing": "Your team will see the edits, reasons, effects, your name and decision, including any rejection reason. Check these for sensitive details before accepting or rejecting. The assessment stays private.",
+    "accept": "Apply all · Local check £0",
+    "recheck": "Preview a paid AI recheck",
+    "reject": "Reject all",
+    "projected": "Proposed revision {revision} · {role}",
+    "recheckNotice": "Apply all edits together, then send the revised agreement once to review the same scenario. The request expires five minutes after preparation. The edits will stay saved even if the check expires or fails.",
+    "confirmReplay": "Apply all and send for recheck",
+    "saving": "Recording your decision and checking the outcome…",
+    "accepted": "All edits saved in revision {revision}",
+    "rejected": "All edits rejected. The decision is recorded and the wording is unchanged.",
+    "local": "Provisional local check · Revision {before} — {oldSignal} → Revision {after} — {newSignal}",
+    "later": "A newer revision ({revision}) is available. Start a new review for the current wording.",
+    "noRecheck": "No AI recheck requested. The analysis below refers to the earlier wording.",
+    "unconfirmed": "AI recheck unconfirmed. The earlier analysis is shown below.",
+    "change": {
+      "gain": "Protection may have improved",
+      "new": "Possible new exposure",
+      "remaining": "Risk remains",
+      "unverified": "Comparison inconclusive",
+      "steady": "Potential safeguard still present"
+    },
+    "decisionErrors": {
+      "stale": "The draft or scenario changed. Start a new review before deciding.",
+      "invalid": "The decision could not be validated. Review the scenario again.",
+      "expired": "The proposal or recheck approval expired. Start a new review.",
+      "denied": "Check your editing and drafting permissions before starting another review.",
+      "unavailable": "The outcome is uncertain. Check the agreement history and AI usage before retrying."
+    },
     "title": "Review meaning with AI",
     "scope": "Review the whole of revision {revision} for the selected party ({role}). AI can trace related clauses, exceptions and gaps. Preview the request before deciding whether to send it.",
     "side": "Protected party for this review",

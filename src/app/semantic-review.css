@@ -28,7 +28,8 @@
 }
 .semantic-review .semantic-summary { color: var(--foreground); font-weight: 500; font-size: 15px; }
 .semantic-verdict { color: var(--primary); font-size: 13px; }
-.semantic-finding:is([data-semantic-coverage=adverse], [data-semantic-coverage=conflict]) .semantic-verdict {
+.semantic-finding :is([data-semantic-coverage=adverse], [data-semantic-coverage=conflict]) .semantic-verdict,
+.semantic-finding[data-semantic-change=new] > div:first-child .semantic-verdict {
   color: var(--semantic-risk);
 }
 .semantic-finding h5 { font-size: 15px; font-weight: 620; }
@@ -44,11 +45,24 @@
 .semantic-citations li:not(:last-child)::after {
   content: ""; position: absolute; left: 3px; top: 15px; bottom: -7px; width: 2px; background: var(--border);
 }
-.semantic-citations a { color: var(--primary); font-size: 13px; font-weight: 560; }
-.semantic-citations a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.semantic-citations svg { display: inline; width: 13px; height: 13px; vertical-align: middle; }
+.semantic-review a { color: var(--primary); font-size: 13px; font-weight: 560; }
+.semantic-review a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.semantic-review a svg { display: inline; width: 13px; height: 13px; vertical-align: middle; }
 .semantic-citations blockquote { margin-block: 6px; font: 15px/1.5 var(--serif); white-space: pre-wrap; }
 .semantic-citations p { color: var(--soft); font-size: 13px; }
+.semantic-settings .semantic-strengthen {
+  flex-basis: 100%; display: flex; align-items: flex-start; gap: 8px; padding-block: 5px; cursor: pointer;
+}
+.semantic-review .semantic-strengthen input { flex: none; margin-top: 2px; }
+.semantic-pair { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); align-items: start; }
+.semantic-pair [data-semantic-phase] { border-top: 1px solid var(--border); padding-top: 12px; }
+.semantic-edit, .semantic-outcome { padding: 14px; border-radius: 8px; background: var(--background); }
+.semantic-review .semantic-sharing { color: var(--foreground); }
+.semantic-actions:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.semantic-review [data-semantic-reason] {
+  display: block; width: 100%; min-height: 72px; resize: vertical; margin-block: 5px 0; padding: 8px;
+  border-radius: 7px; border: 1px solid var(--soft); background: var(--background); font-size: 14px; font-weight: 400;
+}
 @media (pointer: coarse) {
   .semantic-review button, .semantic-review .semantic-settings select { min-height: 44px; }
 }

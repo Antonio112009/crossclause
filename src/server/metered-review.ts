@@ -25,6 +25,9 @@ type ReviewInput = { route: string; depth: ReasoningDepth; revision: number }
 
 type ReviewJob<T> = {
   binding: readonly (string | number)[]
+  // Only used to disclose and sign a projected successor. Dispatch still
+  // requires the real, saved successor and the exact same request body.
+  previewNext?: boolean
   instructions: string
   fields: ["question"] | ["question", "document"]
   enabled: (policy: AiPolicy) => boolean
@@ -35,7 +38,7 @@ type ReviewJob<T> = {
 type MeteredReview<T> =
   | { status: "preview"; model: string; provider: string; origin: string; depth: ReasoningDepth; retentionDays: number;
       instructions: string; input: string; bytes: number; maxPence: number; approval: string; data: T }
-  | { status: "completed"; data: T; text: string; model: string; pence: number }
+  | { status: "completed"; data: T; text: string; model: string; pence: number; created: string; version: number }
   | { status: "denied" | "invalid" | "budget" | "size" | "retention" | "expired" | "duplicate" | "unavailable" |
       "uncertain" | "withheld" }
 
@@ -50,6 +53,7 @@ export async function runMeteredReview<T>(pool: Pool, scope: ContractScope, secr
   if (typeof request.route !== "string" || !reasoningDepths.includes(request.depth) ||
       !Number.isInteger(request.revision) || request.revision < 1 || request.revision > 2_147_483_647) return { status: "invalid" }
   const { revision, route, depth } = request
+  if (job.previewNext && approval !== undefined) return { status: "invalid" }
   const grant = await readProjectAiPolicy(pool, scope)
   if (!grant || !job.enabled(grant.policy)) return { status: "denied" }
   const { policy, version } = grant
@@ -83,7 +87,7 @@ export async function runMeteredReview<T>(pool: Pool, scope: ContractScope, secr
   const maxPence = estimatedPence(choice, rate, bytes + 512, outputLimit)
   if (maxPence > policy.runPence) return { status: "budget" }
   const sign = (id: string, issued: string) => createHmac("sha256", secret).update(JSON.stringify([
-    job.binding, id, issued, actorId, organisationId, projectId, contractId, created, revision,
+    job.binding, id, issued, actorId, organisationId, projectId, contractId, created, job.previewNext ? revision + 1 : revision,
     version, route, choice, key, rate, maxPence, body,
   ])).digest("base64url")
   if (approval === undefined) {
@@ -119,5 +123,5 @@ export async function runMeteredReview<T>(pool: Pool, scope: ContractScope, secr
   const pence = estimatedPence(choice, rate, tokens.inputTokens, tokens.outputTokens)
   if (!await settleAiRun(pool, scope, id, pence, { model, ...tokens }).catch(() => false)) return { status: "uncertain" }
   if (!job.enabled(policy) || await withOrganisationRead(pool, scope, current).catch(() => null) !== created) return { status: "withheld" }
-  return { status: "completed", text, model, data, pence }
+  return { status: "completed", text, model, data, pence, created, version }
 }

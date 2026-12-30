@@ -7,7 +7,7 @@ import { getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { workspaceMenu } from "@/app/workspace/_menu"
 import { manageCompanyExperience } from "@/server/company-experience"
-import { reviewScenario } from "@/app/workspace/review-scenario"
+import { confirmScenarioDecision, reviewScenario } from "@/app/workspace/review-scenario"
 import { generateScenario } from "@/app/workspace/generate-scenario"
 import { companyExperience } from "@/app/workspace/company-experience"
 import { scenarioBasis } from "@/app/workspace/scenario-basis"
@@ -137,6 +137,8 @@ export default async function ContractPage({ params, searchParams }: {
     loadScenarioBasis: canEdit ? scenarioBasis.bind(null, organisationId, projectId, contractId) : undefined,
     agentTarget: canEdit && documentConversationsEnabled() ? { organisationId, projectId, contractId } : undefined,
     modelChat,
+    decideScenario: modelChat?.semanticReview && modelChat.purposes.includes("drafting")
+      ? confirmScenarioDecision.bind(null, organisationId, projectId, contractId) : undefined,
     reviewScenario: modelChat?.semanticReview ? reviewScenario.bind(null, organisationId, projectId, contractId) : undefined,
     generateScenario: modelChat?.experienceGenerator ? generateScenario.bind(null, organisationId, projectId, contractId) : undefined,
     variableSources: canEdit ? {

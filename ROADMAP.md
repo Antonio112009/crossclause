@@ -284,7 +284,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 <summary>M1 · L · Scenarios — 0/11</summary>
 
 - [ ] [REV-012](docs/requirements/review.md#rev-012) Attack My Contract · `draft` · `partial`
-- [ ] [REV-013](docs/requirements/review.md#rev-013) Clarify contextual risks and replay scenarios · `draft` · `untested`
+- [ ] [REV-013](docs/requirements/review.md#rev-013) Clarify contextual risks and replay scenarios · `draft` · `partial`
 - [ ] [REV-014](docs/requirements/review.md#rev-014) Ask What If · `draft` · `untested`
 - [ ] [REV-015](docs/requirements/review.md#rev-015) Change one assumption in conversation · `draft` · `untested`
 - [ ] [REV-016](docs/requirements/review.md#rev-016) Map scenario coverage · `draft` · `untested`

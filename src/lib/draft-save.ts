@@ -58,6 +58,7 @@ export type StoredDraft = {
   modelChat?: import("./model-chat.ts").ModelChatOptions
   draftingGuidance?: DraftingGuidance
   initialExperience?: import("./company-experience").CompanyExperienceProps["initial"]
+  decideScenario?: import("./semantic-scenario").DecideScenario
   reviewScenario?: import("./semantic-scenario").ReviewScenario
   generateScenario?: import("./custom-scenario").GenerateScenario
   manageExperience?: import("./company-experience").ManageExperience

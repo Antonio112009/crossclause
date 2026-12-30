@@ -218,7 +218,9 @@ function ExperiencePanel({ semantic, briefRole, href, revision, draft, generate,
   const changing = useRef(false)
   const open = !!page
   const current = latest?.revision === revision ? latest : undefined
-  const report = prior ?? current
+  // Keep the last labelled result mounted through a head refresh. An accepted
+  // batch may advance the live editor before its recheck arrives.
+  const report = prior ?? (semantic && open ? latest : current)
   const warnings = current?.findings.filter(attention).length ?? 0
   const notice = warnings && !error ? t("notice", { count: warnings, revision }) : undefined
 
@@ -290,8 +292,8 @@ function ExperiencePanel({ semantic, briefRole, href, revision, draft, generate,
   const blocked = busy || Boolean(error)
   const aiAvailable = generate && models?.experienceGenerator
   function renderReview({ id, version }: ExperienceRule) {
-    if (!semantic || error || !current || (page === "results" && report?.revision !== revision) ||
-        !current.rules.some(rule => rule.id === id && rule.version === version && rule.state === "active")) return null
+    if (!semantic || error || (page === "results" && prior && prior.revision !== revision) ||
+        !latest?.rules.some(rule => rule.id === id && rule.version === version && rule.state === "active")) return null
     return <SemanticReview access={semantic} href={href} role={protectedRole(briefRole)}
       revision={revision} unsaved={unsaved} target={{ kind: "company", id, version }} />
   }
