@@ -89,6 +89,7 @@ expect_setting CROSSCLAUSE_LOCAL_CHAT "${CROSSCLAUSE_LOCAL_CHAT:-0}" installatio
 expect_setting CROSSCLAUSE_DISPUTE_SIMULATION "${CROSSCLAUSE_DISPUTE_SIMULATION:-0}" installation.env
 expect_setting CROSSCLAUSE_EXPERIENCE_GENERATOR "${CROSSCLAUSE_EXPERIENCE_GENERATOR:-0}" installation.env
 expect_setting CROSSCLAUSE_SEMANTIC_REVIEW "${CROSSCLAUSE_SEMANTIC_REVIEW:-0}" installation.env
+expect_setting CROSSCLAUSE_NEGOTIATION "${CROSSCLAUSE_NEGOTIATION:-0}" installation.env
 expect_setting CROSSCLAUSE_LEGAL_RESEARCH "${CROSSCLAUSE_LEGAL_RESEARCH:-0}" installation.env
 expect_setting CROSSCLAUSE_ONLINE_RESEARCH "${CROSSCLAUSE_ONLINE_RESEARCH:-0}" installation.env
 expect_setting compose_project "$project" installation-info.txt

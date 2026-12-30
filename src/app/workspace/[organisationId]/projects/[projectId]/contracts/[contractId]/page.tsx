@@ -129,6 +129,7 @@ export default async function ContractPage({ params, searchParams }: {
     projectHref,
     projectSearchHref: project.archivedAt ? undefined : `/workspace/${organisationId}/search?project=${projectId}`,
     versionsHref: contractHref + "/versions",
+    negotiationHref: canEdit && process.env.CROSSCLAUSE_NEGOTIATION === "1" ? contractHref + "/negotiation" : undefined,
     copySubstitutions,
     chatHref: canEdit && documentConversationsEnabled() ? contractHref + "/chat" : undefined,
     onlineResearch: canEdit && documentConversationsEnabled() && process.env.CROSSCLAUSE_ONLINE_RESEARCH === "1",

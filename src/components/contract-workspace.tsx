@@ -14,7 +14,7 @@ import { flushSync } from "react-dom"
 import { useRouter } from "next/navigation"
 import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Download, FileText,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Download, FileText, MessagesSquare,
   IndentDecrease, IndentIncrease, ListTree, MessageSquare, MessageSquareOff, Moon, Network, PanelRight, Pencil, Plus, Printer, Sun, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -164,6 +164,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const viewText = useTranslations("editorView")
   const appearance = useTranslations("editorAppearance")
   const inspectorText = useTranslations("editorInspector")
+  const negotiationText = useTranslations("negotiation")
   const proposalText = useTranslations("clauseProposal")
   const copyReviewText = useTranslations("clientPreview.copyReview")
   const copyReviewDialog = useRef<HTMLDialogElement>(null)
@@ -1683,6 +1684,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </InspectorPanel>}
         {canWrite && stored && <InspectorPanel id={inspectorId} tab="checks" labelled hidden={shownTab !== "checks"}>
           <SavedDraftCheck saved={remote.confirmed} starter={stored.integrityStarter} href={stored.contractHref} unsaved={unsaved} />
+          {stored.negotiationHref && <Button type="button" variant="outline" disabled={unsaved} data-neg-open=""
+            onClick={() => window.location.assign(stored.negotiationHref!)}>
+            <MessagesSquare data-icon="inline-start" aria-hidden="true" />{negotiationText("title")}
+          </Button>}
           {stored.loadScenarioBasis && <ScenarioChecks semantic={semantic} onNotice={setScenarioNotice} saved={remote.confirmed} load={stored.loadScenarioBasis}
             href={stored.contractHref} unsaved={unsaved} />}
           {stored.manageExperience && <CompanyExperience initial={stored.initialExperience} visible={shownTab === "checks"}
