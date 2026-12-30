@@ -195,6 +195,15 @@ To stop new reviews, remove the project's review or whole document permission. W
 
 To roll back, restore the previous web image. There is no scenario data migration or separate worker to reverse.
 
+**Company experience.** Apply migration `0127` before starting the updated web service. [Company checks](../requirements/scenarios.md#sim-004) use PostgreSQL and local English wording checks. No model, credentials or background worker are needed. Each organisation starts with no rules enabled.
+
+1. Open **Checks → Company experience → New check** in a live draft. Describe a past incident in English or Russian, then choose **Suggest check**. Alternatively, select an event directly. The original note stays in the open form. Verify the generic event, safeguards and scope in the preview.
+2. Propose the check for the owner to review in **Rule library**. An owner can activate it directly after confirming the organisation and scope. Up to 32 proposed, active or paused rules can coexist. Choose **All contracts** to catch missing topics. Choosing **Contracts mentioning this event** can miss relevant cases when the wording is unfamiliar.
+3. On creation and each subsequent save the web service scans the saved contract once for all active checks. Existing revisions are unchanged. Review the results by revision and follow the numbered links. Signals look for the event and safeguard in the same English sentence. A missing or conflicting signal calls for inspection. A possible match does not establish legal protection.
+4. Pause or withdraw a rule to stop future checks. Withdrawal is permanent. Earlier results stay with their contract revisions. Project purging removes those results. The shared catalogue and attributed decisions remain with the organisation.
+
+For rollback, stop writes and restore the previous web image. Leave the additive tables in place to retain earlier evidence. Revisions saved by an older image will have no company checks. On upgrade the next save uses the currently active rules.
+
 **Dispute Simulation.** Apply migration `0126` before upgrading the web service. It creates private proceedings linked to a saved revision and an editor's document conversation. The web operator controls this optional M1 feature under [SIM-001](../requirements/scenarios.md#sim-001). Keep its separate switch off until the installation is ready for multiple paid requests. With a configured model connection, set these values in the private installation environment and recreate the web service with your usual overlays.
 
 ```dotenv

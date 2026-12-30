@@ -9,6 +9,7 @@ import { governingLawName, parseGoverningLaw, type GoverningLaw } from "../lib/g
 import { pinRequiredOutline } from "../lib/project-template-outlines.ts"
 import { parseReviewDates, type ReviewDates } from "../lib/review-dates.ts"
 import { findStarterTemplate, type StarterReference, type StarterTemplate } from "../lib/starter-templates.ts"
+import { recordCompanyChecks } from "./company-experience.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import type { ProjectScope } from "./projects.ts"
 import { readRevisionLetterhead, type RevisionLetterhead } from "../lib/letterheads.ts"
@@ -61,7 +62,7 @@ function initialDraft(headings: readonly string[], headingDepths?: readonly numb
   return {
     version: 3,
     order: clauses.map(([id]) => id),
-    clauses: Object.fromEntries(clauses),
+    clauses: Object.fromEntries(clauses) as OrderedDraft["clauses"],
   }
 }
 
@@ -347,6 +348,7 @@ async function persistNewContract(client: PoolClient, scope: ContractScope, titl
       VALUES ($1, $2, $3, 1, $4, $5, $6, $7, $8, $9, $10, $11)
     `, [organisationId, projectId, contractId, requestId, actorId, draft, ...lawValues, copy?.letterhead ?? null,
       reviewVariables, projectTemplate?.draftingDefaults ?? {}])
+    await recordCompanyChecks(client, scope, 1, draft)
     return result.rows[0]
   }
 
@@ -567,6 +569,7 @@ export async function saveContractInTransaction(
     WHERE organisation_id = $1 AND project_id = $2 AND contract_id = $3
   `, [...keys, revision])
   if (updated.rowCount !== 1) throw Error("Contract revision could not advance")
+  await recordCompanyChecks(client, scope, revision, draft)
   return { status: "saved", ...saved.rows[0] }
 }
 
