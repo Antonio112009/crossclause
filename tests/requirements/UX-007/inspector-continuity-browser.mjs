@@ -53,11 +53,14 @@ try {
   })
   const panel = page.getByRole("complementary", { name: "Reference inspector", exact: true })
   await panel.getByRole("heading", { name: "Fees and payment", exact: true }).waitFor()
+  await panel.getByText("Current clause 4", { exact: true }).waitFor()
   // The first outgoing and the first dependent clause show without scrolling the panel.
   const outline = page.getByRole("navigation", { name: "Document outline", exact: true })
   await button(outline, "Add clause").waitFor()
   await outline.getByRole("button", { name: /Delivery and acceptance$/ }).click()
   await panel.getByRole("heading", { name: "Delivery and acceptance", exact: true }).waitFor()
+  await panel.getByText("Current clause 3", { exact: true }).waitFor()
+  assert(await panel.evaluate(element => element.scrollWidth <= element.clientWidth))
   assert.equal(await panel.evaluate(element => element.scrollTop), 0)
   for (const card of ["[data-target]", "[data-impact-target]"]) {
     const shown = await panel.locator(card).first().boundingBox()

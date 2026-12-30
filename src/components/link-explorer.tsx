@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
-import { ArrowLeft, CircleAlert } from "lucide-react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
+import { ArrowLeft, CircleAlert, Focus, GitFork, ListChecks, Search, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
+import { LinkFlow } from "@/components/link-flow"
+import { matchesClauseCode } from "@/lib/clause-code"
 import type { ReferenceRelationship } from "@/lib/contract"
 import { linkTypes, type LinkQuote } from "@/lib/link-map"
 import { affectedNodes, type NodeKey, type ProjectMap, type ProjectMapLink } from "@/lib/project-link-map"
@@ -19,12 +21,13 @@ function Quote({ before, words, after }: LinkQuote) {
 }
 
 /** Shows one clause between the clauses it relies on and the clauses that depend on it. Choosing a neighbour puts it in the middle. */
-export function LinkExplorer({ map: { contracts, links, unresolved }, start, own, listed = contracts, note, open, focusStart = false }: {
+export function LinkExplorer({ map: { contracts, links, unresolved }, start, own, listed = contracts, header, note, open, focusStart = false }: {
   map: ProjectMap
   start?: NodeKey
   /** The contract on screen, which needs no name beside its clauses. */
   own?: string
   listed?: ProjectMap["contracts"]
+  header?: (key: NodeKey | undefined) => ReactNode
   note?: ReactNode
   open: (key: NodeKey, title: string) => ReactNode
   focusStart?: boolean
@@ -33,7 +36,10 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
   const typeText = useTranslations("clauseLink.relationships")
   const impactText = useTranslations("clauseImpact")
   const list = useRef<HTMLElement>(null)
+  const search = useRef<HTMLInputElement>(null)
+  const [query, setQuery] = useState("")
   const heading = useRef<HTMLHeadingElement>(null)
+  const view = useRef<HTMLDivElement>(null)
   const clauses = useMemo(() => new Map(contracts.flatMap(contract => contract.nodes.map(node => [node.key, { ...node, contract }] as const))), [contracts])
   const counts = useMemo(() => {
     const counts = new Map<NodeKey, number>()
@@ -51,6 +57,13 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
     (counts.get(key) ?? 0) > (most ? counts.get(most) ?? 0 : 0) ? key : most, undefined)
   const current = trail.at(-1) ?? linked ?? unresolved[0]?.from ?? clauses.keys().next().value
   const affected = useMemo(() => current ? affectedNodes(current, links) : [], [current, links])
+  const visible = useMemo(() => {
+    const term = query.trim().toLowerCase()
+    if (!term) return listed
+    return listed.map(contract => ({ ...contract, nodes: contract.nodes.filter(node =>
+      node.title.toLowerCase().includes(term) || node.number.startsWith(term) || matchesClauseCode(node.code, term)) }))
+      .filter(contract => contract.nodes.length)
+  }, [listed, query])
 
   useEffect(() => {
     const scroller = list.current
@@ -60,7 +73,12 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
     const { top, bottom } = scroller.getBoundingClientRect()
     if (selected.top < top) scroller.scrollTop -= top - selected.top
     else if (selected.bottom > bottom) scroller.scrollTop += selected.bottom - bottom
-  }, [current])
+  }, [current, query])
+  useLayoutEffect(() => {
+    // Only the map scrolls. Keep the underlying document's caret and scroll position intact.
+    if (view.current) view.current.scrollTop = 0
+    if (!own && heading.current === document.activeElement) heading.current?.scrollIntoView({ block: "nearest" })
+  }, [current, own])
   useEffect(() => {
     if (!focusStart) return
     const focused = document.activeElement
@@ -69,7 +87,7 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
     }
   }, [focusStart])
 
-  if (!current) return null
+  if (!current) return header?.(undefined) ?? null
   const selected = clauses.get(current)!
   // Links between contracts are the easiest to forget, so they come first.
   const outside = (key: NodeKey) => clauses.get(key)?.contract.id !== selected.contract.id
@@ -83,6 +101,11 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
   const shownDirect = direct.filter(matches)
   // Every clause to check stays in view, whatever the filter.
   const otherDirect = direct.filter(link => !matches(link))
+  const impactOrder = new Map([...shownDirect, ...otherDirect].map(({ from }, i) => [from, i]))
+  const indirect = further.map(({ id, via }, i) => {
+    impactOrder.set(id, direct.length + i)
+    return impactOrder.get(via[0])!
+  })
   const broken = unresolved.filter(link => link.from === current)
 
   function place(key: NodeKey) {
@@ -91,7 +114,7 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
   }
 
   function visit(key: NodeKey) {
-    setVisited([...trail, key])
+    setVisited(trail.length ? [...trail, key] : [selected.key, key])
     // The chosen card leaves the screen with the earlier clause.
     heading.current?.focus({ preventScroll: true })
   }
@@ -113,32 +136,54 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
         <span className="link-place">{place(key)}</span>
         <strong>{clauses.get(key)!.title}</strong>
         {link?.quote && <Quote {...link.quote} />}
-        {(types.length > 0 || link?.dependent) && <span className="link-place">
+        {(types.length > 0 || link?.dependent) && <span className="link-place link-kind">
           {[...types.map(type => typeText(type)), ...link?.dependent ? [t("dependent")] : []].join(" · ")}</span>}
-        {via.length > 0 && <span className="link-place">{impactText("via", { path: via.map(step => clauses.get(step)!.title).join(" → ") })}</span>}
+        {via.length > 0 && <span className="link-place">{impactText("via", { path: via.toReversed().map(step => clauses.get(step)!.title).join(" → ") })}</span>}
       </button>
     </li>
   }
 
-  return <div className="link-explorer">
-    <nav ref={list} className="link-list" aria-label={t("clauses")} onKeyDown={moveFocus}>
-      {listed.map(contract => <section key={contract.id} aria-label={contract.title}>
-        {contract.id !== own && <h3>{contract.title}{contract.project !== undefined && <span>{t("otherProject", { project: contract.project })}</span>}</h3>}
-        <ol>{contract.nodes.map(node => {
-          const count = counts.get(node.key) ?? 0
-          return <li key={node.key}>
-            <button type="button" title={node.title} aria-current={node.key === current ? "true" : undefined} data-linked={count > 0 || undefined}
-              onClick={() => setVisited([node.key])}>
-              <span className="link-number">{node.number}</span><span className="link-title">{node.title}</span>
-              {unresolved.some(link => link.from === node.key) && <CircleAlert className="link-broken" size={15} role="img" aria-label={t("hasUnresolved")} />}
-              {count > 0 && <span className="link-count" aria-label={t("linkCount", { count })}>{count}</span>}
-            </button>
-          </li>
-        })}</ol>
-      </section>)}
-    </nav>
+  return <>{header?.(current)}<div className="link-explorer">
+    <div className="link-index">
+      <div className="link-search">
+        <Search size={15} aria-hidden="true" />
+        <input ref={search} type="search" aria-label={t("find")} placeholder={t("searchHint")} value={query}
+          onChange={event => { setQuery(event.target.value); if (list.current) list.current.scrollTop = 0 }}
+          onKeyDown={event => {
+            if (event.key === "Escape" && query) {
+              event.preventDefault()
+              event.stopPropagation()
+              setQuery("")
+            } else if (event.key === "ArrowDown" || event.key === "Enter") {
+              event.preventDefault()
+              list.current?.querySelector("button")?.focus()
+            }
+          }} />
+        {query && <Button variant="ghost" size="icon-xs" aria-label={t("clearSearch")} onClick={() => {
+          setQuery("")
+          search.current?.focus()
+        }}><X aria-hidden="true" /></Button>}
+      </div>
+      <nav ref={list} className="link-list" aria-label={t("clauses")} onKeyDown={moveFocus}>
+        {!visible.length && <p role="status" className="link-map-empty">{t("noMatches")}</p>}
+        {visible.map(contract => <section key={contract.id} aria-label={contract.title}>
+          {contract.id !== own && <h3>{contract.title}{contract.project !== undefined && <span>{t("otherProject", { project: contract.project })}</span>}</h3>}
+          <ol>{contract.nodes.map(node => {
+            const count = counts.get(node.key) ?? 0
+            return <li key={node.key}>
+              <button type="button" title={node.title} aria-current={node.key === current ? "true" : undefined} data-linked={count > 0 || undefined}
+                onClick={() => setVisited([node.key])}>
+                <span className="link-number">{node.number}</span><span className="link-title">{node.title}</span>
+                {unresolved.some(link => link.from === node.key) && <CircleAlert className="link-broken" size={15} role="img" aria-label={t("hasUnresolved")} />}
+                {count > 0 && <span className="link-count" aria-label={t("linkCount", { count })}>{count}</span>}
+              </button>
+            </li>
+          })}</ol>
+        </section>)}
+      </nav>
+    </div>
 
-    <div className="link-view">
+    <div ref={view} className="link-view">
       {note}
       {links.length === 0 && <p className="link-map-empty">{t("noLinks")}</p>}
       {present.length > 1 && <div className="link-filter" role="group" aria-label={t("filter")}>
@@ -147,39 +192,51 @@ export function LinkExplorer({ map: { contracts, links, unresolved }, start, own
           {typeText(type)} <span className="link-count">{[...reliesOn, ...direct].filter(link => link.types.includes(type)).length}</span>
         </Button>)}
       </div>}
-      <div className="link-columns">
+      <LinkFlow left={shownReliesOn.length} right={direct.length} indirect={indirect}>
         <section className="link-selected" aria-label={t("selected")}>
-          <h3>{t("selected")}</h3>
-          <p>{t("selectedHint")}</p>
-          <article>
-            <span className="link-place">{place(current)} · <span className="clause-code">{selected.code}</span></span>
-            <h4 ref={heading} tabIndex={-1}>{selected.title}</h4>
-            <p className="link-wording">{selected.text || t("noWording")}</p>
-            {broken.map(({ target, wording }) => <p key={target} className="link-warning">
-              <CircleAlert size={16} aria-hidden="true" />{wording ? t("brokenWording", { wording }) : t("broken")}</p>)}
-            {open(current, selected.title)}
-          </article>
-          {trail.length > 1 && <Button size="sm" variant="ghost" onClick={() => {
-            setVisited(trail.slice(0, -1))
-            heading.current?.focus({ preventScroll: true })
-          }}><ArrowLeft aria-hidden="true" /><span>{t("back", { title: clauses.get(trail.at(-2)!)!.title })}</span></Button>}
+          <header>
+            <h3><Focus size={17} aria-hidden="true" />{t("selected")}</h3>
+            <p>{t("selectedHint")}</p>
+          </header>
+          <div>
+            <article>
+              <span className="link-place">{place(current)} <span className="clause-code">{selected.code}</span></span>
+              <h4 ref={heading} tabIndex={-1}>{selected.title}</h4>
+              <p className="link-wording">{selected.text || t("noWording")}</p>
+              {broken.map(({ target, wording }) => <p key={target} className="link-warning">
+                <CircleAlert size={16} aria-hidden="true" />{wording ? t("brokenWording", { wording }) : t("broken")}</p>)}
+              {open(current, selected.title)}
+            </article>
+            {trail.length > 1 && <Button size="sm" variant="ghost" onClick={() => {
+              setVisited(trail.slice(0, -1))
+              heading.current?.focus({ preventScroll: true })
+            }}><ArrowLeft data-icon="inline-start" aria-hidden="true" /><span>{t("back", { title: clauses.get(trail.at(-2)!)!.title })}</span></Button>}
+          </div>
         </section>
         <section className="link-relies" aria-label={t("reliesOn")}>
-          <h3>{t("reliesOn")}</h3>
-          <p>{t("reliesOnHint")}</p>
-          {shownReliesOn.length > 0 && <ul className="link-direct">{shownReliesOn.map(link => card(link.to, link))}</ul>}
-          {!reliesOn.length && <p className="link-none">{t("reliesOnNone")}</p>}
-          {hidden > 0 && <p className="link-hidden">{t("hiddenLinks", { count: hidden })}</p>}
+          <header>
+            <h3><GitFork size={17} aria-hidden="true" />{t("reliesOn")}</h3>
+            <p>{t("reliesOnHint")}</p>
+          </header>
+          <div>
+            {shownReliesOn.length > 0 && <ul className="link-direct">{shownReliesOn.map(link => card(link.to, link))}</ul>}
+            {!reliesOn.length && <p className="link-none">{t("reliesOnNone")}</p>}
+            {hidden > 0 && <p className="link-hidden">{t("hiddenLinks", { count: hidden })}</p>}
+          </div>
         </section>
         <section className="link-dependent" aria-label={t("affected")}>
-          <h3>{t("affected")}</h3>
-          <p>{t("affectedHint", { count: affected.length })}{affectedOutside > 0 && " " + t("affectedOutside", { count: affectedOutside })}</p>
-          {shownDirect.length > 0 && <ul className="link-direct">{shownDirect.map(link => card(link.from, link))}</ul>}
-          {!direct.length && <p className="link-none">{t("affectedNone")}</p>}
-          {otherDirect.length > 0 && <><h4>{t("otherTypes")}</h4><ul className="link-direct">{otherDirect.map(link => card(link.from, link))}</ul></>}
-          {further.length > 0 && <><h4>{t("further")}</h4><ul>{further.map(({ id, via }) => card(id, undefined, via))}</ul></>}
+          <header>
+            <h3><ListChecks size={18} aria-hidden="true" />{t("affected")}</h3>
+            <p>{t("affectedHint", { count: affected.length })}{affectedOutside > 0 && " " + t("affectedOutside", { count: affectedOutside })}</p>
+          </header>
+          <div>
+            {shownDirect.length > 0 && <ul className="link-direct">{shownDirect.map(link => card(link.from, link))}</ul>}
+            {!direct.length && <p className="link-none">{t("affectedNone")}</p>}
+            {otherDirect.length > 0 && <><h4>{t("otherTypes")}</h4><ul className="link-direct">{otherDirect.map(link => card(link.from, link))}</ul></>}
+            {further.length > 0 && <><h4>{t("further")}</h4><ul className="link-indirect">{further.map(({ id, via }) => card(id, undefined, via))}</ul></>}
+          </div>
         </section>
-      </div>
+      </LinkFlow>
     </div>
-  </div>
+  </div></>
 }

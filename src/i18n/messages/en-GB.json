@@ -3904,11 +3904,11 @@
     "linkCount": "{count, plural, one {# link} other {# links}}",
     "noLinks": "No clause refers to another yet. Insert a clause reference in the text and it will appear here.",
     "selected": "Selected clause",
-    "selectedHint": "Choose any other clause to put it here.",
+    "selectedHint": "Arrows show how edits can affect other clauses.",
     "reliesOn": "Relies on",
-    "reliesOnHint": "Clauses and contracts this wording refers to.",
+    "reliesOnHint": "Terms this clause depends on.",
     "reliesOnNone": "This clause refers to no other clause.",
-    "affected": "Changes with it",
+    "affected": "What to check",
     "affectedHint": "{count, plural, =0 {Nothing else to check after an edit.} one {Check # clause after an edit.} other {Check # clauses after an edit.}}",
     "affectedNone": "No clause refers to this one.",
     "further": "Through other clauses",
@@ -3929,7 +3929,11 @@
     "hiddenLinks": "{count, plural, one {# link of another type is hidden.} other {# links of other types are hidden.}}",
     "otherTypes": "Links of other types",
     "affectedOutside": "{count, plural, one {# of them is in another contract.} other {# of them are in other contracts.}}",
-    "dependent": "Dependent wording"
+    "dependent": "Dependent wording",
+    "find": "Find a clause by number, heading or ID",
+    "searchHint": "Find a clause",
+    "clearSearch": "Clear clause search",
+    "noMatches": "No clauses found. Try a different number or heading."
   },
   "projectLinkMap": {
     "title": "Project link map",

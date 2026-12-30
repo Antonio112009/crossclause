@@ -14,7 +14,7 @@ import { flushSync } from "react-dom"
 import { useRouter } from "next/navigation"
 import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, CircleAlert, Download, FileSearch, FileText, MessagesSquare,
+  ArrowDown, ArrowLeft, ArrowUp, Check, ChevronRight, CircleAlert, Download, FileSearch, FileText, Link2, MessagesSquare,
   IndentDecrease, IndentIncrease, ListTree, MessageSquare, MessageSquareOff, Moon, Network, PanelRight, Pencil, Plus, Printer, Sun, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -1188,8 +1188,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const codes = useMemo(() => clauseCodes(draft.order), [draft.order])
   const clauseIdentity = contextBody && <p className="clause-identity">
     <span>{text("clauseCode")} <span className="clause-code">{codes.get(context)}</span></span>
-    <Button className="-ml-2.5" size="sm" variant="ghost" disabled={!editor} onClick={() => openLinkMap(context)}>
-      <Network aria-hidden="true" />{text("showOnMap")}
+    <Button className="text-primary" size="sm" variant="outline" disabled={!editor} onClick={() => openLinkMap(context)}
+      aria-label={text("showOnMap")} title={text("showOnMap")}>
+      <Network data-icon="inline-start" aria-hidden="true" />{viewText("map")}
     </Button>
   </p>
   const impact = !footnote && contextBody && <ClauseImpact affected={affected} draft={draft} target={context} inspect={openTarget}
@@ -1623,18 +1624,19 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                 setMobileInspector(false)
               } }} />}
           </> : <>
-            <p className="eyebrow">{text("currentClause")}</p>
+            <p className="eyebrow">{text("currentClause")} {activePlacement?.number}</p>
             <h3>{contextTitle}</h3>
             {clauseIdentity}
             <div className="linked">
-              <h4>{text("linkedFrom")}</h4>
+              <h4 className="reference-heading"><Link2 size={15} aria-hidden="true" />{text("linkedFrom")}</h4>
               {related.length === 0 && relatedContracts.length === 0 && <p className="empty-links">{text("noOutgoing")}</p>}
               {stored && related.length > 0 && <p className="reference-group">{contractText("thisContract", { title: agreement.title })}</p>}
               {shownRelated.map(([target, relationships]) => <button key={target} type="button" className="reference-card" data-target={target}
+                data-unresolved={!draft.clauses[targetClause(target)] || undefined}
                 {...passageMark({ clause: targetClause(target) })}
                 onClick={event => openTarget(target, event.currentTarget)}>
                 <span className="reference-card-label">{targetLabel(target, outline)}</span>
-                <span className="reference-card-title">{targetTitle(target, draft.clauses)}<ArrowRight size={16} /></span>
+                <span className="reference-card-title">{targetTitle(target, draft.clauses)}<ChevronRight size={16} aria-hidden="true" /></span>
                 {[...relationships].some(type => type !== "cross-reference") && <span className="reference-card-label">
                   {[...relationships].map(type => linkText(`relationships.${type}`)).join(" · ")}
                 </span>}
@@ -1655,7 +1657,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               {possibleTargets.map(target => <button key={target} type="button" className="reference-card" data-target={target}
                 onClick={event => openTarget(target, event.currentTarget)}>
                 <span className="reference-card-label">{targetLabel(target, outline)}</span>
-                <span className="reference-card-title">{targetTitle(target, draft.clauses)}<ArrowRight size={16} aria-hidden="true" /></span>
+                <span className="reference-card-title">{targetTitle(target, draft.clauses)}<ChevronRight size={16} aria-hidden="true" /></span>
               </button>)}
             </section>}
           </>}

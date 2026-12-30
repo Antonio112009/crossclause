@@ -152,7 +152,7 @@ export default async function ContractPage({ params, searchParams }: {
       projectClientNames: contractHref + "/settings/project-client-names",
     } : undefined,
     referencesHref: fixed ? undefined : contractHref + "/references",
-    projectMap: fixed ? undefined : { id: `${projectId}/${contractId}`.toLowerCase(), href: `${projectHref}/map?contract=${contractId}`, data: projectHref + "/map/data" },
+    projectMap: fixed ? undefined : { id: `${projectId}/${contractId}`.toLowerCase(), href: projectHref + "/map", data: projectHref + "/map/data" },
     menu: workspaceMenu(await getTranslations("workspaceMenu"), organisation, project).projectMenu,
     menuHidden: (await cookies()).get(editorMenuCookie)?.value === "hidden",
     draftingGuidance,
