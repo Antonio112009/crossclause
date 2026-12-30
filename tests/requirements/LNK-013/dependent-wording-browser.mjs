@@ -132,6 +132,7 @@ try {
 
   // The link map marks the dependency.
   await chooseDocumentView(page, "Link map")
+  await button(page, "Edit impact").click()
   const relies = page.getByRole("region", { name: "Relies on", exact: true })
   await relies.getByText("Exception · Dependent wording", { exact: true }).waitFor()
   await relies.getByText("Payment terms", { exact: true }).waitFor()

@@ -67,7 +67,9 @@ try {
   const statement = (round, side) => run.locator(`[data-round="${round}"] [data-statement="${side}"]`)
   async function open() {
     await page.locator(".document-actions").getByRole("button", { name: "Chat", exact: true }).click()
-    await page.getByRole("region", { name: "Chat", exact: true }).getByRole("button", { name: "Dispute simulation", exact: true }).click()
+    const chat = page.getByRole("region", { name: "Chat", exact: true })
+    await chat.getByRole("button", { name: "Tools", exact: true }).click()
+    await chat.getByRole("menuitem", { name: "Dispute simulation", exact: true }).click()
     await dialog.waitFor()
   }
   async function checkCitations(parent) {
@@ -184,7 +186,8 @@ try {
   await page.getByRole("heading", { name: "Организации", exact: true, level: 1 }).waitFor()
   await page.goto(address)
   await page.locator(".document-actions").getByRole("button", { name: "Чат", exact: true }).click()
-  await page.getByRole("button", { name: "Симуляция спора", exact: true }).click()
+  await page.getByRole("button", { name: "Инструменты", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Симуляция спора", exact: true }).click()
   const russian = page.getByRole("dialog", { name: "Симуляция спора", exact: true })
   await russian.locator(`[data-case="${firstId}"]`).click()
   await russian.getByRole("heading", { name: /Независимая оценка/ }).waitFor()

@@ -32,13 +32,89 @@ const paragraph = (...content) => ({ type: "paragraph", content })
 const text = value => ({ type: "text", text: value })
 const link = target => ({ type: "reference", attrs: { target } })
 const fits = page => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+const contracts = page => map(page).locator(".react-flow__node-contract")
+const clauses = page => map(page).locator(".react-flow__node-clause")
+const details = page => column(page, "Clause details")
+const impact = page => button(map(page), "Edit impact").click()
 
 async function openProjectMap(editor, href, title) {
   const [page] = await Promise.all([editor.waitForEvent("popup"), editor.getByRole("link", { name: "Show the whole project", exact: true }).click()])
   page.setDefaultTimeout(7500)
+  await clauses(page).getByRole("button", { name: new RegExp(title) }).waitFor()
+  assert.equal(await details(page).count(), 0)
+  await impact(page)
   assert.equal(await selected(page), title)
   assert.equal(new URL(page.url()).pathname, new URL(href + "/map").pathname)
   return page
+}
+
+async function exploreGraph(page) {
+  const graph = map(page)
+  await button(graph, "Expand “Letter of intent”").waitFor()
+  assert.equal(await contracts(page).count(), 4)
+  assert.equal(await clauses(page).count(), 0)
+  await graph.locator(".react-flow__edge").nth(1).waitFor({ state: "attached" })
+  await capture(page, "project-graph")
+
+  // The two contracts share clause identifiers. Expand both ends of the same reference.
+  await button(graph, "Expand “Statement of work”").click()
+  const fees = clauses(page).getByRole("button", { name: /Fees/ })
+  await fees.waitFor()
+  await button(graph, "Expand “Price schedule”").click()
+  const rates = clauses(page).getByRole("button", { name: /Rates/ })
+  await rates.waitFor()
+  assert.equal(await clauses(page).count(), 6)
+  await button(graph, "Collapse “Statement of work”").click()
+  await fees.waitFor({ state: "hidden" })
+  assert.equal(await clauses(page).count(), 3)
+  await button(graph, "Expand “Statement of work”").click()
+  await fees.waitFor()
+
+  // Check the group's position in graph coordinates, independent of viewport zoom.
+  const schedule = contracts(page).filter({ hasText: "Price schedule" })
+  const grip = schedule.locator(".graph-grip")
+  await grip.hover()
+  const box = await grip.boundingBox()
+  const position = () => schedule.evaluate(node => getComputedStyle(node).transform)
+  const before = await position()
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 36, box.y + box.height / 2 + 24, { steps: 6 })
+  await page.mouse.up()
+  const moved = await position()
+  assert.notEqual(moved, before)
+  await rates.click()
+  await details(page).getByText(/Rates stay within/).first().waitFor()
+  assert.equal(await position(), moved)
+  await button(graph, "Collapse “Statement of work”").waitFor()
+  await capture(page, "project-graph-details")
+  await button(graph, "Show reference chain").click()
+  await button(graph, "All contracts").waitFor()
+  assert.equal(await clauses(page).count(), 2)
+  assert.equal(await contracts(page).count(), 2)
+  const [conversation] = await Promise.all([page.waitForEvent("popup"),
+    details(page).getByRole("link", { name: "Discuss in chat" }).click()])
+  await conversation.getByRole("region", { name: "Chat", exact: true }).getByRole("textbox", { name: "Ask about this agreement" }).waitFor({ timeout: 7500 })
+  await conversation.close()
+  await button(graph, "All contracts").click()
+  await details(page).getByRole("button", { name: /close/i }).click()
+
+  // The only match is past the old excerpt limit in a collapsed, external contract.
+  await button(graph, "Expand “Zephyrine agreement”").waitFor()
+  const search = graph.locator("input[type=search]")
+  await search.fill("vellichor")
+  await graph.getByRole("button", { name: /Ombrant ceiling/ }).click()
+  await button(graph, "Clear clause search").click()
+  assert.equal(await search.inputValue(), "")
+  await clauses(page).getByRole("button", { name: /Ombrant ceiling/ }).waitFor()
+  await details(page).getByText(/The ceiling is vellichor\./).first().waitFor()
+  await details(page).getByRole("link", { name: "Open “Ombrant ceiling” in the text", exact: true }).waitFor()
+  await capture(page, "project-graph-search")
+  await details(page).getByRole("button", { name: /close/i }).click()
+  await details(page).waitFor({ state: "hidden" })
+  await impact(page)
+  assert.equal(await selected(page), "Ombrant ceiling")
+  await button(graph, "Reference graph").click()
+  await contracts(page).first().waitFor()
 }
 
 async function store(scope, title, clauses) {
@@ -73,7 +149,8 @@ try {
   const cap = ids()
   const [toSchedule, toTerms] = [randomUUID(), randomUUID()]
   const reference = (id, wording) => ({ type: "textVariable", attrs: referenceVariable(id, wording) })
-  await store(terms, "Zephyrine agreement", { [cap]: ["Ombrant ceiling", text("The ceiling is vellichor.")] })
+  const ceiling = "Each order counts towards the agreed annual limit. ".repeat(8) + "The ceiling is vellichor."
+  await store(terms, "Zephyrine agreement", { [cap]: ["Ombrant ceiling", text(ceiling)] })
   await store(schedule, "Price schedule", {
     [parties]: ["Definitions", text("Synthetic definitions.")],
     [fees]: ["Rates", text("Rates stay within "), reference(toTerms, "the agreed ceiling"), text(".")],
@@ -96,6 +173,7 @@ try {
   await owner.goto(sowHref + "?clause=" + fees)
   await owner.locator(".outline-item[aria-current=location]").getByText("Fees", { exact: true }).waitFor()
   await chooseDocumentView(owner, "Link map")
+  await button(owner, "Edit impact").click()
   const whole = await openProjectMap(owner, projectHref, "Fees")
   assert.deepEqual(await cards(whole, "Relies on"), [
     "Price schedule · clause 2 | Rates | After Clause 2 the client pays the scheduled rates. | Obligation dependency",
@@ -143,11 +221,17 @@ try {
 
   // Back includes the initial selection even when no clause was requested in the URL.
   await whole.goto(projectHref + "/map")
+  await impact(whole)
   const initial = await selected(whole)
   await column(whole, "Relies on").getByRole("button").first().click()
   assert.notEqual(await selected(whole), initial)
   await button(map(whole), `Back to “${initial}”`).click()
   assert.equal(await selected(whole), initial)
+
+  await whole.setViewportSize({ width: 1440, height: 900 })
+  await whole.goto(projectHref + "/map")
+  await exploreGraph(whole)
+  for (const contract of [sow, schedule, terms, unlinked]) assert.equal((await readContract(pool, contract)).revision, 2)
 
   // Follow the current selection from the editor, including a clause in another project.
   const relies = owner.getByRole("region", { name: "Relies on", exact: true })
@@ -171,6 +255,7 @@ try {
   await reader.waitForURL(`${workspace}/projects/${framework.projectId}`)
   const started = `${projectHref}/map?${new URLSearchParams({ contract: sow.contractId, clause: fees })}`
   await reader.goto(started)
+  await impact(reader)
   await card(reader, "Relies on", "Rates").click()
   await card(reader, "Relies on", "Ombrant ceiling").click()
   await map(reader).getByRole("link", { name: "Open “Ombrant ceiling” in the text", exact: true }).click()
@@ -180,6 +265,10 @@ try {
   assert(await revokeProjectAccess(pool, framework, person.id, person.grantVersion))
   // Browser history must not bring the earlier map back.
   await reader.goBack()
+  await button(map(reader), "Expand “Letter of intent”").waitFor()
+  assert.equal(await contracts(reader).count(), 3)
+  assert.doesNotMatch(await map(reader).innerText(), /Zephyrine|Quillon|Ombrant|vellichor/)
+  await impact(reader)
   await group(reader, "Zephyrine agreement").waitFor({ state: "detached" })
   await group(reader, "Statement of work").getByRole("button", { name: /Fees/ }).click()
   await card(reader, "Relies on", "Rates").click()
@@ -207,6 +296,7 @@ try {
   assert.equal((await saveContract(pool, schedule, { base: latest.revision, requestId: randomUUID(),
     draft: { order: latest.draft.order.filter(id => id !== fees), clauses } })).status, "saved")
   await reader.goto(started)
+  await impact(reader)
   await map(reader).getByText("“scheduled rates” leads to a removed clause.", { exact: true }).waitFor()
   await map(reader).getByRole("link", { name: "Open “Fees” in the text", exact: true }).click()
   await reader.waitForURL(`${sowHref}?clause=${fees}`)

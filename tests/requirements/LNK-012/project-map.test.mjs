@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { readDraft, removeClause } from "../../../src/lib/contract.ts"
 import { referenceVariable } from "../../../src/lib/contract-references.ts"
-import { affectedNodes, projectLinkMap, withWorkingDraft } from "../../../src/lib/project-link-map.ts"
+import { referenceChain, affectedNodes, projectLinkMap, withWorkingDraft } from "../../../src/lib/project-link-map.ts"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
 const link = target => ({ type: "reference", attrs: { target } })
@@ -37,7 +37,11 @@ test("LNK-012 follows a cycle between two contracts once", () => {
     clauses.acceptance.content = [paragraph(link("services"))]
     clauses.services.content = [paragraph(outside(second, "clause 5 of A"))]
   })
-  const { links } = projectLinkMap([a, b], [row(first, "a", "b", "acceptance"), row(second, "b", "a", "payment")])
+  const graph = projectLinkMap([a, b], [row(first, "a", "b", "acceptance"), row(second, "b", "a", "payment")])
+  const { links } = graph
+  const traced = referenceChain(graph, "a:payment")
+  assert.deepEqual(traced.contracts.map(item => item.nodes.length), [1, 2])
+  assert.equal(traced.links.length, 3)
   assert.deepEqual(affectedNodes("a:payment", links), [
     { id: "b:services", via: [] }, { id: "b:acceptance", via: ["b:services"] },
   ])
@@ -85,4 +89,4 @@ test("LNK-012 puts the working draft in place of its saved copy", () => {
 })
 
 test("LNK-012 follows a chain between contracts and projects and forgets a revoked one in Chromium", { timeout: 120_000 }, () =>
-  runBrowserFixture("tests/requirements/LNK-012/project-map-browser.mjs"))
+  runBrowserFixture("tests/requirements/LNK-012/project-map-browser.mjs", { ...process.env, CROSSCLAUSE_LOCAL_CHAT: "1" }))

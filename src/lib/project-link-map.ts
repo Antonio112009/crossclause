@@ -8,7 +8,7 @@ import { linkExcerpt, linkMap, linkTypes, referenceExcerpt, type LinkQuote } fro
 /** Copies and starter drafts share clause identifiers, so a clause on this map is always named together with its contract. */
 export type NodeKey = `${string}:${ClauseId}`
 export type ProjectMapNode = { key: NodeKey; number: string; title: string; depth: number; code: string; text: string; href: string }
-export type ProjectMapContract = { id: string; title: string; href: string; project?: string; nodes: ProjectMapNode[] }
+export type ProjectMapContract = { canDiscuss?: true; id: string; title: string; href: string; project?: string; nodes: ProjectMapNode[] }
 export type ProjectMapLink = { from: NodeKey; to: NodeKey; types: ReferenceRelationship[]; quote?: LinkQuote; dependent?: true
   /** Stored references behind a link between contracts. */
   references?: string[] }
@@ -17,8 +17,6 @@ export type ProjectMap = { contracts: ProjectMapContract[]; links: ProjectMapLin
 
 export type MapSource = { id: string; title: string; href: string; project?: string; draft: OrderedDraft }
 export type ContractLinkRow = { id: string; source: string; target: string; clause: ClauseId; relationship: ReferenceRelationship }
-
-const textLength = 320
 
 export function nodeKey(contract: string, clause: ClauseId): NodeKey {
   return `${contract}:${clause}`
@@ -79,7 +77,7 @@ export function projectLinkMap(sources: readonly MapSource[], rows: readonly Con
       return { id, title, href, ...(project !== undefined && { project }), nodes: [...outline.values()].map(({ id: clause, number, depth }) => {
         const text = excerpt(draft.clauses[clause], outline).trim()
         return { key: nodeKey(id, clause), number: String(number), title: targetTitle(clause, draft.clauses), depth,
-          code: codes.get(clause)!, text: text.length > textLength ? text.slice(0, textLength) + "…" : text,
+          code: codes.get(clause)!, text,
           href: `${href}?${new URLSearchParams({ clause })}` }
       }) }
     }),
@@ -118,4 +116,17 @@ export function affectedNodes(start: NodeKey, links: readonly Pick<ProjectMapLin
     }
   }
   return affected
+}
+
+/** Follow citations, not the reverse impact direction. Never infer an edge from matching clause numbers. */
+export function referenceChain(map: ProjectMap, start: NodeKey): ProjectMap {
+  const outgoing = Map.groupBy(map.links, link => link.from)
+  const keys = new Set([start])
+  for (const key of keys) for (const { to } of outgoing.get(key) ?? []) keys.add(to)
+  return {
+    contracts: map.contracts.map(contract => ({ ...contract, nodes: contract.nodes.filter(node => keys.has(node.key)) }))
+      .filter(contract => contract.nodes.length),
+    links: map.links.filter(link => keys.has(link.from)),
+    unresolved: map.unresolved.filter(link => keys.has(link.from)),
+  }
 }

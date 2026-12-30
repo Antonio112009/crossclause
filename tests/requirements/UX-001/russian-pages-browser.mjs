@@ -96,7 +96,7 @@ try {
   const documentText = [...new Set([
     ...draft.order.map(id => targetTitle(id, draft.clauses)),
     ...strings(starterTemplates),
-    "England and Wales", "Northern Ireland", "Scotland", "Browser Fixture Studio", "Browser Owner", "owner@example.test", "Crossclause",
+    "England and Wales", "Northern Ireland", "Scotland", "Browser Fixture Studio", "Browser Owner", "owner@example.test", "Crossclause", "React Flow",
     // The sheet prints these labels, and slash commands keep their English aliases.
     "Introduction", "Commercial agreement", "Unresolved reference", "unresolved reference",
   ])].filter(value => value.length > 2).sort((left, right) => right.length - left.length)
@@ -130,6 +130,10 @@ try {
     assert.equal(await page.locator("body [lang]:not([lang=ru]):not([contenteditable])").count(), 0, path)
     const editor = path.startsWith(contract + "?") || path === contract
     if (editor) await page.locator("[contenteditable]").first().waitFor()
+    if (path === project + "/map") {
+      await page.getByRole("link", { name: "Карта построена с помощью React Flow" }).waitFor()
+      await page.locator(".graph-zoom").getByText(/^\d+%$/).waitFor()
+    }
     for (const phrase of await page.evaluate(englishPhrases, documentText)) {
       problems.push(`${path.replace(scope.projectId, "…").replace(scope.contractId, "…").replace(snapshot, "…")} · ${phrase}`)
     }

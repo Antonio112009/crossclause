@@ -41,12 +41,13 @@ function useProjectMap(href: string | undefined, revision: number | undefined) {
   return state
 }
 
-export function ClauseLinkMap({ draft, title, start, stored, open, close }: {
+export function ClauseLinkMap({ draft, title, start, stored, open, discuss, close }: {
   draft: OrderedDraft
   title: string
   start: ClauseId
   /** A working draft also shows its links with other contracts. */
   stored?: { id: string; href: string; data: string; revision: number }
+  discuss?: (clause: ClauseId) => void
   open: (clause: ClauseId) => void
   close: () => void
 }) {
@@ -70,6 +71,7 @@ export function ClauseLinkMap({ draft, title, start, stored, open, close }: {
   }
   return <section className="link-map" aria-labelledby={titleId}>
     <LinkExplorer header={header} map={map} own={own} listed={map.contracts.slice(0, 1)} start={nodeKey(own, start)} focusStart
+      discuss={discuss && (key => discuss(key.slice(own.length + 1) as ClauseId))}
       note={failed && <p role="status" className="link-map-empty">{t("othersUnavailable")}</p>}
       open={(key, title) => key.startsWith(own + ":")
         ? <Button size="sm" variant="outline" aria-label={t("openNamed", { title })} onClick={() => open(key.slice(own.length + 1) as ClauseId)}>{t("open")}</Button>

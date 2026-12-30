@@ -83,7 +83,9 @@ After moving between workspace pages within the application, Back and Forward lo
 
 Editors record legal entities, roles, business facts, goals, constraints and the source of each fact. Select one or more parties and profile versions per transaction. Leave unknowns blank.
 
-**Acceptance.** Profile updates leave old reports intact. Offer to confirm the new version before rerunning. Analysis cannot reveal a restricted profile.
+**Proposed party facts.** Let an editor describe our organisation, a [client](#org-010) or a particular engagement in their own words. Suggest individual statements for the editor to correct, confirm or discard. Show the party, scope, source, date and who confirmed each statement. Distinguish a standing fact from a condition specific to this deal. A project note must never silently become a general fact about either party. Offer the confirmed entries through [memory](assistant.md#ast-003) and [contract tests](review.md#rev-016). Keep conflicting accounts visible to authorised editors and ask for clarification before relying on either.
+
+**Acceptance.** From “Our client supplies US customers. We have no insurance for this project”, let the editor save the first statement for the client and the second for this engagement alone. Missing proof of cover must leave cover unknown. Profile updates leave old reports intact. Offer to confirm the new version before rerunning. Analysis cannot reveal a restricted profile.
 
 <a id="org-006"></a>
 ### ORG-006 · M0 · verified · Control organisation isolation
