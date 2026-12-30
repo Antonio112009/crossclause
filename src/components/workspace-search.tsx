@@ -3,7 +3,7 @@
 
 import { startTransition, useActionState, useId, useState, type FormEvent } from "react"
 import Link from "next/link"
-import { useFormatter, useTranslations } from "next-intl"
+import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { ArrowRight, ExternalLink, Search } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { draftingRoleLimit } from "@/lib/drafting-brief"
@@ -12,6 +12,8 @@ import { contractTagLimit } from "@/lib/contract-tags"
 import { catalogueClausePurposes } from "@/lib/catalogue-clause-purpose"
 import { discussionReplyAnchor } from "@/lib/clause-notes"
 import { contractLink } from "@/lib/contract-links"
+import { searchScenarios } from "@/lib/scenario-catalogue"
+import { scenarioVersion } from "@/lib/scenarios"
 import { projectFoldersHref } from "@/lib/project-folders"
 import { searchApprovals, searchKinds, searchQueryLimit, searchResultLimit, type WorkspaceSearchHit, type WorkspaceSearchState } from "@/lib/workspace-search"
 
@@ -110,6 +112,31 @@ function SearchHits({ organisationId, hits, clauses, selectClause, filtered }: {
   </div>
 }
 
+function CatalogueHits({ query }: { query: string }) {
+  const t = useTranslations("workspaceSearch")
+  const locale = useLocale()
+  const supplier = searchScenarios(locale, "supplier", query)
+  const client = searchScenarios(locale, "client", query)
+  const matches = new Map([...supplier, ...client].map(entry => [entry.id, entry]))
+  if (!matches.size) return null
+  return <section className="workspace-projects" aria-labelledby="search-catalogue">
+    <h2 id="search-catalogue">{t("scenarioHits", { version: scenarioVersion })}</h2>
+    <p className="projects-empty">{t("scenarioHint")}</p>
+    <ul className="organisation-list">
+      {[...matches.values()].map(item => <li key={item.id} data-catalogue-scenario={item.id}>
+        <details className="workspace-search-result">
+          <summary className="cursor-pointer font-medium">{item.title}</summary>
+          <p>{item.question}</p>
+          {supplier.filter(entry => entry.id === item.id).map(entry =>
+            <p key={entry.id}>{t("supplierCheck", { wording: entry.expected })}</p>)}
+          {client.filter(entry => entry.id === item.id).map(entry =>
+            <p key={entry.id}>{t("clientCheck", { wording: entry.expected })}</p>)}
+        </details>
+      </li>)}
+    </ul>
+  </section>
+}
+
 export function WorkspaceSearch({ organisationId, projects, project, clients, starters, canFilterReview, canFilterRole, action }: {
   organisationId: string
   projects: { id: string; name: string; archived: boolean }[]
@@ -123,6 +150,7 @@ export function WorkspaceSearch({ organisationId, projects, project, clients, st
   const t = useTranslations("workspaceSearch")
   const [state, submit, pending] = useActionState(action, { hits: null })
   const [query, setQuery] = useState("")
+  const [submitted, setSubmitted] = useState("")
   const [selected, setSelected] = useState(project ?? "")
   const [projectClient, setProjectClient] = useState("")
   const [includeArchived, setIncludeArchived] = useState(false)
@@ -142,6 +170,7 @@ export function WorkspaceSearch({ organisationId, projects, project, clients, st
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
+    setSubmitted(query.trim())
     setFiltered(Boolean(projectClient || law || approval || partyRole.trim() || contractTag.trim() || starter || purpose || fields.get("dateStart") || fields.get("dateEnd")))
     startTransition(() => submit(fields))
   }
@@ -271,6 +300,8 @@ export function WorkspaceSearch({ organisationId, projects, project, clients, st
         <span id={compareDescription} className="sr-only">{t("comparisonNewTab")}</span>
       </> : <p role="status">{t("selectAnother")}</p>}
     </div>}
+    {canFilterRole && !pending && !filtered && state.hits && submitted &&
+      <CatalogueHits query={submitted} />}
     {state.hits && <SearchHits organisationId={organisationId} hits={state.hits} clauses={clauses} selectClause={selectClause} filtered={filtered} />}
   </>
 }

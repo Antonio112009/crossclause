@@ -57,6 +57,7 @@ export type StoredDraft = {
   agentTarget?: Pick<import("./model-chat.ts").ModelChatOptions, "organisationId" | "projectId" | "contractId">
   modelChat?: import("./model-chat.ts").ModelChatOptions
   draftingGuidance?: DraftingGuidance
+  loadScenarioBasis?: import("./scenarios").LoadScenarioBasis
   integrityStarter?: IntegrityStarter
   revision: number
   savedAt: string

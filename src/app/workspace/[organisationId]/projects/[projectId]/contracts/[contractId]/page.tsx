@@ -6,6 +6,7 @@ import Link from "next/link"
 import { getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { workspaceMenu } from "@/app/workspace/_menu"
+import { scenarioBasis } from "@/app/workspace/scenario-basis"
 import { ContractWorkspace } from "@/components/contract-workspace"
 import { governingLawName } from "@/lib/governing-law"
 import { unfilledMarkerEvidence } from "@/lib/draft-integrity"
@@ -125,6 +126,7 @@ export default async function ContractPage({ params, searchParams }: {
     copySubstitutions,
     chatHref: canEdit && documentConversationsEnabled() ? contractHref + "/chat" : undefined,
     onlineResearch: canEdit && documentConversationsEnabled() && process.env.CROSSCLAUSE_ONLINE_RESEARCH === "1",
+    loadScenarioBasis: canEdit ? scenarioBasis.bind(null, organisationId, projectId, contractId) : undefined,
     agentTarget: canEdit && documentConversationsEnabled() ? { organisationId, projectId, contractId } : undefined,
     modelChat: canEdit ? await modelChatOptions(pool, scope).catch(() => undefined) : undefined,
     variableSources: canEdit ? {

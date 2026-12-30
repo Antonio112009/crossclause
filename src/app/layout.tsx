@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl"
 import { getLocale, getMessages } from "next-intl/server"
 import { RecheckWorkspaceHistory } from "@/components/workspace-history"
 import "./globals.css"
+import "./scenario-library.css"
 
 export const metadata: Metadata = {
   title: { default: "Crossclause", template: "%s · Crossclause" },
@@ -12,10 +13,10 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const [messages, locale] = await Promise.all([getMessages(), getLocale()])
-  const { agentEdits, agreementReview, authentication, brand, chatSources, clauseImpact, clauseLink, clauseProposal, clauseRationale, clientPreview, contractAttack, contractEditor, contractPicker, contractReferences, contractShare, definitionDialog, documentChat, modelChat, draftCheck, draftConflict, draftingDecisions, draftingQuestions, draftPages, editorAppearance, editorFile, editorFootnote, editorInspector, editorSnapshot, editorStatus, editorTable, editorTabs, editorView, insertion, legalResearch, linkMap, marginWarnings, mergeClause, organisationSwitch, outlineClause, palette, password, questionCatalogue, quickSearch, removeClause, simulation, splitClause, textVariables } = messages
+  const { agentEdits, agreementReview, authentication, brand, chatSources, clauseImpact, clauseLink, clauseProposal, clauseRationale, clientPreview, contractAttack, contractEditor, contractPicker, contractReferences, contractShare, definitionDialog, documentChat, modelChat, draftCheck, draftConflict, draftingDecisions, draftingQuestions, draftPages, editorAppearance, editorFile, editorFootnote, editorInspector, editorSnapshot, editorStatus, editorTable, editorTabs, editorView, insertion, legalResearch, linkMap, marginWarnings, mergeClause, organisationSwitch, outlineClause, palette, password, questionCatalogue, quickSearch, removeClause, scenarioLibrary, simulation, splitClause, textVariables } = messages
   return <html lang={locale}><body>
     <NextIntlClientProvider locale={locale}
-      messages={{ agentEdits, agreementReview, authentication, brand, chatSources, clauseImpact, clauseLink, clauseProposal, clauseRationale, clientPreview, contractAttack, contractEditor, contractPicker, contractReferences, contractShare, definitionDialog, documentChat, modelChat, draftCheck, draftConflict, draftingDecisions, draftingQuestions, draftPages, editorAppearance, editorFile, editorFootnote, editorInspector, editorSnapshot, editorStatus, editorTable, editorTabs, editorView, insertion, legalResearch, linkMap, marginWarnings, mergeClause, organisationSwitch, outlineClause, palette, password, questionCatalogue, quickSearch, removeClause, simulation, splitClause, textVariables }}>
+      messages={{ agentEdits, agreementReview, authentication, brand, chatSources, clauseImpact, clauseLink, clauseProposal, clauseRationale, clientPreview, contractAttack, contractEditor, contractPicker, contractReferences, contractShare, definitionDialog, documentChat, modelChat, draftCheck, draftConflict, draftingDecisions, draftingQuestions, draftPages, editorAppearance, editorFile, editorFootnote, editorInspector, editorSnapshot, editorStatus, editorTable, editorTabs, editorView, insertion, legalResearch, linkMap, marginWarnings, mergeClause, organisationSwitch, outlineClause, palette, password, questionCatalogue, quickSearch, removeClause, scenarioLibrary, simulation, splitClause, textVariables }}>
       <RecheckWorkspaceHistory />
       {children}
     </NextIntlClientProvider>

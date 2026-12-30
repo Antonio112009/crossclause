@@ -6,12 +6,13 @@ import { useTranslations } from "next-intl"
 
 export type InspectorTab = "clause" | "questions" | "checks" | "chat"
 
-export function InspectorTabs({ id, tabs, selected, select, openQuestions }: {
+export function InspectorTabs({ id, tabs, selected, select, openQuestions, scenarioNotice }: {
   id: string
   tabs: readonly InspectorTab[]
   selected: InspectorTab
   select: (tab: InspectorTab) => void
   openQuestions?: { count: number; label: string }
+  scenarioNotice?: { count: number; label: string }
 }) {
   const t = useTranslations("editorInspector")
 
@@ -33,10 +34,10 @@ export function InspectorTabs({ id, tabs, selected, select, openQuestions }: {
 
   return <div className="inspector-tabs" role="tablist" aria-label={t("tabs.label")} onKeyDown={move}>
     {tabs.map(tab => {
-      const counted = tab === "questions" && openQuestions?.count ? openQuestions : undefined
+      const counted = tab === "questions" && openQuestions?.count ? openQuestions : tab === "checks" ? scenarioNotice : undefined
       return <button key={tab} type="button" role="tab" id={`${id}-${tab}`} aria-controls={`${id}-${tab}-panel`}
         aria-selected={tab === selected} tabIndex={tab === selected ? 0 : -1}
-        aria-label={counted && `${t("tabs.questions")}, ${counted.label}`} onClick={() => select(tab)}>
+        aria-label={counted && `${t(`tabs.${tab}`)}, ${counted.label}`} onClick={() => select(tab)}>
         {t(`tabs.${tab}`)}{counted && <span className="inspector-tab-count">{counted.count}</span>}
       </button>
     })}
