@@ -200,7 +200,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [LNK-008](docs/requirements/connections.md#lnk-008) Search and transfer across organisations · `draft` · `partial`
 - [ ] [OPS-008](docs/requirements/operations.md#ops-008) Control external processing · `draft` · `partial`
 - [ ] [OPS-009](docs/requirements/operations.md#ops-009) Handle untrusted data · `draft` · `untested`
-- [ ] [ORG-005](docs/requirements/workspace.md#org-005) Describe the parties · `draft` · `untested`
+- [ ] [ORG-005](docs/requirements/workspace.md#org-005) Describe the parties · `draft` · `partial`
 - [ ] [ORG-008](docs/requirements/workspace.md#org-008) Link parent companies and subsidiaries · `draft` · `untested`
 - [ ] [ORG-010](docs/requirements/workspace.md#org-010) Build an evidence-based client profile · `draft` · `untested`
 - [x] [UX-017](docs/requirements/interface.md#ux-017) Keep several projects open in parallel tabs · `verified` · `passed`
@@ -287,7 +287,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [REV-013](docs/requirements/review.md#rev-013) Clarify contextual risks and replay scenarios · `draft` · `partial`
 - [ ] [REV-014](docs/requirements/review.md#rev-014) Ask What If · `draft` · `untested`
 - [ ] [REV-015](docs/requirements/review.md#rev-015) Change one assumption in conversation · `draft` · `untested`
-- [ ] [REV-016](docs/requirements/review.md#rev-016) Map scenario coverage · `draft` · `untested`
+- [ ] [REV-016](docs/requirements/review.md#rev-016) Map scenario coverage · `draft` · `partial`
 - [ ] [SIM-001](docs/requirements/scenarios.md#sim-001) Simulate multiple rounds · `draft` · `partial`
 - [ ] [SIM-002](docs/requirements/scenarios.md#sim-002) Assess both positions · `draft` · `partial`
 - [ ] [SIM-003](docs/requirements/scenarios.md#sim-003) Run a scenario collection · `draft` · `partial`

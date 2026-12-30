@@ -38,6 +38,18 @@ BEGIN
      OR has_table_privilege('crossclause.contract_experience_check', 'DELETE') THEN
     RAISE EXCEPTION 'SIM-004 experience and revision checks must be append-only with protected authorship';
   END IF;
+  IF NOT has_table_privilege('crossclause.contract_test', 'SELECT')
+     OR NOT has_table_privilege('crossclause.contract_test', 'DELETE')
+     OR NOT has_column_privilege('crossclause.contract_test', 'definition', 'UPDATE')
+     OR NOT has_column_privilege('crossclause.contract_test', 'pins', 'UPDATE')
+     OR EXISTS (SELECT FROM pg_attribute
+       WHERE attrelid = 'crossclause.contract_test'::regclass AND attnum > 0 AND NOT attisdropped
+         AND attname NOT IN ('definition', 'pins')
+         AND (has_column_privilege(attrelid, attnum, 'UPDATE')
+           OR (attname NOT IN ('organisation_id', 'project_id', 'contract_id', 'slot')
+             AND has_column_privilege(attrelid, attnum, 'INSERT')))) THEN
+    RAISE EXCEPTION 'ORG-005 private tests must protect ownership, version and timestamps';
+  END IF;
   IF EXISTS (SELECT FROM crossclause.account)
      OR EXISTS (SELECT FROM crossclause.organisation)
      OR EXISTS (SELECT FROM crossclause.membership) THEN
