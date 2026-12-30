@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { ClauseId } from "./contract.ts"
+import { criterionKeys, parseCustomScenario, type CriterionKey, type CustomSpec, type GenerateScenario } from "./custom-scenario.ts"
+import type { ClauseId, OrderedDraft } from "./contract.ts"
 
 export const experienceTopics = ["rework", "payment", "acceptance", "termination", "handover", "delay"] as const
 export type ExperienceTopic = typeof experienceTopics[number]
@@ -14,11 +15,12 @@ export const recommendedSafeguards: Record<ExperienceTopic, Safeguard[]> = {
   delay: ["extension", "notice"],
 }
 
-export type ExperienceSpec = {
+export type CatalogueSpec = {
   topic: ExperienceTopic
   safeguards: Safeguard[]
   scope: "all" | "relevant"
 }
+export type ExperienceSpec = CatalogueSpec | CustomSpec
 export type ExperienceRule = ExperienceSpec & {
   id: string
   version: number
@@ -26,13 +28,14 @@ export type ExperienceRule = ExperienceSpec & {
 }
 export type ExperienceOutcome = {
   status: "missing" | "conflict" | "matched" | "outside" | "failed"
-  missing: Safeguard[]
+  missing: (Safeguard | CriterionKey)[]
   clauses: { id: ClauseId; label: string }[]
 }
 export type ExperienceFinding = ExperienceOutcome & { rule: ExperienceRule; revision: number }
 export type ExperienceCommand =
   | { action: "read"; revision: number }
-  | { action: "propose" | "activate"; id: string; version: number; spec: ExperienceSpec }
+  | { action: "propose" | "activate"; id: string; version: number; spec: CatalogueSpec }
+  | { action: "propose" | "activate"; id: string; version: number; spec: CustomSpec; reviewed: true }
   | { action: "pause" | "withdraw"; id: string; version: number }
 export type ExperienceResponse =
   | { status: "ready"; owner: boolean; rules: ExperienceRule[]; findings: ExperienceFinding[]; revision: number }
@@ -40,6 +43,9 @@ export type ExperienceResponse =
 export type ManageExperience = (command: ExperienceCommand) => Promise<ExperienceResponse>
 export type CompanyExperienceProps = {
   manage: ManageExperience
+  draft: OrderedDraft
+  generate?: GenerateScenario
+  models?: import("./model-chat.ts").ModelChatOptions
   initial?: Extract<ExperienceResponse, { status: "ready" }>
   visible: boolean
   revision: number
@@ -58,7 +64,7 @@ const incidents: Record<ExperienceTopic, RegExp> = {
   delay: /\b(?:delays?|delayed|missed (?:a |the )?deadline|late delivery)\b|задерж|сорва|просроч\p{L}* постав/u,
   payment: /\b(?:invoices?|payment|unpaid|pay|paid|overdue)\b|плат[её]ж|платил|оплат|не заплат|сч[её]т/u,
 }
-export function suggestExperience(note: string): ExperienceSpec | null {
+export function suggestExperience(note: string): CatalogueSpec | null {
   const text = note.toLowerCase()
   const topic = experienceTopics.find(key => key !== "payment" && incidents[key].test(text)) ??
     (incidents.payment.test(text) ? "payment" : null)
@@ -74,7 +80,7 @@ function counter(value: unknown, min: number): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= min && value <= 2_147_483_647
 }
 
-function parseSpec(value: unknown): ExperienceSpec | null {
+function parseSpec(value: unknown): CatalogueSpec | null {
   if (!fields(value, ["topic", "scope", "safeguards"])) return null
   const topic = experienceTopics.find(item => item === value.topic)
   const { scope, safeguards: selected } = value
@@ -90,13 +96,22 @@ export function parseExperienceCommand(value: unknown): ExperienceCommand | null
     return { action: "read", revision: value.revision }
   }
   const keys = ["action", "id", "version"]
-  if (!fields(value, keys) && !fields(value, [...keys, "spec"])) return null
+  if (!fields(value, keys) && !fields(value, [...keys, "spec"]) && !fields(value, [...keys, "spec", "reviewed"])) return null
   const { id, version, action } = value
   if (typeof id !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) || !counter(version, 0)) return null
   if (action === "pause" || action === "withdraw") {
     return version > 0 && !Object.hasOwn(value, "spec") ? { action, id, version } : null
   }
   if (action !== "activate" && !(action === "propose" && version === 0)) return null
+  if (Object.hasOwn(value, "reviewed")) {
+    if (value.reviewed !== true || !fields(value.spec, ["topic", "scope", "custom", "safeguards"])) return null
+    const { topic, scope, safeguards } = value.spec
+    const custom = parseCustomScenario(value.spec.custom)
+    if (topic !== "custom" || (scope !== "all" && scope !== "relevant") || !custom || !Array.isArray(safeguards) ||
+        safeguards.length !== custom.criteria.length || !custom.criteria.every((_, index) => safeguards[index] === criterionKeys[index])) return null
+    return { action, id, version, reviewed: true,
+      spec: { topic, scope, custom, safeguards: criterionKeys.slice(0, custom.criteria.length) } }
+  }
   const spec = parseSpec(value.spec)
   return spec && { action, id, version, spec }
 }

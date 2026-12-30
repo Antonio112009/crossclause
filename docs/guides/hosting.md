@@ -204,6 +204,22 @@ To roll back, restore the previous web image. There is no scenario data migratio
 
 For rollback, stop writes and restore the previous web image. Leave the additive tables in place to retain earlier evidence. Revisions saved by an older image will have no company checks. On upgrade the next save uses the currently active rules.
 
+**AI scenario generator.** Apply migration `0128` before updating any web instance, even if generation stays off. Drain older writers first. This adds reviewed, versioned custom checks to [Company experience](../requirements/scenarios.md#sim-004). The web operator controls the installation switch. It defaults to off and is included in installation backups. Review its removal at the M1 gate once provider and disclosure controls have been assessed.
+
+To enable generation, configure an approved model connection and recreate the web service with your usual overlays and these private installation settings.
+
+```dotenv
+CROSSCLAUSE_LOCAL_CHAT=1
+CROSSCLAUSE_EXPERIENCE_GENERATOR=1
+```
+
+1. In AI permissions the owner allows the project, review, drafting and the question field. Set retention, size and spend limits. The generator uses the review route and its default depth. Editors may choose permitted alternatives.
+2. Open **Checks → Company experience → Generate with AI** on a saved draft. Type a separate anonymous example. Remove identifying circumstances, names, dates, numbers, amounts and contact details. The filter cannot guarantee anonymity. Previewing submits the example to your own server. Only confirmation sends the instructions and description to the chosen model. No agreement, history or catalogue note is included.
+3. Inspect the generated exposure and protective wording. Edit the questions and detection phrases. The checks look for literal English alternatives, without interpreting legal meaning. A warning indicates when the draft wording itself would fail the check. **Test on saved revision** runs locally. Closing the form discards unshared work. A confirmed call may still incur a charge.
+4. Confirm that all displayed scenario fields are suitable for organisation-wide sharing. A proposal shares them with other editors. Only the owner can activate the rule. Subsequent saves run locally, including in projects without AI permission. To stop a check, pause or withdraw it.
+
+Set `CROSSCLAUSE_EXPERIENCE_GENERATOR=0` and recreate the web service to stop new requests. Existing rules, results and the catalogue keep working. Once any custom rule exists, use this switch for rollback. Earlier web images cannot interpret custom versions. For a full downgrade use a compatible pre-upgrade backup after reconciling later changes.
+
 **Dispute Simulation.** Apply migration `0126` before upgrading the web service. It creates private proceedings linked to a saved revision and an editor's document conversation. The web operator controls this optional M1 feature under [SIM-001](../requirements/scenarios.md#sim-001). Keep its separate switch off until the installation is ready for multiple paid requests. With a configured model connection, set these values in the private installation environment and recreate the web service with your usual overlays.
 
 ```dotenv

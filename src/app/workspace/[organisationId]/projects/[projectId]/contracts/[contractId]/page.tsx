@@ -7,6 +7,7 @@ import { getTranslations } from "next-intl/server"
 import { workspaceIdentity } from "@/app/_identity"
 import { workspaceMenu } from "@/app/workspace/_menu"
 import { manageCompanyExperience } from "@/server/company-experience"
+import { generateScenario } from "@/app/workspace/generate-scenario"
 import { companyExperience } from "@/app/workspace/company-experience"
 import { scenarioBasis } from "@/app/workspace/scenario-basis"
 import { ContractWorkspace } from "@/components/contract-workspace"
@@ -82,13 +83,14 @@ export default async function ContractPage({ params, searchParams }: {
   const canEdit = !fixed && contract.canEdit
   const starter = canEdit ? findStarterVersion(contract.starterId, contract.starterVersion) : undefined
   const questions = canEdit ? savedDraftingQuestions(contract) : []
-  const [decisions, scheduleEvidence, unsettledAnswers, experience] = await Promise.all([
+  const [decisions, scheduleEvidence, unsettledAnswers, experience, modelChat] = await Promise.all([
     canEdit ? listDraftingDecisions(pool, scope).catch(() => undefined) : undefined,
     canEdit ? listDraftingScheduleEvidence(pool, scope, contract.revision, {
       includeInspection: questions.some(question => question.id === inspectionPeriodQuestion),
     }).catch(() => undefined) : undefined,
     canEdit ? listUnsettledAnswers(pool, scope).catch(() => undefined) : undefined,
     canEdit ? manageCompanyExperience(pool, scope, { action: "read", revision: contract.revision }).catch(() => undefined) : undefined,
+    canEdit ? modelChatOptions(pool, scope).catch(() => undefined) : undefined,
   ])
   const draftingGuidance = questions.length || decisions?.length ? {
     preferenceKey: "crossclause:question-level:" + identity.actor.id + ":" + contractHref,
@@ -133,7 +135,8 @@ export default async function ContractPage({ params, searchParams }: {
     manageExperience: canEdit ? companyExperience.bind(null, organisationId, projectId, contractId) : undefined,
     loadScenarioBasis: canEdit ? scenarioBasis.bind(null, organisationId, projectId, contractId) : undefined,
     agentTarget: canEdit && documentConversationsEnabled() ? { organisationId, projectId, contractId } : undefined,
-    modelChat: canEdit ? await modelChatOptions(pool, scope).catch(() => undefined) : undefined,
+    modelChat,
+    generateScenario: modelChat?.experienceGenerator ? generateScenario.bind(null, organisationId, projectId, contractId) : undefined,
     variableSources: canEdit ? {
       snapshotLabels: contractHref + "/versions/labels",
       companyDetails: organisation.role === "owner" ? contractHref + "/settings/company-names?include=details" : undefined,

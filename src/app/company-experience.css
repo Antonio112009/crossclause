@@ -76,3 +76,17 @@
   .experience-editor { grid-template-columns: minmax(0, 1fr); }
 }
 @media print { .experience-launch, .experience-dialog[open], .experience-dialog::backdrop { display: none; } }
+
+.experience-dialog [data-custom-editor] textarea { margin-bottom: 0; }
+.experience-dialog .experience-fields input[type=text] {
+  display: block; width: 100%; margin-top: 4px; min-height: 36px; padding: 6px 9px; border: 1px solid var(--experience-select);
+  border-radius: 7px; font-size: 14px; font-weight: 400; background: var(--background); color: var(--foreground);
+}
+.generator-criterion { display: grid; gap: 9px; padding: 12px; border-radius: 9px; border: 1px solid var(--border); }
+.generator-criterion legend { padding-inline: 5px; }
+.experience-preview [data-generator-preview] { display: grid; gap: 12px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.experience-preview details summary { cursor: pointer; font-weight: 600; }
+.experience-preview pre { max-height: 220px; overflow-y: auto; white-space: pre-wrap; padding: 10px; background: var(--background); border-radius: 8px; font-size: 13px; }
+.experience-preview [role=alert] { color: var(--experience-risk); }
+.experience-preview [data-trial-status] { background: var(--background); border-radius: 8px; padding: 12px; }
+.experience-dialog .experience-description > p + p { margin-top: 7px; }

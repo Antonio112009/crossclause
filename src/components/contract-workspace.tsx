@@ -1683,7 +1683,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           {stored.loadScenarioBasis && <ScenarioChecks onNotice={setScenarioNotice} saved={remote.confirmed} load={stored.loadScenarioBasis}
             href={stored.contractHref} unsaved={unsaved} />}
           {stored.manageExperience && <CompanyExperience initial={stored.initialExperience} visible={shownTab === "checks"}
-            manage={stored.manageExperience}
+            manage={stored.manageExperience} draft={remote.confirmed.draft} models={stored.modelChat}
+            generate={stored.generateScenario}
             organisationName={stored.organisation} revision={remote.confirmed.revision} href={stored.contractHref}
             unsaved={unsaved} onNotice={setExperienceNotice} />}
         </InspectorPanel>}

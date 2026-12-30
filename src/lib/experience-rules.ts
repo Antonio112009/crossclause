@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { clauseOutline } from "./clause-hierarchy.ts"
 import { contractParagraphs, targetTitle, type ClauseId, type OrderedDraft } from "./contract.ts"
+import { criterionKeys, phraseWords, type CustomScenario, type CustomSpec, type CriterionKey } from "./custom-scenario.ts"
 import { readTextVariable } from "./text-variables.ts"
 import { experienceTopics, safeguards, type ExperienceOutcome, type ExperienceSpec,
   type ExperienceTopic, type Safeguard } from "./company-experience.ts"
@@ -44,23 +45,28 @@ const signals: Record<Safeguard, [RegExp, RegExp]> = {
 }
 const qualified = /\b(?:not|never|unless|except|waiv\w*|optional|may|might|could|need no|no (?:additional |extra |separate |prior )?(?:written )?(?:fees?|charges?|approval|payment|consent|notice|extension)|without)\b|n't\b|n’t\b/
 
-type Evidence = { id: ClauseId; label: string; found: Set<Safeguard>; adverse: Set<Safeguard> }
+type Signal = Safeguard | CriterionKey
+type Evidence = { id: ClauseId; label: string; found: Set<Signal>; adverse: Set<Signal> }
+type Passage = { id: ClauseId; label: string; words: string; heading?: boolean; uncertain?: boolean }
 
 function collect(draft: OrderedDraft) {
   const outline = clauseOutline(draft)
+  const passages: Passage[] = []
   const index = new Map<ExperienceTopic, Evidence[]>(experienceTopics.map(topic => [topic, []]))
   for (const id of draft.order) {
+    const label = String(outline.get(id)!.number)
     const entries = new Map<ExperienceTopic, Evidence>()
     const include = (topic: ExperienceTopic) => {
       let entry = entries.get(topic)
       if (!entry) {
-        entry = { id, label: String(outline.get(id)!.number), found: new Set(), adverse: new Set() }
+        entry = { id, label, found: new Set(), adverse: new Set() }
         entries.set(topic, entry)
         index.get(topic)!.push(entry)
       }
       return entry
     }
     const title = targetTitle(id, draft.clauses).toLowerCase()
+    passages.push({ id, label, words: " " + phraseWords(title) + " ", heading: true })
     for (const topic of experienceTopics) if (events[topic].test(title)) include(topic)
     for (const paragraph of contractParagraphs(draft.clauses[id])) {
       const text = (paragraph.content ?? []).map(node => {
@@ -71,10 +77,12 @@ function collect(draft: OrderedDraft) {
       }).join("").toLowerCase()
       for (const segment of text.split(/[.!?;\n]+/u)) {
         const sentence = segment.replace(/\s+/gu, " ")
-        const topics = experienceTopics.filter(topic => events[topic].test(sentence))
-        if (!topics.length) continue
+        if (!sentence.trim()) continue
         const uncertain = qualified.test(sentence) || sentence.includes("[deleted]") || sentence.length > 500
-        for (const topic of topics) {
+        passages.push({ id, label, words: " " + phraseWords(sentence) + " ",
+          uncertain: uncertain || /\b(?:no|optional|either|instead|exclud\w*|exempt\w*)\b/u.test(sentence) })
+        for (const topic of experienceTopics) {
+          if (!events[topic].test(sentence)) continue
           const evidence = include(topic)
           for (const key of safeguards) {
             const [positive, negative] = signals[key]
@@ -86,7 +94,32 @@ function collect(draft: OrderedDraft) {
       }
     }
   }
-  return index
+  return { index, passages }
+}
+
+// Only literal, normalised words can participate. The model cannot supply
+// expressions, scripts or operations to execute on future contracts.
+function customEvidence(passages: Passage[], scenario: CustomScenario) {
+  const terms = (phrases: string[]) => phrases.map(phrase => " " + phraseWords(phrase) + " ")
+  const triggers = terms(scenario.triggers)
+  const tests = scenario.criteria.map(item => terms(item.phrases))
+  const byClause = new Map<ClauseId, Evidence>()
+  for (const { id, label, words, heading, uncertain } of passages) {
+    if (!triggers.some(term => words.includes(term))) continue
+    let entry = byClause.get(id)
+    if (!entry) {
+      entry = { id, label, found: new Set(), adverse: new Set() }
+      byClause.set(id, entry)
+    }
+    if (heading) continue
+    for (const [i, options] of tests.entries()) {
+      if (options.some(term => words.includes(term))) {
+        if (uncertain) entry.adverse.add(criterionKeys[i])
+        else entry.found.add(criterionKeys[i])
+      }
+    }
+  }
+  return [...byClause.values()]
 }
 
 function evaluate(rows: Evidence[], spec: ExperienceSpec): ExperienceOutcome {
@@ -104,10 +137,10 @@ function evaluate(rows: Evidence[], spec: ExperienceSpec): ExperienceOutcome {
 export function prepareExperience(draft: OrderedDraft): (spec: ExperienceSpec) => ExperienceOutcome {
   const failed = (): ExperienceOutcome => ({ status: "failed", missing: [], clauses: [] })
   try {
-    const index = collect(draft)
+    const { index, passages } = collect(draft)
     return spec => {
       try {
-        return evaluate(index.get(spec.topic)!, spec)
+        return evaluate(spec.topic === "custom" ? customEvidence(passages, spec.custom) : index.get(spec.topic)!, spec)
       } catch {
         return failed()
       }
@@ -115,4 +148,12 @@ export function prepareExperience(draft: OrderedDraft): (spec: ExperienceSpec) =
   } catch {
     return failed
   }
+}
+
+// Test the suggestion in isolation. Never merge it into the editor's draft.
+export function checkSuggestedWording(spec: CustomSpec) {
+  const paragraph = { type: "paragraph", content: [{ type: "text", text: spec.custom.wording }] }
+  const id: ClauseId = "clause-suggestion"
+  const clauses = { [id]: { type: "doc", content: [paragraph] } } as OrderedDraft["clauses"]
+  return prepareExperience({ order: [id], clauses })(spec)
 }

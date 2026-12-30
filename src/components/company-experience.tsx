@@ -5,18 +5,20 @@ import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } f
 import { createPortal } from "react-dom"
 import { useTranslations } from "next-intl"
 import { ArrowUpRight, BookOpenCheck, ChevronRight, LockKeyhole, Plus, X } from "lucide-react"
+import { CustomEditor, CustomRuleText, ScenarioGenerator } from "./scenario-generator"
+import { criterionKeys } from "@/lib/custom-scenario"
 import { Button } from "@/components/ui/button"
 import { contractLink } from "@/lib/contract-links"
 import {
   experienceTopics, recommendedSafeguards, safeguards, suggestExperience,
-  type CompanyExperienceProps, type ExperienceCommand, type ExperienceFinding, type ExperienceResponse,
+  type CatalogueSpec, type CompanyExperienceProps, type ExperienceCommand, type ExperienceFinding, type ExperienceResponse,
   type ExperienceRule, type ExperienceSpec, type ExperienceTopic,
 } from "@/lib/company-experience"
 
 type Report = Extract<ExperienceResponse, { status: "ready" }>
 type Mutation = Exclude<ExperienceCommand, { action: "read" }>
 type Save = (command: Mutation) => void
-type Page = "results" | "library" | "create" | ExperienceRule
+type Page = "results" | "library" | "create" | "generator" | ExperienceRule
 
 function attention(item: ExperienceFinding) {
   return ["missing", "conflict", "failed"].includes(item.status)
@@ -24,6 +26,7 @@ function attention(item: ExperienceFinding) {
 
 function RuleText({ rule }: { rule: ExperienceSpec }) {
   const t = useTranslations("companyExperience")
+  if (rule.topic === "custom") return <CustomRuleText rule={rule} />
   return <div className="experience-description">
     <h4>{t(`topics.${rule.topic}`)}</h4>
     <p>{t(`events.${rule.topic}`)}</p>
@@ -33,21 +36,21 @@ function RuleText({ rule }: { rule: ExperienceSpec }) {
 }
 
 function Editor({ rule, owner, organisation, busy, save }: {
-  rule?: ExperienceRule; owner: boolean; organisation: string; busy: boolean; save: Save
+  rule?: ExperienceRule & CatalogueSpec; owner: boolean; organisation: string; busy: boolean; save: Save
 }) {
   const t = useTranslations("companyExperience")
   const note = useRef<HTMLTextAreaElement>(null)
   const noteId = useId()
   const scopeId = useId()
   const request = useRef<string>(undefined)
-  const [spec, setSpec] = useState<ExperienceSpec | null>(rule ?
+  const [spec, setSpec] = useState<CatalogueSpec | null>(rule ?
     { topic: rule.topic, safeguards: rule.safeguards, scope: rule.scope } : null)
   const [unknown, setUnknown] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [approved, setApproved] = useState(false)
   const valid = !!spec?.safeguards.length
 
-  function change(next: ExperienceSpec | null) {
+  function change(next: CatalogueSpec | null) {
     setSpec(next)
     setConfirm(false)
     setApproved(false)
@@ -176,7 +179,8 @@ function Results({ report, href, revision, busy, read }: {
           <RuleText rule={rule} />
           {!!missing.length && <div className="experience-missing">
             <strong>{t("missing")}</strong>
-            {missing.map(key => <p key={key} data-missing={key}>{t(`questions.${key}`)}</p>)}
+            {missing.map(key => <p key={key} data-missing={key}>{rule.topic === "custom"
+              ? rule.custom.criteria[criterionKeys.findIndex(id => id === key)]?.question : t(`questions.${key}`)}</p>)}
           </div>}
           {status === "conflict" && <p>{t("conflictHint")}</p>}
           {clauses.map(({ id, label }) => <a key={id} href={contractLink(href, { revision, clause: id })}
@@ -192,7 +196,7 @@ export function CompanyExperience(props: CompanyExperienceProps) {
   return <ExperiencePanel key={props.href} {...props} />
 }
 
-function ExperiencePanel({ href, revision, unsaved, organisationName, manage, onNotice, initial, visible }: CompanyExperienceProps) {
+function ExperiencePanel({ href, revision, draft, generate, models, unsaved, organisationName, manage, onNotice, initial, visible }: CompanyExperienceProps) {
   const t = useTranslations("companyExperience")
   // A tablet can hide the inspector mid-edit. Keep the form in the themed workspace.
   const [host, setHost] = useState<Element | null>(null)
@@ -278,6 +282,8 @@ function ExperiencePanel({ href, revision, unsaved, organisationName, manage, on
   const proposals = latest?.owner ? latest.rules.filter(rule => rule.state === "proposed").length : 0
   const limit = (latest?.rules.filter(rule => rule.state !== "withdrawn").length ?? 0) >= 32
   const blocked = busy || Boolean(error)
+  const aiAvailable = generate && models?.experienceGenerator
+  const customEditor = { revision, unsaved, organisationName, draft, owner: !!latest?.owner, busy: blocked || !current, save: request }
   return <>
     <div className="scenario-launch experience-launch">
       <Button type="button" variant="outline" aria-label={t("title")} aria-haspopup="dialog" onClick={event => {
@@ -294,14 +300,14 @@ function ExperiencePanel({ href, revision, unsaved, organisationName, manage, on
       {proposals > 0 && <p>{t("awaiting", { count: proposals })}</p>}
       {current?.findings.map(({ rule, status }) =>
         <div key={rule.id} data-experience-summary={rule.id} data-status={status} data-revision={revision}>
-          <strong>{t(`topics.${rule.topic}`)}</strong> · {t(`statuses.${status}`)}
+          <strong>{rule.topic === "custom" ? rule.custom.title : t(`topics.${rule.topic}`)}</strong> · {t(`statuses.${status}`)}
         </div>)}
     </div>
     {open && host && createPortal(<dialog ref={dialog} className="experience-dialog" aria-labelledby={title}
       onCancel={event => { event.preventDefault(); switchPage() }} onKeyDown={event => event.stopPropagation()}>
       <header>
         <BookOpenCheck aria-hidden="true" />
-        <div><h2 id={title}>{t("title")}</h2><p><bdi>{organisationName}</bdi> · {t("cost")}</p></div>
+        <div><h2 id={title}>{t("title")}</h2><p><bdi>{organisationName}</bdi> · {t(page === "generator" ? "generator.cost" : "cost")}</p></div>
         <Button type="button" size="icon" variant="ghost" aria-label={t("close")} onClick={() => switchPage()}>
           <X aria-hidden="true" />
         </Button>
@@ -312,6 +318,8 @@ function ExperiencePanel({ href, revision, unsaved, organisationName, manage, on
           onClick={() => switchPage("library")}>{t("library")}
           {proposals > 0 && <span className="inspector-tab-count" title={t("awaiting", { count: proposals })}>{proposals}</span>}
         </Button>
+        {aiAvailable && <Button type="button" variant="ghost" aria-pressed={page === "generator"}
+          disabled={!current || limit || blocked || unsaved} onClick={() => switchPage("generator")}>{t("generator.start")}</Button>}
         <Button type="button" variant="outline" aria-pressed={page === "create"} disabled={!current || limit || blocked}
           onClick={() => switchPage("create")}><Plus data-icon="inline-start" aria-hidden="true" />{t("create")}</Button>
       </nav>
@@ -335,9 +343,13 @@ function ExperiencePanel({ href, revision, unsaved, organisationName, manage, on
           {latest.rules.map(rule => <LibraryEntry key={rule.id + rule.version} rule={rule} owner={latest.owner}
             organisation={organisationName} busy={blocked} edit={() => switchPage(rule)} save={request} />)}
         </>}
+        {latest && page === "generator" && generate && models?.experienceGenerator &&
+          <ScenarioGenerator {...customEditor} generate={generate} models={models} />}
         {latest && (page === "create" || (typeof page === "object" && latest.owner)) &&
-          <Editor owner={latest.owner} rule={typeof page === "object" ? page : undefined}
-            organisation={organisationName} busy={blocked || !current} save={request} />}
+          (typeof page === "object" && page.topic === "custom"
+            ? <CustomEditor {...customEditor} scenario={page.custom} rule={page} />
+            : <Editor owner={latest.owner} rule={typeof page === "object" ? page : undefined}
+                organisation={organisationName} busy={blocked || !current} save={request} />)}
       </div>
     </dialog>, host)}
   </>

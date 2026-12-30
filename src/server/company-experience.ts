@@ -8,13 +8,27 @@ import { prepareExperience } from "../lib/experience-rules.ts"
 import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 
-// Select the latest version before filtering by state. A pause or withdrawal
-// must never uncover an older active version.
-const latestRules = `
-  SELECT DISTINCT ON (rule_id) rule_id AS id, version, state, topic, scope, safeguards, recorded_at
-  FROM crossclause.company_experience_rule WHERE organisation_id = $1
-  ORDER BY rule_id, version DESC
+// Keep the original catalogue shape. Custom questions belong to a particular
+// rule version, including when reading the evidence for an older revision.
+const ruleData = `
+  jsonb_strip_nulls(jsonb_build_object(
+    'id', r.rule_id, 'version', r.version, 'state', r.state, 'topic', r.topic,
+    'scope', r.scope, 'safeguards', r.safeguards, 'custom', r.custom
+  ))
 `
+
+async function latestRules(client: PoolClient, organisationId: string, activeOnly: boolean) {
+  // Filtering before selecting the latest version would uncover old active
+  // versions of paused or withdrawn rules.
+  const { rows } = await client.query<{ rule: ExperienceRule }>(`
+    SELECT ${ruleData} AS rule FROM (
+      SELECT DISTINCT ON (rule_id) rule_id, version, state, topic, scope, safeguards, custom, recorded_at
+      FROM crossclause.company_experience_rule WHERE organisation_id = $1
+      ORDER BY rule_id, version DESC
+    ) r WHERE NOT $2::boolean OR r.state = 'active' ORDER BY r.recorded_at DESC, r.rule_id
+  `, [organisationId, activeOnly])
+  return rows.map(row => row.rule)
+}
 
 async function appendRule(
   client: PoolClient, scope: ContractScope, command: Exclude<ExperienceCommand, { action: "read" }>,
@@ -25,9 +39,11 @@ async function appendRule(
   // The trigger checks the predecessor, permitted transition and limit under
   // the same organisation lock. A pause or withdrawal preserves all choices.
   const result = await client.query(`
-    INSERT INTO crossclause.company_experience_rule (organisation_id, rule_id, version, state, topic, scope, safeguards)
+    INSERT INTO crossclause.company_experience_rule
+      (organisation_id, rule_id, version, state, topic, scope, safeguards, custom, reviewed)
     SELECT c.organisation_id, $4::uuid, $5::integer + 1, $6, coalesce($7, prior.topic),
-      coalesce($8, prior.scope), coalesce($9, prior.safeguards)
+      coalesce($8, prior.scope), coalesce($9, prior.safeguards),
+      CASE WHEN $7::text IS NULL THEN prior.custom ELSE $10::jsonb END, $11::boolean
     FROM crossclause.contract c
     LEFT JOIN crossclause.company_experience_rule prior
       ON (prior.organisation_id, prior.rule_id, prior.version) = (c.organisation_id, $4, $5)
@@ -35,7 +51,8 @@ async function appendRule(
       AND crossclause.can_edit_project($1, $2) AND ($5 = 0 OR prior.version IS NOT NULL)
     ON CONFLICT DO NOTHING
   `, [scope.organisationId, scope.projectId, scope.contractId, command.id, command.version, state,
-    spec?.topic, spec?.scope, spec?.safeguards])
+    spec?.topic, spec?.scope, spec?.safeguards, spec?.topic === "custom" ? spec.custom : null,
+    "reviewed" in command && command.reviewed === true])
   return result.rowCount === 1
 }
 
@@ -67,15 +84,9 @@ export async function manageCompanyExperience(
         if (!await appendRule(client, scope, request)) return { status: "conflict" }
       }
 
-      const { rows: rules } = await client.query<ExperienceRule>(`
-        SELECT id, version, state, topic, scope, safeguards FROM (${latestRules}) latest
-        ORDER BY recorded_at DESC, id
-      `, [scope.organisationId])
+      const rules = await latestRules(client, scope.organisationId, false)
       const { rows: findings } = await client.query<ExperienceFinding>(`
-        SELECT f.revision, f.status, f.missing, f.clauses, jsonb_build_object(
-          'id', r.rule_id, 'version', r.version, 'state', r.state, 'topic', r.topic,
-          'scope', r.scope, 'safeguards', r.safeguards
-        ) AS rule
+        SELECT f.revision, f.status, f.missing, f.clauses, ${ruleData} AS rule
         FROM crossclause.contract_experience_check f
         JOIN crossclause.company_experience_rule r USING (organisation_id, rule_id, version)
         WHERE (f.organisation_id, f.project_id, f.contract_id, f.revision) = ($1, $2, $3, $4)
@@ -95,10 +106,7 @@ export async function recordCompanyChecks(
 ): Promise<void> {
   await client.query("SELECT pg_advisory_xact_lock_shared(hashtextextended('company-experience:' || $1::uuid::text, 0))",
     [scope.organisationId])
-  const { rows: rules } = await client.query<ExperienceRule>(`
-    SELECT id, version, state, topic, scope, safeguards FROM (${latestRules}) latest
-    WHERE state = 'active'
-  `, [scope.organisationId])
+  const rules = await latestRules(client, scope.organisationId, true)
   if (!rules.length) return
   const evaluate = prepareExperience(draft)
   const records = rules.map(rule => ({ rule_id: rule.id, version: rule.version, ...evaluate(rule) }))
