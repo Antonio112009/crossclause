@@ -32,6 +32,7 @@ import { listDraftingScheduleEvidence } from "@/server/drafting-schedule-sources
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
 import { modelChatOptions } from "@/server/model-chat"
+import { reviewMemory } from "@/app/workspace/extract-memory"
 import { saveDraftingDecision, writeContract } from "../../actions"
 
 export default async function ContractPage({ params, searchParams }: {
@@ -138,7 +139,9 @@ export default async function ContractPage({ params, searchParams }: {
     initialExperience: experience?.status === "ready" ? experience : undefined,
     manageExperience: canEdit ? companyExperience.bind(null, organisationId, projectId, contractId) : undefined,
     loadScenarioBasis: canEdit ? scenarioBasis.bind(null, organisationId, projectId, contractId) : undefined,
-    contractTests: canEdit ? contractTest.bind(null, organisationId, projectId, contractId) : undefined,
+    contractTests: canEdit ? contractTest.bind(null, organisationId, projectId, contractId, identity.actor.id) : undefined,
+    extractMemory: modelChat?.memoryExtraction
+      ? reviewMemory.bind(null, organisationId, projectId, contractId, identity.actor.id) : undefined,
     agentTarget: canEdit && documentConversationsEnabled() ? { organisationId, projectId, contractId } : undefined,
     modelChat,
     decideScenario: modelChat?.semanticReview && modelChat.purposes.includes("drafting")

@@ -66,6 +66,7 @@ export type StoredDraft = {
   manageExperience?: import("./company-experience").ManageExperience
   loadScenarioBasis?: import("./scenarios").LoadScenarioBasis
   contractTests?: import("./contract-tests").RunContractTest
+  extractMemory?: import("./memory-extraction").ExtractMemory
   integrityStarter?: IntegrityStarter
   revision: number
   savedAt: string

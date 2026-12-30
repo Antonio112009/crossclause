@@ -82,8 +82,30 @@ function response(data: MemoryData | null): MemoryResponse {
 
 export async function manageMemory(pool: Pool, scope: ContractScope, operation: MemoryOperation): Promise<MemoryResponse> {
   if (!keys(scope).every(uuid)) return { status: "denied" }
-  if (operation?.action === "memory" && exact(operation, ["action"])) {
-    return withOrganisationRead(pool, scope, async client => response(await readMemory(client, scope)))
+  if (operation?.action === "memory") {
+    const { targets } = operation
+    if (!exact(operation, targets === undefined ? ["action"] : ["action", "targets"]) ||
+        (targets !== undefined && (!Array.isArray(targets) || targets.length > 40 ||
+          !Array.from(targets).every(item => exact(item, ["projectId", "contractId", "clientId"]) &&
+            uuid(item.projectId) && uuid(item.contractId) && (item.clientId === null || uuid(item.clientId)))))) {
+      return { status: "invalid" }
+    }
+    return withOrganisationRead<MemoryResponse>(pool, scope, async client => {
+      const memory = await readMemory(client, scope)
+      if (!memory || !targets?.length) return response(memory)
+      // A private review can remain open while its linked agreements are
+      // visited in other tabs. Recheck the destinations on return.
+      if (targets.some(item => item.clientId && !memory.clients.some(entry => entry.id === item.clientId))) return { status: "denied" }
+      const { rowCount } = await client.query(`
+        SELECT FROM jsonb_to_recordset($2::jsonb) a("projectId" uuid, "contractId" uuid, "clientId" uuid)
+        JOIN crossclause.contract c ON (c.organisation_id, c.project_id, c.contract_id) = ($1, a."projectId", a."contractId")
+        WHERE crossclause.can_edit_project($1, c.project_id)
+          AND (a."clientId" IS NULL OR EXISTS (
+            SELECT FROM crossclause.project_client WHERE (organisation_id, project_id, client_id) = ($1, c.project_id, a."clientId")
+          ))
+      `, [scope.organisationId, JSON.stringify(targets)])
+      return rowCount === targets.length ? response(memory) : { status: "denied" }
+    })
   }
   if (operation?.action !== "remember" && operation?.action !== "forget") return { status: "invalid" }
   const { ref } = operation

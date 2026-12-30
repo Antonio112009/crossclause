@@ -6,6 +6,11 @@ export function semanticReviewEnabled(policy: AiPolicy) {
     policy.enabled && policy.purposes.includes("review") && policy.fields.includes("question") && policy.fields.includes("document")
 }
 
+export function memoryExtractionEnabled(policy: AiPolicy) {
+  return documentConversationsEnabled() && process.env.CROSSCLAUSE_SEMANTIC_REVIEW === "1" &&
+    policy.enabled && policy.purposes.includes("review") && policy.fields.includes("question") && policy.fields.includes("deal")
+}
+
 export function experienceGeneratorEnabled(policy: AiPolicy) {
   return documentConversationsEnabled() && process.env.CROSSCLAUSE_EXPERIENCE_GENERATOR === "1" &&
     policy.enabled && policy.purposes.includes("review") && policy.purposes.includes("drafting") &&

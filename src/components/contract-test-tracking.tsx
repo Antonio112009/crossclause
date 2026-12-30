@@ -11,10 +11,11 @@ import "./contract-test-tracking.css"
 
 export type Monitor = {
   visible: boolean
+  memoryRevision?: number
   onNotice: (notice?: { count: number; label: string }) => void
 }
 
-export function useTestImpact({ visible, onNotice, manage, revision, unsaved, open }: Monitor & {
+export function useTestImpact({ visible, onNotice, manage, revision, unsaved, open, memoryRevision }: Monitor & {
   manage: RunContractTest; revision: number; unsaved: boolean; open: boolean
 }) {
   const t = useTranslations("contractTests.tracking")
@@ -42,7 +43,7 @@ export function useTestImpact({ visible, onNotice, manage, revision, unsaved, op
       setItems(response?.status === "impact" ? response.tests : undefined)
     }, open ? 80 : visible ? 350 : 1100)
     return () => { active = false; clearTimeout(timer) }
-  }, [manage, revision, unsaved, epoch, open, visible])
+  }, [manage, revision, unsaved, epoch, open, visible, memoryRevision])
 
   const count = items?.filter(entry => entry.reasons.length).length ?? 0
   const label = count ? t("affected", { count }) : undefined

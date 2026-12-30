@@ -235,6 +235,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [experienceNotice, setExperienceNotice] = useState<{ count: number; label: string }>()
   const [scenarioNotice, setScenarioNotice] = useState<{ count: number; label: string }>()
   const [testNotice, setTestNotice] = useState<{ count: number; label: string }>()
+  const [memoryRevision, setMemoryRevision] = useState(0)
   const notices = [scenarioNotice, experienceNotice, testNotice].filter(item => item !== undefined)
   const checksNotice = notices.length ? {
     count: notices.reduce((total, item) => total + item.count, 0),
@@ -613,7 +614,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     }
     const frame = requestAnimationFrame(() => {
       const previous = stored && takeTabView(stored.tabs, remote.confirmed.draft.order)
-      const view = stored?.linkedClause ? undefined : previous
+      const openChecks = stored?.contractTests && canWrite && window.location.hash === "#checks"
+      const view = stored?.linkedClause || openChecks ? undefined : previous
+      if (openChecks) openTab("checks")
       if (view) {
         const panel = inspectorTabs.find(name => name === view.panel)
         // Restore the sheet width before measuring the caret in a long clause.
@@ -1696,7 +1699,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         {canWrite && stored && <InspectorPanel id={inspectorId} tab="checks" labelled hidden={shownTab !== "checks"}>
           <SavedDraftCheck saved={remote.confirmed} starter={stored.integrityStarter} href={stored.contractHref} unsaved={unsaved} />
           {stored.contractTests && <ContractTests saved={remote.confirmed} active={active} unsaved={unsaved}
-            manage={stored.contractTests} models={stored.modelChat} visible={shownTab === "checks"} onNotice={setTestNotice} />}
+            manage={stored.contractTests} models={stored.modelChat} visible={shownTab === "checks"} onNotice={setTestNotice}
+            memoryRevision={memoryRevision} />}
           {stored.dealHref && <Button type="button" variant="outline" disabled={unsaved} data-deal-open=""
             onClick={() => window.location.assign(stored.dealHref!)}>
             <FileSearch data-icon="inline-start" aria-hidden="true" />{dealText("title")}
@@ -1715,6 +1719,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </InspectorPanel>}
         {chat && <InspectorPanel id={inspectorId} tab="chat" labelled hidden={shownTab !== "chat"}>
           {chatOpened && <DocumentChat source={chat} hidden={shownTab !== "chat" || (wideInspector && !reading && !inspectorVisible)} modelOptions={stored?.modelChat}
+            manageMemory={stored?.contractTests} extractMemory={stored?.extractMemory} memoryChanged={() => setMemoryRevision(value => value + 1)}
             contractHref={stored?.contractHref}
             focusLayout={canFocusChat ? { active: chatFocus, toggle: () => changeChatFocus(!chatFocus) } : undefined}
             editor={editor} agentTarget={stored?.agentTarget} onlineResearch={stored?.onlineResearch} onRevision={followRevision}
