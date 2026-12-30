@@ -1675,6 +1675,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </InspectorPanel>}
         {chat && <InspectorPanel id={inspectorId} tab="chat" labelled hidden={shownTab !== "chat"}>
           {chatOpened && <DocumentChat source={chat} hidden={shownTab !== "chat" || (wideInspector && !reading && !inspectorVisible)} modelOptions={stored?.modelChat}
+            contractHref={stored?.contractHref}
             focusLayout={canFocusChat ? { active: chatFocus, toggle: () => changeChatFocus(!chatFocus) } : undefined}
             editor={editor} agentTarget={stored?.agentTarget} onlineResearch={stored?.onlineResearch} onRevision={followRevision}
             saved={!unsaved && !cover && positionReady && canWrite && !reading}

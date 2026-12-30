@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { Pool } from "pg"
+import type { Pool, PoolClient } from "pg"
 import {
   aiFields, aiProviders, aiPurposes, disabledAiPolicy, parseAiPolicy, supportedAiRoutes,
   type AiField, type AiPolicy, type AiProvider, type AiPurpose,
@@ -95,7 +95,7 @@ export async function readProjectAiPolicy(pool: Pool, scope: ProjectScope): Prom
   })
 }
 
-type RunRequest = {
+export type RunRequest = {
   id: string
   version: number
   provider: AiProvider
@@ -117,21 +117,27 @@ type RunUsage = { model: string; inputTokens: number; outputTokens: number; cach
 type Admission = "reserved" | "denied" | "budget" | "duplicate"
 
 export async function reserveAiRun(pool: Pool, scope: ProjectScope, input: RunRequest): Promise<Admission> {
+  const reserve = prepareAiReservation(scope, input)
+  return reserve ? withOrganisationWrite(pool, scope, reserve) : "denied"
+}
+
+// A simulation must admit every role in the round in the same transaction.
+export function prepareAiReservation(scope: ProjectScope, input: RunRequest) {
   if (!validScope(scope) || !validUuid(scope.projectId) || !input || typeof input.id !== "string" || !validUuid(input.id) ||
       !validAmount(input.version, 1, 2_147_483_647) || !aiProviders.includes(input.provider) || !aiPurposes.includes(input.purpose) ||
       !Array.isArray(input.fields) || !input.fields.includes("question") || input.fields.some(field => !aiFields.includes(field)) ||
       new Set(input.fields).size !== input.fields.length || !validAmount(input.bytes, 1, 1_048_576) ||
-      !validAmount(input.retentionDays, 0, 365) || !validAmount(input.maxPence, 0, 2_147_483_647)) return "denied"
+      !validAmount(input.retentionDays, 0, 365) || !validAmount(input.maxPence, 0, 2_147_483_647)) return null
   const { details } = input
   if (details !== undefined) {
     if (!details || typeof details.contractId !== "string" || !validUuid(details.contractId) ||
-        !validAmount(details.pencePerDollar, 1, 999)) return "denied"
+        !validAmount(details.pencePerDollar, 1, 999)) return null
     const { route = details.model, providerLabel = "OpenAI", depth = "auto" } = details
     const choice = modelCatalogue().find(item => item.id === route)
     if (!choice || choice.model !== details.model || choice.provider !== providerLabel ||
-        !reasoningDepths.includes(depth) || (depth !== "auto" && !choice.reasoning)) return "denied"
+        !reasoningDepths.includes(depth) || (depth !== "auto" && !choice.reasoning)) return null
   }
-  return withOrganisationWrite(pool, scope, async client => {
+  return async (client: PoolClient): Promise<Admission> => {
     // Read only the accessible contract's creation time as the application role.
     // Keeping the timestamp in PostgreSQL preserves its full precision.
     const { rows } = await client.query<{ result: Admission }>(
@@ -144,7 +150,7 @@ export async function reserveAiRun(pool: Pool, scope: ProjectScope, input: RunRe
         details?.pencePerDollar ?? null, details?.route ?? null, details?.providerLabel ?? null, details?.depth ?? null],
     )
     return rows[0]?.result ?? "denied"
-  })
+  }
 }
 
 export async function settleAiRun(pool: Pool, scope: ProjectScope, id: string, actualPence: number, usage?: RunUsage): Promise<boolean> {

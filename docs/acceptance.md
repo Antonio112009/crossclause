@@ -91,6 +91,8 @@ Start an interview, provide a price, choose three instalments and defer support.
 
 For the chat exchange, require written acceptance before payment and make public use count as acceptance in a schedule. Choose the supplier as the protected party. Ask how the client could contest payment after launching a campaign without signing off the work. Check what the client argues, what the supplier can rely on, the reply and the evidence still needed. Inspect the concession and the cost of offering it. Apply only the proposed change to the payment trigger. Reopen the discussion and reuse the scenario. Confirm a second charge requires another explicit decision to send.
 
+In Dispute Simulation take the same refusal through two rounds. Check both opening requests for the absence of the other side's submission. Interrupt after one response fails validation. Reopen the case and preview only the missing submission. Both second-round agents receive the same two released openings. The arbiter receives all four statements and no private chat history. Verify separate charges and the pinned text after editing the live agreement. Repeat as each party, writing the human submissions yourself. Confirm no request impersonates the human. With funds for only the first of two requests, verify neither is sent.
+
 Run two rounds about refusal of acceptance using test models. Save an anonymised scenario. Change a negative in a linked exception. Verify zero manual-mode calls before confirmation. In automatic mode batch several edits without replaying the dispute. Simulate concurrent runs with funds for only one. Reconcile reservation, per-model charges and previous report availability.
 
 <a id="l"></a>

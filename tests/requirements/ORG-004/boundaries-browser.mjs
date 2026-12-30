@@ -430,6 +430,31 @@ try {
       assert.equal(rows[0].result, "reserved")
       return []
     }],
+    simulation_receipts: ["$1, $2, $3, $4", [...aiProject, lost.contractId], async connection => {
+      const conversation = randomUUID()
+      const simulation = randomUUID()
+      const params = [...aiProject, lost.contractId, conversation]
+      const { rows } = await connection.query(`
+        SELECT crossclause.save_ai_policy($1, 0, true, 'openai', ARRAY['review'], ARRAY[$2::uuid],
+          ARRAY['question','document','history'], 1024, 30, 100, 10) AS saved`, aiProject)
+      assert(rows[0].saved)
+      await connection.query(`INSERT INTO crossclause.document_conversation
+        (organisation_id, project_id, contract_id, conversation_id, name) VALUES ($1, $2, $3, $4, 'Dispute')`, params)
+      await connection.query(`INSERT INTO crossclause.dispute_simulation
+        (organisation_id, project_id, contract_id, conversation_id, simulation_id, revision, state)
+        SELECT $1, $2, $3, $4, $5::uuid, head_revision, jsonb_build_object('id', $5::uuid, 'revision', head_revision,
+          'version', 1, 'setup', '{}'::jsonb, 'charges', '[]'::jsonb, 'statements', '[]'::jsonb)
+        FROM crossclause.contract WHERE (organisation_id, project_id, contract_id) = ($1, $2, $3)`, [...params, simulation])
+      const reservation = await connection.query(`SELECT crossclause.reserve_ai_run($1, $2, $3, 1, 'openai', 'review',
+        ARRAY['question','document'], 32, 30, 10, $4, created_at, 'gpt-6.3-astra', 100) AS outcome
+        FROM crossclause.contract WHERE (organisation_id, project_id, contract_id) = ($1, $2, $4)`, [...aiRun, lost.contractId])
+      assert.equal(reservation.rows[0].outcome, "reserved")
+      await connection.query(`UPDATE crossclause.dispute_simulation SET state = jsonb_set(state, '{charges}', $2::jsonb)
+        WHERE simulation_id = $1`, [simulation, JSON.stringify([{ id: aiRun[2], status: "pending" }])])
+      const settled = await connection.query(`SELECT crossclause.settle_ai_run($1, $2, $3, 7, 'gpt-6.3-astra', 10, 5) AS done`, aiRun)
+      assert(settled.rows[0].done)
+      return [conversation]
+    }],
     can_include_company_bank_details: ["$1", [organisationId]],
     can_read_current_company_bank_details: ["$1", [organisationId]],
     read_current_company_bank_details: ["$1", [organisationId]],

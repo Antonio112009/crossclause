@@ -16,6 +16,16 @@ BEGIN
      OR has_column_privilege('crossclause.document_conversation_turn', 'contract_review', 'UPDATE') THEN
     RAISE EXCEPTION 'REV-004 review groups must be readable and append-only under the private conversation policies';
   END IF;
+  IF NOT has_table_privilege('crossclause.dispute_simulation', 'SELECT')
+     OR NOT has_column_privilege('crossclause.dispute_simulation', 'state', 'INSERT')
+     OR NOT has_column_privilege('crossclause.dispute_simulation', 'state', 'UPDATE')
+     OR has_column_privilege('crossclause.dispute_simulation', 'actor_id', 'INSERT')
+     OR has_table_privilege('crossclause.dispute_simulation', 'DELETE')
+     OR EXISTS (SELECT FROM pg_attribute
+       WHERE attrelid = 'crossclause.dispute_simulation'::regclass AND attnum > 0 AND NOT attisdropped
+         AND attname <> 'state' AND has_column_privilege(attrelid, attnum, 'UPDATE')) THEN
+    RAISE EXCEPTION 'SIM-001 the application may change only private proceedings and cannot reassign their owner or revision';
+  END IF;
   IF EXISTS (SELECT FROM crossclause.account)
      OR EXISTS (SELECT FROM crossclause.organisation)
      OR EXISTS (SELECT FROM crossclause.membership) THEN

@@ -3,7 +3,7 @@
 
 import { useRef, useState } from "react"
 import { useTranslations } from "next-intl"
-import { Check, RotateCcw, TextSearch, X } from "lucide-react"
+import { Check, MessagesSquare, RotateCcw, TextSearch, X } from "lucide-react"
 import { EditComparison } from "@/components/agent-edit-cards"
 import { AttackSummary, DisputeExchange } from "@/components/contract-attack"
 import { Button } from "@/components/ui/button"
@@ -11,6 +11,7 @@ import { proposalExplanationLimit } from "@/lib/clause-proposals"
 import { independentReviewFindings, type ContractReview, type ReviewDecision, type ReviewDecisionResult, type ReviewFinding } from "@/lib/contract-review"
 import type { AttackSetup } from "@/lib/contract-attack"
 import type { ChatPassage } from "@/lib/document-conversation"
+import type { SimulationSeed } from "@/components/dispute-simulation"
 
 type Decision = ReviewDecision["status"]
 type Outcome = ReviewDecisionResult["status"]
@@ -19,6 +20,7 @@ type Controls = {
   canDecide: boolean
   busy: boolean
   browse: (passage: ChatPassage, origin: HTMLButtonElement) => void
+  simulate?: (seed: SimulationSeed) => void
   decide: (finding: string, status: Decision, reason?: string) => Promise<Outcome>
 }
 
@@ -79,6 +81,7 @@ function Finding({ finding, stale, browse, attack, ...controls }: Controls & { f
   const t = useTranslations("agreementReview")
   const edits = useTranslations("agentEdits")
   const model = useTranslations("modelChat")
+  const simulation = useTranslations("simulation")
   const [issue, setIssue] = useState<Exclude<Outcome, "saved">>()
   const first = finding.edits[0]
   const status = first?.status === "pending" && (stale || issue === "stale") ? "stale" : first?.status ?? "question"
@@ -105,6 +108,12 @@ function Finding({ finding, stale, browse, attack, ...controls }: Controls & { f
       </Button>
       <blockquote className="whitespace-pre-wrap border-l-2 border-border pl-2" dir="auto">{item.quote}</blockquote>
     </div>)}
+    {attack && finding.dispute && controls.simulate && <Button type="button" size="sm" variant="outline"
+      aria-haspopup="dialog" disabled={controls.busy} onClick={() => controls.simulate?.({
+        claimant: attack.opponent, respondent: attack.protectedParty, issue: finding.dispute!.event,
+      })}>
+      <MessagesSquare data-icon="inline-start" aria-hidden="true" />{simulation("fromAttack")}
+    </Button>}
     {finding.edits.map(edit => <div key={edit.id} data-review-edit={edit.id} className="agent-edit-card grid min-w-0 grid-cols-1">
       <strong><bdi>{edit.label}</bdi></strong>
       <EditComparison edit={edit} />
