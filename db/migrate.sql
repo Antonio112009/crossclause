@@ -1102,4 +1102,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (121);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 122
+) AS apply_private_agent_edits \gset
+
+\if :apply_private_agent_edits
+  \ir migrations/0122_private_agent_edits.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (122);
+\endif
+
 COMMIT;

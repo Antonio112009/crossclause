@@ -103,14 +103,19 @@ export async function reviewClauseProposalChoices(
   return withOrganisationRead(pool, scope, client => reviewChoices(client, keys, revision, choices))
 }
 
-export async function decideClauseProposals(
-  pool: Pool, scope: ContractScope, input: { revision: number; batchId: string; choices: readonly ProposalChoice[] },
-): Promise<DecisionResult> {
+type DecisionInput = { revision: number; batchId: string; choices: readonly ProposalChoice[] }
+
+export async function decideClauseProposals(pool: Pool, scope: ContractScope, input: DecisionInput): Promise<DecisionResult> {
+  const decide = prepareClauseProposalDecisions(scope, input)
+  return decide ? withOrganisationWrite(pool, scope, decide) : { status: "invalid" }
+}
+
+export function prepareClauseProposalDecisions(scope: ContractScope, input: DecisionInput) {
   const { revision, batchId } = input
   const choices = normaliseChoices(input.choices)
-  if (!choices || !validUuid(batchId) || !contractRevisionNumber(String(revision))) return { status: "invalid" }
+  if (!choices || !validUuid(batchId) || !contractRevisionNumber(String(revision))) return null
 
-  return withOrganisationWrite(pool, scope, async client => {
+  return async (client: PoolClient): Promise<DecisionResult> => {
     const keys = [scope.organisationId, scope.projectId, scope.contractId]
     const lock = await client.query(`
       SELECT FROM crossclause.contract
@@ -186,5 +191,5 @@ export async function decideClauseProposals(
     `, [...keys, batchId, revision, appliedRevision, scope.actorId, JSON.stringify(decisions)])
     if (recorded.rowCount !== decisions.length) throw Error("The confirmed proposal decisions could not all be saved")
     return { status: "saved", revision: appliedRevision }
-  })
+  }
 }

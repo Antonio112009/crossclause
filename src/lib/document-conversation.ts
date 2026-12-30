@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { AgentEdit } from "./agent-edits.ts"
 import type { ClauseId } from "./contract.ts"
 import type { ModelUsage } from "./model-chat.ts"
 
@@ -8,6 +9,8 @@ export type ChatMessage = {
   role: "user" | "assistant"
   text: string
   passages?: ChatPassage[]
+  turnId?: string
+  edits?: AgentEdit[]
   usage?: ModelUsage & { revision: number; createdAt: string }
 }
 export type Conversation = { id: string; name: string; isDefault: boolean; messages: ChatMessage[] }

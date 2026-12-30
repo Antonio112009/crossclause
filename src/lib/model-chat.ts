@@ -34,6 +34,7 @@ export type ModelChatOptions = {
 export type ModelQuestion = {
   conversation: string
   includeHistory?: boolean
+  agent?: boolean
   route?: string
   depth?: ReasoningDepth
   purpose: AiPurpose
@@ -60,4 +61,4 @@ export type ModelResult =
   | { status: "preview"; model: string; provider: string; origin: string; depth: ReasoningDepth; bytes: number; input: string; instructions: string
       maxPence: number; pencePerDollar: number; approval: string; historyCount: number }
   | { status: "answered"; conversation: Conversation }
-  | { status: "denied" | "budget" | "size" | "retention" | "expired" | "duplicate" | "unavailable" | "uncertain" | "withheld" }
+  | { status: "denied" | "budget" | "size" | "retention" | "expired" | "duplicate" | "unavailable" | "uncertain" | "withheld" | "invalidEdits" }

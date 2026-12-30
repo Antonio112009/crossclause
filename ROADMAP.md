@@ -211,7 +211,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 <summary>M1 · H · Model services — 0/12</summary>
 
 - [ ] [API-009](docs/requirements/integrations.md#api-009) Share agent activity between the app and MCP · `draft` · `untested`
-- [ ] [AST-001](docs/requirements/assistant.md#ast-001) Ask, suggest and draft within any session · `draft` · `untested`
+- [ ] [AST-001](docs/requirements/assistant.md#ast-001) Ask, suggest and draft within any session · `draft` · `partial`
 - [ ] [AST-003](docs/requirements/assistant.md#ast-003) Manage memory · `draft` · `untested`
 - [ ] [AST-005](docs/requirements/assistant.md#ast-005) Resume or start scoped chat sessions · `draft` · `partial`
 - [ ] [AST-006](docs/requirements/assistant.md#ast-006) Mention sources with @ · `draft` · `untested`
@@ -274,7 +274,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [REV-019](docs/requirements/review.md#rev-019) Inspect a revision in Contract Overview · `draft` · `untested`
 - [ ] [REV-020](docs/requirements/review.md#rev-020) Track open questions with triggers · `draft` · `untested`
 - [ ] [UX-002](docs/requirements/interface.md#ux-002) Discuss and translate independently of document language · `draft` · `untested`
-- [ ] [UX-009](docs/requirements/interface.md#ux-009) Explain suggestions in context · `draft` · `untested`
+- [ ] [UX-009](docs/requirements/interface.md#ux-009) Explain suggestions in context · `draft` · `partial`
 - [ ] [UX-011](docs/requirements/interface.md#ux-011) Act on selected wording · `draft` · `untested`
 - [ ] [UX-013](docs/requirements/interface.md#ux-013) Use natural language in the Command Centre · `draft` · `untested`
 

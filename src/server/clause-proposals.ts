@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { Pool } from "pg"
+import type { Pool, PoolClient } from "pg"
 import { relatedClauseIds } from "../lib/clause-impact.ts"
 import { validClauseNoteRange, type ClauseNoteRange } from "../lib/clause-notes.ts"
 import { proposalExplanationLimit, proposalReplacement, type OpenClauseProposal, type OpenClauseProposals, type ProposalResult } from "../lib/clause-proposals.ts"
@@ -114,6 +114,11 @@ export function readOpenClauseProposals(pool: Pool, scope: ContractScope, detail
 }
 
 export async function recordClauseProposal(pool: Pool, scope: ContractScope, input: ProposalInput): Promise<ProposalResult> {
+  const record = prepareClauseProposal(scope, input)
+  return record ? withOrganisationWrite(pool, scope, record) : { status: "invalid" }
+}
+
+export function prepareClauseProposal(scope: ContractScope, input: ProposalInput) {
   const { clause, revision, id, range, original } = input
   const replacement = proposalReplacement(input.replacement)
   const reason = normaliseRationaleText(input.reason, proposalExplanationLimit)
@@ -122,9 +127,9 @@ export async function recordClauseProposal(pool: Pool, scope: ContractScope, inp
   const sources = readRationaleSources(input.sources)
   if (!validUuid(id) || !isClauseId(clause) || !contractRevisionNumber(String(revision)) ||
     !validClauseNoteRange(range) || !original || !replacement || original === replacement ||
-    !reason || !expectedEffect || scenario === null || !sources) return { status: "invalid" }
+    !reason || !expectedEffect || scenario === null || !sources) return null
 
-  return withOrganisationWrite(pool, scope, async client => {
+  return async (client: PoolClient): Promise<ProposalResult> => {
     const keys = [scope.organisationId, scope.projectId, scope.contractId]
     const lock = await client.query(`
       SELECT FROM crossclause.contract
@@ -170,5 +175,5 @@ export async function recordClauseProposal(pool: Pool, scope: ContractScope, inp
     `, values)
     if (!existing) return { status: "unavailable" }
     return existing.exact ? { status: "saved", id: existing.id, number: existing.number } : { status: "conflict" }
-  })
+  }
 }
