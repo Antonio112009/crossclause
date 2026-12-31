@@ -1,7 +1,35 @@
 {
+  "proposalImpact": {
+    "title": "If you accept",
+    "count": "{edits, plural, one {# edit} other {# edits}} · {clauses, plural, one {# clause} other {# clauses}} · {documents, plural, one {# agreement} other {# agreements}}",
+    "refresh": "Refresh linked clauses",
+    "changes": "Where the text will change",
+    "compare": "{count, plural, one {Compare wording} other {Compare # edits}}",
+    "effect": "Expected effect",
+    "together": "Links between edited clauses · {count}",
+    "checks": "What to recheck",
+    "unchanged": "These clauses refer to the proposed changes. Their wording will stay the same.",
+    "direct": "Direct reference",
+    "indirect": "Indirect reference",
+    "trace": "Wording and reference path",
+    "more": "{count, plural, one {# more linked clause} other {# more linked clauses}}",
+    "none": "No other clauses point to these changes through visible links. Check any informal references separately.",
+    "loading": "Checking references in saved agreements…",
+    "limited": "Only part of the reference chain is shown. Check the other links before accepting.",
+    "unavailable": "Could not check all references. Refresh the list before deciding.",
+    "stale": "The saved wording has changed. Reopen the proposal against the latest revision.",
+    "action": {
+      "cross-reference": "Check that the linked wording still supports the same reading.",
+      "definition": "Read this clause using the revised definition. Check who and what it now covers.",
+      "exception": "Check whether the exception still applies and which duties it excludes.",
+      "precedence": "Check which term takes priority if these clauses conflict.",
+      "obligation": "Check who must act, what triggers the duty and when it falls due."
+    }
+  },
   "memoryDashboard": {
     "impact": {
       "title": "Impact analysis",
+      "overview": "See changes and dependencies",
       "updated": "Fact updated. Check the clauses it may affect.",
       "found": "Possible matches · {documents} agreements, {clauses} clauses",
       "scanFailed": "Could not identify related clauses. Refresh memory and check the saved version.",

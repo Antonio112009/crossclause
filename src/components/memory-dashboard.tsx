@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { contractTest } from "@/app/workspace/contract-test"
 import { checkImpact, recheck, reloadDashboard } from "@/app/workspace/[organisationId]/memory/actions"
 import { MemoryImpact, impactTarget, matchCount } from "./memory-impact"
+import { ProposalScope } from "./proposal-impact"
 import type { ImpactScan, RunImpact } from "@/lib/memory-impact"
 import type { DashboardData, ProfileFact, RunBatch } from "@/lib/memory-dashboard"
 import { FactCard, type ChangeMemory } from "./memory-facts"
@@ -176,8 +177,10 @@ export function MemoryDashboard({ initial, organisationId, editorId }: {
     {error && <p role="alert" className="md-warning">{error}</p>}
     <div className="md-stack" inert={busy || concealed} style={concealed ? { visibility: "hidden" } : undefined}>
       {analysing && scan && scanned && scanned.version === scan.current.version ?
-        <MemoryImpact scan={scan} fact={scanned} name={nameOf(scanned)} run={runImpact}
-          close={() => { showImpact(false); setScan(undefined) }} /> : <>
+        <ProposalScope value={{ organisationId, actorId: editorId }}>
+          <MemoryImpact scan={scan} fact={scanned} name={nameOf(scanned)} run={runImpact}
+            close={() => { showImpact(false); setScan(undefined) }} />
+        </ProposalScope> : <>
       <nav className="md-tabs" aria-label={t("title")}>
         {(Object.keys(tabs) as Tab[]).map(key => {
           const Icon = tabs[key]

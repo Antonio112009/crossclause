@@ -9,7 +9,9 @@ import { contractLink } from "@/lib/contract-links"
 import { decideClauseProposals, reviewClauseProposalChoices, type ProposalChoice } from "@/server/clause-proposal-decisions"
 import { validUuid } from "@/server/organisations"
 
-type PreviewChoice = ProposalChoice & { number: number; title: string; original: string; replacement: string }
+type PreviewChoice = ProposalChoice & {
+  number: number; clause: ClauseId; title: string; original: string; replacement: string; expectedEffect: string
+}
 export type DecisionFormState =
   | { status: "ready"; choices: PreviewChoice[] }
   | { status: "unavailable" | "invalid" | "stale" }
@@ -52,7 +54,7 @@ export async function reviewOrConfirmProposals(
   return { status: "ready", choices: review.candidates.map(candidate => {
     const choice = requested.get(candidate.id)
     if (!choice) throw Error("A proposal decision is missing")
-    const { number, title, original, replacement } = candidate
-    return { ...choice, number, title, original, replacement }
+    const { number, clause, title, original, replacement, expectedEffect } = candidate
+    return { ...choice, number, clause, title, original, replacement, expectedEffect }
   }) }
 }

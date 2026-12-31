@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl"
 import { Check, MessagesSquare, RotateCcw, TextSearch, X } from "lucide-react"
 import { EditComparison } from "@/components/agent-edit-cards"
 import { AttackSummary, DisputeExchange } from "@/components/contract-attack"
+import { ProposalImpact } from "@/components/proposal-impact"
 import { Button } from "@/components/ui/button"
 import { proposalExplanationLimit } from "@/lib/clause-proposals"
 import { independentReviewFindings, type ContractReview, type ReviewDecision, type ReviewDecisionResult, type ReviewFinding } from "@/lib/contract-review"
@@ -178,6 +179,7 @@ function GroupDecision({ finding, revision, busy, decide, problem }: Pick<Contro
       <fieldset disabled={busy} className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted p-2">
         <legend className="float-left w-full font-semibold">{t(rejecting ? "rejectSet" : "acceptSet", { count: finding.edits.length })}</legend>
         <p><bdi>{finding.title}</bdi> · {edits("revision", { revision })}</p>
+        {!rejecting && <ProposalImpact edits={finding.edits} revision={revision} />}
         <p className="text-xs">{t("sharing")}</p>
         {finding.dispute && <p className="text-xs font-semibold">{challenge("sharing")}</p>}
         {rejecting && <label className="grid min-w-0 gap-1">{edits("reason")}

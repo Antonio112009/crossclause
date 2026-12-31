@@ -171,6 +171,14 @@ Each link remembers the saved revision of the destination that an editor last ch
 
 If the other contracts cannot be checked, say so in the inspector and the move review.
 
+**Proposal impact before acceptance.** From a pending individual or coordinated wording proposal, show the scope of that decision before committing it. Cover [editor proposals](drafting.md#doc-018), assistant edits and [coordinated corrections](assistant.md#ast-004), including scenario repairs and [memory impact](review.md#rev-016). Count actual substitutions, distinct clauses and agreements separately. Group the original and proposed wording by agreement and clause, show the expected effect when supplied and link to each saved location. Include only replacements in this decision. Held, rejected and unrelated suggestions must not inflate its scope.
+
+Separately show which other clauses depend on these changes through recorded references or confirmed dependencies. Use the [impact direction](#lnk-002), following incoming links across accessible saved agreements. For each dependent clause show its wording, relationship, a shortest route to an edited clause and a practical check. Explain links between edited clauses without counting them again as unchanged. Deduplicate cycles and converging paths using project, agreement and clause identity. A reference can change how an obligation is understood even when its text stays the same. Never silently rewrite a referring clause or infer a change from repeated wording alone.
+
+Calculate this preview locally without a model call, data transfer to a provider or a write. Check the current user, organisation, project access and saved revisions. Hide inaccessible material, including counts. Refresh on return and allow retry. Identify missing, changed, incomplete or unavailable evidence explicitly. Never present a failed scan as zero dependencies. This advisory view leaves the existing decision, disclosure, version and atomicity checks intact.
+
+**Acceptance for proposals.** Propose two edits to one clause and another in a linked schedule. Show three substitutions in two clauses and two agreements. A third clause referring to the schedule and another depending on it appear once each for review. A cycle terminates. Cancel and verify all versions are unchanged. Exclude a revoked project when reopening the preview. Confirm the set and verify that only the approved replacements were written.
+
 **Acceptance.** Link SOW 1 clause 2.1 to MSA clause 4.1. Move 4.1 in the MSA and see SOW 1 in the impact review. Open SOW 1 and find 2.1 showing the new number and a review mark. An editor without access to SOW 1 sees no title, excerpt, review mark or count from it. Revoking access removes its contribution on the next request.
 
 <a id="lnk-012"></a>

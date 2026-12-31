@@ -291,7 +291,7 @@ export function DealConsistency({ href, initial, models, version, review, refres
       {accepted && <DealRecheck accepted={accepted} href={href} report={!unavailable && result?.status === "reviewed" ? result : undefined} />}
       {!unavailable && result?.status === "reviewed" && <DealResults key={current.revision} result={result}
         sources={sources} current={current} href={href}>
-        <DealResolution report={result} sources={sources} busy={busy} plan={propose} decide={saveDecision} />
+        <DealResolution report={result} sources={sources} revision={current.revision} busy={busy} plan={propose} decide={saveDecision} />
       </DealResults>}
     </div>
   </main>

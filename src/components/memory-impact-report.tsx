@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { ArrowUpRight, Check, LockKeyhole } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
+import { ProposalImpact } from "./proposal-impact"
 import type { ImpactPassage, ImpactResult } from "@/lib/memory-impact"
 
 type Props = {
@@ -23,6 +24,7 @@ function PassageLink({ row }: { row: ImpactPassage }) {
 export function ImpactReportView({ report, accept, close }: Props) {
   const t = useTranslations("memoryDashboard.impact")
   const [ack, acknowledge] = useState(false)
+  const overview = useRef<HTMLDivElement>(null)
   const byKey = new Map(report.passages.map(row => [row.key, row]))
   const documents = new Map(report.edits.map(edit => {
     const row = byKey.get(edit.key)!
@@ -48,6 +50,9 @@ export function ImpactReportView({ report, accept, close }: Props) {
           <p className="mi-clause" dir="auto">{quote}</p>
         </blockquote>)}
       </article>)}
+      {report.ticket && <div tabIndex={-1} ref={overview}>
+        <ProposalImpact edits={report.edits.map(edit => ({ ...edit, location: byKey.get(edit.key)! }))} />
+      </div>}
       <section className="md-panel">
         <header className="md-agreement"><h2>{t("edits", { count: report.edits.length })}</h2>
           {!report.edits.length && <p>{t("noEdits")}</p>}
@@ -75,6 +80,10 @@ export function ImpactReportView({ report, accept, close }: Props) {
         {[...documents.values()].map(row => <div className="md-row md-between" key={row.contractId}>
           <bdi>{row.contract}</bdi><strong>r{row.revision} → r{row.revision + 1}</strong>
         </div>)}
+        <Button type="button" variant="outline" data-mi-overview="" onClick={() => {
+          overview.current?.focus({ preventScroll: true })
+          overview.current?.scrollIntoView({ block: "start" })
+        }}>{t("overview")}</Button>
         <p>{t("share")}</p>
         <label className="md-check"><input type="checkbox" data-mi-ack="" checked={ack}
           onChange={e => acknowledge(e.target.checked)} />{t("ack")}</label>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
+import { ProposalScope } from "./proposal-impact"
 import { useClauseDrag } from "./use-clause-drag"
 import { ClauseMoveReview, type PendingMove } from "./clause-move-review"
 import { changedMoveReferences } from "@/lib/clause-move"
@@ -1263,7 +1264,12 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const semantic = stored?.reviewScenario && stored.modelChat?.semanticReview
     ? { review: stored.reviewScenario, models: stored.modelChat, decide: stored.decideScenario, onRevision: followRevision }
     : undefined
-  return <div ref={workspace} className="workspace" data-reading={reading} data-stored={Boolean(stored)} data-tabs={Boolean(stored)}
+  const [projectId, contractId] = stored?.projectMap?.id.split("/") ?? []
+  return <ProposalScope value={stored && projectId && contractId ? {
+    organisationId: stored.tabs.organisationId, actorId: stored.actorId,
+    agreement: { projectId, contractId, revision: remote.confirmed.revision },
+  } : undefined}>
+  <div ref={workspace} className="workspace" data-reading={reading} data-stored={Boolean(stored)} data-tabs={Boolean(stored)}
     data-chat-focus={chatFocus || undefined}
     data-menu={stored?.menu && !visibleMenu.collapsed ? "shown" : undefined} data-menu-open={visibleMenu.open || undefined}
     data-appearance={darkAppearance ? "dark" : "light"}
@@ -1768,4 +1774,5 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       <strong>{targetTitle(hint.target, draft.clauses)}</strong><p>{hintedBody ? excerpt(hintedBody, outline) : text("clauseRemoved")}</p>
     </div>}
   </div>
+  </ProposalScope>
 }
