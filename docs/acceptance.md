@@ -154,6 +154,13 @@ Sign in with two workspaces including an isolated one. Verify activity, review c
 
 As an editor, favourite and pin a contract, then drag it into a nested folder. Switch to cards. A colleague sees the pin but not the personal favourite. On desktop and tablet, open Contract Overview, filter obligations by party and follow a payment term. Start a separate chat from the selection and mention a policy and a previous agreement. Check revision citations, return navigation and the unchanged original session. Revoke access to the earlier agreement and repeat from history. Verify that cached excerpts, autocomplete and derived answers do not reveal it.
 
+**M1 walkthrough with synthetic agreements.** Test the [printing example](workspace.md#one-question) with an editor and a colleague. Start with a blank draft, then repeat from a template. Dictate a deadline, correct the transcript and confirm only that project fact. Check that the template and client record are unchanged.
+
+1. Without naming any tools, ask about the three quoted dates. Inspect the proposed scope before any provider call. Decline a dispute and go straight to comparing options. Check that the conversation, selections and original draft remain available.
+2. Share one question with a colleague. Have them reply on the artwork clause and change the approval date. Return to the agreement, locate both events and inspect the whole-document comparison. The colleague cannot read the private exchange.
+3. Try to apply the earlier proposal. Verify that neither replacement was saved. Refresh the affected checks, review a fresh proposal, confirm both edits together and find one attributed revision. A repeat confirmation adds nothing. Check the [project summary](requirements/connections.md#lnk-005) for staleness and inspect the earlier summary without a new charge.
+4. Distinguish an accepted risk from a false alarm. Verify that finishing the checks cannot mark the revision ready to send. Inspect the client preview for accidental disclosure of internal notes, alternatives and overlays.
+
 <a id="q"></a>
 ## Q. Co-edit, discuss and undo
 

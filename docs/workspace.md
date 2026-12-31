@@ -22,10 +22,10 @@ Keep project navigation behind a workspace control while editing. Place reusable
 ## Desktop layout proposal
 
 ```text
-Company / Project / Agreement                         Search   New contract
+Company / Project / Agreement                         Search     Overview
 [Services agreement] [Schedule A]                          Saved · Revision 3
 ─────────────────────────────────────────────────────────────────────────────
-Outline | Pages       Write   Read   Print Preview         Review | Assistant
+Outline | Pages       Write   Read   Print Preview                      Chat
                       ────────────────────────────         ──────────────────
 1  Definitions        4. Payment                           Open question
 2  Services                                                When does the
@@ -36,6 +36,23 @@ Outline | Pages       Write   Read   Print Preview         Review | Assistant
 ```
 
 This sketch illustrates placement. Apply the [visual direction](requirements/interface.md#ux-010) consistently across the workspace. Use the actual document style in [Print Preview](requirements/drafting.md#doc-009). Reading and editing space takes priority over extra panels.
+
+<a id="one-question"></a>
+## One question in the editor
+
+The editor opens on the agreement. An author returning after a break can choose [Overview](requirements/review.md#rev-019) to see changes, comments and outstanding decisions. An author in the middle of drafting can go straight to the passage. Both routes lead back to the same wording and conversation.
+
+Imagine that the customer asks for delivery within ten days of signature. The supplier must wait until day twelve for print approval. The customer may supply the artwork on day fifteen. Quote the relevant passages and ask, “Can we promise this?” The first useful answer is the clash between those dates, with links to the source wording.
+
+| Follow-up in the same conversation | Task | Result to inspect |
+| --- | --- | --- |
+| What if delivery runs from approval instead? | [What If](requirements/review.md#rev-014) | The assumption and its effect on payment and performance |
+| How could the customer hold us to ten days? | [Attack My Contract](requirements/review.md#rev-012) | The strongest challenge, our defence and the missing evidence |
+| Let me defend our position | [Dispute Simulation](requirements/scenarios.md#sim-001) | Arguments over several rounds and a [separate assessment](requirements/scenarios.md#sim-002) |
+| Keep five days for production. Which wording works best? | [Smart Clause Optimisation](requirements/review.md#rev-018) | A comparison of delivery triggers, obligations on both sides and connected amendments |
+| Who will approve the colour proof? Save this for the team | [Decision from chat](requirements/assistant.md#ast-008) | A shareable question for review, with its source and owner |
+
+These are alternative next steps. An author can go directly to an option or leave the question open. Use the [map](requirements/connections.md#lnk-012) when the author asks how a term is connected. The [project summary](requirements/connections.md#lnk-005) provides the wider context. Neither detour is required to compare wording.
 
 ## Walk through a payment question
 

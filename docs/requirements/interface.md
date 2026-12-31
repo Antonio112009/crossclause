@@ -165,6 +165,8 @@ Use stronger type for the active contract tab and the current clause. Retain the
 
 Offer a compact selection toolbar and a full context menu on right-click, keyboard invocation or the touch actions button. Preserve the selection when opening the menu. Group actions by intent and expose only permitted operations.
 
+Put **Quote in chat**, **Ask** and **Compare** next to the selected words. Quote adds a passage to the [current question](assistant.md#ast-006) without taking focus away from the sheet. Ask opens the composer with the selection attached. Compare opens the [clause alternatives](review.md#rev-018) directly, with the selected range marked in the clause. Make the full menu available here too, including editing an existing reference when permitted. Leave a route back to the same passage from an expanded comparison or [map](connections.md#lnk-012).
+
 | Group | Actions |
 | --- | --- |
 | Understand | [Ask AI](assistant.md#ast-005), Explain, [Translate](#ux-002), [Show references](connections.md#lnk-007) |
@@ -172,7 +174,7 @@ Offer a compact selection toolbar and a full context menu on right-click, keyboa
 | Review | [Check legal basis](evidence.md#law-001), [Find contradictions](review.md#rev-017), [Attack this clause](review.md#rev-012) |
 | Collaborate | [Add comment or mark for review](drafting.md#doc-013) |
 
-**Acceptance.** Right-click a selected sentence without replacing the selection. Ask AI opens a session anchored to that sentence. A clause-wide check labels the wider scope before execution. Opening or dismissing the menu makes no model call or edit. Escape restores focus. Readers cannot rewrite text. Keep standard copy and paste available where permitted.
+**Acceptance.** Right-click a selected sentence without replacing the selection. Ask AI opens a session anchored to that sentence. Quote three passages in succession, remove the middle one and inspect both remaining passages by keyboard. A clause-wide check labels the wider scope before execution. Opening or dismissing the menu makes no model call or edit. Escape restores focus. Readers cannot rewrite text. Keep standard copy and paste available where permitted.
 
 <a id="ux-012"></a>
 ### UX-012 · M0 · verified · Insert structured content with slash commands
@@ -201,6 +203,8 @@ From a clause paragraph, /definition opens a term and meaning form. Saving adds 
 ### UX-013 · M1 · draft · Use natural language in the Command Centre
 
 Extend the [command palette](#ux-004) with English and Russian requests for navigation, search, comparisons and permitted actions. Show interpreted scope, filters, revision selection and proposed operation. Clarify ambiguous terms such as active contracts when status is not recorded. Use [workspace search](connections.md#lnk-009) and current permissions. Link results to evidence and distinguish verified absence from incomplete review. Prefer local lookups for structured queries. Preview changes and require confirmation for writes. Apply [budget controls](models.md#mdl-003) before model calls.
+
+**Finding a destination.** Make the active organisation, project and agreement identifiable and switchable from the editor even when both side panels are hidden. Use the same authorised destinations for visible navigation, keyboard commands and [chat requests](assistant.md#ast-001). Qualify duplicate names with their parent. Offer to open a result at its cited revision in another [tab](#ux-003). Preserve the original selection and unfinished question. Changing location never carries private chat context into another agreement.
 
 **Acceptance.** Find agreements missing liability caps, payment periods over 30 days and clauses the user flagged for client discussion. Compare termination terms across the selected company’s confirmed active agreements. Distinguish business from calendar days and missing data from a negative result. Do not mix isolated organisations, broaden permissions or make changes on an ambiguous request.
 
@@ -246,7 +250,9 @@ Add **Chat** as a fourth tab beside Clause, Questions and Checks in the [right p
 
 Keep the conversation picker, new conversation, search, sources and layout controls in a compact header. Open search on request and return to the full conversation on dismissal. Give the thread the remaining space above a multiline composer. At the narrowest desktop panel width and a window height of 720 px, the ordinary question field and its action stay visible while the messages scroll. Show the current saved context even on a narrow panel. A long request, a disclosure or a specialist form may scroll within the composer.
 
-Offer [model questions](models.md#mdl-001) beside the local composer. Group the available editing, research, review, challenge and dispute actions under **Tools**. Keep the active task visible and allow a return to local questions. Opening or dismissing Tools leaves the conversation, draft and document untouched. The keyboard can open the menu, choose an action and dismiss the menu with Escape without closing the panel. Expose only the actions allowed for this account and document. Keep the preview and explicit dispatch steps separate.
+**One place to ask.** Keep one visible composer for [local and model requests](assistant.md#ast-005). Keep their drafts separate. Show the current destination, quotes and any wider scope the chosen task needs. Offer a relevant next action beside the answer or selected text. An editor can ask what changed, see the matching passages and return to the question, or take a finding into a comparison without finding a specialist tool first.
+
+Keep **Tools** as a keyboard-accessible shortcut to the same permitted operations. Describe actions by the question they answer, with familiar names available in search. Offer [direct access to the overview](review.md#rev-019) outside chat, even without a model. Show the current task and let the author dismiss a suggested action or return to local questions. Opening or dismissing Tools preserves the conversation, draft and document. Escape closes the menu before the panel. Keep request preview and explicit dispatch separate.
 
 The panel can move to the left or right edge of the work area. Remember its side and width for the account in the current browser.
 
@@ -275,6 +281,8 @@ An explicit clause or annotation link takes priority. When the revision changes,
 <a id="ux-018"></a>
 
 ### UX-018 · M1 · draft · Dictate messages and decisions
+
+Offer dictation in the same composer during the [drafting interview](assistant.md#ast-002). Let authors choose an approved speech model independently of the model that drafts the contract. Before recording, identify where audio will go, applicable retention and any charge under [model controls](models.md#mdl-003). Indicate when the microphone is active and provide Stop and Cancel. Never start recording on opening a draft. If permission is refused or transcription fails, preserve the typed draft and its quotes. Never fall back to another destination automatically.
 
 Let an author dictate into the chat, a comment, a note, a [rationale entry](drafting.md#doc-019) or a [proposal](drafting.md#doc-018) reason. Show the transcript in the field for editing before anything is sent or saved. Recognise mixed Russian and English speech and the conversation language from [UX-002](#ux-002). Normalise spoken references into the forms the contract uses: proposal numbers such as №14, clause numbers such as 4.4, amounts, percentages, periods and dates. Mark a recognised reference so the author can check it, and keep the spoken words available until the message is sent.
 

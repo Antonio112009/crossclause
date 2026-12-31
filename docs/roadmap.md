@@ -38,6 +38,23 @@ Use the dependency column to schedule independent work. A package can develop ag
 
 **M1 gate.** Connect G–N, repeat A–F checks and run [A–S](acceptance.md) in full. Include independent quality review and the M1 gate. Resolve any critical benchmark miss, leakage or unverified deployment before real-data pilot use.
 
+### M1 editor sequence
+
+Use the same [printing agreement](workspace.md#one-question) throughout. These are proposed increments across the packages above. Each has a separate demonstration. Keep direct controls available alongside the chat route.
+
+| Order | Demonstration | Requirements |
+| --- | --- | --- |
+| 1 | Switch projects, return to the same paragraph and quote several passages in one unsent question | [Navigation](requirements/interface.md#ux-013), [selection](requirements/interface.md#ux-011), [references](requirements/assistant.md#ast-006) |
+| 2 | Ask a question without naming a tool, inspect the proposed scope and decline a paid step | [Task selection](requirements/assistant.md#ast-001), [chat](requirements/interface.md#ux-016) |
+| 3 | Return after a colleague's edit, inspect the difference, hand over a question and recheck only affected work | [Overview](requirements/review.md#rev-019), [decisions](requirements/review.md#rev-020) |
+| 4 | Follow one dependency at a readable scale, then inspect project summary versions | [Map](requirements/connections.md#lnk-012), [summaries](requirements/connections.md#lnk-005) |
+| 5 | Describe the deal by voice or text, populate a template and choose which facts to retain | [Dictation](requirements/interface.md#ux-018), [interview](requirements/assistant.md#ast-002), [memory](requirements/assistant.md#ast-003) |
+| 6 | Compare candidate wordings and accept the chosen clause and required amendments in one revision | [Balance and options](requirements/review.md#rev-018), [coordinated edits](requirements/assistant.md#ast-004) |
+
+Run the [integrated walkthrough](acceptance.md#p) before counting the routes as connected. Continue to track the remaining M1 work, including import, evidence and external tools, against the package exits above.
+
+### M2 packages
+
 | Package | Depends on | Owned IDs | Exit demonstration |
 | --- | --- | --- | --- |
 | O · Additional jurisdictions | M1, local reviewer | LAW-006 | Pack-specific cases with no fallback |

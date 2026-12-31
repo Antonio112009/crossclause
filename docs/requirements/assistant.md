@@ -7,7 +7,13 @@ Apply [access boundaries](workspace.md#org-004) and [external processing policy]
 <a id="ast-001"></a>
 ### AST-001 · M1 · draft · Ask, suggest and draft within any session
 
-Without switching modes, ask questions, request ideas, alternatives, a rewritten selection, a section or a whole contract. Respect permissions and visible scope. Questions leave text unchanged. Suggestions show a diff. Explicit edit instructions produce an undoable working revision. Run full analysis separately. Expose results in the [shared activity log](integrations.md#api-009).
+Use one [conversation](interface.md#ux-016) to ask a question, request ideas, alternatives or a rewrite, or delegate work on a selection, section or whole agreement. Questions leave the text unchanged. Run full analysis separately. Show a diff before applying edits. Record confirmed changes as undoable revisions with [attributed activity](integrations.md#api-009).
+
+**Choosing the task.** Recognise the author's intent in ordinary language. Offer the same operations as the direct controls. For example, “Where else did we agree this?” opens [workspace search](connections.md#lnk-009) within the visible scope. Return permitted matches with excerpts that open at the cited revision in a new tab. Offer to [compare selected passages](#ast-006). For a legal question, read the [saved governing law and dates](evidence.md#law-001), flag conflicting clues and ask for missing choices. A client's location alone cannot select the governing law. Bring [statutory passages and possible judgments](evidence.md#law-005) together in the answer and explain any gaps in coverage.
+
+For “What if we delete this?”, [test the assumption](review.md#rev-014). For “How could they challenge us?”, [identify weaknesses](review.md#rev-012). Offer to [simulate a dispute](scenarios.md#sim-001) on a chosen challenge or [optimise the wording](review.md#rev-018) against a stated objective. Explain why the proposed next step would help. Allow the author to change it, ask a follow-up or stop.
+
+**Delegation.** Show the proposed steps, scope and required decisions for a combined request. Clarify ambiguous intent. Suggest relevant checks proactively under the [question preferences](review.md#rev-010). Choosing a task locally sends nothing to a provider. Each step uses its own permissions, [preview and approval](operations.md#ops-008) and [cost limits](models.md#mdl-003). Approval to analyse never authorises an edit. On failure, show which steps completed and which were skipped, withhold inaccessible results and stop dependent work. Never silently substitute another service or widen the scope.
 
 **Agent edits in document chat.** An editor can request a set of proposed replacements under the drafting permission for one saved clause or all saved clauses. Use the [same preview, route and spending controls](models.md#mdl-002) as document chat and explicitly identify the request for edits. Ordinary answers never create edits. Keep the conversation, prompt and undecided suggestions private. Show the source revision, model, clause, original words, replacement, reason and expected effect. Identify unverified model judgement. A clarification or an answer with no recommended changes leaves nothing to decide.
 
@@ -20,7 +26,9 @@ Accept up to eight distinct, non-overlapping edits per reply. Each original must
 <a id="ast-002"></a>
 ### AST-002 · M1 · draft · Create a contract by interview
 
-Start with a free-form deal description. Extract attributed facts and clarify parties, scope, price, dates and terms under the [question rules](review.md#rev-010). Propose structure, show unknowns and allow pause and resume. On request generate a draft with [conditional sections](templates.md#tpl-006).
+Start on a blank draft or from a chosen template. Let the author complete the interview entirely in chat by typing or [dictating](interface.md#ux-018) a free-form description. Map attributed facts to the draft, show unanswered fields and clarify parties, scope, price, dates and terms under the [question rules](review.md#rev-010). Offer [memory suggestions](#ast-003) separately. Allow pause and resume.
+
+Propose the structure, field values and [conditional sections](templates.md#tpl-006) together. On request generate a complete draft for review. Flag discrepancies with existing wording before replacing it. Confirm the changes against the current draft. Leave the source template intact.
 
 **Acceptance.** For a £25,000 four-month app project with staged payments, ask about milestones without repeating price or duration questions. Preserve progress and visibly flag unanswered fields.
 
@@ -28,6 +36,8 @@ Start with a free-form deal description. Extract attributed facts and clarify pa
 ### AST-003 · M1 · draft · Manage memory
 
 Separate personal preferences, company policies, client characteristics, project context and contract decisions. Show why and where a preference applies and allow correction or removal. Ask before remembering recurring practice. Explain conflicts with policy or deal terms. Never generalise a concession automatically.
+
+**From conversation to memory.** Offer to remember individual details from a selected message or interview answer. For each, show its source, intended audience and where it would be reused. Let the author keep context in this conversation, limit it to the project or explicitly save a private company or client fact. Confirm the exact organisation and client identity before reuse across projects. Choosing a wider scope requires a fresh preview and confirmation. For example, save a client's headcount separately from a deadline specific to this project. Rejecting the deadline leaves it out of project memory.
 
 For [private test memory](workspace.md#org-005), offer the current authorised statements for reuse and send only the explicitly selected snapshots under [the test approval rules](review.md#rev-016). Recheck versions on preview, dispatch and return. Do not feed profile entries or historical findings into ordinary chat automatically.
 
@@ -50,7 +60,9 @@ Store a contract decision as an entry in the clause’s [rationale](drafting.md#
 <a id="ast-004"></a>
 ### AST-004 · M1 · draft · Resolve contradictions on instruction
 
-Explain each conflict using [alignment checks](review.md#rev-017). When instructed, automatically repair one or more unambiguous conflicts in a separate draft. Explain each substitution, show the diff, affected clauses and recheck results. Ask when a commercial decision or legal applicability is uncertain.
+Explain each conflict using [alignment checks](review.md#rev-017). When instructed, prepare a private preview of repairs to one or more unambiguous conflicts. Explain each substitution, show the diff, affected clauses and recheck results. Ask when a commercial decision or legal applicability is uncertain.
+
+For a selected [wording option](review.md#rev-018), bind the main replacement and its necessary edits in the same agreement to one proposal set. Apply the same checks and transaction as for a coordinated correction. Changing the selected option invalidates the previous confirmation. If an essential edit cannot be represented safely, explain the limitation and leave the entire set unapplied.
 
 **Coordinated corrections in chat.** In a [whole agreement review](review.md#rev-004), keep all changes needed to resolve one finding together. Require drafting permission for the model to propose edits. Only propose changes in the cited clauses. If commercial intent is unclear, ask for a decision and leave the finding without edits. Apply the same anchoring, explanation, replacement and total edit limits as [individual suggestions](#ast-001). Show all before and after pairs, reasons and expected effects before confirmation. The author may accept the complete set or reject it with a reason. No caller can apply just one part.
 
@@ -86,6 +98,10 @@ Give an example of a numbered lookup, such as “Show clause 5.3”, before the 
 
 Typing @ opens a keyboard-accessible picker for permitted clauses, documents, revisions, schedules, clients, templates, policies and legal sources. Distinguish similar names by type, project and version. Resolve each selection to a stable reference and show the exact version used when sending. Preview and remove references before sending. Link the answer to supporting passages. A mention grants no access and never silently broadens the [session scope](#ast-005).
 
+**Quote several passages.** Append successive [selections](interface.md#ux-011) to the same unsent question. Keep each exact range with its document, saved revision and clause identity, even for repeated words or two excerpts from the same clause. Let the author inspect or remove one quote without losing the others or the question. Flag unsaved or superseded wording. Require an explicit choice to use an authorised historical quote or reselect from the current text. Recheck all sources and permitted fields before dispatch and on return. Never silently send a whole document in place of an excerpt.
+
+**Acceptance for quotes.** Quote parts of clauses 2, 3 and 4. Ask whether they work together and what would change without clause 2. Link the answer to the individual passages and label the omission hypothetical. No draft edit follows. If clause 3 changes during preview, invalidate approval and retain the other two authorised quotes for review.
+
 **Acceptance.** Compare clause 4.2 with a previous agreement and a payment policy in one message. After renumbering, the historical answer opens its original clause. On a follow-up, disclose newer versions and offer to refresh. If access lapses before submission, remove restricted details and request a replacement or explicit removal rather than silently answering with incomplete context.
 
 <a id="ast-007"></a>
@@ -102,6 +118,8 @@ Provide an AI Actions History view over the [shared activity log](integrations.m
 When the assistant suggests wording in chat, present it as a [proposal](drafting.md#doc-018) card with the diff, reason, scenario, effect, sources and affected passages rather than as free text. Add an optional translation and plain-language explanation in the conversation language ([UX-002](interface.md#ux-002)). Offer to record the outcome of a discussion as a [rationale entry](drafting.md#doc-019) or an [open question](review.md#rev-020). Show the draft entry for editing and save it only after confirmation. Never record what the user did not confirm.
 
 When asked why a clause reads as it does, answer from its rationale history with dates and sources first, and label any new reasoning as new. Before proposing a change that contradicts a recorded decision, show that decision and its reason.
+
+**Hand over a decision.** “Mark this for a decision” prepares one [open question](review.md#rev-020) from the selected exchange. Preview the wording, target, audience and attribution. Distinguish a human note from an assistant suggestion and identify who confirmed it and when. Publish only the confirmed entry and permitted references. A colleague can pick it up in [Contract Overview](review.md#rev-019) without access to the private conversation. Recheck access and the target before sharing. A retry cannot duplicate the entry.
 
 **Acceptance.** Discuss a clause, accept the offered entry and find it in the clause history with the sources cited in chat. Ask why a term is 30 days and receive the dated decision. Propose a return to 14 days and see the earlier decision first. Decline an offer and nothing is stored.
 

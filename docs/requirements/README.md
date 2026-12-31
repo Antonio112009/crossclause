@@ -25,6 +25,7 @@ Each section owns its requirements. Every action has an ID, milestone, status an
 
 [Explore the proposed screen map and editor layout](../workspace.md)
 
+- **A decision in the editor** — [Return to a revision](review.md#rev-019) → [Quote several passages](assistant.md#ast-006) → [Choose a task in chat](assistant.md#ast-001) → [Compare formulations](review.md#rev-018) → [Apply a set](assistant.md#ast-004) or [hand over a question](review.md#rev-020).
 - **Team review** — [Internal link](collaboration.md#col-001) → [Presence](collaboration.md#col-002) → [Co-editing](collaboration.md#col-003) → [Discussion](collaboration.md#col-004) → [Notification Centre](collaboration.md#col-005).
 - **Create and customise** — [Starter library](templates.md#tpl-007) → [Brand designer](templates.md#tpl-008) → [Slash commands](interface.md#ux-012).
 - **Find and reverse a change** — [Command Centre](interface.md#ux-013) → [AI Actions History](assistant.md#ast-007) → [Selective undo](drafting.md#doc-017).
