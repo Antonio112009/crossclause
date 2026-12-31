@@ -5,7 +5,7 @@ export type ProposalRoot = { projectId: string; contractId: string; clause: Clau
 export type ProposalLocation = ProposalRoot & {
   title: string; contract: string; number: string; href: string; text: string
 }
-export type ProposalPath = { from: number; to: number; types: ReferenceRelationship[] }
+export type ProposalPath = { from: number; to: number; types: ReferenceRelationship[]; semantic?: { id: string; changed: boolean } }
 export type ProposalImpactResult =
   | { status: "ready"; locations: ProposalLocation[]; links: ProposalPath[]; limited: boolean }
   | { status: "unavailable" | "stale" | "invalid" }

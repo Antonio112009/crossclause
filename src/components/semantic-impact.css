@@ -11,6 +11,11 @@
 .si-review [data-si-finding] { border-top: 1px solid var(--border); padding-top: 10px; }
 .si-review [data-si-finding] > summary { align-items: baseline; }
 .si-review .si-effect { display: block; margin-top: 4px; color: var(--foreground); font-size: 14px; }
+.si-outcome { display: inline-block; padding: 2px 7px; border-radius: 6px; margin-inline-start: 6px; background: var(--muted); }
+.si-outcome[data-si-decision="rejected"] { color: var(--soft); }
+.si-decision { margin-top: 12px; font-size: 13px; }
+.si-decision [role="status"]:not(:empty) { margin-bottom: 5px; }
+.si-decision .si-actions { gap: 5px; }
 .si-review .pi-advice strong { display: block; }
 .si-comparison { margin-block: 10px; }
 .si-comparison blockquote { margin: 5px 0 0; }

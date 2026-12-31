@@ -11,7 +11,11 @@ export type SemanticFinding = {
   edit: string; target: string; quote: string
   reason: string; effect: string; check: string
 }
+export type SemanticSuggestion = SemanticFinding & { ticket: string; rejected?: true }
+export type SemanticDecisionResult = { status: "confirmed"; id: string } |
+  { status: "rejected" | "invalid" | "expired" | "denied" | "unavailable" | "stale" | "conflict" }
+export type SemanticRemoval = { status: "removed" | "denied" | "invalid" | "unavailable" }
 export type SemanticImpactResult =
   | { status: BatchIssue | "ambiguous" | "noCandidates"; pence?: number }
   | (QuoteDetails & { status: "preview"; maxPence: number; approval: string; candidates: number; clauses: number })
-  | (SemanticEvidence & { status: "analysed"; model: string; pence: number; findings: SemanticFinding[] })
+  | (SemanticEvidence & { status: "analysed"; model: string; pence: number; findings: SemanticSuggestion[] })

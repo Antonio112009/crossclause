@@ -9,6 +9,12 @@ export const finding = {
   effect: "Delivery could fall due five days before the artwork arrives.",
   check: "Consider starting the delivery period on receipt of the artwork.",
 }
+const optional = {
+  edit: "E1", target: "C4", quote: "Commercial terms remain confidential.",
+  reason: "An earlier launch might leave less time to brief staff.",
+  effect: "Staff might disclose pricing by mistake.",
+  check: "Confirm the briefing schedule.",
+}
 
 if (process.env.CROSSCLAUSE_FIXTURE_SERVER_LOG && process.env.CROSSCLAUSE_ORIGIN === process.env.CROSSCLAUSE_URL) {
   const original = globalThis.fetch
@@ -24,7 +30,13 @@ if (process.env.CROSSCLAUSE_FIXTURE_SERVER_LOG && process.env.CROSSCLAUSE_ORIGIN
     const known = { ...finding, target: "C5", quote: "Work ends on completion of packaging",
       reason: "The agreed end date depends on packaging.", effect: "Packaging could start sooner.",
       check: "Confirm the start date." }
-    const findings = count === 1 ? [{ ...finding, quote: "Invented customer obligation." }] : count === 2 ? [finding, known] : []
+    const findings = [
+      [{ ...finding, quote: "Invented customer obligation." }],
+      [finding, known],
+      [],
+      [finding, optional],
+      [optional],
+    ][count - 1] ?? []
     return Response.json({ model: payload.model, status: "completed", usage: { input_tokens: 100, output_tokens: 100 },
       output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify({ findings }) }] }] })
   }

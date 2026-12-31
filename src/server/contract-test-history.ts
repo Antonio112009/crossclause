@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { PoolClient } from "pg"
-import type { ChainPin, HistoryRun, TestDefinition, TestRef } from "../lib/contract-tests.ts"
+import type { ChainPin, HistoryRun, TestChain, TestDefinition, TestRef } from "../lib/contract-tests.ts"
 import { testSourcesCurrent } from "./contract-test-chain.ts"
 import type { ContractScope } from "./contracts.ts"
 
@@ -8,6 +8,7 @@ export type RunRecord = {
   definition: TestDefinition
   before: ChainPin[]
   after: ChainPin[]
+  chain: TestChain
   fingerprint: string
   evaluation?: HistoryRun["evaluation"]
 }
@@ -50,7 +51,7 @@ export async function appendTestRun(client: PoolClient, scope: ContractScope, te
     `, [scope.organisationId, JSON.stringify(after)])
     if (heads.rowCount !== after.length) return false
   }
-  if (!await testSourcesCurrent(client, scope, test, before, after, !!evaluation)) return false
+  if (!await testSourcesCurrent(client, scope, test, before, after, !!evaluation, record.chain)) return false
   const params = [...keys(scope), test.id]
   const { rowCount } = await client.query(`
     WITH saved AS (

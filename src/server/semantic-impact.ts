@@ -6,7 +6,7 @@ import { proposalReplacement } from "../lib/clause-proposals.ts"
 import { isClauseId, readDraft, type ClauseId } from "../lib/contract.ts"
 import { contractLink } from "../lib/contract-links.ts"
 import { depthFor, modelFor } from "../lib/model-chat.ts"
-import { nodeKey, projectLinkMap, type ContractLinkRow } from "../lib/project-link-map.ts"
+import { nodeKey, projectLinkMap, type ContractLinkRow, type SemanticLinkRow } from "../lib/project-link-map.ts"
 import { contextualEdits, proposalKey, type ProposalRoot } from "../lib/proposal-impact.ts"
 import type { SemanticEvidence, SemanticImpactResult, SemanticRequest } from "../lib/semantic-impact.ts"
 import { exact } from "./agent-suggestions.ts"
@@ -17,6 +17,7 @@ import { modelConnection } from "./model-catalogue.ts"
 import { validRevision } from "./negotiation-assessment.ts"
 import { validUuid, type OrganisationScope } from "./organisations.ts"
 import { parseSemanticImpact, semanticImpactInstructions, semanticImpactPayload } from "./semantic-impact-evidence.ts"
+import { offerSemanticLinks, type SemanticPin } from "./semantic-links.ts"
 
 const uuid = (id: unknown) => typeof id === "string" && validUuid(id)
 const address = ({ projectId, contractId }: Pick<ProposalRoot, "projectId" | "contractId">) =>
@@ -40,11 +41,10 @@ function validRequest(request: SemanticRequest) {
   return true
 }
 
-type Saved = {
-  projectId: string; contractId: string; revision: number; created: string; requestId: string
-  title: string; draft: string; links: ContractLinkRow[]
+type Saved = SemanticPin & {
+  title: string; draft: string; links: ContractLinkRow[]; semantic: SemanticLinkRow[]
 }
-type Context = SemanticEvidence & { digest: string }
+type Context = SemanticEvidence & { digest: string; pins: SemanticPin[] }
 
 // Deliberately narrower than the free upstream scan. Resolve both ends of
 // recorded links only inside the authorised set of edited agreements.
@@ -63,7 +63,14 @@ async function resolve(client: PoolClient, scope: OrganisationScope, request: Se
         JOIN crossclause.contract t ON (t.organisation_id, t.project_id, t.contract_id) =
           (l.organisation_id, l.target_project_id, l.target_contract_id)
         WHERE (l.organisation_id, l.project_id, l.contract_id) = (c.organisation_id, c.project_id, c.contract_id)
-          AND t.created_at <= l.confirmed_at AND t.contract_id = ANY($3::uuid[])), '[]') AS links
+          AND t.created_at <= l.confirmed_at AND t.contract_id = ANY($3::uuid[])), '[]') AS links,
+      coalesce((SELECT json_agg(json_build_object(
+        'id', l.id, 'source', l.project_id || '/' || l.contract_id, 'from', l.clause_id,
+        'target', l.target_project_id || '/' || l.target_contract_id, 'clause', l.target_clause_id,
+        'changed', l.changed) ORDER BY l.id)
+        FROM crossclause.current_semantic_link l
+        WHERE (l.organisation_id, l.project_id, l.contract_id) = (c.organisation_id, c.project_id, c.contract_id)
+          AND l.target_contract_id = ANY($3::uuid[])), '[]') AS semantic
     FROM unnest($2::uuid[], $3::uuid[], $4::integer[]) d(project_id, contract_id, revision)
     JOIN crossclause.contract c USING (project_id, contract_id)
     JOIN crossclause.contract_revision r USING (organisation_id, project_id, contract_id, revision)
@@ -81,7 +88,7 @@ async function resolve(client: PoolClient, scope: OrganisationScope, request: Se
   const map = projectLinkMap(rows.map(row => ({
     id: address(row), title: row.title, draft: readDraft(row.draft),
     href: `/workspace/${scope.organisationId}/projects/${row.projectId}/contracts/${row.contractId}`,
-  })), rows.flatMap(row => row.links))
+  })), rows.flatMap(row => row.links), rows.flatMap(row => row.semantic))
   const edited = new Set(roots.map(root => nodeKey(address(root), root.clause)))
   const known = new Set(edited)
   const incoming = Map.groupBy(map.links, link => link.to)
@@ -108,10 +115,10 @@ async function resolve(client: PoolClient, scope: OrganisationScope, request: Se
   if (!passages.some(p => p.candidate)) return "noCandidates"
   const changes = request.edits.map(({ location, original, replacement }, i) =>
     ({ id: "E" + (i + 1), key: byKey.get(proposalKey(location))!.key, original, replacement }))
-  const digest = createHash("sha256").update(JSON.stringify([
-    version, rows.map(row => [row.created, row.requestId]), passages, changes,
-  ])).digest("hex")
-  return { digest, passages, changes }
+  const pins = rows.map(({ projectId, contractId, revision, requestId, created }) =>
+    ({ projectId, contractId, revision, requestId, created }))
+  const digest = createHash("sha256").update(JSON.stringify([version, pins, passages, changes])).digest("hex")
+  return { digest, passages, changes, pins }
 }
 
 export async function runSemanticImpact(pool: Pool, scope: OrganisationScope, secret: string,
@@ -154,6 +161,8 @@ export async function runSemanticImpact(pool: Pool, scope: OrganisationScope, se
   const findings = parseSemanticImpact(text, data)
   if (!findings) return { status: "invalidReview", pence }
   const cited = new Set([...data.changes.map(change => change.key), ...findings.map(finding => finding.target)])
-  return { status: "analysed", findings, pence, model, changes: data.changes,
+  const suggestions = await offerSemanticLinks(pool, scope, secret, data, findings, result.version).catch(() => null)
+  if (!suggestions) return { status: "withheld", pence }
+  return { status: "analysed", findings: suggestions, pence, model, changes: data.changes,
     passages: data.passages.filter(p => cited.has(p.key)) }
 }

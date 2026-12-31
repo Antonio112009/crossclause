@@ -37,17 +37,21 @@ function CheckRow({ row, path, locations }: {
   const types = [...new Set(path.flatMap(edge => edge.types))]
   return <div className="pi-row" data-pi-check="">
     <LocationLink row={row} />
-    <div className="pi-meta">{t(path.length === 1 ? "direct" : "indirect")} · <bdi>{target.contract} § {target.number}</bdi></div>
+    <div className="pi-meta">{path.length === 1 && path[0].semantic
+      ? kind("semantic") : t(path.length === 1 ? "direct" : "indirect")} · <bdi>{target.contract} § {target.number}</bdi></div>
+    {path.some(edge => edge.semantic?.changed) && <p className="pi-warning">{t("semanticChanged")}</p>}
     <details onToggle={event => expand(event.currentTarget.open)}>
       <summary><ChevronDown size={14} aria-hidden="true" />{t("trace")}</summary>
       <blockquote dir="auto">{row.text}</blockquote>
       <ol className="pi-chain">
         {expanded && path.map(edge => <li key={edge.from}>
           <ArrowRight size={14} aria-hidden="true" />
-          <span>{edge.types.map(type => kind(type)).join(" · ")}<br /><LocationLink row={locations[edge.to]} /></span>
+          <span>{[...edge.types.map(type => kind(type)), ...edge.semantic ? [kind("semantic")] : []].join(" · ")}
+            <br /><LocationLink row={locations[edge.to]} /></span>
         </li>)}
       </ol>
       {types.map(type => <p key={type} className="pi-advice">{t("action." + type)}</p>)}
+      {path.some(edge => edge.semantic) && <p className="pi-advice">{t("checkMeaning")}</p>}
     </details>
   </div>
 }
@@ -99,7 +103,9 @@ function ImpactList({ edits, result }: { edits: Located[]; result: Extract<Propo
       {within.length > 0 && <details className="pi-row">
         <summary><ChevronDown size={14} aria-hidden="true" />{t("together", { count: within.length })}</summary>
         {within.map(edge => <p className="pi-advice" key={edge.from + "/" + edge.to}>
-          <LocationLink row={result.locations[edge.from]} /> → {edge.types.map(type => kind(type)).join(" · ")} → <LocationLink row={result.locations[edge.to]} />
+          <LocationLink row={result.locations[edge.from]} /> → {[...edge.types.map(type => kind(type)),
+            ...edge.semantic ? [kind("semantic")] : []].join(" · ")} → <LocationLink row={result.locations[edge.to]} />
+          {edge.semantic?.changed && <strong className="pi-warning"> {t("semanticChanged")}</strong>}
         </p>)}
       </details>}
     </div>
@@ -167,8 +173,9 @@ function Preview({ edits, organisationId, actorId }: Scope & { edits: Located[] 
     </header>
     {state?.status === "ready" ? <ImpactList edits={edits} result={state} /> :
       <p role="status" className="pi-section">{t(!state ? "loading" : state.status === "stale" ? "stale" : "unavailable")}</p>}
-    {(!state || state.status === "ready") && <div hidden={!state}>
-      <SemanticImpact organisationId={organisationId} actorId={actorId} edits={edits} recorded={state?.locations ?? []} />
+    {state?.status !== "stale" && state?.status !== "invalid" && <div hidden={state?.status !== "ready"}>
+      <SemanticImpact organisationId={organisationId} actorId={actorId} edits={edits} recorded={state?.status === "ready" ? state : undefined}
+        onConfirmed={() => { set(undefined); retry(n => n + 1) }} />
     </div>}
   </section>
 }

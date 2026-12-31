@@ -46,7 +46,9 @@ export async function compareContractTest(client: PoolClient, scope: ContractSco
   if (before.status !== "ready") return before
   const after = await readTestChain(client, scope, definition.clause, options)
   if (after.status !== "ready") return after
-  if (!await testSourcesCurrent(client, scope, request.test, before.pins, after.pins, options.model)) return { status: "denied" }
+  if (!await testSourcesCurrent(client, scope, request.test, before.pins, after.pins, options.model, after.chain)) {
+    return { status: "denied" }
+  }
   const comparison = { before: before.chain, after: after.chain, stamp: comparisonStamp(request.test, before.pins, after.pins) }
   return { status: "ready", definition, comparison, before: before.pins, after: after.pins }
 }

@@ -52,13 +52,13 @@ try {
   const editor = { ...agreement, actorId: id }
   const select = (scope, revision) => withOrganisationRead(pool, scope, client =>
     readTestChain(client, scope, "payment", { revision }))
-  const before = (await select(agreement, 2)).pins
+  const { pins: before, chain } = await select(agreement, 2)
   const schedule = await select(linked, 2)
   const definition = { title: "Timing", role: "supplier", clause: "payment", baseline: 2, expectation: "Prompt payment.",
     facts: [{ party: "company", text: "We pay contractors weekly.", kind: "confirmed", source: "Internal note" }] }
   const save = (data, test) => withOrganisationWrite(pool, editor, client => saveContractTest(client, editor, data, before, test))
   const { test } = await save(definition)
-  const first = { definition, before, after: before, fingerprint: "a".repeat(64) }
+  const first = { definition, before, after: before, chain, fingerprint: "a".repeat(64) }
   assert.deepEqual(await list(editor, test), [])
   assert(await append(editor, test, first))
   assert(!await append(editor, test, { ...first, definition: { ...definition, title: "Changed" } }))
@@ -71,7 +71,8 @@ try {
     }] },
     model: "synthetic", pence: 3, citations: [{ key, href, number, contract, revision, side: "after" }],
   }
-  const ai = { definition, before, after: [...before, ...schedule.pins], fingerprint: "b".repeat(64), evaluation }
+  const ai = { definition, before, after: [...before, ...schedule.pins], chain: [...chain, ...schedule.chain],
+    fingerprint: "b".repeat(64), evaluation }
   assert(!await append(editor, test, ai))
   assert(await saveAiPolicy(pool, agreement, 0, { enabled: true, provider: "openai", purposes: ["review"],
     fields: ["question", "document", "deal"], projectIds: [agreement.projectId, linked.projectId],

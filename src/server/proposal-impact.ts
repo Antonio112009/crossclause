@@ -2,7 +2,7 @@
 import type { Pool } from "pg"
 import { isClauseId, readDraft, type ClauseId } from "../lib/contract.ts"
 import { contractLink } from "../lib/contract-links.ts"
-import { nodeKey, projectLinkMap, type ContractLinkRow, type NodeKey } from "../lib/project-link-map.ts"
+import { nodeKey, projectLinkMap, type ContractLinkRow, type NodeKey, type SemanticLinkRow } from "../lib/project-link-map.ts"
 import type { ProposalImpactResult, ProposalLocation, ProposalRoot } from "../lib/proposal-impact.ts"
 import { validUuid, withOrganisationRead, type OrganisationScope } from "./organisations.ts"
 
@@ -14,7 +14,7 @@ const address = (item: Pick<ProposalRoot, "projectId" | "contractId">) =>
 
 type Saved = {
   projectId: string; contractId: string; title: string; revision: number; draft: string
-  editable: boolean; links: ContractLinkRow[]
+  editable: boolean; links: ContractLinkRow[]; semantic: SemanticLinkRow[]
 }
 
 /** Look upstream from the edited clauses. The project map resolves the actual
@@ -27,7 +27,8 @@ function impact(organisationId: string, roots: Map<NodeKey, ProposalRoot>, rows:
     id, title: row.title, draft: readDraft(row.draft),
     href: `/workspace/${organisationId}/projects/${row.projectId}/contracts/${row.contractId}`,
   }))
-  const map = projectLinkMap(sources, [...saved.values()].flatMap(row => row.links))
+  const map = projectLinkMap(sources, [...saved.values()].flatMap(row => row.links),
+    [...saved.values()].flatMap(row => row.semantic))
   const nodes = new Map(map.contracts.flatMap(contract => contract.nodes.map(node => [node.key, { node, contract }] as const)))
   const incoming = Map.groupBy(map.links, link => link.to)
   const positions = new Map([...roots.keys()].map((key, i) => [key, i]))
@@ -55,7 +56,8 @@ function impact(organisationId: string, roots: Map<NodeKey, ProposalRoot>, rows:
   const links = map.links.flatMap(link => {
     const from = positions.get(link.from)
     const to = positions.get(link.to)
-    return from === undefined || to === undefined ? [] : [{ from, to, types: link.types }]
+    return from === undefined || to === undefined ? [] : [{ from, to, types: link.types,
+      ...(link.semantic && { semantic: { id: link.semantic.id, changed: link.semantic.changed } }) }]
   })
   return { status: "ready", locations, links, limited }
 }
@@ -92,13 +94,24 @@ export async function readProposalImpact(pool: Pool, scope: OrganisationScope, r
             SELECT FROM jsonb_path_query(s.draft, '$.clauses.*.** ? (@.type == "textVariable").attrs.id') field(id)
             WHERE lower(field.id #>> '{}') = l.link_id::text
           )
+      ), confirmed AS (
+        -- The view already checks both current revisions. Only project
+        -- archive status remains to be checked for this live preview.
+        SELECT l.* FROM crossclause.current_semantic_link l
+        JOIN crossclause.project s USING (organisation_id, project_id)
+        JOIN crossclause.project t ON (t.organisation_id, t.project_id) = (l.organisation_id, l.target_project_id)
+        WHERE l.organisation_id = $1 AND s.archived_at IS NULL AND t.archived_at IS NULL
+      ), dependencies AS (
+        SELECT project_id, contract_id, target_project_id, target_contract_id FROM active
+        UNION ALL
+        SELECT project_id, contract_id, target_project_id, target_contract_id FROM confirmed
       ), requested AS (
         SELECT DISTINCT project_id, contract_id FROM unnest($2::uuid[], $3::uuid[]) input(project_id, contract_id)
       ), upstream AS (
         SELECT project_id, contract_id FROM requested
         UNION
         SELECT a.project_id, a.contract_id FROM upstream u
-        JOIN active a ON (a.target_project_id, a.target_contract_id) = (u.project_id, u.contract_id)
+        JOIN dependencies a ON (a.target_project_id, a.target_contract_id) = (u.project_id, u.contract_id)
       ), candidates AS MATERIALIZED (
         SELECT * FROM upstream LIMIT $4
       )
@@ -109,7 +122,13 @@ export async function readProposalImpact(pool: Pool, scope: OrganisationScope, r
           'target', a.target_project_id || '/' || a.target_contract_id,
           'clause', a.target_clause_id, 'relationship', a.relationship) ORDER BY a.link_id)
           FROM active a JOIN candidates t ON (t.project_id, t.contract_id) = (a.target_project_id, a.target_contract_id)
-          WHERE (a.project_id, a.contract_id) = (s.project_id, s.contract_id)), '[]') AS links
+          WHERE (a.project_id, a.contract_id) = (s.project_id, s.contract_id)), '[]') AS links,
+        coalesce((SELECT json_agg(json_build_object(
+          'id', l.id, 'source', l.project_id || '/' || l.contract_id, 'from', l.clause_id,
+          'target', l.target_project_id || '/' || l.target_contract_id, 'clause', l.target_clause_id,
+          'changed', l.changed) ORDER BY l.id)
+          FROM confirmed l JOIN candidates t ON (t.project_id, t.contract_id) = (l.target_project_id, l.target_contract_id)
+          WHERE (l.project_id, l.contract_id) = (s.project_id, s.contract_id)), '[]') AS semantic
       FROM candidates JOIN saved s USING (project_id, contract_id)
       LEFT JOIN requested r USING (project_id, contract_id)
       ORDER BY r.contract_id IS NULL, s.title, s.project_id, s.contract_id
