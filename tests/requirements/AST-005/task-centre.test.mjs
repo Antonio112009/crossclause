@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
 import test from "node:test"
+import { signInLocation, workspaceContinuation } from "../../../src/lib/contract-links.ts"
 import { taskSnapshot } from "../../../src/lib/task-centre.ts"
 
 const document = { projectId: "p", project: "Exhibition", contractId: "c", contract: "Gallery", head: 2 }
@@ -18,6 +19,21 @@ const finding = (status, appliedRevision) => ({
   edits: [{ clause: "payments", status, appliedRevision, label: "2. Payment", original: "14 days", replacement: "21 days" }],
 })
 const repair = item => turn("repair", { head: 3, review: { task: { kind: "repair" }, findings: [item] } })
+
+test("AST-005 authorisation can return to a private task link with only a valid job ID", () => {
+  const id = "a780ab2c-9876-1234-bcde-1234967805ef"
+  const tasks = "/workspace/" + id + "/tasks"
+  const link = tasks + "?job=" + id
+  assert.equal(workspaceContinuation(tasks), tasks)
+  for (const page of ["sign-in", "sign-in/second-factor"]) {
+    const next = new URL(signInLocation(page, link), "https://example.test").searchParams.get("next")
+    assert.equal(workspaceContinuation(next), link)
+  }
+  for (const invalid of [tasks + "?job=x", link + "&job=" + id, link + "#other", link + "&next=/workspace",
+    "https://example.test" + link, "//example.test" + link, [link, link]]) {
+    assert.equal(workspaceContinuation(invalid), undefined)
+  }
+})
 
 test("AST-005 a revised plan retains past work, charges once per call and separates the remaining estimate", () => {
   const before = turn("scan", { plan: { id: "p1", steps: ["integrity", "review"], stepIndex: 0, revision: 2 } })
@@ -87,4 +103,75 @@ test("AST-005 unlinked reservations, withheld results and inaccessible case mapp
   const otherResult = taskSnapshot({ turns: [other], calls })
   assert.equal(otherResult.tasks.length, 4)
   assert.equal(otherResult.tasks.find(t => t.projectId === "other").pence, 0)
+})
+
+const job = overrides => ({
+  ...session, id: "job", kind: "plan", steps: ["review", "attack"], requestIds: ["one", "two"], done: 0,
+  state: "queued", reason: null, maxPence: 200, updatedAt: createdAt, expiresAt: "2026-01-01T10:05:00.000Z",
+  approval: "must-not-appear", ...overrides,
+})
+
+test("AST-005 a background plan and its receipts become one timeline across pause, resume and cancellation", () => {
+  const snapshot = (data, turns = [], calls = []) => {
+    const result = taskSnapshot({ turns, calls, jobs: [job(data)] })
+    assert.equal(result.tasks.length, 1)
+    assert.doesNotMatch(JSON.stringify(result), /must-not-appear|requestIds/)
+    const [task] = result.tasks
+    assert.equal(task.jobs[0].id, "job")
+    assert.deepEqual([task.pence, task.held], [result.pence, result.held])
+    return task
+  }
+  const queued = snapshot()
+  assert.deepEqual([queued.status, queued.jobs[0].done, queued.jobs[0].total, queued.steps.length], ["queued", 0, 2, 0])
+  const running = snapshot({ state: "pausing" }, [], [charge("one", null)])
+  assert.deepEqual([running.status, running.openCalls, running.held, running.target], ["pausing", 1, 100, undefined])
+  const plan = { id: "job", steps: ["review", "attack"], stepIndex: 0, next: "two", remainderPence: 100, revision: 2 }
+  const first = turn("one", { plan })
+  const paused = snapshot({ state: "paused", done: 1 }, [first], [charge("one", 7)])
+  assert.deepEqual([paused.status, paused.jobs[0].done, paused.target, paused.forecast], ["paused", 1, "one", 100])
+  const question = { id: "q", edits: [], question: "Is VAT included?" }
+  const decision = snapshot({ state: "paused", done: 1 }, [{ ...first, review: { findings: [question] } }])
+  assert.deepEqual([decision.status, decision.jobs[0].state, decision.steps[0].clarification], ["decision", "paused", question.question])
+  const resumed = snapshot({ state: "running", done: 1 }, [first], [charge("one", 7), charge("two", null)])
+  assert.deepEqual([resumed.status, resumed.pence, resumed.held, resumed.forecast], ["running", 7, 100, undefined])
+  const cancelled = snapshot({ state: "cancelled", done: 1 }, [first], [charge("one", 7)])
+  assert.deepEqual([cancelled.status, cancelled.target, cancelled.forecast], ["cancelled", "one", undefined])
+  const second = turn("two", { plan: { ...plan, stepIndex: 1, next: "three" } })
+  const completed = snapshot({ state: "completed", done: 2 }, [first, second], [charge("one", 7), charge("two", 8)])
+  assert.deepEqual([completed.status, completed.steps.length, completed.target, completed.pence], ["completed", 2, "two", 15])
+  const failed = snapshot({ state: "stopped", reason: "interrupted" }, [], [charge("one", 7)])
+  assert.deepEqual([failed.status, failed.jobs[0].reason, failed.pence, failed.target], ["stopped", "interrupted", 7, undefined])
+})
+
+test("AST-005 a background decision stays actionable until resolved and a recheck preserves both notification links", () => {
+  const original = job({ id: "repair", state: "completed", done: 1, steps: [], kind: "repair", requestIds: ["repair"] })
+  const offered = turn("repair", { review: { task: { kind: "repair" }, findings: [finding("pending")] } })
+  const decision = taskSnapshot({ turns: [offered], calls: [charge("repair", 5)], jobs: [original] })
+  assert.equal(decision.tasks.length, 1)
+  assert.deepEqual([decision.tasks[0].status, decision.tasks[0].target], ["decision", "repair"])
+  const recheck = turn("retry", { head: 3, revision: 3, review: {
+    task: { kind: "recheck", turn: "repair", finding: "finding", revision: 2 }, findings: [],
+  } })
+  const result = taskSnapshot({
+    turns: [repair(finding("accepted", 3)), recheck], calls: [charge("repair", 5), charge("retry", 3)],
+    jobs: [original, { ...original, revision: 3, id: "retry", kind: "recheck", requestIds: ["retry"] }],
+  })
+  assert.equal(result.tasks.length, 1)
+  assert.deepEqual(result.tasks[0].jobs.map(item => item.id), ["repair", "retry"])
+  assert.deepEqual([result.tasks[0].status, result.tasks[0].target, result.tasks[0].pence], ["completed", "retry", 8])
+})
+
+test("AST-005 a continuation reservation appears once and shared next IDs cannot attach a cancelled quotation to another plan", () => {
+  const first = turn("scan", { successor: "job", plan: { id: "prior", steps: ["integrity"], stepIndex: 0, next: "one", revision: 2 } })
+  const running = taskSnapshot({ turns: [first], calls: [charge("one", null)], jobs: [job({ state: "running" })] })
+  assert.deepEqual(running.tasks.map(t => t.held), [100, 0])
+  const competing = taskSnapshot({ turns: [first], calls: [charge("one", null)],
+    jobs: [job({ id: "declined", state: "cancelled" }), job({ state: "running" })] })
+  assert.deepEqual(competing.tasks.map(t => [t.status, t.held]), [["running", 100], ["completed", 0], ["cancelled", 0]])
+  const next = turn("one", { plan: { id: "other", after: "scan", steps: ["attack"], stepIndex: 0, revision: 2 } })
+  const result = taskSnapshot({ turns: [{ ...first, successor: "other" }, next], calls: [charge("one", 10)],
+    jobs: [job({ state: "cancelled" })] })
+  assert.deepEqual(result.tasks.map(t => [t.status, t.pence, t.jobs?.[0].id]), [
+    ["completed", 10, undefined], ["cancelled", 0, "job"],
+  ])
 })

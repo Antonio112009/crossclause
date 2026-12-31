@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool, PoolClient } from "pg"
-import type { CentreCall, CentreSource, CentreTurn, CentreCase } from "../lib/task-centre.ts"
+import type { CentreCall, CentreSource, CentreTurn, CentreCase, CentreJob } from "../lib/task-centre.ts"
 import { loadAgentDecisions } from "./agent-decisions.ts"
 import { documentConversationsEnabled } from "./chat-enabled.ts"
 import { type OrganisationScope, validUuid, withOrganisationRead } from "./organisations.ts"
@@ -8,6 +8,7 @@ import { loadReviewDecisions } from "./review-decisions.ts"
 
 type Stored<T> = Omit<T, "createdAt"> & { createdAt: Date }
 type CallRow = Stored<Omit<CentreCall, "simulation">> & { simulation: string | null }
+type JobRow = Omit<CentreJob, "updatedAt" | "expiresAt"> & { updatedAt: Date; expiresAt: Date }
 
 // Use the editor's own decision matching rules once per agreement. The same
 // proposal ID may exist in different projects or on different agreements.
@@ -43,8 +44,10 @@ export async function readTaskCentre(pool: Pool, scope: OrganisationScope): Prom
         c.title AS contract, c.head_revision AS head, t.request_id AS id, t.created_at AS "createdAt",
         t.conversation_id AS conversation, s.name AS session, t.revision, t.question, t.answer,
         t.model_usage AS usage, t.agent_edits AS edits, t.contract_review AS review,
-        t.review_plan AS plan, t.legal_research IS NOT NULL AS research
+        t.review_plan AS plan, r.plan_id AS successor, t.legal_research IS NOT NULL AS research
       FROM crossclause.document_conversation_turn AS t
+      LEFT JOIN crossclause.review_continuation r
+        USING (organisation_id, project_id, contract_id, actor_id, conversation_id, request_id)
       JOIN crossclause.document_conversation AS s
         USING (organisation_id, project_id, contract_id, actor_id, conversation_id)
       JOIN crossclause.contract AS c USING (organisation_id, project_id, contract_id)
@@ -83,7 +86,26 @@ export async function readTaskCentre(pool: Pool, scope: OrganisationScope): Prom
     const calls = receipts.map(({ simulation, ...row }) => ({
       ...row, createdAt: row.createdAt.toISOString(), ...(simulation && { simulation }),
     }))
-    if (process.env.CROSSCLAUSE_DISPUTE_SIMULATION !== "1") return { turns, calls }
+    // Only read queue metadata. The encrypted inputs and signed approval
+    // belong to the worker, never to the browser or the task timeline.
+    const { rows: jobs } = await client.query<JobRow>(`
+      SELECT j.project_id AS "projectId", p.name AS project, j.contract_id AS "contractId",
+        c.title AS contract, c.head_revision AS head, j.job_id AS id, j.revision,
+        j.conversation_id AS conversation, s.name AS session, j.updated_at AS "updatedAt",
+        j.expires_at AS "expiresAt", j.kind, j.state, j.reason, j.done, j.steps,
+        j.request_ids AS "requestIds", j.max_pence AS "maxPence"
+      FROM crossclause.background_task j
+      JOIN crossclause.document_conversation s USING (organisation_id, project_id, contract_id, actor_id, conversation_id)
+      JOIN crossclause.contract c USING (organisation_id, project_id, contract_id)
+      JOIN crossclause.project p USING (organisation_id, project_id)
+      WHERE j.organisation_id = $1 AND j.actor_id = $2 AND crossclause.can_edit_project($1, j.project_id)
+      ORDER BY j.created_at, j.job_id
+    `, keys)
+    const source: CentreSource = { turns, calls }
+    if (jobs.length) source.jobs = jobs.map(j => ({
+      ...j, updatedAt: j.updatedAt.toISOString(), expiresAt: j.expiresAt.toISOString(),
+    }))
+    if (process.env.CROSSCLAUSE_DISPUTE_SIMULATION !== "1") return source
     const { rows: cases } = await client.query<Stored<CentreCase>>(`
       SELECT d.project_id AS "projectId", p.name AS project, d.contract_id AS "contractId",
         c.title AS contract, c.head_revision AS head, d.simulation_id AS id, d.started_at AS "createdAt",
@@ -98,8 +120,7 @@ export async function readTaskCentre(pool: Pool, scope: OrganisationScope): Prom
       WHERE d.organisation_id = $1 AND d.actor_id = $2
         AND crossclause.can_edit_project(d.organisation_id, d.project_id)
     `, keys)
-    return { turns, calls, ...(cases.length && {
-      cases: cases.map(c => ({ ...c, createdAt: c.createdAt.toISOString() })),
-    }) }
+    if (cases.length) source.cases = cases.map(c => ({ ...c, createdAt: c.createdAt.toISOString() }))
+    return source
   }, "snapshot")
 }

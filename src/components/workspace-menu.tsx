@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useId, useState, type ComponentProps, type ReactNode } from "react"
+import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react"
 import Link from "next/link"
+import { useTranslations } from "next-intl"
 import { usePathname } from "next/navigation"
 import { ArrowLeft, Bell, ChevronRight, PanelLeft } from "lucide-react"
 import { HomeLink } from "@/components/brand"
@@ -72,13 +73,63 @@ export function WorkspaceMenu({ label, back, groups, menu: { id, setOpen }, relo
   </nav>
 }
 
+export function AgentAlerts({ organisation, actor, editor }: { organisation: string; actor: string; editor?: boolean }) {
+  const t = useTranslations("taskCentre")
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    let controller: AbortController | undefined
+    async function refresh() {
+      if (document.hidden) {
+        controller?.abort()
+        setCount(0)
+        return
+      }
+      if (controller && !controller.signal.aborted) return
+      const request = controller = new AbortController()
+      try {
+        const response = await fetch(`/workspace/${organisation}/tasks/refresh`, {
+          method: "POST", headers: { "x-crossclause-actor": actor, "x-crossclause-view": "alerts" },
+          cache: "no-store", signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
+        })
+        const count = response.ok ? (await response.json()).alerts : 0
+        if (!request.signal.aborted) setCount(Number.isSafeInteger(count) ? count : 0)
+      } catch {
+        if (!request.signal.aborted) setCount(0)
+      } finally {
+        if (controller === request) controller = undefined
+      }
+    }
+    void refresh()
+    const timer = window.setInterval(refresh, 15_000)
+    document.addEventListener("visibilitychange", refresh)
+    window.addEventListener("focus", refresh)
+    return () => {
+      controller?.abort()
+      window.clearInterval(timer)
+      window.removeEventListener("focus", refresh)
+      document.removeEventListener("visibilitychange", refresh)
+    }
+  }, [organisation, actor])
+  if (!count) return null
+  const badge = <span role="status" data-agent-alerts="" title={t("alerts", { count })}
+    className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[11px] leading-4 text-primary-foreground">
+    <span aria-hidden="true">{count > 99 ? "99+" : count}</span><span className="sr-only">{t("alerts", { count })}</span>
+  </span>
+  if (!editor) return badge
+  return <a className={buttonVariants({ variant: "ghost", size: "icon", className: "relative" })}
+    href={`/workspace/${organisation}/notifications?priority=attention&view=unread`}
+    target="_blank" rel="noopener noreferrer" title={t("alerts", { count })}>
+    <Bell aria-hidden="true" />{badge}
+  </a>
+}
+
 export function WorkspaceFrame({ label, language, organisationId, organisation, places, project, back, groups, notifications, actions, hidden, overview, strip, children }: WorkspaceMenuContent & {
   language: string
   organisationId: string
   organisation: string
   places: MenuGroup[]
   project?: { name: string; href: string }
-  notifications?: { href: string; label: string }
+  notifications?: { href: string; label: string; actor?: string }
   actions: ReactNode
   hidden: boolean
   overview: boolean
@@ -98,8 +149,10 @@ export function WorkspaceFrame({ label, language, organisationId, organisation, 
       </p>
       <div className="header-end">
         <QuickSearch organisationId={organisationId} places={places} />
-        {notifications && <Link className={buttonVariants({ variant: "ghost", size: "icon" })} href={notifications.href} prefetch={false}
-          aria-label={notifications.label} title={notifications.label}><Bell aria-hidden="true" /></Link>}
+        {notifications && <Link className={buttonVariants({ variant: "ghost", size: "icon", className: "relative" })} href={notifications.href} prefetch={false}
+          aria-label={notifications.label} title={notifications.label}><Bell aria-hidden="true" />
+          {notifications.actor && <AgentAlerts key={organisationId + notifications.actor} organisation={organisationId} actor={notifications.actor} />}
+        </Link>}
         {actions}
       </div>
     </header>

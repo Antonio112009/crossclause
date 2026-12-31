@@ -5,13 +5,16 @@ import { useEffect, useState } from "react"
 import { useFormatter, useTranslations } from "next-intl"
 import {
   ArrowUpRight, CheckCircle2, ChevronRight, CircleDashed, CircleHelp, Clock3, FileText,
-  CircleStop, History, ListChecks, LockKeyhole, ReceiptText, RefreshCw, Search,
+  CircleStop, History, ListChecks, LockKeyhole, Pause, Play, ReceiptText, RefreshCw, Search, Timer,
 } from "lucide-react"
+import { controlBackgroundTask } from "@/app/workspace/background-task"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { taskStates, type CentreTask, type CentreSnapshot } from "@/lib/task-centre"
+import type { BackgroundCommand } from "@/lib/background-task"
+import { activeJob, taskStates, type CentreTask, type CentreSnapshot } from "@/lib/task-centre"
 import "./task-centre.css"
 
 const symbols = {
+  queued: Timer, running: Play, pausing: Clock3, paused: Pause, cancelling: Clock3, cancelled: CircleStop,
   decision: CircleHelp, reserved: Clock3, unfinished: CircleDashed,
   completed: CheckCircle2, historical: History, stopped: CircleStop, receipt: ReceiptText,
 }
@@ -64,7 +67,52 @@ function Progress({ task }: { task: CentreTask }) {
   return <span>{t("progress", { done, total: done + task.remaining.length })}</span>
 }
 
-function TaskDetails({ task, org }: { task: CentreTask; org: string }) {
+type BackgroundJob = NonNullable<CentreTask["jobs"]>[number]
+type Controls = { actorId: string; org: string; reload: () => void }
+
+function BackgroundRun({ job, org, actorId, reload }: Controls & { job: BackgroundJob }) {
+  const { t, cost, name } = useLabels()
+  const format = useFormatter()
+  const [pending, setPending] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const { id, state, reason, done, total } = job
+  const pause = state === "running" || state === "queued"
+  const active = activeJob(job)
+  async function act(action: BackgroundCommand) {
+    if (pending) return
+    setPending(true)
+    setFailed(false)
+    const saved = await controlBackgroundTask(org, actorId, id, action).catch(() => false)
+    setFailed(!saved)
+    setPending(false)
+    reload()
+  }
+  return <section className="tc-job" data-job-id={id} data-job-state={state} aria-busy={pending}>
+    <div className="tc-line">
+      <h3>{t("background")}</h3>
+      <strong role="status">{t("states." + state)}</strong>
+    </div>
+    <small>{name(job.kind)} · {t("revision", { n: job.revision })} · {t("progress", { done, total })}</small>
+    {active && <progress value={done} max={total} aria-label={t("progress", { done, total })} />}
+    <small>{t("ceiling", { price: cost(job.maxPence) })}{active && <> · {t("expires", {
+      time: format.dateTime(new Date(job.expiresAt), { timeStyle: "medium" }),
+    })}</>}</small>
+    {reason && <p>{t("reasons." + reason)} {t("newQuote")}</p>}
+    {(state === "running" || state === "pausing" || state === "cancelling") && <p>{t("settle")}</p>}
+    {active && state !== "cancelling" && <div className="tc-actions">
+      {pause && <Button type="button" variant="outline" disabled={pending} data-background-action="pause"
+        onClick={() => act("pause")}><Pause data-icon="inline-start" />{t("pause")}</Button>}
+      {state === "paused" && <Button type="button" disabled={pending} data-background-action="resume"
+        onClick={() => act("resume")}><Play data-icon="inline-start" />{t("continue")}</Button>}
+      <Button type="button" variant="destructive" disabled={pending} data-background-action="cancel"
+        onClick={() => act("cancel")}><CircleStop data-icon="inline-start" />{t("cancel")}</Button>
+    </div>}
+    {failed && <p role="alert">{t("controlFailed")}</p>}
+  </section>
+}
+
+function TaskDetails({ task, ...controls }: Controls & { task: CentreTask }) {
+  const { org } = controls
   const { t, cost, name, when } = useLabels()
   const metered = task.steps.some(step => step.calls)
   return <article className="tc-detail" id="task-detail" aria-label={t("details")} tabIndex={-1}>
@@ -78,7 +126,8 @@ function TaskDetails({ task, org }: { task: CentreTask; org: string }) {
       {!!task.openCalls && <p>{t("waiting")}</p>}
       <TaskLink task={task} org={org} />
     </header>
-    <section>
+    {task.jobs?.toReversed().map(job => <BackgroundRun key={job.id} job={job} {...controls} />)}
+    {!!(task.steps.length || task.remaining.length) && <section>
       <div className="tc-line">
         <h3>{t("timeline")}</h3>
         <Progress task={task} />
@@ -103,7 +152,8 @@ function TaskDetails({ task, org }: { task: CentreTask; org: string }) {
               <ins dir="auto" aria-label={t("after")}>{edit.after}</ins>
             </div>)}
           </details> : null}
-          {!step.turn && !task.simulation && task.target && !step.openCalls && <p>{t(step.kind === "recheck" ? "missing" : "unlinked")}</p>}
+          {!step.turn && !task.simulation && (task.target || task.jobs) && !step.openCalls &&
+            !task.jobs?.some(activeJob) && <p>{t(step.kind === "recheck" ? "missing" : "unlinked")}</p>}
           <div className="tc-facts">
             {step.needsInput && <strong>{t("input")}</strong>}
             {(["pending", "accepted", "rejected", "findings", "outdated"] as const).map(key => step[key] ?
@@ -117,7 +167,7 @@ function TaskDetails({ task, org }: { task: CentreTask; org: string }) {
         <strong>{t("remaining")}</strong><p>{task.remaining.map(name).join(" · ")}</p>
         {task.forecast !== undefined && <p>{t("forecast", { price: cost(task.forecast) })}</p>}
       </div>}
-    </section>
+    </section>}
     <footer>
       <div className="tc-line"><strong>{t("costs")}</strong>
         <strong>{metered ? cost(task.pence) : t("noReceipt")}</strong></div>
@@ -126,10 +176,13 @@ function TaskDetails({ task, org }: { task: CentreTask; org: string }) {
   </article>
 }
 
-function TaskList({ org, snapshot }: { org: string; snapshot: CentreSnapshot }) {
+function TaskList({ snapshot, jobId, ...controls }: Controls & { snapshot: CentreSnapshot; jobId?: string }) {
+  const { org } = controls
   const { t, name, cost, when } = useLabels()
   const [filter, setFilter] = useState({ state: "", project: "", contract: "", search: "" })
-  const [choice, setChoice] = useState<string>()
+  // Select by queue ID across the transition from waiting to saved chat
+  // history, even when a continuation joins an older task.
+  const [choice, setChoice] = useState<string | undefined>(jobId)
   const [limit, setLimit] = useState(15)
   const receipts = snapshot.tasks.filter(item => item.status === "receipt")
   const tasks = snapshot.tasks.filter(item => item.status !== "receipt")
@@ -139,20 +192,23 @@ function TaskList({ org, snapshot }: { org: string; snapshot: CentreSnapshot }) 
   const scoped = snapshot.tasks.filter(item => !project || item.projectId === project)
   const agreements = new Map(scoped.map(item => [item.projectId + "/" + item.contractId, item.contract]))
   const needle = search.trim().toLocaleLowerCase()
-  const hits = scoped.filter(item => (ledger ? item.status === "receipt" : item.status !== "receipt" && (!state || item.status === state)) &&
+  const hits = scoped.filter(item => (ledger ? item.status === "receipt" : item.status !== "receipt" &&
+    (!state || item.status === state || item.jobs?.some(job => activeJob(job) && job.state === state))) &&
     (!contract || item.projectId + "/" + item.contractId === contract) &&
-    (!needle || [item.project, item.contract, item.title, item.session, name(item.kind),
+    (!needle || [item.project, item.contract, item.title, item.session, name(item.kind), ...item.remaining.map(name),
       ...item.steps.flatMap(step => [step.summary, step.model, name(step.kind)])]
       .some(text => text?.toLocaleLowerCase().includes(needle))))
+  const chosen = choice && hits.find(item => item.id === choice || item.jobs?.some(job => job.id === choice))
   const visible = hits.slice(0, limit)
-  const selected = visible.find(item => item.id === choice) ?? visible[0]
+  if (chosen && !visible.includes(chosen)) visible.unshift(chosen)
+  const selected = chosen || visible[0]
   function change(part: Partial<typeof filter>) {
     setFilter({ ...filter, ...part })
     setLimit(15)
     setChoice(undefined)
   }
   function choose(task: CentreTask) {
-    setChoice(task.id)
+    setChoice(task.jobs?.at(-1)?.id ?? task.id)
     if ((document.getElementById("task-detail")?.parentElement?.clientWidth ?? 0) <= 840) {
       document.getElementById("task-detail")?.focus()
     }
@@ -169,7 +225,10 @@ function TaskList({ org, snapshot }: { org: string; snapshot: CentreSnapshot }) 
       <div title={t("chargeHelp")}><span>{t("cost")}</span><strong data-centre-charged="">{cost(snapshot.pence)}</strong></div>
       <div title={t("chargeHelp")}><span>{t("held")}</span><strong>{cost(snapshot.held)}</strong></div>
     </div>
-    {!snapshot.tasks.length ? <div className="tc-blank"><ListChecks aria-hidden="true" />
+    {choice && choice === jobId && !chosen ? <div className="tc-blank">
+      <p role="status">{t("unavailableJob")}</p>
+      <Button type="button" variant="link" onClick={() => setChoice(undefined)}>{t("all")}</Button>
+    </div> : !snapshot.tasks.length ? <div className="tc-blank"><ListChecks aria-hidden="true" />
       <h2>{t("empty")}</h2><p>{t("getStarted")}</p></div> : <>
       <div className="tc-filters">
         <label><Search aria-hidden="true" size={17} />
@@ -212,7 +271,9 @@ function TaskList({ org, snapshot }: { org: string; snapshot: CentreSnapshot }) 
                   <span className="truncate">{task.project} · {task.contract}</span>
                 </span>
                 <span className="tc-line">
-                  <span className="tc-tags">{task.title ? name(task.kind) : task.steps[0].model}
+                  <span className="tc-tags">{task.title ? name(task.kind) : task.jobs ? t("background") : task.steps[0]?.model}
+                    {task.status === "decision" && task.jobs?.filter(activeJob).map(job =>
+                      <strong key={job.id}>{t("states." + job.state)}</strong>)}
                     {!!task.pending && <strong>{t("pending", { count: task.pending })}</strong>}
                     <Progress task={task} />
                   </span>
@@ -226,13 +287,13 @@ function TaskList({ org, snapshot }: { org: string; snapshot: CentreSnapshot }) 
             {t("more")}<ChevronRight data-icon="inline-end" />
           </Button>}
         </div>
-        <TaskDetails task={selected} org={org} />
+        <TaskDetails task={selected} {...controls} />
       </div>}
     </>}
   </>
 }
 
-export function TaskCentre({ organisationId, actorId }: { organisationId: string; actorId: string }) {
+export function TaskCentre({ organisationId, actorId, jobId }: { organisationId: string; actorId: string; jobId?: string }) {
   const { t } = useLabels()
   const format = useFormatter()
   const [snapshot, setSnapshot] = useState<CentreSnapshot>()
@@ -266,7 +327,8 @@ export function TaskCentre({ organisationId, actorId }: { organisationId: string
         if (closed) return
         setIssue(undefined)
         setSnapshot(data)
-        if (data.tasks.some(task => task.openCalls || task.remaining.length)) delay = 6_000
+        if (data.tasks.some(task => task.jobs?.some(activeJob))) delay = 2_000
+        else if (data.tasks.some(task => task.openCalls || (task.remaining.length && !task.jobs))) delay = 6_000
       } catch {
         if (closed) return
         setSnapshot(undefined)
@@ -303,7 +365,8 @@ export function TaskCentre({ organisationId, actorId }: { organisationId: string
         </Button>
       </div>
     </header>
-    {snapshot ? <TaskList org={organisationId} snapshot={snapshot} /> :
+    {snapshot ? <TaskList org={organisationId} snapshot={snapshot} jobId={jobId} actorId={actorId}
+      reload={() => setRefresh(n => n + 1)} /> :
       <div role="status" className="tc-blank">{t(issue ?? "loading")}</div>}
   </section>
 }

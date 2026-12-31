@@ -8,6 +8,7 @@ import { SignOutButton } from "@/components/identity-forms"
 import { IdentityShell } from "@/components/identity-shell"
 import { WorkspaceFrame } from "@/components/workspace-menu"
 import { menuCookie } from "@/lib/workspace-menu"
+import { documentConversationsEnabled } from "@/server/chat-enabled"
 import { readOrganisation, validUuid } from "@/server/organisations"
 import { readProject } from "@/server/projects"
 
@@ -41,7 +42,10 @@ export async function WorkspaceShell({ organisationId, projectId, overview = fal
     hidden: saved.get(menuCookie)?.value === "hidden" }
 
   if (project && projectMenu) return <WorkspaceFrame {...frame} {...projectMenu} project={{ name: project.name, href: `${workspace}/projects/${project.id}` }}
-    places={[...projectMenu.groups, ...organisationGroups]} notifications={{ href: workspace + "/notifications", label: t("notifications") }}>{children}</WorkspaceFrame>
+    places={[...projectMenu.groups, ...organisationGroups]} notifications={{
+      href: workspace + "/notifications", label: t("notifications"),
+      actor: documentConversationsEnabled() && (organisation.role === "owner" || organisation.role === "editor") ? actorId : undefined,
+    }}>{children}</WorkspaceFrame>
 
   return <WorkspaceFrame {...frame} back={{ href: "/workspace", label: t("organisations") }} groups={organisationGroups}
     places={organisationGroups}>{children}</WorkspaceFrame>

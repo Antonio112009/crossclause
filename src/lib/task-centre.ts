@@ -10,7 +10,7 @@ type DocumentRef = {
 export type CentreTurn = DocumentRef & {
   id: string; createdAt: string; conversation: string; session: string; revision: number
   question: string; answer: string; usage: ModelUsage | null; edits: AgentEdit[] | null
-  review: ContractReview | null; plan: PlanRecord | null; research: boolean
+  review: ContractReview | null; plan: PlanRecord | null; research: boolean; successor?: string | null
 }
 export type CentreCall = DocumentRef & {
   id: string; createdAt: string; purpose: string; model: string; provider: string
@@ -20,9 +20,19 @@ export type CentreCase = DocumentRef & {
   id: string; createdAt: string; conversation: string; session: string; revision: number
   issue: string; assessment: string | null; stopped: boolean | null; statements: number; rounds: number
 }
-export type CentreSource = { turns: CentreTurn[]; calls: CentreCall[]; cases?: CentreCase[] }
+type JobProgress = {
+  id: string; kind: "plan" | "repair" | "recheck"; revision: number
+  state: "queued" | "running" | "pausing" | "paused" | "cancelling" | "cancelled" | "stopped" | "completed"
+  reason: "expired" | "stale" | "denied" | "budget" | "interrupted" | "failed" | null
+  expiresAt: string; done: number; total: number; maxPence: number
+}
+export type CentreJob = DocumentRef & Omit<JobProgress, "total"> & {
+  conversation: string; session: string; updatedAt: string; steps: PlanKind[]; requestIds: string[]
+}
+export type CentreSource = { turns: CentreTurn[]; calls: CentreCall[]; cases?: CentreCase[]; jobs?: CentreJob[] }
 
-export const taskStates = ["decision", "reserved", "unfinished", "completed", "historical", "stopped", "receipt"] as const
+export const taskStates = ["decision", "running", "queued", "pausing", "paused", "cancelling", "reserved",
+  "unfinished", "completed", "historical", "stopped", "cancelled", "receipt"] as const
 export type TaskState = typeof taskStates[number]
 type Kind = PlanKind | "plan" | "repair" | "recheck" | "modelReview" | "chat" | "drafting" | "translation"
 type Step = {
@@ -34,6 +44,7 @@ type Step = {
 }
 export type CentreTask = DocumentRef & {
   id: string; kind: Kind; time: string; status: TaskState; conversation?: string; session?: string
+  jobs?: JobProgress[]
   simulation?: string; arguments?: { done: number; total: number }
   target?: string; title: string; steps: Step[]; remaining: PlanKind[]; forecast?: number
   pending: number; pence: number; held: number; openCalls: number
@@ -69,7 +80,7 @@ function costs(calls: CentreCall[]) {
 
 // Match the editor's rule. Accepting an independent sibling may leave a
 // proposal current, but a manual revision cannot be bridged this way.
-function decisions({ head, revision, review, edits }: CentreTurn) {
+function decisions({ head, revision, review, edits }: CentreTurn, delegated: boolean) {
   const findings = review?.findings ?? []
   const approved = findings.filter(f => f.edits[0]?.status === "accepted")
   const changes = [...(edits ?? []), ...findings.flatMap(f => f.edits)]
@@ -80,7 +91,7 @@ function decisions({ head, revision, review, edits }: CentreTurn) {
   const stale = new Set(findings.filter(f => approved.some(other => !independentReviewFindings(f, other)))
     .flatMap(f => f.edits))
   const available = current ? pending.filter(edit => !stale.has(edit)) : []
-  const question = review?.task?.kind === "repair" && revision === head ?
+  const question = (delegated || review?.task?.kind === "repair") && revision === head ?
     findings.find(f => !f.edits.length && !!f.question)?.question : undefined
   const latest = Math.max(0, ...applied.map(value => value ?? 0))
   return {
@@ -94,12 +105,12 @@ function decisions({ head, revision, review, edits }: CentreTurn) {
   }
 }
 
-function progress(turn: CentreTurn, calls: CentreCall[]): Step {
+function progress(turn: CentreTurn, calls: CentreCall[], delegated: boolean): Step {
   const model = turn.usage?.model ?? calls[0]?.model
   return {
     turn: turn.id, kind: kindOf(turn), time: turn.createdAt, revision: turn.revision,
     summary: brief(turn.answer, 420), findings: turn.review?.findings.length ?? turn.plan?.local?.attention ?? 0,
-    ...decisions(turn), model, calls: calls.length, ...costs(calls),
+    ...decisions(turn, delegated), model, calls: calls.length, ...costs(calls),
   }
 }
 
@@ -141,9 +152,23 @@ function receiptSteps(runs: CentreCall[], kind: Kind): Step[] {
   }))
 }
 
-export function taskSnapshot({ turns, calls, cases = [] }: CentreSource, asOf = new Date().toISOString()): CentreSnapshot {
+export function activeJob(job: Pick<JobProgress, "state">) {
+  return job.state !== "completed" && job.state !== "stopped" && job.state !== "cancelled"
+}
+
+function jobProgress(job: CentreJob): JobProgress {
+  const { id, kind, state, revision, reason, expiresAt, done, maxPence } = job
+  return { id, kind, state, revision, reason, expiresAt, done, maxPence, total: job.requestIds.length }
+}
+
+export function taskSnapshot({ turns, calls, cases = [], jobs = [] }: CentreSource, asOf = new Date().toISOString()): CentreSnapshot {
   const tasks: CentreTask[] = []
   const receipts = Map.groupBy(calls, c => key(c, c.simulation ?? c.id))
+  const waiting = new Map(jobs.map(job => [job.id, job]))
+  const successors = new Map<string, string>()
+  for (const turn of turns) {
+    if (turn.plan?.next && turn.successor) successors.set(key(turn, turn.plan.next), turn.successor)
+  }
   const planCases = new Set(turns.filter(t => t.plan && kindOf(t) === "simulation").map(t => key(t, t.conversation + "/" + t.id)))
   const sessions = Map.groupBy(turns, t => key(t, t.conversation))
   for (const session of sessions.values()) {
@@ -151,11 +176,20 @@ export function taskSnapshot({ turns, calls, cases = [] }: CentreSource, asOf = 
       const first = group[0]
       const last = group.at(-1)!
       const plan = group.findLast(t => t.plan)?.plan
+      // A continuation reuses the preceding plan's next request ID. Only
+      // the actual plan ID proves which quotation produced a saved result.
+      const linked = new Map<string, CentreJob>()
       const steps = group.map(turn => {
+        const job = waiting.get(turn.plan?.id ?? turn.id)
+        if (job && job.conversation === turn.conversation && job.revision === turn.revision &&
+          job.projectId === turn.projectId && job.contractId === turn.contractId && job.kind === (turn.plan ? "plan" : kindOf(turn))) {
+          linked.set(job.id, job)
+          waiting.delete(job.id)
+        }
         const id = key(turn, turn.id)
         const runs = receipts.get(id) ?? []
         receipts.delete(id)
-        return progress(turn, runs)
+        return progress(turn, runs, linked.has(turn.plan?.id ?? turn.id))
       })
       const decision = steps.find(s => s.pending || s.needsInput)
       const remaining = plan?.steps.slice(plan.stepIndex + 1) ?? []
@@ -177,26 +211,50 @@ export function taskSnapshot({ turns, calls, cases = [] }: CentreSource, asOf = 
       // when the author changes the kind of check. Use the metered purpose
       // until the actual result arrives. A live dispute has its own case.
       const next = plan?.next && key(first, plan.next)
-      const continuing = next ? receipts.get(next) : undefined
+      const claimed = next && successors.get(next)
+      const continuing = next && !(claimed && waiting.has(claimed)) ? receipts.get(next) : undefined
       if (next && continuing?.length && !continuing[0].simulation) {
         outstanding.push(...receiptSteps(continuing, purpose(continuing[0].purpose)))
         receipts.delete(next)
       }
       steps.push(...outstanding)
       if (outstanding.length) steps.sort((a, b) => a.time.localeCompare(b.time))
-      const status = decision ? "decision" : old ? "historical" : outstanding.some(step => step.openCalls) ?
-        "reserved" : remaining.length || retry || continuing?.length ? "unfinished" : "completed"
+      const latest = linked.get(last.plan?.id ?? last.id)
+      const delegated = latest?.state !== "completed" ? latest?.state : null
+      const status = decision ? "decision" : delegated ?? (old ? "historical" : outstanding.some(step => step.openCalls) ?
+        "reserved" : remaining.length || retry || continuing?.length ? "unfinished" : "completed")
       const total = (field: "pence" | "held" | "pending") => steps.reduce((sum, step) => sum + step[field], 0)
       tasks.push({
         ...documentRef(first), id: key(first, first.conversation + "/" + first.id), kind: first.plan ? "plan" : kindOf(first),
-        conversation: first.conversation, session: first.session, time: steps.at(-1)!.time, status,
+        conversation: first.conversation, session: first.session, status,
+        time: latest && latest.updatedAt > steps.at(-1)!.time ? latest.updatedAt : steps.at(-1)!.time,
+        ...(linked.size && { jobs: Array.from(linked.values(), jobProgress) }),
         target: decision?.turn ?? retry?.turn.id ?? last.id, title: brief(first.question, 150), steps, remaining,
         pending: total("pending"), pence: total("pence"), held: total("held"),
         openCalls: steps.reduce((n, step) => n + step.openCalls, 0),
-        ...(remaining.length && plan?.revision === last.head && !continuing &&
+        ...(remaining.length && plan?.revision === last.head && !continuing && (!latest || activeJob(latest)) &&
           { forecast: plan.remainderPence }),
       })
     }
+  }
+
+  // Before the first saved turn the job supplies progress, never a goal
+  // or result. Collect each unsettled or withheld call at most once.
+  for (const job of waiting.values()) {
+    const steps = job.requestIds.flatMap((request, index) => {
+      const id = key(job, request)
+      const owner = successors.get(id)
+      if (owner && owner !== job.id) return []
+      const runs = receipts.get(id) ?? []
+      receipts.delete(id)
+      return receiptSteps(runs, job.steps[index] ?? job.kind)
+    })
+    const total = (field: "pence" | "held" | "openCalls") => steps.reduce((sum, step) => sum + step[field], 0)
+    tasks.push({
+      ...documentRef(job), id: key(job, "job/" + job.id), kind: job.kind, conversation: job.conversation,
+      session: job.session, title: "", status: job.state, time: job.updatedAt, jobs: [jobProgress(job)],
+      steps, remaining: job.steps, pending: 0, pence: total("pence"), held: total("held"), openCalls: total("openCalls"),
+    })
   }
 
   // A completed plan simulation already has a receipt in the transcript.

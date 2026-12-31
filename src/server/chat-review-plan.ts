@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
-import type { Pool } from "pg"
+import type { Pool, PoolClient } from "pg"
+import { admitCheck, type StepLease } from "./background-admission.ts"
 import { planKinds, type PlanDispatch, type PlanRecord, type PlanResponse,
   type PlanStepQuote, type ReviewPlanRequest } from "../lib/chat-review-plan.ts"
 import { isClauseId } from "../lib/contract.ts"
@@ -83,7 +84,7 @@ async function progress(pool: Pool, scope: ContractScope, conversation: string, 
 // their single-use approvals, before each dispatch. Only the outer MAC leaves
 // the server, so consent cannot be reused on the individual chat action.
 export async function runChatReviewPlan(pool: Pool, scope: ContractScope, secret: string,
-  request: ReviewPlanRequest, dispatch?: PlanDispatch): Promise<PlanResponse> {
+  request: ReviewPlanRequest, dispatch?: PlanDispatch, execution?: "validate" | StepLease): Promise<PlanResponse> {
   const { actorId, organisationId, projectId, contractId } = scope
   if (!documentConversationsEnabled() || !secret || ![actorId, organisationId, projectId, contractId].every(uuid)) {
     return { status: "denied" }
@@ -188,10 +189,11 @@ export async function runChatReviewPlan(pool: Pool, scope: ContractScope, secret
     request.issue, request.research, request.negotiation, request.memory,
   ])).digest("base64url")
   if (Date.now() >= expiry) return { status: "expired" }
-  if (!dispatch) return {
-    status: "preview", id, approval: [issued, id, ...ids, expected].join("."), expires: new Date(expiry).toISOString(),
+  const preview = {
+    status: "preview" as const, id, approval: [issued, id, ...ids, expected].join("."), expires: new Date(expiry).toISOString(),
     maxPence, quotes, ...(trail && { priorPence }), ...(grant && { runPence: grant.policy.runPence }),
   }
+  if (!dispatch) return preview
   if (!signature || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return { status: "expired" }
   const { index, stageApproval } = dispatch
   const plan: PlanRecord = { id, stepIndex: index, steps, revision, role, maxPence, ...(after && { after }),
@@ -200,8 +202,15 @@ export async function runChatReviewPlan(pool: Pool, scope: ContractScope, secret
   const blocked = await progress(pool, scope, conversation, ids, plan)
   if (blocked) return { status: blocked, index }
   if (Date.now() >= expiry) return { status: "expired", index }
+  // Enqueue validates the exact approval without spending a continuation slot.
+  if (execution === "validate") return preview
   const predecessor = index > 0 ? ids[index - 1] : after
-  if (predecessor) {
+  // A paused job must not consume the previous turn's one continuation
+  // slot. Take the slot with the reservation or local result. Interactive
+  // specialists keep their separate, multi-stage admission protocol.
+  const admit = async (client: PoolClient) => await admitCheck(client, id, execution) &&
+    (!predecessor || await claimContinuation(client, scope, conversation, predecessor, id))
+  if (predecessor && (steps[index] === "simulation" || steps[index] === "negotiation")) {
     const claimed = await withOrganisationWrite(pool, scope, client =>
       claimContinuation(client, scope, conversation, predecessor, id))
     if (!claimed) return { status: "duplicate", index }
@@ -233,12 +242,12 @@ export async function runChatReviewPlan(pool: Pool, scope: ContractScope, secret
   }
   const call = calls.get(index)
   if (!call) {
-    const saved = await save({ memoryBinding: memory?.binding })
+    const saved = await save({ memoryBinding: memory?.binding, admit })
     return saved ? { status: "completed", conversation: saved, pence: 0 } : { status: "stale", index }
   }
   if (!grant) return { status: "denied" }
   const result = await runModelQuestion(pool, scope, secret, call.question, call.approval, call.snapshot, {
-    issuance: { id: ids[index], issued }, contractCreated: basis.created, version: grant.version, role, plan, settled,
+    issuance: { id: ids[index], issued }, contractCreated: basis.created, version: grant.version, role, plan, settled, admit,
   }).catch(() => null)
   if (!result || result.status === "preview") return { status: "uncertain", index, ...charge }
   if (result.status !== "answered") return { status: result.status, index, ...charge }

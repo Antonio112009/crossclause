@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID, timingSafeEqual } from "node:crypto"
 import type { Pool, PoolClient } from "pg"
+import type { StepLease } from "./background-admission.ts"
 import { needsTaskContext, type TaskMetadata, type TaskRequest, type TaskResponse } from "../lib/agent-task.ts"
 import { previewClauseProposalEdits, type OrderedDraft } from "../lib/contract.ts"
 import type { ContractReview, ReviewDecisionResult } from "../lib/contract-review.ts"
@@ -99,10 +100,10 @@ async function prepare(client: PoolClient, scope: ContractScope, input: TaskRequ
 }
 
 export async function runAgentTask(pool: Pool, scope: ContractScope, secret: string, input: TaskRequest,
-  approval?: string): Promise<TaskResponse> {
+  approval?: string, execution?: "validate" | StepLease): Promise<TaskResponse> {
   if (!documentConversationsEnabled() || !secret ||
       ![scope.organisationId, scope.projectId, scope.contractId, scope.actorId].every(identifier)) return { status: "denied" }
-  if (!validRequest(input)) return { status: "invalid" }
+  if (!validRequest(input) || (execution && input.action === "apply")) return { status: "invalid" }
   if (approval !== undefined && (typeof approval !== "string" || !/^[\da-f-]{36}\.\d{13}\.[\w-]{43}$/u.test(approval))) {
     return { status: "expired" }
   }
@@ -138,11 +139,12 @@ export async function runAgentTask(pool: Pool, scope: ContractScope, secret: str
   if (quote.status !== "preview") return { status: quote.status === "answered" ? "invalid" : quote.status }
   if (priorPence + quote.maxPence > grant.policy.runPence) return { status: "budget" }
   if (Date.now() >= expires) return { status: "expired" }
-  if (approval === undefined) return {
+  if (approval !== undefined && (approval.length !== quote.approval.length ||
+      !timingSafeEqual(Buffer.from(approval), Buffer.from(quote.approval)))) return { status: "expired" }
+  if (approval === undefined || execution === "validate") return {
     ...quote, priorPence, revision, expires: new Date(expires).toISOString(), retentionDays: choice.retentionDays,
   }
-  if (approval.length !== quote.approval.length ||
-      !timingSafeEqual(Buffer.from(approval), Buffer.from(quote.approval))) return { status: "expired" }
+  task.lease = execution
 
   let decision: Extract<ReviewDecisionResult, { status: "saved" }> | undefined
   if (input.action === "apply") {
