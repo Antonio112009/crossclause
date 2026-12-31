@@ -96,14 +96,14 @@ function requests(text: string) {
 }
 
 // Pure, local suggestions. Never dispatch a task based on wording.
-export function suggestedChatActions(text: string, allowed?: ReadonlySet<string>): ChatIntent[] {
+export function suggestedChatActions(text: string, allowed?: ReadonlySet<string>, limit = 3): ChatIntent[] {
   const actions = new Set<ChatIntent>()
   for (const part of requests(text)) {
     const request = part.trim().replace(/\s+/gu, " ")
       .replace(/^(?:(?:please|can you|could you|можешь|пожалуйста|давай|а потом|затем|потом|then) )+/u, "")
     const task = suggestion(request)
     if (task && (!allowed || allowed.has(task))) actions.add(task)
-    if (actions.size === 3) break
+    if (actions.size === limit) break
   }
   return [...actions]
 }

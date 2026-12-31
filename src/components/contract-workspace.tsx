@@ -1765,7 +1765,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             unsaved={unsaved} onNotice={setExperienceNotice} />}
         </InspectorPanel>}
         {chat && <InspectorPanel id={inspectorId} tab="chat" labelled hidden={shownTab !== "chat"}>
-          {chatOpened && <DocumentChat briefRole={remote.confirmed.briefRole} workspaceActions={actions} source={chat} hidden={shownTab !== "chat" || (wideInspector && !reading && !inspectorVisible)} modelOptions={stored?.modelChat}
+          {chatOpened && <DocumentChat document={remote.confirmed} negotiation={!!stored?.negotiationHref} workspaceActions={actions} source={chat} hidden={shownTab !== "chat" || (wideInspector && !reading && !inspectorVisible)} modelOptions={stored?.modelChat}
             manageMemory={stored?.contractTests} extractMemory={stored?.extractMemory} memoryChanged={() => setMemoryRevision(value => value + 1)}
             contractHref={stored?.contractHref}
             focusLayout={canFocusChat ? { active: chatFocus, toggle: () => changeChatFocus(!chatFocus) } : undefined}

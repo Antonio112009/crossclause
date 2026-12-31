@@ -61,6 +61,8 @@ function terms({ current, previous }: Versions) {
   return [...new Set(relevant)]
 }
 
+export { terms as impactTerms }
+
 type Indexed = AgreementRef & {
   title: string; project: string; revision: number; order: ClauseId[] | null
   entries: { id: ClauseId; parent: ClauseId | null; title: string; terms: string[] }[]

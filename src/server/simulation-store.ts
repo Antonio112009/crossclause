@@ -11,6 +11,21 @@ const simulationFilter = conversationFilter + " AND simulation_id = $6"
 type State = { state: Simulation }
 type Admission = "reserved" | "budget" | "stale" | "denied"
 
+export type SimulationHead = { contractCreated: string; expires: number }
+
+// A standalone dispute can continue on its pinned revision. A stage in a
+// review plan must still match the current agreement when funds are reserved.
+async function currentHead(client: PoolClient, scope: ContractScope, revision: number, plan?: SimulationHead) {
+  const head = await client.query(`
+    SELECT FROM crossclause.contract
+    WHERE (organisation_id, project_id, contract_id, head_revision) = ($1, $2, $3, $4)
+      AND ($5::text IS NULL OR extract(epoch FROM created_at)::text = $5)
+      AND crossclause.can_edit_project($1, $2)
+    FOR UPDATE
+  `, [scope.organisationId, scope.projectId, scope.contractId, revision, plan?.contractCreated ?? null])
+  return head.rowCount === 1 && (!plan || plan.expires > Date.now())
+}
+
 function keys(scope: ContractScope, conversation: string, ...ids: string[]) {
   const values = [scope.organisationId, scope.projectId, scope.contractId, scope.actorId, conversation, ...ids]
   return values.every(value => typeof value === "string" && validUuid(value)) ? values : null
@@ -56,20 +71,13 @@ export async function readSimulationRun(pool: Pool, scope: ContractScope, conver
 }
 
 export async function createSimulationRun(pool: Pool, scope: ContractScope, conversation: string, run: Simulation,
-  grant: number): Promise<boolean> {
+  grant: number, plan?: SimulationHead): Promise<boolean> {
   const values = keys(scope, conversation, run.id)
   if (!values || !Number.isInteger(grant) || run.version !== 1 || run.charges.length || run.statements.length ||
       run.stopped !== undefined || run.pendingUntil !== undefined || run.assessment !== undefined) return false
   return withOrganisationWrite(pool, scope, async client => {
     if (!await lockGrant(client, scope, grant)) return false
-    // Only the opening pins the current head. Later rounds keep that revision.
-    const head = await client.query(`
-      SELECT FROM crossclause.contract
-      WHERE (organisation_id, project_id, contract_id, head_revision) = ($1, $2, $3, $4)
-        AND crossclause.can_edit_project($1, $2)
-      FOR UPDATE
-    `, [...values.slice(0, 3), run.revision])
-    if (!head.rowCount) return false
+    if (!await currentHead(client, scope, run.revision, plan)) return false
     const inserted = await client.query(`
       INSERT INTO crossclause.dispute_simulation
         (organisation_id, project_id, contract_id, conversation_id, simulation_id, revision, state)
@@ -128,7 +136,7 @@ export async function stopSimulationRun(pool: Pool, scope: ContractScope, conver
 }
 
 export async function reserveSimulationStage(pool: Pool, scope: ContractScope, conversation: string, run: Simulation,
-  pending: Simulation, requests: RunRequest[]): Promise<Admission> {
+  pending: Simulation, requests: RunRequest[], plan?: SimulationHead): Promise<Admission> {
   const values = keys(scope, conversation, run.id)
   if (!values || !requests.length || requests.length > 2 || !Number.isSafeInteger(pending.pendingUntil) ||
       pending.stopped || pending.assessment || pending.charges.length !== run.charges.length + requests.length ||
@@ -145,6 +153,7 @@ export async function reserveSimulationStage(pool: Pool, scope: ContractScope, c
   return withOrganisationWrite<Admission>(pool, scope, async client => {
     const grant = await lockGrant(client, scope, version)
     if (!grant) return "denied"
+    if (plan && !await currentHead(client, scope, run.revision, plan)) return "stale"
     const stored = await load(client, values)
     if (!stored) return "denied"
     if (stored.stopped || stored.assessment || run.pendingUntil !== undefined ||

@@ -1,13 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronRight, LoaderCircle, Sparkles, Square } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { planWithModel, reviewFromChat } from "@/app/workspace/chat-review-plan"
 import { attackProfiles, type AttackProfile } from "@/lib/contract-attack"
-import { planKinds, type PlanAdvice, type PlanCall, type PlanFailure, type PlanKind, type PlannerResponse,
+import type { ConfirmedDraft } from "@/lib/draft-save"
+import type { RunContractTest, TestRef } from "@/lib/contract-tests"
+import type { NegotiationFinding } from "@/lib/negotiation"
+import type { PlanSimulationStage } from "@/lib/plan-simulation"
+import { isPlanNegotiation, type PlanNegotiationInput } from "@/lib/plan-negotiation"
+import { governingLaws } from "@/lib/governing-law"
+import { clauseOutline } from "@/lib/clause-hierarchy"
+import { excerpt, targetTitle } from "@/lib/contract"
+import { researchTopics, suggestTopic, type ResearchTopic } from "@/lib/legal-research"
+import { ResearchDisclosure, ResearchEvidence } from "./legal-research"
+import { PlanMemory } from "./plan-memory"
+import { PlanNegotiation } from "./plan-negotiation"
+import { PlanSimulation } from "./plan-simulation"
+import { basicChecks, specialistChecks, planKinds, type PlanAdvice, type PlanCall, type PlanFailure, type PlanKind, type PlannerResponse,
   type PlanPreview, type PlanTarget, type ReviewPlanRequest } from "@/lib/chat-review-plan"
 import { depthFor, modelFor, reasoningDepths, type ModelChatOptions, type ReasoningDepth } from "@/lib/model-chat"
 import { suggestReviewSteps } from "@/lib/review-planner"
@@ -16,6 +29,11 @@ import "./chat-review-plan.css"
 
 type Props = {
   initial: string
+  document: ConfirmedDraft
+  clauseId?: string
+  manageMemory?: RunContractTest
+  negotiation: boolean
+  onNegotiation: (id: string, finding: NegotiationFinding) => void
   target: PlanTarget
   revision: number
   conversation: string
@@ -42,17 +60,21 @@ function ExactRequest({ call }: { call: PlanCall }) {
 }
 
 const messages = {
-  denied: "denied", budget: "budget", size: "size", expired: "expired", invalidPlan: "invalidPlan", invalidReview: "invalidReview",
+  researchScope: "researchScope", researchUnavailable: "researchUnavailable", invalidResearch: "invalidResearch",
+  busy: "busy", denied: "denied", budget: "budget", size: "size", expired: "expired", invalidPlan: "invalidPlan", invalidReview: "invalidReview",
   duplicate: "duplicate", uncertain: "uncertain", unavailable: "unavailable", stale: "changed", order: "expired",
   withheld: "denied", reviewScope: "reviewScope", retention: "retention",
 } as const
-const local = (kind: PlanKind) => kind === "integrity" || kind === "scenarios"
+const local = (kind: PlanKind) => kind === "integrity" || kind === "scenarios" || kind === "memory"
 
-export function ChatReviewPlan({ initial, target, revision, conversation, options, saved, initialRole, update, close }: Props) {
+export function ChatReviewPlan({ initial, target, revision, conversation, options, saved, initialRole, update, close,
+  document: confirmed, clauseId, manageMemory, negotiation, onNegotiation }: Props) {
   const locale = useLocale() === "ru" ? "ru" : "en-GB"
   const t = useTranslations("reviewPlan")
   const modelText = useTranslations("modelChat")
   const attack = useTranslations("contractAttack")
+  const legal = useTranslations("legalResearch")
+  const simulation = useTranslations("simulation")
   const format = useFormatter()
   const cost = (value: number) => format.number(value / 100, { currency: "GBP", style: "currency" })
   const time = (date: string) => format.dateTime(new Date(date), { timeStyle: "medium" })
@@ -60,14 +82,45 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
   const models = options?.models.filter(m => m.id === preset || options.routes?.choices?.includes(m.id)) ?? []
   const allowed = models.length > 0 && !!options?.purposes.includes("review") &&
     options.fields.includes("document") && options.fields.includes("question")
+  const clauses = useMemo(() => {
+    const draft = confirmed.draft
+    const outline = clauseOutline(draft)
+    return draft.order.map(id => ({
+      id, label: outline.get(id)!.number + ". " + targetTitle(id, draft.clauses),
+      text: excerpt(draft.clauses[id], outline),
+    }))
+  }, [confirmed.draft])
+  const [memory, setMemory] = useState<TestRef[]>([])
+  const [incoming, setIncoming] = useState<PlanNegotiationInput>({ clause: clauseId ?? "", incoming: "", confirmed: false })
+  const [issue, setIssue] = useState<string>()
+  const [stage, setStage] = useState<PlanSimulationStage>()
+  const auto = useRef(false)
+  const [researchClause, setResearchClause] = useState(clauseId ?? "")
+  const [topic, setTopic] = useState<ResearchTopic>()
+  const draftingRoute = modelFor("drafting", options?.routes)
+  const draftingModels = options?.models.filter(item => item.id === draftingRoute || options.routes?.choices?.includes(item.id)) ?? []
+  const [researchRoute, setResearchRoute] = useState(draftingRoute)
+  const [researchDepth, setResearchDepth] = useState(depthFor("drafting", options?.routes))
+  const researcher = draftingModels.find(item => item.id === researchRoute)
+  const { assessment, execution } = confirmed.reviewDates ?? {}
+  const lawReady = confirmed.governingLaw === governingLaws.EW && !!execution && !!assessment && assessment <= new Date().toISOString().slice(0, 10)
+  const specialist: PlanKind[] = []
+  if (manageMemory) specialist.push("memory")
+  if (lawReady && options?.research && options.fields.includes("question") && draftingModels.length) specialist.push("research")
+  if (allowed && options?.simulation) specialist.push("simulation")
+  if (allowed && negotiation && options?.purposes.includes("drafting")) specialist.push("negotiation")
+  const suggest = (value: string) => suggestReviewSteps(value, allowed, specialist)
   const [route, setRoute] = useState(preset)
   const model = models.find(m => m.id === route)
   const [depth, setDepth] = useState<ReasoningDepth>(depthFor("review", options?.routes))
   const [goal, setGoal] = useState(initial.trim() ? initial : t(allowed ? "defaultGoal" : "localGoal"))
+  const selectedClause = clauses.find(item => item.id === researchClause)
+  const subject = topic ?? suggestTopic(goal) ?? suggestTopic(selectedClause?.text ?? "") ?? suggestTopic(selectedClause?.label ?? "")
+  const dispute = issue ?? goal
   const [role, setRole] = useState(initialRole)
   const [profile, setProfile] = useState<AttackProfile>("difficult")
-  const [steps, setSteps] = useState<PlanKind[]>(() => initial.trim() ? suggestReviewSteps(initial, allowed)
-    : planKinds.filter(kind => allowed || local(kind)))
+  const [steps, setSteps] = useState<PlanKind[]>(() => initial.trim() ? suggest(initial)
+    : basicChecks.filter(kind => allowed || local(kind)))
   const [custom, setCustom] = useState(false)
   const [advice, setAdvice] = useState<PlanAdvice[]>([])
   const [adviceQuote, setAdviceQuote] = useState<Extract<PlannerResponse, { status: "preview" }>>()
@@ -84,14 +137,35 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
   const halted = useRef(false)
   const initialRevision = useRef(revision)
   const stale = !saved || revision !== initialRevision.current
-  const paid = steps.some(kind => !local(kind))
+  const review = steps.some(kind => !local(kind) && kind !== "research")
+  const paid = review || steps.includes("research")
+  const unavailable = suggestReviewSteps(goal, true, specialistChecks).filter(kind => !local(kind) &&
+    (kind === "review" || kind === "attack" ? !allowed : !specialist.includes(kind)))
+  const needsInput = steps.filter(kind =>
+    (kind === "memory" && !memory.length) ||
+    (kind === "research" && (!researcher || !subject || !selectedClause?.text.trim() ||
+      (researchDepth !== "auto" && !researcher.reasoning))) ||
+    (kind === "simulation" && (!dispute.trim() || dispute.length > 1500)) ||
+    (kind === "negotiation" && !isPlanNegotiation(incoming)))
   const routeReady = allowed && model && (depth === "auto" || model.reasoning)
   const adviceRequest = { conversation, revision, goal, locale, route, depth } as const
-  const request: ReviewPlanRequest = { conversation, revision, goal, locale, profile, role, steps, ...(paid && { route, depth }) }
-  const available = [...steps, ...planKinds.filter(kind => (allowed || local(kind)) && !steps.includes(kind))]
+  const request: ReviewPlanRequest = { conversation, revision, goal, locale, profile, role, steps,
+    ...(review && { route, depth }), ...(steps.includes("memory") && { memory }),
+    ...(steps.includes("negotiation") && { negotiation: incoming }),
+    ...(steps.includes("simulation") && { issue: dispute }),
+    ...(steps.includes("research") && subject && {
+      research: { clause: researchClause, topic: subject, route: researchRoute, depth: researchDepth },
+    }),
+  }
+  const available = [...steps, ...planKinds.filter(kind => !steps.includes(kind) &&
+    (basicChecks.some(item => item === kind) ? allowed || local(kind) : specialist.includes(kind)))]
   const running = !!quote && busy
   const spent = finished.reduce((sum, pence) => sum + pence, 0)
-  const remaining = quote?.quotes.slice(finished.length + (running ? 1 : 0)).reduce((sum, step) => sum + step.maxPence, 0)
+  const settled = spent + (failure?.pence ?? stage?.pence ?? 0)
+  const flight = running ? (stage ? stage.preview.calls.reduce((sum, call) => sum + call.maxPence, 0)
+    : quote.quotes[finished.length]?.maxPence ?? 0) : 0
+  const remaining = quote ? Math.max(0, quote.maxPence - quote.quotes.slice(0, finished.length)
+    .reduce((sum, check) => sum + check.maxPence, 0) - (stage?.pence ?? 0) - flight) : 0
   const problem = failure && messages[failure.status as keyof typeof messages]
 
   // No timers or background workers can advance a run. Leaving the panel
@@ -109,6 +183,7 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
   useLayoutEffect(() => {
     if (stale) {
       halted.current = true
+      setAdviceQuote(undefined)
       setFailure({ status: "stale" })
     }
   }, [stale])
@@ -132,11 +207,16 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
     setQuote(undefined)
     setAdviceQuote(undefined)
     setFinished([])
+    setStage(undefined)
     setStopping(false)
     halted.current = false
   }
-  async function perform(action: "plan" | "price" | "next" | "all") {
-    if (locked.current || halted.current || !live.current || stale) return
+  async function perform(action: "plan" | "price" | "next" | "all", stageApproval?: string) {
+    if (locked.current || !live.current || stale) return
+    // A fresh user preview can follow a restored page or a reverted edit.
+    // Never resume a stopped sequence or reuse a dismissed approval.
+    if ((action === "plan" || action === "price") && !quote && !adviceQuote) halted.current = false
+    if (halted.current) return
     locked.current = true
     setBusy(true)
     setFailure(undefined)
@@ -153,6 +233,10 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
         if (halted.current) return
         if (response.status === "preview") setAdviceQuote(response)
         else if (response.status === "planned") {
+          if (response.steps.some(item => !available.includes(item.kind))) {
+            setFailure({ status: "invalidPlan" })
+            return
+          }
           setAdvice(response.steps)
           select(response.steps.map(step => step.kind))
         } else setFailure(response)
@@ -162,19 +246,28 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
         const response = await reviewFromChat(target, request)
         if (!live.current || halted.current) return
         if (response.status === "preview") setQuote(response)
-        else setFailure(response.status === "completed" ? { status: "invalid" } : response)
+        else setFailure(response.status === "completed" || response.status === "stage" ? { status: "invalid" } : response)
         return
       }
       if (!quote) return
+      if (!stageApproval) auto.current = action === "all"
       for (let index = finished.length; index < steps.length; index++) {
         if (!live.current || halted.current) return
         if (Date.now() >= Date.parse(quote.expires)) {
           setFailure({ status: "expired" })
           return
         }
-        const result = await reviewFromChat(target, request, { index, approval: quote.approval })
+        const snapshot = quote.quotes.find(step => step.snapshot)?.snapshot
+        const result = await reviewFromChat(target, request, { index, approval: quote.approval,
+          ...(snapshot && { snapshot }), ...(stageApproval && { stageApproval }) })
+        stageApproval = undefined
         if (!live.current) return
         setUpdated(new Date().toISOString())
+        if (result.status === "stage") {
+          setStage(result)
+          if (halted.current) close(finished.length > 0)
+          return
+        }
         if (result.status !== "completed") {
           setFailure(result.status === "preview" ? { status: "invalid" } : result)
           return
@@ -183,13 +276,17 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
           setFailure({ status: "withheld" })
           return
         }
+        if (result.negotiation && result.conversation.messages.some(message => message.plan?.id === quote.id)) {
+          onNegotiation(quote.id, result.negotiation)
+        }
+        setStage(undefined)
         update(result.conversation)
         setFinished(prior => [...prior, result.pence])
         if (halted.current || index === steps.length - 1) {
           close(true)
           return
         }
-        if (action === "next") return
+        if (!auto.current) return
         // Let a pending Stop, revision change or tab switch take effect before dispatch.
         await new Promise(resolve => setTimeout(resolve, 100))
         if (live.current && halted.current) { close(true); return }
@@ -214,7 +311,8 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
     </header>
     <div className="plan-body" ref={scroll}>
       {planningCost !== undefined && <p className="plan-info">{t("adviceCost", { cost: cost(planningCost) })}</p>}
-      {adviceQuote ? <>
+      {stage && !failure ? <PlanSimulation stage={stage} busy={busy || stale}
+        approve={approval => perform(auto.current ? "all" : "next", approval)} /> : adviceQuote ? <>
         <p>{t("adviceHelp")}</p>
         <strong>{t("est", { cost: cost(adviceQuote.maxPence) })}</strong>
         <ExactRequest call={adviceQuote} />
@@ -226,7 +324,7 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
         </div>
         <p className="plan-info">{attack(role)} · {t("expiry", { time: time(quote.expires) })}</p>
         {quote.runPence !== undefined && <p className="plan-info">{t("runLimit", { cost: cost(quote.runPence) })}</p>}
-        {quote.quotes.map(({ kind, call, maxPence }, index) => {
+        {quote.quotes.map(({ kind, call, maxPence, snapshot, calls }, index) => {
           const current = index === finished.length
           const done = index < finished.length
           return <section className="plan-quoted" key={kind} data-current={current && !failure}>
@@ -235,9 +333,15 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
               <h4>{t("kind." + kind)}</h4>
               <strong data-plan-price={kind} data-pence={maxPence}>{cost(done ? finished[index] : maxPence)}</strong>
             </div>
-            <small>{t(done ? "done" : failure ? current ? "incomplete" : "skipped" : current && running ? "loading" : "pending")} · {t(call ? "documentInput" : "localInput")}</small>
+            <small>{t(done ? "done" : failure ? current ? "incomplete" : "skipped" : current && running ? "loading" : "pending")} · {t(kind === "research" ? "lawInput" : kind === "simulation" ? "simulationHint" :
+              kind === "negotiation" ? "incomingInput" : kind === "memory" ? "memoryInput" : call ? "documentInput" : "localInput")}</small>
             {kind === "attack" && <p>{attack("profiles." + profile + ".name")}</p>}
             {call && <ExactRequest call={call} />}
+            {snapshot && <ResearchEvidence snapshot={snapshot} online />}
+            {calls?.map(item => <details key={item.role} className="plan-call">
+              <summary>{simulation(item.role)} · {t("est", { cost: cost(item.maxPence) })}</summary>
+              <ExactRequest call={item} />
+            </details>)}
           </section>
         })}
         <p className="plan-info">{t("guidedHint")} {paid && t("costHint")}</p>
@@ -248,7 +352,7 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
               setGoal(event.target.value)
               setFailure(undefined)
               if (!custom || advice.length) {
-                setSteps(suggestReviewSteps(event.target.value, allowed))
+                setSteps(suggest(event.target.value))
                 setCustom(false)
               }
               setAdvice([])
@@ -256,13 +360,17 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
         </label>
         <div className="plan-actions">
           <Button type="button" variant="outline" size="sm" disabled={busy || !goal.trim() || stale} onClick={() => {
-            setSteps(suggestReviewSteps(goal, allowed)); setAdvice([]); setCustom(false); setFailure(undefined)
+            setSteps(suggest(goal)); setAdvice([]); setCustom(false); setFailure(undefined)
           }}>{t("useLocal")}</Button>
           {allowed && <Button type="button" variant="secondary" size="sm" data-plan-advise=""
             disabled={busy || !goal.trim() || !routeReady || stale} onClick={() => perform("plan")}>
             <Sparkles data-icon="inline-start" />{t("advise")}</Button>}
         </div>
-        {!allowed && <p className="plan-info">{t("localOnly")}</p>}
+        {!allowed && !specialist.includes("research") && <p className="plan-info">{t("localOnly")}</p>}
+        {unavailable.length > 0 && <p className="plan-info" role="status">
+          {t("disabledTools", { names: unavailable.map(kind => t("kind." + kind)).join(", ") })}
+          {unavailable.includes("research") && !lawReady && " " + t("researchScope")}
+        </p>}
         <fieldset className="plan-steps" disabled={busy || stale}>
           <legend>{t(advice.length ? "advised" : "steps")}</legend>
           {available.map((kind, index) => {
@@ -284,7 +392,53 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
           })}
         </fieldset>
         {!steps.length && <p>{t("choose")}</p>}
-        <fieldset className="plan-settings" disabled={busy}>
+        {steps.includes("memory") && manageMemory && <div className="plan-special" data-input="memory">
+          <PlanMemory manage={manageMemory} value={memory} onChange={setMemory} disabled={busy || stale} />
+        </div>}
+        {steps.includes("research") && <fieldset className="plan-special" data-input="research" disabled={busy || stale}>
+          <legend>{t("kind.research")}</legend>
+          <label className="plan-goal-label">{t("clause")}
+            <select data-plan-law-clause="" value={researchClause} onChange={event => {
+              setResearchClause(event.target.value)
+              setTopic(undefined)
+            }}>
+              <option value="">{t("clause")}</option>
+              {clauses.map(item => <option key={item.id} disabled={!item.text.trim()} value={item.id}>{item.label}</option>)}
+            </select>
+          </label>
+          <label className="plan-goal-label">{legal("topic")}
+            <select data-plan-topic="" value={subject ?? ""} onChange={event => setTopic(event.target.value as ResearchTopic || undefined)}>
+              <option value="">{legal("choose")}</option>
+              {Object.keys(researchTopics).map(id => <option key={id} value={id}>{legal(id)}</option>)}
+            </select>
+          </label>
+          <label className="plan-goal-label">{t("draftingModel")}
+            <select value={researcher ? researchRoute : ""} onChange={event => {
+              const next = draftingModels.find(item => item.id === event.target.value)
+              if (next) { setResearchRoute(next.id); if (!next.reasoning) setResearchDepth("auto") }
+            }}>
+              {!researcher && <option disabled value="">{t("unavailable")}</option>}
+              {draftingModels.map(item => <option key={item.id} value={item.id}>{item.provider} · {item.model}</option>)}
+            </select>
+          </label>
+          {researcher?.reasoning && <label className="plan-goal-label">{t("depth")}
+            <select value={researchDepth} onChange={event => setResearchDepth(event.target.value as ReasoningDepth)}>
+              {reasoningDepths.map(id => <option key={id} value={id}>{modelText(id)}</option>)}
+            </select>
+          </label>}
+          <ResearchDisclosure topic={subject} assessment={assessment} />
+        </fieldset>}
+        {steps.includes("negotiation") && <div className="plan-special" data-input="negotiation">
+          <PlanNegotiation clauses={clauses} value={incoming} onChange={setIncoming} revision={revision} disabled={busy || stale} />
+        </div>}
+        {steps.includes("simulation") && <div className="plan-special" data-input="simulation">
+          <label className="plan-goal-label">{t("dispute")}
+            <textarea rows={3} data-plan-issue="" value={dispute} maxLength={1500} disabled={busy || stale}
+              onChange={event => setIssue(event.target.value)} />
+          </label>
+          <p className="plan-info">{t("simulationHint")}</p>
+        </div>}
+        <fieldset className="plan-settings" disabled={busy || stale}>
           <legend>{t("settings")}</legend>
           <label>{t("role")}
             <select value={role} onChange={event => setRole(event.target.value === "client" ? "client" : "supplier")}>
@@ -316,35 +470,39 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
       </>}
     </div>
     <footer>
+      {!quote && !adviceQuote && needsInput.length > 0 && <button className="plan-missing" type="button"
+        onClick={() => scroll.current?.querySelector('[data-input="' + needsInput[0] + '"]')?.scrollIntoView({ block: "start" })}>
+        {t("finishSetup", { names: needsInput.map(kind => t("kind." + kind)).join(", ") })}
+      </button>}
       {failure && <p role="alert">{t(problem ?? "failed")} {quote && failure.pence !== undefined && t("charge", { cost: cost(failure.pence) })}</p>}
       {quote && <div className="plan-progress" role="status" aria-live="polite">
-        <span>{t("spent")} <strong>{cost(spent + (failure?.pence ?? 0))}</strong></span>
-        {running && <span>{t("inFlight")} <strong>{cost(quote.quotes[finished.length]?.maxPence ?? 0)}</strong></span>}
-        {!failure && <span>{t("forecast")} <strong>{cost(remaining ?? 0)}</strong></span>}
+        <span>{t("spent")} <strong>{cost(settled)}</strong></span>
+        {running && <span>{t("inFlight")} <strong>{cost(flight)}</strong></span>}
+        {!failure && <span>{t("forecast")} <strong>{cost(remaining)}</strong></span>}
         <small>{t("updated", { time: time(updated) })}</small>
       </div>}
       {failure && quote ? <div className="plan-actions">
         <Button size="sm" variant="outline" type="button" onClick={stop}>{t(finished.length ? "previous" : "close")}</Button>
-        {!stale && <Button size="sm" type="button" onClick={() => {
+        {!stale && !busy && <Button size="sm" type="button" onClick={() => {
           select(steps.slice(finished.length)); reset()
         }}>{t("newPlan")}</Button>}
       </div> : quote ? <>
         {running && <p role="status" className="plan-info">{stopping ? t("stopping") :
           t("step", { index: Math.min(finished.length + 1, steps.length), count: steps.length }) + " · " + t("stopHelp")}</p>}
         <div className="plan-actions">
-          {!busy && <Button variant="outline" size="sm" type="button" data-plan-next="" onClick={() => perform("next")}>
+          {!busy && !stage && <Button variant="outline" size="sm" type="button" data-plan-next="" onClick={() => perform("next")}>
             <ChevronRight data-icon="inline-start" />{t("next")}</Button>}
-          {!busy && steps.length - finished.length > 1 && <Button size="sm" type="button" data-plan-run=""
+          {!busy && !stage && steps.length - finished.length > 1 && <Button size="sm" type="button" data-plan-run=""
             onClick={() => perform("all")}>{t(finished.length ? "remaining" : "run")}</Button>}
-          {finished.length || busy ? <Button size="sm" variant="outline" type="button" data-plan-stop="" disabled={stopping} onClick={stop}>
+          {finished.length || stage || busy ? <Button size="sm" variant="outline" type="button" data-plan-stop="" disabled={stopping} onClick={stop}>
             <Square data-icon="inline-start" />{t("stop")}</Button>
             : <Button variant="ghost" type="button" size="sm" onClick={reset}>{t("edit")}</Button>}
         </div>
       </> : adviceQuote ? <div className="plan-actions">
         <Button size="sm" type="button" variant="outline" disabled={busy} onClick={reset}>{t("edit")}</Button>
         <Button size="sm" type="button" disabled={busy || stale} data-plan-approve-advice="" onClick={() => perform("plan")}>{t("approveAdvice")}</Button>
-      </div> : <Button size="sm" type="button" data-plan-preview="" disabled={busy || stale || !goal.trim() || !steps.length || (paid && !routeReady)}
-        onClick={() => perform("price")}>{busy && <LoaderCircle data-icon="inline-start" className="animate-spin" />}{t(busy ? "pricing" : "price")}</Button>}
+      </div> : <Button size="sm" type="button" data-plan-preview="" disabled={busy || stale || !goal.trim() || !steps.length || !!needsInput.length || (review && !routeReady)}
+        onClick={() => perform("price")}>{busy && <LoaderCircle data-icon="inline-start" className="animate-spin" />}{t(busy ? "pricing" : steps.includes("research") ? "lookupPrice" : "price")}</Button>}
     </footer>
   </section>
 }

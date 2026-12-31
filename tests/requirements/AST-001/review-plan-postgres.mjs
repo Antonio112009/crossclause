@@ -145,7 +145,7 @@ try {
   assert.equal(advice.status, "preview")
   const payload = JSON.parse(advice.input)
   assert.deepEqual(Object.keys(payload).sort(), ["goal", "tools"])
-  assert.deepEqual(Object.keys(payload.tools).sort(), ["attack", "integrity", "review", "scenarios"])
+  assert.deepEqual(Object.keys(payload.tools).sort(), ["attack", "integrity", "memory", "review", "scenarios"])
   assert.equal(payload.goal, planning.goal)
   for (const changes of [{ conversation: other }, { goal: "Attack my contract" }, { locale: "en-GB" }]) {
     assert.equal((await advise(changes, advice.approval)).status, "expired")

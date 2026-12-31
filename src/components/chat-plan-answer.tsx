@@ -5,6 +5,8 @@ import { useFormatter, useTranslations } from "next-intl"
 import { ArrowUpRight, ListChecks } from "lucide-react"
 import type { ReactNode } from "react"
 import type { ChatMessage, ChatPassage } from "@/lib/document-conversation"
+import { PlanNegotiationResult } from "./plan-negotiation"
+import type { NegotiationFinding } from "@/lib/negotiation"
 import { reviewPriorities } from "@/lib/chat-review-plan"
 import { Button } from "@/components/ui/button"
 import "./chat-review-plan.css"
@@ -33,7 +35,9 @@ export function groupPlanTurns(messages: ChatMessage[], visible: ChatMessage[]):
   return entries
 }
 
-export function ChatPlanAnswer({ group, revision, browse, render }: {
+export function ChatPlanAnswer({ group, revision, browse, render, negotiation, dismiss }: {
+  negotiation?: NegotiationFinding
+  dismiss: () => void
   group: ChatMessage[]
   revision: number
   browse: (passage: ChatPassage, origin: HTMLButtonElement) => void
@@ -45,7 +49,9 @@ export function ChatPlanAnswer({ group, revision, browse, render }: {
   const pounds = (value: number) => format.number(value / 100, { style: "currency", currency: "GBP" })
   const plan = group[0].plan!
   const kind = (message: ChatMessage) => plan.steps[message.plan!.stepIndex]
-  const settled = group.reduce((sum, message) => sum + (message.usage?.pence ?? 0), 0)
+  const cost = (message: ChatMessage) => message.usage?.pence ?? message.plan?.chargedPence ?? 0
+  const settled = group.reduce((sum, message) => sum + cost(message), 0)
+  const specialist = group.filter(item => ["research", "simulation", "memory"].includes(kind(item)))
   const flags = group.reduce((sum, message) => sum + (message.plan?.local?.attention ?? 0), 0)
   const missing = plan.steps.length - group.length
   const { count, decisions } = reviewPriorities(group)
@@ -70,7 +76,7 @@ export function ChatPlanAnswer({ group, revision, browse, render }: {
     {missing > 0 && <p role="status">{t("incomplete")} · {plan.steps.slice(group.length).map(id => t("kind." + id)).join(", ")}</p>}
     <p>{[group.some(item => item.review) && t("findings", { count }),
       group.some(item => item.plan?.local) && t("highlights", { count: flags })].filter(Boolean).join(" · ")}</p>
-    {decisions.length || flags ? <h4>{t("decisions")}</h4> : !count && !missing && <p>{t("quiet")}</p>}
+    {decisions.length || flags ? <h4>{t("decisions")}</h4> : !count && !missing && !specialist.length && !plan.steps.includes("negotiation") && <p>{t("quiet")}</p>}
     {decisions.slice(0, 3).map(({ finding, message, sources }) => {
       const source = finding.evidence[0]
       return <section className="plan-decision" data-severity={finding.severity} key={message.id + finding.id}>
@@ -91,12 +97,21 @@ export function ChatPlanAnswer({ group, revision, browse, render }: {
     {localIssues.map(item => <button key={item.id} type="button" className="plan-local-alert"
       onClick={() => reveal(item)}>{item.text.split("\n")[0]}</button>)}
     {!count && group.filter(item => item.review).map(item => <p key={item.id}>{item.text}</p>)}
+    {specialist.filter(item => !localIssues.includes(item)).map(item =>
+      <button key={item.id} className="plan-local-alert" type="button" onClick={() => reveal(item)}>
+        <strong>{t("kind." + kind(item))}</strong>
+        <span className="block line-clamp-3">{item.text.split("\n")[0]}</span>
+      </button>)}
+    {negotiation && plan.revision === revision && <section className="plan-private">
+      <PlanNegotiationResult finding={negotiation} />
+      <Button type="button" variant="outline" size="sm" onClick={dismiss}>{t("hideReturn")}</Button>
+    </section>}
     <h4>{t("details")}</h4>
     {group.map(item => <details data-plan-result={kind(item)} key={item.id} ref={node => {
       if (node) sections.set(item.id, node)
       else sections.delete(item.id)
     }}>
-      <summary>{t("kind." + kind(item))} · {pounds(item.usage?.pence ?? 0)}</summary>
+      <summary>{t("kind." + kind(item))} · {pounds(cost(item))}</summary>
       <div className="plan-result-body">{render(item)}</div>
     </details>)}
     {missing > 0 && <p className="plan-info">{t("partialCost")}</p>}

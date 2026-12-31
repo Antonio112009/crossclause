@@ -125,12 +125,12 @@ export async function runModelQuestion(
 ): Promise<ModelResult> {
   if (!documentConversationsEnabled() || !secret || !isQuestion(input)) return { status: "denied" }
   if ((input.research && !researchEnabled()) ||
-      (snapshot !== undefined && (!input.research || approval === undefined))) return { status: "denied" }
+      (snapshot !== undefined && (!input.research || (approval === undefined && !batch)))) return { status: "denied" }
   const rate = conversionRate()
   if (rate === null) return { status: "unavailable" }
   const grant = await readProjectAiPolicy(pool, scope)
   const policy = grant?.policy
-  if (batch && (!input.consistency || grant?.version !== batch.version || !policy?.fields.includes("question") ||
+  if (batch && (!(input.consistency || input.research) || grant?.version !== batch.version || !policy?.fields.includes("question") ||
       (approval !== undefined && (!batch.plan || batch.plan.maxPence > policy.runPence)))) return { status: "denied" }
   if (!grant || !policy?.enabled || (policy.provider !== "openai" && !(policy.provider === "compatible" && policy.routes)) || !policy.purposes.includes(input.purpose) ||
       !policy.fields.includes(input.field) || (input.includeHistory && !policy.fields.includes("history"))) return { status: "denied" }
@@ -164,7 +164,7 @@ export async function runModelQuestion(
   if (input.research) {
     const assessment = context.assessment
     if (!assessment || assessment > new Date().toISOString().slice(0, 10)) return { status: "researchScope" }
-    if (approval === undefined) {
+    if (approval === undefined && !snapshot) {
       const found = await lookUpResearch(input.research, assessment)
       if (!found) return { status: "researchUnavailable" }
       research = found
@@ -183,7 +183,7 @@ export async function runModelQuestion(
     "Use the question's language unless asked to translate. Flag uncertainty and avoid unsupported legal claims."
   const content = JSON.stringify({
     question: input.question.trim(), ...(wording && { agreement: wording }), ...(attack && { attack }),
-    ...(batch && !attack && { protectedParty: batch.role === "supplier" ? "Supplier" : "Client" }),
+    ...(batch && input.consistency && !attack && { protectedParty: batch.role === "supplier" ? "Supplier" : "Client" }),
     ...(research && { statutes: research.statutes.map(({ id, title, text, outstanding }) => ({ id, title, text, outstanding })) }),
     ...(previous.length > 0 && { previous: previous.map(({ question, answer }) => ({ question, answer })) }),
   })

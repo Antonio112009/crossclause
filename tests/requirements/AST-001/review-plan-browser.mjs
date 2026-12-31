@@ -79,6 +79,11 @@ try {
   await page.goto(contract)
   await start(goal)
   assert(await step("review").isChecked() && await step("attack").isChecked())
+  // A stop before any approval must still allow a new, explicit preview.
+  await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide"))
+    window.dispatchEvent(new PageTransitionEvent("pageshow"))
+  })
   await plan.locator("[data-plan-advise]").click()
   const approveAdvice = plan.locator("[data-plan-approve-advice]")
   await approveAdvice.waitFor()

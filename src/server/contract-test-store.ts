@@ -40,6 +40,8 @@ async function lockTests(client: PoolClient, scope: ContractScope) {
   return rowCount === 1
 }
 
+export { lockTests as lockContractTests }
+
 export async function saveContractTest(client: PoolClient, scope: ContractScope, definition: TestDefinition,
   pins: ChainPin[], test?: TestRef): Promise<TestResponse> {
   if (!await lockTests(client, scope)) return { status: "denied" }

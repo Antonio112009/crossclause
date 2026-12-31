@@ -35,6 +35,23 @@ test("AST-001 do not add checks from quoted, negated, unsupported or unrelated r
   assert.deepEqual(suggest("Не проверяй договор, но запусти сценарии", true), ["scenarios"])
 })
 
+test("AST-001 combine specialist requests in order and refuse unavailable or excluded steps", () => {
+  const extra = ["research", "simulation", "memory", "negotiation"]
+  for (const goal of [
+    "Use our company memory, find laws on payment, simulate a dispute and prepare a counteroffer. Check consistency.",
+    "Учти факты о компании, найди законы об оплате, смоделируй спор и подготовь ответ клиенту. Проверь противоречия.",
+  ]) {
+    assert.deepEqual(suggest(goal, true, extra), ["memory", "research", "simulation", "negotiation", "review"])
+    assert.deepEqual(suggest(goal, false, ["memory"]), ["memory"])
+  }
+  assert.deepEqual(suggest("Не используй память. Не смоделируй спор. «Проверь правки клиента»", true, extra), [])
+  assert.deepEqual(suggest("Подключи юридические исследования, память компании, симуляцию споров и переговоры",
+    true, extra), ["research", "memory", "simulation", "negotiation"])
+  const answer = JSON.stringify({ steps: extra.map(kind => ({ kind, reason: "Check this." })) })
+  assert.deepEqual(parse(answer, extra).map(item => item.kind), extra)
+  assert.equal(parse(answer, extra.slice(1)), null)
+})
+
 const step = { kind: "integrity", reason: "Check the structure." }
 const valid = JSON.stringify({ steps: [step] })
 

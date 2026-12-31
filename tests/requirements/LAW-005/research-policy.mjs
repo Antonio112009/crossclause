@@ -6,6 +6,8 @@ import { Pool } from "pg"
 import { readAiPolicy, saveAiPolicy } from "../../../src/server/ai-policy.ts"
 import { changeContractGoverningLaw, changeContractReviewDates, createContract, saveContract } from "../../../src/server/contracts.ts"
 import { openDocumentConversations } from "../../../src/server/document-conversations.ts"
+import { modelFor } from "../../../src/lib/model-chat.ts"
+import { runChatReviewPlan } from "../../../src/server/chat-review-plan.ts"
 import { runModelQuestion } from "../../../src/server/model-chat.ts"
 import { listOrganisations } from "../../../src/server/organisations.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
@@ -107,6 +109,34 @@ try {
   assert.equal(plain.status, "preview")
   assert.equal(plain.historyCount, 0)
   assert(!plain.input.includes(summary))
+  // A multi-step preview is the only public lookup. Every dispatch must reproduce the signed evidence.
+  const batch = { conversation: chat.id, revision: input.revision, goal: input.question,
+    role: "supplier", profile: "difficult", locale: "en-GB", steps: ["integrity", "research"],
+    research: { topic: "liability", clause: input.clause, route: modelFor("drafting"), depth: "auto" } }
+  const run = dispatch => runChatReviewPlan(pool, scope, secret, batch, dispatch)
+  const quote = await run()
+  assert.equal(quote.status, "preview")
+  assert.equal(quote.maxPence, quote.quotes[1].maxPence)
+  const { snapshot } = quote.quotes[1]
+  const first = { index: 0, approval: quote.approval, snapshot }
+  const edited = structuredClone(first)
+  edited.snapshot.statutes[0].text = "Different wording"
+  assert.equal((await run(edited)).status, "expired")
+  assert.equal((await run({ ...first, snapshot: undefined })).status, "invalid")
+  assert.equal((await run(first)).status, "completed")
+  const second = { ...first, index: 1 }
+  process.env.CROSSCLAUSE_LEGAL_RESEARCH = "0"
+  assert.equal((await run(second)).status, "denied")
+  process.env.CROSSCLAUSE_LEGAL_RESEARCH = "1"
+  assert.equal(charges, 2)
+  const done = await run(second)
+  assert.equal(done.status, "completed")
+  assert.equal(done.conversation.messages.at(-1).plan.stepIndex, 1)
+  assert.deepEqual(done.conversation.messages.at(-1).research, { ...snapshot, sources: ["S1"] })
+  assert.equal((await run(second)).status, "duplicate")
+  assert.equal(searches, 12)
+  assert.equal(charges, 3)
+
   const stale = await ask()
   assert(await saveAiPolicy(pool, scope, 1, { ...grant, fields: ["question"] }))
   assert.equal((await ask(input, stale)).status, "denied")
@@ -115,8 +145,8 @@ try {
   assert.equal((await ask(input, stale)).status, "expired")
   assert.equal(await setProjectArchived(pool, scope, 1, true), "saved")
   assert.equal((await ask()).status, "denied")
-  assert.equal(searches, 12)
-  assert.equal(charges, 2)
+  assert.equal(searches, 15)
+  assert.equal(charges, 3)
 } finally {
   transport.mock.restore()
   await pool.end()

@@ -57,6 +57,8 @@ export type Charge = Pick<Dispatch, "role" | "model" | "provider" | "depth" | "m
 }
 export type Simulation = {
   id: string
+  /** Present until the case is continued separately from its originating plan. */
+  reviewPlanBinding?: string
   revision: number
   version: number
   setup: SimulationSetup
