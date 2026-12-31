@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import test from "node:test"
+import { runBrowserFixture } from "../../browser/run-fixture.mjs"
+
+test("LNK-011 check an unreferenced prerequisite before accepting a delivery deadline", () =>
+  runBrowserFixture("tests/requirements/LNK-011/semantic-impact-browser.mjs", {
+    ...process.env, CROSSCLAUSE_LOCAL_CHAT: "1", CROSSCLAUSE_SEMANTIC_REVIEW: "1", CROSSCLAUSE_CHAT_MODELS: "[]",
+    CROSSCLAUSE_OPENAI_API_KEY: "synthetic-effects-key", CROSSCLAUSE_OPENAI_PENCE_PER_USD: "100",
+    NODE_OPTIONS: [process.env.NODE_OPTIONS, "--import=" + new URL("./semantic-impact-fixture.mjs", import.meta.url).href].filter(Boolean).join(" "),
+  }))

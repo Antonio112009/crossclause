@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.si-review, .si-comparison { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.si-review .si-line, .si-review .si-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.si-review .si-line { justify-content: space-between; border-radius: 8px; padding: 8px 12px; background: var(--muted); }
+.si-review [data-si-cost] { color: var(--primary); font-variant-numeric: tabular-nums; }
+.si-review .si-actions button { min-height: 32px; height: auto; max-width: 100%; white-space: normal; padding-block: 6px; }
+.si-review [data-si-payload] {
+  white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 16rem;
+  background: var(--muted); border-radius: 8px; padding: 10px; font-size: 12px;
+}
+.si-review [data-si-finding] { border-top: 1px solid var(--border); padding-top: 10px; }
+.si-review [data-si-finding] > summary { align-items: baseline; }
+.si-review .si-effect { display: block; margin-top: 4px; color: var(--foreground); font-size: 14px; }
+.si-review .pi-advice strong { display: block; }
+.si-comparison { margin-block: 10px; }
+.si-comparison blockquote { margin: 5px 0 0; }
+@container (min-width: 540px) {
+  .si-comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+}
