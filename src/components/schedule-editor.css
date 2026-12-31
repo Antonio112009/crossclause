@@ -1,0 +1,67 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.schedule-editor, .schedule-quote, .schedule-saved {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-quote {
+  gap: 4px;
+  background: color-mix(in srgb, var(--selection) 48%, var(--background));
+  border-radius: 10px;
+  padding: 12px;
+}
+.schedule-quote > p[dir] { white-space: pre-wrap; }
+.schedule-quote li { border-top: 1px solid var(--border); padding-block: 7px; }
+.schedule-quote li > div:first-child { display: flex; gap: 10px; justify-content: space-between; }
+.schedule-quote li > div > span { flex-shrink: 0; }
+.schedule-quote .plan-call, .schedule-editor small, .schedule-quote small { color: var(--soft); font-size: 12px; }
+.schedule-quote summary { padding-block: 4px; color: var(--primary); font-weight: 550; cursor: pointer; }
+.schedule-quote pre {
+  max-height: 22vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--background);
+  padding: 8px;
+  margin-block: 6px;
+}
+.schedule-editor fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(144px, 100%), 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+.schedule-editor fieldset > :is(.schedule-wide, small) { grid-column: 1 / -1; }
+.schedule-editor legend { font-weight: 620; margin-bottom: 6px; }
+.schedule-editor fieldset label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  justify-content: space-between;
+  min-width: 0;
+}
+.schedule-editor fieldset :is(input,select) {
+  min-width: 0;
+  width: 100%;
+  height: 36px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  background: var(--background);
+  text-overflow: ellipsis;
+}
+.schedule-editor :is(input,select):focus-visible { outline-offset: 2px; outline: 2px solid var(--primary); }
+.schedule-editor input[aria-invalid=true] { border-color: var(--destructive); }
+.schedule-editor [role=alert] { color: var(--destructive); }
+.schedule-note { border-inline-start: 3px solid var(--primary); padding-inline-start: 9px; }
+.schedule-consent { display: flex; gap: 9px; cursor: pointer; font-weight: 550; }
+.schedule-consent input { margin-top: 3px; height: 15px; width: 15px; accent-color: var(--primary); flex-shrink: 0; }
+.schedule-saved { text-align: center; padding: 22px 6px; justify-items: center; }
+.schedule-saved svg { color: var(--primary); }
+.schedule-saved strong { font-size: 16px; }

@@ -120,6 +120,7 @@ function isQuestion(input: ModelQuestion) {
 // Set only by the server-side plan coordinator. Its approval is scoped to an
 // ordered set of one-use calls. Never accept a plan on the ordinary chat action.
 type ReviewBatch = {
+  pinDestination?: (binding: string) => void
   admit?: (client: PoolClient) => Promise<boolean>
   issuance: { id: string; issued: string }
   contractCreated: string
@@ -239,6 +240,11 @@ export async function runModelQuestion(
     input.revision, input.clause, input.field, input.purpose, grant.version, rate, maxPence, key, body,
   ])).digest("base64url")
   if (approval === undefined) {
+    // Bind recurring permission to everything except the future document text
+    // and its variable size. The credential itself stays on this server.
+    batch?.pinDestination?.(createHmac("sha256", secret).update(JSON.stringify([
+      "schedule-destination-v1", grant.version, connection, depth, rate, outputLimit, instructions,
+    ])).digest("base64url"))
     const { id, issued } = coordinated?.issuance ?? { id: randomUUID(), issued: String(Date.now()) }
     return { status: "preview", model, provider, origin, depth, instructions, input: content, bytes, maxPence, pencePerDollar: rate, historyCount: previous.length,
       ...(input.consistency && { clauseCount: context.ids?.length }),

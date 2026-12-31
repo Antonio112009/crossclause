@@ -108,9 +108,10 @@ function ProcessingDetails(question: Omit<ConversationQuestion, "id">) {
   </details>
 }
 
-export function DocumentChat({ source, document: confirmed, negotiation, workspaceActions, hidden, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
+export function DocumentChat({ source, actorId, document: confirmed, negotiation, workspaceActions, hidden, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
   editor, agentTarget, onRevision, saved, showReview, revealSheet, focusLayout, onlineResearch }: {
   document: ConfirmedDraft
+  actorId: string
   negotiation: boolean
   workspaceActions: ChatAction[]
   onlineResearch?: boolean
@@ -692,6 +693,7 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
         }} />}
     {planOpen && planning && agentTarget && current &&
       <ChatReviewPlan key={current.id} initial={planning.initial} target={agentTarget} revision={revision}
+        actorId={actorId} session={current.isDefault ? t("defaultSession") : current.name}
         conversation={current.id} options={modelOptions} initialRole={protectedRole(confirmed.briefRole)} saved={saved}
         document={confirmed} clauseId={clause?.id} manageMemory={manageMemory} negotiation={negotiation} choice={planning.choice}
         onNegotiation={(id, finding) => setPrivateFindings(previous => ({ ...previous, [id]: finding }))}

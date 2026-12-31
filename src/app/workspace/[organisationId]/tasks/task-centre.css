@@ -4,6 +4,15 @@
 .tc-state, .tc-tags, .tc-timeline a { display: flex; align-items: center; gap: 8px; }
 .tc-heading, .tc-line { justify-content: space-between; flex-wrap: wrap; }
 .tc-heading { margin-bottom: 22px; }
+.tc-views { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.tc-views [aria-pressed=true] { color: var(--primary); background: var(--selection); }
+.tc-schedules .tc-queue li { grid-template-columns: minmax(0, 1fr); padding-right: 0; }
+.tc-schedules .tc-queue li > button { padding-right: 18px; }
+.tc-rule > section > p { margin-top: 6px; color: var(--soft); font-size: 13px; }
+.tc-rule .schedule-editor, .tc-rule .tc-job .schedule-quote { margin-top: 16px; }
+.tc-rule .schedule-quote p { color: inherit; font-size: inherit; margin-top: 0; }
+.tc-rule > [role=alert] { color: var(--destructive); font-size: 13px; }
+.tc-rule button { max-width: 100%; height: auto; min-height: 32px; white-space: normal; }
 .tc-heading h1 { font-size: clamp(24px, 4cqi, 30px); line-height: 1.2; font-weight: 690; letter-spacing: -.035em; }
 .tc-heading p, .tc-heading small, .tc-line, .tc-source, .tc-detail small, .tc-detail header p,
 .tc-detail footer p, .tc-remaining, .tc-blank { color: var(--soft); font-size: 13px; }
@@ -30,6 +39,7 @@
 .tc-blank svg { color: var(--primary); margin: 0 auto 12px; }
 .tc-blank h2 { color: var(--foreground); font-size: 17px; font-weight: 600; margin-bottom: 8px; }
 .tc-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(320px, 1fr); align-items: start; gap: 18px; }
+.tc-schedules { grid-template-columns: minmax(240px, 2fr) minmax(320px, 3fr); }
 .tc-queue { display: grid; gap: 10px; min-width: 0; }
 .tc-queue ol { overflow: clip; min-width: 0; }
 .tc-queue li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-right: 10px; }

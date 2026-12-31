@@ -130,7 +130,7 @@ When chat is off the endpoint returns `404`. With chat enabled, an editor receiv
 
 ### Plan checks from a private conversation
 
-Back up the database and run the normal Compose migration through `0142` before switching web images. Migration `0138` groups completed steps under the existing private conversation policies. Migration `0139` allows up to eight checks in a group. To roll back, stop active plans and restore the previous web image. Leave the wider constraint in place. Older versions may not display specialist results correctly. Restoring a database backup would lose later work.
+Back up the database and run the normal Compose migration through `0143` before switching web images. Migration `0138` groups completed steps under the existing private conversation policies. Migration `0139` allows up to eight checks in a group. To roll back, stop active plans and restore the previous web image. Leave the wider constraint in place. Older versions may not display specialist results correctly. Restoring a database backup would lose later work.
 
 1. In **Chat**, type a goal such as “Review the agreement and attack my contract”. Choose **Plan review** beside the composer or in **Tools**. **Suggest locally** uses the words in the goal and incurs no model charge. Structure and scenario checks work even with model access off.
 2. To use **Ask AI to plan**, enable review for the project and allow the question and document fields. Inspect the separate maximum charge, instructions and request before approving. The planner receives the goal and descriptions of eligible tools. Anything pasted into the goal goes with it. Planning does not send the saved document or run any checks.
@@ -178,6 +178,17 @@ Migration `0141` adds a private receipt lookup and index. The lookup checks the 
 **Deployment.** Migration `0142` adds a private PostgreSQL queue and receipt fields. With `CROSSCLAUSE_LOCAL_CHAT=1`, each long-running Next.js web process polls for one approved step at a time. Keep a web process available even when no browser is connected. A host that suspends idle servers cannot provide continuous execution. No extra worker credentials or provider permissions are required. All instances must use the same application secret, clock, model configuration and policy. The server encrypts pending inputs under a key derived from the application secret. Terminal tasks discard these inputs. The normal project deletion process removes task records.
 
 **Recovery.** A server may replace an abandoned ticket before admission after 45 seconds. A dispatch still outstanding after three minutes is marked interrupted and is never automatically resubmitted. The recovery script stops pending work in restored archives to avoid duplicate spending. Drain or cancel work before rotating the secret, disabling chat or rolling back the web image. Leave the additive schema in place. When chat is disabled workers stop polling and outstanding approvals expire on their original schedule. On restart the worker clears expired inputs before claiming work.
+
+### Schedule recurring checks
+
+Apply migration `0143` before deploying the new web image. Scheduling shares the background worker and requires no separate scheduler. Each agreement starts with no active rule.
+
+1. Open **Review plan** in the agreement’s chat. Select any combination of structure, scenario coverage, consistency and opponent checks. Estimate the cost and choose **Schedule checks**. Review the conversation, wording, goal and each destination. Model checks can send future saved revisions in full, including colleagues’ changes.
+2. Choose a delay after the last save, a daily or weekly time in UTC, or both. A timer waits for a burst of edits to finish. A missed interval produces one check when the worker returns. Saving the schedule does not start a check.
+3. Set GBP limits for a run and a UTC calendar month. For example, with £1 per run, £10 per month and a £0.20 threshold, a £0.20 estimate can start automatically, £0.21 needs approval and £1.01 is blocked. A pending reservation counts at its ceiling until settled. Replacing the rule preserves earlier spending. Organisation limits still apply. Leave **Ask before every run** selected for manual approval, or explicitly authorise unattended runs.
+4. Open **Agent Task Centre → Schedules** to inspect, change or turn off a rule. A notification opens the relevant rule. Review the exact current request and approve once or skip it. An unanswered prompt holds subsequent times. Saving a new revision retires obsolete prompts. A changed model configuration, tariff or policy may require a new plan. Find previous results in the task list and the original conversation.
+
+Turn off schedules before changing secrets, disabling chat or rolling back. Stopping a web process alone leaves grants in the database. Archiving a project, revoking access and restoring a database backup withdraw grants. After a key change, replace any unreadable schedules from chat. Previous charges still count. A request already admitted can still finish and incur a charge.
 
 <a id="legal-links"></a>
 ## Legal links beside the conversation

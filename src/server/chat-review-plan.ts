@@ -84,7 +84,8 @@ async function progress(pool: Pool, scope: ContractScope, conversation: string, 
 // their single-use approvals, before each dispatch. Only the outer MAC leaves
 // the server, so consent cannot be reused on the individual chat action.
 export async function runChatReviewPlan(pool: Pool, scope: ContractScope, secret: string,
-  request: ReviewPlanRequest, dispatch?: PlanDispatch, execution?: "validate" | StepLease): Promise<PlanResponse> {
+  request: ReviewPlanRequest, dispatch?: PlanDispatch, execution?: "validate" | StepLease,
+  pinDestination?: (binding: string) => void): Promise<PlanResponse> {
   const { actorId, organisationId, projectId, contractId } = scope
   if (!documentConversationsEnabled() || !secret || ![actorId, organisationId, projectId, contractId].every(uuid)) {
     return { status: "denied" }
@@ -138,7 +139,7 @@ export async function runChatReviewPlan(pool: Pool, scope: ContractScope, secret
     }
     if (!grant) return { status: "denied" }
     const issuance = { id: ids[index], issued }
-    const batch = { issuance, contractCreated: basis.created, version: grant.version, role }
+    const batch = { issuance, contractCreated: basis.created, version: grant.version, role, pinDestination }
     let quote: PlanStepQuote
     if (kind === "simulation") {
       simulation = { conversation, revision, id: issuance.id, issue: request.issue!, role, issued, locale,
@@ -208,7 +209,7 @@ export async function runChatReviewPlan(pool: Pool, scope: ContractScope, secret
   // A paused job must not consume the previous turn's one continuation
   // slot. Take the slot with the reservation or local result. Interactive
   // specialists keep their separate, multi-stage admission protocol.
-  const admit = async (client: PoolClient) => await admitCheck(client, id, execution) &&
+  const admit = async (client: PoolClient) => await admitCheck(client, id, execution, quotes[index].maxPence) &&
     (!predecessor || await claimContinuation(client, scope, conversation, predecessor, id))
   if (predecessor && (steps[index] === "simulation" || steps[index] === "negotiation")) {
     const claimed = await withOrganisationWrite(pool, scope, client =>

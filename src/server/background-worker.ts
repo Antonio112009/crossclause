@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Pool } from "pg"
+import { processSchedule } from "./agent-schedule.ts"
 import { processBackgroundStep } from "./background-task.ts"
 import { authSettings } from "./config.ts"
 import { reportFailure } from "./diagnostics.ts"
@@ -12,6 +13,11 @@ export function startBackgroundWorker() {
   pool.on("error", error => reportFailure("database", error))
   async function poll() {
     let delay = 1500
+    try {
+      if (await processSchedule(pool, settings.secret)) delay = 400
+    } catch (error) {
+      reportFailure("database", error)
+    }
     try {
       if (await processBackgroundStep(pool, settings.secret)) delay = 400
     } catch (error) {

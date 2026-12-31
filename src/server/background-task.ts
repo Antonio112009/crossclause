@@ -1,35 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto"
-import type { Pool } from "pg"
+import type { Pool, PoolClient } from "pg"
+import { openEnvelope, sealEnvelope } from "./agent-envelope.ts"
 import type { BackgroundCommand, BackgroundResult, BackgroundSubmission } from "../lib/background-task.ts"
 import type { Conversation } from "../lib/document-conversation.ts"
 import { runAgentTask } from "./agent-task.ts"
-import { lockApproval, type StepLease } from "./background-admission.ts"
+import { lockApproval, type ScheduleLease, type StepLease } from "./background-admission.ts"
 import { documentConversationsEnabled } from "./chat-enabled.ts"
 import { runChatReviewPlan } from "./chat-review-plan.ts"
 import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
 
-type Work = { scope: ContractScope; submission: BackgroundSubmission; factorConfirmed: boolean; id: string }
+type Work = { scope: ContractScope; submission: BackgroundSubmission; factorConfirmed: boolean; id: string; schedule?: ScheduleLease }
 type Claim = { payload: Buffer; lease: string; position_index: number }
 const uuid = (v: unknown) => typeof v === "string" && validUuid(v)
 
-// Preserve the original key order of signed nested inputs (JSONB would not).
-// The queue contains no session cookie, model credential or full preview.
-function key(secret: string) {
-  return Buffer.from(hkdfSync("sha256", secret, "", "crossclause/background-task/v1", 32))
-}
-
-function seal(secret: string, work: Work) {
-  const nonce = randomBytes(12)
-  const cipher = createCipheriv("aes-256-gcm", key(secret), nonce)
-  return Buffer.concat([nonce, cipher.update(JSON.stringify(work), "utf8"), cipher.final(), cipher.getAuthTag()])
-}
-
-function open(secret: string, payload: Buffer): Work {
-  const cipher = createDecipheriv("aes-256-gcm", key(secret), payload.subarray(0, 12))
-  cipher.setAuthTag(payload.subarray(-16))
-  return JSON.parse(Buffer.concat([cipher.update(payload.subarray(12, -16)), cipher.final()]).toString("utf8"))
+// Only the scheduler can supply these callbacks. The schedule lock spans
+// the queue insert and consumption of its ticket or approval.
+type ScheduledAdmission = {
+  rule: ScheduleLease
+  check: (client: PoolClient, maxPence: number) => Promise<"budget" | "stale" | undefined>
+  consume: (client: PoolClient, jobId: string) => Promise<void>
 }
 
 async function check(pool: Pool, scope: ContractScope, secret: string, submission: BackgroundSubmission,
@@ -47,7 +37,7 @@ async function check(pool: Pool, scope: ContractScope, secret: string, submissio
 }
 
 export async function enqueueBackgroundTask(pool: Pool, scope: ContractScope, secret: string,
-  factorConfirmed: boolean, submission: BackgroundSubmission): Promise<BackgroundResult> {
+  factorConfirmed: boolean, submission: BackgroundSubmission, scheduled?: ScheduledAdmission): Promise<BackgroundResult> {
   if (!documentConversationsEnabled() || !secret || ![scope.actorId, scope.organisationId, scope.projectId, scope.contractId].every(uuid)) {
     return { status: "denied" }
   }
@@ -66,7 +56,7 @@ export async function enqueueBackgroundTask(pool: Pool, scope: ContractScope, se
   const plan = "steps" in request
   const id = plan ? parts[1] : parts[0]
   const ids = plan ? parts.slice(2, -1) : [id]
-  const sealed = seal(secret, { scope, submission, factorConfirmed, id })
+  const sealed = sealEnvelope(secret, "background-task", { scope, submission, factorConfirmed, id, schedule: scheduled?.rule })
   if (sealed.length > 524288) return { status: "invalid" }
   return withOrganisationWrite(pool, scope, async client => {
     await lockApproval(client, id)
@@ -88,13 +78,16 @@ export async function enqueueBackgroundTask(pool: Pool, scope: ContractScope, se
     `, [...context, ids[0]])
     if (exists.rowCount) return { status: "duplicate" } as const
     if (Date.parse(preview.expires) <= Date.now()) return { status: "expired" } as const
+    const refusal = await scheduled?.check(client, preview.maxPence)
+    if (refusal) return { status: refusal }
     const inserted = await client.query(`
       INSERT INTO crossclause.background_task
         (job_id, organisation_id, project_id, contract_id, conversation_id, revision, kind,
-         steps, request_ids, max_pence, expires_at, sealed)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT DO NOTHING
+         steps, request_ids, max_pence, expires_at, sealed, schedule_id)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT DO NOTHING
     `, [id, scope.organisationId, scope.projectId, scope.contractId, request.conversation, request.revision,
-      plan ? "plan" : request.action, plan ? request.steps : [], ids, preview.maxPence, preview.expires, sealed])
+      plan ? "plan" : request.action, plan ? request.steps : [], ids, preview.maxPence, preview.expires, sealed, scheduled?.rule.id ?? null])
+    if (inserted.rowCount) await scheduled?.consume(client, id)
     return inserted.rowCount ? { status: "queued", id } as const : { status: "duplicate" } as const
   })
 }
@@ -143,8 +136,8 @@ export async function processBackgroundStep(pool: Pool, secret: string) {
   const { rows: [claim] } = await pool.query<Claim>("SELECT * FROM crossclause.claim_background_task()")
   if (!claim) return false
   try {
-    const { id, scope, submission, factorConfirmed } = open(secret, claim.payload)
-    const lease = { ticket: claim.lease, index: claim.position_index, factorConfirmed }
+    const { id, scope, submission, factorConfirmed, schedule } = openEnvelope<Work>(secret, "background-task", claim.payload)
+    const lease = { ticket: claim.lease, index: claim.position_index, factorConfirmed, schedule }
     const outcome = await check(pool, scope, secret, submission, lease)
     const success = outcome.status === "completed" || outcome.status === "answered"
     const ids = "steps" in submission.request ? submission.approval.split(".").slice(2, -1) : [id]

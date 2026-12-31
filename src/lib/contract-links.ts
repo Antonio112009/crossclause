@@ -73,7 +73,7 @@ export function workspaceContinuation(value: unknown) {
   const contract = contractContinuation(value)
   if (contract) return contract
   if (typeof value !== "string") return undefined
-  if (new RegExp(`^/workspace/${uuid}/tasks(?:[?]job=${uuid})?$`).test(value)) return value
+  if (new RegExp(`^/workspace/${uuid}/tasks(?:[?](?:job|schedule)=${uuid})?$`).test(value)) return value
   const protectedSettings = `(?:/security|/bank-details|/projects/${uuid}/contracts/${uuid}/settings/payment-instructions)?`
   return new RegExp(`^/workspace(?:/${uuid}${protectedSettings})?$`).test(value) ? value : undefined
 }

@@ -8,13 +8,15 @@ import { readOrganisation, validUuid } from "@/server/organisations"
 import { TaskCentre } from "./task-centre"
 
 export default async function TasksPage({ params, searchParams }: {
-  params: Promise<{ organisationId: string }>; searchParams: Promise<{ job?: string | string[] }>
+  params: Promise<{ organisationId: string }>; searchParams: Promise<{ job?: string | string[]; schedule?: string | string[] }>
 }) {
   const { organisationId } = await params
   if (!documentConversationsEnabled() || !validUuid(organisationId)) notFound()
-  const { job } = await searchParams
-  const jobId = typeof job === "string" && validUuid(job) ? job.toLowerCase() : undefined
-  const identity = await workspaceIdentity(organisationId, `/workspace/${organisationId}/tasks` + (jobId ? "?job=" + jobId : ""))
+  const { job, schedule } = await searchParams
+  const jobId = schedule === undefined && typeof job === "string" && validUuid(job) ? job.toLowerCase() : undefined
+  const scheduleId = job === undefined && typeof schedule === "string" && validUuid(schedule) ? schedule.toLowerCase() : undefined
+  const query = jobId ? "?job=" + jobId : scheduleId ? "?schedule=" + scheduleId : ""
+  const identity = await workspaceIdentity(organisationId, `/workspace/${organisationId}/tasks` + query)
   if (!identity) return <IdentityUnavailable />
   const actorId = identity.actor.id
   const organisation = await readOrganisation(identity.runtime.applicationPool, { actorId, organisationId }).catch(() => undefined)
@@ -22,6 +24,7 @@ export default async function TasksPage({ params, searchParams }: {
   if (!organisation || !["owner", "editor"].includes(organisation.role)) notFound()
 
   return <WorkspaceShell organisationId={organisationId} overview>
-    <TaskCentre key={actorId + organisationId + jobId} organisationId={organisationId} actorId={actorId} jobId={jobId} />
+    <TaskCentre key={actorId + organisationId + query} organisationId={organisationId} actorId={actorId}
+      jobId={jobId} scheduleId={scheduleId} />
   </WorkspaceShell>
 }
