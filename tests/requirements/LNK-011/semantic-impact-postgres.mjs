@@ -6,9 +6,14 @@ import { Pool } from "pg"
 import { readAiPolicy, saveAiPolicy } from "../../../src/server/ai-policy.ts"
 import { createClauseNote } from "../../../src/server/contract-notes.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
-import { listOrganisations } from "../../../src/server/organisations.ts"
+import { listOrganisations, withOrganisationRead } from "../../../src/server/organisations.ts"
+import { listProjectAccess, revokeProjectAccess } from "../../../src/server/project-access.ts"
+import { acceptProjectInvitation, issueProjectInvitation, registerProjectInvitee } from "../../../src/server/project-invitations.ts"
+import { readProjectLinkMap } from "../../../src/server/project-link-map.ts"
 import { createProject, setProjectArchived } from "../../../src/server/projects.ts"
+import { readProposalImpact } from "../../../src/server/proposal-impact.ts"
 import { runSemanticImpact } from "../../../src/server/semantic-impact.ts"
+import { decideSemanticLink, removeSemanticLink } from "../../../src/server/semantic-links.ts"
 
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
 const actorId = process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID
@@ -172,6 +177,80 @@ try {
   assert.equal((await readAiPolicy(pool, owner)).spentPence, 5)
   assert.equal((await readContract(pool, master)).revision, 2)
   assert.equal((await readContract(pool, schedule)).revision, 4)
+
+  const suggest = async () => {
+    const result = await send(await preview())
+    assert.equal(result.status, "analysed")
+    return result.findings[0].ticket
+  }
+  const decide = (ticket, action = "confirm", scope = owner) => decideSemanticLink(pool, scope, secret, ticket, action)
+  const scan = (scope = owner) => readProposalImpact(pool, scope, [delivery.location])
+  const map = (scope = owner) => readProjectLinkMap(pool, { ...scope, projectId: master.projectId })
+  const original = await scan()
+  const obsolete = await suggest()
+  assert.equal((await decide(obsolete + "x")).status, "invalid")
+  assert.equal((await decide(obsolete, "confirm", { ...owner, actorId: randomUUID() })).status, "invalid")
+  await save(schedule, terms, 4)
+  notice.location.revision = 5
+  assert.equal((await decide(obsolete)).status, "stale")
+  const revoked = await suggest()
+  await grant({ projectIds: [master.projectId] })
+  assert.equal((await decide(revoked)).status, "denied")
+  await grant()
+  assert.deepEqual(await scan(), original)
+
+  const ticket = await suggest()
+  const billed = calls.length
+  const [first, retry] = await Promise.all([decide(ticket), decide(ticket)])
+  assert.equal(first.status, "confirmed")
+  assert.deepEqual(first, retry)
+  assert.equal((await decide(ticket, "reject")).status, "conflict")
+  assert.equal((await preview()).candidates, 1)
+  const current = await scan()
+  const from = current.locations.findIndex(row => row.contractId === schedule.contractId && row.clause === "acceptance")
+  assert(from > 0)
+  assert.deepEqual(current.links.filter(edge => edge.semantic), [
+    { from, to: 0, types: [], semantic: { id: first.id, changed: false } },
+  ])
+  assert.equal((await map()).links.find(edge => edge.semantic).semantic.id, first.id)
+  assert.equal(await setProjectArchived(pool, schedule, 3, true), "saved")
+  assert.deepEqual(await scan(), original)
+  assert.equal((await removeSemanticLink(pool, owner, first.id)).status, "denied")
+  assert.equal(await setProjectArchived(pool, schedule, 4, false), "saved")
+  assert.deepEqual(await scan(), current)
+  assert.equal(calls.length, billed)
+
+  const email = "link-editor@example.test"
+  const invite = doc => issueProjectInvitation(pool, randomUUID(), doc, { id: randomUUID(), email, role: "editor" })
+  assert(await registerProjectInvitee(pool, (await invite(master)).token,
+    { email, name: "Editor", password: process.env.CROSSCLAUSE_FIXTURE_PASSWORD }))
+  const { id } = (await listProjectAccess(pool, master)).find(item => item.email === email)
+  const editor = { ...owner, actorId: id }
+  const countVisible = scope => withOrganisationRead(pool, scope, async db =>
+    (await db.query("SELECT id FROM crossclause.semantic_link")).rowCount)
+  assert.equal(await countVisible(editor), 0)
+  assert(await acceptProjectInvitation(pool, (await invite(schedule)).token, id))
+  assert.equal(await countVisible(editor), 1)
+  assert.deepEqual(await scan(editor), current)
+  const member = (await listProjectAccess(pool, schedule)).find(row => row.id === id)
+  assert(await revokeProjectAccess(pool, schedule, id, member.grantVersion))
+  assert.equal(await countVisible(editor), 0)
+  assert.deepEqual(await scan(editor), original)
+  assert(!JSON.stringify(await map(editor)).includes(schedule.contractId))
+  assert.equal((await removeSemanticLink(pool, editor, first.id)).status, "denied")
+  assert.equal((await removeSemanticLink(pool, owner, first.id)).status, "removed")
+  assert.equal((await decide(ticket)).status, "conflict")
+  assert.deepEqual(await scan(), original)
+  assert.equal(calls.length, billed)
+  const next = await decide(await suggest())
+  assert.equal(next.status, "confirmed")
+  assert.notEqual(next.id, first.id)
+  await save(schedule, { ...terms, acceptance: [text("Amended term.")] }, 5)
+  assert.equal((await scan()).links.find(edge => edge.semantic).semantic.changed, true)
+  assert.equal((await map()).links.find(edge => edge.semantic).semantic.changed, true)
+  await save(schedule, { services: terms.services }, 6)
+  assert.deepEqual(await scan(), original)
+  assert(!JSON.stringify(await map()).includes(schedule.contractId))
 } finally {
   transport.mock.restore()
   await pool.end()

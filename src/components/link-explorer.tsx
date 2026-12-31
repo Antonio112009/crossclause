@@ -15,6 +15,11 @@ import { affectedNodes, type NodeKey, type ProjectMap, type ProjectMapLink } fro
 const ReferenceGraph = dynamic(() => import("./reference-graph"))
 
 const context = 50
+type LinkKind = ReferenceRelationship | "semantic"
+const kinds: LinkKind[] = [...linkTypes, "semantic"]
+function hasKind(link: ProjectMapLink, kind: LinkKind) {
+  return kind === "semantic" ? !!link.semantic : link.types.includes(kind)
+}
 
 /** Shortens the text around a link without cutting a word. */
 function Quote({ before, words, after }: LinkQuote) {
@@ -24,7 +29,7 @@ function Quote({ before, words, after }: LinkQuote) {
 }
 
 /** Shows one clause between the clauses it relies on and the clauses that depend on it. Choosing a neighbour puts it in the middle. */
-export function LinkExplorer({ map, start, own, listed = map.contracts, header, note, open, discuss, focusStart = false }: {
+export function LinkExplorer({ map, start, own, listed = map.contracts, header, note, open, discuss, refresh, focusStart = false }: {
   map: ProjectMap
   start?: NodeKey
   /** The contract on screen, which needs no name beside its clauses. */
@@ -33,6 +38,7 @@ export function LinkExplorer({ map, start, own, listed = map.contracts, header, 
   header?: (key: NodeKey | undefined) => ReactNode
   note?: ReactNode
   discuss?: (key: NodeKey) => void
+  refresh?: () => void
   open: (key: NodeKey, title: string) => ReactNode
   focusStart?: boolean
 }) {
@@ -52,8 +58,8 @@ export function LinkExplorer({ map, start, own, listed = map.contracts, header, 
     for (const { from, to } of links) for (const key of [from, to]) counts.set(key, (counts.get(key) ?? 0) + 1)
     return counts
   }, [links])
-  const present = useMemo(() => linkTypes.filter(type => links.some(link => link.types.includes(type))), [links])
-  const [chosen, setChosen] = useState<ReferenceRelationship>()
+  const present = useMemo(() => kinds.filter(type => links.some(link => hasKind(link, type))), [links])
+  const [chosen, setChosen] = useState<LinkKind>()
   // The last link of the chosen type can leave the map while it is open.
   const filter = chosen && present.length > 1 && present.includes(chosen) ? chosen : undefined
   const [visited, setVisited] = useState<NodeKey[]>(start ? [start] : [])
@@ -101,7 +107,7 @@ export function LinkExplorer({ map, start, own, listed = map.contracts, header, 
   const direct = links.filter(link => link.to === current).sort((a, b) => Number(outside(b.from)) - Number(outside(a.from)))
   const further = affected.filter(({ via }) => via.length)
   const affectedOutside = affected.filter(({ id }) => outside(id)).length
-  const matches = (link: ProjectMapLink) => !filter || link.types.includes(filter)
+  const matches = (link: ProjectMapLink) => !filter || hasKind(link, filter)
   const shownReliesOn = reliesOn.filter(matches)
   const hidden = reliesOn.length - shownReliesOn.length
   const shownDirect = direct.filter(matches)
@@ -138,10 +144,12 @@ export function LinkExplorer({ map, start, own, listed = map.contracts, header, 
   function card(key: NodeKey, link?: ProjectMapLink, via: NodeKey[] = []) {
     const types = link?.types.filter(type => type !== "cross-reference") ?? []
     return <li key={key}>
-      <button type="button" className="link-card" data-outside={outside(key) || undefined} onClick={() => visit(key)}>
+      <button type="button" className="link-card" data-semantic-link={link?.semantic?.id} data-outside={outside(key) || undefined} onClick={() => visit(key)}>
         <span className="link-place">{place(key)}</span>
         <strong>{clauses.get(key)!.title}</strong>
         {link?.quote && <Quote {...link.quote} />}
+        {link?.semantic && <span className="link-place link-kind">{t("semantic")}</span>}
+        {link?.semantic?.changed && <span className="link-warning">{t("semanticChanged")}</span>}
         {(types.length > 0 || link?.dependent) && <span className="link-place link-kind">
           {[...types.map(type => typeText(type)), ...link?.dependent ? [t("dependent")] : []].join(" · ")}</span>}
         {via.length > 0 && <span className="link-place">{impactText("via", { path: via.toReversed().map(step => clauses.get(step)!.title).join(" → ") })}</span>}
@@ -157,10 +165,10 @@ export function LinkExplorer({ map, start, own, listed = map.contracts, header, 
       <Button size="sm" variant="ghost" aria-pressed={!graph} onClick={() => setGraph(false)}>
         <ListChecks aria-hidden="true" />{t("impact")}
       </Button>
-      <span>{graph ? t("graphHint") : t("selectedHint")}</span>
+      <span>{graph ? t(present.includes("semantic") ? "semanticHint" : "graphHint") : t("selectedHint")}</span>
     </div>
     {graph ? <ReferenceGraph map={map} selected={trail.at(-1)} select={key => setVisited([key])} note={note} open={open}
-      discuss={discuss} own={own} /> : <div className="link-explorer">
+      discuss={discuss} own={own} refresh={refresh} /> : <div className="link-explorer">
     <div className="link-index">
       <div className="link-search">
         <Search size={15} aria-hidden="true" />
@@ -206,7 +214,7 @@ export function LinkExplorer({ map, start, own, listed = map.contracts, header, 
       {present.length > 1 && <div className="link-filter" role="group" aria-label={t("filter")}>
         <Button size="sm" variant="outline" aria-pressed={!filter} onClick={() => setChosen(undefined)}>{t("allTypes")}</Button>
         {present.map(type => <Button key={type} size="sm" variant="outline" aria-pressed={filter === type} onClick={() => setChosen(type)}>
-          {typeText(type)} <span className="link-count">{[...reliesOn, ...direct].filter(link => link.types.includes(type)).length}</span>
+          {type === "semantic" ? t("semantic") : typeText(type)} <span className="link-count">{[...reliesOn, ...direct].filter(link => hasKind(link, type)).length}</span>
         </Button>)}
       </div>}
       <LinkFlow left={shownReliesOn.length} right={direct.length} indirect={indirect}>

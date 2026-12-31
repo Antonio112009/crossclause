@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { BaseEdge, getBezierPath, type EdgeProps, Background, Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type NodeProps,
   type ReactFlowInstance, type XYPosition } from "@xyflow/react"
 import { ArrowDownLeft, ArrowUpRight, ChevronsDownUp, ChevronsUpDown, CircleAlert, FileText, GripVertical,
   LocateFixed, Maximize, MessageSquare, Minus, Plus, RotateCcw, Search, X } from "lucide-react"
 import { useTranslations } from "next-intl"
+import { removeSemanticLink } from "@/app/workspace/proposal-impact"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { matchesClauseCode } from "@/lib/clause-code"
 import { referenceChain, type NodeKey, type ProjectMap, type ProjectMapContract, type ProjectMapNode } from "@/lib/project-link-map"
@@ -72,7 +73,7 @@ function ClauseCard({ data: { clause, chosen, origin, broken, linked, inspect } 
 
 type XYBox = XYPosition & { width: number; height: number }
 type Obstacles = Parameters<typeof referencePath>[2]
-type Citation = Edge<{ boxes: Obstacles }>
+type Citation = Edge<{ boxes: Obstacles; semantic: boolean }>
 
 function CitationLine(props: EdgeProps<Citation>) {
   const { sourceX, sourceY, targetX, targetY, markerEnd, style, data, label } = props
@@ -88,9 +89,60 @@ function CitationLine(props: EdgeProps<Citation>) {
 const edgeTypes = { citation: CitationLine }
 const nodeTypes = { contract: DocumentCard, clause: ClauseCard }
 
-export default function ReferenceGraph({ map, selected, select, open, discuss, own, note }: {
+function RemoveDependency({ id, editor, refresh }: {
+  id: string; editor: NonNullable<ProjectMap["editor"]>; refresh: () => void
+}) {
+  const t = useTranslations("linkMap")
+  const [state, setState] = useState<"idle" | "confirm" | "removing" | "failed">("idle")
+  const busy = state === "removing"
+  const safeButton = useRef<HTMLButtonElement>(null)
+  const previous = useRef(state)
+  useLayoutEffect(() => {
+    if (previous.current !== state && !busy) safeButton.current?.focus()
+    previous.current = state
+  }, [state, busy])
+  async function remove() {
+    setState("removing")
+    try {
+      const result = await removeSemanticLink(editor.organisationId, editor.actorId, id)
+      if (result.status !== "removed") setState("failed")
+      else {
+        // The link card can disappear on refresh. Keep focus in its group
+        // unless the user moved elsewhere while the request was pending.
+        const card = safeButton.current?.closest("[data-semantic-link]")
+        if (card && (card.contains(document.activeElement) || document.activeElement === document.body)) {
+          card.closest("section")?.querySelector("h4")?.focus()
+        }
+      }
+      refresh()
+    } catch {
+      setState("failed")
+    }
+  }
+  if (state === "idle") return <Button ref={safeButton} type="button" size="sm" variant="ghost" data-remove-semantic
+    onClick={() => setState("confirm")}>{t("removeSemantic")}</Button>
+  return <div onKeyDown={event => {
+    if (event.key === "Escape" && !busy) {
+      event.preventDefault()
+      event.stopPropagation()
+      setState("idle")
+    }
+  }}>
+    <p role="status">{t("removeSemanticHint")}</p>
+    {state === "failed" && <p role="alert">{t("removeSemanticFailure")}</p>}
+    <div className="flex flex-wrap gap-1">
+      <Button type="button" size="sm" variant="destructive" data-confirm-remove-semantic disabled={busy}
+        onClick={remove}>{t(busy ? "removingSemantic" : "confirmRemoveSemantic")}</Button>
+      <Button ref={safeButton} type="button" size="sm" variant="outline" data-cancel-remove-semantic disabled={busy}
+        onClick={() => setState("idle")}>{t("cancelRemoveSemantic")}</Button>
+    </div>
+  </div>
+}
+
+export default function ReferenceGraph({ map, selected, select, open, discuss, own, note, refresh }: {
   map: ProjectMap; selected?: NodeKey; select: (key: NodeKey) => void; own?: string; note?: ReactNode
   open: (key: NodeKey, title: string) => ReactNode; discuss?: (key: NodeKey) => void
+  refresh?: () => void
 }) {
   const t = useTranslations("linkMap")
   const relationship = useTranslations("clauseLink.relationships")
@@ -192,7 +244,7 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
     return result
   }, [visible, groups, boxes, offsets])
   const edges = new Map<string, Citation>()
-  for (const { from, to } of visible.links) {
+  for (const { from, to, semantic } of visible.links) {
     const left = all.get(from)?.contract.id, right = all.get(to)?.contract.id
     if (!left || !right) continue
     counts.set(left, (counts.get(left) ?? 0) + 1)
@@ -203,6 +255,7 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
     if (source === target) continue
     const id = source + ">" + target
     const previous = edges.get(id)
+    const hasSemantic = !!semantic || !!previous?.data?.semantic
     const active = from === selected || to === selected || previous?.className === "graph-active"
     const color = active ? "#1663da" : left === right ? "#6991c4" : "#8260ba"
     const count = previous ? Number(previous.label ?? 1) + 1 : 1
@@ -211,9 +264,11 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
       return expanded ? contract.title + " · " + clause.number + " " + clause.title : contract.title
     }
     edges.set(id, {
-      ariaLabel: name(from, source === from) + " → " + name(to, target === to) + " · " + t("refsCount", { count }),
-      id, source, target, type: "citation", data: { boxes: obstacles }, label: count > 1 ? String(count) : undefined, className: active ? "graph-active" : "",
-      style: { strokeWidth: active ? 3 : 2, stroke: color }, zIndex: active ? 3 : 1,
+      ariaLabel: name(from, source === from) + " → " + name(to, target === to) + " · " + t("refsCount", { count }) +
+        (hasSemantic ? " · " + t("semantic") : ""),
+      id, source, target, type: "citation", data: { boxes: obstacles, semantic: hasSemantic }, label: count > 1 ? String(count) : undefined,
+      className: active ? "graph-active" : "",
+      style: { strokeWidth: active ? 3 : 2, stroke: color, strokeDasharray: hasSemantic ? "6 5" : undefined }, zIndex: active ? 3 : 1,
       markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14 },
     })
   }
@@ -243,18 +298,25 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
   function neighbours(outgoing: boolean) {
     const matches = map.links.filter(link => (outgoing ? link.from : link.to) === selected)
     return <section>
-      <h4>{outgoing ? <ArrowUpRight size={16} /> : <ArrowDownLeft size={16} />}{t(outgoing ? "out" : "in")} · {matches.length}</h4>
+      <h4 tabIndex={-1}>{outgoing ? <ArrowUpRight size={16} /> : <ArrowDownLeft size={16} />}{t(outgoing ? "out" : "in")} · {matches.length}</h4>
       {!matches.length && <p>{t(outgoing ? "reliesOnNone" : "affectedNone")}</p>}
       {matches.map(link => {
         const key = outgoing ? link.to : link.from
         const neighbour = all.get(key)
         if (!neighbour) return null
         const { contract, clause } = neighbour
-        return <button key={key} type="button" onClick={() => go(key)}>
-          <small>{contract.title} · {t("clause", { number: clause.number })}</small>
-          <strong>{clause.title}</strong>
-          <small>{link.types.map(type => relationship(type)).join(" · ")}</small>
-        </button>
+        const kinds = link.types.map(type => relationship(type))
+        if (link.semantic) kinds.push(t("semantic"))
+        return <div key={key} data-semantic-link={link.semantic?.id}>
+          <button type="button" onClick={() => go(key)}>
+            <small>{contract.title} · {t("clause", { number: clause.number })}</small>
+            <strong>{clause.title}</strong>
+            <small>{kinds.join(" · ")}</small>
+            {link.semantic?.changed && <span className="link-warning">{t("semanticChanged")}</span>}
+          </button>
+          {link.semantic?.canRemove && map.editor && refresh &&
+            <RemoveDependency key={link.semantic.id} id={link.semantic.id} editor={map.editor} refresh={refresh} />}
+        </div>
       })}
     </section>
   }

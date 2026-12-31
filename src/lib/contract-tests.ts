@@ -22,7 +22,11 @@ export type TestDefinition = {
 }
 export type TestRef = { id: string; version: number }
 export type SavedTest = TestRef & { definition: TestDefinition; updated: string }
-export type ChainPin = { projectId: string; contractId: string; revision: number; requestId: string }
+export type ChainPin = {
+  projectId: string; contractId: string; revision: number; requestId: string
+  /** Exact outgoing confirmations used in this walk. Older pins had none. */
+  semantic?: string[]
+}
 export type ChainPassage = {
   key: string
   contract: string

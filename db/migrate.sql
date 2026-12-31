@@ -1228,4 +1228,22 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (135);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 136
+) AS apply_semantic_links \gset
+
+\if :apply_semantic_links
+  \ir migrations/0136_semantic_links.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (136);
+\endif
+
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 137
+) AS apply_semantic_test_pins \gset
+
+\if :apply_semantic_test_pins
+  \ir migrations/0137_semantic_test_pins.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (137);
+\endif
+
 COMMIT;

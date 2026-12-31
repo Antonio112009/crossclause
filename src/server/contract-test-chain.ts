@@ -19,13 +19,23 @@ type ChainResult = { status: "ready"; chain: TestChain; pins: ChainPin[] }
 type Address = Pick<ChainPin, "projectId" | "contractId">
 type Destination = Address & { clause: ClauseId }
 type Citation = Destination & { id: string; relationship: string; available: boolean }
+type Dependency = Destination & { id: string; source: ClauseId }
 const documentKey = ({ projectId, contractId }: Address) => projectId + "/" + contractId
 const maxPassages = 100
+// Keep even a 100-document set of pins within the history ledger's 32 KiB.
+const maxDependencies = 200
+
+function validPin(pin: ChainPin) {
+  const { projectId, contractId, requestId, revision, semantic } = pin
+  return validRevision(revision) && [projectId, contractId, requestId].every(validUuid) &&
+    (semantic === undefined || (Array.isArray(semantic) && semantic.length > 0 &&
+      semantic.length <= maxDependencies && semantic.every(validUuid)))
+}
 
 // An explicit historical revision sets the cut-off for every linked agreement.
 // Keep the database's timestamp precision, including saves in the same millisecond.
 async function readDocument(client: PoolClient, organisationId: string, address: Address,
-  revision: number | undefined, cutoff: string | undefined, lock: boolean) {
+  revision: number | undefined, cutoff: string | undefined, lock: boolean, pin?: ChainPin) {
   const { projectId, contractId } = address
   const { rows: [row] } = await client.query<{
     head: number; title: string; revision: number; requestId: string; saved: string; draft: string
@@ -56,12 +66,27 @@ async function readDocument(client: PoolClient, organisationId: string, address:
       = (link.organisation_id, link.target_project_id, link.target_contract_id) AND target.created_at <= link.confirmed_at
     WHERE (link.organisation_id, link.project_id, link.contract_id) = ($1, $2, $3) AND link_id = ANY($4::uuid[])
   `, [organisationId, projectId, contractId, variables])).rows
+  // Confirmations live outside the draft. A saved comparison must retain its
+  // exact edges even when a later confirmation uses the same clause pair.
+  const at = cutoff ?? (row.revision < row.head ? row.saved : null)
+  const semantic = pin && !pin.semantic ? [] : (await client.query<Dependency>(`
+    SELECT id, clause_id AS source, target_project_id AS "projectId",
+      target_contract_id AS "contractId", target_clause_id AS clause
+    FROM crossclause.semantic_link
+    WHERE (organisation_id, project_id, contract_id) = ($1, $2, $3)
+      AND decision = 'confirmed' AND revision <= $4
+      AND CASE WHEN $5::uuid[] IS NOT NULL THEN id = ANY($5)
+               WHEN $6::timestamptz IS NULL THEN removed_at IS NULL
+               ELSE created_at <= $6 AND (removed_at IS NULL OR removed_at > $6) END
+    ORDER BY id
+  `, [organisationId, projectId, contractId, row.revision, pin?.semantic ?? null, at])).rows
   const { links, unresolved } = linkMap(draft)
   return {
     title: row.title, saved: row.saved, head: row.head, draft, outline: clauseOutline(draft),
     // Keep authored numbers and custom wording. Only automatic labels get a stable target.
     stableNumbers: new Map(draft.order.map(id => [id, { number: id }])),
     pin: { projectId, contractId, revision: row.revision, requestId: row.requestId },
+    semantic: Map.groupBy(semantic, link => link.source),
     outgoing: Map.groupBy(links, link => link.from), broken: new Set(unresolved.map(link => link.from)),
     references: new Map(references.map(link => [link.id, link])), ids: new Set(references.map(link => link.id)),
   }
@@ -75,7 +100,7 @@ export type ChainCache = Map<string, Document>
 // The walk can span several READ COMMITTED statements. Check every generation,
 // head and grant together before any passages can leave the transaction.
 async function stillVisible(client: PoolClient, scope: ContractScope, pins: ChainPin[], heads: (number | null)[],
-  model: boolean, saved?: { test: TestRef; before: ChainPin[] }) {
+  model: boolean, saved?: { test: TestRef; before: ChainPin[] }, live?: { chain: TestChain; pins: ChainPin[] }) {
   const { organisationId, projectId, contractId, actorId } = scope
   const { rowCount } = await client.query(`
     SELECT FROM unnest($2::uuid[], $3::uuid[], $4::integer[], $5::integer[], $6::uuid[])
@@ -94,32 +119,41 @@ async function stillVisible(client: PoolClient, scope: ContractScope, pins: Chai
         WHERE (organisation_id, project_id, contract_id, actor_id, test_id, version) = ($1, $9, $10, $11, $8, $12)
           AND pins = $13::jsonb
       ))
+      AND ($14::text[] IS NULL OR ARRAY(
+        SELECT id FROM crossclause.semantic_link
+        WHERE organisation_id = $1 AND decision = 'confirmed' AND removed_at IS NULL
+          AND project_id = ANY($2) AND contract_id = ANY($3)
+          AND project_id || '/' || contract_id || ':' || clause_id = ANY($14)
+        ORDER BY id
+      ) = $15::uuid[])
   `, [organisationId, pins.map(pin => pin.projectId), pins.map(pin => pin.contractId),
     heads, pins.map(pin => pin.revision), pins.map(pin => pin.requestId), model,
-    saved?.test.id ?? null, projectId, contractId, actorId, saved?.test.version ?? null, saved ? JSON.stringify(saved.before) : null])
+    saved?.test.id ?? null, projectId, contractId, actorId, saved?.test.version ?? null, saved ? JSON.stringify(saved.before) : null,
+    live?.chain.map(p => p.key) ?? null, live?.pins.flatMap(p => p.semantic ?? []).sort() ?? []])
   return rowCount === pins.length
 }
 
 // A branch can be present on only one side. Revalidate the union, including
 // superseded references, in the same snapshot as the private fact set.
 export async function testSourcesCurrent(client: PoolClient, scope: ContractScope, test: TestRef,
-  before: ChainPin[], after: ChainPin[], model: boolean): Promise<boolean> {
+  before: ChainPin[], after: ChainPin[], model: boolean, chain: TestChain): Promise<boolean> {
   const root = documentKey(scope).toLowerCase()
   if (!before.length || !after.length || documentKey(before[0]) !== root || documentKey(after[0]) !== root) return false
   return stillVisible(client, scope, [...before, ...after], [...before.map(() => null), ...after.map(pin => pin.revision)],
-    model, { test, before })
+    model, { test, before }, { pins: after, chain })
 }
 
 export async function readTestChain(client: PoolClient, scope: ContractScope, clause: ClauseId,
   { revision, baseline, pins, model = false, lock = false, cache }: ChainOptions): Promise<ChainResult> {
   if (!validRevision(revision) || !isClauseId(clause) || (baseline !== undefined &&
       (!validRevision(baseline) || baseline > revision || pins))) return { status: "incomplete" }
-  if (pins && (!pins.length || pins.length > maxPassages || pins.some(pin => !validRevision(pin.revision) ||
-    ![pin.projectId, pin.contractId, pin.requestId].every(validUuid)))) return { status: "incomplete" }
+  if (pins && (!pins.length || pins.length > maxPassages || !pins.every(validPin))) return { status: "incomplete" }
   const pinned = pins && new Map(pins.map(pin => [documentKey(pin), pin]))
   const root = { projectId: scope.projectId.toLowerCase(), contractId: scope.contractId.toLowerCase(), clause }
   const queue = new Map<string, Destination>([[nodeKey(documentKey(root), clause), root]])
   const documents = new Map<string, Document>()
+  const traversed = new Map<string, string[]>()
+  let dependencyCount = 0
   const chain: TestChain = []
   let cutoff: string | undefined
   let length = 0
@@ -130,8 +164,8 @@ export async function readTestChain(client: PoolClient, scope: ContractScope, cl
       const pin = pinned?.get(id)
       if (pinned && !pin) return { status: "incomplete" }
       const selected = pin?.revision ?? (source === root ? baseline : undefined)
-      const cacheKey = JSON.stringify([id, selected, cutoff])
-      doc = (!lock && cache?.get(cacheKey)) || await readDocument(client, scope.organisationId, source, selected, cutoff, lock)
+      const cacheKey = JSON.stringify([id, selected, cutoff, pin ? pin.semantic ?? [] : null])
+      doc = (!lock && cache?.get(cacheKey)) || await readDocument(client, scope.organisationId, source, selected, cutoff, lock, pin)
       if (!doc) return { status: source === root && !selected ? "denied" : "incomplete" }
       if (!lock && cache && cache.size < 100) cache.set(cacheKey, doc)
       if (pin && doc.pin.requestId !== pin.requestId) return { status: "incomplete" }
@@ -162,6 +196,13 @@ export async function readTestChain(client: PoolClient, scope: ContractScope, cl
       if (!target.available) return { status: "incomplete" }
       connect(target, target.relationship)
     }
+    for (const link of doc.semantic.get(from) ?? []) {
+      if (++dependencyCount > maxDependencies) return { status: "size" }
+      const ids = traversed.get(id) ?? []
+      ids.push(link.id)
+      traversed.set(id, ids)
+      connect(link, "semantic")
+    }
     if (queue.size > maxPassages) return { status: "size" }
     const href = `/workspace/${scope.organisationId}/projects/${source.projectId}/contracts/${source.contractId}`
     chain.push({
@@ -173,7 +214,13 @@ export async function readTestChain(client: PoolClient, scope: ContractScope, cl
   }
   if (pins && pins.length !== documents.size) return { status: "incomplete" }
   const loaded = [...documents.values()]
-  const sources = loaded.map(doc => doc.pin)
-  if (!await stillVisible(client, scope, sources, loaded.map(doc => doc.head), model)) return { status: "denied" }
+  const sources = loaded.map(({ pin }) => {
+    const semantic = traversed.get(documentKey(pin))
+    return semantic ? { ...pin, semantic: semantic.sort() } : pin
+  })
+  if (pinned && sources.some(pin => JSON.stringify(traversed.get(documentKey(pin))) !==
+    JSON.stringify(pinned.get(documentKey(pin))?.semantic))) return { status: "incomplete" }
+  const live = pins || cutoff ? undefined : { pins: sources, chain }
+  if (!await stillVisible(client, scope, sources, loaded.map(doc => doc.head), model, undefined, live)) return { status: "denied" }
   return { status: "ready", chain, pins: sources }
 }

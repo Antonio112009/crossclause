@@ -78,7 +78,7 @@ export async function testImpact(client: PoolClient, scope: ContractScope, revis
     const before = await readTestChain(client, scope, definition.clause, { ...options, pins: stored.pins })
     const after = await readTestChain(client, scope, definition.clause, options)
     if (before.status !== "ready" || after.status !== "ready" ||
-        !await testSourcesCurrent(client, scope, test, before.pins, after.pins, false)) {
+        !await testSourcesCurrent(client, scope, test, before.pins, after.pins, false, after.chain)) {
       if (!impact.reasons.includes("unavailable")) impact.reasons.push("unavailable")
       continue
     }
@@ -105,7 +105,7 @@ export async function recordResult(client: PoolClient, scope: ContractScope, tes
       SELECT FROM crossclause.project_ai_policy($1, $2) WHERE version = $3
     `, [scope.organisationId, scope.projectId, ai.version])
     if (!rowCount || !await currentFacts(client, scope, definition, true) ||
-        !await testSourcesCurrent(client, scope, test, before, after, true)) return false
+        !await testSourcesCurrent(client, scope, test, before, after, true, comparison.after)) return false
     for (const finding of ai.assessment.findings) {
       for (const { side, key } of finding.evidence) {
         if (citations.some(item => item.side === side && item.key === key)) continue
@@ -117,7 +117,7 @@ export async function recordResult(client: PoolClient, scope: ContractScope, tes
     }
   }
   return appendTestRun(client, scope, test, {
-    definition, before, after, fingerprint: chainFingerprint(comparison.after),
+    definition, before, after, chain: comparison.after, fingerprint: chainFingerprint(comparison.after),
     ...(ai && { evaluation: { model: ai.model, pence: ai.pence, assessment: ai.assessment, citations } }),
   })
 }

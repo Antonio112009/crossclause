@@ -11,6 +11,7 @@ import { recordClauseProposal } from "../../../src/server/clause-proposals.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { listOrganisations } from "../../../src/server/organisations.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { chooseDocumentView } from "../../browser/document-view.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 import { finding, journal, material } from "./semantic-impact-fixture.mjs"
 
@@ -70,10 +71,13 @@ try {
   }))
   await enrolFirstSession(page, { origin, email: "owner@example.test", password: process.env.CROSSCLAUSE_FIXTURE_PASSWORD })
   const path = `/workspace/${organisationId}/projects/${scope.projectId}/contracts/${scope.contractId}`
-  await page.goto(origin + path + "/proposals?clause=services")
-  await page.getByLabel("Decision for proposal " + proposal.number, { exact: true }).selectOption("accepted")
-  await page.getByRole("button", { name: "Review selected decisions" }).click()
-  await state("idle")
+  async function openProposal() {
+    await page.goto(origin + path + "/proposals?clause=services")
+    await page.getByLabel("Decision for proposal " + proposal.number, { exact: true }).selectOption("accepted")
+    await page.getByRole("button", { name: "Review selected decisions" }).click()
+    await state("idle")
+  }
+  await openProposal()
   const known = page.locator("[data-pi-check]")
   assert.equal(await known.count(), 3)
   await button("preview").click()
@@ -121,6 +125,46 @@ try {
   await page.getByText(/AI found no additional dependencies/).waitFor()
   assert.equal(await hit.count(), 0)
   await button("close").click()
+  assert.equal(requests().length, 3)
+
+  // One review, two independent decisions. Saving either is local to the app.
+  await button("preview").click()
+  await button("send").click()
+  await state("analysed")
+  assert.equal(await hit.count(), 2)
+  const materials = page.locator('[data-si-finding="C2"]')
+  const confidentiality = page.locator('[data-si-finding="C4"]')
+  assert.match(await materials.locator("summary").textContent(), /Customer materials depends on § 1 Delivery/)
+  await materials.locator('[data-si-action="confirm"]').press("Enter")
+  await known.nth(3).waitFor({ state: "attached" })
+  await materials.locator('[data-si-decision="confirmed"]').waitFor()
+  const map = await materials.locator(".si-decision a").getAttribute("href")
+  assert.equal(map, `/workspace/${organisationId}/projects/${scope.projectId}/map?contract=${scope.contractId}&clause=acceptance`)
+  await confidentiality.locator("summary").click()
+  await confidentiality.locator('[data-si-action="reject"]').click()
+  await confidentiality.locator('[data-si-decision="rejected"]').waitFor()
+  if (process.env.CROSSCLAUSE_TEST_PANEL_CAPTURE) await page.locator("[data-semantic-impact]").screenshot({
+    path: process.env.CROSSCLAUSE_TEST_PANEL_CAPTURE + "decisions.png",
+  })
+  assert.equal(await hit.locator("button").count(), 0)
+  assert.equal(await known.count(), 4)
+  assert.equal(requests().length, 4)
+  await button("close").click()
+
+  // Saved links are picked up without an AI request. If another explicit
+  // review returns the same rejected pair, show the private decision.
+  await openProposal()
+  assert.equal(await known.count(), 4)
+  assert.equal(await known.locator(`a[href="${path}?revision=3&clause=acceptance"]`).count(), 1)
+  assert.equal(await known.locator('a[href$="clause=confidentiality"]').count(), 0)
+  assert.equal(requests().length, 4)
+  await button("preview").click()
+  await button("send").click()
+  await state("analysed")
+  assert.equal(await hit.count(), 1)
+  await confidentiality.locator('[data-si-decision="rejected"]').waitFor()
+  assert.equal(await hit.locator("button").count(), 0)
+  await button("close").click()
   assert.equal((await readContract(pool, scope)).revision, 3)
   await page.getByRole("button", { name: "Confirm decisions", exact: true }).click()
   await page.waitForFunction(() => !document.querySelector("[data-proposal-impact]"))
@@ -128,7 +172,37 @@ try {
   assert.equal(saved.revision, 4)
   assert.equal(saved.draft.clauses.acceptance.content[0].content[0].text, material)
   assert.equal(saved.draft.clauses.services.content[0].content[0].text, source.replace("20", "10"))
-  assert.equal(requests().length, 3)
+  assert.equal(requests().length, 5)
+
+  // The confirmed dependency follows the two clauses across revisions in both maps.
+  await page.goto(origin + path + "?clause=acceptance")
+  await page.locator(".outline-item[aria-current=location]").getByText("Customer materials", { exact: true }).waitFor()
+  await chooseDocumentView(page, "Link map")
+  await page.getByRole("button", { name: "Edit impact", exact: true }).click()
+  const card = page.getByRole("region", { name: "Relies on", exact: true }).locator("[data-semantic-link]")
+  await card.getByText("Delivery", { exact: true }).waitFor()
+  await card.locator(".link-warning").waitFor()
+  const linkId = await card.getAttribute("data-semantic-link")
+
+  await page.goto(origin + map)
+  await page.locator('.graph-clause[data-chosen="true"] button').first().press("Enter")
+  const dependency = page.locator(".graph-details [data-semantic-link]")
+  await dependency.locator(".link-warning").waitFor()
+  assert.equal(await dependency.count(), 1)
+  assert.equal(await dependency.getAttribute("data-semantic-link"), linkId)
+  assert(!(await page.locator("body").innerText()).includes(finding.reason))
+  if (process.env.CROSSCLAUSE_TEST_PANEL_CAPTURE) await page.screenshot({
+    path: process.env.CROSSCLAUSE_TEST_PANEL_CAPTURE + "map.png",
+  })
+  await dependency.locator("[data-remove-semantic]").click()
+  await page.waitForSelector("[data-cancel-remove-semantic]:focus")
+  await page.keyboard.press("Escape")
+  await page.waitForSelector("[data-remove-semantic]:focus")
+  await dependency.locator("[data-remove-semantic]").click()
+  await dependency.locator("[data-confirm-remove-semantic]").click()
+  await dependency.waitFor({ state: "detached" })
+  assert.equal((await readContract(pool, scope)).revision, 4)
+  assert.equal(requests().length, 5)
 } finally {
   await browser.close()
   await pool.end()

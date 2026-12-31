@@ -12,7 +12,7 @@ import { nodeKey, withWorkingDraft, type NodeKey, type ProjectMap } from "@/lib/
 const none: ProjectMap = { contracts: [], links: [], unresolved: [] }
 
 /** Reads links with other contracts again after each save and on focus, because access to them can end. */
-function useProjectMap(href: string | undefined, revision: number | undefined) {
+function useProjectMap(href: string | undefined, revision: number | undefined, version: number) {
   const [state, setState] = useState<{ map: ProjectMap; failed: boolean }>({ map: none, failed: false })
   useEffect(() => {
     if (!href) return
@@ -37,7 +37,7 @@ function useProjectMap(href: string | undefined, revision: number | undefined) {
       window.removeEventListener("focus", focused)
       request?.abort()
     }
-  }, [href, revision])
+  }, [href, revision, version])
   return state
 }
 
@@ -53,7 +53,8 @@ export function ClauseLinkMap({ draft, title, start, stored, open, discuss, clos
 }) {
   const t = useTranslations("linkMap")
   const titleId = useId()
-  const { map: saved, failed } = useProjectMap(stored?.data, stored?.revision)
+  const [version, setVersion] = useState(0)
+  const { map: saved, failed } = useProjectMap(stored?.data, stored?.revision, version)
   const own = stored?.id ?? "draft"
   const map = useMemo(() => withWorkingDraft(saved, { id: own, title, href: "", draft }), [saved, own, title, draft])
 
@@ -71,6 +72,7 @@ export function ClauseLinkMap({ draft, title, start, stored, open, discuss, clos
   }
   return <section className="link-map" aria-labelledby={titleId}>
     <LinkExplorer header={header} map={map} own={own} listed={map.contracts.slice(0, 1)} start={nodeKey(own, start)} focusStart
+      refresh={() => setVersion(n => n + 1)}
       discuss={discuss && (key => discuss(key.slice(own.length + 1) as ClauseId))}
       note={failed && <p role="status" className="link-map-empty">{t("othersUnavailable")}</p>}
       open={(key, title) => key.startsWith(own + ":")
