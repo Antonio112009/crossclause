@@ -2,13 +2,16 @@
 "use client"
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react"
-import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, CalendarClock, Check, ChevronRight, LoaderCircle, Sparkles, Square } from "lucide-react"
+import { ArrowLeft, BookOpen, CalendarClock, Check, ChevronRight, LoaderCircle, Sparkles, Square } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { submitBackgroundTask } from "@/app/workspace/background-task"
 import { BackgroundReceipt, BackgroundStart } from "./background-task"
 import { scheduleEligible } from "@/lib/agent-schedule"
 import { checkPlaybook, pauseAfterStep, type Playbook, type PlaybookInput } from "@/lib/agent-playbooks"
+import { PlanSteps } from "./plan-steps"
+import { PlaybookIntelligence, type IntelligenceAccess } from "./playbook-intelligence"
+import type { ChatPassage } from "@/lib/document-conversation"
 import { AgentPlaybooks } from "./agent-playbooks"
 import { PlaybookConditions, PlaybookPauseNotice } from "./playbook-conditions"
 import { ScheduleFromPlan } from "./schedule-editor"
@@ -40,6 +43,7 @@ import "./chat-review-plan.css"
 type Props = {
   initial: string
   library?: boolean
+  browse: (passage: ChatPassage, trigger: HTMLButtonElement) => void
   hidden: boolean
   choice?: RevisionChoice
   document: ConfirmedDraft
@@ -69,11 +73,12 @@ const messages = {
 } as const
 const local = (kind: PlanKind) => kind === "integrity" || kind === "scenarios" || kind === "memory"
 
-export function ChatReviewPlan({ initial, library, hidden, choice, target, revision, conversation, actorId, session, options, saved, initialRole, update, close: finish,
+export function ChatReviewPlan({ initial, library, hidden, browse, choice, target, revision, conversation, actorId, session, options, saved, initialRole, update, close: finish,
   document: confirmed, clauseId, manageMemory, negotiation, onNegotiation }: Props) {
   const locale = useLocale() === "ru" ? "ru" : "en-GB"
   const t = useTranslations("reviewPlan")
   const pb = useTranslations("playbooks")
+  const [assessing, setAssessing] = useState(false)
   const [browsing, setBrowsing] = useState(!!library)
   const [origin, setOrigin] = useState<Playbook>()
   const [acknowledged, setAcknowledged] = useState(false)
@@ -99,7 +104,7 @@ export function ChatReviewPlan({ initial, library, hidden, choice, target, revis
     const draft = confirmed.draft
     const outline = clauseOutline(draft)
     return draft.order.map(id => ({
-      id, label: outline.get(id)!.number + ". " + targetTitle(id, draft.clauses),
+      id, number: String(outline.get(id)!.number), label: outline.get(id)!.number + ". " + targetTitle(id, draft.clauses),
       text: excerpt(draft.clauses[id], outline),
     }))
   }, [confirmed.draft])
@@ -236,11 +241,6 @@ export function ChatReviewPlan({ initial, library, hidden, choice, target, revis
     setSteps(chosen)
     setCustom(true)
     setFailure(undefined)
-  }
-  function move(index: number, offset: number) {
-    const reordered = steps.slice()
-    reordered.splice(index + offset, 0, ...reordered.splice(index, 1))
-    select(reordered)
   }
   function reset() {
     setPaused(undefined)
@@ -416,12 +416,22 @@ export function ChatReviewPlan({ initial, library, hidden, choice, target, revis
     if (busy) setStopping(true)
     else close(!!job || finished.length > 0)
   }
+  const intelligence: IntelligenceAccess | undefined = options?.purposes.includes("review") &&
+    options.fields.includes("question") && model && (depth === "auto" || model.reasoning) ? {
+      target, actorId, revision, route, depth, browse: (number, trigger) => {
+        const row = clauses.find(item => item.number === number)
+        if (row) browse({ revision, label: row.label, clause: row.id }, trigger)
+      },
+    } : undefined
+  if (assessing && origin && intelligence && allowed && !stale) return <PlaybookIntelligence
+    access={intelligence} task={{ action: "assess", item: origin }} close={() => setAssessing(false)} />
   if (browsing && !previous && !stale && !quote && !busy) {
     const current: PlaybookInput = {
       name: origin?.name ?? "", contractType: origin?.contractType ?? "", clientId: origin?.clientId ?? null,
       pause: origin?.pause ?? "none", rules: origin?.rules ?? [], goal, steps, role, profile,
+      ...(origin?.criteria && { criteria: origin.criteria }),
     }
-    return <AgentPlaybooks target={target} actorId={actorId} current={current} origin={origin} available={kinds}
+    return <AgentPlaybooks intelligence={intelligence} initial={initial} target={target} actorId={actorId} current={current} origin={origin} available={kinds}
       close={() => setBrowsing(false)} onApply={applyPlaybook} />
   }
   if (scheduling && quote && !failure && !stale) return <ScheduleFromPlan
@@ -441,6 +451,10 @@ export function ChatReviewPlan({ initial, library, hidden, choice, target, revis
       {origin && !adviceQuote && <PlaybookConditions item={origin} checks={checks}
         revision={initialRevision.current} acknowledged={acknowledged} setAcknowledged={setAcknowledged}
         locked={!!quote || busy || stale} detach={!previous && !quote ? () => { setOrigin(undefined); setAcknowledged(false) } : undefined} />}
+      {origin && !previous && !quote && !adviceQuote && intelligence && allowed &&
+        <Button size="sm" type="button" variant="outline" disabled={busy || stale} onClick={() => setAssessing(true)}>
+          <Sparkles data-icon="inline-start" />{pb("ai.assess")}
+        </Button>}
       {planningCost !== undefined && <p className="plan-info">{t("adviceCost", { cost: cost(planningCost) })}</p>}
       {stage && !failure ? <PlanSimulation stage={stage} busy={busy || stale}
         approve={approval => perform(auto.current ? "all" : "next", approval)} /> : adviceQuote ? <>
@@ -517,26 +531,7 @@ export function ChatReviewPlan({ initial, library, hidden, choice, target, revis
           {t("disabledTools", { names: unavailable.map(kind => t("kind." + kind)).join(", ") })}
           {unavailable.includes("research") && !lawReady && " " + t("researchScope")}
         </p>}
-        <fieldset className="plan-steps" disabled={busy || stale}>
-          <legend>{t(advice.length ? "advised" : "steps")}</legend>
-          {available.map((kind, index) => {
-            const checked = steps.includes(kind)
-            const name = t("kind." + kind)
-            return <div key={kind} data-selected={checked}>
-              <label>
-                <input type="checkbox" data-plan-step={kind} checked={checked} aria-label={t("select", { name })}
-                  onChange={() => select(checked ? steps.filter(item => item !== kind) : [...steps, kind])} />
-                <span>{checked && (index + 1) + ". "}{name}
-                  <small>{advice.find(step => step.kind === kind)?.reason ?? t("hint." + kind)}</small>
-                </span>
-              </label>
-              {checked && steps.length > 1 && <div className="plan-order">
-                <Button type="button" size="icon-xs" variant="ghost" aria-label={t("up", { name })} disabled={!index} onClick={() => move(index, -1)}><ArrowUp /></Button>
-                <Button type="button" size="icon-xs" variant="ghost" aria-label={t("down", { name })} disabled={index === steps.length - 1} onClick={() => move(index, 1)}><ArrowDown /></Button>
-              </div>}
-            </div>
-          })}
-        </fieldset>
+        <PlanSteps steps={steps} available={available} disabled={busy || stale} select={select} advice={advice} />
         {!steps.length && <p>{t("choose")}</p>}
         {steps.includes("memory") && manageMemory && <div className="plan-special" data-input="memory">
           <PlanMemory manage={manageMemory} value={memory} onChange={setMemory} disabled={busy || stale} />

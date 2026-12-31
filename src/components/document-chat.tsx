@@ -697,7 +697,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
           requestAnimationFrame(() => memoryButton.current?.focus({ preventScroll: true }))
         }} />}
     {planOpen && planning && agentTarget && current &&
-      <ChatReviewPlan key={current.id} hidden={hidden} initial={planning.initial} library={planning.library} target={agentTarget} revision={revision}
+      <ChatReviewPlan key={current.id} browse={browse} hidden={hidden} initial={planning.initial} library={planning.library} target={agentTarget} revision={revision}
         actorId={actorId} session={current.isDefault ? t("defaultSession") : current.name}
         conversation={current.id} options={modelOptions} initialRole={protectedRole(confirmed.briefRole)} saved={saved}
         document={confirmed} clauseId={clause?.id} manageMemory={manageMemory} negotiation={negotiation} choice={planning.choice}

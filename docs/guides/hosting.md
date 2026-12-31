@@ -181,6 +181,18 @@ Apply migration `0144` and enable document chat. The library uses the same datab
 
 Updating a playbook replaces its current version. It leaves existing copies and chat results intact. Deleting one clears the encrypted content and client association. A version marker prevents delayed requests recreating it. Playbooks belong to the organisation and author, so removing a project does not delete them. Unlinking a client removes access through that project. Back up the server secret securely before changing it. Playbooks encrypted with an unavailable key cannot be listed. To roll back, revert the web image and leave the additive migration in place.
 
+### Draft, select and check playbooks with AI
+
+Use **Chat → Tools → Playbooks** on a saved agreement. Enable a review model and permission to send questions in the project. Comparing or assessing playbooks also requires permission to send the document. Use the review plan’s model and reasoning settings to change the route. The library stays available for local checks with models off.
+
+1. Choose **Describe a playbook**. For example, write “We supply services. Our customers must pay within 14 days of receipt. We do not accept unlimited liability.” Review any unsent text prefilled from the composer. Check the exact request and maximum charge, then choose **Generate draft**. The model receives the description and permitted tools. Inspect the proposed requirements, edit the steps or parties, select an optional directory client and save explicitly.
+2. Open the library on a different agreement. Local hints favour matching types and linked clients. Use search to narrow the selection and choose **Find a playbook with AI**. Inspect the list of up to twelve candidates and the agreement before approving the comparison. Follow a quotation to the original clause or inspect a recommended plan. The back arrow returns to the same shortlist without another charge.
+3. In the saved playbook choose **Check requirements with AI**. Approve this request separately. Check each finding against its quotations and suggested next step. “No evidence found” means the review did not establish an answer. A playbook without separate requirements uses its review goal. The result stays in the open panel. Recheck after changing the agreement or playbook.
+
+Each operation uses the normal project permissions and spending limits. The cost of running the ordered plan is separate. Approving a check does not authorise drafting changes, background work or scheduling. If a response cannot be verified, check usage before starting again.
+
+The existing encrypted playbook can hold up to six requirements. No new migration is needed after `0144`. On rollback, previous images can still use older playbooks but cannot list ones carrying the new field. Keep the database and server secret. Reinstall a compatible image to recover access.
+
 ### Run approved checks in the background
 
 1. Preview a review plan, a conflict search or a recheck of an already saved revision in chat. Inspect the exact inputs, price ceiling and expiry. Choose **Run in background** for that sequence. For a guided plan, turn off pausing for new recommendations first. Dispute rounds, negotiation material and applying edits require your presence. Legal research reuses the approved source snapshot.

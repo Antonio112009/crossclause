@@ -12,7 +12,7 @@ import { runMeteredReview } from "./metered-review.ts"
 import { readReviewTrail } from "./review-trail.ts"
 import { validUuid } from "./organisations.ts"
 
-const tools: Record<PlanKind, string> = {
+export const tools: Record<PlanKind, string> = {
   integrity: "Check document structure and broken references locally.",
   scenarios: "Check applicable scenarios locally for possible gaps in protection.",
   review: "Ask AI to find contradictions and linked risks across the agreement.",
@@ -23,7 +23,7 @@ const tools: Record<PlanKind, string> = {
   negotiation: "Assess the client's proposed replacement for one sent clause and suggest a counterproposal.",
 }
 
-function catalogue(policy: AiPolicy, eligibleLaw: boolean) {
+export function catalogue(policy: AiPolicy, eligibleLaw: boolean) {
   const permitted: PlanKind[] = [...basicChecks, "memory"]
   const drafting = policy.purposes.includes("drafting")
   if (drafting && researchEnabled() && eligibleLaw && policy.fields.includes("clause")) permitted.push("research")

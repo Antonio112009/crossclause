@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useFormatter, useTranslations } from "next-intl"
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Copy, LoaderCircle, LockKeyhole, Pencil, Plus, RotateCw, Save, Search, Trash2 } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check, Sparkles, ChevronRight, Copy, LoaderCircle, LockKeyhole, Pencil, Plus, RotateCw, Save, Search, Trash2 } from "lucide-react"
 import { playbooks } from "@/app/workspace/agent-playbooks"
 import { playbookPauses, validPlaybookInput, type Playbook, type PlaybookCommand, type PlaybookData,
   type PlaybookInput, type PlaybookResult, type PlaybookRule } from "@/lib/agent-playbooks"
 import type { PlanKind, PlanTarget } from "@/lib/chat-review-plan"
+import { attackProfiles } from "@/lib/contract-attack"
+import { candidateLimit } from "@/lib/playbook-intelligence"
+import { PlaybookIntelligence, type IntelligenceAccess, type IntelligenceTask } from "./playbook-intelligence"
+import { PlanSteps } from "./plan-steps"
 import { Button } from "./ui/button"
 import "./agent-playbooks.css"
 
 type Props = {
+  intelligence?: IntelligenceAccess
+  initial: string
   target: PlanTarget
   actorId: string
   current: PlaybookInput
@@ -24,8 +30,8 @@ type Draft = { id: string; input: PlaybookInput; title: "new" | "edit" | "replac
 const normalise = (text: string) => text.trim().toLowerCase().replace(/\s+/gu, " ")
 
 // Keep version information out of the reusable fields, including on a duplicate.
-function reusable({ name, goal, role, profile, steps, clientId, contractType, rules, pause }: PlaybookInput): PlaybookInput {
-  return { name, goal, role, profile, steps, clientId, contractType, rules, pause }
+function reusable({ name, goal, role, profile, steps, clientId, contractType, rules, pause, criteria }: PlaybookInput): PlaybookInput {
+  return { name, goal, role, profile, steps, clientId, contractType, rules, pause, ...(criteria && { criteria }) }
 }
 
 function Sequence({ input }: { input: PlaybookInput }) {
@@ -92,10 +98,40 @@ function RuleFields({ rules, update }: { rules: PlaybookRule[]; update: (rules: 
   </section>
 }
 
-function Editor({ data, input, update, locked }: {
+function Criteria({ input, update }: { input: PlaybookInput; update: (change: Partial<PlaybookInput>) => void }) {
+  const t = useTranslations("playbooks.ai")
+  const criteria = input.criteria ?? []
+  const duplicate = new Set(criteria.map(normalise)).size !== criteria.length
+  return <section className="plan-special">
+    <strong>{t("criteria")} · {criteria.length}/6</strong>
+    <small>{t(criteria.length ? "criteriaHelp" : "fallback")}</small>
+    {criteria.map((value, index) => <div key={index}>
+      <div className="pb-step">
+        <strong>{t("criterion", { number: index + 1 })}</strong>
+        <Button type="button" className="ml-auto" size="icon-sm" variant="ghost"
+          aria-label={t("remove", { number: index + 1 })}
+          onClick={() => update({ criteria: criteria.length === 1 ? undefined : criteria.filter((_, i) => i !== index) })}>
+          <Trash2 />
+        </Button>
+      </div>
+      <textarea data-pi-criterion="" rows={2} maxLength={400} value={value} required dir="auto"
+        aria-label={t("criterion", { number: index + 1 })}
+        onChange={event => update({ criteria: criteria.map((text, i) => i === index ? event.target.value : text) })} />
+    </div>)}
+    {duplicate && <small role="alert">{t("duplicateCriteria")}</small>}
+    {criteria.length < 6 && <Button size="sm" type="button" variant="outline" onClick={() => update({ criteria: [...criteria, ""] })}>
+      <Plus data-icon="inline-start" />{t("add")}
+    </Button>}
+  </section>
+}
+
+function Editor({ data, input, update, locked, available }: {
+  available: readonly PlanKind[]
   data: PlaybookData; input: PlaybookInput; update: (change: Partial<PlaybookInput>) => void; locked: boolean
 }) {
   const t = useTranslations("playbooks")
+  const plan = useTranslations("reviewPlan")
+  const attack = useTranslations("contractAttack")
   return <fieldset className="pb-form" disabled={locked}>
     <label>{t("name")}
       <input data-playbook-name="" placeholder={t("example")} required maxLength={100} value={input.name}
@@ -106,6 +142,7 @@ function Editor({ data, input, update, locked }: {
         onChange={event => update({ goal: event.target.value })} />
     </label>
     <small>{t("saveHint")}</small>
+    <Criteria input={input} update={update} />
     <label>{t("scope")}
       <select data-playbook-client="" value={input.clientId ?? ""}
         onChange={event => update({ clientId: event.target.value || null })}>
@@ -124,7 +161,22 @@ function Editor({ data, input, update, locked }: {
         {t("thisType", { type: data.contractType })}
       </Button>}
     <Sequence input={input} />
-    <small>{t("sequenceHint")}</small>
+    <details className="pi-edit-steps">
+      <summary>{t("ai.adjust")}</summary>
+      <PlanSteps steps={input.steps} available={[...input.steps, ...available.filter(kind => !input.steps.includes(kind))]}
+        select={steps => update({ steps })} />
+      {!input.steps.length && <p>{plan("choose")}</p>}
+      <label>{plan("role")}
+        <select value={input.role} onChange={event => update({ role: event.target.value === "client" ? "client" : "supplier" })}>
+          <option value="supplier">{attack("supplier")}</option><option value="client">{attack("client")}</option>
+        </select>
+      </label>
+      {input.steps.includes("attack") && <label>{plan("profile")}
+        <select value={input.profile} onChange={event => update({ profile: event.target.value as PlaybookInput["profile"] })}>
+          {attackProfiles.map(id => <option key={id} value={id}>{attack("profiles." + id + ".name")}</option>)}
+        </select>
+      </label>}
+    </details>
     <label>{t("pauseLabel")}
       <select data-playbook-pause="" value={input.pause}
         onChange={event => update({ pause: event.target.value as PlaybookInput["pause"] })}>
@@ -135,13 +187,16 @@ function Editor({ data, input, update, locked }: {
   </fieldset>
 }
 
-export function AgentPlaybooks({ target, actorId, current, origin, available, onApply, close }: Props) {
+export function AgentPlaybooks({ target, actorId, current, origin, available, onApply, close, intelligence, initial }: Props) {
   const t = useTranslations("playbooks")
   const plan = useTranslations("reviewPlan")
   const fmt = useFormatter()
   const [data, setData] = useState<PlaybookData>()
   const [error, setError] = useState<Failure>()
   const [query, setQuery] = useState("")
+  const [task, setTask] = useState<IntelligenceTask>()
+  const [shortlist, setShortlist] = useState<Extract<IntelligenceTask, { action: "recommend" }>>()
+  const canRead = !!intelligence && available.includes("review")
   const [selected, setSelected] = useState<Playbook>()
   const [draft, setDraft] = useState<Draft>()
   const [confirm, setConfirm] = useState<"delete" | "replace">()
@@ -161,7 +216,11 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
   function back() {
     if (confirm) setConfirm(undefined)
     else if (draft) setDraft(undefined)
-    else if (selected) inspect()
+    else if (selected) {
+      inspect()
+      setTask(shortlist)
+      setShortlist(undefined)
+    }
     else close()
   }
   function begin(title: Draft["title"], source: PlaybookInput, base?: Playbook) {
@@ -172,6 +231,7 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
     setDraft({ id: base?.id ?? crypto.randomUUID(), title, base, input })
   }
   function fail(status: Failure) {
+    setShortlist(undefined)
     if (draft && status === "unavailable") {
       setConfirm(undefined)
     } else {
@@ -195,7 +255,7 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
     if (body.current) body.current.scrollTop = 0
     if (draft) body.current?.querySelector<HTMLInputElement>("[data-playbook-name]")?.focus()
     else body.current?.focus({ preventScroll: true })
-  }, [draft?.title, selected?.id, error])
+  }, [draft?.title, selected?.id, error, task])
 
   async function send(command: PlaybookCommand) {
     if (lock.current) return
@@ -206,6 +266,7 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
       if (!live.current) return
       if (result.status !== "ok") return fail(result.status)
       setData(result.data)
+      setShortlist(undefined)
       setError(undefined)
       if (command.action === "list" && draft) {
         // The write may already have committed. Reconcile its stable id and
@@ -253,11 +314,26 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
   const name = (item: PlaybookInput) => item.clientId ? data?.clients.find(c => c.id === item.clientId)?.name : t("organisation")
   const scope = (item: Playbook) => [name(item), item.contractType].filter(Boolean).join(" · ")
   const matches = (item: Playbook) => !!data?.contractType && normalise(item.contractType) === normalise(data.contractType)
-  const found = data?.items.filter(item => normalise([item.name, scope(item), item.goal, ...item.rules.map(rule => rule.name)]
-    .join(" ")).includes(normalise(query))).sort((a, b) => Number(matches(b)) - Number(matches(a)))
+  const eligible = (item: Playbook) => item.steps.every(kind => available.includes(kind))
+  const rank = (item: Playbook) => eligible(item) ? Number(matches(item)) * 2 + Number(!!item.clientId) : -1
+  const found = data?.items.filter(item => normalise([item.name, scope(item), item.goal, ...item.criteria ?? [], ...item.rules.map(rule => rule.name)]
+    .join(" ")).includes(normalise(query))).sort((a, b) => rank(b) - rank(a))
+  const candidates = found?.filter(eligible) ?? []
   const missing = selected?.steps.filter(kind => !available.includes(kind)) ?? []
   const original = origin && data?.items.find(item => item.id === origin.id && item.version === origin.version)
   const replacing = confirm === "replace" ? draft?.base : selected
+  if (task && intelligence) return <PlaybookIntelligence access={intelligence} task={task}
+    close={() => setTask(undefined)}
+    inspect={(item, saved) => {
+      if (task.action === "recommend") setShortlist({ ...task, saved })
+      setTask(undefined)
+      inspect(item)
+    }}
+    edit={input => {
+      setTask(undefined)
+      setNotice(undefined)
+      setDraft({ id: crypto.randomUUID(), input: reusable(input), title: "new" })
+    }} />
   const title = draft?.title ?? (selected ? "open" : "library")
   return <section className="review-plan pb-library" data-review-plan="" data-playbook-library="" aria-label={t("library")} aria-busy={busy}>
     <header>
@@ -274,13 +350,22 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
           <RotateCw data-icon="inline-start" />{t("reload")}
         </Button>
       </> : !data ? <p role="status">{t("loading")}</p> : draft ?
-        <Editor data={data} input={draft.input} locked={busy || !!confirm}
-          update={values => setDraft({ ...draft, input: { ...draft.input, ...values } })} /> :
+        <Editor data={data} available={available} input={draft.input} locked={busy || !!confirm}
+          update={values => setDraft({ ...draft, input: reusable({ ...draft.input, ...values }) })} /> :
         selected ? <article className="pb-detail" data-playbook-detail={selected.id}>
           <h4>{t("active", { name: selected.name, version: selected.version })}</h4>
           <p>{scope(selected)}</p>
           <small>{fmt.dateTime(new Date(selected.updatedAt), { dateStyle: "medium", timeStyle: "short" })} UTC</small>
           <p dir="auto" className="plan-goal">{selected.goal}</p>
+          <section className="plan-history">
+            <strong>{t("ai.criteria")}</strong>
+            {selected.criteria ? <ol className="pi-list">{selected.criteria.map((text, i) =>
+              <li dir="auto" key={i}>{text}</li>)}</ol> : <small>{t("ai.fallback")}</small>}
+            {canRead && <Button size="sm" variant="outline" type="button" disabled={busy || !!confirm} data-pi-assess=""
+              onClick={() => setTask({ action: "assess", item: selected })}>
+              <Sparkles data-icon="inline-start" />{t("ai.assess")}
+            </Button>}
+          </section>
           <Sequence input={selected} />
           {missing.length > 0 && <p role="alert" data-playbook-unavailable="">
             {plan("disabledTools", { names: missing.map(kind => plan("kind." + kind)).join(", ") })}
@@ -305,7 +390,13 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
           </div>
         </article> : <>
           <p className="pb-step plan-info"><LockKeyhole size={14} aria-hidden="true" />{t("private")}</p>
-          <Button type="button" size="sm" onClick={() => begin("new", current)} data-playbook-new=""
+          {!intelligence && <small>{t("ai.missingModel")}</small>}
+          {intelligence && !canRead && <small>{t("ai.needsDocument")}</small>}
+          {intelligence && <Button type="button" size="sm" data-pi-draft="" disabled={busy}
+            onClick={() => setTask({ action: "draft", initial: initial.slice(0, 6000) })}>
+            <Sparkles data-icon="inline-start" />{t("ai.draft")}
+          </Button>}
+          <Button type="button" size="sm" variant={intelligence ? "outline" : "default"} onClick={() => begin("new", current)} data-playbook-new=""
             disabled={busy || !current.steps.length || !name(current)}>
             <Plus data-icon="inline-start" />{t("create")}
           </Button>
@@ -319,6 +410,13 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
               <Search aria-hidden="true" size={15} /><input type="search" data-playbook-search="" value={query} aria-label={t("search")}
                 placeholder={t("search")} onChange={event => setQuery(event.target.value)} />
             </label>
+            {canRead && candidates.length > 0 && <>
+              <Button type="button" size="sm" variant="outline" data-pi-recommend="" disabled={busy}
+                onClick={() => setTask({ action: "recommend", items: candidates.slice(0, candidateLimit) })}>
+                <Sparkles data-icon="inline-start" />{t("ai.recommend")}
+              </Button>
+              {candidates.length > candidateLimit && <small>{t("ai.narrow", { count: candidateLimit })}</small>}
+            </>}
             <ul aria-label={t("library")}>
               {found?.map(item => <li key={item.id}>
                 <Button type="button" variant="ghost" data-playbook-item={item.id} disabled={busy} onClick={() => inspect(item)}>
@@ -326,7 +424,8 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
                     <strong dir="auto">{t("active", { name: item.name, version: item.version })}</strong>
                     <span>{scope(item)}</span>
                     <small>{t("checks", { count: item.steps.length })} · {t("conditions", { count: item.rules.length })}</small>
-                    {matches(item) && <small className="pb-step pb-success"><Check size={13} aria-hidden="true" />{t("matches")}</small>}
+                    {item.clientId && eligible(item) && <small className="pb-step pb-success"><Check size={13} aria-hidden="true" />{t("ai.linked")}</small>}
+                    {matches(item) && eligible(item) && <small className="pb-step pb-success"><Check size={13} aria-hidden="true" />{t("matches")}</small>}
                   </span>
                   <ChevronRight data-icon="inline-end" />
                 </Button>
