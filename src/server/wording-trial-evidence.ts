@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { NodeKey, ProjectMap } from "../lib/project-link-map.ts"
+import { optionIds, type OptionRequest } from "../lib/wording-options.ts"
 import { trialBlocker, trialPaths, type TrialFinding, type TrialRequest } from "../lib/wording-trial.ts"
 import { exact } from "./agent-suggestions.ts"
 import { outputLimit } from "./openai.ts"
@@ -28,7 +29,7 @@ export function trialInstructions(locale: TrialRequest["locale"]) {
 
 // Only the selected agreement is inspected in full. Following the two walks
 // from the tested clause keeps unrelated text in other agreements private.
-export function trialEvidence(map: ProjectMap, request: TrialRequest) {
+export function trialEvidence(map: ProjectMap, request: TrialRequest | OptionRequest) {
   const paths = trialPaths(map, request.root)
   const root = request.root.split(":")[0]
   const passages = new Map<string, { key: NodeKey; text: string }>()
@@ -52,22 +53,40 @@ export function trialEvidence(map: ProjectMap, request: TrialRequest) {
     const types = link.semantic ? [...link.types, "semantic"] : link.types
     indexed.get(aliases.get(link.from)!)!.links.push({ to: aliases.get(link.to)!, types })
   }
-  const { role, original, replacement } = request
-  const change = { key: aliases.get(request.root), original, replacement }
+  const { role, original } = request
+  const change = { key: aliases.get(request.root), original, ...("alternatives" in request
+    ? { alternatives: request.alternatives.map((text, index) => ({ id: optionIds[index], text })) }
+    : { replacement: request.replacement }) }
   const input = JSON.stringify({ role, change, clauses })
   const incomplete = !!trialBlocker(map, request.root, paths)
   return { input, documents, links, passages, incomplete }
 }
 
-export function parseTrial(text: string, replacement: string, passages: ReturnType<typeof trialEvidence>["passages"]): TrialFinding[] | null {
+export type Passages = ReturnType<typeof trialEvidence>["passages"]
+
+// The number of separators outside strings must agree with the number of
+// object members after parsing. JSON.parse alone silently drops duplicate keys.
+export function reviewReply(text: string): unknown {
   if (typeof text !== "string" || text.length > 65_000) return null
-  let reply: unknown
-  try { reply = JSON.parse(text) } catch { return null }
-  if (!exact(reply, ["findings"]) || !Array.isArray(reply.findings) || reply.findings.length > maxFindings) return null
-  // Reject duplicate wire keys even where JSON.parse discarded one.
-  if (text.replace(/"(?:[^"\\]|\\.)*"/gu, "").split(":").length - 1 !== 1 + fields.length * reply.findings.length) return null
+  let members = 0
+  try {
+    const reply = JSON.parse(text, (_, value) => {
+      if (value && typeof value === "object" && !Array.isArray(value)) members += Object.keys(value).length
+      return value
+    })
+    return text.replace(/"(?:[^"\\]|\\.)*"/gu, "").split(":").length - 1 === members ? reply : null
+  } catch { return null }
+}
+
+export function parseTrial(text: string, replacement: string, passages: Passages): TrialFinding[] | null {
+  const reply = reviewReply(text)
+  return exact(reply, ["findings"]) ? trialFindings(reply.findings, replacement, passages) : null
+}
+
+export function trialFindings(rows: unknown, replacement: string, passages: Passages): TrialFinding[] | null {
+  if (!Array.isArray(rows) || rows.length > maxFindings) return null
   const findings: TrialFinding[] = []
-  for (const row of reply.findings) {
+  for (const row of rows) {
     if (!exact(row, fields)) return null
     const { target, kind, alternative, quote } = row
     const saved = typeof target === "string" && passages.get(target)

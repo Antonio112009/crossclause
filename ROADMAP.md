@@ -270,7 +270,7 @@ Expand a work package to inspect individual checks. Ticks follow the [evidence r
 - [ ] [REV-008](docs/requirements/review.md#rev-008) Edit language · `draft` · `untested`
 - [ ] [REV-009](docs/requirements/review.md#rev-009) Compare company policy and deal terms · `draft` · `untested`
 - [ ] [REV-017](docs/requirements/review.md#rev-017) Check alignment with earlier agreements · `draft` · `partial`
-- [ ] [REV-018](docs/requirements/review.md#rev-018) Assess balance and compare alternatives · `draft` · `untested`
+- [ ] [REV-018](docs/requirements/review.md#rev-018) Assess balance and compare alternatives · `draft` · `partial`
 - [ ] [REV-019](docs/requirements/review.md#rev-019) Inspect a revision in Contract Overview · `draft` · `untested`
 - [ ] [REV-020](docs/requirements/review.md#rev-020) Track open questions with triggers · `draft` · `untested`
 - [ ] [UX-002](docs/requirements/interface.md#ux-002) Discuss and translate independently of document language · `draft` · `untested`
