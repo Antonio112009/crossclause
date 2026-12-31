@@ -8,7 +8,7 @@ Our first goal is a contract that two people can edit, explain and export confid
 
 [View the verification checklist ↓](#progress)
 
-M0 is the active milestone. A team can already work on a shared draft, follow clause references and review saved versions on a self-hosted installation. The checklist tracks which individual requirements have passed current verification and what remains before the milestone passes.
+**M1 is the current focus.** The [verification checklist](#progress) confirms the M0 requirements for local drafting, collaboration and export. We are now connecting review tools to the wording people are editing. The [workspace walkthrough](docs/workspace.md#one-question) shows the proposed journey from a question about a clause to a decision. The M1 pilot still depends on end-to-end acceptance and independent assessment.
 
 | Stage | What success looks like | Status |
 | --- | --- | --- |

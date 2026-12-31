@@ -48,15 +48,19 @@ Decision of 19 December 2026: keep the restrained blue direction of [UX-010](req
 
 | Row | Height | Contents |
 | --- | --- | --- |
-| Workspace bar | 48 px | Brand, organisation and project path, Share, Preview, Download, Commands, account menu with interface theme and language |
+| Workspace bar | 48 px | Brand, [workspace path](requirements/interface.md#ux-013), [Overview](requirements/review.md#rev-019), Share, Commands and account menu |
 | Contract tabs | 40 px | Open contracts. The active tab has a details control. No save state |
 | Editing toolbar | 48 px | File and View menus, undo and redo, formatting, Insert, Clause and panel toggle ([UX-014](requirements/interface.md#ux-014)) |
-| Work area | Remaining | Outline, sheet and right panel with keyboard-accessible resize handles. The right panel has Clause, Questions and Checks tabs ([UX-007](requirements/interface.md#ux-007)), and later Chat ([UX-016](requirements/interface.md#ux-016)) |
+| Work area | Remaining | Outline, sheet and resizable [inspector](requirements/interface.md#ux-007) with Clause, Questions, Checks and [Chat](requirements/interface.md#ux-016) |
 | Status bar | 32 px | Save state, revision, colleagues, current clause and open questions |
 
 Row actions in the outline appear on hover and focus: a drag handle and a menu with rename, add, move and delete. At 1024 px the outline starts closed and workspace-bar actions show icons with labels as tooltips.
 
 Status chips without their own role use a neutral surface: #EFF2F7 in light and #2A3A55 in dark. The warning surface is #FFF6E5 in light and #3A2E14 in dark. Check text contrast on both.
+
+**Proposed M1 layout to test.** Keep the agreement visible on entry. Compare the [navigation tree](requirements/interface.md#ux-013) opened from the top path with the same tree pinned on the left. Preserve separate controls for the outline and the inspector. Keep Preview and Download together in the existing toolbar. Give Overview a visible label and a short indication of unseen activity. When the author opens a change, show the author’s initials in the margin and the previous text on demand. Never put a permanent second dashboard beside the chat.
+
+Use separate optional overlays for changes and [balance](requirements/review.md#rev-018). Test blue for our side, violet for the counterparty and grey for neutral, with named parties and strength in text. Keep amber and red for warnings. Show both parties for mixed effects and a question mark for insufficient information. Test the legend in both themes and without colour. Compare the usability of these labels with a signed scale from −3 to +3 before choosing one.
 
 ## Workspace shell
 
@@ -68,7 +72,7 @@ Decision of 24 December 2026: quick search uses the same dialogue as the editor�
 
 ## Link map
 
-The [link map](requirements/connections.md#lnk-012) uses the blue workspace surface. The reference graph groups draggable clause cards inside dashed contract boundaries. Arrows run from the wording making a reference to its target. Keep the selected text beside the canvas. Label the direction explicitly when switching to edit impact, where the reader follows possible consequences instead. A change to delivery can affect acceptance, which in turn can affect support. Solid curves join the selected card to its direct neighbours. A dashed branch joins an indirect result to the next clause on its route. Keep the words that establish the relationship on the card. On narrow screens the headings and named routes carry the same meaning without the diagram.
+Keep the three [map modes](requirements/connections.md#lnk-012) in a single switch above the blue workspace. Project groups agreements. Clause shows draggable cards inside dashed contract boundaries. Arrows point to the cited clause. Impact labels the direction of consequences explicitly. A change to delivery can affect acceptance, which in turn can affect support. Solid curves join direct neighbours and dashed branches show indirect paths. Keep the words establishing each relationship on the card and the selected text beside the canvas. On narrow screens use headings and named routes to convey the same information.
 
 In the [inspector](requirements/interface.md#ux-007), lead with the current clause number and title. Keep the stable ID secondary and the map action nearby. Use distinct group headings for references and affected clauses. Keep the same visual distinction for indirect dependencies as on the map.
 
