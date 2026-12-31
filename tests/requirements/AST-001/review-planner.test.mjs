@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
 import test from "node:test"
+import { reviewPriorities } from "../../../src/lib/chat-review-plan.ts"
 import { suggestReviewSteps as suggest } from "../../../src/lib/review-planner.ts"
 import { parsePlannerSteps as parse, runReviewPlanner } from "../../../src/server/review-planner.ts"
 
@@ -43,6 +44,24 @@ test("AST-001 allow only distinct review checks with short reasons, keeping mode
   assert.deepEqual(parse(JSON.stringify({ steps })), steps)
   assert.equal(parse(JSON.stringify({ steps: [...steps, step] })), null)
   assert.equal(parse(JSON.stringify({ steps: [step, step] })), null)
+})
+
+test("AST-001 combine identical risks across checks while preserving distinct evidence and decisions", () => {
+  const evidence = [{ revision: 2, clause: "invoice", quote: "14 days" }, { revision: 2, clause: "terms", quote: "30 days" }]
+  const finding = { kind: "risk", title: "Payment", severity: "medium", risk: "Delay", question: "When?", evidence, edits: [] }
+  const other = { ...finding, severity: "high", evidence: evidence.toReversed(), edits: [{ status: "pending" }] }
+  const review = { review: { findings: [finding, { ...finding, risk: "Interest" }] } }
+  const attack = { review: { findings: [other, { ...finding, evidence: [evidence[0]] }] } }
+  const group = [review, attack]
+  const { decisions, count } = reviewPriorities(group)
+  assert.equal(count, 3)
+  assert.equal(decisions.length, 3)
+  assert.equal(decisions[0].finding, other)
+  assert.deepEqual(decisions[0].sources, [attack, review])
+  other.edits[0].status = "accepted"
+  assert.equal(reviewPriorities(group).decisions[0].finding, finding)
+  finding.edits = [{ status: "rejected" }]
+  assert.equal(reviewPriorities(group).decisions.length, 2)
 })
 
 test("AST-001 discard the entire planner answer for malformed JSON or untrusted tool arguments", () => {

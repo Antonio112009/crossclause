@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { AttackProfile } from "./contract-attack.ts"
-import type { Conversation } from "./document-conversation.ts"
+import type { ChatMessage, Conversation } from "./document-conversation.ts"
 import type { ModelChatOptions, ModelResult, ReasoningDepth } from "./model-chat.ts"
 
 export const planKinds = ["integrity", "scenarios", "review", "attack"] as const
@@ -30,6 +30,25 @@ export type PlanRecord = {
   maxPence: number
   local?: { checked: number; attention: number }
 }
+const severity = { high: 0, medium: 1, low: 2 }
+
+// Only collapse corroborating reports in the summary. Keep the original turns,
+// disputes and edit decisions separate, even if the evidence is identical.
+export function reviewPriorities(group: ChatMessage[]) {
+  const entries = group.flatMap(message => (message.review?.findings ?? []).map(finding => ({ finding, message })))
+    .sort((a, b) => severity[a.finding.severity] - severity[b.finding.severity])
+  const buckets = Map.groupBy(entries, ({ finding }) => {
+    const citations = finding.evidence.map(item => JSON.stringify([item.revision, item.clause, item.quote])).sort()
+    return JSON.stringify([finding.kind, finding.title, finding.risk, finding.question, citations])
+  })
+  const decisions = Array.from(buckets.values()).flatMap(items => {
+    const pending = items.find(({ finding }) => !finding.edits.length || finding.edits.some(edit => edit.status === "pending"))
+    if (!pending) return []
+    return [{ ...pending, sources: [...new Set(items.map(item => item.message))] }]
+  }).sort((a, b) => severity[a.finding.severity] - severity[b.finding.severity])
+  return { count: buckets.size, decisions }
+}
+
 export type PlanDispatch = { approval: string; index: number }
 export type PlanCall = {
   provider: string

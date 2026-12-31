@@ -70,6 +70,9 @@
   color: var(--soft); font-weight: 400; font-size: 12px;
 }
 .plan-settings .plan-model { grid-column: 1 / -1; }
+@container dialogue (max-width: 390px) {
+  .plan-settings { grid-template-columns: minmax(0, 1fr); }
+}
 .plan-settings select { font-size: 13px; }
 .plan-goal { white-space: pre-wrap; margin-bottom: 10px; }
 .plan-total { font-size: 14px; font-weight: 550; padding-block: 4px; }
