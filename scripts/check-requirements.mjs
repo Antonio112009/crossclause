@@ -34,7 +34,7 @@ for (const [path,raw] of docs) {
     }
     const target = file ? relative(root,resolve(root,path,'..',file)) : path
     if (target === 'LICENSE' && !id && existsSync(join(root,target))) continue
-    if (/^docs\/assets\/[a-z0-9-]+\.svg$/.test(target) && !id && existsSync(join(root,target))) continue
+    if (/^docs\/assets\/[a-z0-9-]+\.(?:svg|png)$/.test(target) && !id && existsSync(join(root,target))) continue
     if (!docs.has(target) || (id && !docs.get(target).includes('<a id="'+id+'"></a>')))
       errors.push(path+' broken link '+link)
   }

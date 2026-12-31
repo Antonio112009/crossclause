@@ -211,6 +211,17 @@ test('invalid inputs never replace the latest valid report',t=>{
   assert.equal(readdirSync(join(cwd,'.verification/history')).length,1)
 })
 
+test('PNG links accept existing screenshots and reject missing files and fragments',t=>{
+  const {cwd,put,run}=fixture(t)
+  mkdirSync(join(cwd,'docs/assets'))
+  put('README.md','![Editor](docs/assets/editor.png)')
+  run(2)
+  put('docs/assets/editor.png','')
+  run()
+  put('README.md','![Editor](docs/assets/editor.png#missing)')
+  run(2)
+})
+
 test('roadmap catches missing, duplicate and wrong-stage assignments',t=>{
   const {run,put}=fixture(t)
   const entry='| A · Example | None | ABC-001 | Proof |'
