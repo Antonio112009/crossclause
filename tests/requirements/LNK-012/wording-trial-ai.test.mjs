@@ -34,6 +34,9 @@ test("LNK-012 only alias the proposed change, its agreement and connected extern
   assert.deepEqual(body.clauses.map(row => row.text), [original, "Payment in advance.", quote])
   assert.deepEqual(body.clauses[2].links, [{ to: "C1", types: ["semantic"] }])
   assert(trialEvidence({ ...map, unresolved: [{ from: root }] }, request).incomplete)
+  assert(trialEvidence({ ...map, unresolved: [{ from: "secret/one:payment" }] }, request).incomplete)
+  assert(trialEvidence({ ...map, unresolved: [{ from: "secret/two:services" }] }, request).incomplete)
+  assert(!trialEvidence({ ...map, unresolved: [{ from: "secret/two:payment" }] }, request).incomplete)
   assert.match(trialInstructions("ru"), /in Russian/)
 })
 

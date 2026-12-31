@@ -57,7 +57,10 @@ function Assessment({ trial, locate, selected }: Panels) {
   const s = useTranslations("proposalImpact.semantic")
   const m = useTranslations("memoryDashboard")
   const model = useTranslations("modelChat")
-  const { result, pending, dirty } = trial
+  const { result, pending, dirty, blocker } = trial
+  if (blocker) return <p className="link-warning" role="status" data-trial-blocker="">
+    {t("broken", { document: blocker.contract.title, number: blocker.clause.number, title: blocker.clause.title })}
+  </p>
   if (dirty) return <p className="wt-note">{t("dirty")}</p>
   return <div className="wt-ai" data-trial-ai={pending ?? result?.status ?? "idle"}>
     {pending ? <p role="status">{s(pending)}</p> : !result ? <>
@@ -143,7 +146,6 @@ export function WordingTrial({ trial, selected, close, locate }: Panels & { clos
       {invalidLength ? <p role="status">{t("tooLong", { limit: trialLimit })}</p> :
         trial.valid ? <Comparison original={trial.original} wording={trial.wording.trim()} /> :
           <p className="wt-note">{t("hint", { count: trial.paths.size })}</p>}
-      {trial.view.unresolved.length > 0 && <p className="link-warning">{t("broken")}</p>}
     </div>
     {trial.valid && !invalidLength && <>
       <Assessment trial={trial} locate={locate} selected={selected} />

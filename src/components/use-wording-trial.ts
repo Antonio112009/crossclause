@@ -5,7 +5,7 @@ import { useMemo, useState } from "react"
 import { useLocale } from "next-intl"
 import { inspectWordingTrial } from "@/app/workspace/wording-trial"
 import { localTrial } from "@/lib/wording-local"
-import { trialLimit, trialMap, trialPaths, type TrialKind, type TrialResult, type TrialRole } from "@/lib/wording-trial"
+import { trialBlocker, trialLimit, trialMap, trialPaths, type TrialKind, type TrialResult, type TrialRole } from "@/lib/wording-trial"
 import type { NodeKey, ProjectMap, ProjectMapContract, ProjectMapNode } from "@/lib/project-link-map"
 
 type Entry = { clause: ProjectMapNode; contract: ProjectMapContract }
@@ -39,6 +39,7 @@ export function useWordingTrial(map: ProjectMap, all: Map<NodeKey, Entry>, initi
 
   const root = trial?.root
   const paths = useMemo(() => root && trialPaths(map, root), [map, root])
+  const missing = root && paths && trialBlocker(map, root, paths)
   const replacement = trial?.wording.trim() ?? ""
   const changed = !!trial && !!replacement && replacement !== trial.original.trim()
   const valid = changed && replacement.length <= trialLimit
@@ -63,7 +64,7 @@ export function useWordingTrial(map: ProjectMap, all: Map<NodeKey, Entry>, initi
   }
   async function review(approval?: string) {
     const { projectId, editor } = map
-    if (!trial || trial.pending || !valid || !entry?.contract.revision || !editor || !projectId || !map.trialStamp || map.workingChanges) return
+    if (!trial || trial.pending || !valid || missing || !entry?.contract.revision || !editor || !projectId || !map.trialStamp || map.workingChanges) return
     const waiting: Experiment = { ...trial, result: undefined, pending: approval ? "running" : "pricing" }
     set(waiting)
     const result = await inspectWordingTrial(editor.organisationId, editor.actorId, {
@@ -78,6 +79,7 @@ export function useWordingTrial(map: ProjectMap, all: Map<NodeKey, Entry>, initi
     start: (key: NodeKey) => set(begin(key)), close: () => set(undefined),
     active: trial && entry && paths && view && {
       ...trial, entry, paths, view, valid, changed, local, marks, all, dirty: map.workingChanges, update, review,
+      blocker: missing && all.get(missing),
       clear: () => update({}), reset: () => update({ wording: trial.original }),
     },
   }

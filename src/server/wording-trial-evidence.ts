@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { NodeKey, ProjectMap } from "../lib/project-link-map.ts"
-import { trialPaths, type TrialFinding, type TrialRequest } from "../lib/wording-trial.ts"
+import { trialBlocker, trialPaths, type TrialFinding, type TrialRequest } from "../lib/wording-trial.ts"
 import { exact } from "./agent-suggestions.ts"
 import { outputLimit } from "./openai.ts"
 import { cited, explanation } from "./semantic-impact-evidence.ts"
@@ -55,7 +55,7 @@ export function trialEvidence(map: ProjectMap, request: TrialRequest) {
   const { role, original, replacement } = request
   const change = { key: aliases.get(request.root), original, replacement }
   const input = JSON.stringify({ role, change, clauses })
-  const incomplete = map.unresolved.some(link => aliases.has(link.from))
+  const incomplete = !!trialBlocker(map, request.root, paths)
   return { input, documents, links, passages, incomplete }
 }
 

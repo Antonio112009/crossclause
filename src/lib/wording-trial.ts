@@ -30,6 +30,13 @@ export type TrialResult =
 
 type Route = { direction: "incoming" | "outgoing"; via: NodeKey[] }
 
+// The review includes the entire source agreement, even clauses off the
+// visible path. Identify the first gap before offering a paid assessment.
+export function trialBlocker(map: ProjectMap, root: NodeKey, paths: ReadonlyMap<NodeKey, Route>) {
+  const prefix = root.split(":")[0] + ":"
+  return map.unresolved.find(link => link.from.startsWith(prefix) || paths.has(link.from))?.from
+}
+
 // Keep the two walks separate. A second clause referring to the same definition
 // is not necessarily affected by an edit to the first one.
 export function trialPaths(map: ProjectMap, root: NodeKey) {

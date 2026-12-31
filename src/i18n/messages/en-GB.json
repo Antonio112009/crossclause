@@ -22,7 +22,7 @@
     "noLocal": "No local rule matched. Other risks may remain, including in clauses without a reference.",
     "via": "Via {path}",
     "locate": "Locate {title} on the map",
-    "broken": "Some references could not be resolved. Check the missing links before relying on this preview.",
+    "broken": "Before AI review, fix the unresolved reference in {document}, § {number} {title}. Local checks are still available.",
     "dirty": "The working draft differs from the saved agreement. Wait for the draft to save before requesting AI review.",
     "tooLong": "Each version must be at most {limit} characters for this preview.",
     "quote": "Preview AI review and cost",
