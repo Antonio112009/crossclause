@@ -16,6 +16,7 @@ export type PlanKind = typeof planKinds[number]
 export type PlanTarget = Pick<ModelChatOptions, "organisationId" | "projectId" | "contractId">
 export type PlannerRequest = {
   conversation: string
+  after?: string
   revision: number
   goal: string
   locale: "en-GB" | "ru"
@@ -35,6 +36,10 @@ export type ReviewPlanRequest = Omit<PlannerRequest, "route" | "depth"> & {
 }
 export type PlanRecord = {
   id: string
+  /** Previous plan's last completed request. Omitted on an initial review. */
+  after?: string
+  next?: string
+  remainderPence?: number
   stepIndex: number
   steps: PlanKind[]
   revision: number
@@ -78,6 +83,7 @@ export type PlanStepQuote = { kind: PlanKind; maxPence: number; call?: PlanCall;
 export type PlanPreview = {
   status: "preview"
   id: string
+  priorPence?: number
   approval: string
   expires: string
   quotes: PlanStepQuote[]

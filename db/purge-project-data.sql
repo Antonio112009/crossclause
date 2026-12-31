@@ -11,7 +11,7 @@ DECLARE
     'clause_rationale', 'clause_reply_receipt', 'semantic_link', 'contract_clause_link', 'contract_clause_search',
     'contract_edit_receipt', 'contract_experience_check', 'contract_favourite', 'contract_legal_bookmark',
     'contract_tag', 'contract_test_run', 'contract_test_run_slot', 'contract_test',
-    'document_conversation_turn', 'negotiation_round',
+    'review_continuation', 'document_conversation_turn', 'negotiation_round',
     'dispute_simulation', 'document_export_event', 'word_export_event', 'drafting_question_decision',
     'integrity_assignment_receipt', 'integrity_finding_assignment', 'integrity_finding_decision', 'integrity_run_receipt',
     'project_access_event', 'project_client', 'project_client_link_event', 'project_grant', 'project_invitation',

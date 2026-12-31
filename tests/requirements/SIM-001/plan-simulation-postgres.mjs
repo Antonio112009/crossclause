@@ -162,6 +162,45 @@ try {
   assert.equal(calls.length, 11)
   assert.equal((await readAiPolicy(pool, scope)).spentPence, 11)
   assert.equal((await perform(changed)).status, "stale")
+
+  // A paid round has no chat receipt until the final assessment. Its parent
+  // must still be unavailable to a competing local continuation.
+  onDispatch = undefined
+  await save(3, quote)
+  const review = { conversation: randomUUID(), revision: 4 }
+  assert(await startDocumentConversation(pool, scope, review.conversation, "Adaptive dispute"))
+  const local = { ...review, issue: undefined, steps: ["integrity"] }
+  const preview = await run(undefined, local)
+  assert.equal(preview.status, "preview")
+  const saved = await run({ approval: preview.approval, index: 0 }, local)
+  assert.equal(saved.status, "completed")
+  const after = saved.conversation.messages.at(-2).id
+  const dispute = { ...review, after, steps: ["simulation"] }
+  const competing = { ...local, after, steps: ["scenarios"] }
+  const simulation = await run(undefined, dispute)
+  const alternative = await run(undefined, competing)
+  assert.equal(simulation.status, "preview")
+  assert.equal(alternative.status, "preview")
+  assert.equal(alternative.maxPence, 0)
+  const proceed = stageApproval => run({ approval: simulation.approval, index: 0, stageApproval }, dispute)
+  const start = await proceed()
+  assert.equal(start.status, "stage")
+  const second = await proceed(start.preview.approval)
+  assert.equal(second.status, "stage")
+  assert.equal(second.pence, 2)
+  const rejected = await run({ approval: alternative.approval, index: 0 }, competing)
+  const repriced = await run(undefined, competing)
+  for (const result of [rejected, repriced]) assert(["stale", "duplicate", "busy"].includes(result.status), result.status)
+  assert.equal(calls.length, 13)
+  const final = await proceed(second.preview.approval)
+  assert.equal(final.status, "stage")
+  const completed = await proceed(final.preview.approval)
+  assert.equal(completed.status, "completed")
+  assert.equal(completed.pence, 5)
+  assert.deepEqual(completed.conversation.messages.filter(m => m.plan).map(m => m.plan.steps[m.plan.stepIndex]),
+    ["integrity", "simulation"])
+  assert.equal(calls.length, 16)
+  assert.equal((await readAiPolicy(pool, scope)).spentPence, 16)
 } finally {
   transport.mock.restore()
   await pool.end()

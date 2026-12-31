@@ -17,15 +17,17 @@ import type { ContractScope } from "./contracts.ts"
 import { documentConversationsEnabled, recordLocalPlanTurn } from "./document-conversations.ts"
 import { modelCatalogue } from "./model-catalogue.ts"
 import { runModelQuestion } from "./model-chat.ts"
-import { validUuid, withOrganisationRead } from "./organisations.ts"
+import { claimContinuation, readReviewTrail } from "./review-trail.ts"
+import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 
 const lifetime = 300_000
 const uuid = (value: unknown) => typeof value === "string" && validUuid(value)
-const fields = ["conversation", "revision", "goal", "steps", "locale", "role", "profile", "route", "depth", "research", "negotiation", "memory", "issue"]
+const fields = ["conversation", "after", "revision", "goal", "steps", "locale", "role", "profile", "route", "depth", "research", "negotiation", "memory", "issue"]
 
 function validRequest(request: ReviewPlanRequest) {
   return request && typeof request === "object" && !Array.isArray(request) &&
     Object.keys(request).every(key => fields.includes(key)) && uuid(request.conversation) &&
+    (request.after === undefined || uuid(request.after)) &&
     Number.isSafeInteger(request.revision) && request.revision >= 1 && request.revision <= 2_147_483_647 &&
     typeof request.goal === "string" && request.goal.length <= 6000 && request.goal.trim() && !request.goal.includes("\0") &&
     Array.isArray(request.steps) && request.steps.length > 0 && request.steps.length <= planKinds.length &&
@@ -106,6 +108,15 @@ export async function runChatReviewPlan(pool: Pool, scope: ContractScope, secret
   const basis = await readBasis(pool, scope, conversation)
   if (!basis) return { status: "denied" }
   if (basis.revision !== revision) return { status: "stale" }
+  const { after } = request
+  const trail = after ? await withOrganisationRead(pool, scope, client =>
+    readReviewTrail(client, scope, conversation, revision, after, dispatch ? id : undefined)) : null
+  if (after && !trail) return { status: "stale" }
+  if (trail && (role !== trail.role || steps.some(kind => trail.kinds.includes(kind)))) return { status: "invalid" }
+  // Competing continuations, including the original next step, use one admission
+  // and transcript slot. Quoting a replacement never consumes that slot.
+  if (trail?.next && !dispatch) ids[0] = trail.next
+  const priorPence = trail?.spentPence ?? 0
   const metered = steps.some(kind => !["integrity", "scenarios", "memory"].includes(kind))
   const grant = metered ? await readProjectAiPolicy(pool, scope) : null
   if (metered && (!grant || !grant.policy.enabled || !grant.policy.fields.includes("question"))) return { status: "denied" }
@@ -167,25 +178,35 @@ export async function runChatReviewPlan(pool: Pool, scope: ContractScope, secret
     }
     maxPence += quote.maxPence
     if (!Number.isSafeInteger(maxPence) || quote.maxPence < 0 ||
-      maxPence > grant.policy.runPence || maxPence > grant.policy.monthlyPence) return { status: "budget", index }
+      priorPence + maxPence > grant.policy.runPence || maxPence > grant.policy.monthlyPence) return { status: "budget", index }
     quotes.push(quote)
   }
   const expected = createHmac("sha256", secret).update(JSON.stringify([
-    "chat-review-plan-v2", issued, id, ids, actorId, organisationId, projectId, contractId, basis.created, basis.opened,
+    "chat-review-plan-v3", issued, id, ids, actorId, organisationId, projectId, contractId, basis.created, basis.opened,
+    after, trail?.binding, priorPence,
     conversation, revision, steps, goal, role, profile, locale, route, depth, grant?.version, maxPence, bindings,
     request.issue, request.research, request.negotiation, request.memory,
   ])).digest("base64url")
   if (Date.now() >= expiry) return { status: "expired" }
   if (!dispatch) return {
     status: "preview", id, approval: [issued, id, ...ids, expected].join("."), expires: new Date(expiry).toISOString(),
-    maxPence, quotes, ...(grant && { runPence: grant.policy.runPence }),
+    maxPence, quotes, ...(trail && { priorPence }), ...(grant && { runPence: grant.policy.runPence }),
   }
   if (!signature || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return { status: "expired" }
   const { index, stageApproval } = dispatch
-  const plan: PlanRecord = { id, stepIndex: index, steps, revision, role, maxPence }
+  const plan: PlanRecord = { id, stepIndex: index, steps, revision, role, maxPence, ...(after && { after }),
+    next: ids[index + 1] ?? randomUUID(),
+    remainderPence: quotes.slice(index + 1).reduce((sum, item) => sum + item.maxPence, 0) }
   const blocked = await progress(pool, scope, conversation, ids, plan)
   if (blocked) return { status: blocked, index }
   if (Date.now() >= expiry) return { status: "expired", index }
+  const predecessor = index > 0 ? ids[index - 1] : after
+  if (predecessor) {
+    const claimed = await withOrganisationWrite(pool, scope, client =>
+      claimContinuation(client, scope, conversation, predecessor, id))
+    if (!claimed) return { status: "duplicate", index }
+    if (Date.now() >= expiry) return { status: "expired", index }
+  }
   const save = (context?: Parameters<typeof recordLocalPlanTurn>[6]) =>
     recordLocalPlanTurn(pool, scope, request, ids[index], plan, basis.created, context)
   if (quotes[index].kind === "simulation" && simulation && grant) {
