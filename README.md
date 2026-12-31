@@ -1,120 +1,88 @@
-![Crossclause — two clauses give the same payment different deadlines](docs/assets/crossclause.svg)
-
 # Crossclause
 
 <!-- progress:start -->
 [![Verification](https://img.shields.io/github/actions/workflow/status/Antonio112009/crossclause/verify.yml?branch=main&label=checks&logo=githubactions&logoColor=white)](https://github.com/Antonio112009/crossclause/actions/workflows/verify.yml) [![Verified requirements: 69 of 157](https://img.shields.io/badge/verified-69%20of%20157-315d9d)](ROADMAP.md#progress) [![Licence: AGPL-3.0-only](https://img.shields.io/badge/licence-AGPL--3.0--only-183765)](LICENSE) [![Node.js 26](https://img.shields.io/badge/Node.js-26-367642?logo=nodedotjs&logoColor=white)](docs/verification.md) [![Last commit](https://img.shields.io/github/last-commit/Antonio112009/crossclause?color=315d9d)](https://github.com/Antonio112009/crossclause/commits/main/)
 <!-- progress:end -->
 
-A self-hosted workspace for people who draft, negotiate and review commercial contracts across multiple companies.
+Crossclause is a self-hosted workspace for teams that draft and review commercial contracts across multiple companies. Read linked clauses side by side, see what an edit might affect and keep a record of why the wording changed.
 
-[Product roadmap](ROADMAP.md) · [Releases](https://github.com/Antonio112009/crossclause/releases) · [Changelog](CHANGELOG.md) · [Versioning](VERSIONING.md) · [Workspace walkthrough](docs/workspace.md) · [Requirements](docs/requirements/README.md) · [Sustainability](SUSTAINABILITY.md) · [Contributing](CONTRIBUTING.md)
+[Try the editor](#editor-demo) · [Set up a shared workspace](#shared-workspace) · [Roadmap](ROADMAP.md) · [Releases](https://github.com/Antonio112009/crossclause/releases)
 
-The first public alpha runs on a self-hosted Linux server using the published Docker image. Try fictional contracts while the [milestone checks](ROADMAP.md#progress) are in progress. [Install the alpha with Docker Compose](docs/guides/hosting.md#published-release).
+![The Services Agreement editor with Fees and payment selected in the outline and the linked acceptance clause open beside the draft](docs/assets/services-agreement.png)
+
+*All three screenshots show the development build [`1047e1bb`](https://github.com/Antonio112009/crossclause/tree/1047e1bb195f4c800e5b1b6871c86befd2540f04) from 31 December 2026. The published [v0.1.0-alpha.1](https://github.com/Antonio112009/crossclause/releases/tag/v0.1.0-alpha.1) predates the link map and proposal history.*
+
+## When does the payment period start?
+
+Suppose Northbank Studio delivers the work on Monday and Alder Works accepts it on Thursday. In the sample **Services Agreement**, clause 4 ties the 30-day payment period to Thursday’s acceptance.
+
+Select **Clause 3** in **Fees and payment**. The side panel shows that the client has five business days to accept the work or report defects. Follow **Business Day** to check which days count. Choose **Back** to return to the acceptance clause without losing your place in the draft.
+
+### Which other clauses need a second look?
+
+With **Delivery and acceptance** open, choose **Link map** and then **Edit impact**. Read the map from left to right. Clause 3 relies on the definition of **Business Day** in clause 1. If you change how acceptance works, clause 4 is the place to check next.
+
+![Edit impact connects the definition of Business Day to clause 3 on acceptance and clause 4 on payment](docs/assets/edit-impact.png)
+
+### Why did 30 days become 14?
+
+Northbank pays its subcontractors every fortnight. In the **shared workspace**, an editor [proposes a 14-day payment period](docs/requirements/drafting.md#doc-018) and cites the project brief. Colleagues can preview the change in the contract before an editor confirms it.
+
+![Revision 2 gives the client 30 days to pay. Revision 3 gives 14 days and records the proposal, the reason for the change and the project brief](docs/assets/payment-terms.png)
+
+The comparison shows that acceptance still starts the payment period. The [reason for the change](docs/requirements/drafting.md#doc-019) stays in the workspace when you export the client copy.
 
 ## Try Crossclause
 
-### Shared workspace on your own server
+Use fictional contracts while Crossclause is in preview. Both the demo and the shared workspace run without an AI model.
 
-Follow the [Docker Compose guide](docs/guides/hosting.md) to start the workspace, run migrations and provision the first owner. Sign in, choose **Set up later**, then **Create trial organisation** to explore with a password. The organisation created during provisioning requires a second factor. An owner who has enrolled can manage the trial organisation’s policy in **Security**.
-
-Create a project and open a contract from a starter template or a blank draft. The outline places you at a clause. Select a cross-reference to read the linked text alongside the draft. Save a named revision, compare it with another revision and open its client preview to download Word or save a PDF from the browser’s print dialog. A colleague with project access can follow an internal link and collaborate on the working draft.
-
+<a id="editor-demo"></a>
 ### Local editor demo
 
-Use Node.js 26 and pnpm 12.29.0 from the repository root.
+Use **Node.js 26** and **pnpm 12.29.0** in a fresh checkout of `main`. Leave the server environment settings unset.
 
 ```sh
+git clone https://github.com/Antonio112009/crossclause.git
+cd crossclause
 pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
 pnpm dev
 ```
 
-Open [the local editor](http://127.0.0.1:3000) without identity services configured. The fictional Services Agreement lets you try clause navigation and reference inspection straight away. Its edits stay in your browser. [Editor trial](docs/editor.md)
+Open [the editor](http://127.0.0.1:3000) to try the reference inspector and link map without an account or database. The demo saves your draft and named versions in this browser.
 
-## Why we started Crossclause
+To compare two versions locally, choose **Versions**, name the original and select **Save version**. Return to the draft and change **30 days** to **14 days** in clause 4. Reopen **Versions** and expand **Fees and payment**. The shared workspace adds proposals and the decision history shown above.
 
-A client asks for 14-day payment terms. You update the schedule, but the main agreement still says 30 days. A month later, someone asks which deadline applies. The answer depends on what the schedule covers, which document takes priority and what the parties actually agreed.
+<a id="shared-workspace"></a>
+### Shared workspace on your own server
 
-That small edit captures the problem we want to solve. When you draft for several companies, the reasoning behind a clause can be spread across a previous agreement, a project brief, an email and a colleague’s memory. Copying good wording is easy. Knowing whether it still fits the deal is harder.
+Follow the [Docker Compose guide](docs/guides/hosting.md) to build from source, start PostgreSQL and create the first owner. To run the [published alpha](docs/guides/hosting.md#published-release) on Linux `amd64`, use the matching tag, image and migrations.
 
-We want the person drafting a contract to be able to answer three questions without losing their place in the document.
+### What teams can do in the development build
 
-- **Where did this wording come from?** Follow it to an approved example, a negotiation decision or a dated source.
-- **What else changes if I edit it?** Trace definitions, obligations, exceptions and schedules that depend on the wording.
-- **What happens if the deal goes wrong?** Test a concrete situation from both parties’ perspectives and see what the text leaves unanswered.
+- **Organise work by company.** Keep organisations separate, create projects and invite colleagues to the projects they need.
+- **Draft together.** Start with a blank contract or a starter template, edit the same draft and [discuss a clause](docs/requirements/collaboration.md#col-004) in a thread.
+- **Check a saved revision.** Find [broken references, empty clauses and unfilled fields](docs/requirements/review.md#rev-002) such as `[[Price]]`. Open each finding against the wording that was checked.
+- **Prepare a client copy.** Preview a saved version, download a Word document or print to PDF. Direct PDF downloads require the optional renderer.
 
-We are publishing the design early so practitioners and developers can challenge the assumptions while the workflows are still easy to change.
+With [local document chat](docs/guides/hosting.md#enable-local-document-chat) enabled, editors can ask about saved clauses and checks on their own server. [External model requests](docs/guides/hosting.md#optional-openai-requests) require separate configuration.
 
-## A contract review in practice
+## Project status and documentation
 
-Consider a supplier who gets paid after the client accepts the work. The draft gives the client five business days to inspect delivery.
+The [roadmap](ROADMAP.md#progress) tracks verified behaviour and open work. The [product plan](docs/product.md) describes future milestones, including dispute simulations and negotiation workflows. Crossclause supports professional judgement and cannot certify legal compliance.
 
-> **What if the client never replies?**
-
-In a draft where payment depends on acceptance, the local drafting questions ask how long the client has to inspect. After an editor records the period, the next question asks what should happen if the client says nothing. The answer stays in the internal drafting panel until an editor chooses how to use it. The roadmap adds sourced comparisons and dispute replays to this workflow.
-
-| Step | What the author would see |
+| For | Start here |
 | --- | --- |
-| [Draft](docs/requirements/assistant.md#ast-002) | A guided interview, an editable template or a blank document. Unanswered questions stay visible. |
-| [Inspect](docs/requirements/connections.md#lnk-007) | The linked definition or schedule opens beside the clause. Back returns to the original passage. |
-| [Challenge](docs/requirements/scenarios.md#sim-001) | Each side argues its interpretation. A reviewer identifies missing evidence and possible compromises. |
-| [Revise](docs/requirements/scenarios.md#sim-005) | The change highlights affected scenarios. The author can see the estimated cost before rerunning them. |
-| [Negotiate](docs/requirements/negotiation.md#neg-001) | Returned edits are compared with the exact revision sent to the client, even if the team has moved on. |
-| [Export](docs/requirements/drafting.md#doc-006) | The client receives a clean DOCX or PDF through the author’s chosen channel. Private discussions stay in the workspace. |
+| Authors and reviewers | [Editor trials](docs/editor.md) · [Workspace design](docs/workspace.md) · [Acceptance scenarios](docs/acceptance.md) |
+| Operators | [Hosting and recovery](docs/guides/hosting.md) · [Releases](RELEASING.md) · [Changelog](CHANGELOG.md) · [Versioning](VERSIONING.md) |
+| Contributors | [Requirements](docs/requirements/README.md) · [Architecture](docs/architecture.md) · [Database](docs/database.md) · [Design system](docs/design-system.md) · [Engineering roadmap](docs/roadmap.md) |
 
-[Follow this example through the acceptance criteria →](docs/acceptance.md#g)
+## Contributing
 
-## Principles behind the design
+Have a **fictional contract scenario** that exposes a gap? [Open an issue](https://github.com/Antonio112009/crossclause/issues/new) with the relevant clauses, what happened and what you expected to see. Please leave out real contracts, client identities, private correspondence, credentials and confidential legal advice.
 
-**Keep the draft usable without a model.** The first milestone covers editing, collaboration, structural checks, search and export on your own server. Optional [document chat](docs/guides/hosting.md#optional-openai-requests) supports task-specific models, reasoning depth and private history. Owners control which connections and data are permitted and can inspect estimated costs without reading private conversations.
+Read the [contribution workflow](CONTRIBUTING.md) and [verification guide](docs/verification.md) before proposing changes. To check the requirements catalogue and local links, run `node scripts/check-requirements.mjs` with Node.js 26.
 
-**Keep organisations separate by default.** Managing two companies should not silently give one access to the other’s agreements. Reusing material across organisations requires permission on both sides. [Sharing rules](docs/requirements/workspace.md#org-006)
-
-**Show the basis of every finding.** An internal policy, a commercial concession and a legal requirement carry different weight. The initial legal research covers B2B services under the law of England and Wales. Other jurisdictions need independently reviewed packs. [Legal sources and scope](docs/requirements/evidence.md)
-
-**Leave decisions with people.** A reviewer should be able to inspect a citation, disagree with an assessment, accept a risk or reverse an edit. Crossclause is intended to support professional judgement. It cannot certify compliance or predict a court outcome.
-
-## Roadmap
-
-![Delivery sequence from specification to a local workspace, assisted review and extensions](docs/assets/roadmap.svg)
-
-The first practical goal is straightforward. Two people should be able to draft together, resolve a conflicting change, follow a reference and export the same approved revision without sending the contract to a model.
-
-[See verified requirements by package](ROADMAP.md#progress) · [Explore milestones and release criteria](ROADMAP.md) · [See the engineering work packages](docs/roadmap.md)
-
-## What you can run today
-
-Use **Node.js 26** from the repository root. The requirements tracker runs without installing the application dependencies.
-
-```sh
-node scripts/check-requirements.mjs
-node --test scripts/tests/*.test.mjs
-node scripts/verify-cycle.mjs
-```
-
-The first command validates the catalogue, local links and milestone assignments. The second tests the verification tooling. The last creates a local report in `.verification/latest.md` and a JSON record for automation.
-
-A successful development cycle can still list untested features. To check whether the first milestone is ready, run `node scripts/verify-cycle.mjs --gate M0`. The gate reports which M0 criteria still need evidence. [How verification works](docs/verification.md)
-
-## Explore the project
-
-| If you are interested in… | Start here |
-| --- | --- |
-| Product decisions and boundaries | [Scope](docs/product.md) · [Screen map](docs/workspace.md) · [Design system](docs/design-system.md) |
-| The contract editor | [Editor evaluation](docs/editor.md) · [Templates](docs/requirements/templates.md) · [Live collaboration](docs/requirements/collaboration.md) |
-| Engineering | [System architecture](docs/architecture.md) · [PostgreSQL design](docs/database.md) · [Acceptance scenarios](docs/acceptance.md) |
-| AI and integrations | [Model costs](docs/requirements/models.md) · [MCP permissions](docs/requirements/integrations.md#api-011) · [Draft client guide](docs/guides/clients.md) |
-| Running your own installation | [Docker Compose setup](docs/guides/hosting.md) · [Operational requirements](docs/requirements/operations.md) |
-
-## Help shape Crossclause
-
-The most useful feedback right now is a **fictional contract scenario** that exposes a gap. Open an issue describing the relevant clauses, the event, what you would expect the workspace to show and which question remains unanswered. Reference an existing [requirement ID](docs/requirements/README.md) where possible.
-
-Please keep actual contracts, client identities, private correspondence, credentials and confidential legal advice out of public issues and pull requests. Read the [contribution workflow](CONTRIBUTING.md) before proposing a change.
-
-## Funding and stewardship
-
-We want teams to run Crossclause on their own infrastructure and contributors to be able to earn a living around it. Managed hosting, support and paid maintenance are possible funding routes. Read [how funding could work](SUSTAINABILITY.md) and [how decisions are made](GOVERNANCE.md).
+[How decisions are made](GOVERNANCE.md) · [Funding and maintenance](SUSTAINABILITY.md)
 
 ## Licence
 
