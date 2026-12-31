@@ -17,6 +17,7 @@ export type PlaybookInput = Pick<ReviewPlanRequest, "role" | "profile" | "goal">
   contractType: string
   steps: PlanKind[]
   rules: PlaybookRule[]
+  criteria?: string[]
   pause: PlaybookPause
 }
 export type Playbook = PlaybookInput & { id: string; version: number; updatedAt: string }
@@ -35,7 +36,13 @@ function bounded(value: unknown, limit: number): value is string {
 }
 
 export function validPlaybookInput(value: unknown): value is PlaybookInput {
-  if (!fields(value, ["name", "clientId", "contractType", "steps", "rules", "pause", "role", "profile", "goal"])) return false
+  const keys = ["name", "clientId", "contractType", "steps", "rules", "pause", "role", "profile", "goal"]
+  if (!fields(value, keys) && !fields(value, [...keys, "criteria"])) return false
+  if (Object.hasOwn(value, "criteria")) {
+    const list = value.criteria
+    if (!Array.isArray(list) || list.length < 1 || list.length > 6 ||
+      ![...list].every(item => bounded(item, 400)) || new Set(list.map(normalise)).size !== list.length) return false
+  }
   const { name, clientId, contractType, steps, rules, pause, role, profile, goal } = value
   return bounded(name, 100) && bounded(goal, 6000) && (contractType === "" || bounded(contractType, 160)) &&
     (clientId === null || (typeof clientId === "string" && /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(clientId))) &&

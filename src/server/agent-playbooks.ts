@@ -84,12 +84,14 @@ async function mutate(client: PoolClient, scope: ContractScope, secret: string,
   return result.rowCount === 1
 }
 
-async function visible(client: PoolClient, secret: string) {
+async function visible(client: PoolClient, secret: string, ids?: string[], lock = false) {
   const { rows } = await client.query<Entry>(`
     SELECT organisation_id AS "organisationId", actor_id AS "actorId", playbook_id AS id,
       version, client_id AS "clientId", updated_at AS "updatedAt", sealed
-    FROM crossclause.agent_playbook WHERE sealed IS NOT NULL ORDER BY updated_at DESC, playbook_id
-  `)
+    FROM crossclause.agent_playbook WHERE sealed IS NOT NULL
+      ${ids ? "AND playbook_id = ANY($1::uuid[])" : ""}
+    ORDER BY updated_at DESC, playbook_id ${lock ? "FOR SHARE" : ""}
+  `, ids ? [ids] : [])
   const items: Playbook[] = []
   for (const row of rows) {
     try {
@@ -104,6 +106,22 @@ async function visible(client: PoolClient, secret: string) {
     }
   }
   return items
+}
+
+// A review may use only the exact versions selected in this editor. Resolve
+// them in request order under RLS and pin both links and rows at reservation.
+export async function selectedPlaybooks(client: PoolClient, scope: ContractScope, secret: string,
+  refs: readonly Pick<Playbook, "id" | "version">[], lock: boolean) {
+  if (!await context(client, scope, lock)) return null
+  const items = await visible(client, secret, refs.map(ref => ref.id), lock)
+  if (items.length !== refs.length) return null
+  const ordered: Playbook[] = []
+  for (const ref of refs) {
+    const item = items.find(item => item.id === ref.id.toLowerCase() && item.version === ref.version)
+    if (!item) return null
+    ordered.push(item)
+  }
+  return ordered
 }
 
 export async function managePlaybooks(pool: Pool, scope: ContractScope, secret: string,

@@ -38,3 +38,22 @@
 .pb-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(134px, 100%), 1fr)); gap: 8px; }
 .pb-form :is(input, select) { min-height: 36px; }
 .pb-form small { line-height: 1.5; }
+.pi-edit-steps > summary { color: var(--primary); font-weight: 550; cursor: pointer; }
+.pb-form .pi-edit-steps .plan-steps label { display: flex; align-items: start; }
+.pi-edit-steps .plan-steps input { min-height: 0; }
+.pi-edit-steps > label { margin-top: 8px; }
+.pi-finding {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px;
+  padding-block: 12px; border-top: 1px solid var(--border);
+}
+.pi-finding > strong { color: var(--primary); }
+.pi-finding[data-pi-finding="conflict"] > strong { color: var(--destructive); }
+.pi-finding blockquote {
+  border-inline-start: 2px solid var(--primary);
+  padding: 0 10px 8px;
+  background: color-mix(in srgb, var(--selection) 40%, var(--background));
+}
+.pi-finding blockquote p { white-space: pre-wrap; }
+.pi-finding [data-pi-match] { justify-content: space-between; text-align: start; }
+.pi-panel ol, .pi-list { list-style: decimal; padding-inline-start: 1.4em; }
+.pi-panel li + li, .pi-list li + li { margin-top: 5px; }
