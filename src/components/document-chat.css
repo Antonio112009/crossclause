@@ -13,8 +13,8 @@
   align-items: center;
   min-width: 0;
 }
-.chat-session-actions > button { color: var(--soft); }
-.chat-session-actions > button:is(:hover, [aria-expanded="true"], [aria-pressed="true"]) {
+.chat-session-actions > :is(button, a) { color: var(--soft); }
+.chat-session-actions > :is(button, a):is(:hover, [aria-expanded="true"], [aria-pressed="true"]) {
   background: var(--muted);
   color: var(--primary);
 }
@@ -46,6 +46,18 @@
   overscroll-behavior: contain;
 }
 .document-chat-messages:empty { display: none; }
+.chat-task-marker {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--selection);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.chat-task-marker:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .document-chat-messages > li[data-author="assistant"] > p.document-chat-speaker:first-child {
   color: var(--primary);
   font-weight: 600;

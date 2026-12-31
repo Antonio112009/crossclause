@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useId, useMemo, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { AgentTaskPane, TaskFollowUp, TaskOutcome, TaskProgress, taskErrors, type TaskEntry, type TaskStart, type TaskCompletion } from "./agent-task"
 import { ChatReviewPlan } from "./chat-review-plan"
@@ -11,11 +11,11 @@ import { ChatPlanAnswer, groupPlanTurns } from "./chat-plan-answer"
 import { protectedRole } from "@/lib/scenario-regression"
 import { ChatTools, type ChatAction } from "./chat-tools"
 import { suggestedChatActions } from "@/lib/chat-intent"
-import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, Brain, ChevronDown, ChevronRight, Columns2, FileCheck2, FileSearch, Link2,
+import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, Brain, ChevronDown, ChevronRight, ClipboardList, Columns2, FileCheck2, FileSearch, Link2,
   ListChecks, ListOrdered, MessageSquare, MessageSquarePlus, MessagesSquare, PanelsLeftBottom, Scale, Search, Server, ShieldAlert,
   TextQuote, WandSparkles, X } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { ModelQuestionPanel, reviewDraft, type ModelDraft } from "@/components/model-question"
 import type { Editor } from "@tiptap/react"
 import { ChatSources } from "@/components/chat-sources"
@@ -44,6 +44,22 @@ export type DocumentChatSource = {
   list(signal: AbortSignal): Promise<Conversation[]>
   start(name: string, signal: AbortSignal): Promise<Conversation>
   send(input: ConversationQuestion, signal: AbortSignal): Promise<Conversation>
+}
+
+// Resolve the fragment only against the current author's freshly loaded sessions.
+// The fragment itself is never sent to the server or interpolated into a selector.
+type TurnLink = { session: string; turn: string }
+type SimulationLink = { session: string; simulation: string }
+function taskDestination(hash: string, conversations: Conversation[]): TurnLink | SimulationLink | null | undefined {
+  if (!hash.startsWith("#chat?")) return
+  const params = new URLSearchParams(hash.slice(6))
+  const session = conversations.find(item => item.id === params.get("session"))
+  if (params.size !== 2 || !session) return null
+  const simulation = params.get("simulation")
+  if (simulation) return { session: session.id, simulation }
+  const turn = params.get("turn")
+  if (!turn || !session.messages.some(message => message.role === "assistant" && message.id === turn + "-answer")) return null
+  return { session: session.id, turn }
 }
 
 function questionBody({ conversation, id, text, revision, clause }: ConversationQuestion) {
@@ -120,6 +136,9 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
   const t = useTranslations("documentChat")
   const planText = useTranslations("reviewPlan")
   const taskText = useTranslations("agentTask")
+  const centre = useTranslations("taskCentre")
+  const [destination, setDestination] = useState<TurnLink | null>()
+  const followTask = useRef(true)
   const [execution, setExecution] = useState<TaskEntry>()
   const [interruption, setInterruption] = useState<{ session: string; revision: number; message: string }>()
   const taskTrigger = useRef<HTMLElement | null>(null)
@@ -133,7 +152,7 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
   const reviewT = useTranslations("agreementReview")
   const attackT = useTranslations("contractAttack")
   const simulationT = useTranslations("simulation")
-  const [simulation, setSimulation] = useState<{ conversation: string; seed?: SimulationSeed }>()
+  const [simulation, setSimulation] = useState<{ conversation: string; seed?: SimulationSeed; linkedId?: string }>()
   const format = useFormatter()
   const messageId = useId()
   const [conversations, setConversations] = useState<Conversation[]>()
@@ -383,13 +402,44 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
     { icon: FileCheck2, text: t("showChecks"), available: true },
   ]
 
+  const visit = useEffectEvent(() => {
+    if (!window.location.hash.startsWith("#chat?")) {
+      setDestination(undefined)
+      return
+    }
+    // Leave active tasks and unsent session names intact during in-page navigation.
+    if (busy || starting || planning || execution || simulation || showSources || memory) return
+    followTask.current = true
+    setProblem(undefined)
+    setRestoring(true)
+    setAttempt(value => value + 1)
+  })
+  useEffect(() => {
+    const follow = () => visit()
+    window.addEventListener("hashchange", follow)
+    return () => window.removeEventListener("hashchange", follow)
+  }, [])
+
   useEffect(() => {
     const request = new AbortController()
     pendingList.current = request
     void source.list(request.signal).then(result => {
       if (request.signal.aborted) return
       setConversations(result)
-      setSelection(previous => result.some(conversation => conversation.id === previous) ? previous : result[0]?.id)
+      const target = followTask.current ? taskDestination(window.location.hash, result) : undefined
+      followTask.current = false
+      if (target !== undefined) {
+        if (target && "simulation" in target) {
+          if (modelOptions?.simulation && contractHref) {
+            setDestination(undefined)
+            setSimulation({ conversation: target.session, linkedId: target.simulation })
+          } else setDestination(null)
+        } else setDestination(target)
+        setReviewTurn(undefined)
+        setSearch("")
+        setSearching(false)
+      }
+      setSelection(previous => target?.session ?? (result.some(conversation => conversation.id === previous) ? previous : result[0]?.id))
       setRestoring(false)
     }).catch(() => {
       if (request.signal.aborted) return
@@ -401,7 +451,7 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
       request.abort()
       if (pendingList.current === request) pendingList.current = null
     }
-  }, [source, attempt])
+  }, [source, attempt, modelOptions?.simulation, contractHref])
 
   useEffect(() => {
     function hide(event: PageTransitionEvent) {
@@ -441,6 +491,20 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
     } else messages.scrollTop = messages.scrollHeight
   }, [current?.messages.length, selection, planOpen])
 
+  useEffect(() => {
+    if (!destination || selection !== destination.session) return
+    const frame = requestAnimationFrame(() => {
+      const messages = transcript.current
+      const marker = messages?.querySelector<HTMLElement>("[data-task-selected]")
+      if (!messages?.getClientRects().length || !marker) return
+      const result = marker.closest<HTMLDetailsElement>("details[data-plan-result]")
+      if (result) result.open = true
+      marker.focus({ preventScroll: true })
+      messages.scrollTop += (result ?? marker).getBoundingClientRect().top - messages.getBoundingClientRect().top - 8
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [destination, selection])
+
   function prepareRequest() {
     const request = new AbortController()
     pending.current = request
@@ -464,6 +528,7 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
       setConversations(previous => [...(previous ?? []), session])
       setAttackSession(undefined)
       setSelection(session.id)
+      setDestination(undefined)
       setReviewTurn(undefined)
       setSearch("")
       setSearching(false)
@@ -559,6 +624,10 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
 
   function renderMessage(message: ChatMessage) {
     return <>
+      {destination && destination.session === current?.id && message.id === destination.turn + "-answer" && <span data-task-selected={destination.turn}
+        className="chat-task-marker" tabIndex={-1}>
+        <ClipboardList size={14} aria-hidden="true" />{centre("selectedTurn")}
+      </span>}
       <p className="document-chat-speaker">
         {message.usage ? <>{message.usage.model} · {t("revision", { revision: message.usage.revision })}</> :
           t(message.role === "user" ? "you" : "assistant")}
@@ -609,7 +678,7 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
   return <section hidden={hidden} className="document-chat" aria-label={t("tab")}>
     {canSimulate && modelOptions && contractHref && current && simulation?.conversation === current.id && !hidden &&
       <DisputeSimulation options={modelOptions} contractHref={contractHref} conversation={current.id} revision={revision}
-        saved={saved} clause={clause} seed={simulation.seed} close={() => setSimulation(undefined)} />}
+        saved={saved} clause={clause} seed={simulation.seed} linkedId={simulation.linkedId} close={() => setSimulation(undefined)} />}
     {showSources && agentTarget && !restoring &&
       <div className="chat-sources-pane">
         <ChatSources target={agentTarget} online={Boolean(onlineResearch)} close={closeSources} />
@@ -654,6 +723,7 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
                 setReviewTurn(undefined)
                 setAttackSession(undefined)
                 setSelection(event.target.value)
+                setDestination(undefined)
                 setSearch("")
                 setSearching(false)
                 setStarting(false)
@@ -669,6 +739,11 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
                 if (searching) closeSearch()
                 else { setStarting(false); setSearching(true) }
               }}><Search aria-hidden="true" /></Button>}
+            {agentTarget && <a data-task-centre-link="" className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+              href={`/workspace/${agentTarget.organisationId}/tasks`} target="_blank" rel="noreferrer"
+              aria-label={centre("title")} title={centre("title")}>
+              <ClipboardList aria-hidden="true" />
+            </a>}
             {agentTarget && <Button ref={sourcesButton} variant="ghost" size="icon-sm" type="button"
               aria-label={sourcesT("title")} title={sourcesT("title")}
               aria-expanded={showSources} disabled={busy} onClick={() => setShowSources(true)}>
@@ -698,6 +773,7 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
             </Button>
           </div>}
         </div>
+        {destination === null && <p role="status" data-task-unavailable="">{centre("unavailableTurn")}</p>}
         {starting && <form className="grid gap-2" onSubmit={event => {
           event.preventDefault()
           void create(String(new FormData(event.currentTarget).get("name") ?? "").trim())

@@ -130,7 +130,7 @@ When chat is off the endpoint returns `404`. With chat enabled, an editor receiv
 
 ### Plan checks from a private conversation
 
-Back up the database and run the normal Compose migration through `0140` before switching web images. Migration `0138` groups completed steps under the existing private conversation policies. Migration `0139` allows up to eight checks in a group. To roll back, stop active plans and restore the previous web image. Leave the wider constraint in place. Older versions may not display specialist results correctly. Restoring a database backup would lose later work.
+Back up the database and run the normal Compose migration through `0141` before switching web images. Migration `0138` groups completed steps under the existing private conversation policies. Migration `0139` allows up to eight checks in a group. To roll back, stop active plans and restore the previous web image. Leave the wider constraint in place. Older versions may not display specialist results correctly. Restoring a database backup would lose later work.
 
 1. In **Chat**, type a goal such as “Review the agreement and attack my contract”. Choose **Plan review** beside the composer or in **Tools**. **Suggest locally** uses the words in the goal and incurs no model charge. Structure and scenario checks work even with model access off.
 2. To use **Ask AI to plan**, enable review for the project and allow the question and document fields. Inspect the separate maximum charge, instructions and request before approving. The planner receives the goal and descriptions of eligible tools. Anything pasted into the goal goes with it. Planning does not send the saved document or run any checks.
@@ -160,6 +160,14 @@ Use **Resolve conflicts** in a new chat or under **Tools**. Typing “Fix confli
 2. Compare the quoted evidence, proposed replacements and effects for each finding. **Review edits and recheck cost** shows one set together and checks its links. Inspect the sharing notice before making a decision. You can still decline the set or accept it without a recheck.
 3. Choose **Preview recheck and cost**. The server prepares the wording that would be saved and prices a fresh check with the original model settings. Confirm **Apply and recheck** to save that set as one attributed revision and then review the whole saved agreement. If the revision, permissions or price change, obtain a new preview.
 4. Compare the linked results in this conversation. A finding that cites a previous clause can be a different problem. If the check fails after the save, the revision remains. Check usage and the latest revision before choosing **Recheck saved revision**. This action previews a separate charge and cannot apply the edits again.
+
+### Agent Task Centre
+
+With document chat enabled, open **Agent Task Centre** from the organisation menu or use the clipboard in chat. The centre shows your saved AI tasks across agreements you can still edit. It opens a selected decision or result in a separate tab. Confirm any change or paid follow-up there. Returning to the centre refreshes progress. A saved step is evidence of work already done. An unfinished plan does not continue running in the background.
+
+The two spending figures cover your visible agreements before filters. The ledger records estimated charges and unresolved reservations separately. The last forecast for an unfinished plan can expire. Request an up-to-date quote in chat. A call without a linked result may be from a separate tool or a withheld reply. Do not infer success from its price. The owner’s organisation spending report remains separate.
+
+Migration `0141` adds a private receipt lookup and index. The lookup checks the author, current project access and agreement creation time. No prompts are copied into the ledger. To roll back, restore the preceding web image and leave the additive migration in place. Keep existing decisions, conversations and cost records.
 
 <a id="legal-links"></a>
 ## Legal links beside the conversation

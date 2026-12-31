@@ -14,7 +14,7 @@ import { simulationStep, type Simulation, type SimulationCommand, type Simulatio
 export type SimulationSeed = Pick<SimulationSetup, "claimant" | "respondent" | "issue">
 type Action = (cmd: SimulationCommand) => Promise<SimulationPreview | undefined>
 
-export function DisputeSimulation({ options, contractHref, conversation, revision, saved, clause, seed, close }: {
+export function DisputeSimulation({ options, contractHref, conversation, revision, saved, clause, seed, linkedId, close }: {
   options: ModelChatOptions
   contractHref: string
   conversation: string
@@ -22,9 +22,11 @@ export function DisputeSimulation({ options, contractHref, conversation, revisio
   saved: boolean
   clause?: { id: string; label: string }
   seed?: SimulationSeed
+  linkedId?: string
   close: () => void
 }) {
   const t = useTranslations("simulation")
+  const centre = useTranslations("taskCentre")
   const title = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const body = useRef<HTMLDivElement>(null)
@@ -32,7 +34,8 @@ export function DisputeSimulation({ options, contractHref, conversation, revisio
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<SimulationError>()
   const [runs, setRuns] = useState<Simulation[]>()
-  const [chosen, setChosen] = useState<string>()
+  const [chosen, setChosen] = useState<string | undefined>(linkedId)
+  const [unavailableLink, setUnavailableLink] = useState(false)
   const [initial, setInitial] = useState<Partial<SimulationSetup> | undefined>(seed)
   const [generation, setGeneration] = useState(0)
   const { organisationId, projectId, contractId } = options
@@ -54,6 +57,13 @@ export function DisputeSimulation({ options, contractHref, conversation, revisio
       const result = await simulate({ organisationId, projectId, contractId }, command)
       if (!dialog.current?.open) return
       if (result.status === "listed") {
+        // Never fall back to the latest dispute when a private link no longer resolves.
+        if (linkedId && !result.simulations.some(item => item.id === linkedId)) {
+          setRuns(undefined)
+          setUnavailableLink(true)
+          return
+        }
+        setUnavailableLink(false)
         setRuns(result.simulations)
         setChosen(id => result.simulations.some(item => item.id === id) ? id : seed ? undefined : result.simulations[0]?.id)
         setGeneration(n => n + 1)
@@ -70,7 +80,8 @@ export function DisputeSimulation({ options, contractHref, conversation, revisio
         if (result.status === "withheld" || result.status === "denied") {
           setRuns(undefined)
           setInitial(undefined)
-          setChosen(undefined)
+          setChosen(linkedId)
+          if (linkedId) setUnavailableLink(true)
         }
       }
     } catch {
@@ -79,7 +90,7 @@ export function DisputeSimulation({ options, contractHref, conversation, revisio
       locked.current = false
       setBusy(false)
     }
-  }, [organisationId, projectId, contractId, seed])
+  }, [organisationId, projectId, contractId, seed, linkedId])
 
   useLayoutEffect(() => {
     const modal = dialog.current!
@@ -134,7 +145,8 @@ export function DisputeSimulation({ options, contractHref, conversation, revisio
         </div>
       </nav>
       <div className="simulation-body" ref={body} tabIndex={0}>
-        {problem && <p role="alert" className="simulation-error">{t(`error.${problem}`)}</p>}
+        {unavailableLink ? <p role="status" data-task-unavailable="">{centre("unavailableTurn")}</p>
+          : problem && <p role="alert" className="simulation-error">{t(`error.${problem}`)}</p>}
         {runs && (current
           ? <div data-simulation-run={current.id} className="simulation-run">
             <CaseSummary run={current} revision={revision} busy={busy} reuse={() => select(undefined, current.setup)} />

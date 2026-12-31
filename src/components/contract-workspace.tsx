@@ -8,7 +8,7 @@ import { changedMoveReferences } from "@/lib/clause-move"
 import { changeClauseDepth, clauseOutline, moveClauseBranch } from "@/lib/clause-hierarchy"
 import { openWorkspaceDraftingQuestions } from "@/lib/drafting-questions"
 import {
-  useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent, type SyntheticEvent,
+  useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type MouseEvent, type SyntheticEvent,
 } from "react"
 import { useTranslations } from "next-intl"
 import { flushSync } from "react-dom"
@@ -102,6 +102,10 @@ type Hint = { edge: number; left: number; above: boolean } & (
   { target: Target; dependencies?: undefined } | { target?: undefined; dependencies: Dependency[] })
 const shownLinks = 3
 const editorExtensions = [...extensions, DraftCursorOverlays, SavedPassageHighlight, ContractReferenceOverlay, DependentWordingOverlay]
+
+function isChatFragment(hash: string) {
+  return hash === "#chat" || hash.startsWith("#chat?")
+}
 
 function referenceButton(event: SyntheticEvent) {
   return event.target instanceof Element
@@ -618,6 +622,15 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     return () => window.removeEventListener("beforeunload", warn)
   }, [unsaved])
 
+  const followChatLink = useEffectEvent(() => {
+    if (chat && isChatFragment(window.location.hash)) openTab("chat")
+  })
+  useEffect(() => {
+    const follow = () => followChatLink()
+    window.addEventListener("hashchange", follow)
+    return () => window.removeEventListener("hashchange", follow)
+  }, [])
+
   useEffect(() => {
     if (!editor) return
     let target: ClauseId | undefined = stored?.linkedClause
@@ -632,7 +645,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     const frame = requestAnimationFrame(() => {
       const previous = stored && takeTabView(stored.tabs, remote.confirmed.draft.order)
       const openChecks = stored?.contractTests && canWrite && window.location.hash === "#checks"
-      const openChat = chat && window.location.hash === "#chat"
+      const openChat = chat && isChatFragment(window.location.hash)
       const view = stored?.linkedClause || openChecks || openChat ? undefined : previous
       if (openChat) openTab("chat")
       if (openChecks) openTab("checks")

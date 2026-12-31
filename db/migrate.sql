@@ -1273,4 +1273,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (140);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 141
+) AS apply_private_task_costs \gset
+
+\if :apply_private_task_costs
+  \ir migrations/0141_private_task_costs.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (141);
+\endif
+
 COMMIT;

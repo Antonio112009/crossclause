@@ -18,6 +18,8 @@ import { createClauseNote } from "../../../src/server/contract-notes.ts"
 import { linkContractClause } from "../../../src/server/contract-references.ts"
 import { nameContractSnapshot } from "../../../src/server/contract-snapshots.ts"
 import { setContractTag } from "../../../src/server/contract-tags.ts"
+import { startDocumentConversation } from "../../../src/server/document-conversations.ts"
+import { runChatReviewPlan } from "../../../src/server/chat-review-plan.ts"
 import { changeContractLetterhead, createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { enqueueIntegrityRun } from "../../../src/server/integrity-runs.ts"
 import { saveLetterhead } from "../../../src/server/letterheads.ts"
@@ -193,6 +195,9 @@ try {
     const response = await fetch(address, { method: target.method, redirect: "manual", signal: abort.signal, headers: {
       cookie: cookies.map(({ name, value }) => `${name}=${value}`).join("; "),
       ...(target.method !== "GET" && { origin, ...json }), ...target.headers,
+      ...(target.path === "workspace/[organisationId]/tasks/refresh" && {
+        "x-crossclause-actor": Object.values(people).find(person => person.page === page)?.id ?? actorId,
+      }),
     }, ...(target.method !== "GET" && { body: JSON.stringify(target.body ?? {}) }) })
     const streamed = response.headers.get("content-type")?.startsWith("text/event-stream")
     const text = streamed ? Buffer.from((await response.body.getReader().read()).value).toString() : await response.text()
@@ -211,8 +216,8 @@ try {
     }))
   }
 
-  // The owner reaches each address, so a later refusal is about access. Two need more than access:
-  // chat is off by default and a cursor belongs to a tab with an open event stream.
+  // The owner reaches each address, so a later refusal is about access.
+  // An events cursor also needs a tab with an open event stream.
   // The others save a link, open the named versions or lack the PDF renderer.
   const expected = {
     "GET workspace/[organisationId]/compare": 307,
@@ -221,7 +226,23 @@ try {
     [`GET ${contractRoute}/versions/[snapshotId]/print/pdf`]: 503,
   }
   const opened = new Map()
-  const conditional = ["chat", "events"].map(name => `POST ${contractRoute}/${name}`)
+  for (const [author, goal] of [[actorId, "Zephyrine owner task"], [people.revoked.id, "Zephyrine editor task"]]) {
+    const scope = { ...lost, actorId: author }
+    const conversation = randomUUID()
+    assert(await startDocumentConversation(pool, scope, conversation, goal))
+    const { revision } = await readContract(pool, scope)
+    const run = dispatch => runChatReviewPlan(pool, scope, "fixture-task", { conversation, revision, goal,
+      steps: ["integrity"], role: "supplier", profile: "negotiator", locale: "en-GB" }, dispatch)
+    const quote = await run()
+    assert.equal(quote.status, "preview")
+    assert.equal((await run({ approval: quote.approval, index: 0 })).status, "completed")
+  }
+  const taskList = targets.find(target => target.path === "workspace/[organisationId]/tasks/refresh")
+  const authorTasks = await visit(revoked, taskList, {})
+  assert.equal(authorTasks.status, 200)
+  assert.match(authorTasks.text, /Zephyrine editor task/)
+  assert.doesNotMatch(authorTasks.text, /Zephyrine owner task/)
+  const conditional = [`POST ${contractRoute}/events`]
   await each(async target => {
     const { status, cache, text } = await visit(owner, target, {})
     opened.set(target, { status, named: secret.test(text) })
@@ -253,7 +274,7 @@ try {
   // A name can only disappear from an organisation page that showed it. These never do.
   assert.deepEqual([...opened].filter(([target, item]) => !item.named && !target.path.includes("[projectId]"))
     .map(([target]) => target.path.split("[organisationId]")[1]).sort(),
-  ["", "/clients/copy", "/compare", "/members", "/ownership", "/profile", "/project-deletions", "/search/organisations", "/security"])
+  ["", "/clients/copy", "/compare", "/members", "/ownership", "/profile", "/project-deletions", "/search/organisations", "/security", "/tasks"])
   // Restricted identifiers may also arrive in the query of a page that stays open.
   const query = (project, contract, folderId, snapshotId) => [
     `/projects/${kept.projectId}/map?contract=${contract}&clause=${clause}`,
@@ -423,6 +444,14 @@ try {
     return []
   }
   const calls = {
+    my_contract_calls: ["", [], async connection => {
+      await approveAi(connection)
+      const { rows } = await connection.query(`SELECT crossclause.reserve_ai_run(${reservation},
+        $4, created_at, 'gpt-6.2-sol', 100) AS result FROM crossclause.contract
+        WHERE (organisation_id, project_id, contract_id) = ($1, $2, $4)`, [...aiRun, lost.contractId])
+      assert.equal(rows[0].result, "reserved")
+      return []
+    }],
     save_ai_policy: [approval, aiProject],
     project_ai_policy: ["$1, $2", aiProject, approveAi],
     reserve_ai_run: [reservation, aiRun, approveAi],
