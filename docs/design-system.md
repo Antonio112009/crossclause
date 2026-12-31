@@ -60,7 +60,7 @@ Status chips without their own role use a neutral surface: #EFF2F7 in light and 
 
 **Proposed M1 layout to test.** Keep the agreement visible on entry. Compare the [navigation tree](requirements/interface.md#ux-013) opened from the top path with the same tree pinned on the left. Preserve separate controls for the outline and the inspector. Keep Preview and Download together in the existing toolbar. Give Overview a visible label and a short indication of unseen activity. When the author opens a change, show the author’s initials in the margin and the previous text on demand. Never put a permanent second dashboard beside the chat.
 
-Use separate optional overlays for changes and [balance](requirements/review.md#rev-018). Test blue for our side, violet for the counterparty and grey for neutral, with named parties and strength in text. Keep amber and red for warnings. Show both parties for mixed effects and a question mark for insufficient information. Test the legend in both themes and without colour. Compare the usability of these labels with a signed scale from −3 to +3 before choosing one.
+Use separate optional overlays for changes and [balance](requirements/review.md#rev-018). Test blue for our side, violet for the counterparty and grey for neutral, with named parties and strength in text. Keep amber and red for warnings. Show both parties for mixed effects and a question mark for insufficient information. Test the legend in both themes and without colour. Keep the signed rating in the detail view beside the explanation. The label alone must make the effect clear.
 
 ## Workspace shell
 
