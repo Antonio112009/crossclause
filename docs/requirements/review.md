@@ -347,7 +347,7 @@ Open an existing agreement on the document. Provide a visible control to open Co
 
 **Since my last visit.** Show the comparison period for this user and allow a different date, previous session or revision. On a first visit offer a baseline from [history](drafting.md#doc-014). List changed clauses and offer a whole-document comparison with additions, removals and moves. Jump to each difference and highlight the wording before and after. Show the author’s initials or avatar beside it, with the full name, time and initiator of any assisted edit available by keyboard and touch. Include authorised [notes and replies](collaboration.md#col-004) even when the wording stayed the same. Switch between recent and all discussions, including those on removed clauses.
 
-**Proposed acknowledgement.** Keep viewing a revision separate from marking a change as seen. Offer a personal acknowledgement per clause or for all displayed changes up to the selected revision. A later edit stays new. This does not approve the text or close a colleague’s question.
+**Personal acknowledgement.** Only **Mark as seen** clears the new indicator. Offer this per clause or for all displayed changes through the selected revision and discussion events shown. Opening the document, reading Overview or changing the comparison period never clears it. Later edits and replies stay new, including ones arriving during acknowledgement. Each person has an independent record. This action never approves the text or closes a colleague’s question.
 
 | Area | Measures and destinations |
 | --- | --- |
@@ -369,7 +369,9 @@ Each indicator opens its filtered supporting list and relevant passages, or the 
 
 ### REV-020 · M1 · draft · Track open questions with triggers
 
-**Team decisions.** Turn a [chat discussion](assistant.md#ast-008) or [internal note](drafting.md#doc-013) into an item requiring a decision. Record the origin, author or AI involvement, confirming colleague, creation time and relevant revision. Share only the confirmed wording and permitted references with the designated team. Keep private conversations private. Show who is taking the next step, and let another authorised colleague continue, record an answer or reopen the item with attribution. Resolving a question alone never edits the contract.
+**My decisions and team decisions.** A decision note created from [chat](assistant.md#ast-008) is private by default. Let the author list personal items for the contract, distinguish those already shared and choose which to share with colleagues working on that contract. Offer the same handover from an [internal note](drafting.md#doc-013) without changing the original note’s visibility. Record the origin, author or AI involvement, confirming colleague, creation time and relevant revision.
+
+Preview the audience and exact wording before sharing. Publish only the confirmed item and permitted references. Never publish the conversation. Exclude private items from team counts, notifications and search. Keep both types out of client copies. Show who is taking the next step, and let another authorised colleague continue a shared item, record an answer or reopen it with attribution. Resolving a question alone never edits the contract.
 
 Editors and the assistant can record an open question against a clause, contract or project. Record who must answer it: the team, the client, the counterparty or a specialist with a named jurisdiction. Add an optional trigger: reaching a section in a review, opening a related document, a project fact such as a first client in a new jurisdiction, or a date. When the trigger applies, show the question in the Clause panel and in the project's open list. A deferred [drafting question](#rev-011) can carry a trigger instead of a fixed point before signing, and then appears in the open list with the other triggered questions.
 

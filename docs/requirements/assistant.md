@@ -119,7 +119,7 @@ When the assistant suggests wording in chat, present it as a [proposal](drafting
 
 When asked why a clause reads as it does, answer from its rationale history with dates and sources first, and label any new reasoning as new. Before proposing a change that contradicts a recorded decision, show that decision and its reason.
 
-**Hand over a decision.** “Mark this for a decision” prepares one [open question](review.md#rev-020) from the selected exchange. Preview the wording, target, audience and attribution. Distinguish a human note from an assistant suggestion and identify who confirmed it and when. Publish only the confirmed entry and permitted references. A colleague can pick it up in [Contract Overview](review.md#rev-019) without access to the private conversation. Recheck access and the target before sharing. A retry cannot duplicate the entry.
+**Hand over a decision.** “Mark this for a decision” prepares one [private question](review.md#rev-020) from the selected exchange. Let the author edit and confirm it. Sharing is a separate action. A colleague can pick up a shared question in [Contract Overview](review.md#rev-019) without access to the private conversation. Recheck access and the target before sharing. A retry cannot duplicate the entry.
 
 **Acceptance.** Discuss a clause, accept the offered entry and find it in the clause history with the sources cited in chat. Ask why a term is 30 days and receive the dated decision. Propose a return to 14 days and see the earlier decision first. Decline an offer and nothing is stored.
 

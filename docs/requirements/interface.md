@@ -206,6 +206,12 @@ Extend the [command palette](#ux-004) with English and Russian requests for navi
 
 **Finding a destination.** Make the active organisation, project and agreement identifiable and switchable from the editor even when both side panels are hidden. Use the same authorised destinations for visible navigation, keyboard commands and [chat requests](assistant.md#ast-001). Qualify duplicate names with their parent. Offer to open a result at its cited revision in another [tab](#ux-003). Preserve the original selection and unfinished question. Changing location never carries private chat context into another agreement.
 
+**Navigation trial.** Test the same searchable tree in two positions. Open it from the path above the agreement or pin it to the left independently of the outline. Expand organisation, project, folder and agreement in order. Mark the current destination in words and keep its branch open when pinning or returning. Reuse [quick search](#ux-021) and [tab safeguards](#ux-017). Compare the two placements before choosing a permanent default.
+
+**Proposed cross-organisation preview.** Keep each organisation’s editable tabs separate. An isolated organisation opens in its own workspace. Its contents never appear in a combined tree. Where [sharing and access](connections.md#lnk-008) permit it, offer a read-only preview of a specific saved revision from another organisation. Show the organisation name and a persistent **Preview only** label, with colour as an additional cue. Enforce read-only access on the server. To edit, switch explicitly to the source organisation, recheck access and open its working draft. A preview never grants copying, quoting into the first workspace or access by its assistant.
+
+**Acceptance for navigation.** Find identically named agreements in two projects with either tree position by keyboard and touch. Return to the original tab and its caret. Preview another permitted organisation’s agreement and try an edit. No write occurs. Enabling isolation or losing access clears the affected preview, labels and cached matches. The original draft stays open.
+
 **Acceptance.** Find agreements missing liability caps, payment periods over 30 days and clauses the user flagged for client discussion. Compare termination terms across the selected company’s confirmed active agreements. Distinguish business from calendar days and missing data from a negative result. Do not mix isolated organisations, broaden permissions or make changes on an ambiguous request.
 
 <a id="ux-014"></a>
