@@ -57,6 +57,13 @@ try {
   const book = name => chat.locator("[data-playbook-" + name + "]")
   const library = chat.locator("[data-playbooks-open]")
   const url = scope => workspace + "/projects/" + scope.projectId + "/contracts/" + scope.contractId + "#chat"
+  async function inspectClause() {
+    const tabs = page.getByRole("tablist", { name: "Contract tools" })
+    await tabs.getByRole("tab", { name: "Clause", exact: true }).click()
+    await chat.waitFor({ state: "hidden" })
+    await tabs.getByRole("tab", { name: "Chat", exact: true }).click()
+    await chat.waitFor()
+  }
   async function openPlan(text) {
     await chat.getByRole("textbox", { name: "Ask about this agreement", exact: true }).fill(text)
     await plan("open").click()
@@ -80,18 +87,47 @@ try {
     await book("rule-kind").last().selectOption(mode)
     await book("rule-phrase").last().fill(phrase)
   }
-  await book("save").click()
+  await inspectClause()
+  assert.equal(await book("name").inputValue(), name)
+
+  // Lose the first request before it reaches the server, then lose only the
+  // reply to the retry. Reload must distinguish a draft from a committed save.
+  for (const committed of [false, true]) {
+    let intercepted = false
+    async function loseSave(route) {
+      const request = route.request()
+      if (new URL(request.url()).origin !== origin || request.method() !== "POST" ||
+          !request.headers()["next-action"] || !request.postData()?.includes(name)) return route.fallback()
+      intercepted = true
+      if (committed) assert((await route.fetch({ maxRedirects: 0 })).ok())
+      await route.abort("connectionreset")
+    }
+    await page.route("**/*", loseSave)
+    await book("save").click()
+    await book("error").waitFor()
+    await page.unroute("**/*", loseSave)
+    assert(intercepted)
+    await book("reload").click()
+    await book("error").waitFor({ state: "hidden" })
+    if (!committed) assert.equal(await book("name").inputValue(), name)
+  }
   await book("detail").waitFor()
+  assert((await book("detail").textContent()).includes(name))
   assert.deepEqual(requests(), [])
 
   await page.goto(url(target))
   await openPlan("Check the structure and scenarios")
   await library.click()
+  await book("item").first().waitFor()
+  assert.equal(await book("item").count(), 1)
   await book("item").filter({ hasText: name }).click()
   await book("apply").click()
   await book("active").waitFor()
-  assert.equal(await plan("goal").inputValue(), goal)
   const flagged = chat.locator('[data-playbook-condition][data-flagged="true"]')
+  assert.equal(await flagged.count(), 2)
+  await inspectClause()
+  await book("active").waitFor()
+  assert.equal(await plan("goal").inputValue(), goal)
   assert.equal(await flagged.count(), 2)
   for (const label of ["Insurance evidence", "Collection language"]) assert.equal(await flagged.filter({ hasText: label }).count(), 1)
   const affected = await flagged.filter({ hasText: "Collection language" }).locator("small").textContent()

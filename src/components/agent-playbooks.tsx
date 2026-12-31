@@ -20,7 +20,7 @@ type Props = {
 }
 
 type Failure = Exclude<PlaybookResult["status"], "ok">
-type Draft = { input: PlaybookInput; title: "new" | "edit" | "replaceTitle" | "copy"; base?: Playbook }
+type Draft = { id: string; input: PlaybookInput; title: "new" | "edit" | "replaceTitle" | "copy"; base?: Playbook }
 const normalise = (text: string) => text.trim().toLowerCase().replace(/\s+/gu, " ")
 
 // Keep version information out of the reusable fields, including on a duplicate.
@@ -169,11 +169,15 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
     if (title === "copy") input.name = t("copyName", { name: input.name }).slice(0, 100)
     if (title === "new") input.name = ""
     setNotice(undefined)
-    setDraft({ title, base, input })
+    setDraft({ id: base?.id ?? crypto.randomUUID(), title, base, input })
   }
   function fail(status: Failure) {
-    inspect()
-    setData(undefined)
+    if (draft && status === "unavailable") {
+      setConfirm(undefined)
+    } else {
+      inspect()
+      setData(undefined)
+    }
     setError(status)
   }
   useEffect(() => {
@@ -197,12 +201,26 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
     if (lock.current) return
     lock.current = true
     setBusy(true)
-    setError(undefined)
     try {
       const result = await playbooks(target, actorId, command)
       if (!live.current) return
       if (result.status !== "ok") return fail(result.status)
       setData(result.data)
+      setError(undefined)
+      if (command.action === "list" && draft) {
+        // The write may already have committed. Reconcile its stable id and
+        // exact version before retrying, including a newly created playbook.
+        const item = result.data.items.find(entry => entry.id === draft.id)
+        const version = draft.base?.version ?? 0
+        if (item?.version === version + 1 && JSON.stringify(reusable(item)) === JSON.stringify(draft.input)) {
+          inspect(item)
+          setNotice("saved")
+          setQuery("")
+        } else if ((item?.version ?? 0) !== version) {
+          fail("changed")
+        }
+        return
+      }
       if (command.action === "list" || command.action === "delete") {
         inspect()
         if (command.action === "delete") setNotice("deleted")
@@ -229,7 +247,7 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
   function save() {
     if (!draft || !validPlaybookInput(draft.input)) return
     if (draft.base && !confirm) return setConfirm("replace")
-    void send({ action: "save", input: draft.input, id: draft.base?.id ?? crypto.randomUUID(), version: draft.base?.version ?? 0 })
+    void send({ action: "save", input: draft.input, id: draft.id, version: draft.base?.version ?? 0 })
   }
 
   const name = (item: PlaybookInput) => item.clientId ? data?.clients.find(c => c.id === item.clientId)?.name : t("organisation")
@@ -252,7 +270,7 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
       {notice && <p className="pb-step pb-success" role="status"><Check size={16} aria-hidden="true" />{t(notice)}</p>}
       {error ? <>
         <p role="alert" data-playbook-error="">{t("errors." + error)}</p>
-        <Button variant="outline" type="button" disabled={busy} size="sm" onClick={() => send({ action: "list" })}>
+        <Button variant="outline" type="button" data-playbook-reload="" disabled={busy} size="sm" onClick={() => send({ action: "list" })}>
           <RotateCw data-icon="inline-start" />{t("reload")}
         </Button>
       </> : !data ? <p role="status">{t("loading")}</p> : draft ?
@@ -318,7 +336,7 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
           </> : <p className="plan-history">{t("empty")}</p>}
         </>}
     </div>
-    {(draft || selected) && <footer>
+    {!error && (draft || selected) && <footer>
       {confirm && replacing ? <>
         <p role="status">{t(confirm === "delete" ? "confirmDelete" : "confirmSave", { name: replacing.name, version: replacing.version })}</p>
         <div className="plan-actions">

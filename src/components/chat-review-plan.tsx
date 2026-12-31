@@ -40,6 +40,7 @@ import "./chat-review-plan.css"
 type Props = {
   initial: string
   library?: boolean
+  hidden: boolean
   choice?: RevisionChoice
   document: ConfirmedDraft
   clauseId?: string
@@ -68,7 +69,7 @@ const messages = {
 } as const
 const local = (kind: PlanKind) => kind === "integrity" || kind === "scenarios" || kind === "memory"
 
-export function ChatReviewPlan({ initial, library, choice, target, revision, conversation, actorId, session, options, saved, initialRole, update, close: finish,
+export function ChatReviewPlan({ initial, library, hidden, choice, target, revision, conversation, actorId, session, options, saved, initialRole, update, close: finish,
   document: confirmed, clauseId, manageMemory, negotiation, onNegotiation }: Props) {
   const locale = useLocale() === "ru" ? "ru" : "en-GB"
   const t = useTranslations("reviewPlan")
@@ -206,6 +207,19 @@ export function ChatReviewPlan({ initial, library, choice, target, revision, con
       window.removeEventListener("pagehide", stop)
     }
   }, [])
+  // Inspecting a clause should preserve a draft, never an authority to run.
+  // Closing a busy panel lets an already dispatched step settle on the server.
+  useLayoutEffect(() => {
+    if (!hidden) return
+    if (busy || finished.length || stage || job) {
+      halted.current = true
+      finish(false)
+      return
+    }
+    setScheduling(false)
+    setQuote(undefined)
+    setAdviceQuote(undefined)
+  }, [hidden, busy, finished.length, stage, job, finish])
   useLayoutEffect(() => {
     if (stale) {
       halted.current = true
@@ -278,7 +292,7 @@ export function ChatReviewPlan({ initial, library, choice, target, revision, con
     auto.current = false
   }
   async function perform(action: "plan" | "price" | "next" | "all" | "background", stageApproval?: string) {
-    if (locked.current || !live.current || stale || (action === "plan" && !canAdvise)) return
+    if (hidden || locked.current || !live.current || stale || (action === "plan" && !canAdvise)) return
     if (needsReview || (blockedTools && action !== "plan") || (interactiveRules && action === "background")) return
     // A fresh user preview can follow a restored page or a reverted edit.
     // Never resume a stopped sequence or reuse a dismissed approval.
