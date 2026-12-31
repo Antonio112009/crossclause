@@ -95,6 +95,8 @@ Use [Smart Memory Extraction](assistant.md#ast-003) to propose individual statem
 
 **Fact history.** Preserve the previous statement, classification, source, version and change time on each successful correction including changes made from the editor and chat. Show all available versions in order, indicating where earlier data predates capture. Do not reconstruct missing versions from test copies. Apply the current fact's visibility to every version. Forgetting the fact also removes its private change history and links to possible conflicts. Independently saved test snapshots and run history follow their own retention rules.
 
+Open [Memory Impact Analysis](review.md#rev-016) from a fact or after correcting it. Keep earlier versions and the source notes visible only to their author. Return to the fact without losing the active search or profile.
+
 **Acceptance for the dashboard.** One client linked to two projects appears once, two clients with the same name remain distinct and a revoked or archived last project hides its private profile. After an edit, compare the original with the current source. No failed update creates a history entry.
 
 **Acceptance.** From “Our client supplies US customers. We have no insurance for this project”, let the editor save the first statement for the client and the second for this engagement alone. Missing proof of cover must leave cover unknown. Profile updates leave old reports intact. Offer to confirm the new version before rerunning. Analysis cannot reveal a restricted profile.
