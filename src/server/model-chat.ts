@@ -2,12 +2,13 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
 import type { Pool } from "pg"
 import { aiPurposes, type AiField } from "../lib/ai-policy.ts"
+import type { PlanRecord } from "../lib/chat-review-plan.ts"
 import { depthFor, modelFor, openAiModels, reasoningDepths, type ModelChatOptions, type ModelQuestion, type ModelResult } from "../lib/model-chat.ts"
 import { excerpt, isClauseId, readDraft, targetTitle } from "../lib/contract.ts"
 import { clauseOutline } from "../lib/clause-hierarchy.ts"
 import type { ContractScope } from "./contracts.ts"
-import { validUuid, withOrganisationRead } from "./organisations.ts"
-import { readProjectAiPolicy, reserveAiRun, settleAiRun } from "./ai-policy.ts"
+import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
+import { prepareAiReservation, readProjectAiPolicy, settleAiRun } from "./ai-policy.ts"
 import { documentConversationsEnabled, recordModelTurn } from "./document-conversations.ts"
 import { experienceGeneratorEnabled, memoryExtractionEnabled, semanticReviewEnabled, simulationEnabled } from "./chat-enabled.ts"
 import { conversionRate, inputByteLimit, modelRequestBody, outputLimit, requestModelAnswer } from "./openai.ts"
@@ -107,8 +108,20 @@ function isQuestion(input: ModelQuestion) {
     typeof input.question === "string" && input.question.trim() && !input.question.includes("\0") && input.question.length <= 6000
 }
 
+// Set only by the server-side plan coordinator. Its approval is scoped to an
+// ordered set of one-use calls. Never accept a plan on the ordinary chat action.
+type ReviewBatch = {
+  issuance: { id: string; issued: string }
+  contractCreated: string
+  version: number
+  role: PlanRecord["role"]
+  plan?: PlanRecord
+  settled?: (pence: number) => void
+}
+
 export async function runModelQuestion(
   pool: Pool, scope: ContractScope, secret: string, input: ModelQuestion, approval?: string, snapshot?: ResearchSnapshot,
+  batch?: ReviewBatch,
 ): Promise<ModelResult> {
   if (!documentConversationsEnabled() || !secret || !isQuestion(input)) return { status: "denied" }
   if ((input.research && !researchEnabled()) ||
@@ -117,6 +130,8 @@ export async function runModelQuestion(
   if (rate === null) return { status: "unavailable" }
   const grant = await readProjectAiPolicy(pool, scope)
   const policy = grant?.policy
+  if (batch && (!input.consistency || grant?.version !== batch.version || !policy?.fields.includes("question") ||
+      (approval !== undefined && (!batch.plan || batch.plan.maxPence > policy.runPence)))) return { status: "denied" }
   if (!grant || !policy?.enabled || (policy.provider !== "openai" && !(policy.provider === "compatible" && policy.routes)) || !policy.purposes.includes(input.purpose) ||
       !policy.fields.includes(input.field) || (input.includeHistory && !policy.fields.includes("history"))) return { status: "denied" }
   const preset = modelFor(input.purpose, policy.routes)
@@ -168,6 +183,7 @@ export async function runModelQuestion(
     "Use the question's language unless asked to translate. Flag uncertainty and avoid unsupported legal claims."
   const content = JSON.stringify({
     question: input.question.trim(), ...(wording && { agreement: wording }), ...(attack && { attack }),
+    ...(batch && !attack && { protectedParty: batch.role === "supplier" ? "Supplier" : "Client" }),
     ...(research && { statutes: research.statutes.map(({ id, title, text, outstanding }) => ({ id, title, text, outstanding })) }),
     ...(previous.length > 0 && { previous: previous.map(({ question, answer }) => ({ question, answer })) }),
   })
@@ -183,13 +199,13 @@ export async function runModelQuestion(
   const maxPence = estimatedPence(choice, rate, bytes + 512, outputLimit)
   if (maxPence > policy.runPence) return { status: "budget" }
   const sign = (id: string, issued: string) => createHmac("sha256", secret).update(JSON.stringify([
-    "model-chat-v4", research, route, choice, id, issued, scope.actorId, scope.organisationId, scope.projectId, scope.contractId,
+    batch ? ["chat-plan-step-v1", batch.contractCreated] : "model-chat-v4",
+    research, route, choice, id, issued, scope.actorId, scope.organisationId, scope.projectId, scope.contractId,
     input.conversation, Boolean(input.includeHistory), Boolean(input.agent), fields,
     input.revision, input.clause, input.field, input.purpose, grant.version, rate, maxPence, key, body,
   ])).digest("base64url")
   if (approval === undefined) {
-    const id = randomUUID()
-    const issued = String(Date.now())
+    const { id, issued } = batch?.issuance ?? { id: randomUUID(), issued: String(Date.now()) }
     return { status: "preview", model, provider, origin, depth, instructions, input: content, bytes, maxPence, pencePerDollar: rate, historyCount: previous.length,
       ...(input.consistency && { clauseCount: context.ids?.length }),
       ...(research && { research }), approval: [id, issued, sign(id, issued)].join(".") }
@@ -201,9 +217,27 @@ export async function runModelQuestion(
       !/^[\w-]{43}$/.test(signature ?? "") || !timingSafeEqual(Buffer.from(signature), Buffer.from(sign(id, issued)))) {
     return { status: "expired" }
   }
-  const outcome = await reserveAiRun(pool, scope, {
+  const reserve = prepareAiReservation(scope, {
     id, version: grant.version, provider: policy.provider, purpose: input.purpose, fields, bytes, retentionDays, maxPence,
     details: { contractId: scope.contractId, model, route, depth, providerLabel: provider, pencePerDollar: rate },
+  })
+  if (!reserve) return { status: "denied" }
+  const outcome = await withOrganisationWrite(pool, scope, async client => {
+    if (batch) {
+      // Changes to the policy and membership acquire the same lock. Check
+      // the exact saved agreement again inside the admission transaction.
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended('organisation-member-revocation:' || $1::uuid::text, 0))",
+        [scope.organisationId])
+      const head = await client.query(`
+        SELECT FROM crossclause.contract
+        WHERE (organisation_id, project_id, contract_id, head_revision) = ($1, $2, $3, $4)
+          AND extract(epoch FROM created_at)::text = $5 AND crossclause.can_edit_project($1, $2)
+        FOR SHARE
+      `, [scope.organisationId, scope.projectId, scope.contractId, input.revision, batch.contractCreated])
+      if (!head.rowCount) return "denied" as const
+      if (Date.now() >= Number(issued) + 300_000) return "expired" as const
+    }
+    return reserve(client)
   })
   if (outcome !== "reserved") return { status: outcome }
   const reply = await requestModelAnswer(connection, body).catch(() => null)
@@ -212,6 +246,7 @@ export async function runModelQuestion(
   const { text, ...tokens } = reply
   const settled = await settleAiRun(pool, scope, id, pence, { model, ...tokens }).catch(() => false)
   if (!settled) return { status: "uncertain" }
+  batch?.settled?.(pence)
   // Only interpret structured replies after settling the metered call.
   const assessment = input.consistency && context.draft
     ? parseContractReview(text, context.draft, input.revision, drafting, input.attack, input.question) : null
@@ -222,6 +257,7 @@ export async function runModelQuestion(
   if (input.agent && !suggestions) return { status: "invalidEdits" }
   const conversation = await recordModelTurn(pool, scope, input, {
     id, version: grant.version, text: assessment?.summary ?? suggestions?.summary ?? text, edits: suggestions?.edits, passages,
+    ...(batch && { plan: batch.plan, contractCreated: batch.contractCreated }),
     ...(assessment && { review: assessment.review }),
     ...(research && suggestions?.sources && { research: { ...research, sources: suggestions.sources } }),
     usage: { model, provider, depth, route, purpose: input.purpose, field: input.field, fields, historyCount: previous.length, pence, ...tokens },

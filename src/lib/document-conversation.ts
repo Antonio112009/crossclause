@@ -4,6 +4,7 @@ import type { ClauseId } from "./contract.ts"
 import type { ContractReview } from "./contract-review.ts"
 import type { LegalResearch } from "./legal-research.ts"
 import type { ModelUsage } from "./model-chat.ts"
+import type { PlanRecord } from "./chat-review-plan.ts"
 
 export type ChatPassage = { clause: ClauseId; revision: number; label: string }
 export type ChatMessage = {
@@ -15,6 +16,7 @@ export type ChatMessage = {
   edits?: AgentEdit[]
   research?: LegalResearch
   review?: ContractReview
+  plan?: PlanRecord
   usage?: ModelUsage & { revision: number; createdAt: string }
 }
 export type Conversation = { id: string; name: string; isDefault: boolean; messages: ChatMessage[] }
