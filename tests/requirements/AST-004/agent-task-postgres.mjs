@@ -82,6 +82,9 @@ try {
   await grant({ fields: ["question"] })
   assert.equal((await run(repair)).status, "denied")
   await grant()
+  for (const goal of ["21 days", "21 день", "10 рабочих дней", "30"]) {
+    assert.equal((await run({ ...repair, goal })).status, "invalid")
+  }
   const request = await run(repair)
   assert.equal(request.status, "preview")
   assert.equal(request.priorPence, 0)

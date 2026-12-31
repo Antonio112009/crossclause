@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID, timingSafeEqual } from "node:crypto"
 import type { Pool, PoolClient } from "pg"
-import type { TaskMetadata, TaskRequest, TaskResponse } from "../lib/agent-task.ts"
+import { needsTaskContext, type TaskMetadata, type TaskRequest, type TaskResponse } from "../lib/agent-task.ts"
 import { previewClauseProposalEdits, type OrderedDraft } from "../lib/contract.ts"
 import type { ContractReview, ReviewDecisionResult } from "../lib/contract-review.ts"
 import { reasoningDepths, type ModelQuestion, type ModelUsage } from "../lib/model-chat.ts"
@@ -26,7 +26,8 @@ function validRequest(input: TaskRequest) {
   if (!input || !identifier(input.conversation) || !Number.isInteger(input.revision) ||
       input.revision < 1 || input.revision > 2_147_483_647 || !["en-GB", "ru"].includes(input.locale)) return false
   if (input.action === "repair") return exact(input, [...baseKeys, "goal", "route", "depth"]) &&
-    typeof input.goal === "string" && !!input.goal.trim() && input.goal.length <= 6000 && !input.goal.includes("\0") &&
+    typeof input.goal === "string" && !!input.goal.trim() && input.goal.length <= 6000 &&
+    !input.goal.includes("\0") && !needsTaskContext(input.goal) &&
     typeof input.route === "string" && !!input.route && input.route.length <= 80 && reasoningDepths.includes(input.depth)
   return (input.action === "apply" || input.action === "recheck") && exact(input, [...baseKeys, "turn", "finding"]) &&
     identifier(input.turn) && identifier(input.finding)

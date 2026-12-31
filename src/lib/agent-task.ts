@@ -4,6 +4,12 @@ import type { ReviewDecisionResult } from "./contract-review.ts"
 import type { ConfirmedDraft } from "./draft-save.ts"
 import type { Conversation } from "./document-conversation.ts"
 
+// Each repair is independent. A bare duration has no obligation to attach to
+// and may be indistinguishable from copying a private reply into shared text.
+export function needsTaskContext(goal: string) {
+  return /^\d+\s*(?:(?:(?:working|business|calendar)\s+)?(?:hours?|days?|weeks?|months?|years?)|(?:(?:рабочих|рабочий|рабочие|календарных|календарный|календарные)\s+)?(?:час|часа|часов|день|дня|дней|неделю|недели|недель|месяц|месяца|месяцев|год|года|лет))?[.!]?$/iu.test(goal.trim())
+}
+
 export type TaskMetadata =
   | { kind: "repair" }
   | { kind: "recheck"; turn: string; finding: string; revision: number }

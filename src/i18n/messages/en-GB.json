@@ -9,6 +9,7 @@
       "recheck": "Recheck"
     },
     "goal": "What should the agreement say?",
+    "obligation": "Which obligation does this deadline apply to? For example, pay invoices within 21 days of receipt.",
     "example": "For example, align invoice deadlines to 21 days from receipt. Leave the deposit unchanged.",
     "scope": "The model will read your instructions and all saved clauses. It will suggest changes together or ask you to clarify the terms.",
     "later": "You decide which sets to apply. Each recheck is priced separately once you can see the proposed text.",

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import { ArrowLeft, ArrowRight, FileSearch, ListChecks, RefreshCw } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { executeAgentTask } from "@/app/workspace/agent-task"
-import type { TaskFailure, TaskPreview, TaskRequest, TaskResponse } from "@/lib/agent-task"
+import { needsTaskContext, type TaskFailure, type TaskPreview, type TaskRequest, type TaskResponse } from "@/lib/agent-task"
 import type { PlanTarget } from "@/lib/chat-review-plan"
 import type { ReviewFinding } from "@/lib/contract-review"
 import type { ChatMessage } from "@/lib/document-conversation"
@@ -58,7 +58,7 @@ export function TaskOutcome({ message, messages, revision }: {
     <TaskProgress stage="recheck" />
     <strong>{t("rechecked", { revision: message.usage.revision })}</strong>
     <p dir="auto">{original.title}</p>
-    <p>{t("applied", { count: original.edits.length, from: task.revision, to: message.usage.revision })}</p>
+    <p>{t("applied", { count: original.edits.length, from: message.usage.revision - 1, to: message.usage.revision })}</p>
     <p>{review.findings.length ? t("remaining", { linked, other: review.findings.length - linked }) : t("none")}</p>
     <p className="plan-info">{t("checkCost", { cost: format.number(message.usage.pence / 100, { currency: "GBP", style: "currency" }) })}</p>
     {message.usage.revision !== revision && <strong>{t("historical")}</strong>}
@@ -133,6 +133,7 @@ export function AgentTaskPane({ entry, options, target, current, saved, close, c
     { conversation, revision, locale, action: entry.action, goal: goal.trim(), route, depth: selected?.reasoning ? depth : "auto" } :
     { conversation, revision, locale, action: entry.action, turn: entry.turn, finding: entry.finding.id }
   const repair = action === "repair"
+  const missingContext = repair && needsTaskContext(goal)
   const applying = action === "apply"
   useEffect(() => {
     if (stale) setPreview(undefined)
@@ -141,7 +142,7 @@ export function AgentTaskPane({ entry, options, target, current, saved, close, c
     if (body.current) body.current.scrollTop = 0
   }, [preview])
   async function run() {
-    if (locked.current || stale) return
+    if (locked.current || stale || missingContext) return
     locked.current = true
     setBusy(true)
     setFailure(undefined)
@@ -179,6 +180,7 @@ export function AgentTaskPane({ entry, options, target, current, saved, close, c
             <textarea autoFocus rows={4} maxLength={6000} value={goal} disabled={busy} data-task-goal=""
               onChange={event => { setGoal(event.target.value); setFailure(undefined) }} placeholder={t("example")} />
           </label>
+          {missingContext && <p role="status">{t("obligation")}</p>}
           <fieldset className="plan-settings" disabled={busy}>
             <label>{plan("model")}
               <select value={route} onChange={event => { setRoute(event.target.value); setDepth("auto") }}>
@@ -230,7 +232,7 @@ export function AgentTaskPane({ entry, options, target, current, saved, close, c
           <Button size="sm" type="button" className="h-auto min-h-8 whitespace-normal" data-task-confirm="" disabled={busy || stale} onClick={run}>
             {t(repair ? "start" : applying ? "apply" : "recheck")}
           </Button>
-        </> : <Button size="sm" type="button" data-task-price="" disabled={busy || stale || (repair && (!goal.trim() || !selected))} onClick={run}>
+        </> : <Button size="sm" type="button" data-task-price="" disabled={busy || stale || (repair && (!goal.trim() || !selected || missingContext))} onClick={run}>
           <FileSearch data-icon="inline-start" />{t(repair ? "price" : "recheckPrice")}
         </Button>}
       </div>
