@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { BaseEdge, getBezierPath, type EdgeProps, Background, Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type NodeProps,
   type ReactFlowInstance, type XYPosition } from "@xyflow/react"
 import { ArrowDownLeft, ArrowUpRight, ChevronsDownUp, ChevronsUpDown, CircleAlert, FileText, GripVertical,
-  LocateFixed, Maximize, MessageSquare, Minus, Plus, RotateCcw, Search, X } from "lucide-react"
+  LocateFixed, Maximize, MessageSquare, Minus, Plus, RotateCcw, ScanText, Search, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { removeSemanticLink } from "@/app/workspace/proposal-impact"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -13,14 +13,18 @@ import { matchesClauseCode } from "@/lib/clause-code"
 import { referenceChain, type NodeKey, type ProjectMap, type ProjectMapContract, type ProjectMapNode } from "@/lib/project-link-map"
 import { referencePath } from "@/lib/reference-path"
 import { referenceLayout } from "@/lib/reference-layout"
+import type { TrialKind } from "@/lib/wording-trial"
+import { useWordingTrial } from "./use-wording-trial"
+import { WordingTrial, TrialTag } from "./wording-trial"
 import "@xyflow/react/base.css"
 import "./reference-graph.css"
 
 type DocumentNode = Node<{
-  contract: ProjectMapContract; expanded: boolean; count: number; broken: boolean; toggle: (id: string) => void
+  contract: ProjectMapContract; expanded: boolean; count: number; broken: boolean; toggle?: (id: string) => void
 }, "contract">
 type ClauseNode = Node<{
   clause: ProjectMapNode; chosen: boolean; origin: boolean; linked: boolean; broken: boolean
+  kind?: TrialKind | "root"; risk?: TrialKind; wording?: string
   inspect: (key: NodeKey) => void
 }, "clause">
 type Card = DocumentNode | ClauseNode
@@ -31,6 +35,17 @@ function Ports() {
     <Handle type="target" position={Position.Left} />
     <Handle type="source" position={Position.Right} />
   </>
+}
+
+// The layout fixes each card's size. Supply the two side midpoints on every
+// controlled update so arrows never have to wait for a ResizeObserver event.
+function portsFor({ width, height }: { width: number; height: number }): Node["handles"] {
+  const diameter = 9 // .graph-canvas .react-flow__handle
+  const side = { width: diameter, height: diameter, y: (height - diameter) / 2 }
+  return [
+    { ...side, type: "target", position: Position.Left, x: -diameter / 2 },
+    { ...side, type: "source", position: Position.Right, x: width - diameter / 2 },
+  ]
 }
 
 function DocumentCard({ data: { contract, expanded, toggle, count, broken } }: NodeProps<DocumentNode>) {
@@ -45,27 +60,27 @@ function DocumentCard({ data: { contract, expanded, toggle, count, broken } }: N
         <small>{t("clausesCount", { count: contract.nodes.length })} · {t("refsCount", { count })}</small>
       </div>
       {broken && <CircleAlert className="link-broken" role="img" aria-label={t("hasUnresolved")} size={16} />}
-      <Button className="nodrag" size="icon-sm" variant="outline" aria-expanded={expanded}
+      {toggle && <Button className="nodrag" size="icon-sm" variant="outline" aria-expanded={expanded}
         aria-label={t(expanded ? "collapse" : "expand", { title: contract.title })} onClick={() => toggle(contract.id)}>
         {expanded ? <ChevronsDownUp /> : <ChevronsUpDown />}
-      </Button>
+      </Button>}
     </div>
     {!expanded && <Ports />}
   </div>
 }
 
-function ClauseCard({ data: { clause, chosen, origin, broken, linked, inspect } }: NodeProps<ClauseNode>) {
+function ClauseCard({ data: { clause, chosen, origin, broken, linked, inspect, kind, wording, risk } }: NodeProps<ClauseNode>) {
   const t = useTranslations("linkMap")
-  return <div className="graph-clause" data-chosen={chosen} data-linked={linked}>
+  return <div className="graph-clause" data-chosen={chosen} data-linked={linked} data-trial-kind={kind} data-risk={risk}>
     <div className="graph-grip" title={t("drag")}>
       <GripVertical size={16} aria-hidden="true" />{t("clause", { number: clause.number })}
-      {origin && <strong>{t("start")}</strong>}
+      {kind ? <TrialTag kind={risk ?? kind} /> : origin && <strong>{t("start")}</strong>}
       {broken && <CircleAlert className="link-broken" role="img" aria-label={t("hasUnresolved")} size={16} />}
     </div>
     <button type="button" className="nodrag nowheel" aria-pressed={chosen}
       aria-label={t("clause", { number: clause.number }) + " · " + clause.title} onClick={() => inspect(clause.key)}>
       <strong>{clause.title}</strong>
-      <span>{clause.text || t("noWording")}</span>
+      <span>{wording ?? (clause.text || t("noWording"))}</span>
     </button>
     <Ports />
   </div>
@@ -139,17 +154,22 @@ function RemoveDependency({ id, editor, refresh }: {
   </div>
 }
 
-export default function ReferenceGraph({ map, selected, select, open, discuss, own, note, refresh }: {
+export default function ReferenceGraph({ map, selected, select, open, discuss, own, note, refresh, initialTrial }: {
   map: ProjectMap; selected?: NodeKey; select: (key: NodeKey) => void; own?: string; note?: ReactNode
   open: (key: NodeKey, title: string) => ReactNode; discuss?: (key: NodeKey) => void
   refresh?: () => void
+  initialTrial?: NodeKey
 }) {
   const t = useTranslations("linkMap")
   const relationship = useTranslations("clauseLink.relationships")
   const all = useMemo(() => new Map(map.contracts.flatMap(contract =>
     contract.nodes.map(clause => [clause.key, { clause, contract }] as const))), [map])
+  const trialText = useTranslations("wordingTrial")
+  const { active: trial, start, close } = useWordingTrial(map, all, initialTrial)
+  const [trialOffsets, moveTrial] = useState(new Map<string, XYPosition>())
+  const startButton = useRef<HTMLButtonElement>(null)
   const [expanded, expand] = useState(() => new Set(selected && all.has(selected) ? [all.get(selected)!.contract.id] : []))
-  const [showDetails, show] = useState(false)
+  const [showDetails, show] = useState(!!initialTrial)
   const [origin, setOrigin] = useState(selected)
   const [query, search] = useState("")
   const [suggest, setSuggest] = useState(false)
@@ -171,12 +191,29 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
   const input = useRef<HTMLInputElement>(null)
   const [root, focus] = useState<NodeKey>()
   const chain = root && all.has(root) ? root : undefined
-  const move = chain ? moveChain : moveLayout
-  const offsets = chain ? chainOffsets : layoutOffsets
-  const visible = useMemo(() => chain ? referenceChain(map, chain) : map, [map, chain])
-  const groups = useMemo(() => chain ? new Set(visible.contracts.map(contract => contract.id)) : expanded, [chain, expanded, visible])
+  const move = trial ? moveTrial : chain ? moveChain : moveLayout
+  const offsets = trial ? trialOffsets : chain ? chainOffsets : layoutOffsets
+  const visible = useMemo(() => trial?.view ?? (chain ? referenceChain(map, chain) : map), [map, chain, trial?.view])
+  const groups = useMemo(() => chain || trial?.view ? new Set(visible.contracts.map(contract => contract.id)) : expanded,
+    [chain, expanded, visible, trial?.view])
   const boxes = useMemo(() => referenceLayout(visible, groups), [visible, groups])
   const current = selected && all.get(selected)
+  const highlighted = trial && (!selected || !boxes.has(selected)) ? trial.root : selected
+  const previewButton = current && current.contract.canTrial && current.clause.text && <Button type="button"
+    size="sm" variant="outline" data-trial-open="" ref={startButton} onClick={() => {
+      show(true)
+      moveTrial(new Map())
+      start(current.clause.key)
+    }}>
+    <ScanText data-icon="inline-start" aria-hidden="true" />{trialText("open")}
+  </Button>
+  function endTrial() {
+    if (!trial) return
+    select(trial.root)
+    close()
+    reveal(undefined)
+    requestAnimationFrame(() => startButton.current?.focus({ preventScroll: true }))
+  }
   const inspect = (key: NodeKey) => {
     select(key)
     show(true)
@@ -201,6 +238,7 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
 
   // Only a search, a deliberate jump or a layout command changes the viewport.
   const lastLayout = useRef<Set<string>>(null)
+  const previewOpen = useRef(false)
   useEffect(() => {
     if (!flow) return
     if (target) {
@@ -212,12 +250,17 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
       return () => cancelAnimationFrame(frame)
     }
     if (lastLayout.current === groups) return
-    const frame = requestAnimationFrame(() => {
+    // Only switching panels needs an extra frame for the canvas resize.
+    // Ordinary expand and collapse must finish before the next drag.
+    const resizing = previewOpen.current !== !!trial
+    const fit = () => {
       lastLayout.current = groups
-      const initial = origin && groups.has(all.get(origin)?.contract.id ?? "") && window.innerWidth < 720
+      previewOpen.current = !!trial
+      const initial = !trial && origin && groups.has(all.get(origin)?.contract.id ?? "") && window.innerWidth < 720
       void flow.fitView(initial ? { ...fitOptions, nodes: [{ id: origin! }] } : fitOptions)
         .then(() => scale(flow.getZoom()))
-    })
+    }
+    let frame = requestAnimationFrame(resizing ? () => { frame = requestAnimationFrame(fit) } : fit)
     return () => cancelAnimationFrame(frame)
   }, [flow, groups, target])
 
@@ -248,15 +291,15 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
     const left = all.get(from)?.contract.id, right = all.get(to)?.contract.id
     if (!left || !right) continue
     counts.set(left, (counts.get(left) ?? 0) + 1)
-    if (from === selected) related.add(to)
-    if (to === selected) related.add(from)
+    if (from === highlighted) related.add(to)
+    if (to === highlighted) related.add(from)
     const source = groups.has(left) ? from : left
     const target = groups.has(right) ? to : right
     if (source === target) continue
     const id = source + ">" + target
     const previous = edges.get(id)
     const hasSemantic = !!semantic || !!previous?.data?.semantic
-    const active = from === selected || to === selected || previous?.className === "graph-active"
+    const active = from === highlighted || to === highlighted || previous?.className === "graph-active"
     const color = active ? "#1663da" : left === right ? "#6991c4" : "#8260ba"
     const count = previous ? Number(previous.label ?? 1) + 1 : 1
     const name = (key: NodeKey, expanded: boolean) => {
@@ -281,16 +324,20 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
   for (const contract of visible.contracts) {
     const { id } = contract
     const parent = position(id)
-    nodes.push({ ...parent, type: "contract", data: {
-      contract, expanded: groups.has(id), toggle, count: counts.get(id) ?? 0,
+    nodes.push({ ...parent, type: "contract", handles: groups.has(id) ? undefined : portsFor(parent), data: {
+      contract, expanded: groups.has(id), toggle: trial ? undefined : toggle, count: counts.get(id) ?? 0,
       broken: contract.nodes.some(node => broken.has(node.key)),
     } })
     if (!groups.has(id)) continue
     for (const clause of contract.nodes) {
       const { key } = clause
       const item = position(key)
-      nodes.push({ ...item, type: "clause", parentId: id, extent: [[8, 78], [parent.width - 8, parent.height - 8]], zIndex: 4,
-        data: { clause, chosen: key === selected, origin: key === origin, linked: related.has(key),
+      nodes.push({ ...item, type: "clause", parentId: id, handles: portsFor(item),
+        extent: [[8, 78], [parent.width - 8, parent.height - 8]], zIndex: 4,
+        data: { clause, chosen: key === highlighted, origin: !trial && key === origin, linked: related.has(key),
+          kind: trial?.root === key ? "root" : trial?.marks.get(key),
+          risk: trial?.marks.get(key),
+          wording: trial?.root === key && trial.changed ? trial.wording : undefined,
           broken: broken.has(key), inspect } })
     }
   }
@@ -325,10 +372,16 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
   return <div className="reference-graph" onKeyDown={event => {
     if (event.key !== "Escape") return
     event.stopPropagation()
-    if (suggest && term) { search(""); setSuggest(false) }
+    if (trial) endTrial()
+    else if (suggest && term) { search(""); setSuggest(false) }
     else show(false)
   }}>
-    <div className="graph-tools">
+    {trial ? <div className="graph-tools trial-tools">
+      <ScanText size={17} aria-hidden="true" />
+      <strong>{trialText("title")}</strong>
+      <span>{trialText("private")}</span>
+      <Button type="button" size="sm" variant="outline" onClick={endTrial}>{trialText("return")}</Button>
+    </div> : <div className="graph-tools">
       <div className="graph-lookup" onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) setSuggest(false)
       }}>
@@ -364,12 +417,13 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
         focus(selected)
         setOrigin(selected)
       }}><LocateFixed />{t("showChain")}</Button>}
+      {!showDetails && previewButton}
       {origin && origin !== selected && all.has(origin) && <Button size="sm" variant="ghost" onClick={() => go(origin)}>
         <LocateFixed />{t("start")} · {all.get(origin)!.clause.number}
       </Button>}
-    </div>
+    </div>}
     {note}
-    <div className="graph-body">
+    <div className="graph-body" data-trial-active={!!trial}>
       <div className="graph-canvas" ref={canvas}>
         <ReactFlow<Card, Edge> nodes={nodes} edges={[...edges.values()]} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onInit={ready}
           onNodesChange={changes => {
@@ -401,7 +455,8 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
           }}><RotateCcw /></Button>
         </div>
       </div>
-      {current && showDetails && <section className="graph-details" key={current.clause.key} aria-label={t("details")}>
+      {trial ? <WordingTrial trial={trial} selected={highlighted} close={endTrial}
+        locate={key => { select(key); reveal(key) }} /> : current && showDetails && <section className="graph-details" key={current.clause.key} aria-label={t("details")}>
         <header>
           <span>{current.contract.title} · {t("clause", { number: current.clause.number })}</span>
           <Button size="icon-sm" variant="ghost" aria-label={t("closeDetails")} onClick={() => show(false)}><X /></Button>
@@ -411,6 +466,7 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
         {map.unresolved.filter(link => link.from === selected).map(({ target, wording }) =>
           <p key={target} className="link-warning">{wording ? t("brokenWording", { wording }) : t("broken")}</p>)}
         <div className="graph-actions">
+          {previewButton}
           {open(current.clause.key, current.clause.title)}
           {discuss && current.contract.id === own && <Button size="sm" onClick={() => discuss(current.clause.key)}>
             <MessageSquare />{t("discuss")}

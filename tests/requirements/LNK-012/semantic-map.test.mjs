@@ -15,6 +15,23 @@ function source(id, project) {
 const local = { id: "one", source: "p/a", from: "payment", target: "p/a", clause: "acceptance", changed: false, canRemove: true }
 const across = { ...local, id: "two", target: "q/a", canRemove: false }
 
+test("LNK-012 a dependency mark alone makes a saved wording review stale", () => {
+  const a = source("p/a")
+  const saved = projectLinkMap([a], [], [local])
+  saved.contracts[0].canTrial = true
+  saved.contracts[0].revision = 4
+  const copy = withWorkingDraft(saved, a)
+  assert.equal(copy.workingChanges, undefined)
+  assert.equal(copy.contracts[0].revision, 4)
+  assert.equal(copy.contracts[0].canTrial, true)
+  a.draft.clauses.payment.content[0].content[0].marks = [
+    { type: "dependency", attrs: { target: "acceptance", relationship: "obligation" } },
+  ]
+  const edited = withWorkingDraft(saved, a)
+  assert.deepEqual(edited.contracts[0].nodes, copy.contracts[0].nodes)
+  assert.equal(edited.workingChanges, true)
+})
+
 test("LNK-012 merges confirmation with a written reference and preserves each independently", () => {
   const a = source("p/a")
   a.draft.clauses.payment.content = paragraph({ type: "reference", attrs: { target: "acceptance" } })

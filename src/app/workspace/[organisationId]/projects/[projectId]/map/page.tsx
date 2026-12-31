@@ -28,7 +28,7 @@ export default async function ProjectMapPage({ params, searchParams }: {
   if (!found) return <IdentityUnavailable />
   const [project, map] = found
   if (!project) notFound()
-  const [t, { clauseImpact, clauseLink, linkMap, projectLinkMap }, { contract, clause, sourceProject }] =
+  const [t, { clauseImpact, clauseLink, linkMap, projectLinkMap, wordingTrial, proposalImpact, memoryDashboard, modelChat }, { contract, clause, sourceProject }] =
     await Promise.all([getTranslations("projectLinkMap"), getMessages(), searchParams])
   // A linked contract can belong to another project. Only select within the authorised map.
   const origin = typeof sourceProject === "string" && validUuid(sourceProject) ? sourceProject : projectId
@@ -38,7 +38,7 @@ export default async function ProjectMapPage({ params, searchParams }: {
 
   return <RecheckOnRestore><WorkspaceShell organisationId={organisationId} projectId={projectId} overview>
     <header className="workspace-intro"><h1>{t("title")}</h1><p>{t("description")}</p></header>
-    <NextIntlClientProvider messages={{ clauseImpact, clauseLink, linkMap, projectLinkMap }}>
+    <NextIntlClientProvider messages={{ clauseImpact, clauseLink, linkMap, projectLinkMap, wordingTrial, proposalImpact, memoryDashboard, modelChat }}>
       <ProjectLinkMap key={start} map={map} start={start} />
     </NextIntlClientProvider>
   </WorkspaceShell></RecheckOnRestore>
