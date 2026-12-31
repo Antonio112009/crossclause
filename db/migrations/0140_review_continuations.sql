@@ -33,3 +33,7 @@ CREATE POLICY review_continuation_create ON crossclause.review_continuation FOR 
 GRANT SELECT ON crossclause.review_continuation TO crossclause_app;
 GRANT INSERT (organisation_id, project_id, contract_id, conversation_id, request_id, plan_id)
   ON crossclause.review_continuation TO crossclause_app;
+
+\set project_purge_schema crossclause
+\ir ../purge-project-data.sql
+\unset project_purge_schema

@@ -7,7 +7,7 @@ import { readAiPolicy, saveAiPolicy } from "../../../src/server/ai-policy.ts"
 import { runChatReviewPlan } from "../../../src/server/chat-review-plan.ts"
 import { createContract, saveContract } from "../../../src/server/contracts.ts"
 import { openDocumentConversations, startDocumentConversation } from "../../../src/server/document-conversations.ts"
-import { listOrganisations } from "../../../src/server/organisations.ts"
+import { listOrganisations, withOrganisationRead } from "../../../src/server/organisations.ts"
 import { createProject } from "../../../src/server/projects.ts"
 
 // Run the same synthetic provider used by the chat panel in this server process.
@@ -115,6 +115,28 @@ try {
   assert.equal((await run({ ...last, revision: 3 })).status, "stale")
   assert.equal(calls().length, 3)
   assert.equal((await readAiPolicy(pool, scope)).spentPence, settled + check.pence)
+
+  // Claims follow the private conversation through to project deletion.
+  const claims = actorId => withOrganisationRead(pool, { ...scope, actorId }, async client =>
+    (await client.query("SELECT FROM crossclause.review_continuation WHERE project_id = $1", [scope.projectId])).rowCount)
+  assert.equal(await claims(actorId), 2)
+  assert.equal(await claims(randomUUID()), 0)
+  const fixture = new URL(process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL)
+  assert.equal(fixture.hostname, "127.0.0.1")
+  assert.equal(fixture.username, "crossclause_app")
+  fixture.username = "postgres"
+  fixture.password = "crossclause-synthetic-tests"
+  const admin = new Pool({ connectionString: fixture.href })
+  try {
+    const removed = await admin.query(`SELECT crossclause.purge_project_data(organisation_id, project_id, created_at) AS done
+      FROM crossclause.project WHERE organisation_id = $1 AND project_id = $2`, [organisationId, scope.projectId])
+    assert.equal(removed.rows[0].done, true)
+    assert.equal((await admin.query("SELECT FROM crossclause.review_continuation")).rowCount, 0)
+    assert.equal((await admin.query("SELECT FROM crossclause.document_conversation_turn")).rowCount, 0)
+    assert.equal((await admin.query("SELECT FROM crossclause.ai_budget_reservation WHERE actual_pence IS NOT NULL")).rowCount, 3)
+  } finally {
+    await admin.end()
+  }
 } finally {
   await pool.end()
 }
