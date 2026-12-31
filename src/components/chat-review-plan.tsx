@@ -5,6 +5,8 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronRight, LoaderCircle, Sparkles, Square } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
+import { submitBackgroundTask } from "@/app/workspace/background-task"
+import { BackgroundReceipt, BackgroundStart } from "./background-task"
 import { planWithModel, reviewFromChat } from "@/app/workspace/chat-review-plan"
 import { attackProfiles, type AttackProfile } from "@/lib/contract-attack"
 import type { ConfirmedDraft } from "@/lib/draft-save"
@@ -130,6 +132,8 @@ export function ChatReviewPlan({ initial, choice, target, revision, conversation
   const [advice, setAdvice] = useState<PlanAdvice[]>(choice?.add ? [choice.add] : [])
   const [adviceQuote, setAdviceQuote] = useState<Extract<PlannerResponse, { status: "preview" }>>()
   const [planningCost, setPlanningCost] = useState<number>()
+  const [job, setJob] = useState<string>()
+  const [queuing, setQueuing] = useState(false)
   const [quote, setQuote] = useState<PlanPreview>()
   const [finished, setFinished] = useState<number[]>([])
   const [failure, setFailure] = useState<PlanFailure>()
@@ -165,7 +169,9 @@ export function ChatReviewPlan({ initial, choice, target, revision, conversation
   }
   const available = [...steps, ...planKinds.filter(kind => kinds.includes(kind) && !steps.includes(kind) &&
     !previous?.completed.includes(kind))]
-  const running = !!quote && busy
+  const interactive = steps.includes("simulation") || steps.includes("negotiation")
+  const guided = pause && steps.length > 1
+  const running = !!quote && busy && !queuing
   const spent = finished.reduce((sum, pence) => sum + pence, 0)
   const settled = (quote?.priorPence ?? 0) + spent + (failure?.pence ?? stage?.pence ?? 0)
   const flight = running ? (stage ? stage.preview.calls.reduce((sum, call) => sum + call.maxPence, 0)
@@ -180,8 +186,8 @@ export function ChatReviewPlan({ initial, choice, target, revision, conversation
   const added = previous ? steps.filter(kind => !previous.pending.includes(kind)) : []
   const seen = useRef(new Set<PlanKind>())
 
-  // No timers or background workers can advance a run. Leaving the panel
-  // cancels the continuation, while an admitted request may still settle.
+  // Leaving the panel stops only the foreground loop. A confirmed server
+  // submission is independent of this component's lifetime.
   useLayoutEffect(() => {
     live.current = true
     const stop = () => { halted.current = true }
@@ -234,7 +240,7 @@ export function ChatReviewPlan({ initial, choice, target, revision, conversation
     if (add?.kind === "research" && add.clause) setResearchClause(add.clause)
     auto.current = false
   }
-  async function perform(action: "plan" | "price" | "next" | "all", stageApproval?: string) {
+  async function perform(action: "plan" | "price" | "next" | "all" | "background", stageApproval?: string) {
     if (locked.current || !live.current || stale || (action === "plan" && !canAdvise)) return
     // A fresh user preview can follow a restored page or a reverted edit.
     // Never resume a stopped sequence or reuse a dismissed approval.
@@ -281,6 +287,17 @@ export function ChatReviewPlan({ initial, choice, target, revision, conversation
         return
       }
       if (!quote) return
+      if (action === "background") {
+        if (interactive || guided || stage || finished.length) return
+        setQueuing(true)
+        const snapshot = quote.quotes.find(step => step.snapshot)?.snapshot
+        const result = await submitBackgroundTask(target, { request, approval: quote.approval, snapshot })
+        if (!live.current) return
+        if (result.status === "queued") setJob(result.id)
+        else setFailure(result)
+        setQuote(undefined)
+        return
+      }
       if (!stageApproval) auto.current = action === "all"
       for (const offer of progress?.offers ?? []) seen.current.add(offer.kind)
       for (let index = finished.length; index < steps.length; index++) {
@@ -327,16 +344,16 @@ export function ChatReviewPlan({ initial, choice, target, revision, conversation
         if (live.current && halted.current) { close(true); return }
       }
     } catch {
-      if (live.current) setFailure({ status: running || action === "next" || action === "all" || adviceQuote ? "uncertain" : "unavailable" })
+      if (live.current) setFailure({ status: running || action === "background" || action === "next" || action === "all" || adviceQuote ? "uncertain" : "unavailable" })
     } finally {
       locked.current = false
-      if (live.current) setBusy(false)
+      if (live.current) { setQueuing(false); setBusy(false) }
     }
   }
   function stop() {
     halted.current = true
     if (busy) setStopping(true)
-    else close(finished.length > 0)
+    else close(!!job || finished.length > 0)
   }
   return <section className="review-plan" data-review-plan="" aria-label={t("title")}>
     <header>
@@ -344,6 +361,7 @@ export function ChatReviewPlan({ initial, choice, target, revision, conversation
       <h3>{t(previous ? "changes" : "title")}</h3>
       <small>{t("rev", { revision: initialRevision.current })}</small>
     </header>
+    {job ? <BackgroundReceipt organisation={target.organisationId} id={job} close={stop} /> : <>
     <div className="plan-body" ref={scroll}>
       {planningCost !== undefined && <p className="plan-info">{t("adviceCost", { cost: cost(planningCost) })}</p>}
       {stage && !failure ? <PlanSimulation stage={stage} busy={busy || stale}
@@ -542,6 +560,9 @@ export function ChatReviewPlan({ initial, choice, target, revision, conversation
           <input type="checkbox" data-plan-pause="" checked={pause} onChange={event => setPause(event.target.checked)} />
           {t("pause")}
         </label>}
+        {queuing && <p role="status">{t("backgroundSaving")}</p>}
+        {!busy && !stage && !finished.length && <p className="plan-info">
+          {t(interactive ? "backgroundInteractive" : guided ? "backgroundPause" : "backgroundInfo")}</p>}
         {running && <p role="status" className="plan-info">{stopping ? t("stopping") :
           t("step", { index: Math.min(finished.length + 1, steps.length), count: steps.length }) + " · " + t("stopHelp")}</p>}
         <div className="plan-actions">
@@ -549,7 +570,9 @@ export function ChatReviewPlan({ initial, choice, target, revision, conversation
             <ChevronRight data-icon="inline-start" />{t("next")}</Button>}
           {!busy && !stage && steps.length - finished.length > 1 && <Button size="sm" type="button" data-plan-run=""
             onClick={() => perform("all")}>{t(finished.length ? "remaining" : "run")}</Button>}
-          {finished.length || stage || busy ? <Button size="sm" variant="outline" type="button" data-plan-stop="" disabled={stopping} onClick={stop}>
+          {!busy && !stage && !finished.length && !interactive &&
+            <BackgroundStart disabled={stale || guided} start={() => perform("background")} />}
+          {queuing ? null : finished.length || stage || busy ? <Button size="sm" variant="outline" type="button" data-plan-stop="" disabled={stopping} onClick={stop}>
             <Square data-icon="inline-start" />{t("stop")}</Button>
             : <Button variant="ghost" type="button" size="sm" onClick={reset}>{t("edit")}</Button>}
         </div>
@@ -559,5 +582,6 @@ export function ChatReviewPlan({ initial, choice, target, revision, conversation
       </div> : <Button size="sm" type="button" data-plan-preview="" disabled={busy || stale || !goal.trim() || !steps.length || !!needsInput.length || (review && !routeReady)}
         onClick={() => perform("price")}>{busy && <LoaderCircle data-icon="inline-start" className="animate-spin" />}{t(busy ? "pricing" : steps.includes("research") ? "lookupPrice" : "price")}</Button>}
     </footer>
+    </>}
   </section>
 }

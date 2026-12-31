@@ -4,6 +4,8 @@
 import { useEffect, useRef, useState } from "react"
 import { ArrowLeft, ArrowRight, FileSearch, ListChecks, RefreshCw } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
+import { submitBackgroundTask } from "@/app/workspace/background-task"
+import { BackgroundReceipt, BackgroundStart } from "./background-task"
 import { executeAgentTask } from "@/app/workspace/agent-task"
 import { needsTaskContext, type TaskFailure, type TaskPreview, type TaskRequest, type TaskResponse } from "@/lib/agent-task"
 import type { PlanTarget } from "@/lib/chat-review-plan"
@@ -123,6 +125,8 @@ export function AgentTaskPane({ entry, options, target, current, saved, close, c
   const [depth, setDepth] = useState<ReasoningDepth>(depthFor("review", options.routes))
   const [goal, setGoal] = useState(entry.action === "repair" ? entry.initial : "")
   const [preview, setPreview] = useState<TaskPreview>()
+  const [job, setJob] = useState<string>()
+  const [queuing, setQueuing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<{ status: TaskFailure; pence?: number }>()
   const locked = useRef(false)
@@ -141,12 +145,20 @@ export function AgentTaskPane({ entry, options, target, current, saved, close, c
   useEffect(() => {
     if (body.current) body.current.scrollTop = 0
   }, [preview])
-  async function run() {
+  async function run(background = false) {
     if (locked.current || stale || missingContext) return
     locked.current = true
     setBusy(true)
     setFailure(undefined)
     try {
+      if (background && preview && !applying) {
+        setQueuing(true)
+        const result = await submitBackgroundTask(target, { request, approval: preview.approval })
+        if (result.status === "queued") setJob(result.id)
+        else setFailure(result)
+        setPreview(undefined)
+        return
+      }
       const result = await executeAgentTask(target, request, preview?.approval)
       if (result.status === "preview") setPreview(result)
       else if (result.status === "answered" || result.status === "saved") complete(result, goal)
@@ -158,6 +170,7 @@ export function AgentTaskPane({ entry, options, target, current, saved, close, c
       setPreview(undefined)
       setFailure({ status: preview ? "uncertain" : "unavailable" })
     } finally {
+      setQueuing(false)
       locked.current = false
       setBusy(false)
     }
@@ -168,6 +181,7 @@ export function AgentTaskPane({ entry, options, target, current, saved, close, c
       <h3>{t(repair ? "title" : applying ? "confirm" : "retry")}</h3>
       <small>{plan("rev", { revision })}</small>
     </header>
+    {job ? <BackgroundReceipt organisation={target.organisationId} id={job} close={close} /> : <>
     <div ref={body} className="plan-body">
       <TaskProgress stage={action} />
       {entry.action === "repair" ? <>
@@ -218,24 +232,27 @@ export function AgentTaskPane({ entry, options, target, current, saved, close, c
       {stale && !busy && <p role="alert">{plan("changed")}</p>}
       {failure && <p role="alert">{plan(taskErrors[failure.status])} {failure.pence !== undefined &&
         plan("charge", { cost: cost(failure.pence) })} {applying && t("checkSave")}</p>}
-      {busy && <p role="status">{t(!preview ? "pricing" : repair ? "checking" : applying ? "saving" : "rechecking")}</p>}
+      {busy && <p role="status">{queuing ? plan("backgroundSaving") : t(!preview ? "pricing" : repair ? "checking" : applying ? "saving" : "rechecking")}</p>}
       {preview && <div data-task-cost="" className="grid gap-1">
         {!repair && <div className="plan-line"><span>{t("prior")}</span><strong>{cost(preview.priorPence)}</strong></div>}
         <div className="plan-total"><span>{t(repair ? "maximum" : "extra")}</span><strong>{cost(preview.maxPence)}</strong></div>
         <p className="plan-info">{t("expires", { time: format.dateTime(new Date(preview.expires), { timeStyle: "medium" }) })}</p>
       </div>}
+      {preview && !applying && <p className="plan-info">{plan("backgroundInfo")}</p>}
       <div className="plan-actions">
         {preview ? <>
           <Button variant="outline" size="sm" type="button" disabled={busy} onClick={() => repair ? setPreview(undefined) : close()}>
             {t(repair ? "adjust" : "back")}
           </Button>
-          <Button size="sm" type="button" className="h-auto min-h-8 whitespace-normal" data-task-confirm="" disabled={busy || stale} onClick={run}>
+          {!applying && <BackgroundStart disabled={busy || stale} start={() => run(true)} />}
+          <Button size="sm" type="button" className="h-auto min-h-8 whitespace-normal" data-task-confirm="" disabled={busy || stale} onClick={() => run()}>
             {t(repair ? "start" : applying ? "apply" : "recheck")}
           </Button>
-        </> : <Button size="sm" type="button" data-task-price="" disabled={busy || stale || (repair && (!goal.trim() || !selected || missingContext))} onClick={run}>
+        </> : <Button size="sm" type="button" data-task-price="" disabled={busy || stale || (repair && (!goal.trim() || !selected || missingContext))} onClick={() => run()}>
           <FileSearch data-icon="inline-start" />{t(repair ? "price" : "recheckPrice")}
         </Button>}
       </div>
     </footer>
+    </>}
   </section>
 }

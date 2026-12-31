@@ -41,7 +41,7 @@
 .tc-queue li > a { color: var(--primary); }
 .tc-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: 15px; font-weight: 620; }
 .tc-state { font-weight: 620; color: var(--soft); font-size: 12px; gap: 5px; }
-.tc-state[data-status="decision"], .tc-tags strong, .tc-facts { color: var(--primary); }
+.tc-state:is([data-status="decision"],[data-status="running"],[data-status="queued"]), .tc-tags strong, .tc-facts { color: var(--primary); }
 .tc-state[data-status="completed"] { color: color-mix(in srgb, teal 78%, var(--foreground)); }
 .tc-source svg { flex-shrink: 0; }
 .tc-tags, .tc-facts { flex-wrap: wrap; column-gap: 12px; row-gap: 4px; }
@@ -58,6 +58,12 @@
 .tc-timeline li:not(:last-child)::before { content: ""; position: absolute; left: 8px; top: 20px; bottom: 0; border-left: 1px solid var(--border); }
 .tc-timeline li > svg { position: absolute; left: 0; top: 2px; width: 17px; height: 17px; color: var(--primary); }
 .tc-detail small { display: block; font-size: 12px; margin-top: 3px; }
+.tc-job { background: color-mix(in srgb, var(--muted), var(--background) 54%); }
+.tc-job .tc-line { margin-bottom: 6px; }
+.tc-job .tc-line strong { color: var(--primary); font-size: 13px; }
+.tc-job progress { display: block; width: 100%; height: 7px; margin-block: 8px; accent-color: var(--primary); }
+.tc-job p { margin-top: 9px; color: var(--soft); font-size: 13px; line-height: 1.5; }
+.tc-actions { display: flex; gap: 8px; margin-top: 13px; flex-wrap: wrap; }
 .tc-timeline p { margin-top: 8px; font-size: 13px; line-height: 1.6; }
 .tc-facts:not(:empty), .tc-timeline a { margin-top: 8px; font-size: 12px; font-weight: 540; }
 .tc-timeline a { color: var(--primary); width: fit-content; }

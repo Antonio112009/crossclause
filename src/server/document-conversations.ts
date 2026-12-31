@@ -127,6 +127,7 @@ export async function recordModelTurn(pool: Pool, scope: ContractScope, input: M
 
 export async function recordLocalPlanTurn(pool: Pool, scope: ContractScope, request: ReviewPlanRequest, id: string,
   plan: PlanRecord, contractCreated: string, context?: {
+    admit?: (client: PoolClient) => Promise<boolean>
     memoryBinding?: string
     receipt?: { version: number; answer?: string; passages?: ChatPassage[] }
   }): Promise<Conversation | null> {
@@ -162,6 +163,7 @@ export async function recordLocalPlanTurn(pool: Pool, scope: ContractScope, requ
     } else if (kind === "integrity" || kind === "scenarios") {
       result = localPlanResult(readDraft(head.draft), request, kind)
     } else return null
+    if (context?.admit && !await context.admit(client)) return null
     const { answer, passages, local } = result
     const saved = await client.query(`
       INSERT INTO crossclause.document_conversation_turn

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { draftWriteIdentity } from "@/app/_identity"
+import { documentConversationsEnabled } from "@/server/chat-enabled"
+import { unreadAgentAlerts } from "@/server/workspace-notifications"
 import { taskSnapshot } from "@/lib/task-centre"
 import { validUuid } from "@/server/organisations"
 import { readTaskCentre } from "@/server/task-centre"
@@ -15,6 +17,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ org
   const identity = await draftWriteIdentity(organisationId, actorId)
   if (identity.status === "retry") return new Response(null, { status: 503, headers })
   if (identity.status !== "allowed") return denied()
+  if (request.headers.get("x-crossclause-view") === "alerts") {
+    if (!documentConversationsEnabled()) return denied()
+    const alerts = await unreadAgentAlerts(identity.runtime.applicationPool, { actorId, organisationId }).catch(() => null)
+    return alerts === null ? new Response(null, { status: 503, headers }) : Response.json({ alerts }, { headers })
+  }
   const source = await readTaskCentre(identity.runtime.applicationPool, { actorId, organisationId }).catch(() => undefined)
   if (source === undefined) return new Response(null, { status: 503, headers })
   if (!source) return denied()

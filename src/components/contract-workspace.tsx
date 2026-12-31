@@ -28,7 +28,7 @@ import { rememberTabView, takeTabView } from "@/lib/contract-tab-view"
 import { OrganisationSwitch } from "@/components/organisation-switch"
 import { HomeLink } from "@/components/brand"
 import { HomePopover } from "@/components/home-popover"
-import { useWorkspaceMenu, WorkspaceMenu, WorkspaceMenuToggle } from "@/components/workspace-menu"
+import { AgentAlerts, useWorkspaceMenu, WorkspaceMenu, WorkspaceMenuToggle } from "@/components/workspace-menu"
 import { ContractShare } from "@/components/contract-share"
 import { ContractFileMenu } from "@/components/contract-file-menu"
 import { ContractCommands } from "@/components/contract-commands"
@@ -1353,6 +1353,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         ? <>
           {!mapped && actions.length > 0 && <EditorOverview triggerRef={overviewTrigger} saved={remote.confirmed} unsaved={unsaved}
             title={agreement.title} openClause={selectClause} questions={displayQuestions} notices={notices} actions={actions} />}
+          {stored.agentTarget && <AgentAlerts editor key={stored.actorId + stored.tabs.organisationId}
+            organisation={stored.tabs.organisationId} actor={stored.actorId} />}
           <ContractShare origin={stored.origin} href={stored.contractHref} revision={remote.confirmed.revision} fixed={stored.fixed}
             clause={remote.confirmed.draft.order.includes(active) ? active : undefined} />
         </>

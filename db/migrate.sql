@@ -1282,4 +1282,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (141);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 142
+) AS apply_background_tasks \gset
+
+\if :apply_background_tasks
+  \ir migrations/0142_background_tasks.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (142);
+\endif
+
 COMMIT;

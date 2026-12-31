@@ -212,6 +212,17 @@ migrations=$(docker exec "$container" "${psql[@]}" -Atq -c 'SELECT count(*) FROM
 replay_result=$(
   {
     cat <<'SQL'
+-- A recovered queue cannot know what the original installation already dispatched.
+DO $restore$
+BEGIN
+  IF to_regclass('crossclause.background_task') IS NOT NULL THEN
+    UPDATE crossclause.background_task SET state = 'stopped', reason = 'interrupted',
+      sealed = NULL, ticket = NULL, claimed_at = NULL, updated_at = clock_timestamp(),
+      notice_at = clock_timestamp(), read_at = NULL WHERE sealed IS NOT NULL;
+  END IF;
+END
+$restore$;
+
 CREATE TEMP TABLE retention_deletions (
   kind text NOT NULL CHECK (kind IN ('integrity-run', 'clause-discussion', 'archived-project')),
   organisation_id uuid NOT NULL,

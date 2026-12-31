@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
+import { documentConversationsEnabled } from "./chat-enabled.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
 import {
   discussionInboxRows, insertDiscussionReceipts, recentNotificationLimit, setReplyNotificationRead,
@@ -7,7 +8,9 @@ import {
 } from "./reply-notifications.ts"
 
 type CheckNotificationType = "check-completed" | "check-failed" | "check-action-required"
-export type WorkspaceNotificationType = DiscussionNotificationType | CheckNotificationType | "review-request" | "colleague-edit" | "finding-assignment"
+type AgentNotificationType = "agent-decision" | "agent-stopped" | "agent-completed"
+export type WorkspaceNotificationType = DiscussionNotificationType | CheckNotificationType | AgentNotificationType |
+  "review-request" | "colleague-edit" | "finding-assignment"
 
 export type WorkspaceNotificationPriority = "attention" | "routine"
 
@@ -19,12 +22,16 @@ const priorities = {
   "check-completed": "routine",
   "check-failed": "attention",
   "check-action-required": "attention",
+  "agent-decision": "attention",
+  "agent-stopped": "attention",
+  "agent-completed": "routine",
   "review-request": "attention",
   "colleague-edit": "routine",
 } satisfies Record<WorkspaceNotificationType, WorkspaceNotificationPriority>
 
 export function validWorkspaceNotificationType(type: unknown): type is WorkspaceNotificationType {
-  return typeof type === "string" && Object.hasOwn(priorities, type)
+  return typeof type === "string" && Object.hasOwn(priorities, type) &&
+    (!type.startsWith("agent-") || documentConversationsEnabled())
 }
 
 export function validWorkspaceNotificationPriority(value: unknown): value is WorkspaceNotificationPriority {
@@ -47,7 +54,7 @@ export type WorkspaceNotificationKey = {
   contractId: string
   subjectId: string
   eventId: string
-  source: "discussion" | "check" | "review" | "edit" | "finding"
+  source: "discussion" | "check" | "review" | "edit" | "finding" | "agent"
 }
 
 type WorkspaceNotification = WorkspaceNotificationKey & {
@@ -73,11 +80,29 @@ export function workspaceNotificationCursor(value: unknown): NotificationCursor 
   const [cursorAt, projectId, contractId, subjectId, eventId, source] = parts
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(cursorAt) ||
     ![projectId, contractId, subjectId, eventId].every(validUuid) ||
-    (source !== "discussion" && source !== "check" && source !== "review" && source !== "edit" && source !== "finding")) return null
+    (source !== "discussion" && source !== "check" && source !== "review" && source !== "edit" &&
+      source !== "finding" && source !== "agent")) return null
   const milliseconds = cursorAt.slice(0, 23) + "Z"
   const date = new Date(milliseconds)
   if (!Number.isFinite(date.getTime()) || date.toISOString() !== milliseconds || cursorAt.startsWith("0000")) return null
   return { cursorAt, projectId, contractId, subjectId, eventId, source }
+}
+
+// Each task owns one private notification. Keep a single event per
+// job and use the same classification for inbox filters and bulk receipts.
+const agentEvent = `CASE WHEN state = 'stopped' THEN 'agent-stopped'
+                        WHEN attention THEN 'agent-decision'
+                        ELSE 'agent-completed' END`
+
+export function unreadAgentAlerts(pool: Pool, scope: OrganisationScope) {
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows } = await client.query<{ total: number }>(`
+      SELECT count(*)::int AS total FROM crossclause.background_task
+      WHERE organisation_id = $1 AND actor_id = $2 AND notice_at IS NOT NULL
+        AND read_at IS NULL AND (attention OR state = 'stopped')
+    `, [scope.organisationId, scope.actorId])
+    return rows[0].total
+  })
 }
 
 export function listWorkspaceNotifications(pool: Pool, scope: OrganisationScope, filter: {
@@ -116,6 +141,11 @@ export function listWorkspaceNotifications(pool: Pool, scope: OrganisationScope,
         FROM crossclause.integrity_assignment_notification AS assignment
         LEFT JOIN crossclause.integrity_assignment_receipt AS receipt
           USING (organisation_id, project_id, contract_id, notification_id, recipient_id)
+        UNION ALL
+        SELECT organisation_id, project_id, contract_id, conversation_id, job_id, NULL::text, ${agentEvent},
+          notice_at, read_at, 'agent', NULL::jsonb, NULL::integer, NULL::jsonb
+        FROM crossclause.background_task
+        WHERE $12::boolean AND organisation_id = $1 AND actor_id = $13 AND notice_at IS NOT NULL
       ), filtered AS (
         SELECT project_id, contract_id, subject_id, event_id, contract.title AS contract_title,
           project.name AS project_title, author, source, occurred_at, event_type, read_at, edit_group, action_count, finding_reference
@@ -141,7 +171,8 @@ export function listWorkspaceNotifications(pool: Pool, scope: OrganisationScope,
       ORDER BY occurred_at DESC, project_id DESC, contract_id DESC, subject_id DESC, event_id DESC, source DESC
     `, [scope.organisationId, filter.projectId ?? null, filter.unreadOnly ?? false, recentNotificationLimit + 1,
       typesInScope(filter.type, filter.priority), before?.cursorAt ?? null, before?.projectId ?? null,
-      before?.contractId ?? null, before?.subjectId ?? null, before?.eventId ?? null, before?.source ?? null])
+      before?.contractId ?? null, before?.subjectId ?? null, before?.eventId ?? null, before?.source ?? null,
+      documentConversationsEnabled(), scope.actorId])
     const page = rows.filter(row => row.eventId !== null)
     const last = page.length > recentNotificationLimit ? page[recentNotificationLimit - 1] : undefined
     const next = last && [last.cursorAt, last.projectId, last.contractId, last.subjectId, last.eventId, last.source].join(",")
@@ -193,6 +224,18 @@ export function setWorkspaceNotificationRead(pool: Pool, scope: OrganisationScop
     projectId, contractId, noteId: subjectId, activityId: eventId,
   }, read)
   if (source === "edit") return setEditNotificationRead(pool, scope, key, read, observedRevision)
+  if (source === "agent") {
+    if (!documentConversationsEnabled()) return Promise.resolve(false)
+    return withOrganisationWrite(pool, scope, async client => {
+      const result = await client.query(`
+        UPDATE crossclause.background_task
+        SET read_at = CASE WHEN $7::boolean THEN coalesce(read_at, clock_timestamp()) END
+        WHERE (organisation_id, project_id, contract_id, actor_id, conversation_id, job_id) = ($1, $2, $3, $4, $5, $6)
+          AND notice_at IS NOT NULL
+      `, [scope.organisationId, projectId, contractId, scope.actorId, subjectId, eventId, read])
+      return result.rowCount === 1
+    })
+  }
   const sources = {
     check: { receipt: "integrity_run_receipt", notification: "integrity_run_notification", recordId: "run_id", eventColumn: "run_id" },
     review: { receipt: "snapshot_review_receipt", notification: "snapshot_review_notification", recordId: "revision", eventColumn: "snapshot_id" },
@@ -227,6 +270,14 @@ export function markWorkspaceNotificationsRead(pool: Pool, scope: OrganisationSc
   return withOrganisationWrite(pool, scope, async client => {
     const values = [scope.organisationId, projectId ?? null, typesInScope(type, priority)]
     await client.query(insertDiscussionReceipts, values)
+    if (documentConversationsEnabled()) {
+      await client.query(`
+        UPDATE crossclause.background_task SET read_at = clock_timestamp()
+        WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
+          AND ($3::text[] IS NULL OR ${agentEvent} = ANY($3))
+          AND actor_id = $4 AND notice_at IS NOT NULL AND read_at IS NULL
+      `, [...values, scope.actorId])
+    }
     await client.query(`
       INSERT INTO crossclause.integrity_run_receipt (organisation_id, project_id, contract_id, run_id, recipient_id)
       SELECT organisation_id, project_id, contract_id, run_id, recipient_id

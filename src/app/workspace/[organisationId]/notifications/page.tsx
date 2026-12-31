@@ -7,6 +7,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { IdentityUnavailable } from "@/components/identity-shell"
 import { WorkspaceShell } from "@/app/workspace/_shell"
 import { RecheckOnRestore } from "@/components/recheck-on-restore"
+import { documentConversationsEnabled } from "@/server/chat-enabled"
 import { listOrganisations, readOrganisation, validUuid } from "@/server/organisations"
 import { listWorkspaceNotifications, validWorkspaceNotificationPriority, validWorkspaceNotificationType,
   workspaceNotificationCursor, workspaceNotificationPriority } from "@/server/workspace-notifications"
@@ -112,6 +113,11 @@ export default async function NotificationPage({ params, searchParams }: {
               <option value="colleague-edit">{t("colleagueEdits")}</option>
               <option value="check-action-required">{t("checksRequiringAction")}</option>
               <option value="check-failed">{t("failedChecks")}</option>
+              {documentConversationsEnabled() && (organisation.role === "owner" || organisation.role === "editor") && <>
+                <option value="agent-decision">{t("agentDecisions")}</option>
+                <option value="agent-stopped">{t("agentStopped")}</option>
+                <option value="agent-completed">{t("agentCompleted")}</option>
+              </>}
             </select>
           </div>
           <button type="submit" className={buttonVariants({ variant: "outline" })}>{t("submitFilter")}</button>
@@ -125,14 +131,17 @@ export default async function NotificationPage({ params, searchParams }: {
           const contract = `${workspace}/projects/${projectId}/contracts/${contractId}`
           const check = source === "check"
           const review = type === "review-request"
-          const destination = editGroup ? `${contract}?revision=${editGroup.revision}`
+          const agent = source === "agent"
+          const destination = agent ? `${workspace}/tasks?job=${eventId}`
+            : editGroup ? `${contract}?revision=${editGroup.revision}`
             : findingReference ? `${contract}/checks?${new URLSearchParams({
               snapshot: subjectId, rules: String(findingReference.rules),
             })}#${encodeURIComponent("finding-" + findingReference.finding)}`
             : review ? `${contract}/versions#snapshot-${subjectId}`
             : check ? `${contract}/checks?snapshot=${subjectId}#check-run-${eventId}` : `${contract}/notes#note-${subjectId}`
           const message = t(`event.${type}`, { author: author ?? "", count: editGroup?.count ?? actionCount ?? 1 })
-          const openLabel = t(editGroup ? "openRevision" : findingReference ? "openFinding" : review ? "openReview" : check ? "openCheck" : "openDiscussion")
+          const openLabel = t(agent ? "openAgentTask" : editGroup ? "openRevision" : findingReference ? "openFinding" :
+            review ? "openReview" : check ? "openCheck" : "openDiscussion")
           const needsAttention = workspaceNotificationPriority(type) === "attention"
           return <li key={`${source}/${projectId}/${contractId}/${subjectId}/${eventId}`} className="version-row">
             <div className="organisation-title">
@@ -141,7 +150,7 @@ export default async function NotificationPage({ params, searchParams }: {
               {needsAttention && <span className="font-semibold">{t("attention")}</span>}
               {actionCount && <span>{t("reviewCheckIssues")}</span>}
               {read || <span className="role-label">{t("unread")}</span>}
-              <Link href={destination}>{openLabel}</Link>
+              <Link href={destination} prefetch={agent ? false : null}>{openLabel}</Link>
             </div>
             <NotificationForm key={String(read)} label={t(read ? "markUnread" : "markRead")} pendingLabel={t("saving")}
               action={saveNotification.bind(null, organisationId, key, !read, editGroup?.revision)} />

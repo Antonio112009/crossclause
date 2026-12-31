@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
-import type { Pool } from "pg"
+import type { Pool, PoolClient } from "pg"
+import { admitCheck, type StepLease } from "./background-admission.ts"
 import type { TaskMetadata } from "../lib/agent-task.ts"
 import { aiPurposes, type AiField } from "../lib/ai-policy.ts"
 import type { PlanRecord } from "../lib/chat-review-plan.ts"
@@ -119,6 +120,7 @@ function isQuestion(input: ModelQuestion) {
 // Set only by the server-side plan coordinator. Its approval is scoped to an
 // ordered set of one-use calls. Never accept a plan on the ordinary chat action.
 type ReviewBatch = {
+  admit?: (client: PoolClient) => Promise<boolean>
   issuance: { id: string; issued: string }
   contractCreated: string
   version: number
@@ -130,6 +132,7 @@ type ReviewBatch = {
 // Only the task coordinator may supply metadata, a binding or a prospective
 // revision. None of these are accepted in the user-supplied ModelQuestion.
 export type TaskContext = {
+  lease?: StepLease
   metadata: TaskMetadata
   binding: string
   contractCreated: string
@@ -273,6 +276,9 @@ export async function runModelQuestion(
       `, [scope.organisationId, scope.projectId, scope.contractId, input.revision, coordinated.contractCreated,
         Boolean(task), recheck?.finding ?? null, scope.actorId])
       if (!head.rowCount) return "denied" as const
+      if ((task && !await admitCheck(client, id, task.lease)) || (batch?.admit && !await batch.admit(client))) {
+        return "duplicate" as const
+      }
       if (Date.now() >= Number(issued) + 300_000) return "expired" as const
     }
     return reserve(client)
