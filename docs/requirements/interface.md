@@ -145,6 +145,8 @@ For [agent edits](assistant.md#ast-001), let the author locate each pending sugg
 
 **Review a set of edits.** Render proposals inside the assistant's reply. Keep the surrounding conversation and the next message field available. Expand the first suggestion with its summary, affected clause, comparison and decision controls together. Show how many edits are still awaiting a decision. Let the author move between proposals, search their wording and explanations, or collapse the review at any time. Clearly distinguish an empty search from a completed review. A confirmed choice updates the count and advances to the next outstanding edit without confirming it. Keep previous decisions accessible with their status. Reviewing, navigating, searching and resizing must not send another request or change the agreement.
 
+Keep the active suggestion and its underlined alternatives in sync when navigating. Once the user focuses an alternative on the sheet, a delayed scroll to the previous choice must not take keyboard focus back. Enter on the focused underline opens that proposal and its [acceptance preview](connections.md#lnk-011) is specific to that edit.
+
 **Acceptance.** Typing retains focus. Opening an underline never applies an edit. A missing clause is discoverable without inventing source text. Resolving a suggestion clears its marker. Print preview, DOCX and PDF contain no review decorations.
 
 <a id="ux-010"></a>

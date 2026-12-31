@@ -131,9 +131,26 @@ try {
   await first.waitFor()
   await button(chat, "Next edit").click()
   await last.waitFor()
-  await button(chat, "Previous edit").click()
+  // Move to the other underline as soon as the editor shows the new choice,
+  // before the inspector's next animation frame. A later scroll must not
+  // take the keyboard back from the sheet.
+  await paper.locator("mark.agent-underline").filter({ hasText: "soon after approval" }).waitFor()
+  const retained = await button(chat, "Previous edit").evaluate(button => new Promise(resolve => {
+    const deadline = setTimeout(() => { observer.disconnect(); resolve(false) }, 5000)
+    const observer = new MutationObserver(() => {
+      const other = document.querySelector("mark.agent-underline")
+      if (other?.textContent !== "by email") return
+      observer.disconnect()
+      clearTimeout(deadline)
+      other.focus()
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(document.activeElement === other)))
+    })
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true })
+    button.click()
+  }))
+  assert(retained, "Navigating suggestions took focus back from the new underline")
   await first.waitFor()
-  await paper.locator("mark.agent-underline").press("Enter")
+  await page.keyboard.press("Enter")
   await last.locator('button[aria-pressed="true"]').waitFor()
   assert.equal(await highlight.textContent(), "by email")
   await button(last, "Hide in contract").click()

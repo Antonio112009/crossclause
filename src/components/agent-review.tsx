@@ -64,7 +64,12 @@ export function AgentReview({ editor, message, edits, initialSearch, showReview,
 
   const research = Boolean(message.research)
   const focusReview = useCallback(() => {
+    // A reader can already have tabbed back to the sheet by the time the
+    // new card is laid out. Only redirect focus from the original control
+    // or when that control disappeared during the transition.
+    const origin = document.activeElement
     return requestAnimationFrame(() => {
+      if (document.activeElement !== origin && document.activeElement !== document.body) return
       heading.current?.focus({ preventScroll: true })
       const transcript = heading.current?.closest("ol")
       if (heading.current && transcript) {
