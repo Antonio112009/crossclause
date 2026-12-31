@@ -3,10 +3,13 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { flushSync } from "react-dom"
+import { ChatReviewPlan } from "./chat-review-plan"
+import { ChatPlanAnswer, groupPlanTurns } from "./chat-plan-answer"
+import { protectedRole } from "@/lib/scenario-regression"
 import { ChatTools, type ChatAction } from "./chat-tools"
 import { suggestedChatActions } from "@/lib/chat-intent"
 import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, Brain, ChevronDown, ChevronRight, Columns2, FileCheck2, FileSearch, Link2,
-  ListChecks, MessageSquare, MessageSquarePlus, MessagesSquare, PanelsLeftBottom, Scale, Search, Server, ShieldAlert,
+  ListChecks, ListOrdered, MessageSquare, MessageSquarePlus, MessagesSquare, PanelsLeftBottom, Scale, Search, Server, ShieldAlert,
   TextQuote, X } from "lucide-react"
 import { useFormatter, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
@@ -29,7 +32,7 @@ import type { ConfirmedDraft, StoredDraft } from "@/lib/draft-save"
 import type { ModelChatOptions } from "@/lib/model-chat"
 import type { ClauseId } from "@/lib/contract"
 
-import type { ChatPassage, Conversation, ConversationQuestion } from "@/lib/document-conversation"
+import type { ChatMessage, ChatPassage, Conversation, ConversationQuestion } from "@/lib/document-conversation"
 import "./document-chat.css"
 export type { ChatPassage } from "@/lib/document-conversation"
 
@@ -85,8 +88,9 @@ function ProcessingDetails(question: Omit<ConversationQuestion, "id">) {
   </details>
 }
 
-export function DocumentChat({ source, workspaceActions, hidden, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
+export function DocumentChat({ source, briefRole, workspaceActions, hidden, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
   editor, agentTarget, onRevision, saved, showReview, revealSheet, focusLayout, onlineResearch }: {
+  briefRole?: string | null
   workspaceActions: ChatAction[]
   onlineResearch?: boolean
   focusLayout?: { active: boolean; toggle: () => void }
@@ -109,6 +113,9 @@ export function DocumentChat({ source, workspaceActions, hidden, revision, claus
   browse: (passage: ChatPassage, origin: HTMLButtonElement) => void
 }) {
   const t = useTranslations("documentChat")
+  const planText = useTranslations("reviewPlan")
+  const [planning, setPlanning] = useState<{ session: string; initial: string; fromModel: boolean }>()
+  const planButton = useRef<HTMLButtonElement>(null)
   const actionText = useTranslations("editorActions")
   const modelT = useTranslations("modelChat")
   const researchT = useTranslations("legalResearch")
@@ -274,11 +281,24 @@ export function DocumentChat({ source, workspaceActions, hidden, revision, claus
     keywords: "memory client facts память факты", description: actionText("memoryHelp"),
     disabled: !saved, hint: modelT("saveFirst"), run: openMemory,
   })
+  function openPlan() {
+    if (!current || !agentTarget || busy || !saved) return
+    closeSearch()
+    setStarting(false)
+    setReviewTurn(undefined)
+    setPlanning({ session: current.id, initial: modelDraft?.question ?? draft, fromModel: !!activeModel })
+  }
+  const planOpen = !!(agentTarget && planning && current?.id === planning.session && !restoring && !hidden)
+  if (agentTarget && current) actions.push({
+    id: "plan", icon: ListOrdered, group: actionText("reviewGroup"), label: planText("open"),
+    description: planText("description"), keywords: "review plan orchestrator cost план проверки оркестратор цена",
+    disabled: !saved, hint: actionText("unsaved"), run: openPlan,
+  })
   actions.push(...workspaceActions.filter(action => action.id !== "chat"))
   const availableActions = new Map(actions.filter(action => !action.disabled).map(action => [action.id, action]))
   const shortcuts = [canReview ? "review" : "overview", "map", canEdit ? "edit" : "checks"]
     .flatMap(key => availableActions.get(key) ?? [])
-  const lastLocal = !activeModel && !current?.messages.at(-1)?.usage ? current?.messages.at(-2) : undefined
+  const lastLocal = !activeModel && !current?.messages.at(-1)?.plan && !current?.messages.at(-1)?.usage ? current?.messages.at(-2) : undefined
   const input = modelDraft?.question ?? (text || (lastLocal?.role === "user" ? lastLocal.text : ""))
   const suggested = !busy && !searching && task === "question" && input.trim()
     ? suggestedChatActions(input, new Set(availableActions.keys())) : []
@@ -318,6 +338,7 @@ export function DocumentChat({ source, workspaceActions, hidden, revision, claus
       pendingList.current?.abort()
       flushSync(() => {
         setRestoring(true)
+        setPlanning(undefined)
         setMemory(undefined)
         setSimulation(undefined)
         setBusy(false)
@@ -339,10 +360,10 @@ export function DocumentChat({ source, workspaceActions, hidden, revision, claus
     const messages = transcript.current
     if (!messages?.getClientRects().length || messages.querySelector(".agent-review")) return
     const last = messages.lastElementChild
-    if (last?.querySelector("[data-agreement-review]")) {
+    if (last?.querySelector("[data-agreement-review], [data-plan-answer]")) {
       messages.scrollTop += last.getBoundingClientRect().top - messages.getBoundingClientRect().top - 8
     } else messages.scrollTop = messages.scrollHeight
-  }, [current?.messages.length, selection])
+  }, [current?.messages.length, selection, planOpen])
 
   function prepareRequest() {
     const request = new AbortController()
@@ -460,6 +481,50 @@ export function DocumentChat({ source, workspaceActions, hidden, revision, claus
     }
   }
 
+  function renderMessage(message: ChatMessage) {
+    return <>
+      <p className="document-chat-speaker">
+        {message.usage ? <>{message.usage.model} · {t("revision", { revision: message.usage.revision })}</> :
+          t(message.role === "user" ? "you" : "assistant")}
+      </p>
+      {message.research && <strong>{researchT("preliminary", { ids: message.research.sources.join(", ") })}</strong>}
+      {message.review && message.usage && message.turnId
+        ? <AgreementReview review={message.review} checked={message.usage.revision} summary={message.text} revision={revision}
+          canDecide={canDecide} busy={busy} browse={browse}
+          simulate={canSimulate && current ? seed => setSimulation({ conversation: current.id, seed }) : undefined}
+          reuse={canReview && !attacking ? setup => startAttack({ setup, turn: message.turnId! }) : undefined}
+          decide={(finding, status, reason) => decideReview(message.turnId!, finding, status, reason)} />
+        : <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>}
+      {message.edits?.length === 0 && <p className="document-chat-speaker">{modelT("noEdits")}</p>}
+      {!!message.edits?.length && message.turnId && (reviewTurn === message.turnId
+        ? <AgentReview editor={editor} message={message} edits={message.edits} close={backToChat} online={Boolean(onlineResearch)}
+          initialSearch={message.edits.some(edit => matchesEdit(edit, needle)) ? search : ""}
+          busy={busy} canDecide={canDecide} revision={revision} showReview={showReview} revealSheet={revealSheet}
+          problem={decisionProblem} decide={(edit, status, reason) => decide(message.turnId!, edit, status, reason)} />
+        : <ReviewLink edits={message.edits} busy={busy}
+        trigger={node => {
+          if (node) reviewLinks.current.set(message.turnId!, node)
+          else reviewLinks.current.delete(message.turnId!)
+        }}
+        open={() => setReviewTurn(message.turnId)} />)}
+      {message.research && <ResearchEvidence snapshot={message.research} online={Boolean(onlineResearch)} />}
+      {message.passages?.map(passage => <Button key={passage.revision + ":" + passage.clause} size="sm" variant="outline"
+        onClick={event => browse(passage, event.currentTarget)}>
+        <ArrowUpRight aria-hidden="true" />{passage.label} · {t("revision", { revision: passage.revision })}
+      </Button>)}
+      {message.usage && <RequestDetails label={t("details")}>
+        <p>{message.usage.provider} · {message.review?.attack ? attackT("action") : message.review ? reviewT("action") :
+          message.research ? researchT("action") : message.edits ? modelT("agent") : modelT(message.usage.purpose)} · {modelT(message.usage.depth)}</p>
+        <time dateTime={message.usage.createdAt}>{format.dateTime(new Date(message.usage.createdAt),
+          { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })} UTC</time>
+        <p>{modelT(message.usage.field)}{message.usage.historyCount > 0 &&
+          " · " + modelT("historyCount", { count: message.usage.historyCount })}</p>
+        <p>{modelT("usage", { input: message.usage.inputTokens, output: message.usage.outputTokens,
+          cost: format.number(message.usage.pence / 100, { style: "currency", currency: "GBP" }) })}</p>
+      </RequestDetails>}
+    </>
+  }
+
   return <section hidden={hidden} className="document-chat" aria-label={t("tab")}>
     {canSimulate && modelOptions && contractHref && current && simulation?.conversation === current.id && !hidden &&
       <DisputeSimulation options={modelOptions} contractHref={contractHref} conversation={current.id} revision={revision}
@@ -475,7 +540,20 @@ export function DocumentChat({ source, workspaceActions, hidden, revision, claus
           setMemory(undefined)
           requestAnimationFrame(() => memoryButton.current?.focus({ preventScroll: true }))
         }} />}
-    <div className="document-chat-thread" hidden={showSources || !!memory}
+    {planOpen && planning && agentTarget && current &&
+      <ChatReviewPlan key={current.id} initial={planning.initial} target={agentTarget} revision={revision}
+        conversation={current.id} options={modelOptions} initialRole={protectedRole(briefRole)} saved={saved}
+        update={session => setConversations(previous => previous?.map(item => item.id === session.id ? session : item))}
+        close={submitted => {
+          if (submitted) {
+            if (!planning.fromModel && draft === planning.initial) setDrafts(previous => ({ ...previous, [current.id]: "" }))
+            setModelMode(false)
+            setAttackSession(undefined)
+          }
+          setPlanning(undefined)
+          requestAnimationFrame(() => planButton.current?.focus({ preventScroll: true }))
+        }} />}
+    <div className="document-chat-thread" hidden={showSources || !!memory || planOpen}
       data-empty-review={current && !current.messages.length && (modelDraft?.research || modelDraft?.consistency) ? true : undefined}>
       {(!conversations || restoring) && (problem === "loadFailed" ? <div>
         <p role="alert">{t("loadFailed")}</p>
@@ -570,46 +648,8 @@ export function DocumentChat({ source, workspaceActions, hidden, revision, claus
                 </Button>)}
             </div>}
             <ol ref={transcript} className="document-chat-messages" aria-label={t("messages")} aria-live="polite">
-              {visible.map(message => <li key={message.id} data-author={message.role}>
-                <p className="document-chat-speaker">
-                  {message.usage ? <>{message.usage.model} · {t("revision", { revision: message.usage.revision })}</> :
-                    t(message.role === "user" ? "you" : "assistant")}
-                </p>
-                {message.research && <strong>{researchT("preliminary", { ids: message.research.sources.join(", ") })}</strong>}
-                {message.review && message.usage && message.turnId
-                  ? <AgreementReview review={message.review} checked={message.usage.revision} summary={message.text} revision={revision}
-                    canDecide={canDecide} busy={busy} browse={browse}
-                    simulate={canSimulate ? seed => setSimulation({ conversation: current.id, seed }) : undefined}
-                    reuse={canReview && !attacking ? setup => startAttack({ setup, turn: message.turnId! }) : undefined}
-                    decide={(finding, status, reason) => decideReview(message.turnId!, finding, status, reason)} />
-                  : <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>}
-                {message.edits?.length === 0 && <p className="document-chat-speaker">{modelT("noEdits")}</p>}
-                {!!message.edits?.length && message.turnId && (reviewTurn === message.turnId
-                  ? <AgentReview editor={editor} message={message} edits={message.edits} close={backToChat} online={Boolean(onlineResearch)}
-                    initialSearch={message.edits.some(edit => matchesEdit(edit, needle)) ? search : ""}
-                    busy={busy} canDecide={canDecide} revision={revision} showReview={showReview} revealSheet={revealSheet}
-                    problem={decisionProblem} decide={(edit, status, reason) => decide(message.turnId!, edit, status, reason)} />
-                  : <ReviewLink edits={message.edits} busy={busy}
-                  trigger={node => {
-                    if (node) reviewLinks.current.set(message.turnId!, node)
-                    else reviewLinks.current.delete(message.turnId!)
-                  }}
-                  open={() => setReviewTurn(message.turnId)} />)}
-                {message.research && <ResearchEvidence snapshot={message.research} online={Boolean(onlineResearch)} />}
-                {message.passages?.map(passage => <Button key={passage.revision + ":" + passage.clause} size="sm" variant="outline"
-                  onClick={event => browse(passage, event.currentTarget)}>
-                  <ArrowUpRight aria-hidden="true" />{passage.label} · {t("revision", { revision: passage.revision })}
-                </Button>)}
-                {message.usage && <RequestDetails label={t("details")}>
-                  <p>{message.usage.provider} · {message.review?.attack ? attackT("action") : message.review ? reviewT("action") :
-                    message.research ? researchT("action") : message.edits ? modelT("agent") : modelT(message.usage.purpose)} · {modelT(message.usage.depth)}</p>
-                  <time dateTime={message.usage.createdAt}>{format.dateTime(new Date(message.usage.createdAt),
-                    { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })} UTC</time>
-                  <p>{modelT(message.usage.field)}{message.usage.historyCount > 0 &&
-                    " · " + modelT("historyCount", { count: message.usage.historyCount })}</p>
-                  <p>{modelT("usage", { input: message.usage.inputTokens, output: message.usage.outputTokens,
-                    cost: format.number(message.usage.pence / 100, { style: "currency", currency: "GBP" }) })}</p>
-                </RequestDetails>}
+              {groupPlanTurns(current.messages, visible).map(({ message, group }) => <li key={message.id} data-author={message.role}>
+                {group ? <ChatPlanAnswer group={group} revision={revision} browse={browse} render={renderMessage} /> : renderMessage(message)}
               </li>)}
             </ol>
           </div>
@@ -623,6 +663,11 @@ export function DocumentChat({ source, workspaceActions, hidden, revision, claus
                 onClick={() => setDismissed(suggestionKey)}><X aria-hidden="true" /></Button>
             </div>}
             <div className="chat-mode-bar">
+              {agentTarget && <Button ref={planButton} size="sm" variant="ghost" data-plan-open="" type="button"
+                disabled={busy || !saved} aria-label={planText("open")} title={saved ? planText("open") : actionText("unsaved")}
+                onClick={openPlan}>
+                <ListOrdered data-icon="inline-start" aria-hidden="true" /><span>{planText("open")}</span>
+              </Button>}
               <ChatTools actions={actions} label={modelOptions ? t("tools") : actionText("localTools")}
                 placeholder={actionText("find")} empty={actionText("empty")} close={actionText("close")} disabled={busy} />
               {modelOptions && extractMemory && manageMemory && <Button type="button" variant="ghost" size="sm"

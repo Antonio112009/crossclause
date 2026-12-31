@@ -16,6 +16,11 @@ BEGIN
      OR has_column_privilege('crossclause.document_conversation_turn', 'contract_review', 'UPDATE') THEN
     RAISE EXCEPTION 'REV-004 review groups must be readable and append-only under the private conversation policies';
   END IF;
+  IF NOT has_column_privilege('crossclause.document_conversation_turn', 'review_plan', 'SELECT')
+     OR NOT has_column_privilege('crossclause.document_conversation_turn', 'review_plan', 'INSERT')
+     OR has_column_privilege('crossclause.document_conversation_turn', 'review_plan', 'UPDATE') THEN
+    RAISE EXCEPTION 'AST-001 review plans must share the private transcript and remain append-only';
+  END IF;
   IF NOT has_table_privilege('crossclause.dispute_simulation', 'SELECT')
      OR NOT has_column_privilege('crossclause.dispute_simulation', 'state', 'INSERT')
      OR NOT has_column_privilege('crossclause.dispute_simulation', 'state', 'UPDATE')

@@ -128,6 +128,16 @@ The contract's `/chat` endpoint accepts same-origin JSON POST requests. Each act
 
 When chat is off the endpoint returns `404`. With chat enabled, an editor receives `400` for query parameters or unexpected fields, including provider and destination overrides. See [processing controls](../requirements/operations.md#ops-008).
 
+### Plan checks from a private conversation
+
+Back up the database and run the normal Compose migration through `0138` before switching web images. The new nullable column and unique index keep completed steps together under the existing private conversation policies. Roll back to the previous web image if necessary and leave the column and index in place. Older versions display the individual turns without grouping them. A database restore would lose later work.
+
+1. In **Chat**, type a goal such as “Review the agreement and attack my contract”. Choose **Plan review** beside the composer or in **Tools**. **Suggest locally** uses the words in the goal and incurs no model charge. Structure and scenario checks work even with model access off.
+2. To use **Ask AI to plan**, enable review for the project and allow the question and document fields. Inspect the separate maximum charge, instructions and request before approving. The planner receives the goal and four tool descriptions. Anything pasted into the goal goes with it. Planning does not send the saved document or run any checks.
+3. Choose the party to protect, check the opponent and model settings and adjust the order or selection. Choose **Preview plan and cost**. Review and attack each use the goal and complete saved agreement, independently of prior chat or each other. Expand **Exact request** to inspect the data. A local check costs £0. The estimate for the checks excludes any planning charge.
+4. Choose **Run next check** to pause between steps or **Run approved plan** to continue through the quoted list. Approval expires after five minutes. Stop or leave the panel to prevent later calls. A dispatched call can still incur a charge. If the revision, access, pricing or plan changes, review a new preview before continuing. Check **AI permissions → AI usage** as owner before retrying an uncertain call.
+5. Reopen the same conversation for the combined answer. Expand each check to inspect evidence and decide on proposed edits separately. The summary uses the saved results on this installation and adds no synthesis charge. Unfinished steps have no saved result. Scenario indicators are provisional.
+
 <a id="legal-links"></a>
 ## Legal links beside the conversation
 

@@ -1246,4 +1246,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (137);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 138
+) AS apply_chat_review_plans \gset
+
+\if :apply_chat_review_plans
+  \ir migrations/0138_chat_review_plans.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (138);
+\endif
+
 COMMIT;

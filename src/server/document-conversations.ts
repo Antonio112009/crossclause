@@ -8,6 +8,8 @@ import russianMessages from "../i18n/messages/ru.json" with { type: "json" }
 import { excerpt, isClauseId, readDraft, referenceRelationships, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
 import type { ChatPassage, Conversation, ConversationQuestion } from "../lib/document-conversation.ts"
 import type { ContractReview } from "../lib/contract-review.ts"
+import type { PlanRecord, ReviewPlanRequest } from "../lib/chat-review-plan.ts"
+import { localPlanResult } from "./local-plan-result.ts"
 import type { LegalResearch } from "../lib/legal-research.ts"
 import type { ModelQuestion, ModelUsage } from "../lib/model-chat.ts"
 import { checkDraftIntegrity } from "../lib/draft-integrity.ts"
@@ -30,6 +32,7 @@ type Turn = {
   clause: string | null; passages: ChatPassage[]; usage: ModelUsage | null; createdAt: Date; edits: AgentEdit[] | null
   research: LegalResearch | null
   review: ContractReview | null
+  plan: PlanRecord | null
 }
 
 async function sessions(client: PoolClient, scope: ContractScope, only?: string): Promise<Conversation[]> {
@@ -44,7 +47,8 @@ async function sessions(client: PoolClient, scope: ContractScope, only?: string)
   if (!rows.length) return []
   const { rows: turns } = await client.query<Turn>(`
     SELECT conversation_id AS conversation, request_id AS id, question, answer, passages, clause, revision,
-      model_usage AS usage, created_at AS "createdAt", agent_edits AS edits, legal_research AS research, contract_review AS review
+      model_usage AS usage, created_at AS "createdAt", agent_edits AS edits, legal_research AS research, contract_review AS review,
+      review_plan AS plan
     FROM crossclause.document_conversation_turn
     WHERE (organisation_id, project_id, contract_id, actor_id) = ($1, $2, $3, $4)
       AND ($5::uuid IS NULL OR conversation_id = $5)
@@ -59,6 +63,7 @@ async function sessions(client: PoolClient, scope: ContractScope, only?: string)
     ...session, messages: (bySession.get(session.id) ?? []).flatMap(turn => [
       { id: turn.id, role: "user", text: turn.question },
       { id: turn.id + "-answer", role: "assistant", text: turn.answer, passages: turn.passages,
+        ...(turn.plan && { plan: turn.plan }),
         ...(turn.edits && { turnId: turn.id, edits: turn.edits.map(edit => decisions.get(edit.id) ?? edit) }),
         ...(turn.research && { research: turn.research }),
         ...(turn.review && { turnId: turn.id, review: {
@@ -72,6 +77,7 @@ async function sessions(client: PoolClient, scope: ContractScope, only?: string)
 export async function recordModelTurn(pool: Pool, scope: ContractScope, input: ModelQuestion, result: {
   id: string; version: number; text: string; usage: ModelUsage; passages: ChatPassage[]
   edits?: AgentEdit[]; research?: LegalResearch; review?: ContractReview
+  plan?: PlanRecord; contractCreated?: string
 }) {
   if (!documentConversationsEnabled()) return null
   const { research, edits, review } = result
@@ -91,12 +97,17 @@ export async function recordModelTurn(pool: Pool, scope: ContractScope, input: M
     const inserted = await client.query(`
       INSERT INTO crossclause.document_conversation_turn
         (organisation_id, project_id, contract_id, conversation_id, request_id, revision, clause, question, answer,
-         passages, model_usage, agent_edits, legal_research, contract_review)
+         passages, model_usage, agent_edits, legal_research, contract_review, review_plan)
       SELECT c.organisation_id, c.project_id, c.contract_id, c.conversation_id, $6, $7, $8, $9, $10,
-        $11::jsonb, $12::jsonb, $14::jsonb, $15::jsonb, $16::jsonb
+        $11::jsonb, $12::jsonb, $14::jsonb, $15::jsonb, $16::jsonb, $18::jsonb
       FROM crossclause.document_conversation AS c
       WHERE (c.organisation_id, c.project_id, c.contract_id, c.actor_id, c.conversation_id) = ($1, $2, $3, $4, $5)
         AND crossclause.can_edit_project(c.organisation_id, c.project_id)
+        AND ($18::jsonb IS NULL OR EXISTS (
+          SELECT FROM crossclause.contract AS active
+          WHERE (active.organisation_id, active.project_id, active.contract_id, active.head_revision) = ($1, $2, $3, $7)
+            AND extract(epoch FROM active.created_at)::text = $19
+        ))
         AND EXISTS (SELECT FROM crossclause.project_ai_policy($1, $2) WHERE version = $13
           AND ($16::jsonb IS NULL OR ('review' = ANY(purposes) AND fields @> ARRAY['question', 'document']
             AND (NOT $17::boolean OR 'drafting' = ANY(purposes)))))
@@ -104,10 +115,42 @@ export async function recordModelTurn(pool: Pool, scope: ContractScope, input: M
     `, [...keys(scope), input.conversation, result.id, input.revision, input.clause ?? null, input.question.trim(),
       result.text, JSON.stringify(result.passages), JSON.stringify(result.usage), result.version,
       edits ? JSON.stringify(edits) : null, research ? JSON.stringify(research) : null,
-      review ? JSON.stringify(review) : null, review?.findings.some(finding => finding.edits.length > 0) ?? false])
+      review ? JSON.stringify(review) : null, review?.findings.some(finding => finding.edits.length > 0) ?? false,
+      result.plan ? JSON.stringify(result.plan) : null, result.contractCreated ?? null])
     if (!inserted.rowCount) return null
     const [conversation] = await sessions(client, scope, input.conversation)
     return conversation ?? null
+  })
+}
+
+export async function recordLocalPlanTurn(pool: Pool, scope: ContractScope, request: ReviewPlanRequest, id: string,
+  plan: PlanRecord, contractCreated: string): Promise<Conversation | null> {
+  if (!documentConversationsEnabled()) return null
+  const kind = plan.steps[plan.stepIndex]
+  if (kind !== "integrity" && kind !== "scenarios") return null
+  return withOrganisationWrite(pool, scope, async client => {
+    const values = [...keys(scope), request.conversation, request.revision, contractCreated]
+    const { rows: [head] } = await client.query<{ draft: string }>(`
+      SELECT r.draft::text AS draft
+      FROM crossclause.contract AS active
+      JOIN crossclause.contract_revision AS r USING (organisation_id, project_id, contract_id)
+      JOIN crossclause.document_conversation AS c USING (organisation_id, project_id, contract_id)
+      WHERE (c.organisation_id, c.project_id, c.contract_id, c.actor_id, c.conversation_id) = ($1, $2, $3, $4, $5)
+        AND r.revision = $6 AND active.head_revision = $6 AND extract(epoch FROM active.created_at)::text = $7
+        AND crossclause.can_edit_project($1, $2)
+      FOR SHARE OF active
+    `, values)
+    if (!head) return null
+    const { answer, passages, local } = localPlanResult(readDraft(head.draft), request, kind)
+    const saved = await client.query(`
+      INSERT INTO crossclause.document_conversation_turn
+        (organisation_id, project_id, contract_id, conversation_id, revision, request_id, question, answer, passages, review_plan)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb)
+      ON CONFLICT DO NOTHING
+    `, [...values.slice(0, 3), request.conversation, request.revision, id, request.goal.trim(),
+      answer, JSON.stringify(passages), JSON.stringify({ ...plan, local })])
+    if (!saved.rowCount) return null
+    return (await sessions(client, scope, request.conversation))[0] ?? null
   })
 }
 
