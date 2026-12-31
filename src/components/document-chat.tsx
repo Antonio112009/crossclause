@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useId, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { ChatReviewPlan } from "./chat-review-plan"
+import { ReviewFollowUp } from "./review-follow-up"
+import { catalogue, checkpoint, reviewGroups, type RevisionChoice } from "@/lib/review-continuation"
 import { ChatPlanAnswer, groupPlanTurns } from "./chat-plan-answer"
 import { protectedRole } from "@/lib/scenario-regression"
 import { ChatTools, type ChatAction } from "./chat-tools"
@@ -11,7 +13,7 @@ import { suggestedChatActions } from "@/lib/chat-intent"
 import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, Brain, ChevronDown, ChevronRight, Columns2, FileCheck2, FileSearch, Link2,
   ListChecks, ListOrdered, MessageSquare, MessageSquarePlus, MessagesSquare, PanelsLeftBottom, Scale, Search, Server, ShieldAlert,
   TextQuote, X } from "lucide-react"
-import { useFormatter, useTranslations } from "next-intl"
+import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { ModelQuestionPanel, reviewDraft, type ModelDraft } from "@/components/model-question"
 import type { Editor } from "@tiptap/react"
@@ -116,7 +118,8 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
 }) {
   const t = useTranslations("documentChat")
   const planText = useTranslations("reviewPlan")
-  const [planning, setPlanning] = useState<{ session: string; initial: string; fromModel: boolean }>()
+  const [planning, setPlanning] = useState<{ session: string; initial: string; fromModel: boolean; choice?: RevisionChoice }>()
+  const locale = useLocale() === "ru" ? "ru" : "en-GB"
   const [privateFindings, setPrivateFindings] = useState<Record<string, NegotiationFinding>>({})
   const planButton = useRef<HTMLButtonElement>(null)
   const actionText = useTranslations("editorActions")
@@ -159,6 +162,10 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
   const transcript = useRef<HTMLOListElement>(null)
   const submissions = useRef(new Map<string, { id: string; text: string; revision: number; clause?: ClauseId }>())
   const current = conversations?.find(conversation => conversation.id === selection)
+  const groups = useMemo(() => reviewGroups(current?.messages ?? []), [current?.messages])
+  const latest = useMemo(() => current && checkpoint(current.messages, revision,
+    catalogue(confirmed, modelOptions, !!manageMemory, negotiation).kinds, locale, groups),
+    [current, revision, confirmed, modelOptions, manageMemory, negotiation, locale, groups])
   const canSimulate = Boolean(modelOptions?.simulation && contractHref && current && !restoring)
   const draft = current ? drafts[current.id] ?? "" : ""
   const text = draft.trim()
@@ -547,11 +554,11 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
     {planOpen && planning && agentTarget && current &&
       <ChatReviewPlan key={current.id} initial={planning.initial} target={agentTarget} revision={revision}
         conversation={current.id} options={modelOptions} initialRole={protectedRole(confirmed.briefRole)} saved={saved}
-        document={confirmed} clauseId={clause?.id} manageMemory={manageMemory} negotiation={negotiation}
+        document={confirmed} clauseId={clause?.id} manageMemory={manageMemory} negotiation={negotiation} choice={planning.choice}
         onNegotiation={(id, finding) => setPrivateFindings(previous => ({ ...previous, [id]: finding }))}
         update={session => setConversations(previous => previous?.map(item => item.id === session.id ? session : item))}
         close={submitted => {
-          if (submitted) {
+          if (submitted && !planning.choice) {
             if (!planning.fromModel && draft === planning.initial) setDrafts(previous => ({ ...previous, [current.id]: "" }))
             setModelMode(false)
             setAttackSession(undefined)
@@ -654,13 +661,21 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
                 </Button>)}
             </div>}
             <ol ref={transcript} className="document-chat-messages" aria-label={t("messages")} aria-live="polite">
-              {groupPlanTurns(current.messages, visible).map(({ message, group }) => <li key={message.id} data-author={message.role}>
-                {group ? <ChatPlanAnswer group={group} negotiation={privateFindings[message.plan!.id]}
+              {groupPlanTurns(current.messages, visible, groups).map(({ message, group, priorGoals }) => <li key={message.id} data-author={message.role}>
+                {group ? <ChatPlanAnswer group={group} priorGoals={priorGoals} negotiation={group.map(item => privateFindings[item.plan!.id]).find(Boolean)}
                   dismiss={() => setPrivateFindings(previous => {
                     const next = { ...previous }
-                    delete next[message.plan!.id]
+                    for (const item of group) delete next[item.plan!.id]
                     return next
-                  })} revision={revision} browse={browse} render={renderMessage} /> : renderMessage(message)}
+                  })} revision={revision} browse={browse} render={renderMessage}>
+                  {latest && latest.latest.id === message.plan!.id && agentTarget && canDecide && !busy &&
+                    <ReviewFollowUp key={latest.after} previous={latest} target={agentTarget} conversation={current.id}
+                      revise={choice => {
+                        closeSearch()
+                        setReviewTurn(undefined)
+                        setPlanning({ session: current.id, initial: latest.goal, fromModel: false, choice })
+                      }} />}
+                </ChatPlanAnswer> : renderMessage(message)}
               </li>)}
             </ol>
           </div>

@@ -55,6 +55,29 @@
 .review-plan [data-plan-simulation] pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 25vh; overflow: auto; }
 .review-plan [data-plan-simulation] summary { color: var(--primary); cursor: pointer; }
 .plan-actions, .plan-progress { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.plan-pause {
+  display: flex; align-items: baseline; gap: 8px; font-size: 13px;
+  cursor: pointer; accent-color: var(--primary);
+}
+.review-follow-up, .plan-history {
+  display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr);
+  padding: 10px 12px; border-radius: 10px;
+  background: color-mix(in srgb, var(--selection) 48%, var(--background));
+  font-size: 13px; overflow-wrap: anywhere;
+}
+.review-follow-up { margin-block: 4px 10px; }
+.review-offer {
+  display: grid; gap: 5px; border-top: 1px solid var(--border); padding-top: 8px;
+}
+.review-offer [role=status] { color: var(--primary); font-size: 13px; font-weight: 550; }
+.review-offer small { color: var(--soft); font-size: 12px; }
+.review-follow-up > button { justify-self: start; }
+.revised-cost {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px;
+  font-size: 13px; margin-block: 8px; font-variant-numeric: tabular-nums;
+}
+.revised-cost dd { text-align: end; }
+.revised-cost > :nth-last-child(-n+2) { padding-top: 6px; border-top: 1px solid var(--border); font-weight: 600; }
 .review-plan button:not(.plan-order button), .plan-decision button {
   max-width: 100%; height: auto; min-height: 30px; white-space: normal;
 }

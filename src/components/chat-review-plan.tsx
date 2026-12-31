@@ -12,7 +12,9 @@ import type { RunContractTest, TestRef } from "@/lib/contract-tests"
 import type { NegotiationFinding } from "@/lib/negotiation"
 import type { PlanSimulationStage } from "@/lib/plan-simulation"
 import { isPlanNegotiation, type PlanNegotiationInput } from "@/lib/plan-negotiation"
-import { governingLaws } from "@/lib/governing-law"
+import { catalogue, checkpoint, continuedSteps, type ReviewCheckpoint, type RevisionChoice } from "@/lib/review-continuation"
+import { excludedChecks } from "@/lib/adaptive-review"
+import { ReviewFollowUp, RevisedCost } from "./review-follow-up"
 import { clauseOutline } from "@/lib/clause-hierarchy"
 import { excerpt, targetTitle } from "@/lib/contract"
 import { researchTopics, suggestTopic, type ResearchTopic } from "@/lib/legal-research"
@@ -29,6 +31,7 @@ import "./chat-review-plan.css"
 
 type Props = {
   initial: string
+  choice?: RevisionChoice
   document: ConfirmedDraft
   clauseId?: string
   manageMemory?: RunContractTest
@@ -67,7 +70,7 @@ const messages = {
 } as const
 const local = (kind: PlanKind) => kind === "integrity" || kind === "scenarios" || kind === "memory"
 
-export function ChatReviewPlan({ initial, target, revision, conversation, options, saved, initialRole, update, close,
+export function ChatReviewPlan({ initial, choice, target, revision, conversation, options, saved, initialRole, update, close,
   document: confirmed, clauseId, manageMemory, negotiation, onNegotiation }: Props) {
   const locale = useLocale() === "ru" ? "ru" : "en-GB"
   const t = useTranslations("reviewPlan")
@@ -79,9 +82,13 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
   const cost = (value: number) => format.number(value / 100, { currency: "GBP", style: "currency" })
   const time = (date: string) => format.dateTime(new Date(date), { timeStyle: "medium" })
   const preset = modelFor("review", options?.routes)
-  const models = options?.models.filter(m => m.id === preset || options.routes?.choices?.includes(m.id)) ?? []
-  const allowed = models.length > 0 && !!options?.purposes.includes("review") &&
-    options.fields.includes("document") && options.fields.includes("question")
+  const { kinds, lawReady, review: models, drafting: draftingModels } = catalogue(confirmed, options, !!manageMemory, negotiation)
+  const allowed = kinds.includes("review")
+  const [previous, setPrevious] = useState(choice?.previous)
+  const [progress, setProgress] = useState<ReviewCheckpoint>()
+  const [pause, setPause] = useState(false)
+  const [noExtra, setNoExtra] = useState(false)
+  const canAdvise = allowed && (!previous || options?.fields.includes("history"))
   const clauses = useMemo(() => {
     const draft = confirmed.draft
     const outline = clauseOutline(draft)
@@ -95,21 +102,18 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
   const [issue, setIssue] = useState<string>()
   const [stage, setStage] = useState<PlanSimulationStage>()
   const auto = useRef(false)
-  const [researchClause, setResearchClause] = useState(clauseId ?? "")
+  const [researchClause, setResearchClause] = useState(choice?.add?.clause ?? clauseId ?? "")
   const [topic, setTopic] = useState<ResearchTopic>()
   const draftingRoute = modelFor("drafting", options?.routes)
-  const draftingModels = options?.models.filter(item => item.id === draftingRoute || options.routes?.choices?.includes(item.id)) ?? []
   const [researchRoute, setResearchRoute] = useState(draftingRoute)
   const [researchDepth, setResearchDepth] = useState(depthFor("drafting", options?.routes))
   const researcher = draftingModels.find(item => item.id === researchRoute)
-  const { assessment, execution } = confirmed.reviewDates ?? {}
-  const lawReady = confirmed.governingLaw === governingLaws.EW && !!execution && !!assessment && assessment <= new Date().toISOString().slice(0, 10)
-  const specialist: PlanKind[] = []
-  if (manageMemory) specialist.push("memory")
-  if (lawReady && options?.research && options.fields.includes("question") && draftingModels.length) specialist.push("research")
-  if (allowed && options?.simulation) specialist.push("simulation")
-  if (allowed && negotiation && options?.purposes.includes("drafting")) specialist.push("negotiation")
-  const suggest = (value: string) => suggestReviewSteps(value, allowed, specialist)
+  const suggest = (value: string) => {
+    if (!previous) return suggestReviewSteps(value, allowed, kinds)
+    const excluded = excludedChecks(value)
+    const additions = value === previous.goal ? previous.offers.map(item => item.kind) : suggestReviewSteps(value, allowed, kinds)
+    return continuedSteps(previous, kinds, additions).filter(kind => !excluded.includes(kind))
+  }
   const [route, setRoute] = useState(preset)
   const model = models.find(m => m.id === route)
   const [depth, setDepth] = useState<ReasoningDepth>(depthFor("review", options?.routes))
@@ -117,12 +121,13 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
   const selectedClause = clauses.find(item => item.id === researchClause)
   const subject = topic ?? suggestTopic(goal) ?? suggestTopic(selectedClause?.text ?? "") ?? suggestTopic(selectedClause?.label ?? "")
   const dispute = issue ?? goal
-  const [role, setRole] = useState(initialRole)
+  const [role, setRole] = useState(previous?.latest.role ?? initialRole)
   const [profile, setProfile] = useState<AttackProfile>("difficult")
-  const [steps, setSteps] = useState<PlanKind[]>(() => initial.trim() ? suggest(initial)
+  const [steps, setSteps] = useState<PlanKind[]>(() => choice ?
+    continuedSteps(choice.previous, kinds, choice.add ? [choice.add.kind] : []) : initial.trim() ? suggest(initial)
     : basicChecks.filter(kind => allowed || local(kind)))
-  const [custom, setCustom] = useState(false)
-  const [advice, setAdvice] = useState<PlanAdvice[]>([])
+  const [custom, setCustom] = useState(!!previous)
+  const [advice, setAdvice] = useState<PlanAdvice[]>(choice?.add ? [choice.add] : [])
   const [adviceQuote, setAdviceQuote] = useState<Extract<PlannerResponse, { status: "preview" }>>()
   const [planningCost, setPlanningCost] = useState<number>()
   const [quote, setQuote] = useState<PlanPreview>()
@@ -139,8 +144,8 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
   const stale = !saved || revision !== initialRevision.current
   const review = steps.some(kind => !local(kind) && kind !== "research")
   const paid = review || steps.includes("research")
-  const unavailable = suggestReviewSteps(goal, true, specialistChecks).filter(kind => !local(kind) &&
-    (kind === "review" || kind === "attack" ? !allowed : !specialist.includes(kind)))
+  const unavailable = [...new Set([...suggestReviewSteps(goal, true, specialistChecks), ...(previous?.pending ?? [])])]
+    .filter(kind => !kinds.includes(kind) && !previous?.completed.includes(kind))
   const needsInput = steps.filter(kind =>
     (kind === "memory" && !memory.length) ||
     (kind === "research" && (!researcher || !subject || !selectedClause?.text.trim() ||
@@ -148,8 +153,9 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
     (kind === "simulation" && (!dispute.trim() || dispute.length > 1500)) ||
     (kind === "negotiation" && !isPlanNegotiation(incoming)))
   const routeReady = allowed && model && (depth === "auto" || model.reasoning)
-  const adviceRequest = { conversation, revision, goal, locale, route, depth } as const
-  const request: ReviewPlanRequest = { conversation, revision, goal, locale, profile, role, steps,
+  const link = previous ? { after: previous.after } : {}
+  const adviceRequest = { conversation, revision, goal, locale, route, depth, ...link } as const
+  const request: ReviewPlanRequest = { conversation, revision, goal, locale, profile, role, steps, ...link,
     ...(review && { route, depth }), ...(steps.includes("memory") && { memory }),
     ...(steps.includes("negotiation") && { negotiation: incoming }),
     ...(steps.includes("simulation") && { issue: dispute }),
@@ -157,16 +163,22 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
       research: { clause: researchClause, topic: subject, route: researchRoute, depth: researchDepth },
     }),
   }
-  const available = [...steps, ...planKinds.filter(kind => !steps.includes(kind) &&
-    (basicChecks.some(item => item === kind) ? allowed || local(kind) : specialist.includes(kind)))]
+  const available = [...steps, ...planKinds.filter(kind => kinds.includes(kind) && !steps.includes(kind) &&
+    !previous?.completed.includes(kind))]
   const running = !!quote && busy
   const spent = finished.reduce((sum, pence) => sum + pence, 0)
-  const settled = spent + (failure?.pence ?? stage?.pence ?? 0)
+  const settled = (quote?.priorPence ?? 0) + spent + (failure?.pence ?? stage?.pence ?? 0)
   const flight = running ? (stage ? stage.preview.calls.reduce((sum, call) => sum + call.maxPence, 0)
     : quote.quotes[finished.length]?.maxPence ?? 0) : 0
   const remaining = quote ? Math.max(0, quote.maxPence - quote.quotes.slice(0, finished.length)
     .reduce((sum, check) => sum + check.maxPence, 0) - (stage?.pence ?? 0) - flight) : 0
-  const problem = failure && messages[failure.status as keyof typeof messages]
+  const problem = (previous || progress) && !stale && failure?.status === "stale" ? "interrupted" :
+    failure && messages[failure.status as keyof typeof messages]
+  const names = (list: PlanKind[]) => list.map(kind => t("kind." + kind)).join(", ")
+  const kept = previous?.pending.filter(kind => steps.includes(kind)) ?? []
+  const removed = previous?.pending.filter(kind => !steps.includes(kind)) ?? []
+  const added = previous ? steps.filter(kind => !previous.pending.includes(kind)) : []
+  const seen = useRef(new Set<PlanKind>())
 
   // No timers or background workers can advance a run. Leaving the panel
   // cancels the continuation, while an admitted request may still settle.
@@ -188,9 +200,9 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
     }
   }, [stale])
   useLayoutEffect(() => {
-    if (quote && finished.length) scroll.current?.querySelector('[data-current="true"]')?.scrollIntoView({ block: "nearest" })
+    if (quote && finished.length) scroll.current?.querySelector('[data-plan-offers], [data-current="true"]')?.scrollIntoView({ block: "nearest" })
     else if (scroll.current) scroll.current.scrollTop = 0
-  }, [quote, adviceQuote, finished.length])
+  }, [quote, adviceQuote, finished.length, busy])
 
   function select(chosen: PlanKind[]) {
     setSteps(chosen)
@@ -208,11 +220,22 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
     setAdviceQuote(undefined)
     setFinished([])
     setStage(undefined)
+    setProgress(undefined)
+    setNoExtra(false)
     setStopping(false)
     halted.current = false
   }
+  function revise({ previous: completed, add }: RevisionChoice) {
+    if (locked.current || stale) return
+    reset()
+    setPrevious(completed)
+    setAdvice(add ? [add] : [])
+    select(continuedSteps(completed, kinds, add ? [add.kind] : []))
+    if (add?.kind === "research" && add.clause) setResearchClause(add.clause)
+    auto.current = false
+  }
   async function perform(action: "plan" | "price" | "next" | "all", stageApproval?: string) {
-    if (locked.current || !live.current || stale) return
+    if (locked.current || !live.current || stale || (action === "plan" && !canAdvise)) return
     // A fresh user preview can follow a restored page or a reverted edit.
     // Never resume a stopped sequence or reuse a dismissed approval.
     if ((action === "plan" || action === "price") && !quote && !adviceQuote) halted.current = false
@@ -238,7 +261,15 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
             return
           }
           setAdvice(response.steps)
-          select(response.steps.map(step => step.kind))
+          setNoExtra(!!previous && response.steps.length === 0)
+          const proposed = response.steps.map(step => step.kind)
+          if (previous) {
+            const excluded = excludedChecks(goal)
+            // Keep pending work unless explicitly excluded. Model advice changes
+            // the proposed order only, never the existing signed approval.
+            const retained = continuedSteps(previous, kinds, []).filter(kind => !excluded.includes(kind))
+            select([...new Set([...proposed, ...retained])])
+          } else select(proposed)
         } else setFailure(response)
         return
       }
@@ -251,6 +282,7 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
       }
       if (!quote) return
       if (!stageApproval) auto.current = action === "all"
+      for (const offer of progress?.offers ?? []) seen.current.add(offer.kind)
       for (let index = finished.length; index < steps.length; index++) {
         if (!live.current || halted.current) return
         if (Date.now() >= Date.parse(quote.expires)) {
@@ -282,11 +314,14 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
         setStage(undefined)
         update(result.conversation)
         setFinished(prior => [...prior, result.pence])
+        const next = checkpoint(result.conversation.messages, revision, kinds, locale)
+        const relevant = next?.latest.id === quote.id ? next : undefined
+        setProgress(relevant)
         if (halted.current || index === steps.length - 1) {
           close(true)
           return
         }
-        if (!auto.current) return
+        if (!auto.current || (pause && relevant?.offers.some(offer => !seen.current.has(offer.kind)))) return
         // Let a pending Stop, revision change or tab switch take effect before dispatch.
         await new Promise(resolve => setTimeout(resolve, 100))
         if (live.current && halted.current) { close(true); return }
@@ -306,22 +341,25 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
   return <section className="review-plan" data-review-plan="" aria-label={t("title")}>
     <header>
       <Button size="icon-sm" variant="ghost" type="button" aria-label={t("close")} disabled={busy} onClick={stop}><ArrowLeft /></Button>
-      <h3>{t("title")}</h3>
+      <h3>{t(previous ? "changes" : "title")}</h3>
       <small>{t("rev", { revision: initialRevision.current })}</small>
     </header>
     <div className="plan-body" ref={scroll}>
       {planningCost !== undefined && <p className="plan-info">{t("adviceCost", { cost: cost(planningCost) })}</p>}
       {stage && !failure ? <PlanSimulation stage={stage} busy={busy || stale}
         approve={approval => perform(auto.current ? "all" : "next", approval)} /> : adviceQuote ? <>
-        <p>{t("adviceHelp")}</p>
+        <p>{t(previous ? "historyHelp" : "adviceHelp")}</p>
         <strong>{t("est", { cost: cost(adviceQuote.maxPence) })}</strong>
         <ExactRequest call={adviceQuote} />
       </> : quote ? <div data-plan-quote="">
+        {progress && !busy && !stale && !failure && <ReviewFollowUp key={progress.after} previous={progress}
+          target={target} conversation={conversation} revise={revise} settings={{ profile, route, depth }} paused />}
         <p className="plan-goal">{goal}</p>
         <div className="plan-total">
-          <span>{t("max")}</span>
+          <span>{t(previous ? "newMaximum" : "max")}</span>
           <strong data-plan-total="" data-pence={quote.maxPence}>{cost(quote.maxPence)}</strong>
         </div>
+        {previous && <RevisedCost previous={previous} quote={quote} />}
         <p className="plan-info">{attack(role)} · {t("expiry", { time: time(quote.expires) })}</p>
         {quote.runPence !== undefined && <p className="plan-info">{t("runLimit", { cost: cost(quote.runPence) })}</p>}
         {quote.quotes.map(({ kind, call, maxPence, snapshot, calls }, index) => {
@@ -346,12 +384,21 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
         })}
         <p className="plan-info">{t("guidedHint")} {paid && t("costHint")}</p>
       </div> : <>
+        {previous && <div className="plan-history" data-plan-prior="">
+          <strong>{t("priorChecks", { names: names(previous.completed) })}</strong>
+          <p>{t("savedCost")} · {cost(previous.spent)}</p>
+          {!!kept.length && <p>{t("carry", { names: names(kept) })}</p>}
+          {!!added.length && <p>{t("newChecks", { names: names(added) })}</p>}
+          {!!removed.length && <p>{t("removedChecks", { names: names(removed) })}</p>}
+          <p className="plan-info">{t("reviseHelp")}</p>
+        </div>}
         <label className="plan-goal-label">{t("goal")}
           <textarea data-plan-goal="" rows={3} value={goal} placeholder={t("example")} disabled={busy || stale} maxLength={6000}
             onChange={event => {
               setGoal(event.target.value)
               setFailure(undefined)
-              if (!custom || advice.length) {
+              setNoExtra(false)
+              if (!previous && (!custom || advice.length)) {
                 setSteps(suggest(event.target.value))
                 setCustom(false)
               }
@@ -360,13 +407,16 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
         </label>
         <div className="plan-actions">
           <Button type="button" variant="outline" size="sm" disabled={busy || !goal.trim() || stale} onClick={() => {
-            setSteps(suggest(goal)); setAdvice([]); setCustom(false); setFailure(undefined)
+            setSteps(suggest(goal)); setAdvice(previous?.goal === goal ? previous.offers : [])
+            setCustom(false); setFailure(undefined); setNoExtra(false)
           }}>{t("useLocal")}</Button>
-          {allowed && <Button type="button" variant="secondary" size="sm" data-plan-advise=""
+          {canAdvise && <Button type="button" variant="secondary" size="sm" data-plan-advise=""
             disabled={busy || !goal.trim() || !routeReady || stale} onClick={() => perform("plan")}>
-            <Sparkles data-icon="inline-start" />{t("advise")}</Button>}
+            <Sparkles data-icon="inline-start" />{t(previous ? "adaptModel" : "advise")}</Button>}
         </div>
-        {!allowed && !specialist.includes("research") && <p className="plan-info">{t("localOnly")}</p>}
+        {previous && allowed && !canAdvise && <p className="plan-info">{t("historyRequired")}</p>}
+        {noExtra && <p role="status" className="plan-info">{t("noExtra")}</p>}
+        {!allowed && !kinds.includes("research") && <p className="plan-info">{t("localOnly")}</p>}
         {unavailable.length > 0 && <p className="plan-info" role="status">
           {t("disabledTools", { names: unavailable.map(kind => t("kind." + kind)).join(", ") })}
           {unavailable.includes("research") && !lawReady && " " + t("researchScope")}
@@ -426,7 +476,7 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
               {reasoningDepths.map(id => <option key={id} value={id}>{modelText(id)}</option>)}
             </select>
           </label>}
-          <ResearchDisclosure topic={subject} assessment={assessment} />
+          <ResearchDisclosure topic={subject} assessment={confirmed.reviewDates?.assessment} />
         </fieldset>}
         {steps.includes("negotiation") && <div className="plan-special" data-input="negotiation">
           <PlanNegotiation clauses={clauses} value={incoming} onChange={setIncoming} revision={revision} disabled={busy || stale} />
@@ -441,7 +491,7 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
         <fieldset className="plan-settings" disabled={busy || stale}>
           <legend>{t("settings")}</legend>
           <label>{t("role")}
-            <select value={role} onChange={event => setRole(event.target.value === "client" ? "client" : "supplier")}>
+            <select value={role} disabled={!!previous} onChange={event => setRole(event.target.value === "client" ? "client" : "supplier")}>
               <option value="supplier">{attack("supplier")}</option><option value="client">{attack("client")}</option>
             </select>
           </label>
@@ -484,9 +534,14 @@ export function ChatReviewPlan({ initial, target, revision, conversation, option
       {failure && quote ? <div className="plan-actions">
         <Button size="sm" variant="outline" type="button" onClick={stop}>{t(finished.length ? "previous" : "close")}</Button>
         {!stale && !busy && <Button size="sm" type="button" onClick={() => {
-          select(steps.slice(finished.length)); reset()
+          if (progress) revise({ previous: progress })
+          else { select(steps.slice(finished.length)); reset() }
         }}>{t("newPlan")}</Button>}
       </div> : quote ? <>
+        {!busy && !stage && steps.length - finished.length > 1 && <label className="plan-pause">
+          <input type="checkbox" data-plan-pause="" checked={pause} onChange={event => setPause(event.target.checked)} />
+          {t("pause")}
+        </label>}
         {running && <p role="status" className="plan-info">{stopping ? t("stopping") :
           t("step", { index: Math.min(finished.length + 1, steps.length), count: steps.length }) + " · " + t("stopHelp")}</p>}
         <div className="plan-actions">

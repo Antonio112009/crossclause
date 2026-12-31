@@ -16,6 +16,7 @@ export const advice = [
 ]
 const evidence = agreement.map(({ clause, text }) => ({ clause, quote: text }))
 function answer(input) {
+  if (input.progress) return { steps: [advice[1]] }
   if (!input.agreement && input.goal) return { steps: advice }
   if (!input.attack) return { summary: summaries.review, findings: [{
     kind: "contradiction", severity: "high", title: "Two periods for one invoice", party: "Supplier",

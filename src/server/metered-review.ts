@@ -41,7 +41,7 @@ type ReviewJob<T> = {
   // A follow-up must still belong to the original contract and policy.
   basis?: { created: string; version: number }
   instructions: string | ((data: T) => string)
-  fields: ["question"] | ["question", "document" | "deal"] | ["question", "document", "negotiation" | "deal"]
+  fields: ["question"] | ["question", "document" | "deal" | "history"] | ["question", "document", "negotiation" | "deal"]
   enabled: (policy: AiPolicy) => boolean
   prepare: (client: PoolClient, policy: AiPolicy) => Promise<{ input: string; data: T } | "empty" | "size" | null>
   current?: (client: PoolClient, lock: boolean, prepared: T) => Promise<boolean>

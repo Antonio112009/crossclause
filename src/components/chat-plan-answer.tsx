@@ -8,16 +8,20 @@ import type { ChatMessage, ChatPassage } from "@/lib/document-conversation"
 import { PlanNegotiationResult } from "./plan-negotiation"
 import type { NegotiationFinding } from "@/lib/negotiation"
 import { reviewPriorities } from "@/lib/chat-review-plan"
+import { chargeOf, checkOf, reviewGroups } from "@/lib/review-continuation"
 import { Button } from "@/components/ui/button"
 import "./chat-review-plan.css"
 
-type Entry = { message: ChatMessage; group?: ChatMessage[] }
+type Entry = { message: ChatMessage; group?: ChatMessage[]; priorGoals?: string[] }
 
 // Keep the underlying question/answer pairs intact for decisions, audit and search.
 // An intervening ordinary chat turn never becomes part of a review.
-export function groupPlanTurns(messages: ChatMessage[], visible: ChatMessage[]): Entry[] {
+export function groupPlanTurns(messages: ChatMessage[], visible: ChatMessage[], groups = reviewGroups(messages)): Entry[] {
   const hits = new Set(visible)
-  const groups = Map.groupBy(messages.filter(message => message.plan), message => message.plan!.id)
+  const questions = new Map<ChatMessage, ChatMessage>()
+  for (let i = 1; i < messages.length; i += 2) {
+    if (messages[i].plan) questions.set(messages[i], messages[i - 1])
+  }
   const entries: Entry[] = []
   for (let index = 0; index < messages.length; index += 2) {
     const question = messages[index]
@@ -28,14 +32,18 @@ export function groupPlanTurns(messages: ChatMessage[], visible: ChatMessage[]):
       continue
     }
     const group = groups.get(answer.plan.id)!
-    if (group[0] === answer && (hits.has(question) || group.some(message => hits.has(message)))) {
-      entries.push({ message: question }, { message: answer, group })
+    if (answer.plan.stepIndex === 0 && group.at(-1)?.plan?.id === answer.plan.id &&
+        group.some(item => hits.has(item) || hits.has(questions.get(item)!))) {
+      const priorGoals = [...new Set(group.map(item => questions.get(item)!.text))].filter(text => text !== question.text)
+      entries.push({ message: question }, { message: answer, group, priorGoals })
     }
   }
   return entries
 }
 
-export function ChatPlanAnswer({ group, revision, browse, render, negotiation, dismiss }: {
+export function ChatPlanAnswer({ group, revision, browse, render, negotiation, dismiss, children, priorGoals }: {
+  priorGoals?: string[]
+  children?: ReactNode
   negotiation?: NegotiationFinding
   dismiss: () => void
   group: ChatMessage[]
@@ -47,13 +55,16 @@ export function ChatPlanAnswer({ group, revision, browse, render, negotiation, d
   const party = useTranslations("contractAttack")
   const format = useFormatter()
   const pounds = (value: number) => format.number(value / 100, { style: "currency", currency: "GBP" })
-  const plan = group[0].plan!
-  const kind = (message: ChatMessage) => plan.steps[message.plan!.stepIndex]
-  const cost = (message: ChatMessage) => message.usage?.pence ?? message.plan?.chargedPence ?? 0
+  const plan = group.at(-1)!.plan!
+  const kind = checkOf
+  const cost = chargeOf
   const settled = group.reduce((sum, message) => sum + cost(message), 0)
+  const versions = new Set(group.map(item => item.plan!.id)).size
+  const prior = group.filter(item => item.plan!.id !== plan.id).reduce((sum, item) => sum + cost(item), 0)
   const specialist = group.filter(item => ["research", "simulation", "memory"].includes(kind(item)))
   const flags = group.reduce((sum, message) => sum + (message.plan?.local?.attention ?? 0), 0)
-  const missing = plan.steps.length - group.length
+  const pending = plan.steps.slice(plan.stepIndex + 1)
+  const missing = pending.length
   const { count, decisions } = reviewPriorities(group)
   const localIssues = group.filter(message => message.plan!.local?.attention)
   const sections = new Map<string, HTMLDetailsElement>()
@@ -71,9 +82,13 @@ export function ChatPlanAnswer({ group, revision, browse, render, negotiation, d
       <h3>{t(missing ? "partial" : "answer")}</h3>
       <strong title={t("savedCost")}>{pounds(settled)}</strong>
     </header>
-    <p className="plan-info">{t("rev", { revision: plan.revision })} · {party(plan.role)} · {t("complete", { done: group.length, total: plan.steps.length })}</p>
+    <p className="plan-info">{t("rev", { revision: plan.revision })} · {party(plan.role)} · {t("complete", { done: group.length, total: group.length + missing })}</p>
+    {priorGoals?.length ? <details>
+      <summary>{t("repriced", { count: versions })}</summary>
+      {priorGoals.map(goal => <p key={goal} dir="auto">{t("pendingGoal", { goal })}</p>)}
+    </details> : versions > 1 && <p className="plan-info">{t("repriced", { count: versions })}</p>}
     {revision !== plan.revision && <p role="status">{t("outdated")}</p>}
-    {missing > 0 && <p role="status">{t("incomplete")} · {plan.steps.slice(group.length).map(id => t("kind." + id)).join(", ")}</p>}
+    {missing > 0 && <p role="status">{t("incomplete")} · {pending.map(id => t("kind." + id)).join(", ")}</p>}
     <p>{[group.some(item => item.review) && t("findings", { count }),
       group.some(item => item.plan?.local) && t("highlights", { count: flags })].filter(Boolean).join(" · ")}</p>
     {decisions.length || flags ? <h4>{t("decisions")}</h4> : !count && !missing && !specialist.length && !plan.steps.includes("negotiation") && <p>{t("quiet")}</p>}
@@ -106,6 +121,7 @@ export function ChatPlanAnswer({ group, revision, browse, render, negotiation, d
       <PlanNegotiationResult finding={negotiation} />
       <Button type="button" variant="outline" size="sm" onClick={dismiss}>{t("hideReturn")}</Button>
     </section>}
+    {children}
     <h4>{t("details")}</h4>
     {group.map(item => <details data-plan-result={kind(item)} key={item.id} ref={node => {
       if (node) sections.set(item.id, node)
@@ -115,7 +131,7 @@ export function ChatPlanAnswer({ group, revision, browse, render, negotiation, d
       <div className="plan-result-body">{render(item)}</div>
     </details>)}
     {missing > 0 && <p className="plan-info">{t("partialCost")}</p>}
-    <p className="plan-info">{t("savedCost")} · {pounds(settled)} / {t("est", { cost: pounds(plan.maxPence) })}</p>
+    <p className="plan-info">{t("savedCost")} · {pounds(settled)} / {t("est", { cost: pounds(prior + plan.maxPence) })}</p>
     <p className="plan-info">{t("notVerdict")}</p>
   </article>
 }
