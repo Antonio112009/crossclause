@@ -4,6 +4,7 @@
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
+import { ProposalImpact } from "@/components/proposal-impact"
 import { proposalExplanationLimit } from "@/lib/clause-proposals"
 import type { DecisionFormState } from "./decisions"
 
@@ -52,6 +53,7 @@ export function ProposalDecisionForm({ action, children }: {
           {reason && <p className="clause-note-body">{reason}</p>}
         </li>)}
       </ol>
+      <ProposalImpact edits={preview.choices.filter(choice => choice.status === "accepted")} />
       <div className="mt-4 flex flex-wrap gap-3">
         <Button type="button" variant="outline" disabled={pending} onClick={() => setDismissed(preview)}>{t("editSelections")}</Button>
         <Button type="submit" disabled={pending} name="intent" value="confirm">{t(pending ? "saving" : "confirm")}</Button>

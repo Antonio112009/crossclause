@@ -5,6 +5,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 import { Check, FilePenLine, Sparkles } from "lucide-react"
 import { EditComparison } from "./agent-edit-cards"
+import { ProposalImpact } from "@/components/proposal-impact"
 import type { Evidence } from "./deal-source"
 import { Button } from "./ui/button"
 import { proposalExplanationLimit } from "@/lib/clause-proposals"
@@ -12,6 +13,7 @@ import { dealTargets, type DealDecision, type DealPlan, type DealReport, type De
 
 type Props = {
   report: DealReport
+  revision: number
   sources: Evidence[]
   busy: boolean
   plan: (selected: number[], approval?: string) => Promise<DealPlan>
@@ -41,7 +43,7 @@ function Disclosure({ preview, replay = false }: { preview: Extract<DealPlan, { 
   </div>
 }
 
-function Proposal({ answer, sources, report, busy, decide }: Pick<Props, "sources" | "report" | "busy" | "decide"> & {
+function Proposal({ answer, sources, report, revision, busy, decide }: Pick<Props, "sources" | "report" | "revision" | "busy" | "decide"> & {
   answer: Extract<DealPlan, { status: "planned" }>
 }) {
   const t = useTranslations("dealResolution")
@@ -98,6 +100,7 @@ function Proposal({ answer, sources, report, busy, decide }: Pick<Props, "source
         {t(`decision.${decision.status}`)}
       </p>
       : <>
+        {!rejecting && <ProposalImpact edits={edits} revision={revision} />}
         <p className="deal-caption" id={sharing}>{semantic("sharing")}</p>
         {pending && <p role="status">{semantic("saving")}</p>}
         {rejecting ? <div className="deal-stack" onKeyDown={event => {
@@ -133,7 +136,7 @@ function Proposal({ answer, sources, report, busy, decide }: Pick<Props, "source
   </>
 }
 
-export function DealResolution({ report, sources, busy, plan, decide }: Props) {
+export function DealResolution({ report, sources, revision, busy, plan, decide }: Props) {
   const t = useTranslations("dealResolution")
   const deal = useTranslations("deal")
   const semantic = useTranslations("semanticReview")
@@ -182,7 +185,7 @@ export function DealResolution({ report, sources, busy, plan, decide }: Props) {
     {pending && <p role="status">{semantic(pending)}</p>}
     {planned ? <>
       <p data-deal-summary="" dir="auto">{planned.summary}</p>
-      {planned.proposal ? <Proposal answer={planned} sources={sources} report={report} busy={busy} decide={decide} />
+      {planned.proposal ? <Proposal answer={planned} sources={sources} report={report} revision={revision} busy={busy} decide={decide} />
         : <div><Button type="button" variant="outline" disabled={blocked} onClick={reset}>{t("choose")}</Button></div>}
     </> : <>
       <fieldset disabled={blocked || !!preview} className="deal-resolution-choices">

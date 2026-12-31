@@ -14,7 +14,7 @@ export type ProposalChoice = { id: string; status: ProposalDecision; reason?: st
 
 type ExistingDecision = ProposalChoice & { revision: number; appliedRevision: number | null; author: string }
 type DecisionCandidate = ClauseProposalEdit & {
-  id: string; baseRevision: number; title: string; reason: string; sources: RationaleSource[]
+  id: string; baseRevision: number; title: string; reason: string; expectedEffect: string; sources: RationaleSource[]
   changed: boolean; closed: boolean
 }
 
@@ -54,7 +54,7 @@ async function reviewChoices(client: PoolClient, keys: string[], revision: numbe
   const { rows } = await client.query<Omit<DecisionCandidate, "title" | "baseClause"> & { baseDraft: unknown }>(`
     SELECT proposal_id AS id, proposal_number AS number, clause_id AS clause, base_revision AS "baseRevision",
       range_start AS "from", range_end AS "to", original_text AS original, replacement_text AS replacement,
-      proposal.reason, proposal.sources, base.draft AS "baseDraft",
+      proposal.reason, proposal.expected_effect AS "expectedEffect", proposal.sources, base.draft AS "baseDraft",
       EXISTS (SELECT FROM crossclause.clause_proposal_decision AS decision
         WHERE (decision.organisation_id, decision.project_id, decision.contract_id, decision.proposal_id)
           = (proposal.organisation_id, proposal.project_id, proposal.contract_id, proposal.proposal_id)

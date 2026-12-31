@@ -6,6 +6,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { workspaceIdentity } from "@/app/_identity"
 import { IdentityUnavailable } from "@/components/identity-shell"
+import { ProposalScope } from "@/components/proposal-impact"
 import { WorkspaceShell } from "@/app/workspace/_shell"
 import { RecheckOnRestore } from "@/components/recheck-on-restore"
 import { relatedClauseIds } from "@/lib/clause-impact"
@@ -165,8 +166,10 @@ export default async function ClauseProposalsPage({ params, searchParams }: {
             </Link></li>)}
           </ul>
         </section>}
-        {canDecide ? <ProposalDecisionForm action={reviewOrConfirmProposals.bind(null,
-          organisationId, projectId, contractId, clause, head.revision, randomUUID())}>{entries}</ProposalDecisionForm> : entries}
+        {canDecide ? <ProposalScope value={{ organisationId, actorId: identity.actor.id, agreement: { projectId, contractId, revision: head.revision } }}>
+          <ProposalDecisionForm action={reviewOrConfirmProposals.bind(null,
+            organisationId, projectId, contractId, clause, head.revision, randomUUID())}>{entries}</ProposalDecisionForm>
+        </ProposalScope> : entries}
         {focusedOpenProposal && <ProposalDispositionForm number={focusedOpenProposal.number}
           action={saveProposalDisposition.bind(null, organisationId, projectId, contractId, clause, {
             id: focusedOpenProposal.id, number: focusedOpenProposal.number, revision: focusedOpenProposal.revision,

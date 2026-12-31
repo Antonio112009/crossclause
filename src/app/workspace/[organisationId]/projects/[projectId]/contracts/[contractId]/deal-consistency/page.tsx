@@ -2,6 +2,7 @@
 import { notFound } from "next/navigation"
 import { workspaceIdentity } from "@/app/_identity"
 import { DealConsistency } from "@/components/deal-consistency"
+import { ProposalScope } from "@/components/proposal-impact"
 import { IdentityUnavailable } from "@/components/identity-shell"
 import { modelFor } from "@/lib/model-chat"
 import { dealEnabled, loadDeal } from "@/server/deal-consistency"
@@ -27,7 +28,9 @@ export default async function DealPage({ params }: {
   const models = options?.purposes.includes("review") && options.fields.includes("deal") &&
     options.fields.includes("question") && options.fields.includes("document")
     ? options.models.filter(model => model.id === modelFor("review", options.routes) || options.routes?.choices?.includes(model.id)) : []
-  return <DealConsistency href={href} initial={initial} models={options && models.length ? { ...options, models } : undefined}
-    plan={proposeDeal.bind(null, scope)} decide={saveDealDecision.bind(null, scope)}
-    version={inspectVersion.bind(null, scope)} review={compareDeal.bind(null, scope)} refresh={refreshDeal.bind(null, scope)} />
+  return <ProposalScope value={{ organisationId, actorId: identity.actor.id, agreement: { projectId, contractId, revision: initial.current.revision } }}>
+    <DealConsistency href={href} initial={initial} models={options && models.length ? { ...options, models } : undefined}
+      plan={proposeDeal.bind(null, scope)} decide={saveDealDecision.bind(null, scope)}
+      version={inspectVersion.bind(null, scope)} review={compareDeal.bind(null, scope)} refresh={refreshDeal.bind(null, scope)} />
+  </ProposalScope>
 }

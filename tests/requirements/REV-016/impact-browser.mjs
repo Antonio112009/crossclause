@@ -26,14 +26,20 @@ const capture = async label => {
   }
 }
 const path = scope => `/workspace/${scope.organisationId}/projects/${scope.projectId}/contracts/${scope.contractId}`
-const href = scope => path(scope) + "?revision=2&clause=services"
+const href = (scope, clause = "services") => path(scope) + "?revision=2&clause=" + clause
+const text = value => ({ type: "text", text: value })
+const term = (title, ...content) => ({ type: "doc", attrs: { title }, content: [{ type: "paragraph", content }] })
 
-async function revise(scope, title, text, link) {
-  const content = [{ type: "text", text }]
-  if (link) content.push({ type: "textVariable", attrs: referenceVariable(link, "the schedule") })
-  const services = { type: "doc", attrs: { title }, content: [{ type: "paragraph", content }] }
-  const draft = { order: ["services"], clauses: { services } }
+async function revise(scope, clauses) {
+  const draft = { order: Object.keys(clauses), clauses }
   assert.equal((await saveContract(pool, scope, { requestId: randomUUID(), base: 1, draft })).revision, 2)
+}
+
+async function citeSchedule(scope, schedule) {
+  const id = randomUUID()
+  assert(await linkContractClause(pool, scope, { ...schedule, id, clause: "services", revision: 2,
+    relationship: "obligation", wording: "the schedule" }))
+  return { type: "textVariable", attrs: referenceVariable(id, "the schedule") }
 }
 
 try {
@@ -48,11 +54,25 @@ try {
     assert(await createProject(pool, scope, scope.projectId, ["Studio launch", "Supplier onboarding"][i]))
     assert(await createContract(pool, scope, titles[i]))
   }
-  await revise(schedule, "Certificate of cover", statements[1])
-  const id = randomUUID()
-  assert(await linkContractClause(pool, agreement, { ...schedule, id, clause: "services", revision: 2,
-    relationship: "obligation", wording: "the schedule" }))
-  await revise(agreement, "Insurance obligations", statements[0], id)
+  await revise(schedule, { services: term("Certificate of cover", text(statements[1])) })
+  await revise(agreement, {
+    services: term("Insurance obligations", text(statements[0] + " See "), await citeSchedule(agreement, schedule), text(".")),
+  })
+  // An accessible third project is outside the AI grant. Its incoming dependencies
+  // belong in the local impact preview only. Repeating the same wording creates no link.
+  const dependent = { ...owner, projectId: randomUUID(), contractId: randomUUID() }
+  assert(await createProject(pool, dependent, dependent.projectId, "Site access"))
+  assert(await createContract(pool, dependent, "Site mobilisation agreement"))
+  const direct = "Access depends on the certificate in "
+  const indirect = "Payment falls due on access under "
+  await revise(dependent, {
+    services: term("Site mobilisation", text(direct), await citeSchedule(dependent, schedule), text(".")),
+    payment: term("Initial payment", text(indirect), { type: "reference", attrs: { target: "services" } }, text(".")),
+    acceptance: term("Site induction", text("Arrange induction on payment under "), { type: "reference", attrs: { target: "payment" } }, text(".")),
+    confidentiality: term("Visitor records", text("Keep attendance at "), { type: "reference", attrs: { target: "acceptance" } }, text(" confidential.")),
+    termination: term("Independent wording", text(statements[1])),
+  })
+  const before = await readContract(pool, dependent)
   const run = request => runContractTest(pool, agreement, "synthetic-secret", request)
   const previous = { kind: "confirmed", text: "Our insurance is active.", source: "Private broker email" }
   const current = { text: "Our insurance has lapsed.", source: "Private finance note" }
@@ -99,7 +119,8 @@ try {
   }
   assert.equal(await mi("passage", "C1").locator("a").nth(1).getAttribute("href"), href(schedule))
   const preview = await mi("payload").textContent()
-  for (const hidden of [previous.source, current.source, saved.test.definition.title, saved.test.definition.expectation, fact.id]) {
+  for (const hidden of [previous.source, current.source, saved.test.definition.title, saved.test.definition.expectation, fact.id,
+    direct, indirect, dependent.contractId]) {
     assert(!preview.includes(hidden))
   }
   assert.equal(requests().length, 0)
@@ -127,7 +148,38 @@ try {
     assert.equal(await edit.locator("ins").innerText(), replacements[i])
     assert.equal((await readContract(pool, scope)).revision, 2)
   }
+  const impact = page.locator('[data-proposal-impact="ready"]')
+  await mi("overview").click()
+  await impact.waitFor()
+  assert.match(await impact.innerText(), /2 edits · 2 clauses · 2 agreements/)
+  assert.doesNotMatch(await impact.innerText(), /proposalImpact\./)
+  assert(await impact.evaluate(node => node.parentElement === document.activeElement))
+  const changed = impact.locator("[data-pi-changed]")
+  const checks = impact.locator("[data-pi-check]")
+  assert.equal(await changed.count(), 2)
+  assert.equal(await checks.count(), 4)
+  assert.equal(await checks.last().isVisible(), false)
+  await impact.getByText("1 more linked clause", { exact: true }).click()
+  assert(await checks.last().isVisible())
+  await impact.getByText("1 more linked clause", { exact: true }).click()
+  const targets = await Promise.all((await changed.all()).map(row => row.locator("a").first().getAttribute("href")))
+  assert.deepEqual(targets.sort(), [href(agreement), href(schedule)].sort())
+  const locations = new Map()
+  for (const row of await checks.all()) locations.set(await row.locator("a").first().getAttribute("href"), row)
+  for (const [clause, wording] of [["services", direct], ["payment", indirect]]) {
+    const location = locations.get(href(dependent, clause))
+    assert(location)
+    const details = location.locator("details").first()
+    if (!await details.evaluate(element => element.open)) await details.locator("summary").first().click()
+    assert((await location.innerText()).includes(wording.trim()))
+    await details.locator(`a[href="${href(schedule)}"]`).waitFor()
+    if (clause === "payment") assert(await details.locator(`a[href="${href(dependent)}"]`).isVisible())
+  }
+  assert.equal(requests().length, 1)
   assert(await mi("accept").isDisabled())
+  await impact.scrollIntoViewIfNeeded()
+  await capture("dependencies")
+  await risk.scrollIntoViewIfNeeded()
   await capture("report")
   await mi("ack").check()
   await mi("accept").click()
@@ -139,6 +191,9 @@ try {
     assert.equal(revised.revision, 3)
     assert(JSON.stringify(revised.draft).includes(replacements[i]))
   }
+  const after = await readContract(pool, dependent)
+  assert.equal(after.revision, 2)
+  assert.deepEqual(after.draft, before.draft)
   assert.deepEqual((await run({ action: "list" })).tests[0].definition, saved.test.definition)
   assert.equal(requests().length, 1)
   assert.equal((await readAiPolicy(pool, owner)).spentPence, 1)

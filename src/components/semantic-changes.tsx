@@ -5,6 +5,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 import { ArrowUpRight, Check, Sparkles } from "lucide-react"
 import { EditComparison } from "@/components/agent-edit-cards"
+import { ProposalImpact } from "@/components/proposal-impact"
 import { Button } from "@/components/ui/button"
 import { proposalExplanationLimit } from "@/lib/clause-proposals"
 import { contractLink } from "@/lib/contract-links"
@@ -63,6 +64,7 @@ export function ChangeSet({ proposal, revision, role, href, submit }: {
       </a>
       <EditComparison edit={edit} />
     </div>)}
+    {stage !== "reject" && <ProposalImpact edits={proposal.edits} revision={revision} />}
     <p id={notice} className="semantic-sharing">{t("sharing")}</p>
     <div className="semantic-actions" hidden={!!stage}>
       <Button type="button" data-semantic-accept="" aria-describedby={notice} onClick={() => submit({ ticket, action: "accept" })}>

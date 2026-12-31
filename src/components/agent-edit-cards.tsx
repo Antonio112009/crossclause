@@ -6,6 +6,7 @@ import { Check, TextSearch, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { EditEvidence } from "@/components/legal-research"
+import { ProposalImpact } from "@/components/proposal-impact"
 import type { AgentEdit } from "@/lib/agent-edits"
 import type { LegalResearch } from "@/lib/legal-research"
 import { proposalExplanationLimit } from "@/lib/clause-proposals"
@@ -144,6 +145,7 @@ function EditDecision({ edit, number, revision, busy, canDecide, selected, revea
       <fieldset className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted p-2">
         <legend className="float-left w-full font-semibold">{t(rejecting ? "rejectEdit" : "acceptEdit", { number })}</legend>
         <p>{t("clause", { clause: edit.label })}<br />{t("revision", { revision })}</p>
+        {!rejecting && <ProposalImpact edits={[edit]} revision={revision} />}
         <p className="text-xs">{t("sharing")}</p>
         {!!edit.sources?.length && <p className="text-xs">{t("sharedSources", { ids: edit.sources.join(", ") })}</p>}
         {rejecting && <label className="flex min-w-0 flex-col gap-1">

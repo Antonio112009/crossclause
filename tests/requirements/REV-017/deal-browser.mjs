@@ -142,6 +142,10 @@ try {
   assert.equal(requests()[1].input, chosen)
   assert.equal(await field("summary").innerText(), corrections.summary)
   assert.equal(await field("edit-id").count(), 2)
+  const impact = field("resolve").locator('[data-proposal-impact="ready"]')
+  await impact.waitFor()
+  assert.equal(await impact.locator(".pi-change").count(), 2)
+  assert.match(await impact.innerText(), /Где изменится текст/)
   for (const edit of corrections.edits) {
     const card = await page.locator('[data-deal-edit-id="' + edit.finding + '"]').innerText()
     for (const text of [edit.original, edit.replacement, edit.expectedEffect, edit.reason]) assert(card.includes(text), card)
