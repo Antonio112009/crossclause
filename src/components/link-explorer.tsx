@@ -3,7 +3,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import dynamic from "next/dynamic"
-import { Network, ArrowLeft, CircleAlert, Focus, GitFork, ListChecks, Search, X } from "lucide-react"
+import { Network, ArrowLeft, CircleAlert, Focus, GitFork, ListChecks, ScanText, Search, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { LinkFlow } from "@/components/link-flow"
@@ -44,6 +44,8 @@ export function LinkExplorer({ map, start, own, listed = map.contracts, header, 
 }) {
   const { contracts, links, unresolved } = map
   const [graph, setGraph] = useState(true)
+  const [initialTrial, setInitialTrial] = useState<NodeKey>()
+  const trialText = useTranslations("wordingTrial")
   const t = useTranslations("linkMap")
   const typeText = useTranslations("clauseLink.relationships")
   const impactText = useTranslations("clauseImpact")
@@ -162,12 +164,12 @@ export function LinkExplorer({ map, start, own, listed = map.contracts, header, 
       <Button size="sm" variant="ghost" aria-pressed={graph} onClick={() => setGraph(true)}>
         <Network aria-hidden="true" />{t("graph")}
       </Button>
-      <Button size="sm" variant="ghost" aria-pressed={!graph} onClick={() => setGraph(false)}>
+      <Button size="sm" variant="ghost" aria-pressed={!graph} onClick={() => { setInitialTrial(undefined); setGraph(false) }}>
         <ListChecks aria-hidden="true" />{t("impact")}
       </Button>
       <span>{graph ? t(present.includes("semantic") ? "semanticHint" : "graphHint") : t("selectedHint")}</span>
     </div>
-    {graph ? <ReferenceGraph map={map} selected={trail.at(-1)} select={key => setVisited([key])} note={note} open={open}
+    {graph ? <ReferenceGraph map={map} selected={trail.at(-1)} select={key => setVisited([key])} note={note} open={open} initialTrial={initialTrial}
       discuss={discuss} own={own} refresh={refresh} /> : <div className="link-explorer">
     <div className="link-index">
       <div className="link-search">
@@ -231,6 +233,14 @@ export function LinkExplorer({ map, start, own, listed = map.contracts, header, 
               {broken.map(({ target, wording }) => <p key={target} className="link-warning">
                 <CircleAlert size={16} aria-hidden="true" />{wording ? t("brokenWording", { wording }) : t("broken")}</p>)}
               {open(current, selected.title)}
+              {selected.contract.canTrial && selected.text && <Button type="button" size="sm" variant="outline"
+                data-trial-open="" onClick={() => {
+                  setVisited([current])
+                  setInitialTrial(current)
+                  setGraph(true)
+                }}>
+                <ScanText data-icon="inline-start" aria-hidden="true" />{trialText("open")}
+              </Button>}
             </article>
             {trail.length > 1 && <Button size="sm" variant="ghost" onClick={() => {
               setVisited(trail.slice(0, -1))

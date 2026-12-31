@@ -38,7 +38,7 @@ export function semanticImpactPayload(data: SemanticEvidence) {
 
 const unsafe = (value: string) => /(?:https?|javascript|mailto):|www\.|:\/\/|\p{Bidi_Control}|\]\(|\x60{3}/iu.test(value)
 
-function explanation(value: unknown) {
+export function explanation(value: unknown) {
   const text = prose(value, 1200)
   if (!text || !/\p{L}/u.test(text) || unsafe(text)) return null
   // Only the server resolves clause labels and destinations, including repeated numbers in different agreements.
@@ -46,7 +46,7 @@ function explanation(value: unknown) {
   return text
 }
 
-function cited(quote: unknown, text: string): quote is string {
+export function cited(quote: unknown, text: string): quote is string {
   if (typeof quote !== "string" || !prose(quote, quoteLimit) || !/[\p{L}\p{N}]/u.test(quote) || unsafe(quote)) return false
   const start = text.indexOf(quote)
   if (start < 0 || start !== text.lastIndexOf(quote)) return false

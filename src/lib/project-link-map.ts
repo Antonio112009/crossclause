@@ -8,14 +8,14 @@ import { linkExcerpt, linkMap, linkTypes, referenceExcerpt, type LinkQuote } fro
 /** Copies and starter drafts share clause identifiers, so a clause on this map is always named together with its contract. */
 export type NodeKey = `${string}:${ClauseId}`
 export type ProjectMapNode = { key: NodeKey; number: string; title: string; depth: number; code: string; text: string; href: string }
-export type ProjectMapContract = { canDiscuss?: true; id: string; title: string; href: string; project?: string; nodes: ProjectMapNode[] }
+export type ProjectMapContract = { canDiscuss?: true; canTrial?: true; revision?: number; id: string; title: string; href: string; project?: string; nodes: ProjectMapNode[] }
 export type ProjectMapLink = { from: NodeKey; to: NodeKey; types: ReferenceRelationship[]; quote?: LinkQuote; dependent?: true
   semantic?: { id: string; changed: boolean; canRemove?: boolean }
   /** Stored references behind a link between contracts. */
   references?: string[] }
 export type ProjectMapUnresolved = { from: NodeKey; target: string; wording?: string }
 export type ProjectMap = { contracts: ProjectMapContract[]; links: ProjectMapLink[]; unresolved: ProjectMapUnresolved[]
-  editor?: { organisationId: string; actorId: string } }
+  projectId?: string; trialStamp?: string; workingChanges?: true; editor?: { organisationId: string; actorId: string } }
 
 export type MapSource = { id: string; title: string; href: string; project?: string; draft: OrderedDraft }
 export type ContractLinkRow = { id: string; source: string; target: string; clause: ClauseId; relationship: ReferenceRelationship }
@@ -110,7 +110,8 @@ export function withWorkingDraft(map: ProjectMap, own: MapSource): ProjectMap {
   const live = projectLinkMap([{ ...own, project: undefined }], [])
   const body = (key: NodeKey) => key.startsWith(own.id + ":") ? own.draft.clauses[key.slice(own.id.length + 1) as ClauseId] : undefined
   const mine = (key: string) => key.startsWith(own.id + ":")
-  const saved = new Map(map.contracts.find(c => c.id === own.id)?.nodes.map(node => [node.key, node]))
+  const source = map.contracts.find(c => c.id === own.id)
+  const saved = new Map(source?.nodes.map(node => [node.key, node]))
   const changed = new Set(live.contracts[0].nodes.filter(node => {
     const original = saved.get(node.key)
     return original?.text !== node.text || original.title !== node.title
@@ -126,11 +127,24 @@ export function withWorkingDraft(map: ProjectMap, own: MapSource): ProjectMap {
       links.set(key, { ...edge, semantic: { ...semantic, changed: semantic.changed || changed.has(from) || changed.has(to) } })
     }
   }
+  if (source?.canTrial) {
+    live.contracts[0].canTrial = true
+    live.contracts[0].revision = source.revision
+  }
+  // A dependency mark can change without changing a single visible word.
+  const dirty = source && (changed.size > 0 || source.nodes.length !== live.contracts[0].nodes.length ||
+    source.nodes.some((node, i) => node.key !== live.contracts[0].nodes[i]?.key || node.number !== live.contracts[0].nodes[i]?.number) ||
+    links.size !== map.links.length || map.links.some(edge => {
+      if (!mine(edge.from)) return false
+      const current = links.get(edge.from + " " + edge.to)
+      return !current || current.dependent !== edge.dependent || current.types.join() !== edge.types.join()
+    }))
   return {
     ...map,
+    ...(dirty && { workingChanges: true as const }),
     contracts: [...live.contracts, ...map.contracts.filter(contract => contract.id !== own.id)],
     links: [...links.values()],
-    unresolved: [...live.unresolved, ...map.unresolved.filter(({ from, target }) => mine(from) && target.includes(":") && body(from))],
+    unresolved: [...live.unresolved, ...map.unresolved.filter(({ from, target }) => !mine(from) || (target.includes(":") && body(from)))],
   }
 }
 
