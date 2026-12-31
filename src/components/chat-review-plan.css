@@ -22,6 +22,13 @@
 .task-progress [aria-current] { color: var(--primary); font-weight: 650; }
 .task-progress [aria-current] svg { color: var(--soft); }
 [data-task-interrupted] { max-height: 25%; overflow: auto; }
+.playbook-conditions li { border-top: 1px solid var(--border); padding-block: 8px; }
+.playbook-conditions li strong, .playbook-stop strong { display: flex; align-items: flex-start; gap: 6px; }
+.playbook-conditions li svg, .playbook-stop svg { width: 16px; height: 16px; margin-top: 1px; flex-shrink: 0; }
+.playbook-conditions li[data-flagged="true"] strong { color: var(--destructive); }
+.playbook-conditions li small { display: block; max-height: 5rem; overflow: auto; }
+.playbook-stop p[dir] { white-space: pre-line; overflow: auto; max-height: 10vh; }
+.playbook-stop strong { color: var(--primary); }
 .review-plan > header, .plan-answer > header, .plan-total, .plan-line {
   display: flex;
   align-items: center;

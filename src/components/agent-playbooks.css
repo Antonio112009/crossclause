@@ -1,0 +1,40 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.pb-library {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.pb-library .plan-body:focus { outline: none; }
+.pb-library .pb-success { color: var(--primary); font-weight: 550; }
+.pb-library .pb-step { display: flex; gap: 8px; align-items: center; }
+.pb-library .pb-step > svg { flex-shrink: 0; }
+.pb-library li.pb-step + li { margin-block-start: 5px; }
+.pb-search { position: relative; }
+.pb-search svg {
+  position: absolute; inset-inline-start: 10px; top: 50%; transform: translateY(-50%);
+  color: var(--soft); pointer-events: none;
+}
+.pb-library input {
+  background: var(--background); color: var(--foreground); border: 1px solid var(--border);
+  border-radius: 8px; min-width: 0; width: 100%; padding: 7px 8px; font-weight: 400;
+}
+.pb-library input:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.pb-library .pb-search input { padding-inline-start: 32px; }
+.pb-library [data-playbook-item] {
+  width: 100%; justify-content: space-between; gap: 8px; padding: 10px;
+  text-align: start; margin-block: 2px;
+}
+.pb-library ul > li + li { border-block-start: 1px solid var(--border); }
+.pb-summary, .pb-form, .pb-form label, .pb-rule, .pb-detail {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; min-width: 0;
+}
+.pb-summary { gap: 3px; }
+.pb-summary > span { font-weight: 400; font-size: 13px; }
+.pb-detail h4 { font-size: 14px; }
+.pb-detail .plan-goal { margin-block: 4px; }
+.pb-form label { gap: 5px; font-weight: 550; }
+.pb-form select { text-overflow: ellipsis; }
+.pb-rule { padding: 9px 11px 12px; border-radius: 10px; border: 1px solid var(--border); }
+.pb-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(134px, 100%), 1fr)); gap: 8px; }
+.pb-form :is(input, select) { min-height: 36px; }
+.pb-form small { line-height: 1.5; }

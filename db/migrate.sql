@@ -1300,4 +1300,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (143);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 144
+) AS apply_agent_playbooks \gset
+
+\if :apply_agent_playbooks
+  \ir migrations/0144_agent_playbooks.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (144);
+\endif
+
 COMMIT;

@@ -130,7 +130,7 @@ When chat is off the endpoint returns `404`. With chat enabled, an editor receiv
 
 ### Plan checks from a private conversation
 
-Back up the database and run the normal Compose migration through `0143` before switching web images. Migration `0138` groups completed steps under the existing private conversation policies. Migration `0139` allows up to eight checks in a group. To roll back, stop active plans and restore the previous web image. Leave the wider constraint in place. Older versions may not display specialist results correctly. Restoring a database backup would lose later work.
+Back up the database and run the normal Compose migration through `0144` before switching web images. Migration `0138` groups completed steps under the existing private conversation policies. Migration `0139` allows up to eight checks in a group. To roll back, stop active plans and restore the previous web image. Leave the wider constraint in place. Older versions may not display specialist results correctly. Restoring a database backup would lose later work.
 
 1. In **Chat**, type a goal such as “Review the agreement and attack my contract”. Choose **Plan review** beside the composer or in **Tools**. **Suggest locally** uses the words in the goal and incurs no model charge. Structure and scenario checks work even with model access off.
 2. To use **Ask AI to plan**, enable review for the project and allow the question and document fields. Inspect the separate maximum charge, instructions and request before approving. The planner receives the goal and descriptions of eligible tools. Anything pasted into the goal goes with it. Planning does not send the saved document or run any checks.
@@ -168,6 +168,18 @@ With document chat enabled, open **Agent Task Centre** from the organisation men
 The two spending figures cover your visible agreements before filters. The ledger records estimated charges and unresolved reservations separately. The last forecast for an unfinished plan can expire. Request an up-to-date quote in chat. A call without a linked result may be from a separate tool or a withheld reply. Do not infer success from its price. The owner’s organisation spending report remains separate.
 
 Migration `0141` adds a private receipt lookup and index. The lookup checks the author, current project access and agreement creation time. No prompts are copied into the ledger. To roll back, restore the preceding web image and leave the additive migration in place. Keep existing decisions, conversations and cost records.
+
+### Reuse a review plan with Agent Playbooks
+
+Apply migration `0144` and enable document chat. The library uses the same database and server secret as background work. Saving a playbook and checking phrases require no external model.
+
+1. Open **Review plan** in a saved agreement’s chat. Set the steps in order, the protected party and the opponent profile. Choose **Playbooks → Save current plan as new**. Give it a reusable goal. Remove references to the first deal from the goal if you plan to reuse it elsewhere.
+2. Choose the whole organisation or a client linked to the project. Only you can access the playbook. A matching contract type helps find it again. A client filter uses a directory link, so two companies with the same name stay separate.
+3. Add up to ten wording rules. For example, require “evidence of insurance” and flag “unlimited liability”. Each check looks within a single clause, ignores case and repeated spaces and treats punctuation literally. A match can occur in a denial or an exception. Read the whole clause. Put questions about meaning or commercial impact in the review goal.
+4. Choose when to pause. **On any issue** also stops for an ungraded response requiring judgement. **On high-severity findings** uses explicit severity from the review or negotiation. A local count alone cannot establish high severity.
+5. In another agreement choose **Playbooks** in the chat tools, find the playbook and choose **Use in this plan**. Review matches on the latest saved revision. Supply any fresh facts, source clauses, client wording or dispute details. Check the current model, exact requests and price before approving. A playbook with phrase checks or pauses runs interactively. An ordinary plan without these controls can be scheduled separately.
+
+Updating a playbook replaces its current version. It leaves existing copies and chat results intact. Deleting one clears the encrypted content and client association. A version marker prevents delayed requests recreating it. Playbooks belong to the organisation and author, so removing a project does not delete them. Unlinking a client removes access through that project. Back up the server secret securely before changing it. Playbooks encrypted with an unavailable key cannot be listed. To roll back, revert the web image and leave the additive migration in place.
 
 ### Run approved checks in the background
 

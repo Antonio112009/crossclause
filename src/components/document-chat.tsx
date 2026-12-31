@@ -136,6 +136,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
 }) {
   const t = useTranslations("documentChat")
   const planText = useTranslations("reviewPlan")
+  const playbookText = useTranslations("playbooks")
   const taskText = useTranslations("agentTask")
   const centre = useTranslations("taskCentre")
   const [destination, setDestination] = useState<TurnLink | null>()
@@ -143,7 +144,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const [execution, setExecution] = useState<TaskEntry>()
   const [interruption, setInterruption] = useState<{ session: string; revision: number; message: string }>()
   const taskTrigger = useRef<HTMLElement | null>(null)
-  const [planning, setPlanning] = useState<{ session: string; initial: string; fromModel: boolean; choice?: RevisionChoice }>()
+  const [planning, setPlanning] = useState<{ session: string; initial: string; fromModel: boolean; choice?: RevisionChoice; library?: boolean }>()
   const locale = useLocale() === "ru" ? "ru" : "en-GB"
   const [privateFindings, setPrivateFindings] = useState<Record<string, NegotiationFinding>>({})
   const planButton = useRef<HTMLButtonElement>(null)
@@ -374,18 +375,22 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
       action: "repair", initial: task === "question" ? input : "",
     }),
   })
-  function openPlan() {
+  function openPlan(library = false) {
     if (!current || !agentTarget || busy || !saved) return
     closeSearch()
     setStarting(false)
     setReviewTurn(undefined)
-    setPlanning({ session: current.id, initial: modelDraft?.question ?? draft, fromModel: !!activeModel })
+    setPlanning({ session: current.id, initial: modelDraft?.question ?? draft, fromModel: !!activeModel, library })
   }
-  const planOpen = !!(agentTarget && planning && current?.id === planning.session && !restoring && !hidden)
+  const planOpen = !!(agentTarget && planning && current?.id === planning.session && !restoring)
   if (agentTarget && current) actions.push({
     id: "plan", icon: ListOrdered, group: actionText("reviewGroup"), label: planText("open"),
     description: planText("description"), keywords: "review plan orchestrator cost план проверки оркестратор цена",
-    disabled: !saved, hint: actionText("unsaved"), run: openPlan,
+    disabled: !saved, hint: actionText("unsaved"), run: () => openPlan(),
+  }, {
+    id: "playbooks", icon: BookOpen, group: actionText("reviewGroup"), label: playbookText("open"),
+    description: playbookText("tool"), keywords: "playbook reusable review rules сценарии агента правила риска",
+    disabled: !saved, hint: actionText("unsaved"), run: () => openPlan(true),
   })
   actions.push(...workspaceActions.filter(action => action.id !== "chat"))
   const availableActions = new Map(actions.filter(action => !action.disabled).map(action => [action.id, action]))
@@ -692,15 +697,15 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
           requestAnimationFrame(() => memoryButton.current?.focus({ preventScroll: true }))
         }} />}
     {planOpen && planning && agentTarget && current &&
-      <ChatReviewPlan key={current.id} initial={planning.initial} target={agentTarget} revision={revision}
+      <ChatReviewPlan key={current.id} hidden={hidden} initial={planning.initial} library={planning.library} target={agentTarget} revision={revision}
         actorId={actorId} session={current.isDefault ? t("defaultSession") : current.name}
         conversation={current.id} options={modelOptions} initialRole={protectedRole(confirmed.briefRole)} saved={saved}
         document={confirmed} clauseId={clause?.id} manageMemory={manageMemory} negotiation={negotiation} choice={planning.choice}
         onNegotiation={(id, finding) => setPrivateFindings(previous => ({ ...previous, [id]: finding }))}
         update={session => setConversations(previous => previous?.map(item => item.id === session.id ? session : item))}
-        close={submitted => {
+        close={(submitted, keepDraft) => {
           if (submitted && !planning.choice) {
-            if (!planning.fromModel && draft === planning.initial) setDrafts(previous => ({ ...previous, [current.id]: "" }))
+            if (!keepDraft && !planning.fromModel && draft === planning.initial) setDrafts(previous => ({ ...previous, [current.id]: "" }))
             setModelMode(false)
             setAttackSession(undefined)
           }
@@ -847,7 +852,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
             <div className="chat-mode-bar">
               {agentTarget && <Button ref={planButton} size="sm" variant="ghost" data-plan-open="" type="button"
                 disabled={busy || !saved} aria-label={planText("open")} title={saved ? planText("open") : actionText("unsaved")}
-                onClick={openPlan}>
+                onClick={() => openPlan()}>
                 <ListOrdered data-icon="inline-start" aria-hidden="true" /><span>{planText("open")}</span>
               </Button>}
               <ChatTools actions={actions} label={modelOptions ? t("tools") : actionText("localTools")}
