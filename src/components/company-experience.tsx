@@ -300,7 +300,7 @@ function ExperiencePanel({ semantic, briefRole, href, revision, draft, generate,
   const customEditor = { revision, unsaved, organisationName, draft, owner: !!latest?.owner, busy: blocked || !current, save: request }
   return <>
     <div className="scenario-launch experience-launch">
-      <Button type="button" variant="outline" aria-label={t("title")} aria-haspopup="dialog" onClick={event => {
+      <Button type="button" variant="outline" data-check-tool="experience" aria-label={t("title")} aria-haspopup="dialog" onClick={event => {
         setHost(event.currentTarget.closest(".workspace") ?? document.body)
         switchPage("results")
         void request({ action: "read", revision })

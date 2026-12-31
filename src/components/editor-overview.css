@@ -1,0 +1,48 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.editor-overview[open] {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.editor-overview-body {
+  display: grid;
+  gap: 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 20px 22px;
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.editor-overview-body section { display: grid; gap: 6px; }
+.editor-overview-body h3 { display: flex; gap: 6px; align-items: center; font-size: 15px; font-weight: 650; }
+.editor-overview-body svg { flex: none; color: var(--primary); }
+.editor-overview-document {
+  background: var(--muted);
+  margin-inline: -20px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.editor-overview-document h3 { font: 600 23px/1.23 var(--serif); }
+.editor-overview-document > p, .editor-overview-document dt,
+.editor-overview-scope { color: var(--soft); font-size: 13px; }
+.editor-overview-document strong { color: var(--primary); font-weight: 600; }
+.editor-overview-document dl, .editor-overview-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+.editor-overview-document dd { font-weight: 550; }
+.editor-overview-updates { list-style: disc; padding-inline-start: 20px; }
+.editor-overview-updates ::marker { color: var(--primary); }
+.editor-overview-body summary, .editor-overview-body details button { color: var(--primary); font-weight: 550; cursor: pointer; }
+.editor-overview-body details li { display: grid; padding-block: 7px; margin-top: 5px; border-top: 1px solid var(--border); }
+.editor-overview-body details button { text-align: start; justify-self: start; }
+.editor-overview-body details button svg { display: inline-block; margin-inline-start: 4px; }
+.editor-overview-body details button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.editor-overview-links button { width: 100%; height: auto; min-height: 40px; justify-content: start; white-space: normal; text-align: start; }
+@media (width < 950px) {
+  .editor-overview-trigger span { display: none; }
+}

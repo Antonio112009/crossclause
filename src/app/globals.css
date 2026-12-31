@@ -57,6 +57,10 @@ button:not([disabled]) { cursor: pointer; }
 a.brand { flex: none; border-radius: 8px; color: inherit; text-decoration: none; }
 .contract-tabs > ul:last-child { max-width: 100%; }
 .contract-tab-new { flex: none; color: var(--primary); }
+.contract-tabs:has(.contract-tab-focus) > ul { max-width: calc(100% - 340px); }
+.contract-tab-focus { margin-inline: auto 12px; color: var(--primary); background: var(--selection); }
+.contract-tab-focus:hover { background: color-mix(in srgb, var(--primary) 14%, var(--surface)); }
+.contract-tab-focus[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--primary); }
 .map-toggle[aria-pressed="true"] { background: var(--selection); color: var(--primary); }
 .brand-mark { display: grid; grid-auto-flow: column; place-content: center; width: 30px; aspect-ratio: 1; border-radius: 8px; background: #193969; color: #fff; font: bold 19px/1 var(--serif); }
 .brand-mark span { color: #9abfff; }
@@ -1651,8 +1655,11 @@ a.work-reason:hover { text-decoration: underline; text-underline-offset: 3px; }
   }
   .workspace[data-stored="true"] .format-menu { display: block; }
   .editor-menu > button span, .editor-menu > button svg:last-child, .table-options summary span { display: none; }
-  .contract-view-trigger { min-width: 0; flex-shrink: 1; }
+  .contract-view-trigger { min-width: 0; flex-shrink: 1; transition-property: background-color, color, border-color; }
   .contract-view-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 350px) {
+    .workspace[data-stored="true"] .editor-controls { gap: 1px; }
+  }
   .table-options > [role="group"] { inset-inline: auto 0; }
 }
 

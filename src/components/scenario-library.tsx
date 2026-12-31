@@ -225,7 +225,7 @@ export function ScenarioLibrary({ semantic, href, revision, unsaved, history, no
   return <>
     <div className="scenario-launch">
       <Button type="button" variant="outline" aria-haspopup="dialog" aria-label={t("title")} aria-describedby={description}
-        data-stale={stale} data-affected={affected.length} onClick={event => setHost(event.currentTarget.closest(".workspace") ?? document.body)}>
+        data-check-tool="scenarios" data-stale={stale} data-affected={affected.length} onClick={event => setHost(event.currentTarget.closest(".workspace") ?? document.body)}>
         <Layers data-icon="inline-start" aria-hidden="true" />
         <span>{t("title")}</span>
         {stale && affected.length > 0 && <span className="inspector-tab-count">{affected.length}</span>}

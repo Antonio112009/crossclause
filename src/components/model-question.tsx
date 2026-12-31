@@ -48,6 +48,8 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
   const pounds = (pence: number) => format.number(pence / 100, { style: "currency", currency: "GBP" })
   const { research: choice, attack, ...request } = draft
   const { purpose, field, question, agent, consistency: reviewing } = request
+  const replaceDraft = Boolean(question.trim() && !(attack && question === challenge("prompt")) &&
+    !(reviewing && question === review("prompt")))
   const researching = choice !== undefined
   const fixedScope = researching || reviewing
   const topic = choice === "auto" ? suggestTopic(question) ?? clause?.topic : choice
@@ -179,13 +181,13 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
         <span>{t("includeHistory")}{(expanded || includeHistory) && <small className="document-chat-speaker block">{t("historyHelp")}</small>}</span>
       </label>}
       <div className="chat-model-input">
-        {!question && localDraft.trim() && <Button variant="ghost" size="sm" type="button" disabled={pending}
+        {question !== localDraft && localDraft.trim() && <Button variant="ghost" size="sm" type="button" disabled={pending}
           className="h-auto min-h-8 whitespace-normal" onClick={() => {
             setLast(undefined)
             update({ ...draft, question: localDraft })
             prompt.current?.focus()
           }}>
-          <Copy data-icon="inline-start" aria-hidden="true" />{chat("copyDraft")}
+          <Copy data-icon="inline-start" aria-hidden="true" />{chat(replaceDraft ? "replaceDraft" : "copyDraft")}
         </Button>}
         <label className="grid min-w-0 gap-1">
           <span className={attack ? undefined : "sr-only"}>{t("prompt")}</span>

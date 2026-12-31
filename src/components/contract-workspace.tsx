@@ -16,10 +16,13 @@ import { useRouter } from "next/navigation"
 import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 import {
   ArrowDown, ArrowLeft, ArrowUp, Check, ChevronRight, CircleAlert, Download, FileSearch, FileText, Link2, MessagesSquare,
-  IndentDecrease, IndentIncrease, ListTree, MessageSquare, MessageSquareOff, Moon, Network, PanelRight, Pencil, Plus, Printer, Sun, X,
+  Columns2, IndentDecrease, IndentIncrease, ListTree, MessageSquare, MessageSquareOff, Moon, Network, PanelRight, Pencil, Plus, Printer, Sun, X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { SnapshotDialog } from "@/components/snapshot-dialog"
+import { EditorSwitcher } from "./editor-switcher"
+import { EditorOverview } from "./editor-overview"
+import { editorActions } from "./editor-actions"
 import { ContractTabs, useContractTabs } from "@/components/contract-tabs"
 import { rememberTabView, takeTabView } from "@/lib/contract-tab-view"
 import { OrganisationSwitch } from "@/components/organisation-switch"
@@ -163,6 +166,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const statusText = useTranslations("editorStatus")
   const pagesText = useTranslations("draftPages")
   const chatText = useTranslations("documentChat")
+  const actionText = useTranslations("editorActions")
+  const overviewTrigger = useRef<HTMLButtonElement>(null)
   const viewText = useTranslations("editorView")
   const appearance = useTranslations("editorAppearance")
   const inspectorText = useTranslations("editorInspector")
@@ -183,7 +188,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [reading, setReading] = useState(false)
   // Structure and the link map cover the sheet while the text view beneath keeps its place.
   const [cover, setCover] = useState<"structure" | "map" | null>(null)
-  const [mapStart, setMapStart] = useState<ClauseId>()
+  const mapFromChat = useRef(false)
+  const [mapStart, setMapStart] = useState<{ clause: ClauseId; compare: boolean }>()
   const structure = cover === "structure"
   const mapped = cover === "map"
   const [darkAppearance, setDarkAppearance] = useState(false)
@@ -302,10 +308,10 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const hideOutline = chatFocus || outlineCollapsed
   const inspectorSize = useInspectorWidth(inspectorPreferenceKey, chatFocus, tab === "chat")
   useLayoutEffect(() => {
-    if (!focusRequested || canFocusChat) return
+    if (!focusRequested || canFocusChat || (mapped && mapFromChat.current)) return
     setFocusRequested(false)
     if (!wideInspector && editable && tab === "chat" && inspectorVisible) setMobileInspector(true)
-  }, [canFocusChat, focusRequested, wideInspector, editable, tab, inspectorVisible])
+  }, [canFocusChat, focusRequested, wideInspector, editable, tab, inspectorVisible, mapped])
   const editor = useEditor({
     content: editorDocument(initial),
     extensions: editorExtensions,
@@ -409,13 +415,23 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       return
     }
     const nextReading = next === "read"
-    if (cover && next === "write") requestAnimationFrame(() => editor.view.focus())
+    const resumeChat = mapped && mapFromChat.current && tab === "chat" && next === "write"
+    if (resumeChat) setMobileInspector(true)
+    mapFromChat.current = false
+    if (cover && next === "write") requestAnimationFrame(() => {
+      if (resumeChat) {
+        const input = inspector.current?.querySelector<HTMLElement>(".chat-compose-area textarea:enabled")
+        const fallback = inspector.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+        ;(input ?? fallback)?.focus({ preventScroll: true })
+      } else if (!editor.isDestroyed) editor.view.focus()
+    })
     setCover(null)
     changeReadingMode(nextReading)
   }
 
-  function openLinkMap(clause: ClauseId) {
+  function openLinkMap(clause: ClauseId, origin: "editor" | "chat" | "compare" = "editor") {
     if (!editor || mapped) return
+    mapFromChat.current = origin !== "editor"
     if (!cover) structureSelection.current = { doc: editor.state.doc, selection: editor.state.selection }
     if (viewed || footnote) closeInspector()
     if (clauseForm) {
@@ -425,7 +441,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     setHint(null)
     setOutlineVisible(false)
     setMobileInspector(false)
-    setMapStart(clause)
+    setMapStart({ clause, compare: origin === "compare" })
     setCover("map")
   }
 
@@ -616,7 +632,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     const frame = requestAnimationFrame(() => {
       const previous = stored && takeTabView(stored.tabs, remote.confirmed.draft.order)
       const openChecks = stored?.contractTests && canWrite && window.location.hash === "#checks"
-      const view = stored?.linkedClause || openChecks ? undefined : previous
+      const openChat = chat && window.location.hash === "#chat"
+      const view = stored?.linkedClause || openChecks || openChat ? undefined : previous
+      if (openChat) openTab("chat")
       if (openChecks) openTab("checks")
       if (view) {
         const panel = inspectorTabs.find(name => name === view.panel)
@@ -642,7 +660,6 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         editor.commands.setTextSelection(position)
         setActive(target)
         scrollToClause(editor, canvas.current, target)
-        if (stored?.linkedClause && chat && window.location.hash === "#chat") openTab("chat")
         if (view && canvas.current) {
           const bounds = canvas.current.getBoundingClientRect()
           const cursor = editor.view.coordsAtPos(position)
@@ -1265,6 +1282,18 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     ? { review: stored.reviewScenario, models: stored.modelChat, decide: stored.decideScenario, onRevision: followRevision }
     : undefined
   const [projectId, contractId] = stored?.projectMap?.id.split("/") ?? []
+  const actions = stored && canWrite ? editorActions({
+    stored, notesHref, unsaved, canChat: !!chat, t: actionText,
+    openPanel: openTab, overview: () => overviewTrigger.current?.click(),
+    map: () => openLinkMap(active, "chat"),
+    compare: stored.projectMap && draft.clauses[active] && excerpt(draft.clauses[active], outline).trim()
+      ? () => openLinkMap(active, "compare") : undefined,
+    preview: exportable && editor ? () => previewTrigger.current?.click() : undefined,
+    openDialog(tool) {
+      // All three dialogs are mounted by Checks and portal into the workspace.
+      inspector.current?.querySelector<HTMLButtonElement>(`[data-check-tool="${tool}"]`)?.click()
+    },
+  }) : []
   return <ProposalScope value={stored && projectId && contractId ? {
     organisationId: stored.tabs.organisationId, actorId: stored.actorId,
     agreement: { projectId, contractId, revision: remote.confirmed.revision },
@@ -1303,10 +1332,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           saveError={remote.status === "retry" || remote.status === "conflict" || remote.status === "signed-out" || remote.status === "unavailable" ? remote.status : undefined}
           save={remote.save} />
         <ChevronRight /><a href={stored.projectHref} title={stored.project}>{stored.project}</a>
+        <EditorSwitcher organisation={stored.organisation} project={stored.project} projectHref={stored.projectHref}
+          scope={stored.tabs} navigation={contractTabs} unsaved={unsaved} />
       </div>
         : <div className="breadcrumbs"><span>{text("studio")}</span><ChevronRight /><span>{text("contracts")}</span></div>}
       <div className="header-end">{stored
         ? <>
+          {!mapped && actions.length > 0 && <EditorOverview triggerRef={overviewTrigger} saved={remote.confirmed} unsaved={unsaved}
+            title={agreement.title} openClause={selectClause} questions={displayQuestions} notices={notices} actions={actions} />}
           <ContractShare origin={stored.origin} href={stored.contractHref} revision={remote.confirmed.revision} fixed={stored.fixed}
             clause={remote.confirmed.draft.order.includes(active) ? active : undefined} />
         </>
@@ -1325,7 +1358,15 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     </header>
 
     {stored?.menu && <WorkspaceMenu {...stored.menu} menu={menu} reload />}
-    {stored && <ContractTabs scope={stored.tabs} projectHref={stored.projectHref} navigation={contractTabs} />}
+    {stored && <ContractTabs scope={stored.tabs} projectHref={stored.projectHref} navigation={contractTabs}>
+      {chat && wideInspector && editable && !mapped && <Button className="contract-tab-focus" type="button"
+        size="sm" variant="ghost" aria-controls={inspectorId} aria-pressed={chatFocus} title={chatText(chatFocus ? "restore" : "focus")} onClick={() => {
+          if (!chatFocus) openTab("chat")
+          changeChatFocus(!chatFocus)
+        }}>
+        <Columns2 data-icon="inline-start" aria-hidden="true" />{chatText("focus")}
+      </Button>}
+    </ContractTabs>}
 
     <header className="editor-bar">
       <div className="editor-controls">
@@ -1452,7 +1493,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
     <div {...drag} className="work-area" data-inspector={inspectorVisible} data-reading={reading} data-outline-collapsed={hideOutline}
       style={{ "--inspector-width": `${inspectorSize.width}px` } as CSSProperties}>
-      {mapped && <ClauseLinkMap draft={draft} title={agreement.title} start={mapStart ?? active} open={selectClause}
+      {mapped && <ClauseLinkMap draft={draft} title={agreement.title} start={mapStart?.clause ?? active} compare={mapStart?.compare} open={selectClause}
         discuss={chat && !reading ? id => {
           selectClause(id)
           openTab("chat")
@@ -1724,7 +1765,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             unsaved={unsaved} onNotice={setExperienceNotice} />}
         </InspectorPanel>}
         {chat && <InspectorPanel id={inspectorId} tab="chat" labelled hidden={shownTab !== "chat"}>
-          {chatOpened && <DocumentChat source={chat} hidden={shownTab !== "chat" || (wideInspector && !reading && !inspectorVisible)} modelOptions={stored?.modelChat}
+          {chatOpened && <DocumentChat workspaceActions={actions} source={chat} hidden={shownTab !== "chat" || (wideInspector && !reading && !inspectorVisible)} modelOptions={stored?.modelChat}
             manageMemory={stored?.contractTests} extractMemory={stored?.extractMemory} memoryChanged={() => setMemoryRevision(value => value + 1)}
             contractHref={stored?.contractHref}
             focusLayout={canFocusChat ? { active: chatFocus, toggle: () => changeChatFocus(!chatFocus) } : undefined}

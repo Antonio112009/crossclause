@@ -41,10 +41,11 @@ function useProjectMap(href: string | undefined, revision: number | undefined, v
   return state
 }
 
-export function ClauseLinkMap({ draft, title, start, stored, open, discuss, close }: {
+export function ClauseLinkMap({ draft, title, start, stored, open, discuss, close, compare }: {
   draft: OrderedDraft
   title: string
   start: ClauseId
+  compare?: boolean
   /** A working draft also shows its links with other contracts. */
   stored?: { id: string; href: string; data: string; revision: number }
   discuss?: (clause: ClauseId) => void
@@ -52,6 +53,7 @@ export function ClauseLinkMap({ draft, title, start, stored, open, discuss, clos
   close: () => void
 }) {
   const t = useTranslations("linkMap")
+  const actionText = useTranslations("editorActions")
   const titleId = useId()
   const [version, setVersion] = useState(0)
   const { map: saved, failed } = useProjectMap(stored?.data, stored?.revision, version)
@@ -70,11 +72,20 @@ export function ClauseLinkMap({ draft, title, start, stored, open, discuss, clos
         target="_blank" rel="noreferrer">{t("wholeProject")}<ArrowUpRight data-icon="inline-end" aria-hidden="true" /></a>}
     </header>
   }
+  // Initialise the trial only after the server has confirmed access to the current clause.
+  if (compare && stored && saved === none && !failed) return <section className="link-map" aria-labelledby={titleId}>
+    {header(undefined)}
+    <p className="link-map-empty" role="status">{actionText("loadingMap")}</p>
+  </section>
+  const first = nodeKey(own, start)
+  const trial = compare && map.contracts[0]?.canTrial && map.contracts[0].nodes.some(node => node.key === first && node.text)
   return <section className="link-map" aria-labelledby={titleId}>
-    <LinkExplorer header={header} map={map} own={own} listed={map.contracts.slice(0, 1)} start={nodeKey(own, start)} focusStart
+    <LinkExplorer header={header} map={map} own={own} listed={map.contracts.slice(0, 1)} start={first} compare={trial} focusStart
       refresh={() => setVersion(n => n + 1)}
       discuss={discuss && (key => discuss(key.slice(own.length + 1) as ClauseId))}
-      note={failed && <p role="status" className="link-map-empty">{t("othersUnavailable")}</p>}
+      note={(failed || (compare && !trial)) && <p role="status" className="link-map-empty">
+        {failed ? t("othersUnavailable") : actionText("comparisonUnavailable")}
+      </p>}
       open={(key, title) => key.startsWith(own + ":")
         ? <Button size="sm" variant="outline" aria-label={t("openNamed", { title })} onClick={() => open(key.slice(own.length + 1) as ClauseId)}>{t("open")}</Button>
         : <a className={buttonVariants({ size: "sm", variant: "outline" })} aria-label={t("openNewTab", { title })} target="_blank" rel="noreferrer"
