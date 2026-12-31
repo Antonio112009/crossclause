@@ -16,8 +16,8 @@ export function proposalKey(row: ProposalRoot) {
 
 // The displayed clause can include expanded references that occupy a single
 // editor position. Use context only when every visible quote is unambiguous.
-export function contextualEdits(text: string, edits: readonly { original: string; replacement: string }[]) {
-  if (text.endsWith("…")) return null
+export function contextualEdits(text: string, edits: readonly { original: string; replacement: string }[], fullText = false) {
+  if (!fullText && text.endsWith("…")) return null
   const sorted = edits.map(({ original, replacement }, index) => ({
     original, replacement, index, start: text.indexOf(original),
   })).sort((a, b) => a.start - b.start)

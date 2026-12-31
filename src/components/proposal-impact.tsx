@@ -5,6 +5,7 @@ import { createContext, Fragment, useContext, useEffect, useState, type ReactNod
 import { ArrowRight, ArrowUpRight, ChevronDown, FilePenLine, GitFork, RefreshCw } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { inspectProposal } from "@/app/workspace/proposal-impact"
+import { SemanticImpact } from "@/components/semantic-impact"
 import { Button } from "@/components/ui/button"
 import type { ClauseId } from "@/lib/contract"
 import { contextualEdits, proposalKey, proposalRoutes, type ProposalImpactResult, type ProposalLocation,
@@ -119,7 +120,8 @@ function ImpactList({ edits, result }: { edits: Located[]; result: Extract<Propo
   </>
 }
 
-// Send only saved addresses. Draft proposals and their rationales stay in this view.
+// The automatic reference scan needs only saved addresses. The separate,
+// opt-in semantic review prices the substitutions without their rationales.
 function Preview({ edits, organisationId, actorId }: Scope & { edits: Located[] }) {
   const t = useTranslations("proposalImpact")
   const roots = [...new Map(edits.map(({ location }) => [proposalKey(location), location])).values()]
@@ -165,6 +167,9 @@ function Preview({ edits, organisationId, actorId }: Scope & { edits: Located[] 
     </header>
     {state?.status === "ready" ? <ImpactList edits={edits} result={state} /> :
       <p role="status" className="pi-section">{t(!state ? "loading" : state.status === "stale" ? "stale" : "unavailable")}</p>}
+    {(!state || state.status === "ready") && <div hidden={!state}>
+      <SemanticImpact organisationId={organisationId} actorId={actorId} edits={edits} recorded={state?.locations ?? []} />
+    </div>}
   </section>
 }
 
@@ -178,6 +183,7 @@ export function ProposalImpact({ edits, revision }: { edits: readonly Edit[]; re
     const { projectId, contractId } = address
     located.push({ ...edit, location: { projectId, contractId, clause: edit.clause, revision: revision ?? address.revision } })
   }
-  return <Preview key={[scope.actorId, scope.organisationId, ...located.map(e => proposalKey(e.location))].join("|")}
+  return <Preview key={JSON.stringify([scope.actorId, scope.organisationId,
+    located.map(e => [proposalKey(e.location), e.original, e.replacement])])}
     {...scope} edits={located} />
 }
