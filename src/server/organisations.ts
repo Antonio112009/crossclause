@@ -31,7 +31,7 @@ async function withContext<T>(
   pool: DatabasePool,
   actorId: string,
   organisationId: string | null,
-  mode: "read" | "write",
+  mode: "read" | "write" | "snapshot",
   operation: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
   if (!uuid.test(actorId) || (organisationId !== null && !uuid.test(organisationId))) {
@@ -43,7 +43,8 @@ async function withContext<T>(
   })
   let destroy = false
   try {
-    await client.query(mode === "read" ? "BEGIN READ ONLY" : "BEGIN READ WRITE")
+    await client.query(mode === "snapshot" ? "BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+      : mode === "write" ? "BEGIN READ WRITE" : "BEGIN READ ONLY")
     await client.query(
       "SELECT set_config('crossclause.actor_id', $1, true), set_config('crossclause.organisation_id', $2, true)",
       [actorId, organisationId ?? ""],
@@ -69,8 +70,9 @@ export function withOrganisationRead<T>(
   pool: DatabasePool,
   scope: OrganisationScope,
   read: (client: PoolClient) => Promise<T>,
+  mode: "read" | "snapshot" = "read",
 ) {
-  return withContext(pool, scope.actorId, scope.organisationId, "read", read)
+  return withContext(pool, scope.actorId, scope.organisationId, mode === "snapshot" ? "snapshot" : "read", read)
 }
 
 export function withOrganisationWrite<T>(
