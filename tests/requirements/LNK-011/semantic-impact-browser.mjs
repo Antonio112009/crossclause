@@ -114,7 +114,15 @@ try {
   for (const text of [finding.reason, finding.effect, finding.check]) assert((await hit.innerText()).includes(text))
   assert.deepEqual(await hit.locator("a").evaluateAll(nodes => nodes.map(a => a.getAttribute("href"))),
     ["services", "acceptance"].map(clause => path + "?revision=3&clause=" + clause))
-  await page.getByRole("button", { name: "Refresh linked clauses" }).click()
+  // The old finding may still be visible on the frame in which the
+  // refresh starts. Wait for the new local scan before counting its rows.
+  const [refreshed] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === "POST" &&
+      Boolean(response.request().headers()["next-action"])),
+    page.getByRole("button", { name: "Refresh linked clauses" }).click(),
+  ])
+  await refreshed.finished()
+  await page.locator('[data-proposal-impact="ready"]').waitFor()
   await hit.waitFor()
   assert.equal(requests().length, 2)
   assert.equal(await known.count(), 3)
