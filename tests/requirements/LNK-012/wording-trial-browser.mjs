@@ -152,6 +152,24 @@ try {
   assert.equal(saved.revision, before.revision)
   assert.deepEqual(saved.draft, before.draft)
   assert.deepEqual((await readProjectLinkMap(pool, scope)).links, links)
+
+  // Hold back card measurements on a fresh load. The layout alone must
+  // suffice to draw both edges, even as the panel resizes the canvas.
+  await page.addInitScript(() => {
+    window.ResizeObserver = class extends ResizeObserver {
+      observe(element, options) {
+        if (!element.classList.contains("react-flow__node")) super.observe(element, options)
+      }
+    }
+  })
+  await page.goto(project + "/map?contract=" + scope.contractId + "&clause=services")
+  const arrows = page.locator(".react-flow__edge .react-flow__edge-path")
+  await arrows.nth(1).waitFor({ state: "attached" })
+  await trial("open").click()
+  await input.fill(alternative)
+  await row(trial("local"), "acceptance").waitFor()
+  assert.equal(await arrows.count(), 2)
+  assert(await arrows.evaluateAll(lines => lines.every(line => line.getTotalLength() > 0)))
 } finally {
   await browser.close()
   await pool.end()

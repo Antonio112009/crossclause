@@ -37,6 +37,17 @@ function Ports() {
   </>
 }
 
+// The layout fixes each card's size. Supply the two side midpoints on every
+// controlled update so arrows never have to wait for a ResizeObserver event.
+function portsFor({ width, height }: { width: number; height: number }): Node["handles"] {
+  const diameter = 9 // .graph-canvas .react-flow__handle
+  const side = { width: diameter, height: diameter, y: (height - diameter) / 2 }
+  return [
+    { ...side, type: "target", position: Position.Left, x: -diameter / 2 },
+    { ...side, type: "source", position: Position.Right, x: width - diameter / 2 },
+  ]
+}
+
 function DocumentCard({ data: { contract, expanded, toggle, count, broken } }: NodeProps<DocumentNode>) {
   const t = useTranslations("linkMap")
   return <div className="graph-document" data-expanded={expanded}>
@@ -227,6 +238,7 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
 
   // Only a search, a deliberate jump or a layout command changes the viewport.
   const lastLayout = useRef<Set<string>>(null)
+  const previewOpen = useRef(false)
   useEffect(() => {
     if (!flow) return
     if (target) {
@@ -238,15 +250,17 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
       return () => cancelAnimationFrame(frame)
     }
     if (lastLayout.current === groups) return
-    // The preview and the ordinary details pane have different widths. Wait
-    // for the canvas resize before asking React Flow to fit the new layout.
+    // Only switching panels needs an extra frame for the canvas resize.
+    // Ordinary expand and collapse must finish before the next drag.
+    const resizing = previewOpen.current !== !!trial
     const fit = () => {
       lastLayout.current = groups
+      previewOpen.current = !!trial
       const initial = !trial && origin && groups.has(all.get(origin)?.contract.id ?? "") && window.innerWidth < 720
       void flow.fitView(initial ? { ...fitOptions, nodes: [{ id: origin! }] } : fitOptions)
         .then(() => scale(flow.getZoom()))
     }
-    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(fit) })
+    let frame = requestAnimationFrame(resizing ? () => { frame = requestAnimationFrame(fit) } : fit)
     return () => cancelAnimationFrame(frame)
   }, [flow, groups, target])
 
@@ -310,7 +324,7 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
   for (const contract of visible.contracts) {
     const { id } = contract
     const parent = position(id)
-    nodes.push({ ...parent, type: "contract", data: {
+    nodes.push({ ...parent, type: "contract", handles: groups.has(id) ? undefined : portsFor(parent), data: {
       contract, expanded: groups.has(id), toggle: trial ? undefined : toggle, count: counts.get(id) ?? 0,
       broken: contract.nodes.some(node => broken.has(node.key)),
     } })
@@ -318,7 +332,8 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
     for (const clause of contract.nodes) {
       const { key } = clause
       const item = position(key)
-      nodes.push({ ...item, type: "clause", parentId: id, extent: [[8, 78], [parent.width - 8, parent.height - 8]], zIndex: 4,
+      nodes.push({ ...item, type: "clause", parentId: id, handles: portsFor(item),
+        extent: [[8, 78], [parent.width - 8, parent.height - 8]], zIndex: 4,
         data: { clause, chosen: key === highlighted, origin: !trial && key === origin, linked: related.has(key),
           kind: trial?.root === key ? "root" : trial?.marks.get(key),
           risk: trial?.marks.get(key),
