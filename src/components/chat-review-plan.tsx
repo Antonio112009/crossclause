@@ -2,11 +2,14 @@
 "use client"
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react"
-import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronRight, LoaderCircle, Sparkles, Square } from "lucide-react"
+import { ArrowDown, ArrowLeft, ArrowUp, CalendarClock, Check, ChevronRight, LoaderCircle, Sparkles, Square } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { submitBackgroundTask } from "@/app/workspace/background-task"
 import { BackgroundReceipt, BackgroundStart } from "./background-task"
+import { scheduleEligible } from "@/lib/agent-schedule"
+import { ScheduleFromPlan } from "./schedule-editor"
+import { ExactRequest } from "./plan-exact-request"
 import { planWithModel, reviewFromChat } from "@/app/workspace/chat-review-plan"
 import { attackProfiles, type AttackProfile } from "@/lib/contract-attack"
 import type { ConfirmedDraft } from "@/lib/draft-save"
@@ -24,7 +27,7 @@ import { ResearchDisclosure, ResearchEvidence } from "./legal-research"
 import { PlanMemory } from "./plan-memory"
 import { PlanNegotiation } from "./plan-negotiation"
 import { PlanSimulation } from "./plan-simulation"
-import { basicChecks, specialistChecks, planKinds, type PlanAdvice, type PlanCall, type PlanFailure, type PlanKind, type PlannerResponse,
+import { basicChecks, specialistChecks, planKinds, type PlanAdvice, type PlanFailure, type PlanKind, type PlannerResponse,
   type PlanPreview, type PlanTarget, type ReviewPlanRequest } from "@/lib/chat-review-plan"
 import { depthFor, modelFor, reasoningDepths, type ModelChatOptions, type ReasoningDepth } from "@/lib/model-chat"
 import { suggestReviewSteps } from "@/lib/review-planner"
@@ -42,6 +45,8 @@ type Props = {
   target: PlanTarget
   revision: number
   conversation: string
+  actorId: string
+  session: string
   options?: ModelChatOptions
   initialRole: ReviewPlanRequest["role"]
   saved: boolean
@@ -49,20 +54,7 @@ type Props = {
   close: (submitted: boolean) => void
 }
 
-export function ExactRequest({ call }: { call: PlanCall }) {
-  const t = useTranslations("reviewPlan")
-  const model = useTranslations("modelChat")
-  return <div className="plan-call">
-    <p>{call.provider} · {call.model} · {model(call.depth)}</p>
-    <p>{call.origin}</p>
-    <p>{t("disclosure", { bytes: call.bytes, days: call.retentionDays })}</p>
-    <details>
-      <summary>{t("preview")}</summary>
-      <strong>{t("instructions")}</strong><pre>{call.instructions}</pre>
-      <strong>{t("payload")}</strong><pre>{call.input}</pre>
-    </details>
-  </div>
-}
+export { ExactRequest }
 
 const messages = {
   researchScope: "researchScope", researchUnavailable: "researchUnavailable", invalidResearch: "invalidResearch",
@@ -72,7 +64,7 @@ const messages = {
 } as const
 const local = (kind: PlanKind) => kind === "integrity" || kind === "scenarios" || kind === "memory"
 
-export function ChatReviewPlan({ initial, choice, target, revision, conversation, options, saved, initialRole, update, close,
+export function ChatReviewPlan({ initial, choice, target, revision, conversation, actorId, session, options, saved, initialRole, update, close,
   document: confirmed, clauseId, manageMemory, negotiation, onNegotiation }: Props) {
   const locale = useLocale() === "ru" ? "ru" : "en-GB"
   const t = useTranslations("reviewPlan")
@@ -135,6 +127,7 @@ export function ChatReviewPlan({ initial, choice, target, revision, conversation
   const [job, setJob] = useState<string>()
   const [queuing, setQueuing] = useState(false)
   const [quote, setQuote] = useState<PlanPreview>()
+  const [scheduling, setScheduling] = useState(false)
   const [finished, setFinished] = useState<number[]>([])
   const [failure, setFailure] = useState<PlanFailure>()
   const [busy, setBusy] = useState(false)
@@ -221,6 +214,7 @@ export function ChatReviewPlan({ initial, choice, target, revision, conversation
     select(reordered)
   }
   function reset() {
+    setScheduling(false)
     setFailure(undefined)
     setQuote(undefined)
     setAdviceQuote(undefined)
@@ -355,6 +349,8 @@ export function ChatReviewPlan({ initial, choice, target, revision, conversation
     if (busy) setStopping(true)
     else close(!!job || finished.length > 0)
   }
+  if (scheduling && quote && !failure && !stale) return <ScheduleFromPlan
+    target={target} request={request} quote={quote} actorId={actorId} session={session} back={() => setScheduling(false)} close={stop} />
   return <section className="review-plan" data-review-plan="" aria-label={t("title")}>
     <header>
       <Button size="icon-sm" variant="ghost" type="button" aria-label={t("close")} disabled={busy} onClick={stop}><ArrowLeft /></Button>
@@ -572,6 +568,9 @@ export function ChatReviewPlan({ initial, choice, target, revision, conversation
             onClick={() => perform("all")}>{t(finished.length ? "remaining" : "run")}</Button>}
           {!busy && !stage && !finished.length && !interactive &&
             <BackgroundStart disabled={stale || guided} start={() => perform("background")} />}
+          {!busy && !stage && !finished.length && scheduleEligible(request) &&
+            <Button type="button" size="sm" variant="outline" data-schedule-open="" disabled={stale}
+              onClick={() => setScheduling(true)}><CalendarClock data-icon="inline-start" />{t("schedule")}</Button>}
           {queuing ? null : finished.length || stage || busy ? <Button size="sm" variant="outline" type="button" data-plan-stop="" disabled={stopping} onClick={stop}>
             <Square data-icon="inline-start" />{t("stop")}</Button>
             : <Button variant="ghost" type="button" size="sm" onClick={reset}>{t("edit")}</Button>}

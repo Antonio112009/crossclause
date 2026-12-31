@@ -4,12 +4,15 @@
 import { useEffect, useState } from "react"
 import { useFormatter, useTranslations } from "next-intl"
 import {
-  ArrowUpRight, CheckCircle2, ChevronRight, CircleDashed, CircleHelp, Clock3, FileText,
+  ArrowUpRight, CalendarClock, CheckCircle2, ChevronRight, CircleDashed, CircleHelp, Clock3, FileText,
   CircleStop, History, ListChecks, LockKeyhole, Pause, Play, ReceiptText, RefreshCw, Search, Timer,
 } from "lucide-react"
 import { controlBackgroundTask } from "@/app/workspace/background-task"
 import { Button, buttonVariants } from "@/components/ui/button"
 import type { BackgroundCommand } from "@/lib/background-task"
+import { listSchedules } from "@/app/workspace/agent-schedule"
+import type { ScheduleSummary } from "@/lib/agent-schedule"
+import { ScheduleList } from "./schedules"
 import { activeJob, taskStates, type CentreTask, type CentreSnapshot } from "@/lib/task-centre"
 import "./task-centre.css"
 
@@ -293,10 +296,14 @@ function TaskList({ snapshot, jobId, ...controls }: Controls & { snapshot: Centr
   </>
 }
 
-export function TaskCentre({ organisationId, actorId, jobId }: { organisationId: string; actorId: string; jobId?: string }) {
+export function TaskCentre({ organisationId, actorId, jobId, scheduleId }: {
+  organisationId: string; actorId: string; jobId?: string; scheduleId?: string
+}) {
   const { t } = useLabels()
   const format = useFormatter()
   const [snapshot, setSnapshot] = useState<CentreSnapshot>()
+  const [schedules, setSchedules] = useState(!!scheduleId)
+  const [rules, setRules] = useState<ScheduleSummary[]>()
   const [issue, setIssue] = useState<"denied" | "error">()
   const [busy, setBusy] = useState(false)
   const [refresh, setRefresh] = useState(0)
@@ -311,6 +318,15 @@ export function TaskCentre({ organisationId, actorId, jobId }: { organisationId:
       setBusy(true)
       let delay = 45_000
       try {
+        if (schedules) {
+          const data = await listSchedules(organisationId, actorId)
+          if (closed) return
+          if (!data) throw Error()
+          setRules(data)
+          setIssue(undefined)
+          timer = window.setTimeout(whenVisible, 15_000)
+          return
+        }
         const result = await fetch(`/workspace/${organisationId}/tasks/refresh`, {
           method: "POST", headers: { "x-crossclause-actor": actorId }, cache: "no-store",
           signal: AbortSignal.any([pending.signal, AbortSignal.timeout(20_000)]),
@@ -332,6 +348,7 @@ export function TaskCentre({ organisationId, actorId, jobId }: { organisationId:
       } catch {
         if (closed) return
         setSnapshot(undefined)
+        setRules(undefined)
         setIssue("error")
       } finally {
         if (!closed) {
@@ -354,7 +371,15 @@ export function TaskCentre({ organisationId, actorId, jobId }: { organisationId:
       document.removeEventListener("visibilitychange", whenVisible)
       window.removeEventListener("focus", whenVisible)
     }
-  }, [actorId, organisationId, refresh])
+  }, [actorId, organisationId, refresh, schedules])
+
+  function switchView(showRules: boolean) {
+    if (schedules === showRules) return
+    setIssue(undefined)
+    setSnapshot(undefined)
+    setRules(undefined)
+    setSchedules(showRules)
+  }
 
   return <section className="tc" data-task-centre="">
     <header className="tc-heading">
@@ -365,7 +390,16 @@ export function TaskCentre({ organisationId, actorId, jobId }: { organisationId:
         </Button>
       </div>
     </header>
-    {snapshot ? <TaskList org={organisationId} snapshot={snapshot} jobId={jobId} actorId={actorId}
+    <div className="tc-views">
+      <Button type="button" size="sm" variant={schedules ? "ghost" : "secondary"} aria-pressed={!schedules}
+        onClick={() => switchView(false)}><ListChecks data-icon="inline-start" />{t("list")}</Button>
+      <Button type="button" size="sm" variant={schedules ? "secondary" : "ghost"} aria-pressed={schedules}
+        data-schedules="" onClick={() => switchView(true)}><CalendarClock data-icon="inline-start" />{t("schedule.title")}</Button>
+    </div>
+    {schedules ? rules ? <ScheduleList actorId={actorId} rules={rules} scheduleId={scheduleId}
+      reload={() => setRefresh(n => n + 1)} /> :
+      <div role="status" className="tc-blank">{t(issue ? "schedule.loadError" : "schedule.loading")}</div>
+      : snapshot ? <TaskList org={organisationId} snapshot={snapshot} jobId={jobId} actorId={actorId}
       reload={() => setRefresh(n => n + 1)} /> :
       <div role="status" className="tc-blank">{t(issue ?? "loading")}</div>}
   </section>
