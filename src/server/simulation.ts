@@ -3,7 +3,7 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
 import type { Pool } from "pg"
 import type { AiPolicy } from "../lib/ai-policy.ts"
 import { readDraft } from "../lib/contract.ts"
-import { depthFor, modelFor, type ReasoningDepth } from "../lib/model-chat.ts"
+import { depthFor, modelFor, reasoningDepths, type ReasoningDepth } from "../lib/model-chat.ts"
 import { committedPence, simulationStep, type Charge, type Dispatch, type Simulation, type SimulationCommand,
   type SimulationResult, type SimulationRole, type SimulationSetup, type Statement } from "../lib/simulation.ts"
 import { prose } from "./agent-suggestions.ts"
@@ -15,7 +15,13 @@ import { conversionRate, inputByteLimit, modelRequestBody, outputLimit, requestM
 import { validUuid, withOrganisationRead } from "./organisations.ts"
 import { parseSimulationReply, simulationInput, simulationInstructions, simulationMaterial, validSetup } from "./simulation-exchange.ts"
 import { createSimulationRun, finishSimulationStage, listSimulationRuns, readSimulationRun,
-  reserveSimulationStage, stopSimulationRun } from "./simulation-store.ts"
+  reserveSimulationStage, stopSimulationRun, type SimulationHead } from "./simulation-store.ts"
+
+// Server context only. The simulation action never accepts this from a client.
+type PlanContext = SimulationHead & { version: number; depth: ReasoningDepth } & (
+  | { phase: "quote"; issued: string }
+  | { phase: "stage"; binding: string; maxPence: number; settled: (amount: number) => void }
+)
 
 const commandKeys = {
   list: ["conversation", "action"],
@@ -38,7 +44,7 @@ function validCommand(cmd: SimulationCommand) {
       (cmd.approval === undefined || typeof cmd.approval === "string")))
 }
 
-async function materialFor(pool: Pool, scope: ContractScope, conversation: string, run: Simulation) {
+async function materialFor(pool: Pool, scope: ContractScope, conversation: string, run: Simulation, plan?: SimulationHead) {
   return withOrganisationRead(pool, scope, async client => {
     const { rows: [row] } = await client.query<{ draft: string }>(`
       SELECT r.draft::text AS draft
@@ -46,7 +52,13 @@ async function materialFor(pool: Pool, scope: ContractScope, conversation: strin
       JOIN crossclause.document_conversation c USING (organisation_id, project_id, contract_id)
       WHERE (c.organisation_id, c.project_id, c.contract_id, c.actor_id, c.conversation_id, r.revision) =
         ($1, $2, $3, $4, $5, $6) AND crossclause.can_edit_project($1, $2)
-    `, [scope.organisationId, scope.projectId, scope.contractId, scope.actorId, conversation, run.revision])
+        AND ($7::text IS NULL OR EXISTS (
+          SELECT FROM crossclause.contract
+          WHERE (organisation_id, project_id, contract_id, head_revision) = ($1, $2, $3, $6)
+            AND extract(epoch FROM created_at)::text = $7
+        ))
+    `, [scope.organisationId, scope.projectId, scope.contractId, scope.actorId, conversation, run.revision,
+      plan?.contractCreated ?? null])
     return row && simulationMaterial(readDraft(row.draft), run.setup)
   })
 }
@@ -73,9 +85,12 @@ function resolveRoutes(setup: SimulationSetup, policy: AiPolicy, depth: Reasonin
 }
 
 function approvalFor(secret: string, scope: ContractScope, conversation: string, run: Simulation, grant: number,
-  rate: number, plans: Plan[], humanText: string | undefined, issued: string) {
+  rate: number, plans: Plan[], humanText: string | undefined, issued: string, context?: PlanContext) {
+  const purpose = !context ? "simulation-v1" : context.phase === "quote"
+    ? ["simulation-quote-v1", context.contractCreated]
+    : ["simulation-stage-v1", context.binding, context.maxPence]
   return createHmac("sha256", secret).update(JSON.stringify([
-    "simulation-v1", issued, scope.actorId, scope.organisationId, scope.projectId, scope.contractId,
+    purpose, issued, scope.actorId, scope.organisationId, scope.projectId, scope.contractId,
     conversation, run.id, run.revision, run.version, grant, rate, humanText, plans,
   ])).digest("base64url")
 }
@@ -89,11 +104,16 @@ async function dispatch(pool: Pool, scope: ContractScope, plan: Plan, charge: Ch
   return settled ? { text, pence } : null
 }
 
-export async function runSimulation(pool: Pool, scope: ContractScope, secret: string, cmd: SimulationCommand): Promise<SimulationResult> {
+export async function runSimulation(pool: Pool, scope: ContractScope, secret: string, cmd: SimulationCommand,
+  context?: PlanContext): Promise<SimulationResult> {
   if (!secret || ![scope.actorId, scope.organisationId, scope.projectId, scope.contractId].every(identifier)) return { status: "denied" }
   if (!validCommand(cmd)) return { status: "invalid" }
   const grant = await readProjectAiPolicy(pool, scope)
   if (!grant || !simulationEnabled(grant.policy)) return { status: "denied" }
+  if (context && (context.version !== grant.version || context.expires <= Date.now())) return { status: "expired" }
+  if (context && (!reasoningDepths.includes(context.depth) || (context.phase === "quote" && cmd.action !== "start"))) {
+    return { status: "invalid" }
+  }
   const { conversation } = cmd
   const { policy } = grant
   if (cmd.action === "list") {
@@ -109,26 +129,29 @@ export async function runSimulation(pool: Pool, scope: ContractScope, secret: st
   const stored = cmd.action === "start" ? null : await readSimulationRun(pool, scope, conversation, cmd.id)
   const run: Simulation | null = cmd.action === "start" ? {
     id: cmd.id, revision: cmd.revision, setup: cmd.setup, version: 1, statements: [], charges: [],
+    ...(context?.phase === "stage" && { reviewPlanBinding: context.binding }),
   } : stored
   if (!run || run.stopped || run.assessment || (cmd.action === "advance" && cmd.version !== run.version)) return { status: "stale" }
+  if (context?.phase === "stage" && run.reviewPlanBinding !== context.binding) return { status: "stale" }
   if (run.pendingUntil) return { status: "busy" }
-  const depth = depthFor("review", policy.routes)
+  const depth = context?.depth ?? depthFor("review", policy.routes)
   const connections = resolveRoutes(run.setup, policy, depth)
   if (!connections) return { status: "denied" }
   if ([...connections.values()].some(c => c.choice.retentionDays > policy.retentionDays)) return { status: "retention" }
-  const material = await materialFor(pool, scope, conversation, run)
-  if (!material) return { status: "invalid" }
-  if (cmd.action === "start") {
+  const material = await materialFor(pool, scope, conversation, run, context)
+  if (!material) return { status: context ? "stale" : "invalid" }
+  if (cmd.action === "start" && context?.phase !== "quote") {
     if (material.focusLabel) run.focusLabel = material.focusLabel
-    const saved = await createSimulationRun(pool, scope, conversation, run, grant.version)
+    const saved = await createSimulationRun(pool, scope, conversation, run, grant.version, context)
     return saved ? { status: "saved", simulation: run } : { status: "stale" }
   }
 
   const { round, missing, assessment } = simulationStep(run)
   const human = run.setup.human
   const needsHuman = Boolean(human && missing.includes(human))
-  if (needsHuman !== (cmd.humanText !== undefined)) return { status: "invalid" }
-  const humanText = cmd.humanText?.trim()
+  const supplied = cmd.action === "advance" ? cmd.humanText : undefined
+  if (needsHuman !== (supplied !== undefined)) return { status: "invalid" }
+  const humanText = supplied?.trim()
   const drafting = policy.purposes.includes("drafting")
   const roles: SimulationRole[] = assessment ? ["arbiter"] : missing.filter(role => role !== human)
   const plans = roles.map((role): Plan => {
@@ -144,11 +167,12 @@ export async function runSimulation(pool: Pool, scope: ContractScope, secret: st
   const calls = plans.map(plan => plan.preview)
   if (calls.some(call => call.bytes > Math.min(policy.maxBytes, inputByteLimit))) return { status: "size" }
   const committed = committedPence(run)
-  if (committed + calls.reduce((n, call) => n + call.maxPence, 0) > policy.runPence) return { status: "budget" }
-  const sign = (issued: string) => approvalFor(secret, scope, conversation, run, grant.version, rate, plans, humanText, issued)
-  if (cmd.approval === undefined) {
-    const issued = String(Date.now())
-    return { status: "preview", calls, approval: issued + "." + sign(issued), limitPence: policy.runPence, committedPence: committed }
+  const limitPence = context?.phase === "stage" ? Math.min(context.maxPence, policy.runPence) : policy.runPence
+  if (committed + calls.reduce((n, call) => n + call.maxPence, 0) > limitPence) return { status: "budget" }
+  const sign = (issued: string) => approvalFor(secret, scope, conversation, run, grant.version, rate, plans, humanText, issued, context)
+  if (cmd.action === "start" || cmd.approval === undefined) {
+    const issued = context?.phase === "quote" ? context.issued : String(Date.now())
+    return { status: "preview", calls, approval: issued + "." + sign(issued), limitPence, committedPence: committed }
   }
   if (!/^\d{13}\.[\w-]{43}$/.test(cmd.approval)) return { status: "expired" }
   const [issued, signature] = cmd.approval.split(".")
@@ -170,10 +194,14 @@ export async function runSimulation(pool: Pool, scope: ContractScope, secret: st
   const statements: Statement[] = [...run.statements]
   if (human && humanText) statements.push({ side: human, round, argument: humanText, citations: [] })
   const pending = { ...run, version: run.version + 1, statements, charges: [...run.charges, ...charges], pendingUntil: Date.now() + 120_000 }
-  const admitted = await reserveSimulationStage(pool, scope, conversation, run, pending, requests)
+  // An interrupted case may be resumed in the standalone tool, with its own
+  // approval. Those separately authorised results cannot complete a plan.
+  if (!context) delete pending.reviewPlanBinding
+  const admitted = await reserveSimulationStage(pool, scope, conversation, run, pending, requests, context)
   if (admitted !== "reserved") return { status: admitted }
 
   const answers = await Promise.all(plans.map((plan, i) => dispatch(pool, scope, plan, charges[i], rate)))
+  if (context?.phase === "stage") context.settled(answers.reduce((sum, answer) => sum + (answer?.pence ?? 0), 0))
   const finished: Simulation = { ...pending, version: pending.version + 1, statements: [...statements], charges: [...run.charges] }
   delete finished.pendingUntil
   answers.forEach((answer, index) => {

@@ -43,7 +43,7 @@ type ReviewJob<T> = {
   instructions: string | ((data: T) => string)
   fields: ["question"] | ["question", "document" | "deal"] | ["question", "document", "negotiation" | "deal"]
   enabled: (policy: AiPolicy) => boolean
-  prepare: (client: PoolClient) => Promise<{ input: string; data: T } | "empty" | "size" | null>
+  prepare: (client: PoolClient, policy: AiPolicy) => Promise<{ input: string; data: T } | "empty" | "size" | null>
   current?: (client: PoolClient, lock: boolean, prepared: T) => Promise<boolean>
 }
 
@@ -82,7 +82,7 @@ export async function runMeteredReview<T>(pool: Pool, scope: ContractScope, secr
     // Preparation resolves any selected rule. Revalidate it separately only
     // during admission and after the provider returns.
     const created = await currentContract(client, scope, revision, version)
-    return { created, payload: created && (!job.basis || job.basis.created === created) ? await job.prepare(client) : null }
+    return { created, payload: created && (!job.basis || job.basis.created === created) ? await job.prepare(client, policy) : null }
   })
   if (!created || !payload) return { status: "denied" }
   if (payload === "empty" || payload === "size") return { status: payload }

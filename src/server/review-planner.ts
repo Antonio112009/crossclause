@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool, PoolClient } from "pg"
-import { planKinds, type PlanAdvice, type PlanKind, type PlannerRequest, type PlannerResponse } from "../lib/chat-review-plan.ts"
+import type { AiPolicy } from "../lib/ai-policy.ts"
+import { researchEnabled } from "./legal-research.ts"
+import { negotiationsEnabled } from "./negotiation.ts"
+import { documentConversationsEnabled, simulationEnabled } from "./chat-enabled.ts"
+import { basicChecks, planKinds, type PlanAdvice, type PlanKind, type PlannerRequest, type PlannerResponse } from "../lib/chat-review-plan.ts"
 import { exact, prose } from "./agent-suggestions.ts"
-import { documentConversationsEnabled } from "./chat-enabled.ts"
 import type { ContractScope } from "./contracts.ts"
 import { runMeteredReview } from "./metered-review.ts"
 import { validUuid } from "./organisations.ts"
@@ -12,6 +15,19 @@ const tools: Record<PlanKind, string> = {
   scenarios: "Check applicable scenarios locally for possible gaps in protection.",
   review: "Ask AI to find contradictions and linked risks across the agreement.",
   attack: "Ask AI to challenge the agreement from an opponent's perspective.",
+  memory: "Check selected private company facts locally against the agreement. Never save new facts.",
+  research: "Look up public legislation and case leads for one England and Wales clause, then assess it with citations.",
+  simulation: "Run two independent rounds between opposing agents, then request a separate assessment.",
+  negotiation: "Assess the client's proposed replacement for one sent clause and suggest a counterproposal.",
+}
+
+function catalogue(policy: AiPolicy, eligibleLaw: boolean) {
+  const permitted: PlanKind[] = [...basicChecks, "memory"]
+  const drafting = policy.purposes.includes("drafting")
+  if (drafting && researchEnabled() && eligibleLaw && policy.fields.includes("clause")) permitted.push("research")
+  if (drafting && negotiationsEnabled()) permitted.push("negotiation")
+  if (simulationEnabled(policy)) permitted.push("simulation")
+  return permitted
 }
 const reasonLimit = 300
 
@@ -26,7 +42,7 @@ function instructions(locale: PlannerRequest["locale"]) {
   ].join(" ")
 }
 
-export function parsePlannerSteps(answer: string): PlanAdvice[] | null {
+export function parsePlannerSteps(answer: string, allowed: readonly PlanKind[] = basicChecks): PlanAdvice[] | null {
   if (typeof answer !== "string" || answer.length > 12000) return null
   let result: unknown
   try { result = JSON.parse(answer) } catch { return null }
@@ -37,7 +53,7 @@ export function parsePlannerSteps(answer: string): PlanAdvice[] | null {
   const steps: PlanAdvice[] = []
   for (const step of result.steps) {
     if (!exact(step, ["kind", "reason"])) return null
-    const kind = planKinds.find(id => id === step.kind)
+    const kind = allowed.find(id => id === step.kind)
     const reason = prose(step.reason, reasonLimit)
     if (!kind || steps.some(item => item.kind === kind) || !reason || !/\p{L}/u.test(reason) ||
         /https?:|www\.|\p{Bidi_Control}|[<>\x60\n\t]|\]\(/iu.test(reason)) return null
@@ -57,33 +73,40 @@ export async function runReviewPlanner(pool: Pool, scope: ContractScope, secret:
 
   // Bind the approval to this private conversation without reading any turns.
   async function generation(client: PoolClient) {
-    const { rows: [row] } = await client.query<{ created: string }>(`
-      SELECT extract(epoch FROM created_at)::text AS created FROM crossclause.document_conversation
-      WHERE (organisation_id, project_id, contract_id, actor_id, conversation_id) = ($1, $2, $3, $4, $5)
-    `, [scope.organisationId, scope.projectId, scope.contractId, scope.actorId, request.conversation])
-    return row?.created
+    const { rows: [row] } = await client.query<{ created: string; eligible: boolean }>(`
+      SELECT extract(epoch FROM c.created_at)::text AS created,
+        (r.governing_law_code = 'EW' AND r.intended_execution_date IS NOT NULL
+          AND r.assessment_date <= (now() AT TIME ZONE 'UTC')::date) IS TRUE AS eligible
+      FROM crossclause.document_conversation c JOIN crossclause.contract_revision r USING (organisation_id, project_id, contract_id)
+      WHERE (c.organisation_id, c.project_id, c.contract_id, c.actor_id, c.conversation_id, r.revision)
+        = ($1, $2, $3, $4, $5, $6)
+    `, [scope.organisationId, scope.projectId, scope.contractId, scope.actorId, request.conversation, request.revision])
+    return row
   }
 
   const charge: { pence?: number } = {}
-  const result = await runMeteredReview<string>(pool, scope, secret, request, approval, {
+  const result = await runMeteredReview<{ created: string; allowed: PlanKind[] }>(pool, scope, secret, request, approval, {
     batch: { settled: pence => { charge.pence = pence } },
     binding: ["review-planner-v1", request.locale, request.conversation],
-    sourceBinding: created => created,
+    sourceBinding: data => data.created,
     fields: ["question"],
     enabled: policy => documentConversationsEnabled() && policy.enabled && policy.purposes.includes("review") &&
       policy.fields.includes("question") && policy.fields.includes("document"),
     instructions: instructions(request.locale),
-    prepare: async client => {
-      const created = await generation(client)
-      return created ? { data: created, input: JSON.stringify({ goal, tools }) } : null
+    prepare: async (client, policy) => {
+      const thread = await generation(client)
+      if (!thread) return null
+      const allowed = catalogue(policy, thread.eligible)
+      const descriptions = Object.fromEntries(allowed.map(kind => [kind, tools[kind]]))
+      return { data: { created: thread.created, allowed }, input: JSON.stringify({ goal, tools: descriptions }) }
     },
-    current: async (client, _lock, created) => documentConversationsEnabled() && await generation(client) === created,
+    current: async (client, _lock, data) => documentConversationsEnabled() && (await generation(client))?.created === data.created,
   })
   if (result.status === "preview") {
     const { data, ...receipt } = result
     return receipt
   }
   if (result.status !== "completed") return { ...result, ...charge }
-  const steps = parsePlannerSteps(result.text)
+  const steps = parsePlannerSteps(result.text, result.data.allowed)
   return steps ? { status: "planned", steps, pence: result.pence } : { status: "invalidPlan", pence: result.pence }
 }

@@ -10,7 +10,7 @@ import { documentConversationsEnabled } from "./chat-enabled.ts"
 import { prepareClauseProposal } from "./clause-proposals.ts"
 import { reviewWording } from "./contract-review.ts"
 import type { ContractScope } from "./contracts.ts"
-import { runMeteredReview } from "./metered-review.ts"
+import { runMeteredReview, type ReviewBatchContext } from "./metered-review.ts"
 import { negotiationInstructions, parseNegotiation, validNegotiation, validRevision } from "./negotiation-assessment.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 
@@ -64,13 +64,25 @@ export async function readNegotiation(pool: Pool, scope: ContractScope, sent?: n
   })
 }
 
+// Server-only context. The ordinary negotiation action cannot redeem the
+// nested, conversation-bound approval for a specialist plan step.
+type NegotiationPlan = ReviewBatchContext & {
+  contractCreated: string
+  version: number
+  conversation: string
+  clauseId: string
+}
+
 export async function reviewNegotiation(pool: Pool, scope: ContractScope, secret: string, request: NegotiationRequest,
-  approval?: string): Promise<NegotiationResult> {
+  approval?: string, plan?: NegotiationPlan): Promise<NegotiationResult> {
   if (!authorisedScope(scope)) return { status: "denied" }
   if (!validNegotiation(request)) return { status: "invalid" }
   const { sent, revision, role, changes, locale, replyLocale } = request
   const result = await runMeteredReview(pool, scope, secret, request, approval, {
-    binding: ["negotiation-v1", sent, role, locale, replyLocale],
+    batch: plan,
+    basis: plan && { created: plan.contractCreated, version: plan.version },
+    binding: plan ? ["plan-negotiation-v1", plan.conversation, plan.clauseId, sent, role, locale, replyLocale] :
+      ["negotiation-v1", sent, role, locale, replyLocale],
     fields: ["question", "document"],
     enabled: policy => negotiationsEnabled() && documentConversationsEnabled() && policy.enabled &&
       policy.fields.includes("document") && policy.fields.includes("question") &&
@@ -79,6 +91,7 @@ export async function reviewNegotiation(pool: Pool, scope: ContractScope, secret
     prepare: async client => {
       const documents = await versions(client, scope, sent)
       if (!documents || documents.base.revision !== revision) return null
+      if (plan && !documents.base.clauses.some(item => item.id === plan.clauseId && item.clause === changes[0].clause)) return null
       const clauses = documents.wording
       const numbered = changes.map(({ clause, kind, incoming, uncertain }, i) => ({
         item: i + 1, clause, kind, incoming, uncertain: uncertain || kind === "omit",

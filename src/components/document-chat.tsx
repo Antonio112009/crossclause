@@ -29,6 +29,7 @@ import type { AgentDecision, AgentEdit } from "@/lib/agent-edits"
 import type { AttackSetup } from "@/lib/contract-attack"
 import type { ReviewDecision, ReviewDecisionResult } from "@/lib/contract-review"
 import type { ConfirmedDraft, StoredDraft } from "@/lib/draft-save"
+import type { NegotiationFinding } from "@/lib/negotiation"
 import type { ModelChatOptions } from "@/lib/model-chat"
 import type { ClauseId } from "@/lib/contract"
 
@@ -88,9 +89,10 @@ function ProcessingDetails(question: Omit<ConversationQuestion, "id">) {
   </details>
 }
 
-export function DocumentChat({ source, briefRole, workspaceActions, hidden, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
+export function DocumentChat({ source, document: confirmed, negotiation, workspaceActions, hidden, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
   editor, agentTarget, onRevision, saved, showReview, revealSheet, focusLayout, onlineResearch }: {
-  briefRole?: string | null
+  document: ConfirmedDraft
+  negotiation: boolean
   workspaceActions: ChatAction[]
   onlineResearch?: boolean
   focusLayout?: { active: boolean; toggle: () => void }
@@ -115,6 +117,7 @@ export function DocumentChat({ source, briefRole, workspaceActions, hidden, revi
   const t = useTranslations("documentChat")
   const planText = useTranslations("reviewPlan")
   const [planning, setPlanning] = useState<{ session: string; initial: string; fromModel: boolean }>()
+  const [privateFindings, setPrivateFindings] = useState<Record<string, NegotiationFinding>>({})
   const planButton = useRef<HTMLButtonElement>(null)
   const actionText = useTranslations("editorActions")
   const modelT = useTranslations("modelChat")
@@ -338,6 +341,7 @@ export function DocumentChat({ source, briefRole, workspaceActions, hidden, revi
       pendingList.current?.abort()
       flushSync(() => {
         setRestoring(true)
+        setPrivateFindings({})
         setPlanning(undefined)
         setMemory(undefined)
         setSimulation(undefined)
@@ -542,7 +546,9 @@ export function DocumentChat({ source, briefRole, workspaceActions, hidden, revi
         }} />}
     {planOpen && planning && agentTarget && current &&
       <ChatReviewPlan key={current.id} initial={planning.initial} target={agentTarget} revision={revision}
-        conversation={current.id} options={modelOptions} initialRole={protectedRole(briefRole)} saved={saved}
+        conversation={current.id} options={modelOptions} initialRole={protectedRole(confirmed.briefRole)} saved={saved}
+        document={confirmed} clauseId={clause?.id} manageMemory={manageMemory} negotiation={negotiation}
+        onNegotiation={(id, finding) => setPrivateFindings(previous => ({ ...previous, [id]: finding }))}
         update={session => setConversations(previous => previous?.map(item => item.id === session.id ? session : item))}
         close={submitted => {
           if (submitted) {
@@ -649,7 +655,12 @@ export function DocumentChat({ source, briefRole, workspaceActions, hidden, revi
             </div>}
             <ol ref={transcript} className="document-chat-messages" aria-label={t("messages")} aria-live="polite">
               {groupPlanTurns(current.messages, visible).map(({ message, group }) => <li key={message.id} data-author={message.role}>
-                {group ? <ChatPlanAnswer group={group} revision={revision} browse={browse} render={renderMessage} /> : renderMessage(message)}
+                {group ? <ChatPlanAnswer group={group} negotiation={privateFindings[message.plan!.id]}
+                  dismiss={() => setPrivateFindings(previous => {
+                    const next = { ...previous }
+                    delete next[message.plan!.id]
+                    return next
+                  })} revision={revision} browse={browse} render={renderMessage} /> : renderMessage(message)}
               </li>)}
             </ol>
           </div>

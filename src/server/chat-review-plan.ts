@@ -3,8 +3,15 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
 import type { Pool } from "pg"
 import { planKinds, type PlanDispatch, type PlanRecord, type PlanResponse,
   type PlanStepQuote, type ReviewPlanRequest } from "../lib/chat-review-plan.ts"
+import { isClauseId } from "../lib/contract.ts"
+import { researchTopics, type ResearchSnapshot } from "../lib/legal-research.ts"
+import { isPlanNegotiation } from "../lib/plan-negotiation.ts"
+import type { PlanSimulationInput } from "../lib/plan-simulation.ts"
+import { resolvePlanMemory } from "./plan-memory.ts"
+import { runPlanNegotiation } from "./plan-negotiation.ts"
+import { previewPlanSimulation, runPlanSimulation } from "./plan-simulation.ts"
 import { attackProfiles } from "../lib/contract-attack.ts"
-import { modelFor, reasoningDepths, type ModelQuestion } from "../lib/model-chat.ts"
+import { depthFor, modelFor, reasoningDepths, type ModelQuestion } from "../lib/model-chat.ts"
 import { readProjectAiPolicy } from "./ai-policy.ts"
 import type { ContractScope } from "./contracts.ts"
 import { documentConversationsEnabled, recordLocalPlanTurn } from "./document-conversations.ts"
@@ -14,7 +21,7 @@ import { validUuid, withOrganisationRead } from "./organisations.ts"
 
 const lifetime = 300_000
 const uuid = (value: unknown) => typeof value === "string" && validUuid(value)
-const fields = ["conversation", "revision", "goal", "steps", "locale", "role", "profile", "route", "depth"]
+const fields = ["conversation", "revision", "goal", "steps", "locale", "role", "profile", "route", "depth", "research", "negotiation", "memory", "issue"]
 
 function validRequest(request: ReviewPlanRequest) {
   return request && typeof request === "object" && !Array.isArray(request) &&
@@ -23,6 +30,15 @@ function validRequest(request: ReviewPlanRequest) {
     typeof request.goal === "string" && request.goal.length <= 6000 && request.goal.trim() && !request.goal.includes("\0") &&
     Array.isArray(request.steps) && request.steps.length > 0 && request.steps.length <= planKinds.length &&
     new Set(request.steps).size === request.steps.length && [...request.steps].every(kind => planKinds.includes(kind)) &&
+    (request.steps.includes("negotiation") ? isPlanNegotiation(request.negotiation) : request.negotiation === undefined) &&
+    (request.steps.includes("simulation") ? typeof request.issue === "string" && request.issue.trim().length > 0 &&
+      request.issue.length <= 1500 : request.issue === undefined) &&
+    (request.steps.includes("memory") ? Array.isArray(request.memory) : request.memory === undefined) &&
+    (request.steps.includes("research") ? request.research && typeof request.research === "object" &&
+      Object.keys(request.research).length === 4 && isClauseId(request.research.clause) &&
+      typeof request.research.topic === "string" && Object.hasOwn(researchTopics, request.research.topic) &&
+      typeof request.research.route === "string" && request.research.route.length <= 80 &&
+      reasoningDepths.includes(request.research.depth) : request.research === undefined) &&
     (request.locale === "ru" || request.locale === "en-GB") && (request.role === "client" || request.role === "supplier") &&
     attackProfiles.includes(request.profile) && (request.depth === undefined || reasoningDepths.includes(request.depth)) &&
     (request.route === undefined || (typeof request.route === "string" && request.route.length > 0 && request.route.length <= 80))
@@ -73,9 +89,12 @@ export async function runChatReviewPlan(pool: Pool, scope: ContractScope, secret
   if (!validRequest(request)) return { status: "invalid" }
   const { conversation, revision, steps, goal, role, profile, locale, route, depth } = request
   if (dispatch !== undefined && (!dispatch || typeof dispatch !== "object" || Array.isArray(dispatch) ||
-    Object.keys(dispatch).some(key => key !== "index" && key !== "approval") ||
+    Object.keys(dispatch).some(key => !["index", "approval", "snapshot", "stageApproval"].includes(key)) ||
+    (dispatch.stageApproval !== undefined && (steps[dispatch.index] !== "simulation" ||
+      typeof dispatch.stageApproval !== "string" || dispatch.stageApproval.length > 200)) ||
+    (request.research ? !dispatch.snapshot || typeof dispatch.snapshot !== "object" : dispatch.snapshot !== undefined) ||
     !Number.isInteger(dispatch.index) || dispatch.index < 0 || dispatch.index >= steps.length ||
-    typeof dispatch.approval !== "string" || dispatch.approval.length > 260)) return { status: "invalid" }
+    typeof dispatch.approval !== "string" || dispatch.approval.length > 400)) return { status: "invalid" }
   const [issued, id, ...ids] = dispatch ? dispatch.approval.split(".") :
     [String(Date.now()), randomUUID(), ...steps.map(() => randomUUID())]
   const signature = dispatch && ids.pop()
@@ -87,63 +106,118 @@ export async function runChatReviewPlan(pool: Pool, scope: ContractScope, secret
   const basis = await readBasis(pool, scope, conversation)
   if (!basis) return { status: "denied" }
   if (basis.revision !== revision) return { status: "stale" }
-  const metered = steps.some(kind => kind === "review" || kind === "attack")
+  const metered = steps.some(kind => !["integrity", "scenarios", "memory"].includes(kind))
   const grant = metered ? await readProjectAiPolicy(pool, scope) : null
-  if (metered && (!grant || !grant.policy.purposes.includes("review") ||
-    !grant.policy.fields.includes("question") || !grant.policy.fields.includes("document"))) return { status: "denied" }
-  const choice = grant && modelCatalogue().find(item => item.id === (route ?? modelFor("review", grant.policy.routes)))
+  if (metered && (!grant || !grant.policy.enabled || !grant.policy.fields.includes("question"))) return { status: "denied" }
+  const memory = request.memory && await withOrganisationRead(pool, scope, client =>
+    resolvePlanMemory(client, scope, request.memory))
+  if (request.memory && !memory) return { status: "stale" }
   const quotes: PlanStepQuote[] = []
-  const calls = new Map<number, { question: ModelQuestion; approval: string }>()
+  const calls = new Map<number, { question: ModelQuestion; approval: string; snapshot?: ResearchSnapshot }>()
+  const bindings: string[] = []
+  let negotiationApproval: string | undefined
+  let simulation: PlanSimulationInput | undefined
   let maxPence = 0
   for (const [index, kind] of steps.entries()) {
-    if (kind === "integrity" || kind === "scenarios") {
+    if (kind === "integrity" || kind === "scenarios" || kind === "memory") {
       quotes.push({ kind, maxPence: 0 })
+      bindings.push(kind === "memory" ? memory!.binding : kind)
       continue
     }
-    if (!grant || !choice) return { status: "denied" }
-    const question: ModelQuestion = {
-      conversation, revision, question: goal.trim(), field: "document", purpose: "review", consistency: true, route, depth,
-      ...(kind === "attack" && { attack: { profile,
-        protectedParty: role === "supplier" ? "Supplier" : "Client", opponent: role === "supplier" ? "Client" : "Supplier" } }),
+    if (!grant) return { status: "denied" }
+    const issuance = { id: ids[index], issued }
+    const batch = { issuance, contractCreated: basis.created, version: grant.version, role }
+    let quote: PlanStepQuote
+    if (kind === "simulation") {
+      simulation = { conversation, revision, id: issuance.id, issue: request.issue!, role, issued, locale,
+        version: grant.version, contractCreated: basis.created, route: route ?? modelFor("review", grant.policy.routes),
+        depth: depth ?? depthFor("review", grant.policy.routes) }
+      const result = await previewPlanSimulation(pool, scope, secret, simulation)
+      if (result.status !== "preview") return { ...result, index }
+      bindings.push(result.binding)
+      quote = { kind, maxPence: result.maxPence, calls: result.calls }
+    } else if (kind === "negotiation") {
+      const result = await runPlanNegotiation(pool, scope, secret, request, batch)
+      if (result.status !== "preview") return { status: result.status === "reviewed" ? "invalid" : result.status, index }
+      const { status: _, approval, ...call } = result
+      negotiationApproval = approval
+      bindings.push(approval)
+      quote = { kind, maxPence: call.maxPence, call }
+    } else {
+      const research = kind === "research" ? request.research : undefined
+      const question: ModelQuestion = research ? {
+        conversation, revision, question: goal.trim(), field: "clause", clause: research.clause, agent: true,
+        research: research.topic, purpose: "drafting", route: research.route, depth: research.depth,
+      } : {
+        conversation, revision, question: goal.trim(), field: "document", purpose: "review", consistency: true, route, depth,
+        ...(kind === "attack" && { attack: { profile,
+          protectedParty: role === "supplier" ? "Supplier" : "Client", opponent: role === "supplier" ? "Client" : "Supplier" } }),
+      }
+      // A dispatch must reproduce the quoted snapshot. Only the explicit preview can contact publishers.
+      const result = await runModelQuestion(pool, scope, secret, question, undefined, research ? dispatch?.snapshot : undefined, batch)
+      if (result.status !== "preview") return { status: result.status === "answered" ? "invalid" : result.status, index }
+      const choice = modelCatalogue().find(item => item.id === (question.route ?? modelFor(question.purpose, grant.policy.routes)))
+      if (!choice) return { status: "denied" }
+      const { model, provider, origin, instructions, input, bytes, approval, research: snapshot } = result
+      quote = { kind, maxPence: result.maxPence, ...(snapshot && { snapshot }),
+        call: { model, provider, origin, instructions, input, bytes,
+          depth: result.depth, maxPence: result.maxPence, retentionDays: choice.retentionDays } }
+      calls.set(index, { question, approval, snapshot })
+      bindings.push(approval)
     }
-    const result = await runModelQuestion(pool, scope, secret, question, undefined, undefined, {
-      issuance: { id: ids[index], issued }, contractCreated: basis.created, version: grant.version, role,
-    })
-    if (result.status !== "preview") return { status: result.status === "answered" ? "invalid" : result.status, index }
-    const { model, provider, origin, instructions, input, bytes, approval } = result
-    maxPence += result.maxPence
-    if (!Number.isSafeInteger(maxPence) || result.maxPence < 0 ||
+    maxPence += quote.maxPence
+    if (!Number.isSafeInteger(maxPence) || quote.maxPence < 0 ||
       maxPence > grant.policy.runPence || maxPence > grant.policy.monthlyPence) return { status: "budget", index }
-    quotes.push({ kind, maxPence: result.maxPence, call: { model, provider, origin, instructions, input, bytes,
-      depth: result.depth, maxPence: result.maxPence, retentionDays: choice.retentionDays } })
-    calls.set(index, { question, approval })
+    quotes.push(quote)
   }
   const expected = createHmac("sha256", secret).update(JSON.stringify([
-    "chat-review-plan-v1", issued, id, ids, actorId, organisationId, projectId, contractId, basis.created, basis.opened,
-    conversation, revision, steps, goal, role, profile, locale, route, depth, grant?.version, maxPence,
-    steps.map((_, index) => calls.get(index)?.approval),
+    "chat-review-plan-v2", issued, id, ids, actorId, organisationId, projectId, contractId, basis.created, basis.opened,
+    conversation, revision, steps, goal, role, profile, locale, route, depth, grant?.version, maxPence, bindings,
+    request.issue, request.research, request.negotiation, request.memory,
   ])).digest("base64url")
   if (Date.now() >= expiry) return { status: "expired" }
   if (!dispatch) return {
-    status: "preview", approval: [issued, id, ...ids, expected].join("."), expires: new Date(expiry).toISOString(),
+    status: "preview", id, approval: [issued, id, ...ids, expected].join("."), expires: new Date(expiry).toISOString(),
     maxPence, quotes, ...(grant && { runPence: grant.policy.runPence }),
   }
   if (!signature || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return { status: "expired" }
-  const { index } = dispatch
+  const { index, stageApproval } = dispatch
   const plan: PlanRecord = { id, stepIndex: index, steps, revision, role, maxPence }
   const blocked = await progress(pool, scope, conversation, ids, plan)
   if (blocked) return { status: blocked, index }
   if (Date.now() >= expiry) return { status: "expired", index }
+  const save = (context?: Parameters<typeof recordLocalPlanTurn>[6]) =>
+    recordLocalPlanTurn(pool, scope, request, ids[index], plan, basis.created, context)
+  if (quotes[index].kind === "simulation" && simulation && grant) {
+    const result = await runPlanSimulation(pool, scope, secret, simulation, stageApproval)
+    if (result.status !== "assessed") return result
+    const { pence, answer, passages } = result
+    plan.chargedPence = pence
+    const saved = await save({ receipt: { version: grant.version, answer, passages } }).catch(() => null)
+    return saved ? { status: "completed", conversation: saved, pence } : { status: "withheld", index, pence }
+  }
+  const charge: { pence?: number } = {}
+  const settled = (pence: number) => { charge.pence = pence }
+  if (quotes[index].kind === "negotiation" && negotiationApproval && grant) {
+    const result = await runPlanNegotiation(pool, scope, secret, request, {
+      issuance: { id: ids[index], issued }, contractCreated: basis.created, version: grant.version, settled,
+    }, negotiationApproval).catch(() => null)
+    if (!result || result.status === "preview") return { status: "uncertain", index, ...charge }
+    if (result.status !== "reviewed") return { status: result.status, index, ...charge }
+    const { pence, findings } = result
+    plan.chargedPence = pence
+    const saved = await save({ receipt: { version: grant.version } }).catch(() => null)
+    return saved ? { status: "completed", conversation: saved, pence, negotiation: findings[0] } :
+      { status: "withheld", index, pence }
+  }
   const call = calls.get(index)
   if (!call) {
-    const saved = await recordLocalPlanTurn(pool, scope, request, ids[index], plan, basis.created)
+    const saved = await save({ memoryBinding: memory?.binding })
     return saved ? { status: "completed", conversation: saved, pence: 0 } : { status: "stale", index }
   }
   if (!grant) return { status: "denied" }
-  const charge: { pence?: number } = {}
-  const result = await runModelQuestion(pool, scope, secret, call.question, call.approval, undefined, {
-    issuance: { id: ids[index], issued }, contractCreated: basis.created, version: grant.version, role, plan,
-    settled: pence => { charge.pence = pence },
+  const result = await runModelQuestion(pool, scope, secret, call.question, call.approval, call.snapshot, {
+    issuance: { id: ids[index], issued }, contractCreated: basis.created, version: grant.version, role, plan, settled,
   }).catch(() => null)
   if (!result || result.status === "preview") return { status: "uncertain", index, ...charge }
   if (result.status !== "answered") return { status: result.status, index, ...charge }

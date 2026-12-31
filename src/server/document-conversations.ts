@@ -9,6 +9,7 @@ import { excerpt, isClauseId, readDraft, referenceRelationships, targetClause, t
 import type { ChatPassage, Conversation, ConversationQuestion } from "../lib/document-conversation.ts"
 import type { ContractReview } from "../lib/contract-review.ts"
 import type { PlanRecord, ReviewPlanRequest } from "../lib/chat-review-plan.ts"
+import { planMemoryResult, resolvePlanMemory } from "./plan-memory.ts"
 import { localPlanResult } from "./local-plan-result.ts"
 import type { LegalResearch } from "../lib/legal-research.ts"
 import type { ModelQuestion, ModelUsage } from "../lib/model-chat.ts"
@@ -124,10 +125,14 @@ export async function recordModelTurn(pool: Pool, scope: ContractScope, input: M
 }
 
 export async function recordLocalPlanTurn(pool: Pool, scope: ContractScope, request: ReviewPlanRequest, id: string,
-  plan: PlanRecord, contractCreated: string): Promise<Conversation | null> {
+  plan: PlanRecord, contractCreated: string, context?: {
+    memoryBinding?: string
+    receipt?: { version: number; answer?: string; passages?: ChatPassage[] }
+  }): Promise<Conversation | null> {
   if (!documentConversationsEnabled()) return null
   const kind = plan.steps[plan.stepIndex]
-  if (kind !== "integrity" && kind !== "scenarios") return null
+  const receipt = context?.receipt
+  if ((kind === "negotiation" || kind === "simulation") !== Boolean(receipt)) return null
   return withOrganisationWrite(pool, scope, async client => {
     const values = [...keys(scope), request.conversation, request.revision, contractCreated]
     const { rows: [head] } = await client.query<{ draft: string }>(`
@@ -141,7 +146,22 @@ export async function recordLocalPlanTurn(pool: Pool, scope: ContractScope, requ
       FOR SHARE OF active
     `, values)
     if (!head) return null
-    const { answer, passages, local } = localPlanResult(readDraft(head.draft), request, kind)
+    let result: { answer: string; passages: ChatPassage[]; local?: PlanRecord["local"] }
+    if (kind === "memory") {
+      const selected = await resolvePlanMemory(client, scope, request.memory, true)
+      if (!selected || selected.binding !== context?.memoryBinding) return null
+      result = planMemoryResult(readDraft(head.draft), request, selected)
+    } else if (receipt) {
+      const permission = await client.query(
+        "SELECT 1 FROM crossclause.project_ai_policy($1,$2) WHERE version = $3",
+        [scope.organisationId, scope.projectId, receipt.version])
+      if (!permission.rowCount) return null
+      const t = createTranslator({ locale: request.locale, messages: request.locale === "ru" ? russianMessages : englishMessages })
+      result = { answer: receipt.answer ?? t("reviewPlan.negotiationReceipt"), passages: receipt.passages ?? [] }
+    } else if (kind === "integrity" || kind === "scenarios") {
+      result = localPlanResult(readDraft(head.draft), request, kind)
+    } else return null
+    const { answer, passages, local } = result
     const saved = await client.query(`
       INSERT INTO crossclause.document_conversation_turn
         (organisation_id, project_id, contract_id, conversation_id, revision, request_id, question, answer, passages, review_plan)

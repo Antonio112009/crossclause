@@ -47,6 +47,13 @@
 }
 .review-plan textarea { resize: vertical; min-height: 64px; max-height: 30vh; }
 .review-plan :is(textarea, select):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.plan-special, .plan-private {
+  min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px;
+  border-top: 1px solid var(--border); padding-top: 10px;
+}
+.plan-missing { font-size: 12px; text-align: left; color: var(--primary); text-decoration: underline; }
+.review-plan [data-plan-simulation] pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 25vh; overflow: auto; }
+.review-plan [data-plan-simulation] summary { color: var(--primary); cursor: pointer; }
 .plan-actions, .plan-progress { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .review-plan button:not(.plan-order button), .plan-decision button {
   max-width: 100%; height: auto; min-height: 30px; white-space: normal;
@@ -63,6 +70,7 @@
 .plan-steps label { display: flex; gap: 8px; cursor: pointer; flex: 1; font-weight: 550; }
 .plan-steps input { width: 15px; height: 15px; flex: none; margin-top: 2px; accent-color: var(--primary); }
 .plan-steps small { display: block; margin-top: 3px; }
+.plan-steps > div[data-selected=false] small { display: none; }
 .plan-order { display: flex; color: var(--soft); }
 .plan-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr)); gap: 8px; }
 .plan-settings label, .plan-goal-label { gap: 5px; }
