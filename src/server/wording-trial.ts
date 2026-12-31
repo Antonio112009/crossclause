@@ -3,6 +3,7 @@ import { createHash } from "node:crypto"
 import type { Pool, PoolClient } from "pg"
 import { isClauseId } from "../lib/contract.ts"
 import { depthFor, modelFor } from "../lib/model-chat.ts"
+import type { OptionRequest, OptionResult } from "../lib/wording-options.ts"
 import { trialLimit, type TrialRequest, type TrialResult } from "../lib/wording-trial.ts"
 import { exact, prose } from "./agent-suggestions.ts"
 import { readProjectAiPolicy } from "./ai-policy.ts"
@@ -12,18 +13,23 @@ import { modelConnection } from "./model-catalogue.ts"
 import { validRevision } from "./negotiation-assessment.ts"
 import { validUuid, type OrganisationScope } from "./organisations.ts"
 import { projectMapSnapshot } from "./project-link-map.ts"
+import { optionInstructions, parseOptions, validOptions } from "./wording-options-evidence.ts"
 import { parseTrial, trialEvidence, trialInstructions } from "./wording-trial-evidence.ts"
 
 const uuid = (value: unknown) => typeof value === "string" && validUuid(value)
 
-function location(request: TrialRequest) {
-  if (!exact(request, ["mapProjectId", "trialStamp", "root", "revision", "original", "replacement", "role", "locale"]) ||
+type Request = TrialRequest | OptionRequest
+
+function location(request: Request, field: "replacement" | "alternatives") {
+  if (!exact(request, ["mapProjectId", "trialStamp", "root", "revision", "original", field, "role", "locale"]) ||
       typeof request.trialStamp !== "string" || !/^[0-9a-f]{64}$/.test(request.trialStamp) ||
       !uuid(request.mapProjectId) || !validRevision(request.revision) || typeof request.root !== "string" ||
       (request.role !== "supplier" && request.role !== "customer") ||
       (request.locale !== "en-GB" && request.locale !== "ru") ||
-      typeof request.original !== "string" || request.original.length > trialLimit ||
-      typeof request.replacement !== "string" || request.replacement.length > trialLimit ||
+      typeof request.original !== "string" || request.original.length > trialLimit) return
+  if ("alternatives" in request) {
+    if (!validOptions(request.original, request.alternatives)) return
+  } else if (typeof request.replacement !== "string" || request.replacement.length > trialLimit ||
       !prose(request.replacement, trialLimit) || request.original.trim() === request.replacement.trim()) return
   const [id, clause, ...extra] = request.root.split(":")
   const [projectId, contractId, ...rest] = id.split("/")
@@ -36,7 +42,7 @@ type Failure = "stale" | "denied" | "incomplete"
 
 // Reconstruct the map as this actor at each boundary. Neither the browser nor
 // the model can nominate extra passages, supply their text or authorise them.
-async function resolve(client: PoolClient, scope: OrganisationScope, request: TrialRequest,
+async function resolve(client: PoolClient, scope: OrganisationScope, request: Request,
   id: string, version: number, lock: boolean): Promise<{ input: string; data: Context } | Failure> {
   const { map, revisions } = await projectMapSnapshot(client, { ...scope, projectId: request.mapProjectId })
   const source = map.contracts.find(contract => contract.id === id)
@@ -72,10 +78,15 @@ async function resolve(client: PoolClient, scope: OrganisationScope, request: Tr
   return { input, data: { digest, passages, documents: documents.length } }
 }
 
-export async function runWordingTrial(pool: Pool, scope: OrganisationScope, secret: string,
-  request: TrialRequest, approval?: string): Promise<TrialResult> {
+type Review = Exclude<TrialResult, { status: "analysed" }> |
+  { status: "completed"; model: string; pence: number; text: string; data: Context }
+
+// The server action fixes the operation. Both flows share the same access
+// checks but a price for one can never authorise the other.
+async function review(pool: Pool, scope: OrganisationScope, secret: string,
+  field: "replacement" | "alternatives", request: Request, approval?: string): Promise<Review> {
   if (!secret || !uuid(scope.actorId) || !uuid(scope.organisationId)) return { status: "denied" }
-  const root = location(request)
+  const root = location(request, field)
   if (!root) return { status: "invalid" }
   const contract = { ...scope, projectId: root.projectId, contractId: root.contractId }
   const grant = await readProjectAiPolicy(pool, contract)
@@ -86,10 +97,11 @@ export async function runWordingTrial(pool: Pool, scope: OrganisationScope, secr
   let paid: number | undefined
   const result = await runMeteredReview<Context>(pool, contract, secret,
     { revision: request.revision, route, depth }, approval, {
-      binding: ["wording-trial-v1", request.mapProjectId, request.trialStamp, request.root, request.locale, grant.version],
+      binding: [field === "alternatives" ? "wording-options-v1" : "wording-trial-v1",
+        request.mapProjectId, request.trialStamp, request.root, request.locale, grant.version],
       sourceBinding: data => data.digest,
       enabled: semanticReviewEnabled, fields: ["question", "document"],
-      instructions: trialInstructions(request.locale),
+      instructions: field === "alternatives" ? optionInstructions(request.locale) : trialInstructions(request.locale),
       batch: { settled: amount => { paid = amount } },
       prepare: async client => {
         const context = await resolve(client, scope, request, root.id, grant.version, false)
@@ -110,7 +122,23 @@ export async function runWordingTrial(pool: Pool, scope: OrganisationScope, secr
     if (result.status === "denied" && failure) return { status: failure }
     return paid === undefined ? { status: result.status } : { status: result.status, pence: paid }
   }
+  return result
+}
+
+export async function runWordingTrial(pool: Pool, scope: OrganisationScope, secret: string,
+  request: TrialRequest, approval?: string): Promise<TrialResult> {
+  const result = await review(pool, scope, secret, "replacement", request, approval)
+  if (result.status !== "completed") return result
   const { data, model, pence, text } = result
   const findings = parseTrial(text, request.replacement, data.passages)
   return findings ? { status: "analysed", model, pence, findings } : { status: "invalidReview", pence }
+}
+
+export async function runWordingOptions(pool: Pool, scope: OrganisationScope, secret: string,
+  request: OptionRequest, approval?: string): Promise<OptionResult> {
+  const result = await review(pool, scope, secret, "alternatives", request, approval)
+  if (result.status !== "completed") return result
+  const { data, model, pence, text } = result
+  const options = parseOptions(text, request, data.passages)
+  return options ? { status: "analysed", model, pence, options } : { status: "invalidReview", pence }
 }

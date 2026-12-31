@@ -1,0 +1,77 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.wo-picker { justify-content: space-between; }
+.wo-picker > button:only-child { flex: 1; }
+.wo-toggle { display: flex; gap: 3px; background: var(--muted); border-radius: 8px; padding: 3px; }
+.wo-toggle button {
+  min-width: 32px; height: 27px; font-weight: 650; border-radius: 6px; color: var(--soft);
+}
+.wo-toggle [aria-pressed="true"] { background: var(--background); color: var(--primary); box-shadow: 0 1px 4px var(--border); }
+.graph-canvas[inert] { visibility: hidden; }
+.wt-panel.wo-board {
+  container-type: inline-size;
+  position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; border: 0; padding: 14px 18px 24px;
+}
+.wo-board .wo-title { flex-wrap: wrap; gap: 10px; margin-bottom: 13px; }
+.wo-title h3 { font-size: 18px; font-weight: 675; }
+.wo-title h3:focus { outline: none; }
+.wo-title .wt-actions { gap: 14px; }
+.wo-title .wt-role { gap: 8px; flex-wrap: wrap; font-weight: 550; }
+.wt-role select { border-radius: 8px; min-width: 0; background: var(--background); color: var(--foreground);
+  border: 1px solid var(--border); height: 32px; padding-inline: 9px; font-weight: 500; }
+.wo-basis {
+  display: flex; flex-wrap: wrap; gap: 6px 16px; border-radius: 8px; padding: 11px 14px;
+  background: var(--muted); align-items: baseline;
+}
+.wo-basis strong { font-weight: 600; color: var(--primary); }
+.wo-basis p { flex: 1 1 270px; white-space: pre-wrap; max-height: 132px; overflow: auto; font: 16px/1.5 var(--serif); }
+.wo-board > .wt-ai { margin-top: 10px; }
+.wo-board > .wt-ai:is([data-trial-ai="idle"],[data-trial-ai="analysed"]) {
+  display: flex; gap: 8px 14px; flex-wrap: wrap; align-items: center; text-align: start; background: none; padding: 0;
+}
+.wo-board > .wt-ai small { flex: 1 1 270px; }
+.wo-board > .wt-ai[data-trial-ai="preview"] { grid-template-columns: minmax(0, 1fr); }
+.wo-board > .link-warning { margin: 12px 0; }
+.wo-columns {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; margin-top: 15px;
+}
+.wo-columns[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wo-column {
+  display: grid; grid-row: span 4; grid-template-rows: subgrid; border: 1px solid var(--border); border-radius: 12px;
+  padding: 0 14px; min-width: 0;
+}
+.wo-column .wt-compose, .wo-protection, .wo-edits, .wo-related { align-content: start; min-width: 0; }
+.wo-column .wt-compose label { color: var(--primary); font-size: 16px; font-weight: 680; }
+.wo-column .wt-compose .wt-row { flex-wrap: wrap; }
+.wo-column .wt-compose textarea { min-height: 70px; }
+.wo-conflicts { color: var(--map-warning-ink); background: var(--map-warning); border-radius: 6px; padding: 5px 9px; font-size: 12px; }
+.wo-conflicts button { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-align: start; min-width: 0; }
+.wo-protection, .wo-edits, .wo-related {
+  display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--border); gap: 10px; padding: 14px 0;
+}
+.wo-related { grid-row: 4; }
+.wo-board :is(.wo-related, .wo-edits) article { background: color-mix(in srgb, var(--muted) 40%, var(--background)); margin: 0; }
+.wo-protection .wt-row { flex-wrap: wrap; gap: 4px; }
+.wo-protection strong { font-weight: 600; }
+.wo-protection p { margin-top: 3px; color: var(--soft); }
+.wo-protection small { margin-top: 6px; }
+.wo-us { color: var(--primary); }
+.wo-level {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 650; line-height: 1.6;
+  padding: 1px 7px; background: var(--muted); border-radius: 6px; color: var(--soft);
+}
+[data-level="stronger"] .wo-level { color: var(--primary); background: var(--selection); }
+[data-level="mixed"] .wo-level { color: var(--map-warning-ink); background: var(--map-warning); }
+.wo-note { margin-top: 12px; }
+@container (width < 800px) {
+  .wo-columns[data-count="3"] { grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
+}
+@container (width < 585px) {
+  .wo-columns { grid-template-columns: minmax(0, 1fr); row-gap: 12px; }
+  .wo-basis { gap: 3px; }
+  .wo-title .wt-actions { gap: 8px; }
+  .wo-column { padding-inline: 10px; }
+}
+@media (max-width: 720px) {
+  .wt-panel.wo-board { padding-inline: 10px; }
+  .wo-toggle button { min-width: 29px; }
+}

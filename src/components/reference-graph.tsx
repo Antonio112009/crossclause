@@ -372,15 +372,18 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
   return <div className="reference-graph" onKeyDown={event => {
     if (event.key !== "Escape") return
     event.stopPropagation()
-    if (trial) endTrial()
+    if (trial?.comparing) trial.pick(trial.index)
+    else if (trial) endTrial()
     else if (suggest && term) { search(""); setSuggest(false) }
     else show(false)
   }}>
     {trial ? <div className="graph-tools trial-tools">
       <ScanText size={17} aria-hidden="true" />
-      <strong>{trialText("title")}</strong>
+      <strong>{trialText(trial.comparing ? "options.title" : "title")}</strong>
       <span>{trialText("private")}</span>
-      <Button type="button" size="sm" variant="outline" onClick={endTrial}>{trialText("return")}</Button>
+      <Button type="button" size="sm" variant="outline" onClick={() => trial.comparing ? trial.pick(trial.index) : endTrial()}>
+        {trialText(trial.comparing ? "options.back" : "return")}
+      </Button>
     </div> : <div className="graph-tools">
       <div className="graph-lookup" onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) setSuggest(false)
@@ -424,7 +427,7 @@ export default function ReferenceGraph({ map, selected, select, open, discuss, o
     </div>}
     {note}
     <div className="graph-body" data-trial-active={!!trial}>
-      <div className="graph-canvas" ref={canvas}>
+      <div className="graph-canvas" ref={canvas} inert={!!trial?.comparing}>
         <ReactFlow<Card, Edge> nodes={nodes} edges={[...edges.values()]} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onInit={ready}
           onNodesChange={changes => {
             const positions = changes.getByType("position")

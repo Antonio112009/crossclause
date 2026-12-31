@@ -19,14 +19,16 @@ const optional = /^(?:may|может|вправе) /u
 
 // Compare an isolated modal substitution. Do not guess whether a reworded
 // action is the same obligation or invert the meaning of a prohibition.
-function modalChange(before: string, after: string, role: TrialRole) {
+function modalChange(before: string, after: string) {
   const subject = before.match(actor)
   if (!subject || !after.startsWith(subject[0]) || qualified.test(before) || qualified.test(after)) return
   const a = before.slice(subject[0].length), b = after.slice(subject[0].length)
-  if (party(subject[1]) !== role && required.test(a) && optional.test(b) &&
-      a.replace(required, "") === b.replace(optional, "")) return "theirChoice"
-  if (party(subject[1]) === role && optional.test(a) && required.test(b) &&
-      a.replace(optional, "") === b.replace(required, "")) return "ourDuty"
+  if (required.test(a) && optional.test(b) && a.replace(required, "") === b.replace(optional, "")) {
+    return { who: party(subject[1]), mandatory: false }
+  }
+  if (optional.test(a) && required.test(b) && a.replace(optional, "") === b.replace(required, "")) {
+    return { who: party(subject[1]), mandatory: true }
+  }
 }
 
 // A polarity change only conflicts locally when the other clause repeats
@@ -50,7 +52,7 @@ function cap(sentence: string) {
     : /^(?:поставщика|исполнителя)$/u.test(name) ? "supplier" : party(name)
   const value = Number(amount[1].replace(/[, £$€%]/gu, ""))
   if (!Number.isSafeInteger(value)) return
-  return { liable, value, display: amount[1], frame: sentence.replace(amount[0], amount[0].replace(/[\d,]+/u, "#")) }
+  return { liable, value, display: amount[1], frame: sentence.replace(amount[0], amount[0].replace(/[\d,]+/u, "#")) } as const
 }
 
 const delivery = /^(?:deliver|delivers|delivery|install|complete|completion|доставить|поставить|выполнить|завершить|передать товар) /u
@@ -81,6 +83,24 @@ function deadline(sentence: string) {
 
 type Clock = NonNullable<ReturnType<typeof deadline>>
 type Change = { old: Clock; next: Clock }
+
+// Use the same evidence for the map and the two parties' comparison. Several
+// simultaneous edits cannot be attributed to one actor, amount or deadline.
+export function localChange(original: string, replacement: string) {
+  const saved = sentences(original), proposed = sentences(replacement)
+  const changed = saved.findIndex((sentence, i) => sentence !== proposed[i])
+  if (changed < 0 || saved.length !== proposed.length ||
+      saved.some((sentence, i) => i !== changed && sentence !== proposed[i])) return
+  const before = saved[changed], after = proposed[changed]
+  const a = cap(before), b = cap(after)
+  const old = deadline(before), next = deadline(after)
+  return {
+    before, after, modal: modalChange(before, after),
+    limit: a && b && a.frame === b.frame && a.value !== b.value ? { old: a, next: b } : undefined,
+    clock: old && next && old.frame === next.frame && old.unit === next.unit && old.days !== next.days
+      ? { old, next } : undefined,
+  }
+}
 
 // Only flag a newly crossed pair of deadlines on the same explicit clock.
 // A dependency alone does not establish that the input is indispensable.
@@ -114,30 +134,28 @@ export function localTrial(map: ProjectMap, root: NodeKey, replacement: string, 
   if (!source || !replacement.trim() || compact(source.text) === compact(replacement)) return []
   const findings: LocalFinding[] = []
   const broken = new Set(map.unresolved.map(row => row.from))
-  const original = sentences(source.text), proposed = sentences(replacement)
-  const changed = original.findIndex((sentence, i) => sentence !== proposed[i])
-  let clock: Change | undefined
+  const change = localChange(source.text, replacement)
+  const clock = change?.clock
   let reversed: ReturnType<typeof duty>
-  if (changed >= 0 && original.length === proposed.length &&
-      original.every((sentence, i) => i === changed || sentence === proposed[i])) {
-    const before = original[changed], after = proposed[changed]
-    const modal = modalChange(before, after, role)
-    if (modal) findings.push({ key: root, kind: "loss", message: modal })
+  if (change) {
+    const { before, after, modal, limit } = change
+    if (modal && modal.mandatory === (modal.who === role)) {
+      findings.push({ key: root, kind: "loss", message: modal.mandatory ? "ourDuty" : "theirChoice" })
+    }
     const previous = duty(before), revised = duty(after)
     if (previous && revised && previous.subject === revised.subject && previous.action === revised.action &&
         previous.negative !== revised.negative) reversed = previous
 
-    const a = cap(before), b = cap(after)
-    if (a && b && a.frame === b.frame && a.value !== b.value) {
+    if (limit) {
+      const { old: a, next: b } = limit
       const higher = b.value > a.value
       const exposed = a.liable === "both" || (a.liable === role) === higher
       findings.push({ key: root, kind: exposed ? "loss" : "followUp",
         message: exposed ? (higher ? "capHigher" : "capLower") : "capChanged",
         args: { before: a.display, after: b.display } })
     }
-    const old = deadline(before), next = deadline(after)
-    if (old && next && old.frame === next.frame && old.unit === next.unit && old.days !== next.days) {
-      clock = { old, next }
+    if (clock) {
+      const { old, next } = clock
       const shorter = next.days < old.days
       const exposed = next.who && (next.who === role) === shorter
       findings.push({ key: root, kind: exposed ? "loss" : "followUp",

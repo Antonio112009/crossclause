@@ -1,5 +1,67 @@
 {
   "wordingTrial": {
+    "period": {
+      "days": "{count, plural, one {# day} other {# days}}",
+      "working": "{count, plural, one {# working day} other {# working days}}",
+      "business": "{count, plural, one {# business day} other {# business days}}",
+      "calendar": "{count, plural, one {# calendar day} other {# calendar days}}"
+    },
+    "options": {
+      "title": "Compare wording",
+      "back": "Back to preview",
+      "add": "Add alternative",
+      "switch": "Choose an alternative",
+      "name": "Option {option}",
+      "compare": "Compare",
+      "map": "On map",
+      "remove": "Remove option {option}",
+      "local": "Protection compared with the original",
+      "assessed": "Protection · AI assessment",
+      "us": "our side",
+      "levels": {
+        "stronger": "Stronger",
+        "weaker": "Weaker",
+        "mixed": "Mixed",
+        "unchanged": "Unchanged",
+        "uncertain": "Uncertain"
+      },
+      "errors": {
+        "same": "Edit this copy of the original to compare it.",
+        "empty": "Enter an alternative wording.",
+        "duplicate": "This wording matches an earlier option. Change it or remove the copy."
+      },
+      "linked": "Linked clauses to check",
+      "amendments": "Suggested changes to other clauses",
+      "evidence": "Cited wording",
+      "noLinks": "No linked clause to show. Terms without a link can still affect this option.",
+      "quote": "Preview AI comparison and cost",
+      "noSend": "Compare {count} options in one request, including clauses without links. You decide whether to send.",
+      "request": "All options in this request · {count}",
+      "count": "Options · {count}",
+      "caution": "Local checks cover a limited set of wording patterns. The effects shown are relative to the original clause. Review the contract before deciding."
+    },
+    "protection": {
+      "unchanged": "The wording is the same as the original.",
+      "unknown": "Check who must act, what triggers the duty and which exceptions apply.",
+      "lessTime": "Time to perform falls from {before} to {after}. Check whether the inputs will be ready.",
+      "moreTime": "Time to perform rises from {before} to {after}, leaving more room for delays.",
+      "earlier": "Performance is due within {after} instead of {before}. Check that the earlier date is feasible.",
+      "later": "The other party has {after} instead of {before}. A longer wait could delay the next step.",
+      "moreExposure": "The cap rises from {before} to {after}. Covered claims could cost more.",
+      "lessExposure": "The cap falls from {before} to {after}. Covered claims could cost less.",
+      "moreRecovery": "The other party’s cap rises from {before} to {after}. More losses could be recoverable.",
+      "lessRecovery": "The other party’s cap falls from {before} to {after}. Some losses may go unrecovered.",
+      "bothHigher": "Both limits rise from {before} to {after}. More scope to recover losses also means more exposure.",
+      "bothLower": "Both limits fall from {before} to {after}. Lower exposure also limits possible recovery.",
+      "discretion": "Performance becomes optional. The other party may object to losing a firm commitment.",
+      "noPromise": "The other party can choose whether to perform. Check which steps depend on this promise.",
+      "duty": "An option becomes a duty. Confirm the resources needed to meet it.",
+      "promise": "The other party now commits to perform. Check what happens if it fails.",
+      "soleExit": "Only this party has the stated right to end the agreement. The other side may seek a matching right.",
+      "noExit": "Only the other party has this exit right. Ask for the same notice terms.",
+      "sharedExit": "This party gains the same right to end the agreement on notice.",
+      "sharedRisk": "The other party gains an exit right. Check how work and payment would be settled."
+    },
     "open": "Try new wording",
     "title": "Change preview",
     "private": "Private · The contract stays unchanged",
