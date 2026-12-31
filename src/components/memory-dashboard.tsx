@@ -6,7 +6,9 @@ import { ArrowRight, BookOpen, CircleAlert, FileCheck2, LockKeyhole, RefreshCw, 
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { contractTest } from "@/app/workspace/contract-test"
-import { recheck, reloadDashboard } from "@/app/workspace/[organisationId]/memory/actions"
+import { checkImpact, recheck, reloadDashboard } from "@/app/workspace/[organisationId]/memory/actions"
+import { MemoryImpact, impactTarget, matchCount } from "./memory-impact"
+import type { ImpactScan, RunImpact } from "@/lib/memory-impact"
 import type { DashboardData, ProfileFact, RunBatch } from "@/lib/memory-dashboard"
 import { FactCard, type ChangeMemory } from "./memory-facts"
 import { linkedTo, MemoryRechecks } from "./memory-rechecks"
@@ -30,6 +32,8 @@ export function MemoryDashboard({ initial, organisationId, editorId }: {
   const [busy, setBusy] = useState(false)
   const [concealed, hide] = useState(false)
   const [generation, reset] = useState(0)
+  const [scan, setScan] = useState<ImpactScan>()
+  const [analysing, showImpact] = useState(false)
   const lock = useRef(false)
   const returned = useRef(false)
 
@@ -48,7 +52,11 @@ export function MemoryDashboard({ initial, organisationId, editorId }: {
         refresh = returned.current = false
         const next = await reloadDashboard(organisationId, editorId).catch(() => null)
         setData(next)
-        if (!next || (!keepResults && !external) || (external && JSON.stringify(next) !== JSON.stringify(data))) reset(n => n + 1)
+        if (!next || (!keepResults && !external) || (external && JSON.stringify(next) !== JSON.stringify(data))) {
+          reset(n => n + 1)
+          setScan(undefined)
+          showImpact(false)
+        }
         if (!next || !next.facts.some(f => f.id === linked)) link(undefined)
         if (profile && profile !== "company" && !next?.clients.some(c => c.id === profile)) setProfile("")
       }
@@ -85,8 +93,33 @@ export function MemoryDashboard({ initial, organisationId, editorId }: {
     const ok = result?.status === "memory" || result?.status === "saved"
     if (!ok) fail(operation.action === "save" ? ct("error." + (result?.status ?? "unavailable")) :
       ct("memory." + (result?.status ?? "unavailable")))
+    if (result?.status === "memory" && operation.action === "remember" && operation.ref) {
+      const updated = result.facts.find(row => row.id === operation.ref?.id)
+      if (updated) {
+        await discover({ projectId: item.projectId, contractId: item.contractId, ...updated }, false)
+        return ok
+      }
+    }
     await finish(true)
     return ok
+  }
+
+  async function discover(fact: Omit<ProfileFact, "history">, open: boolean) {
+    if (open && !begin()) return
+    const result = await checkImpact(organisationId, editorId, { action: "scan", target: impactTarget(fact) }).catch(() => null)
+    setScan(result?.status === "scanned" ? result : undefined)
+    showImpact(open && result?.status === "scanned")
+    if (result?.status !== "scanned") fail(t("impact.scanFailed"))
+    await finish(!open || result?.status !== "scanned", true)
+  }
+
+  const runImpact: RunImpact = async operation => {
+    if (!begin()) return { status: "duplicate" }
+    const result = await checkImpact(organisationId, editorId, operation).catch(() => ({
+      status: operation.action === "analyse" && operation.approval ? "uncertain" as const : "unavailable" as const,
+    }))
+    await finish(result.status === "saved", true)
+    return result
   }
 
   const batch: RunBatch = async request => {
@@ -100,6 +133,8 @@ export function MemoryDashboard({ initial, organisationId, editorId }: {
 
   function navigate(target: Tab, fact?: ProfileFact) {
     setTab(target)
+    setScan(undefined)
+    showImpact(false)
     prioritise(false)
     link(fact?.id)
     search("")
@@ -123,10 +158,11 @@ export function MemoryDashboard({ initial, organisationId, editorId }: {
   const pairs = conflicts.filter(({ left, right }) => matches(byId.get(left)!) || matches(byId.get(right)!))
   const attention = agreements.filter(row => row.tests.some(test => test.impact.reasons.length))
   const counts = { facts: facts.length, conflicts: conflicts.length, checks: agreements.length }
+  const scanned = scan && byId.get(scan.current.id)
   function card(fact: ProfileFact) {
     const linked = agreements.filter(row => row.tests.some(test => linkedTo(row, fact, test))).length
     return <FactCard key={fact.id + fact.version} fact={fact} name={nameOf(fact)} change={change}
-      linked={linked} openTests={() => navigate("checks", fact)} />
+      linked={linked} openTests={() => navigate("checks", fact)} impact={() => void discover(fact, true)} />
   }
 
   return <section className="memory-dashboard md-stack" aria-busy={busy}>
@@ -139,6 +175,9 @@ export function MemoryDashboard({ initial, organisationId, editorId }: {
     </header>
     {error && <p role="alert" className="md-warning">{error}</p>}
     <div className="md-stack" inert={busy || concealed} style={concealed ? { visibility: "hidden" } : undefined}>
+      {analysing && scan && scanned && scanned.version === scan.current.version ?
+        <MemoryImpact scan={scan} fact={scanned} name={nameOf(scanned)} run={runImpact}
+          close={() => { showImpact(false); setScan(undefined) }} /> : <>
       <nav className="md-tabs" aria-label={t("title")}>
         {(Object.keys(tabs) as Tab[]).map(key => {
           const Icon = tabs[key]
@@ -146,6 +185,14 @@ export function MemoryDashboard({ initial, organisationId, editorId }: {
             onClick={() => navigate(key)}><Icon size={18} aria-hidden="true" />{t(key)}<span>{counts[key]}</span></button>
         })}
       </nav>
+      {scan && scanned?.version === scan.current.version && <div className="md-panel md-entry" data-mi-notice="">
+        <div className="md-row md-between">
+          <div><strong>{t("impact.updated")}</strong><p className="md-meta">{t("impact.found", matchCount(scan))}</p></div>
+          <Button type="button" data-mi-show="" onClick={() => showImpact(true)}>
+            {t("impact.title")}<ArrowRight data-icon="inline-end" aria-hidden="true" />
+          </Button>
+        </div>
+      </div>}
       <div className="md-tools">
         <label className="md-search"><Search size={17} aria-hidden="true" />
           <input type="search" data-md-search="" value={query} onChange={e => search(e.target.value)}
@@ -180,6 +227,7 @@ export function MemoryDashboard({ initial, organisationId, editorId }: {
             <p className="md-meta">{t(tab === "facts" ? "hint" : "conflictHint")}</p>
           </aside>
         </div>}
+      </>}
     </div>
   </section>
 }

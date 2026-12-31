@@ -2,7 +2,7 @@
 "use client"
 
 import { useState } from "react"
-import { ArrowRight, Building2, ChevronDown, History, Pencil, UsersRound } from "lucide-react"
+import { ArrowRight, Building2, ChevronDown, History, Network, Pencil, UsersRound } from "lucide-react"
 import { useFormatter, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import type { MemoryFact, TestOperation } from "@/lib/contract-tests"
@@ -29,8 +29,8 @@ export function Version({ fact }: { fact: MemoryFact }) {
   })}</time>
 }
 
-export function FactCard({ fact, name, linked, openTests, change }: {
-  fact: ProfileFact; name: string; linked: number; openTests: () => void; change: ChangeMemory
+export function FactCard({ fact, name, linked, openTests, change, impact }: {
+  fact: ProfileFact; name: string; linked: number; openTests: () => void; change: ChangeMemory; impact: () => void
 }) {
   const t = useTranslations("memoryDashboard")
   const ct = useTranslations("contractTests")
@@ -82,9 +82,14 @@ export function FactCard({ fact, name, linked, openTests, change }: {
         {linked ? <button type="button" className="md-link" onClick={openTests}>
           {t("linked", { count: linked })}<ArrowRight size={14} aria-hidden="true" /></button> :
           <span className="md-meta">{t("unlinked")}</span>}
-        <Button data-md-edit="" type="button" variant="ghost" size="sm" onClick={() => edit(true)}>
-          <Pencil data-icon="inline-start" aria-hidden="true" />{ct("memory.edit")}
-        </Button>
+        <div className="md-row">
+          <Button data-mi-open="" type="button" variant="outline" size="sm" onClick={impact}>
+            <Network data-icon="inline-start" aria-hidden="true" />{t("impact.title")}
+          </Button>
+          <Button data-md-edit="" type="button" variant="ghost" size="sm" onClick={() => edit(true)}>
+            <Pencil data-icon="inline-start" aria-hidden="true" />{ct("memory.edit")}
+          </Button>
+        </div>
       </div>
     </>}
     {fact.version > 1 && <details>

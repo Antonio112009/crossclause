@@ -1,0 +1,43 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.mi-root { min-width: 0; }
+.mi-root [tabindex="-1"] { scroll-margin: 24px; outline: none; }
+.mi-root .md-panel, .mi-root .md-entry { min-width: 0; }
+.mi-root .md-agreement { padding-block: 15px; }
+.mi-root .md-check { font-size: 14px; }
+.mi-root .md-side .md-link { margin-block: 7px; }
+.mi-root .md-action { font-size: 13px; }
+.mi-root .md-action span:last-child { color: var(--soft); font-weight: 450; }
+.mi-delta, .mi-effects, .mi-diff {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+}
+.mi-delta { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; }
+.mi-delta > svg { color: var(--primary); }
+.mi-delta > div, .mi-effects > div, .mi-diff > div, .mi-root blockquote {
+  display: grid; align-content: start; gap: 5px; padding: 13px 16px; background: var(--muted); border-radius: 9px;
+}
+.mi-delta > div { display: block; height: 100%; }
+.mi-delta > div:first-child, .mi-root blockquote { background: #f5f7fa; }
+.mi-delta > div:last-child strong { color: var(--primary); }
+.mi-delta .md-fact-text { margin-top: 6px; }
+.mi-delta .md-fact-text p { font-size: 15px; }
+.mi-option {
+  display: flex; align-items: center; gap: 12px; padding-inline: var(--md-pad); border-top: 1px solid var(--border);
+}
+.mi-option > label { flex: 1; padding-block: 14px; cursor: pointer; }
+.mi-option > a { padding: 8px; }
+.mi-option:last-child { border-radius: 0 0 13px 13px; }
+.mi-option[data-chosen=true], .mi-option:hover { background: var(--muted); }
+.mi-option:has(input:disabled) label { cursor: default; color: var(--soft); }
+.mi-clause, .mi-diff :is(del, ins) { white-space: pre-wrap; font: 16px/1.5 var(--serif); color: var(--document-ink); }
+.mi-diff > div:first-child { background: #fff3ef; color: #8d3927; }
+.mi-diff > div:last-child { background: #e9f7f1; color: #1d674d; }
+.mi-diff ins { text-decoration: none; }
+.mi-level { font-size: 12px; padding: 3px 8px; border-radius: 6px; color: var(--primary); background: var(--muted); }
+[data-mi-risk=high] .mi-level { color: #952f29; background: #fce8e5; }
+[data-mi-risk=medium] .mi-level { color: #85480b; background: #fff0d4; }
+.mi-root .md-receipt pre { overflow-wrap: anywhere; }
+.mi-root .md-side [data-mi-total] { font-size: 21px; color: var(--primary); }
+@media (max-width: 740px) {
+  .mi-delta, .mi-effects, .mi-diff { grid-template-columns: minmax(0,1fr); }
+  .mi-delta > svg { justify-self: center; transform: rotate(90deg); }
+}
