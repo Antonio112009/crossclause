@@ -29,7 +29,7 @@ function Quote({ before, words, after }: LinkQuote) {
 }
 
 /** Shows one clause between the clauses it relies on and the clauses that depend on it. Choosing a neighbour puts it in the middle. */
-export function LinkExplorer({ map, start, own, listed = map.contracts, header, note, open, discuss, refresh, focusStart = false }: {
+export function LinkExplorer({ map, start, own, listed = map.contracts, header, note, open, discuss, refresh, focusStart = false, compare }: {
   map: ProjectMap
   start?: NodeKey
   /** The contract on screen, which needs no name beside its clauses. */
@@ -41,10 +41,11 @@ export function LinkExplorer({ map, start, own, listed = map.contracts, header, 
   refresh?: () => void
   open: (key: NodeKey, title: string) => ReactNode
   focusStart?: boolean
+  compare?: boolean
 }) {
   const { contracts, links, unresolved } = map
   const [graph, setGraph] = useState(true)
-  const [initialTrial, setInitialTrial] = useState<NodeKey>()
+  const [initialTrial, setInitialTrial] = useState<NodeKey | undefined>(compare ? start : undefined)
   const trialText = useTranslations("wordingTrial")
   const t = useTranslations("linkMap")
   const typeText = useTranslations("clauseLink.relationships")

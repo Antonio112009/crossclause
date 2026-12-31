@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react"
 import { flushSync } from "react-dom"
 import { Columns2, Plus, X } from "lucide-react"
 import { useTranslations } from "next-intl"
@@ -234,7 +234,8 @@ export function useContractTabs(scope: ContractTabStrip | undefined, projectHref
   return { tabs, open, add, close, blockedAction: unsaved ? blockedAction : undefined }
 }
 
-export function ContractTabs({ scope, projectHref, navigation }: {
+export function ContractTabs({ scope, projectHref, navigation, children }: {
+  children?: ReactNode
   scope: ContractTabStrip
   projectHref: string
   navigation: ReturnType<typeof useContractTabs>
@@ -290,6 +291,7 @@ export function ContractTabs({ scope, projectHref, navigation }: {
     </ul>
     {current && <a className={buttonVariants({ size: "sm", variant: "ghost", className: "contract-tab-new" })} href={newTab} aria-label={text("newTab")} title={text("newTabHint")}
       onClick={event => follow(event, add)}><Plus aria-hidden="true" /><span>{text("newTab")}</span></a>}
+    {children}
     {blockedAction && <p role="status">{t(blockedAction === "close" ? "tabCloseBlocked" : "tabSwitchBlocked")}</p>}
   </nav>
 }

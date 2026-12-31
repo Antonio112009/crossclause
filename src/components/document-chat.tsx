@@ -3,8 +3,9 @@
 
 import { useEffect, useId, useRef, useState } from "react"
 import { flushSync } from "react-dom"
-import { Menu } from "@base-ui/react/menu"
-import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, Brain, ChevronDown, ChevronUp, Columns2, FileCheck2, FileSearch, Link2,
+import { ChatTools, type ChatAction } from "./chat-tools"
+import { suggestedChatActions } from "@/lib/chat-intent"
+import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, Brain, ChevronDown, ChevronRight, Columns2, FileCheck2, FileSearch, Link2,
   ListChecks, MessageSquare, MessageSquarePlus, MessagesSquare, PanelsLeftBottom, Scale, Search, Server, ShieldAlert,
   TextQuote, X } from "lucide-react"
 import { useFormatter, useTranslations } from "next-intl"
@@ -84,8 +85,9 @@ function ProcessingDetails(question: Omit<ConversationQuestion, "id">) {
   </details>
 }
 
-export function DocumentChat({ source, hidden, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
+export function DocumentChat({ source, workspaceActions, hidden, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
   editor, agentTarget, onRevision, saved, showReview, revealSheet, focusLayout, onlineResearch }: {
+  workspaceActions: ChatAction[]
   onlineResearch?: boolean
   focusLayout?: { active: boolean; toggle: () => void }
   editor: Editor | null
@@ -107,6 +109,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
   browse: (passage: ChatPassage, origin: HTMLButtonElement) => void
 }) {
   const t = useTranslations("documentChat")
+  const actionText = useTranslations("editorActions")
   const modelT = useTranslations("modelChat")
   const researchT = useTranslations("legalResearch")
   const reviewT = useTranslations("agreementReview")
@@ -133,7 +136,7 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
   const [search, setSearch] = useState("")
   const [searching, setSearching] = useState(false)
   const searchButton = useRef<HTMLButtonElement>(null)
-  const toolsPortal = useRef<HTMLDivElement>(null)
+  const [dismissed, setDismissed] = useState<string>()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [attempt, setAttempt] = useState(0)
   const [problem, setProblem] = useState<"loadFailed" | "startFailed" | "sendFailed">()
@@ -213,7 +216,6 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
     modelDraft?.agent ? "edit" : "question"
   const taskLabel = { attack: attackT("action"), review: reviewT("action"), research: researchT("action"),
     edit: modelT("agent"), question: questionLabel }
-  const hasTools = canEdit || canResearch || canReview || canSimulate
   function chooseTask(next: typeof task) {
     if (!current || !modelOptions || busy) return
     if (next === "attack") return startAttack()
@@ -235,12 +237,53 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
     setModelMode(true)
   }
   const tools = [
-    { task: "question", icon: MessageSquare, available: activeModel },
+    { task: "question", icon: MessageSquare, available: !!modelOptions },
     { task: "edit", icon: ListChecks, available: canEdit },
     { task: "research", icon: Scale, available: canResearch },
     { task: "review", icon: FileSearch, available: canReview },
     { task: "attack", icon: ShieldAlert, available: canReview },
   ] as const
+  const actions: ChatAction[] = []
+  const modelKeywords = {
+    question: "ask question model ai модель вопрос ии", edit: "agent edits rewrite редактировать переписать",
+    attack: "attack my contract challenge атака оппонент", research: "research legal law case закон судебные дела",
+    review: "review risks contradictions проверка договора риски противоречия",
+  }
+  for (const { task: id, icon, available } of tools) {
+    if (!available || (activeModel && task === id)) continue
+    const hint = id !== "question" && !saved ? modelT("saveFirst") :
+      id === "research" && !clause ? actionText("clauseNeeded") : undefined
+    actions.push({ id, icon, group: actionText("models"), label: taskLabel[id], description: actionText(id + "Help"),
+      keywords: modelKeywords[id], disabled: !!hint, hint, run: () => chooseTask(id) })
+  }
+  if (current && canSimulate) actions.push({
+    id: "simulation", group: actionText("models"), label: simulationT("title"), icon: MessagesSquare,
+    keywords: "dispute simulation спор симуляция", description: actionText("simulationHelp"),
+    run: () => setSimulation({ conversation: current.id }),
+  })
+  if (agentTarget) actions.push({
+    id: "sources", group: actionText("context"), label: sourcesT("title"), icon: BookOpen,
+    keywords: "saved sources citations источники ссылки", description: actionText("sourcesHelp"),
+    run: () => setShowSources(true),
+  })
+  function openMemory() {
+    if (current && saved && !busy) setMemory({ session: current.id, message: task === "question" ? modelDraft?.question ?? draft : "" })
+  }
+  if (modelOptions && extractMemory && manageMemory) actions.push({
+    id: "memory", group: actionText("context"), label: memoryT("open"), icon: Brain,
+    keywords: "memory client facts память факты", description: actionText("memoryHelp"),
+    disabled: !saved, hint: modelT("saveFirst"), run: openMemory,
+  })
+  actions.push(...workspaceActions.filter(action => action.id !== "chat"))
+  const availableActions = new Map(actions.filter(action => !action.disabled).map(action => [action.id, action]))
+  const shortcuts = [canReview ? "review" : "overview", "map", canEdit ? "edit" : "checks"]
+    .flatMap(key => availableActions.get(key) ?? [])
+  const lastLocal = !activeModel && !current?.messages.at(-1)?.usage ? current?.messages.at(-2) : undefined
+  const input = modelDraft?.question ?? (text || (lastLocal?.role === "user" ? lastLocal.text : ""))
+  const suggested = !busy && !searching && task === "question" && input.trim()
+    ? suggestedChatActions(input, new Set(availableActions.keys())) : []
+  const suggestionKey = [current?.id, activeModel ? "model" : "local", ...suggested].join(":")
+  const suggestions = dismissed === suggestionKey ? [] : suggested.flatMap(key => availableActions.get(key) ?? [])
   const prompts = [
     { icon: TextQuote, text: t("quoteClause"), available: Boolean(clause) },
     { icon: Link2, text: t("showLinks"), available: Boolean(clause) },
@@ -503,7 +546,18 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
           <div className="chat-discussion">
             {!activeModel && !current.messages.length && !draft && <div role="group" aria-label={t("assistant")} className="grid gap-2">
               <div className="chat-welcome">
-                <h3>{t("localScope")}</h3>
+                <h3>{actionText("start")}</h3>
+              </div>
+              <div className="chat-shortcuts">
+                {shortcuts.map(({ id, icon: Icon, label, description, run }) =>
+                  <button key={id} type="button" aria-label={label} disabled={busy} onClick={run}>
+                    <Icon size={17} aria-hidden="true" />
+                    <span>{label}<small>{description}</small></span>
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </button>)}
+              </div>
+              <div className="chat-welcome chat-local-prompts">
+                <h4>{t("localScope")}</h4>
                 <p>{t("numberedExample")}</p>
               </div>
               {prompts.filter(prompt => prompt.available).map(({ icon: Icon, text }) =>
@@ -559,38 +613,25 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
               </li>)}
             </ol>
           </div>
-          <div ref={toolsPortal} />
           <div className="chat-compose-area">
-            {modelOptions && <div className="chat-mode-bar">
-              {hasTools && <Menu.Root modal={false}>
-                <Menu.Trigger disabled={busy} render={<Button variant="ghost" size="sm" type="button" />}>
-                  <span>{task === "question" ? t("tools") : taskLabel[task]}</span>
-                  <ChevronUp data-icon="inline-end" aria-hidden="true" />
-                </Menu.Trigger>
-                <Menu.Portal container={toolsPortal}>
-                  <Menu.Positioner side="top" align="start" sideOffset={6} collisionPadding={8} className="z-10">
-                    <Menu.Popup className="chat-tool-menu" aria-label={t("tools")}
-                      onKeyDown={event => { if (event.key === "Escape") event.stopPropagation() }}>
-                      {tools.map(({ task: action, icon: Icon, available }) => available && action !== task &&
-                        <Menu.Item key={action} disabled={busy || (action !== "question" && !saved) || (action === "research" && !clause)}
-                          title={action !== "question" && !saved ? modelT("saveFirst") : undefined}
-                          onClick={() => chooseTask(action)}>
-                          <Icon size={16} aria-hidden="true" />{taskLabel[action]}
-                        </Menu.Item>)}
-                      {canSimulate && <Menu.Item disabled={busy} onClick={() => setSimulation({ conversation: current.id })}>
-                        <MessagesSquare size={16} aria-hidden="true" />{simulationT("title")}
-                      </Menu.Item>}
-                    </Menu.Popup>
-                  </Menu.Positioner>
-                </Menu.Portal>
-              </Menu.Root>}
-              {extractMemory && manageMemory && <Button type="button" variant="ghost" size="sm"
+            {suggestions.length > 0 && <div className="chat-suggestions" role="group" aria-label={actionText("suggested")}>
+              {suggestions.map(({ id, label, run, icon: Icon }) =>
+                <Button variant="ghost" type="button" size="sm" key={id} onClick={run}>
+                  <Icon data-icon="inline-start" aria-hidden="true" />{label}
+                </Button>)}
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={actionText("dismiss")}
+                onClick={() => setDismissed(suggestionKey)}><X aria-hidden="true" /></Button>
+            </div>}
+            <div className="chat-mode-bar">
+              <ChatTools actions={actions} label={modelOptions ? t("tools") : actionText("localTools")}
+                placeholder={actionText("find")} empty={actionText("empty")} close={actionText("close")} disabled={busy} />
+              {modelOptions && extractMemory && manageMemory && <Button type="button" variant="ghost" size="sm"
                 ref={memoryButton} data-smart-open="" disabled={busy || !saved} aria-label={memoryT("open")}
                 title={saved ? memoryT("title") : modelT("saveFirst")}
-                onClick={() => setMemory({ session: current.id, message: task === "question" ? modelDraft?.question ?? draft : "" })}>
+                onClick={openMemory}>
                 <Brain data-icon="inline-start" aria-hidden="true" /><span>{memoryT("open")}</span>
               </Button>}
-              {activeModel ? <Button size="sm" variant="ghost" type="button" aria-label={modelT("back")} title={modelT("back")}
+              {modelOptions && (activeModel ? <Button size="sm" variant="ghost" type="button" aria-label={modelT("back")} title={modelT("back")}
                 disabled={busy} onClick={() => {
                   setAttackSession(undefined)
                   setModelMode(false)
@@ -599,15 +640,16 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
                 <ArrowLeft data-icon="inline-start" aria-hidden="true" /><span>{t("local")}</span>
               </Button> : <Button size="sm" variant="outline" type="button" disabled={busy} onClick={() => chooseTask("question")}>
                 <span>{questionLabel}</span>
-              </Button>}
-            </div>}
-
+              </Button>)}
+            </div>
+            {task !== "question" && <div className="chat-current-task">{taskLabel[task]}</div>}
             {activeModel && modelDraft ? <ModelQuestionPanel key={current.id + ":" + task}
-              localDraft={task === "question" ? draft : ""}
+              localDraft={draft}
               options={activeModel} revision={revision} clause={clause}
               canResearch={canResearch} canReview={canReview} assessment={assessment}
               conversation={current.id} saved={saved} resumed={current.messages.some(message => message.usage)} pending={busy} setPending={setBusy}
               draft={modelDraft} update={value => {
+                setDismissed(undefined)
                 if (attacking) setAttackDrafts(previous => ({ ...previous, [current.id]: value }))
                 else setModelDrafts(previous => ({ ...previous, [current.id]: value }))
               }}
@@ -627,13 +669,19 @@ export function DocumentChat({ source, hidden, revision, clause, assessment, bro
               <p className="document-chat-scope" title={clause?.label}>{t("revision", { revision })}{clause && " · " + clause.label}</p>
               <label className="sr-only" htmlFor={messageId}>{t("message")}</label>
               <textarea id={messageId} ref={composer} value={draft} rows={3} maxLength={6000}
-                placeholder={current.messages.length ? t("followUp") : t("message")} disabled={busy} onChange={event => {
+                placeholder={current.messages.length ? t("followUp") : t("message")} disabled={busy} onKeyDown={event => {
+                  if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.nativeEvent.isComposing) return
+                  event.preventDefault()
+                  event.currentTarget.form?.requestSubmit()
+                }} onChange={event => {
                   const value = event.target.value
+                  setDismissed(undefined)
                   setDrafts(previous => ({ ...previous, [current.id]: value }))
                 }} />
               <div className="document-chat-actions">
                 <ProcessingDetails conversation={current.id} text={text} revision={revision} clause={clause?.id} />
-                <Button size="icon-sm" type="submit" aria-label={t("send")} title={t("send")} disabled={busy || !text}>
+                <Button size="icon-sm" type="submit" aria-label={t("send")} aria-keyshortcuts="Control+Enter Meta+Enter"
+                  title={t("send") + " (Ctrl/⌘ + Enter)"} disabled={busy || !text}>
                   <ArrowUp aria-hidden="true" />
                 </Button>
               </div>

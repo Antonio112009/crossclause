@@ -550,7 +550,7 @@ export function ContractTests(props: Props) {
   const tracking = useTestImpact({ ...props, revision: props.saved.revision, open: !!host })
   const description = useId()
   return <div className="scenario-launch">
-    <Button type="button" variant="outline" data-test-open="" aria-haspopup="dialog" aria-describedby={description}
+    <Button type="button" variant="outline" data-test-open="" data-check-tool="tests" aria-haspopup="dialog" aria-describedby={description}
       onClick={event => setHost(event.currentTarget.closest(".workspace") ?? document.body)}>
       <FlaskConical data-icon="inline-start" aria-hidden="true" /><span>{t("title")}</span>
       <ChevronRight data-icon="inline-end" aria-hidden="true" />

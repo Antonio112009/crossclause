@@ -1,0 +1,61 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.chat-tool-menu {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(24rem, var(--available-width));
+  max-height: min(30rem, var(--available-height));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 10px 32px color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+.chat-tool-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--soft);
+}
+.chat-tool-search > :is(input, svg) { grid-area: 1 / 1; }
+.chat-tool-search > svg { margin-inline-start: 10px; pointer-events: none; position: relative; }
+.document-chat .chat-tool-search input[type="search"] {
+  padding-inline-start: 33px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.chat-tool-menu [role="menu"] { overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 6px; }
+.chat-tool-heading { margin: 10px 10px 3px; font-size: 12px; color: var(--soft); font-weight: 600; }
+.chat-tool-menu [role="menuitem"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  width: 100%;
+  text-align: start;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.chat-tool-menu [role="menuitem"] > svg { flex: none; color: var(--primary); margin-top: 2px; }
+.chat-tool-menu [role="menuitem"] small {
+  display: block;
+  font-size: 12px;
+  color: var(--soft);
+  font-weight: 400;
+  margin-top: 2px;
+}
+.chat-tool-menu [role="menuitem"]:enabled:is(:hover, :focus-visible) { background: var(--muted); color: var(--primary); }
+.chat-tool-menu [role="menuitem"]:focus-visible { outline-offset: -2px; }
+.chat-tool-menu [role="menuitem"]:disabled { color: var(--soft); cursor: default; }
+.chat-tool-menu [role="menuitem"]:disabled > svg { color: inherit; }
+.chat-tool-menu [role="status"] { padding: 12px 16px 18px; color: var(--soft); }
+@media (pointer: coarse) {
+  .document-chat .chat-tool-search input[type="search"] { font-size: 16px; }
+}
