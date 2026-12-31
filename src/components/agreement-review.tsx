@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useRef, useState } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { Check, MessagesSquare, RotateCcw, TextSearch, X } from "lucide-react"
 import { EditComparison } from "@/components/agent-edit-cards"
@@ -22,6 +22,7 @@ type Controls = {
   busy: boolean
   browse: (passage: ChatPassage, origin: HTMLButtonElement) => void
   simulate?: (seed: SimulationSeed) => void
+  followUp?: (finding: ReviewFinding) => ReactNode
   decide: (finding: string, status: Decision, reason?: string) => Promise<Outcome>
 }
 
@@ -120,6 +121,7 @@ function Finding({ finding, stale, browse, attack, ...controls }: Controls & { f
       <EditComparison edit={edit} />
       {edit.proposalNumber !== undefined && <p className="document-chat-speaker">{edits("proposal", { number: edit.proposalNumber })}</p>}
     </div>)}
+    {status !== "stale" && controls.followUp?.(finding)}
     {status === "pending" && (controls.canDecide
       ? <GroupDecision key={controls.revision} {...controls} finding={finding} problem={setIssue} />
       : <p className="document-chat-speaker">{model("saveFirst")}</p>)}

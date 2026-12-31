@@ -38,6 +38,9 @@ if (process.env.CROSSCLAUSE_FIXTURE_SERVER_LOG) globalThis.fetch = async (input,
   const payload = allowed ? await request.json() : null
   appendFileSync(journal, JSON.stringify({ method, url, redirect, payload }) + "\n")
   if (!allowed) return new Response(null, { status: 403 })
+  const answer = payload.instructions.includes("Agent task: recheck.")
+    ? { summary: "The invoice periods agree. Check the deadline for approval.", findings: [findings[1]] }
+    : { summary, findings }
   return Response.json({ model: payload.model, status: "completed", usage: { input_tokens: 850, output_tokens: 390 },
-    output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify({ summary, findings }) }] }] })
+    output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(answer) }] }] })
 }

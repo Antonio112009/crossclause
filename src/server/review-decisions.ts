@@ -97,7 +97,7 @@ export async function loadReviewDecisions(client: PoolClient, scope: ContractSco
 
 type Turn = { head: number; revision: number; review: ContractReview; model: string; draft: string }
 
-async function currentWording(client: PoolClient, keys: string[], turn: Turn, finding: ReviewFinding,
+export async function currentReviewDraft(client: PoolClient, keys: string[], turn: Turn, finding: ReviewFinding,
   resolved: Map<string, ReviewFinding>) {
   const draft = readDraft(turn.draft)
   let current = draft
@@ -121,15 +121,19 @@ async function currentWording(client: PoolClient, keys: string[], turn: Turn, fi
   }
   const outline = clauseOutline(draft)
   const latestOutline = current === draft ? outline : clauseOutline(current)
-  return finding.evidence.every(({ clause, quote }) => {
+  const intact = finding.evidence.every(({ clause, quote }) => {
     if (!draft.clauses[clause] || !current.clauses[clause]) return false
     const original = excerpt(draft.clauses[clause], outline)
     return original.includes(quote) && (current === draft || original === excerpt(current.clauses[clause], latestOutline))
   }) && finding.edits.every(edit => readClauseProposalPassage(draft, edit.clause, edit)?.quote === edit.original &&
     (current === draft || readClauseProposalPassage(current, edit.clause, edit)?.quote === edit.original))
+  return intact && current
 }
 
-export async function decideReviewFinding(pool: Pool, scope: ContractScope, input: ReviewDecision): Promise<ReviewDecisionResult> {
+type RecheckGuard = { created: string; version: number; expires: number }
+
+export async function decideReviewFinding(pool: Pool, scope: ContractScope, input: ReviewDecision,
+  guard?: RecheckGuard): Promise<ReviewDecisionResult> {
   if (!documentConversationsEnabled()) return { status: "unavailable" }
   if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(key => !decisionKeys.has(key)) ||
       ![input.conversation, input.turn, input.finding].every(identifier) ||
@@ -139,6 +143,17 @@ export async function decideReviewFinding(pool: Pool, scope: ContractScope, inpu
   const keys = [scope.organisationId, scope.projectId, scope.contractId, scope.actorId]
   if (!keys.every(identifier)) return { status: "unavailable" }
   return withOrganisationWrite<ReviewDecisionResult>(pool, scope, async client => {
+    // A combined decision has a separately priced follow-up. Check the grant
+    // under the same lock order as model admission before changing any text.
+    if (guard) {
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended('organisation-member-revocation:' || $1::uuid::text, 0))",
+        [scope.organisationId])
+      const authorised = await client.query(`
+        SELECT FROM crossclause.project_ai_policy($1, $2)
+        WHERE version = $3 AND purposes @> ARRAY['review', 'drafting'] AND fields @> ARRAY['question', 'document']
+      `, [scope.organisationId, scope.projectId, guard.version])
+      if (!authorised.rowCount) return { status: "stale" }
+    }
     const { rows: [turn] } = await client.query<Turn>(`
       SELECT c.head_revision AS head, t.revision, t.contract_review AS review,
         t.model_usage->>'model' AS model, source.draft::text AS draft
@@ -147,9 +162,10 @@ export async function decideReviewFinding(pool: Pool, scope: ContractScope, inpu
       JOIN crossclause.contract_revision source USING (organisation_id, project_id, contract_id, revision)
       WHERE (c.organisation_id, c.project_id, c.contract_id, t.actor_id, t.conversation_id, t.request_id) = ($1, $2, $3, $4, $5, $6)
         AND t.contract_review IS NOT NULL AND t.model_usage->>'model' IS NOT NULL
+        AND ($7::text IS NULL OR extract(epoch FROM c.created_at)::text = $7)
         AND crossclause.can_edit_project($1, $2) AND crossclause.can_discuss_contract($1, $2, $3)
       FOR UPDATE OF c
-    `, [...keys, input.conversation, input.turn])
+    `, [...keys, input.conversation, input.turn, guard?.created ?? null])
     if (!turn || !validReviewGroups(turn.review, turn.revision)) return { status: "unavailable" }
     const finding = turn.review.findings.find(item => item.id === input.finding.toLowerCase())
     if (!finding?.edits.length) return { status: "unavailable" }
@@ -161,6 +177,8 @@ export async function decideReviewFinding(pool: Pool, scope: ContractScope, inpu
     const resolved = await loadReviewDecisions(client, scope, [{ ...turn, usage: { model: turn.model } }])
     const prior = resolved.get(finding.id)
     if (prior) {
+      // A concurrent acceptance must not start another paid recheck.
+      if (guard) return { status: "stale" }
       // The decision engine checks the original revision, outcome, author and reason on retry.
       const previous = await decide(client)
       if (previous.status !== "saved") return { status: "stale" }
@@ -168,7 +186,8 @@ export async function decideReviewFinding(pool: Pool, scope: ContractScope, inpu
       return { ...previous, numbers }
     }
     if (input.revision !== turn.head || turn.head < turn.revision ||
-        !await currentWording(client, keys, turn, finding, resolved)) return { status: "stale" }
+        !await currentReviewDraft(client, keys, turn, finding, resolved) ||
+        (guard && Date.now() >= guard.expires)) return { status: "stale" }
 
     // Logical conflicts return a result rather than throwing. Discard every
     // proposal in this group even if only the last one could not be recorded.

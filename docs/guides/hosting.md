@@ -152,6 +152,15 @@ Back up the database and run the normal Compose migration through `0140` before 
 
 Migration `0140` reserves each completed step for one successor plan in the same private conversation. This prevents competing reviews from ignoring an unfinished charge. If interrupted, check the conversation, any dispute rounds and AI usage before starting a separate review. Keep the new table on rollback. No extra feature flags are required. An older web image may display separate summaries for linked plans. Stop active reviews before reverting the image and request fresh quotations after an upgrade.
 
+### Resolve conflicts and recheck the agreement
+
+Use **Resolve conflicts** in a new chat or under **Tools**. Typing “Fix conflicting invoice deadlines” also offers this action. The editor needs access to edit and discuss the agreement. Allow review and drafting for the project and enable the question and document fields. The existing model and chat settings apply. No additional service or migration is required.
+
+1. Give the agent a goal and any confirmed terms. Preview the request, model and maximum price. Starting the task sends the instructions and current saved agreement for one private review. If the agent asks a question, choose **Give instructions** and supply the decision. The next request does not automatically include the previous conversation.
+2. Compare the quoted evidence, proposed replacements and effects for each finding. **Review edits and recheck cost** shows one set together and checks its links. Inspect the sharing notice before making a decision. You can still decline the set or accept it without a recheck.
+3. Choose **Preview recheck and cost**. The server prepares the wording that would be saved and prices a fresh check with the original model settings. Confirm **Apply and recheck** to save that set as one attributed revision and then review the whole saved agreement. If the revision, permissions or price change, obtain a new preview.
+4. Compare the linked results in this conversation. A finding that cites a previous clause can be a different problem. If the check fails after the save, the revision remains. Check usage and the latest revision before choosing **Recheck saved revision**. This action previews a separate charge and cannot apply the edits again.
+
 <a id="legal-links"></a>
 ## Legal links beside the conversation
 

@@ -11,6 +11,17 @@
   height: 100%;
   line-height: 1.45;
 }
+.task-progress, .task-progress li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--soft);
+  font-size: 12px;
+}
+.task-progress [aria-current] { color: var(--primary); font-weight: 650; }
+.task-progress [aria-current] svg { color: var(--soft); }
+[data-task-interrupted] { max-height: 25%; overflow: auto; }
 .review-plan > header, .plan-answer > header, .plan-total, .plan-line {
   display: flex;
   align-items: center;

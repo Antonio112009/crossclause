@@ -8,7 +8,7 @@ import russian from "../../../src/i18n/messages/ru.json" with { type: "json" }
 test("AST-001 recognise the names of editor tools in either language", () => {
   for (const m of [english, russian]) {
     const labels = {
-      attack: m.contractAttack.action, simulation: m.simulation.title, review: m.agreementReview.action,
+      repair: m.agentTask.title, attack: m.contractAttack.action, simulation: m.simulation.title, review: m.agreementReview.action,
       edit: m.modelChat.agent, memory: m.smartMemory.open, sources: m.chatSources.title, research: m.legalResearch.action,
     }
     for (const key of ["overview", "map", "compare", "checks", "questions", "tests", "scenarios", "experience", "preview",
@@ -21,6 +21,7 @@ test("AST-001 recognise the names of editor tools in either language", () => {
 test("AST-001 recognise explicit English and Russian requests for editor tools", () => {
   for (const [intent, en, ru] of [
     ["research", "Find UK case law on payment", "Проверь пункт 5.3 по британскому праву"],
+    ["repair", "Fix conflicting payment deadlines", "Устрани противоречия в договоре"],
     ["review", "Review the entire agreement", "Найди противоречия между пунктами"],
     ["attack", "How could they challenge us?", "Где слабые места договора?"],
     ["simulation", "Simulate a dispute about delivery", "Смоделируй спор с клиентом"],
@@ -63,6 +64,7 @@ test("AST-001 ignore quoted, negated and unrelated wording while preserving dire
   for (const text of [
     "", "Payment is due after acceptance", "Who is the supplier?", "What is the contract value?",
     "The client must review the contract", "Клиент обязан проверить договор", "Maple Legal Ltd",
+    "Не исправляй противоречия", "Do not resolve conflicts", "«Исправь противоречия»",
     "Don't attack my contract and simulate a dispute", "Do not simulate a dispute", "Не переписывай документ",
     "Не запускай проверки и не переписывай документ", "Don’t review the contract",
     "«Атакуй договор»", "They said “review the agreement and rewrite clause 2”", '"Find risks',

@@ -3,6 +3,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { flushSync } from "react-dom"
+import { AgentTaskPane, TaskFollowUp, TaskOutcome, TaskProgress, taskErrors, type TaskEntry, type TaskStart, type TaskCompletion } from "./agent-task"
 import { ChatReviewPlan } from "./chat-review-plan"
 import { ReviewFollowUp } from "./review-follow-up"
 import { catalogue, checkpoint, reviewGroups, type RevisionChoice } from "@/lib/review-continuation"
@@ -12,7 +13,7 @@ import { ChatTools, type ChatAction } from "./chat-tools"
 import { suggestedChatActions } from "@/lib/chat-intent"
 import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, Brain, ChevronDown, ChevronRight, Columns2, FileCheck2, FileSearch, Link2,
   ListChecks, ListOrdered, MessageSquare, MessageSquarePlus, MessagesSquare, PanelsLeftBottom, Scale, Search, Server, ShieldAlert,
-  TextQuote, X } from "lucide-react"
+  TextQuote, WandSparkles, X } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { ModelQuestionPanel, reviewDraft, type ModelDraft } from "@/components/model-question"
@@ -118,6 +119,10 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
 }) {
   const t = useTranslations("documentChat")
   const planText = useTranslations("reviewPlan")
+  const taskText = useTranslations("agentTask")
+  const [execution, setExecution] = useState<TaskEntry>()
+  const [interruption, setInterruption] = useState<{ session: string; revision: number; message: string }>()
+  const taskTrigger = useRef<HTMLElement | null>(null)
   const [planning, setPlanning] = useState<{ session: string; initial: string; fromModel: boolean; choice?: RevisionChoice }>()
   const locale = useLocale() === "ru" ? "ru" : "en-GB"
   const [privateFindings, setPrivateFindings] = useState<Record<string, NegotiationFinding>>({})
@@ -291,6 +296,64 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
     keywords: "memory client facts память факты", description: actionText("memoryHelp"),
     disabled: !saved, hint: modelT("saveFirst"), run: openMemory,
   })
+  const canRepair = Boolean(agentTarget && canReview && canEdit && modelOptions?.fields.includes("question") &&
+    catalogue(confirmed, modelOptions, !!manageMemory, negotiation).review.length)
+  function openTask(start: TaskStart) {
+    if (!current || !canDecide || !canRepair || busy) return
+    taskTrigger.current = document.activeElement as HTMLElement | null
+    setExecution({ ...start, conversation: current.id, revision })
+  }
+  function closeTask() {
+    setExecution(undefined)
+    requestAnimationFrame(() => {
+      const button = taskTrigger.current
+      if (button?.isConnected && button.getClientRects().length) button.focus({ preventScroll: true })
+      else composer.current?.focus({ preventScroll: true })
+    })
+  }
+  function completeTask(result: TaskCompletion, goal: string) {
+    if (!execution || !current || execution.conversation !== current.id) return
+    const answered = result.conversation
+    const parent = current.id
+    setConversations(previous => previous?.map(session => {
+      if (session.id !== parent) return session
+      if (answered?.id === session.id) return answered
+      if (result.status !== "saved" || execution.action !== "apply") return session
+      return { ...session, messages: session.messages.map(item => item.turnId !== execution.turn || !item.review ? item : {
+        ...item, review: recordReviewDecision(item.review, execution.finding.id, "accepted", result.decision),
+      }) }
+    }))
+    if (result.status === "saved") {
+      if (result.update) onRevision(result.update)
+      if (result.problem || !result.update) {
+        const message = [
+          result.problem && taskText("savedWithoutCheck"),
+          result.problem && planText(taskErrors[result.problem]),
+          result.problem && result.pence !== undefined && planText("charge", {
+            cost: format.number(result.pence / 100, { style: "currency", currency: "GBP" }),
+          }),
+          !result.update && taskText("refresh"),
+        ].filter(Boolean).join(" ")
+        setInterruption({ session: parent, revision: result.decision.revision ?? revision, message })
+      } else setInterruption(undefined)
+    } else if (execution.action === "recheck") setInterruption(undefined)
+    if (execution.action === "repair" && goal.trim() && goal.trim() === text && !activeModel) {
+      setDrafts(previous => ({ ...previous, [parent]: "" }))
+    }
+    setExecution(undefined)
+    setSearch("")
+    setSearching(false)
+    setModelMode(false)
+    setAttackSession(undefined)
+    setReviewTurn(undefined)
+  }
+  if (canRepair && current) actions.push({
+    id: "repair", icon: WandSparkles, group: actionText("reviewGroup"), label: taskText("title"),
+    description: taskText("description"), keywords: "resolve contradictions agent task исправить противоречия согласовать правки",
+    disabled: !saved, hint: actionText("unsaved"), run: () => openTask({
+      action: "repair", initial: task === "question" ? input : "",
+    }),
+  })
   function openPlan() {
     if (!current || !agentTarget || busy || !saved) return
     closeSearch()
@@ -306,7 +369,7 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
   })
   actions.push(...workspaceActions.filter(action => action.id !== "chat"))
   const availableActions = new Map(actions.filter(action => !action.disabled).map(action => [action.id, action]))
-  const shortcuts = [canReview ? "review" : "overview", "map", canEdit ? "edit" : "checks"]
+  const shortcuts = [canReview ? "review" : "overview", "repair", "map", canEdit ? "edit" : "checks"]
     .flatMap(key => availableActions.get(key) ?? [])
   const lastLocal = !activeModel && !current?.messages.at(-1)?.plan && !current?.messages.at(-1)?.usage ? current?.messages.at(-2) : undefined
   const input = modelDraft?.question ?? (text || (lastLocal?.role === "user" ? lastLocal.text : ""))
@@ -349,6 +412,8 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
       flushSync(() => {
         setRestoring(true)
         setPrivateFindings({})
+        setExecution(undefined)
+        setInterruption(undefined)
         setPlanning(undefined)
         setMemory(undefined)
         setSimulation(undefined)
@@ -499,9 +564,14 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
           t(message.role === "user" ? "you" : "assistant")}
       </p>
       {message.research && <strong>{researchT("preliminary", { ids: message.research.sources.join(", ") })}</strong>}
+      {message.review?.task?.kind === "repair" && <TaskProgress stage="repair" />}
+      {current && message.review?.task?.kind === "recheck" &&
+        <TaskOutcome message={message} messages={current.messages} revision={revision} />}
       {message.review && message.usage && message.turnId
         ? <AgreementReview review={message.review} checked={message.usage.revision} summary={message.text} revision={revision}
           canDecide={canDecide} busy={busy} browse={browse}
+          followUp={canRepair && current ? finding => <TaskFollowUp message={message} messages={current.messages}
+            finding={finding} revision={revision} disabled={busy || !canDecide} open={openTask} /> : undefined}
           simulate={canSimulate && current ? seed => setSimulation({ conversation: current.id, seed }) : undefined}
           reuse={canReview && !attacking ? setup => startAttack({ setup, turn: message.turnId! }) : undefined}
           decide={(finding, status, reason) => decideReview(message.turnId!, finding, status, reason)} />
@@ -566,7 +636,10 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
           setPlanning(undefined)
           requestAnimationFrame(() => planButton.current?.focus({ preventScroll: true }))
         }} />}
-    <div className="document-chat-thread" hidden={showSources || !!memory || planOpen}
+    {execution && execution.conversation === current?.id && agentTarget && modelOptions && !restoring &&
+      <AgentTaskPane entry={execution} options={modelOptions} target={agentTarget} current={revision}
+        saved={saved && !hidden && canRepair} close={closeTask} complete={completeTask} />}
+    <div className="document-chat-thread" hidden={showSources || !!memory || planOpen || !!execution}
       data-empty-review={current && !current.messages.length && (modelDraft?.research || modelDraft?.consistency) ? true : undefined}>
       {(!conversations || restoring) && (problem === "loadFailed" ? <div>
         <p role="alert">{t("loadFailed")}</p>
@@ -634,6 +707,11 @@ export function DocumentChat({ source, document: confirmed, negotiation, workspa
         </form>}
         {current && <>
           {needle && !visible.length && <p role="status">{t("noMatches")}</p>}
+          {interruption?.session === current.id && <div className="plan-history" role="alert" data-task-interrupted="">
+            <strong>{planText("rev", { revision: interruption.revision })}</strong>
+            <p>{interruption.message}</p>
+            <Button type="button" variant="outline" size="sm" onClick={() => setInterruption(undefined)}>{taskText("dismiss")}</Button>
+          </div>}
           <div className="chat-discussion">
             {!activeModel && !current.messages.length && !draft && <div role="group" aria-label={t("assistant")} className="grid gap-2">
               <div className="chat-welcome">
