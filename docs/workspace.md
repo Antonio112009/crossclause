@@ -50,7 +50,8 @@ Imagine that the customer asks for delivery within ten days of signature. The su
 | How could the customer hold us to ten days? | [Attack My Contract](requirements/review.md#rev-012) | The strongest challenge, our defence and the missing evidence |
 | Let me defend our position | [Dispute Simulation](requirements/scenarios.md#sim-001) | Arguments over several rounds and a [separate assessment](requirements/scenarios.md#sim-002) |
 | Keep five days for production. Which wording works best? | [Smart Clause Optimisation](requirements/review.md#rev-018) | A comparison of delivery triggers, obligations on both sides and connected amendments |
-| Who will approve the colour proof? Save this for the team | [Decision from chat](requirements/assistant.md#ast-008) | A shareable question for review, with its source and owner |
+| Does the volume discount take this order below our minimum? | [Check the deal](requirements/negotiation.md#neg-005) | The net fee, the applicable company rule and links to the price and discount schedule |
+| Ask our manager to decide whether to accept that discount | [Assign a decision](requirements/review.md#rev-020) | A private question with the proposed recipient and a preview of what they will see |
 
 These are alternative next steps. An author can go directly to an option or leave the question open. Use the [map](requirements/connections.md#lnk-012) when the author asks how a term is connected. The [project summary](requirements/connections.md#lnk-005) provides the wider context. Neither detour is required to compare wording.
 

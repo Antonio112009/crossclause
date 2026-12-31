@@ -45,11 +45,11 @@ Use the same [printing agreement](workspace.md#one-question) throughout. These a
 | Order | Demonstration | Requirements |
 | --- | --- | --- |
 | 1 | Switch projects, return to the same paragraph and quote several passages in one unsent question | [Navigation](requirements/interface.md#ux-013), [selection](requirements/interface.md#ux-011), [references](requirements/assistant.md#ast-006) |
-| 2 | Ask a question without naming a tool, inspect the proposed scope and decline a paid step | [Task selection](requirements/assistant.md#ast-001), [chat](requirements/interface.md#ux-016) |
-| 3 | Return after a colleague's edit, inspect the difference, hand over a question and recheck only affected work | [Overview](requirements/review.md#rev-019), [decisions](requirements/review.md#rev-020) |
+| 2 | Ask in chat, inspect the suggested model and price, then step through or delegate the review | [Task selection](requirements/assistant.md#ast-001), [chat](requirements/interface.md#ux-016), [routing](requirements/models.md#mdl-002), [costs](requirements/models.md#mdl-004) |
+| 3 | Return after a colleague's edit, inspect the difference, assign a question and recheck only affected work | [Overview](requirements/review.md#rev-019), [decisions](requirements/review.md#rev-020) |
 | 4 | Follow one dependency at a readable scale, then inspect project summary versions | [Map](requirements/connections.md#lnk-012), [summaries](requirements/connections.md#lnk-005) |
 | 5 | Describe the deal by voice or text, populate a template and choose which facts to retain | [Dictation](requirements/interface.md#ux-018), [interview](requirements/assistant.md#ast-002), [memory](requirements/assistant.md#ast-003) |
-| 6 | Compare candidate wordings and accept the chosen clause and required amendments in one revision | [Balance and options](requirements/review.md#rev-018), [coordinated edits](requirements/assistant.md#ast-004) |
+| 6 | Check each alternative against company limits and accept the chosen set in one revision | [Policy](requirements/review.md#rev-009), [red lines](requirements/negotiation.md#neg-005), [balance and options](requirements/review.md#rev-018), [coordinated edits](requirements/assistant.md#ast-004) |
 
 Run the [integrated walkthrough](acceptance.md#p) before counting the routes as connected. Continue to track the remaining M1 work, including import, evidence and external tools, against the package exits above.
 
