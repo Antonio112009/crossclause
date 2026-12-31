@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { TaskMetadata } from "./agent-task.ts"
 import type { AttackSetup, Dispute } from "./contract-attack.ts"
 import type { AgentEdit } from "./agent-edits.ts"
 import type { ChatPassage } from "./document-conversation.ts"
@@ -16,6 +17,7 @@ export type ReviewFinding = {
   edits: AgentEdit[]
 }
 export type ContractReview = {
+  task?: TaskMetadata
   clauseCount: number
   attack?: AttackSetup & { focusLabel?: string }
   findings: ReviewFinding[]

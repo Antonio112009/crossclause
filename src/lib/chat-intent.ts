@@ -3,6 +3,8 @@
 // Each tool has two standalone names and a pattern for requests in context.
 // Specific tasks such as comparing a proposal take priority over general review.
 const tasks = [
+  ["repair", "resolve conflicts", "устранить противоречия",
+    /\b(?:resolve|reconcile|repair|fix|correct|align|harmonise|remove)\b.*\b(?:contradictions?|conflicts?|inconsistenc(?:y|ies)|terms|deadlines?|clauses?)\b|(?:устрани|исправь|разреши|согласуй|синхронизируй|приведи).*(?:противореч|несоответств|расхожден|конфликт|срок|между пункт|в соответствие)/u],
   ["scenarios", "scenario checks", "проверка сценариев",
     /\bscenarios?\b|сценари/u],
   ["simulation", "dispute simulation", "симуляция спора",
@@ -65,7 +67,7 @@ const requestWords = new Set([
   "attack challenge simulate model play remember save review research rewrite redraft edit rephrase reword amend analyse search summarise",
   "покажи поищи найди проверь сравни сверь запусти открой объясни предложи проведи как кто что какие какой где есть почему",
   "атакуй оспорь смоделируй разыграй симулируй запомни сохрани перепиши измени переформулируй исправь проанализируй",
-  "try optimise optimize попробуй оптимизируй",
+  "try optimise optimize resolve reconcile repair fix correct align harmonise remove попробуй оптимизируй устрани разреши согласуй синхронизируй приведи",
 ].flatMap(words => words.split(" ")))
 
 const negated = /(?:^| )(?:dont|do not|not to|never|without|не|без)(?: |$)/u

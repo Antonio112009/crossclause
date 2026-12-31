@@ -104,10 +104,11 @@ export async function recordModelTurn(pool: Pool, scope: ContractScope, input: M
       FROM crossclause.document_conversation AS c
       WHERE (c.organisation_id, c.project_id, c.contract_id, c.actor_id, c.conversation_id) = ($1, $2, $3, $4, $5)
         AND crossclause.can_edit_project(c.organisation_id, c.project_id)
-        AND ($18::jsonb IS NULL OR EXISTS (
+        AND (($18::jsonb IS NULL AND $16::jsonb->'task' IS NULL) OR EXISTS (
           SELECT FROM crossclause.contract AS active
           WHERE (active.organisation_id, active.project_id, active.contract_id, active.head_revision) = ($1, $2, $3, $7)
             AND extract(epoch FROM active.created_at)::text = $19
+            AND ($16::jsonb->'task' IS NULL OR crossclause.can_discuss_contract($1, $2, $3))
         ))
         AND EXISTS (SELECT FROM crossclause.project_ai_policy($1, $2) WHERE version = $13
           AND ($16::jsonb IS NULL OR ('review' = ANY(purposes) AND fields @> ARRAY['question', 'document']
@@ -116,7 +117,7 @@ export async function recordModelTurn(pool: Pool, scope: ContractScope, input: M
     `, [...keys(scope), input.conversation, result.id, input.revision, input.clause ?? null, input.question.trim(),
       result.text, JSON.stringify(result.passages), JSON.stringify(result.usage), result.version,
       edits ? JSON.stringify(edits) : null, research ? JSON.stringify(research) : null,
-      review ? JSON.stringify(review) : null, review?.findings.some(finding => finding.edits.length > 0) ?? false,
+      review ? JSON.stringify(review) : null, Boolean(review?.task || review?.findings.some(finding => finding.edits.length > 0)),
       result.plan ? JSON.stringify(result.plan) : null, result.contractCreated ?? null])
     if (!inserted.rowCount) return null
     const [conversation] = await sessions(client, scope, input.conversation)

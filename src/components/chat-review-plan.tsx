@@ -47,7 +47,7 @@ type Props = {
   close: (submitted: boolean) => void
 }
 
-function ExactRequest({ call }: { call: PlanCall }) {
+export function ExactRequest({ call }: { call: PlanCall }) {
   const t = useTranslations("reviewPlan")
   const model = useTranslations("modelChat")
   return <div className="plan-call">
