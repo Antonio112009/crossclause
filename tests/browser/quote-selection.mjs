@@ -8,5 +8,8 @@ export function selectWords(editor, clause, start, length) {
     })
     if (from === undefined) throw Error("Missing fixture clause")
     root.editor.chain().focus().setTextSelection({ from, to: from + length }).run()
+    // Tiptap queues focus on the next frame. Finish that command before a
+    // subsequent keystroke can move focus to a chat input or open a picker.
+    return new Promise(resolve => requestAnimationFrame(() => resolve()))
   }, { clause, start, length })
 }

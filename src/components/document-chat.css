@@ -134,6 +134,7 @@
 }
 .document-chat-composer > [role="alert"] { font-size: 12px; line-height: 1.4; }
 .document-chat-composer :is(.chat-quote-set, .chat-clause-set) { max-height: 132px; }
+.chat-quote-set:has(.chat-quote-review) { max-height: min(34vh, 260px); }
 .chat-quote { min-width: 0; border-radius: 7px; padding: 2px 4px; background: var(--selection); }
 .chat-quote button { color: var(--primary); font-size: 12px; }
 .chat-quote button:first-child { min-width: 0; padding-inline: 5px; white-space: normal; height: auto; min-height: 28px; overflow-wrap: anywhere; }
@@ -146,6 +147,12 @@
 .chat-quote blockquote { margin: 0 6px 4px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 .chat-quote[data-omitted] { background: var(--muted); }
 .chat-quote[data-omitted] blockquote { text-decoration: line-through; }
+.chat-quote-review {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+  border-top: 1px solid var(--border); padding: 3px 5px; font-size: 12px;
+}
+.chat-quote-review p { flex: 1 1 130px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-quote-review button { white-space: normal; height: auto; min-height: 28px; }
 .document-chat .document-chat-composer textarea {
   padding: 4px 0;
   border: 0;

@@ -221,7 +221,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const quoting = !!passages && !!ranges?.length
   const confirmEarlier = quoting && passages.revision !== revision && passages.retainedAt !== revision
   const outdated = (!!included?.length && !!attachment && (documentPending || needsClauseChoice(attachment, revision))) ||
-    (quoting && !saved) || confirmEarlier
+    (quoting && (!saved || documentPending)) || confirmEarlier
   const attachedId = !outdated && included?.length === 1 ? included[0] : undefined
   const clauses = !outdated && included && included.length > 1 ? included : undefined
   const text = draft.trim()
@@ -437,7 +437,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   }
   const planOpen = !!(agentTarget && planning && current?.id === planning.session && !restoring)
   const reuse = useCitationLookup({
-    source, conversation: current?.id, revision, model: modelDraft, prompt: composer,
+    source, conversation: current?.id, revision, document: confirmed.draft, model: modelDraft, prompt: composer,
     available: inspectorOpen && saved && !documentPending && !hidden && !restoring && !starting && !busy && !planOpen &&
       !execution && !showSources && !simulation && !memory && task === "question" &&
       (!activeModel || (activeModel.fields.includes("clause") && modelDraft?.field !== "document")),
@@ -470,7 +470,8 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
       if (!available || sheetQuote.revision !== revision) return finishQuote("quoteConflict")
       const result = resolveChatQuotes(confirmed.draft, revision, [sheetQuote.range])
       if (!result || result.quotes[0].text !== sheetQuote.text) return finishQuote("quoteInvalid")
-      const item = { ...sheetQuote.range, label: result.passages[0].label, text: sheetQuote.text }
+      const item = { ...sheetQuote.range, label: result.passages[0].label, text: sheetQuote.text,
+        basis: confirmed.draft.clauses[sheetQuote.range.clause] }
       setStarting({ quote: { revision, items: [item], destination: "local" } })
       return finishQuote("start")
     }
@@ -1012,7 +1013,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                 setReviewTurn(answer?.edits?.length ? answer.turnId : undefined)
                 if (!answer?.edits?.length && !answer?.review) requestAnimationFrame(() => transcript.current?.lastElementChild?.scrollIntoView({ block: "nearest" }))
               }} /> : <form className="document-chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
-              {!attachment && <ChatQuotes editor={editor} document={confirmed.draft} revision={revision} saved={saved}
+              {!attachment && <ChatQuotes key={current.id} editor={editor} document={confirmed.draft} revision={revision} saved={saved && !documentPending}
                 destination="local" disabled={busy} quotes={passages} change={changeLocalQuotes} browse={browse} target={quoteTarget} prompt={composer} />}
               {!passages && <ChatClauseContext clause={clause} revision={revision} attachment={attachment} disabled={busy}
                 browse={browse} latest={confirmed.draft} documentPending={documentPending}
@@ -1022,14 +1023,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                 composer.current?.focus()
               }}><TextQuote aria-hidden="true" />{t("compareClauses")}</Button>}
               {passages && !quoting && <p className="document-chat-speaker" role="status">{t("quoteNone")}</p>}
-              {quoting && (!saved ? <p role="status">{t("quoteUnsaved")}</p> : confirmEarlier ?
-                <div role="alert" className="grid min-w-0 gap-1">
-                  <p>{t("quoteChanged", { revision })}</p>
-                  <Button type="button" variant="outline" size="sm" disabled={busy}
-                    onClick={() => changeLocalQuotes({ ...passages, retainedAt: revision })}>
-                    {modelT("keepRevision", { revision: passages.revision })}
-                  </Button>
-                </div> :
+              {quoting && (!saved || documentPending ? <p role="status">{t("quoteUnsaved")}</p> : !confirmEarlier &&
                 !draft && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => {
                   setDrafts(previous => ({ ...previous, [current.id]: t(ranges.length === 1 ? "showQuote" : "compareQuotes") }))
                   composer.current?.focus()

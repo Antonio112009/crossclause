@@ -126,6 +126,8 @@ To discuss several whole clauses, choose **+** or type **@** again. Find each cl
 
 To compare passages locally, start without a whole clause attached. Select words in the saved document and choose **Quote selection** in chat. Repeat for each passage, including separate phrases in one clause. Check the words, pin any you need for follow-ups and ask “Compare these quotes”. The local reply compares the wording. Select a numbered quote to open the highlighted text in its original revision in another tab. See [quotation limits](../requirements/assistant.md#ast-006).
 
+After a save, check the new clause numbers in chat. If the quoted clauses are unchanged, choose **Update all quotes**. For each marked passage, select the right words in the saved document and choose **Use selection** on that quote. Check the replacements before updating the set. Pins and omissions stay in place. To discuss the original wording instead, choose the earlier revision for this question.
+
 For interpretation by a model, enable saved clause access and attach the passages separately in an ordinary model question. Preview the exact request and price before sending. Earlier exchanges and local attachments stay out of the request.
 
 Open **On this server** below the message box to see the installation address and the proposed transfer. The first figure measures the trimmed question in UTF-8. The second includes the question and identifiers in the JSON body, excluding HTTP headers and cookies. Both are zero until there is a question to send. The server reads the saved revision from its own database. External providers receive zero bytes.
