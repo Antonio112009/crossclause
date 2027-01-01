@@ -128,7 +128,8 @@ export function ChatClauseContext({ clause, attachment, revision, disabled, mode
     const pinLabel = t(item.pin ? "unpinClause" : "pinClause")
     const replace = (next?: ClauseItem) => {
       const items = attachment.items.flatMap(entry => entry !== item ? [entry] : next ? [next] : [])
-      change(items.length ? { ...attachment, items } : undefined)
+      const changed = !omitted !== (!!next && next.pin !== "omitted")
+      change(items.length ? { ...attachment, items, retainedAt: changed ? undefined : attachment.retainedAt } : undefined)
     }
     return <div className="chat-clause-context" key={item.id} data-attached="" data-pin={item.pin}
       role="group" aria-label={item.label} data-clause-id={item.id}>

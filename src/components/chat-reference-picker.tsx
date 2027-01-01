@@ -7,15 +7,18 @@ import type { Editor } from "@tiptap/react"
 import { ArrowLeft, ArrowUpRight, FileText, Plus, Quote, Search, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
-import { excerpt, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
+import { editorDocument, excerpt, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
+import type { LoadScenarioBasis } from "@/lib/scenarios"
 import { clauseOutline } from "@/lib/clause-hierarchy"
 import { contractLink } from "@/lib/contract-links"
-import { savedQuote } from "@/lib/chat-quotes"
+import { savedQuote, wordingSize } from "@/lib/chat-quotes"
 import { validClauseNoteRange } from "@/lib/clause-notes"
 import { useTargetLabel } from "./use-target-label"
 import { chatClauseLimit } from "@/lib/chat-clauses"
-import type { ChatClause, ClauseSet } from "./chat-clause-context"
-import { selectedPassage, type QuoteProblem, type QuoteTarget, type SelectedPassage } from "./chat-quotes"
+import { appendClause, type ClauseSet } from "./chat-clause-context"
+import { quoteProblem, selectedPassage, type QuoteProblem, type QuoteSet, type SelectedPassage } from "./chat-quotes"
+import { ChatRevisionChoice, useChatRevision } from "./chat-revision-choice"
+import type { ChatSelection } from "./chat-citation"
 
 type Props = {
   editor: Editor
@@ -23,10 +26,11 @@ type Props = {
   revision: number
   href: string
   prompt: RefObject<HTMLTextAreaElement | null>
-  target: RefObject<QuoteTarget | null>
-  quotesOnly: boolean
+  loadRevision?: LoadScenarioBasis
+  model?: boolean
+  passages?: QuoteSet
   attached?: ClauseSet
-  attach: (clause: ChatClause) => void
+  attach: (selection: ChatSelection) => void
 }
 
 type Choice = { id: ClauseId; passage?: SelectedPassage; paragraph?: number }
@@ -41,10 +45,10 @@ function snippet(text: string, words: string[]) {
 
 // Positions are relative to the clause content. A string search would lose
 // repeated words, paragraph boundaries and the positions of inline objects.
-function paragraphs(editor: Editor, id: ClauseId) {
+function paragraphs(editor: Editor, draft: OrderedDraft, id: ClauseId) {
   const items: { number: number; passage: SelectedPassage }[] = []
   let number = 0
-  editor.state.doc.forEach(clause => {
+  editor.schema.nodeFromJSON(editorDocument(draft)).forEach(clause => {
     if (clause.attrs.id !== id) return
     clause.descendants((node, offset) => {
       if (node.type.name !== "paragraph") return
@@ -98,7 +102,7 @@ export function ChatReferencePicker(props: Props) {
   </Popover.Root>
 }
 
-function PickerContents({ editor, draft, revision, href, prompt, target, quotesOnly, attached, attach, search }:
+function PickerContents({ editor, draft: latest, revision: head, href, prompt, loadRevision, model, passages, attached, attach, search }:
   Props & { search: RefObject<HTMLInputElement | null> }) {
   const t = useTranslations("documentChat.picker")
   const chat = useTranslations("documentChat")
@@ -107,18 +111,21 @@ function PickerContents({ editor, draft, revision, href, prompt, target, quotesO
   const close = useRef<HTMLButtonElement>(null)
   const results = useRef<HTMLDivElement>(null)
   const controls = useRef<HTMLDivElement>(null)
+  const locked = attached?.revision ?? passages?.revision
+  const { draft, revision, choose, failed } = useChatRevision(latest, head, locked, loadRevision)
+  const quotesOnly = !!passages
   const [query, setQuery] = useState("")
   const [choice, setChoice] = useState<Choice>()
   const [problem, setProblem] = useState<QuoteProblem>()
   const [selection] = useState(() => {
     const passage = selectedPassage(editor)
-    return passage && savedQuote(draft, passage.range) === passage.text ? passage : undefined
+    return passage && savedQuote(latest, passage.range) === passage.text ? passage : undefined
   })
-  const outline = useMemo(() => clauseOutline(draft), [draft])
-  const rows = useMemo(() => draft.order.map(id => ({
+  const outline = useMemo(() => clauseOutline(draft ?? latest), [draft, latest])
+  const rows = useMemo(() => draft ? draft.order.map(id => ({
     id, heading: targetTitle(id, draft.clauses), text: excerpt(draft.clauses[id], outline),
     number: String(outline.get(id)!.number),
-  })), [draft, outline])
+  })) : [], [draft, outline])
   const term = query.trim().toLowerCase().replace(/^§\s*/, "")
   const words = term.split(/\s+/)
   const matches = rows.filter(row => {
@@ -130,7 +137,8 @@ function PickerContents({ editor, draft, revision, href, prompt, target, quotesO
   if (numbered > 0) matches.unshift(...matches.splice(numbered, 1))
   const row = choice && rows.find(item => item.id === choice.id)
   const passage = choice?.passage
-  const parts = row && !passage && !attached ? paragraphs(editor, row.id) : []
+  const parts = useMemo(() => draft && row && !passage && !attached ? paragraphs(editor, draft, row.id) : [],
+    [draft, row, passage, attached, editor])
   const unavailable = attached?.items.some(item => item.id === row?.id) ? t("already") :
     attached && attached.items.length >= chatClauseLimit ? t("limit", { count: chatClauseLimit }) : undefined
 
@@ -156,13 +164,19 @@ function PickerContents({ editor, draft, revision, href, prompt, target, quotesO
   }
 
   function confirm() {
-    if (!row || unavailable) return
+    if (!draft || !row || unavailable || (locked && revision !== locked)) return
     if (passage) {
-      const result = target.current?.({ ...passage, ask: false, revision })
-      if (!result || typeof result === "string") return setProblem(result ?? "quoteConflict")
+      const issue = quoteProblem(draft, passages, passage)
+      if (issue) return setProblem(issue)
+      const { range, text } = passage
+      const item = { ...range, label: "§ " + row.number, text, basis: draft.clauses[row.id] }
+      attach({ passages: { items: [...passages?.items ?? [], item], revision, wordingSize: model ? wordingSize(draft) : undefined } })
     } else {
       if (quotesOnly) return
-      attach({ id: row.id, label: label(row.id, outline) + " · " + row.heading })
+      const clause = { id: row.id, label: label(row.id, outline) + " · " + row.heading }
+      attach({ attachment: {
+        ...appendClause(attached, clause, revision), retainedAt: undefined, total: model ? draft.order.length : undefined,
+      } })
     }
     close.current?.click()
     prompt.current?.focus()
@@ -181,6 +195,7 @@ function PickerContents({ editor, draft, revision, href, prompt, target, quotesO
       return
     }
     if (choice || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+    if (event.target !== search.current && !results.current?.contains(event.target as Node)) return
     const items = [...(results.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])]
     const index = items.indexOf(event.target as HTMLButtonElement)
     if (event.key === "Enter" && event.target === search.current) {
@@ -195,21 +210,24 @@ function PickerContents({ editor, draft, revision, href, prompt, target, quotesO
   }
 
   return <div className="chat-picker-body" onKeyDown={navigate}>
-    <div className="chat-tool-search">
-      {choice ? <Button type="button" size="sm" variant="ghost" className="justify-self-start"
-        onClick={() => show(choice.paragraph ? { id: choice.id } : undefined)}>
-        <ArrowLeft data-icon="inline-start" aria-hidden="true" />{t("back")}
-      </Button> : <>
-        <Search aria-hidden="true" size={16} />
-        <input ref={search} type="search" aria-label={t("find")} placeholder={t("find")} autoComplete="off" spellCheck={false}
-          value={query} onChange={event => {
-            setQuery(event.currentTarget.value)
-            if (results.current) results.current.scrollTop = 0
-          }} />
-      </>}
-      <Popover.Close ref={close} aria-label={t("close")} render={<Button type="button" size="icon-sm" variant="ghost" />}>
-        <X aria-hidden="true" />
-      </Popover.Close>
+    <div>
+      <div className="chat-tool-search">
+        {choice ? <Button type="button" size="sm" variant="ghost" className="justify-self-start"
+          onClick={() => show(choice.paragraph ? { id: choice.id } : undefined)}>
+          <ArrowLeft data-icon="inline-start" aria-hidden="true" />{t("back")}
+        </Button> : <>
+          <Search aria-hidden="true" size={16} />
+          <input ref={search} type="search" aria-label={t("find")} placeholder={t("find")} autoComplete="off" spellCheck={false}
+            value={query} onChange={event => {
+              setQuery(event.currentTarget.value)
+              if (results.current) results.current.scrollTop = 0
+            }} />
+        </>}
+        <Popover.Close ref={close} aria-label={t("close")} render={<Button type="button" size="icon-sm" variant="ghost" />}>
+          <X aria-hidden="true" />
+        </Popover.Close>
+      </div>
+      {!choice && !locked && loadRevision && head > 1 && <ChatRevisionChoice head={head} revision={revision} choose={choose} />}
     </div>
     {row ? <div className="chat-picker-preview">
       <div className="chat-picker-meta">
@@ -236,8 +254,12 @@ function PickerContents({ editor, draft, revision, href, prompt, target, quotesO
         </> : <p>{chat("quoteInvalid")}</p>)}
       </div>
     </div> : <div ref={results} className="chat-picker-list">
-      <p className="chat-tool-heading">{chat("revision", { revision })}</p>
-      {!attached && selection && !query.trim() && <button type="button" aria-label={t("selection")} aria-describedby={description}
+      {(locked || !loadRevision || head === 1) && <p className="chat-tool-heading">{chat("revision", { revision })}</p>}
+      {!draft && revision > 0 && (failed ? <div className="grid gap-2 p-2">
+        <p className="identity-error" role="alert">{t("failed", { revision })}</p>
+        {loadRevision && <Button type="button" variant="outline" size="sm" onClick={() => choose(revision)}>{t("retry")}</Button>}
+      </div> : <p role="status">{t("loading", { revision })}</p>)}
+      {revision === head && !attached && selection && !query.trim() && <button type="button" aria-label={t("selection")} aria-describedby={description}
         onClick={() => show({ id: selection.range.clause, passage: selection })}>
         <Quote aria-hidden="true" size={16} />
         <span>{t("selection")}<small id={description}>{selection.text}</small></span>
@@ -247,7 +269,7 @@ function PickerContents({ editor, draft, revision, href, prompt, target, quotesO
         <FileText aria-hidden="true" size={16} />
         <span>{number}. {heading}<small>{snippet(text, words)}</small></span>
       </button>)}
-      {!matches.length && <p role="status">{t("none")}</p>}
+      {draft && !matches.length && <p role="status">{t("none")}</p>}
     </div>}
   </div>
 }

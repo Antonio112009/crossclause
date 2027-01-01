@@ -2,14 +2,15 @@
 "use client"
 
 import { useEffect, useImperativeHandle, useRef, useState, type RefObject } from "react"
-import type { ModelCitationTarget } from "./chat-citation"
+import type { ChatSelection, ModelCitationTarget } from "./chat-citation"
+import type { LoadScenarioBasis } from "@/lib/scenarios"
 import { useFormatter, useTranslations } from "next-intl"
 import { ArrowUpRight, ChevronDown, Copy, SlidersHorizontal } from "lucide-react"
 import { askModel } from "@/app/workspace/model-question"
 import { AttackFields, AttackSummary } from "@/components/contract-attack"
 import { ResearchDisclosure, ResearchEvidence } from "@/components/legal-research"
 import { Button } from "@/components/ui/button"
-import { appendClause, ChatClauseContext, coversAgreement, includedClauses, needsClauseChoice, type ClauseSet, type ChatClause } from "./chat-clause-context"
+import { ChatClauseContext, coversAgreement, includedClauses, needsClauseChoice, type ClauseSet, type ChatClause } from "./chat-clause-context"
 import { ChatReferencePicker } from "./chat-reference-picker"
 import { ChatQuotes, includedRanges, type QuoteSet, type QuoteTarget } from "./chat-quotes"
 import { quotesCoverBody, wordingSize } from "@/lib/chat-quotes"
@@ -37,7 +38,8 @@ export function reviewDraft(question: string): ModelDraft {
 }
 
 export function ModelQuestionPanel({ options, revision, clause, editor, document, documentPending, browse, quoteTarget, citationTarget, loadingCitation,
-  contractHref, canResearch, canReview, localDraft, assessment, conversation, saved, resumed, draft, update, complete, pending, setPending }: {
+  contractHref, loadRevision, canResearch, canReview, localDraft, assessment, conversation, saved, resumed, draft, update, complete, pending, setPending }: {
+  loadRevision?: LoadScenarioBasis
   citationTarget: RefObject<ModelCitationTarget | null>
   loadingCitation: boolean
   contractHref?: string
@@ -130,13 +132,14 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
     update({ ...draft, field: next ? "clause" : "question", passages, attachment: undefined, interruption: undefined })
   }
   // Apply to the latest typed question, even when the lookup was slow.
-  useImperativeHandle(citationTarget, () => selection => {
-    if (!canPick || pending || !saved || !prompt.current || !destination || (source && source.destination !== destination)) return
+  function addModelReference(selection: ChatSelection) {
+    if (!canPick || pending || !saved || documentPending || !prompt.current || !destination || (source && source.destination !== destination)) return
     setIncludeHistory(false)
     if ("attachment" in selection) changeContext("clause", selection.attachment)
     else changeQuotes({ ...selection.passages, destination })
     return prompt.current
-  })
+  }
+  useImperativeHandle(citationTarget, () => addModelReference)
   const input: ModelQuestion = {
     ...request, field, route: selected?.id, depth, conversation, includeHistory: allowHistory && !omitted && includeHistory,
     revision: field === "clause" && source ? source.revision : revision,
@@ -321,11 +324,11 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
           <ResearchDisclosure topic={topic} assessment={assessment} />
         </>}
         <div className="chat-question-actions">
-          {editor && contractHref && saved && !pending && canPick && destination &&
-            (!source || (source.revision === revision && source.destination === destination)) &&
-            <ChatReferencePicker key={revision + ":" + selected?.id} editor={editor} draft={document} revision={revision}
-              href={contractHref} prompt={prompt} target={quoteTarget} quotesOnly={!!passages}
-              attached={attachment} attach={value => changeContext("clause", appendClause(attachment, value, revision))} />}
+          {editor && contractHref && saved && !documentPending && !pending && !loadingCitation && canPick && destination &&
+            (!source || source.destination === destination) &&
+            <ChatReferencePicker model key={revision + ":" + selected?.id} editor={editor} draft={document} revision={revision}
+              href={contractHref} prompt={prompt} loadRevision={loadRevision}
+              attached={attachment} passages={passages} attach={addModelReference} />}
           {result?.status !== "preview" && <Button type="submit" size="default"
             aria-label={submitLabel} title={submitLabel}
             disabled={pending || loadingCitation || blocked || !selected || (!selected.reasoning && depth !== "auto") || !question.trim()}>
