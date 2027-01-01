@@ -3208,6 +3208,23 @@
     "close": "Close switcher"
   },
   "documentChat": {
+    "activity": {
+      "title": "Recent activity",
+      "project": "Project activity",
+      "organisation": "Organisation activity",
+      "projectTab": "Project",
+      "organisationTab": "Organisation",
+      "projectHelp": "Recent saves in this project. Keeps your draft in chat.",
+      "organisationHelp": "Recent saves across active projects you can edit.",
+      "processing": "Only the scope, conversation ID and saved revision are sent. Your question stays in this browser.",
+      "limit": "Latest save per agreement, up to six. This view stays out of chat history.",
+      "back": "Back to chat",
+      "refresh": "Refresh activity",
+      "loading": "Checking recent saves…",
+      "failed": "Could not load activity. Check access and the current revision, then refresh.",
+      "revision": "Revision {revision}",
+      "newTab": "Open in a new tab"
+    },
     "picker": {
       "title": "Add reference",
       "shortcut": "Add reference (@)",

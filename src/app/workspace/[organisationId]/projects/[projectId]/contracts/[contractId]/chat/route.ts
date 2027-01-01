@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { writableOrganisationIdentity } from "@/app/_identity"
+import { chatActivity, isActivityRequest } from "@/server/chat-activity"
 import {
   answerDocumentConversation, documentConversationsEnabled, isConversationQuestion, openDocumentConversations, startDocumentConversation,
   isCitationRequest, resolveConversationCitation,
@@ -57,6 +58,10 @@ export async function POST(request: Request, { params }: {
     if (action === "open" && Object.keys(payload).length === 0) {
       const sessions = await openDocumentConversations(pool, scope)
       return sessions.length ? Response.json(sessions, { headers }) : new Response(null, { status: 404, headers })
+    }
+    if (action === "activity" && isActivityRequest(payload)) {
+      const result = await chatActivity(pool, scope, payload)
+      return result ? Response.json(result, { headers }) : new Response(null, { status: 404, headers })
     }
     if (typeof payload.id !== "string" || !validUuid(payload.id)) return new Response(null, { status: 400, headers })
     if (action === "start" && typeof payload.name === "string" && Object.keys(payload).every(key => key === "id" || key === "name")) {

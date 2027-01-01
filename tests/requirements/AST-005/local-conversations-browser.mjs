@@ -110,6 +110,12 @@ try {
   assert.equal(open.headers()["cache-control"], "private, no-store")
   const opened = await open.json()
   const [primary] = opened
+  const activity = { action: "activity", scope: "project", conversation: primary.id, revision: 3 }
+  const summary = await request(editor, activity)
+  assert.equal(summary.status(), 200)
+  assert.deepEqual((await summary.json()).items.map(item => item.revision), [3])
+  assert.equal((await request(editor, { ...activity, revision: 2 })).status(), 404)
+  for (const page of [reader, owner]) assert.equal((await request(page, activity)).status(), 404)
   assert.equal(primary.isDefault, true)
   assert.equal(primary.messages.length, 2)
   assert.deepEqual(await (await request(editor, { action: "open" })).json(), opened)
