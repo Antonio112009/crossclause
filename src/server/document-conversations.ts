@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { clauseOutline } from "../lib/clause-hierarchy.ts"
+import { referenceQuestion } from "../lib/chat-reference-question.ts"
 import { randomUUID } from "node:crypto"
 import { createTranslator } from "next-intl"
 import type { Pool, PoolClient } from "pg"
@@ -275,7 +276,7 @@ function localAnswer(draft: OrderedDraft, revision: number, question: string, cl
   })
   const clarification = commitmentClarification(question, clause ? [passage(clause)] : [])
   if (clarification) return clarification
-  if (!clause && /^(?:what about (?:this|that)(?: clause)?|(?:а )?что (?:насч[её]т этого|об этом|с этим)(?: пункт(?:а|ом))?)[?!.]?$/iu.test(question)) {
+  if (!clause && referenceQuestion(question) === "reference") {
     return { answer: text.missing, passages: [] }
   }
   const links = /\b(?:links?|references?)\b|ссылк/iu.test(question)

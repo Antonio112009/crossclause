@@ -81,4 +81,5 @@ export type ModelResult =
       maxPence: number; pencePerDollar: number; approval: string; historyCount: number; research?: ResearchSnapshot; clauseCount?: number
       wholeSelection?: true }
   | { status: "answered"; conversation: Conversation }
-  | { status: "denied" | "budget" | "size" | "retention" | "expired" | "duplicate" | "unavailable" | "uncertain" | "withheld" | "invalidEdits" | "researchScope" | "researchUnavailable" | "invalidResearch" | "reviewScope" | "invalidReview" }
+  | { status: "denied"; needsReference?: true }
+  | { status: "budget" | "size" | "retention" | "expired" | "duplicate" | "unavailable" | "uncertain" | "withheld" | "invalidEdits" | "researchScope" | "researchUnavailable" | "invalidResearch" | "reviewScope" | "invalidReview" }

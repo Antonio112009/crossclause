@@ -6,6 +6,7 @@ import type { TaskMetadata } from "../lib/agent-task.ts"
 import { aiPurposes, type AiField } from "../lib/ai-policy.ts"
 import type { PlanRecord } from "../lib/chat-review-plan.ts"
 import { modelHistory } from "./model-history.ts"
+import { missingModelSubject } from "../lib/chat-reference-question.ts"
 import { depthFor, modelFor, openAiModels, reasoningDepths, type ModelChatOptions, type ModelQuestion, type ModelResult } from "../lib/model-chat.ts"
 import { excerpt, isClauseId, readDraft, targetTitle, type OrderedDraft } from "../lib/contract.ts"
 import { clauseOutline } from "../lib/clause-hierarchy.ts"
@@ -196,6 +197,9 @@ export async function runModelQuestion(
   const context = await savedContext(pool, scope, input, policy.fields, compatible ? [route] : openAiModels, task)
   if (!context) return { status: "denied" }
   const { wording, previous, passages, savedBasis } = context
+  // A history request can resolve to nothing after permission and route checks.
+  // Apply the same test to a fresh preview and an attempted dispatch.
+  if (!previous.length && missingModelSubject(input)) return { status: "denied", needsReference: true }
   const wholeSelection = "wholeSelection" in context && context.wholeSelection
   // An ordinary document question always means the latest agreement. Only
   // a coordinated recheck can price a prospective revision before it exists.
