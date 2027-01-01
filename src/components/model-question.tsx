@@ -17,7 +17,7 @@ import { researchTopics, suggestTopic, type ResearchTopic } from "@/lib/legal-re
 
 export type ModelDraft = Pick<ModelQuestion, "question" | "purpose" | "field" | "route" | "depth" | "agent" | "consistency" | "attack"> & {
   research?: ResearchTopic | "auto"
-  attachment?: AttachedClause & { retainedAt?: number }
+  attachment?: AttachedClause & { retainedAt?: number; destination?: string }
 }
 
 export function reviewDraft(question: string): ModelDraft {
@@ -49,22 +49,27 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
   const format = useFormatter()
   const pounds = (pence: number) => format.number(pence / 100, { style: "currency", currency: "GBP" })
   const { research: choice, attack, attachment, ...request } = draft
-  const { purpose, field, question, agent, consistency: reviewing } = request
+  const { purpose, question, agent, consistency: reviewing } = request
+  const omitted = attachment?.pin === "omitted"
+  const field = omitted ? "question" : request.field
   const replaceDraft = Boolean(question.trim() && !(attack && question === challenge("prompt")) &&
     !(reviewing && question === review("prompt")))
   const researching = choice !== undefined
   const fixedScope = researching || reviewing
   const topic = choice === "auto" ? suggestTopic(question) ?? attachment?.topic : choice
   const submitLabel = researching ? research("lookup") : t("preview")
-  const historical = attachment && attachment.revision !== revision
-  const needsChoice = historical && (agent || attachment.retainedAt !== revision)
-  const needsClause = field === "clause" && (!options.fields.includes("clause") || !attachment || needsChoice)
-  const blocked = needsClause || (agent && (!saved || field === "question")) || (researching && (!canResearch || !topic)) ||
-    (reviewing && (!canReview || !saved)) || (attack && (!reviewing || !validAttackRoles(attack.protectedParty, attack.opponent) ||
-      (attack.focus !== undefined && attack.focus !== clause?.id)))
   const preset = modelFor(purpose, options.routes)
   const available = options.models.filter(model => model.id === preset || options.routes?.choices?.includes(model.id))
   const selected = available.find(model => model.id === (draft.route ?? preset))
+  // Compatible routes can share an origin while using different endpoints or keys.
+  const destination = selected?.id.startsWith("compatible-") ? selected.id : selected?.origin
+  const wrongDestination = field === "clause" && attachment && attachment.destination !== destination
+  const historical = !omitted && attachment && attachment.revision !== revision
+  const needsChoice = historical && (agent || attachment.retainedAt !== revision)
+  const needsClause = field === "clause" && (!options.fields.includes("clause") || !attachment || needsChoice)
+  const blocked = needsClause || wrongDestination || (agent && (!saved || field === "question")) || (researching && (!canResearch || !topic)) ||
+    (reviewing && (!canReview || !saved)) || (attack && (!reviewing || !validAttackRoles(attack.protectedParty, attack.opponent) ||
+      (attack.focus !== undefined && attack.focus !== clause?.id)))
   const defaultDepth = depthFor(purpose, options.routes)
   const depth = draft.depth ?? defaultDepth
   const [expanded, setExpanded] = useState(false)
@@ -79,10 +84,11 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
   const [last, setLast] = useState<{ input: ModelQuestion; result: ModelResult }>()
   function changeContext(field: ModelQuestion["field"], attachment?: ModelDraft["attachment"]) {
     setLast(undefined)
-    update({ ...draft, field, attachment })
+    if (attachment?.pin === "omitted") setIncludeHistory(false)
+    update({ ...draft, field, attachment: attachment && { ...attachment, destination: attachment.destination ?? destination } })
   }
   const input: ModelQuestion = {
-    ...request, route: selected?.id, depth, conversation, includeHistory: !fixedScope && includeHistory,
+    ...request, field, route: selected?.id, depth, conversation, includeHistory: !fixedScope && !omitted && includeHistory,
     revision: field === "clause" && attachment ? attachment.revision : revision,
     clause: field === "clause" ? attachment?.id : undefined, ...(topic && { research: topic }),
     ...(attack && { attack: {
@@ -91,6 +97,7 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
     } }),
   }
   const result = !blocked && last && last.input.revision === input.revision && last.input.clause === input.clause &&
+    last.input.route === input.route && last.input.includeHistory === input.includeHistory &&
     last.input.research === topic && last.input.consistency === reviewing ? last.result : undefined
   const { organisationId, projectId, contractId } = options
   async function run(approval?: string) {
@@ -107,6 +114,10 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
         setLast(undefined)
         setExpanded(false)
         complete(answer.conversation)
+      } else if (attachment?.pin && (answer.status === "denied" || answer.status === "withheld")) {
+        setIncludeHistory(false)
+        update({ ...draft, field: "question", attachment: undefined })
+        setLast({ input: { ...input, field: "question", clause: undefined, revision, includeHistory: false }, result: answer })
       } else {
         const inconsistent = researching && answer.status === "preview" && answer.research?.topic !== topic
         setLast({ input, result: inconsistent ? { status: "researchUnavailable" } : answer })
@@ -176,7 +187,7 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
       </div>
       <div hidden={fixedScope || (!expanded && !agent)}>
         <label className="grid gap-1"><span className={expanded ? undefined : "sr-only"}>{t("context")}</span>
-          <select value={field === "clause" && !attachment ? "" : field} disabled={pending} onChange={event => {
+          <select value={field === "clause" && !attachment ? "" : field} disabled={pending || omitted} onChange={event => {
             const next = event.target.value as ModelQuestion["field"]
             changeContext(next, next === "clause" && clause ? { ...clause, revision } : undefined)
           }}>
@@ -187,14 +198,15 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
         </label>
       </div>
       {field !== "document" && options.fields.includes("clause") ?
-        <ChatClauseContext model revision={revision} clause={clause} attachment={attachment} disabled={pending}
+        <ChatClauseContext model revision={revision} clause={clause} attachment={attachment} disabled={pending} canPin={!agent}
           change={value => {
             changeContext(value || agent ? "clause" : "question", value)
             prompt.current?.focus()
           }} /> :
         <p className="document-chat-speaker chat-model-scope">{attack ? challenge("scope") + " · " :
           (reviewing || (!expanded && !agent)) && t(field) + " · "}{t("revision", { revision })}</p>}
-      {attachment && needsChoice && (agent ?
+      {wrongDestination && <p role="alert" className="identity-error">{chat("destinationChanged")}</p>}
+      {!wrongDestination && attachment && needsChoice && (agent ?
         <p role="alert" className="identity-error">{chat("outdatedClause", { revision })}</p> :
         <div role="alert" className="grid min-w-0 gap-1">
           <p>{t("changedRevision", { revision })}</p>
@@ -206,7 +218,7 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
       {attack && <AttackFields attack={attack} clause={clause} pending={pending}
         update={value => { setLast(undefined); update({ ...draft, attack: value }) }} />}
       {!fixedScope && options.fields.includes("history") && <label className="flex items-start gap-2">
-        <input type="checkbox" className="size-4 shrink-0 accent-primary" disabled={pending} checked={includeHistory} onChange={event => setIncludeHistory(event.target.checked)} />
+        <input type="checkbox" className="size-4 shrink-0 accent-primary" disabled={pending || omitted} checked={includeHistory} onChange={event => setIncludeHistory(event.target.checked)} />
         <span>{t("includeHistory")}{(expanded || includeHistory) && <small className="document-chat-speaker block">{t("historyHelp")}</small>}</span>
       </label>}
       <div className="chat-model-input">

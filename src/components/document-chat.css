@@ -113,8 +113,11 @@
 .chat-clause-context > p { margin: 0; flex-shrink: 0; }
 .chat-clause-context > button { flex-shrink: 0; color: var(--primary); }
 .chat-clause-context:not([data-attached]) > button { flex-shrink: 1; min-width: 0; padding-inline: 6px; font-size: 12px; }
-.chat-clause-context[data-attached] { background: var(--selection); border-radius: 7px; padding-inline: 8px 2px; }
+.chat-clause-context[data-attached] { gap: 2px; background: var(--selection); border-radius: 7px; padding-inline: 8px 2px; }
 .chat-clause-context[data-attached] > p { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--foreground); }
+.chat-clause-context[data-pin="omitted"] { background: var(--muted); }
+.chat-clause-context[data-pin="omitted"] > p { text-decoration: line-through; }
+.chat-clause-context .chat-clause-toggle { font-size: 12px; padding-inline: 5px; }
 .document-chat .document-chat-composer textarea {
   padding: 4px 0;
   border: 0;
@@ -143,6 +146,9 @@
 .document-chat .chat-model-input textarea { font-size: 14px; min-height: 4.6em; max-height: 10em; resize: vertical; }
 .document-chat .chat-model-input > button { white-space: normal; height: auto; min-height: 32px; }
 @container dialogue (width < 352px) {
+  .chat-clause-context[data-pin] { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; padding-top: 4px; }
+  .chat-clause-context[data-pin] > p { grid-column: 1 / -1; }
+  .chat-clause-context .chat-clause-toggle { justify-self: start; padding-inline: 0; }
   .chat-session-actions > button[aria-pressed=true] { padding-inline: 4px; }
   .chat-session-actions > button[aria-pressed=true] span { display: none; }
   .chat-mode-bar > button { font-size: 12px; padding-inline: 4px; }
