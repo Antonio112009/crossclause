@@ -3,7 +3,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react"
 import { useEditorState, type Editor } from "@tiptap/react"
-import { Check, MessageSquare, Quote } from "lucide-react"
+import { Check, MessageSquare, MessageSquarePlus, Quote } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "./ui/button"
 import { selectedPassage, type QuoteProblem, type SheetQuote } from "./chat-quotes"
@@ -108,11 +108,11 @@ function PassageActions({ editor, canvas, revision, saved, pending, request, fro
     return () => sheet.removeEventListener("keydown", key, true)
   })
 
-  function attach(ask: boolean) {
+  function attach(action: SheetQuote["action"]) {
     const passage = selectedPassage(editor)
     if (!passage || pending || !saved || editor.state.selection.from !== from || editor.state.selection.to !== to) return
     editor.view.focus()
-    request({ ...passage, revision, ask, report })
+    request({ ...passage, revision, action, report })
   }
 
   if (dismissed) return null
@@ -126,12 +126,16 @@ function PassageActions({ editor, canvas, revision, saved, pending, request, fro
       dismiss()
     }}>
     <Button type="button" variant="ghost" size="sm" disabled={!saved || pending}
-      aria-label={t("quoteInChat")} onClick={() => attach(false)}>
+      aria-label={t("quoteInChat")} onClick={() => attach("quote")}>
       {message === "quoteAdded" ? <><Check aria-hidden="true" /><span role="status">{t(message)}</span></> :
         <><Quote aria-hidden="true" />{t("quoteInChat")}</>}
     </Button>
-    <Button type="button" size="sm" disabled={!saved || pending} onClick={() => attach(true)} aria-label={t("askSelection")}>
+    <Button type="button" size="sm" disabled={!saved || pending} onClick={() => attach("ask")} aria-label={t("askSelection")}>
       <MessageSquare aria-hidden="true" />{t("askShort")}
+    </Button>
+    <Button type="button" variant="ghost" size="icon-sm" disabled={!saved || pending}
+      title={t("startSelection")} aria-label={t("startSelection")} onClick={() => attach("start")}>
+      <MessageSquarePlus aria-hidden="true" />
     </Button>
     {message && message !== "quoteAdded" && <span role="status">{t(message)}</span>}
   </div>

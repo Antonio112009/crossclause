@@ -26,8 +26,10 @@ import { ResearchEvidence } from "@/components/legal-research"
 import { appendClause, ChatClauseContext, includedClauses, needsClauseChoice, nextAttachment, type ClauseSet, type ChatClause } from "./chat-clause-context"
 import { ChatReferencePicker } from "./chat-reference-picker"
 import { ChatSessionSearch, useChatCitations } from "./chat-session-search"
+import { ChatSessionForm } from "./chat-session-form"
+import { resolveChatQuotes } from "@/lib/chat-quotes"
 import { useCitationLookup } from "./chat-citation"
-import { ChatQuotes, includedRanges, nextQuotes, type QuoteSet, type QuoteTarget, type SheetQuote } from "./chat-quotes"
+import { ChatQuotes, includedRanges, nextQuotes, type QuoteSet, type QuoteTarget, type SheetQuote, type SheetResult } from "./chat-quotes"
 import { AgentReview, matchesEdit, ReviewLink } from "@/components/agent-review"
 import { AgreementReview, recordReviewDecision } from "@/components/agreement-review"
 import { DisputeSimulation, type SimulationSeed } from "@/components/dispute-simulation"
@@ -46,7 +48,7 @@ export type { ChatPassage } from "@/lib/document-conversation"
 
 export type DocumentChatSource = {
   list(signal: AbortSignal): Promise<Conversation[]>
-  start(name: string, signal: AbortSignal): Promise<Conversation>
+  start(id: string, name: string, signal: AbortSignal): Promise<Conversation>
   citation(input: CitationRequest, signal: AbortSignal): Promise<ResolvedCitation>
   send(input: ConversationQuestion, signal: AbortSignal): Promise<Conversation>
 }
@@ -82,7 +84,7 @@ export function documentChatSource(href: string): DocumentChatSource {
   }
   return {
     list: signal => post(JSON.stringify({ action: "open" }), signal),
-    start: (name, signal) => post(JSON.stringify({ action: "start", name, id: crypto.randomUUID() }), signal),
+    start: (id, name, signal) => post(JSON.stringify({ action: "start", id, name }), signal),
     citation: (input, signal) => post(JSON.stringify({ action: "citation", ...input }), signal),
     send: (input, signal) => post(questionBody(input), signal),
   }
@@ -117,7 +119,7 @@ function ProcessingDetails(question: Omit<ConversationQuestion, "id">) {
 export function DocumentChat({ source, actorId, document: confirmed, negotiation, workspaceActions, hidden, inspectorOpen, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
   editor, agentTarget, onRevision, documentPending, saved, showReview, revealSheet, focusLayout, onlineResearch, sheetQuote, finishQuote }: {
   sheetQuote?: SheetQuote
-  finishQuote: (result: ReturnType<QuoteTarget>) => void
+  finishQuote: (result: SheetResult) => void
   document: ConfirmedDraft
   actorId: string
   negotiation: boolean
@@ -193,13 +195,15 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const [attachments, setAttachments] = useState<Record<string, ClauseSet | undefined>>({})
   const [localQuotes, setLocalQuotes] = useState<Record<string, QuoteSet | undefined>>({})
   const [attempt, setAttempt] = useState(0)
-  const [problem, setProblem] = useState<"loadFailed" | "startFailed" | "sendFailed">()
-  const [starting, setStarting] = useState(false)
+  const [problem, setProblem] = useState<"loadFailed" | "sendFailed">()
+  const [starting, setStarting] = useState<{ quote?: QuoteSet }>()
+  const draftModes = useRef(new Map<string, "local" | "model" | "attack">())
   const [busy, setBusy] = useState(false)
   const [restoring, setRestoring] = useState(false)
   const pending = useRef<AbortController>(null)
   const pendingList = useRef<AbortController>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
+  const composerArea = useRef<HTMLDivElement>(null)
   const transcript = useRef<HTMLOListElement>(null)
   const submissions = useRef(new Map<string, { id: string; identity: string }>())
   const current = conversations?.find(conversation => conversation.id === selection)
@@ -427,7 +431,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   function openPlan(library = false) {
     if (!current || !agentTarget || busy || !saved) return
     closeSearch()
-    setStarting(false)
+    setStarting(undefined)
     setReviewTurn(undefined)
     setPlanning({ session: current.id, initial: modelDraft?.question ?? draft, fromModel: !!activeModel, library })
   }
@@ -447,6 +451,9 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const quoteTarget = useRef<QuoteTarget>(null)
   const handled = useRef<SheetQuote>(null)
   useLayoutEffect(() => {
+    if (starting && (hidden || !inspectorOpen || restoring)) setStarting(undefined)
+  }, [hidden, inspectorOpen, restoring, starting])
+  useLayoutEffect(() => {
     if (!sheetQuote) {
       handled.current = null
       return
@@ -457,11 +464,20 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     if (!conversations && !restoring && problem !== "loadFailed" && saved && sheetQuote.revision === revision) return
     handled.current = sheetQuote
     if (problem === "loadFailed") return finishQuote("quoteLoadFailed")
+    const available = current && saved && !restoring && !busy && !starting && !planOpen &&
+      !execution && !simulation && !showSources && !memory
+    if (sheetQuote.action === "start") {
+      if (!available || sheetQuote.revision !== revision) return finishQuote("quoteConflict")
+      const result = resolveChatQuotes(confirmed.draft, revision, [sheetQuote.range])
+      if (!result || result.quotes[0].text !== sheetQuote.text) return finishQuote("quoteInvalid")
+      const item = { ...sheetQuote.range, label: result.passages[0].label, text: sheetQuote.text }
+      setStarting({ quote: { revision, items: [item], destination: "local" } })
+      return finishQuote("start")
+    }
     if (activeModel && !activeModel.fields.includes("clause")) return finishQuote("quotePermission")
     if (activeModel ? modelDraft?.attachment || modelDraft?.field === "document" : attachment) return finishQuote("quoteScopeConflict")
-    const available = current && saved && !restoring && !busy && !starting && !searching && !planOpen &&
-      !execution && !simulation && !showSources && !memory && task === "question"
-    finishQuote(available && quoteTarget.current ? quoteTarget.current(sheetQuote) : "quoteConflict")
+    finishQuote(available && !searching && task === "question" && quoteTarget.current ?
+      quoteTarget.current({ ...sheetQuote, ask: sheetQuote.action === "ask" }) : "quoteConflict")
   })
   if (agentTarget && current) actions.push({
     id: "plan", icon: ListOrdered, group: actionText("reviewGroup"), label: planText("open"),
@@ -605,26 +621,31 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     setBusy(false)
   }
 
-  async function create(name: string) {
-    if (!name || pending.current) return
-    const request = prepareRequest()
-    try {
-      const session = await source.start(name, request.signal)
-      if (request.signal.aborted) return
-      setConversations(previous => [...(previous ?? []), session])
-      setAttackSession(undefined)
-      setSelection(session.id)
-      setDestination(undefined)
-      setReviewTurn(undefined)
-      setSearch("")
-      setSearching(false)
-      setStarting(false)
-      requestAnimationFrame(() => composer.current?.focus())
-    } catch {
-      if (!request.signal.aborted) setProblem("startFailed")
-    } finally {
-      finishRequest(request)
+  function selectConversation(id: string, quote?: QuoteSet) {
+    if (current) {
+      const unfinished = activeModel ? task !== "question" || modelDraft?.question || modelDraft?.attachment || modelDraft?.passages :
+        draft || attachment || passages
+      if (unfinished) draftModes.current.set(current.id, attacking ? "attack" : activeModel ? "model" : "local")
+      else draftModes.current.delete(current.id)
     }
+    const mode = quote ? "local" : draftModes.current.get(id)
+    setModelMode(mode ? mode !== "local" : modelMode)
+    setSelection(id)
+    setDestination(undefined)
+    setAttackSession(mode === "attack" ? id : undefined)
+    setReviewTurn(undefined)
+    setSearch("")
+    setSearching(false)
+    setStarting(undefined)
+    setProblem(undefined)
+  }
+
+  function created(session: Conversation) {
+    const quote = starting?.quote
+    setConversations(previous => [...(previous ?? []).filter(item => item.id !== session.id), session])
+    if (quote) setLocalQuotes(previous => ({ ...previous, [session.id]: quote }))
+    selectConversation(session.id, quote)
+    requestAnimationFrame(() => composer.current?.focus())
   }
 
   async function decide(turn: string, edit: AgentEdit, status: AgentDecision["status"], reason?: string) {
@@ -811,7 +832,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     {execution && execution.conversation === current?.id && agentTarget && modelOptions && !restoring &&
       <AgentTaskPane entry={execution} options={modelOptions} target={agentTarget} current={revision}
         saved={saved && !hidden && canRepair} close={closeTask} complete={completeTask} />}
-    <div className="document-chat-thread" hidden={showSources || !!memory || planOpen || !!execution}
+    <div className="document-chat-thread" hidden={showSources || !!memory || planOpen || !!execution} data-starting={starting ? "" : undefined}
       data-empty-review={current && !current.messages.length &&
         (modelDraft?.research || modelDraft?.consistency || modelDraft?.passages || (!activeModel && quoting) ||
           ((activeModel ? modelDraft?.attachment : attachment)?.items.length ?? 0) > 1) ? true : undefined}>
@@ -824,16 +845,8 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
           <div className="chat-session-actions">
             {conversations.length > 0 && <label className="grid flex-1 min-w-0 gap-1">
               <span className="sr-only">{t("session")}</span>
-              <select title={current?.isDefault ? t("defaultSession") : current?.name} value={selection} disabled={busy} onChange={event => {
-                setReviewTurn(undefined)
-                setAttackSession(undefined)
-                setSelection(event.target.value)
-                setDestination(undefined)
-                setSearch("")
-                setSearching(false)
-                setStarting(false)
-                setProblem(undefined)
-              }}>
+              <select title={current?.isDefault ? t("defaultSession") : current?.name} value={selection} disabled={busy}
+                onChange={event => selectConversation(event.target.value)}>
                 {conversations.map(conversation => <option key={conversation.id} value={conversation.id}>
                   {conversation.isDefault ? t("defaultSession") : conversation.name}
                 </option>)}
@@ -842,7 +855,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
             {current && current.messages.length > 0 && <Button ref={searchButton} type="button" size="icon-sm" variant="ghost"
               aria-expanded={searching} aria-label={t("search")} title={t("search")} onClick={() => {
                 if (searching) closeSearch()
-                else { setStarting(false); setSearching(true) }
+                else setSearching(true)
               }}><Search aria-hidden="true" /></Button>}
             {agentTarget && <a data-task-centre-link="" className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
               href={`/workspace/${agentTarget.organisationId}/tasks`} target="_blank" rel="noreferrer"
@@ -855,10 +868,10 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
               <BookOpen aria-hidden="true" />
             </Button>}
             <Button size={conversations.length ? "icon-sm" : "sm"} variant="ghost" disabled={busy}
-              aria-label={t("newSession")} title={t("newSession")} aria-expanded={starting} onClick={() => {
+              aria-label={t("newSession")} title={t("newSession")} onClick={() => {
                 setSearching(false)
                 setSearch("")
-                setStarting(value => !value)
+                setStarting({})
               }}>
               <MessageSquarePlus aria-hidden="true" />{!conversations.length && t("newSession")}
             </Button>
@@ -872,13 +885,11 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
             change={value => { setSearch(value); setReviewTurn(undefined) }} close={closeSearch} count={citations.hits.size} />}
         </div>
         {destination === null && <p role="status" data-task-unavailable="">{centre("unavailableTurn")}</p>}
-        {starting && <form className="grid gap-2" onSubmit={event => {
-          event.preventDefault()
-          void create(String(new FormData(event.currentTarget).get("name") ?? "").trim())
-        }}>
-          <label className="grid gap-1">{t("sessionName")}<input name="name" required maxLength={100} autoFocus disabled={busy} /></label>
-          <Button type="submit" size="sm" disabled={busy}>{t("createSession")}</Button>
-        </form>}
+        {starting && <ChatSessionForm quote={starting.quote} source={source} revision={revision} draft={confirmed.draft} saved={saved}
+          created={created} cancel={() => {
+            setStarting(undefined)
+            requestAnimationFrame(() => (searchInput.current ?? composerArea.current?.querySelector("textarea"))?.focus())
+          }} />}
         {current && <>
           {needle && !visible.length && <p role="status">{t("noMatches")}</p>}
           {interruption?.session === current.id && <div className="plan-history" role="alert" data-task-interrupted="">
@@ -931,7 +942,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
               </li>)}
             </ol>
           </div>
-          <div className="chat-compose-area">
+          <div ref={composerArea} className="chat-compose-area">
             {suggestions.length > 0 && <div className="chat-suggestions" role="group" aria-label={actionText("suggested")}>
               {suggestions.map(({ id, label, run, icon: Icon }) =>
                 <Button variant="ghost" type="button" size="sm" key={id} onClick={run}>

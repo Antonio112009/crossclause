@@ -130,6 +130,8 @@ For interpretation by a model, enable saved clause access and attach the passage
 
 Open **On this server** below the message box to see the installation address and the proposed transfer. The first figure measures the trimmed question in UTF-8. The second includes the question and identifiers in the JSON body, excluding HTTP headers and cookies. Both are zero until there is a question to send. The server reads the saved revision from its own database. External providers receive zero bytes.
 
+To keep a question separate, select saved words on the sheet and choose **New conversation with selection**. Check the quote and revision, enter a name and choose **Start conversation**. The new local question includes just that quote. Send it to save the exchange. Unsent quotes only stay in the open editor. Use the conversation list to return to the earlier draft.
+
 The contract's `/chat` endpoint accepts same-origin JSON POST requests. Each action accepts only the fields below.
 
 | Action | Additional fields |
