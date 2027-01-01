@@ -116,6 +116,8 @@ Set `CROSSCLAUSE_PDF_IMAGE` in your private Compose environment to use a separat
 
 Set `CROSSCLAUSE_LOCAL_CHAT=1` in the Compose environment to enable private document chat for editors. This mode handles questions about saved clauses, internal references and the saved structural checks inside the installation. It makes no requests to a model provider. Recreate the web service after changing this setting.
 
+Ask “Show clause 2” directly, or go to a clause and choose **Attach** beside the revision in the composer. Check its number and heading before sending. Moving around the document leaves that choice intact. Use the cross to remove it. Each local conversation keeps its own unsent choice. A successful send clears it. If the agreement changes first, remove the old attachment and check the new wording before attaching it again.
+
 Open **On this server** below the message box to see the installation address and the proposed transfer. The first figure measures the trimmed question in UTF-8. The second includes the question and identifiers in the JSON body, excluding HTTP headers and cookies. Both are zero until there is a question to send. The server reads the saved revision from its own database. External providers receive zero bytes.
 
 The contract's `/chat` endpoint accepts same-origin JSON POST requests. Each action accepts only the fields below.

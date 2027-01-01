@@ -218,7 +218,7 @@ The [local chat setting](../guides/hosting.md#enable-local-document-chat) author
 
 **Acceptance.** Observe no outbound contract data without permission. Local failures never silently fall back to cloud. Explain stops at limits.
 
-**Local chat checks.** Compare the byte counts for a multilingual question with the actual request. Refuse a request that specifies a provider or destination without changing session history. Simulate a failed delivery, retain the unsent question and retry locally exactly once. With the setting off, refuse all three actions before accessing conversation storage.
+**Local chat checks.** Compare the byte counts for a multilingual question with the actual request. Navigate to a clause and ask to see “this clause” without attaching it. Expect no clause identifier in the request and a clarification. Attach the saved clause explicitly, then move to another. Verify the original attachment, removal and byte counts. Keep unsent attachments private to each conversation. If the saved revision changes, require removal or a fresh attachment before sending. Refuse a request that specifies a provider or destination without changing session history. Simulate a failed delivery, retain the unsent question and its attachment and retry locally exactly once. Clear the one-off attachment on success. With the setting off, refuse all three actions before accessing conversation storage.
 
 <a id="ops-009"></a>
 ### OPS-009 · M1 · draft · Handle untrusted data

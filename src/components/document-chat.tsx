@@ -14,7 +14,7 @@ import { ChatTools, type ChatAction } from "./chat-tools"
 import { suggestedChatActions } from "@/lib/chat-intent"
 import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, Brain, ChevronDown, ChevronRight, ClipboardList, Columns2, FileCheck2, FileSearch, Link2,
   ListChecks, ListOrdered, MessageSquare, MessageSquarePlus, MessagesSquare, PanelsLeftBottom, Scale, Search, Server, ShieldAlert,
-  TextQuote, WandSparkles, X } from "lucide-react"
+  Paperclip, TextQuote, WandSparkles, X } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { ModelQuestionPanel, reviewDraft, type ModelDraft } from "@/components/model-question"
@@ -178,6 +178,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const searchButton = useRef<HTMLButtonElement>(null)
   const [dismissed, setDismissed] = useState<string>()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [attachments, setAttachments] = useState<Record<string, { id: ClauseId; revision: number; label: string } | undefined>>({})
   const [attempt, setAttempt] = useState(0)
   const [problem, setProblem] = useState<"loadFailed" | "startFailed" | "sendFailed">()
   const [starting, setStarting] = useState(false)
@@ -196,6 +197,9 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     [current, revision, confirmed, modelOptions, manageMemory, negotiation, locale, groups])
   const canSimulate = Boolean(modelOptions?.simulation && contractHref && current && !restoring)
   const draft = current ? drafts[current.id] ?? "" : ""
+  const attachment = current && attachments[current.id]
+  const outdated = !!attachment && attachment.revision !== revision
+  const attachedId = outdated ? undefined : attachment?.id
   const text = draft.trim()
   const needle = search.trim().toLocaleLowerCase()
   const visible = current?.messages.filter((message, index, all) =>
@@ -405,8 +409,8 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const suggestionKey = [current?.id, activeModel ? "model" : "local", ...suggested].join(":")
   const suggestions = dismissed === suggestionKey ? [] : suggested.flatMap(key => availableActions.get(key) ?? [])
   const prompts = [
-    { icon: TextQuote, text: t("quoteClause"), available: Boolean(clause) },
-    { icon: Link2, text: t("showLinks"), available: Boolean(clause) },
+    { icon: TextQuote, text: t("quoteClause"), available: Boolean(attachedId) },
+    { icon: Link2, text: t("showLinks"), available: Boolean(attachedId) },
     { icon: FileCheck2, text: t("showChecks"), available: true },
   ]
 
@@ -604,19 +608,20 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   }
 
   async function send() {
-    if (!current || !text || pending.current) return
+    if (!current || !text || outdated || pending.current) return
     const request = prepareRequest()
     try {
       const prior = submissions.current.get(current.id)
       const input = {
-        text, revision, clause: clause?.id,
-        id: prior?.text === text && prior.revision === revision && prior.clause === clause?.id ? prior.id : crypto.randomUUID(),
+        text, revision, clause: attachedId,
+        id: prior?.text === text && prior.revision === revision && prior.clause === attachedId ? prior.id : crypto.randomUUID(),
       }
       submissions.current.set(current.id, input)
       const updated = await source.send({ conversation: current.id, ...input }, request.signal)
       if (request.signal.aborted) return
       if (updated.id !== current.id) throw Error("unexpected_conversation")
       submissions.current.delete(current.id)
+      setAttachments(previous => ({ ...previous, [current.id]: undefined }))
       setSearch("")
       setSearching(false)
       setReviewTurn(undefined)
@@ -902,7 +907,26 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                 setReviewTurn(answer?.edits?.length ? answer.turnId : undefined)
                 if (!answer?.edits?.length && !answer?.review) requestAnimationFrame(() => transcript.current?.lastElementChild?.scrollIntoView({ block: "nearest" }))
               }} /> : <form className="document-chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
-              <p className="document-chat-scope" title={clause?.label}>{t("revision", { revision })}{clause && " · " + clause.label}</p>
+              <div className="chat-local-context" data-attached={attachment ? "" : undefined}>
+                <p className="document-chat-scope" title={attachment?.label}>
+                  {t("revision", { revision: attachment?.revision ?? revision })}{attachment && " · " + attachment.label}
+                </p>
+                {attachment ? <Button type="button" size="icon-sm" variant="ghost" disabled={busy}
+                  aria-label={t("removeClause")} title={t("removeClause")} onClick={() => {
+                    setAttachments(previous => ({ ...previous, [current.id]: undefined }))
+                    composer.current?.focus()
+                  }}>
+                  <X aria-hidden="true" />
+                </Button> : clause && <Button type="button" size="sm" variant="ghost" disabled={busy}
+                  title={t("attachClause", { clause: clause.label })} onClick={() => {
+                    setAttachments(previous => ({ ...previous, [current.id]: { id: clause.id, label: clause.label, revision } }))
+                    composer.current?.focus()
+                  }}>
+                  <Paperclip data-icon="inline-start" aria-hidden="true" />
+                  <span className="truncate">{t("attachClause", { clause: clause.label })}</span>
+                </Button>}
+              </div>
+              {outdated && <p role="alert" className="identity-error">{t("outdatedClause", { revision })}</p>}
               <label className="sr-only" htmlFor={messageId}>{t("message")}</label>
               <textarea id={messageId} ref={composer} value={draft} rows={3} maxLength={6000}
                 placeholder={current.messages.length ? t("followUp") : t("message")} disabled={busy} onKeyDown={event => {
@@ -915,9 +939,9 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                   setDrafts(previous => ({ ...previous, [current.id]: value }))
                 }} />
               <div className="document-chat-actions">
-                <ProcessingDetails conversation={current.id} text={text} revision={revision} clause={clause?.id} />
+                <ProcessingDetails conversation={current.id} text={outdated ? "" : text} revision={revision} clause={attachedId} />
                 <Button size="icon-sm" type="submit" aria-label={t("send")} aria-keyshortcuts="Control+Enter Meta+Enter"
-                  title={t("send") + " (Ctrl/⌘ + Enter)"} disabled={busy || !text}>
+                  title={t("send") + " (Ctrl/⌘ + Enter)"} disabled={busy || !text || outdated}>
                   <ArrowUp aria-hidden="true" />
                 </Button>
               </div>
