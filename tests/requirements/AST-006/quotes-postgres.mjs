@@ -5,7 +5,7 @@ import { mock } from "node:test"
 import { Pool } from "pg"
 import { readAiPolicy, saveAiPolicy } from "../../../src/server/ai-policy.ts"
 import { createContract, saveContract } from "../../../src/server/contracts.ts"
-import { openDocumentConversations } from "../../../src/server/document-conversations.ts"
+import { answerDocumentConversation, openDocumentConversations, recordModelTurn } from "../../../src/server/document-conversations.ts"
 import { runModelQuestion } from "../../../src/server/model-chat.ts"
 import { listOrganisations } from "../../../src/server/organisations.ts"
 import { createProject } from "../../../src/server/projects.ts"
@@ -96,6 +96,91 @@ try {
   assert.equal(bodies.length, 2)
   assert.equal((await reopen()).messages.length, 2)
   assert.equal((await readAiPolicy(pool, owner)).reservedPence, 0)
+
+  // Several individually permitted ranges can cover the complete wording.
+  duringCall = undefined
+  const short = { ...owner, contractId: randomUUID() }
+  assert(await createContract(pool, short, "Short print order"))
+  const publish = (base, clauses) => saveContract(pool, short, {
+    base, requestId: randomUUID(), draft: { order: Object.keys(clauses), clauses },
+  })
+  const services = { type: "doc", content: [paragraph("Send five days.")] }
+  const payment = { type: "doc", content: [paragraph("Pay 🔵.")] }
+  assert.equal((await publish(1, { services })).status, "saved")
+  const limited = { ...grant, fields: ["question", "clause", "history"] }
+  assert(await saveAiPolicy(pool, short, 2, limited))
+  const session = async () => (await openDocumentConversations(pool, short))[0]
+  const one = { ...input, conversation: (await session()).id, quoteHead: 2, quotes: [range(1, 16)] }
+  const request = (input, approval) => runModelQuestion(pool, short, "synthetic-key", input, approval)
+  const starting = await readAiPolicy(pool, short)
+  assert.equal((await request(one)).status, "denied")
+  assert.equal((await request({ ...one, quotes: [range(6, 16), range(1, 5)] })).status, "denied")
+  assert.equal((await publish(2, { services, payment })).status, "saved")
+  const all = { ...one, revision: 3, quoteHead: 3, quotes: [range(1, 8, "payment"), range(6, 16), range(1, 10)] }
+  assert.equal((await request(all)).status, "denied")
+  assert.equal((await request({ ...all, wordingSize: 999 })).status, "denied")
+  assert.equal((await request({ ...one, quoteHead: 3 })).status, "denied")
+  // The total length is misleading here. The shared words must count only once.
+  const part = { ...all, quotes: [range(1, 8, "payment"), range(6, 16), range(7, 16)] }
+  const partial = await request(part)
+  assert.equal(partial.status, "preview")
+  assert(!partial.wholeSelection)
+  assert.equal((await request(all, partial.approval)).status, "denied")
+  assert.equal(bodies.length, 2)
+  assert.deepEqual((await session()).messages, [])
+  const stopped = await readAiPolicy(pool, short)
+  assert.equal(stopped.spentPence, starting.spentPence)
+  assert.equal(stopped.reservedPence, 0)
+  const local = await answerDocumentConversation(pool, short, { conversation: all.conversation, id: randomUUID(),
+    revision: 3, quoteHead: 3, quotes: all.quotes, text: "Compare these quotes" })
+  assert.equal(local.messages.at(-1).passages.length, 3)
+
+  assert(await saveAiPolicy(pool, short, 3, grant))
+  const plan = await request(all)
+  assert.equal(plan.wholeSelection, true)
+  assert.deepEqual(JSON.parse(plan.input), { question: all.question, quotes: [
+    { clause: "2", text: "Pay 🔵." }, { clause: "1", text: "five days." }, { clause: "1", text: "Send five" },
+  ] })
+  assert.equal((await request({ ...all, quotes: all.quotes.toReversed() }, plan.approval)).status, "expired")
+  const sent = await request(all, plan.approval)
+  assert.equal(sent.status, "answered")
+  const { usage, passages } = sent.conversation.messages.at(-1)
+  assert.equal(usage.wholeSelection, true)
+  assert.deepEqual(usage.fields, ["question", "clause", "document"])
+  assert.equal(JSON.parse(bodies.at(-1)).input, plan.input)
+  assert.deepEqual(passages.map(({ clause, range }) => ({ clause, ...range })), all.quotes)
+  const pendingAll = await request(all)
+  assert.equal((await publish(3, { services, payment, acceptance: { type: "doc", content: [paragraph("Inspect.")] } })).status, "saved")
+  assert.equal((await request(all, pendingAll.approval)).status, "expired")
+  assert.equal((await request({ ...all, quoteHead: 4 })).status, "expired")
+  assert.equal((await request({ ...part, quoteHead: 4 })).status, "preview")
+  assert.equal(bodies.length, 3)
+
+  // Older servers did not classify quotation coverage, even when they
+  // explicitly marked a selection of whole clauses as false.
+  const follow = { ...all, revision: 4, quoteHead: undefined, quotes: undefined, field: "question", includeHistory: true }
+  const seed = (input, question, sources, marker) => recordModelTurn(pool, short, { ...input, question }, {
+    version: 4, id: randomUUID(), passages: sources, text: "Saved response",
+    usage: { model: usage.model, provider: usage.provider, route: usage.route, depth: usage.depth, purpose: "chat",
+      field: input.field, inputTokens: 10, outputTokens: 10, pence: 1, historyCount: input.includeHistory ? 1 : 0,
+      fields: input.includeHistory ? ["question", "history", "clause"] : ["question", "clause"], ...marker },
+  })
+  assert(await seed({ ...all, quotes: all.quotes.slice(1) }, "Partial quote", passages.slice(1), { wholeSelection: false }))
+  for (let i = 0; i < 6; i++) {
+    assert(await seed(all, "Whole " + i, passages, i % 2 ? {} : { wholeSelection: false }))
+  }
+  const inherited = await request(follow)
+  const child = await request(follow, inherited.approval)
+  assert(child.conversation.messages.at(-1).usage.fields.includes("document"))
+  assert(await seed(follow, "Earlier child", [], { wholeSelection: false }))
+  assert(await seed(all, "Lost ranges", [], { wholeSelection: false }))
+  assert(await seed(all, "Unreadable range", [null], {}))
+  assert(await seed(all, "Changed revision", [{ ...passages[0], revision: 4 }], {}))
+  assert(await saveAiPolicy(pool, short, 4, limited))
+  const permitted = await request(follow)
+  assert.deepEqual(JSON.parse(permitted.input).previous.map(item => item.question), ["Partial quote"])
+  assert.equal((await request(follow, permitted.approval)).status, "answered")
+  assert.equal((await request(follow)).historyCount, 2)
 } finally {
   transport.mock.restore()
   await pool.end()

@@ -174,7 +174,7 @@ try {
   // Recreate older stored usage without a coverage marker, including a later
   // reply which could have inherited the sole clause through conversation history.
   const history = { ...one, revision: 3, quoteHead: undefined, clause: undefined, field: "question", includeHistory: true }
-  const { wholeSelection, revision, createdAt, ...legacy } = usage
+  const { wholeSelection, quoteScopeChecked, revision, createdAt, ...legacy } = usage
   for (const input of [one, history]) {
     assert(await recordModelTurn(pool, short, { ...input, question: "Older " + input.field }, {
       id: randomUUID(), version: 6, text: "Earlier private agreement", passages: input.clause ? passages : [],

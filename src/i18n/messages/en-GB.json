@@ -3287,6 +3287,7 @@
     "selectedModel": "Included {count} of {total} · History is off",
     "selectionCount": "{count} clauses in the order selected",
     "wholeSelection": "The selection includes the entire agreement.",
+    "quotesRestricted": "These quotes cover the whole agreement. This model lacks permission to receive it. Remove or omit a quote, or ask locally.",
     "wholeCurrent": "Sending the entire agreement requires the latest revision. Update the attachments or narrow the selection.",
     "wholeMissing": "Remove the attachments missing from revision {revision} — {clauses}. The whole agreement requires the latest wording.",
     "omittedSet": "This question skips all attachments and earlier messages.",

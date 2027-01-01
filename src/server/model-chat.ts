@@ -5,6 +5,7 @@ import { admitCheck, type StepLease } from "./background-admission.ts"
 import type { TaskMetadata } from "../lib/agent-task.ts"
 import { aiPurposes, type AiField } from "../lib/ai-policy.ts"
 import type { PlanRecord } from "../lib/chat-review-plan.ts"
+import { modelHistory } from "./model-history.ts"
 import { depthFor, modelFor, openAiModels, reasoningDepths, type ModelChatOptions, type ModelQuestion, type ModelResult } from "../lib/model-chat.ts"
 import { excerpt, isClauseId, readDraft, targetTitle, type OrderedDraft } from "../lib/contract.ts"
 import { clauseOutline } from "../lib/clause-hierarchy.ts"
@@ -48,8 +49,6 @@ export async function modelChatOptions(pool: Pool, scope: ContractScope): Promis
     ...(researchEnabled() && policy.purposes.includes("drafting") && policy.fields.includes("clause") && { research: true }) }
 }
 
-type PriorTurn = { question: string; answer: string; fields: AiField[] }
-
 async function savedContext(pool: Pool, scope: ContractScope, input: ModelQuestion, permitted: AiField[],
   routes: readonly string[], task?: TaskContext) {
   return withOrganisationRead(pool, scope, async client => {
@@ -76,28 +75,7 @@ async function savedContext(pool: Pool, scope: ContractScope, input: ModelQuesti
     `, [...keys, revision, input.field !== "question", Boolean(input.agent || input.consistency), Boolean(input.research),
       task?.contractCreated ?? null])
     if (!row) return null
-    // Older turns could record only "clause" for the entire agreement. Check
-    // their original revision, never today's length. Their descendants did
-    // not store parent IDs, so require document access when scope is unknown.
-    const previous = input.includeHistory ? (await client.query<PriorTurn>(`
-      SELECT question, answer, fields FROM (
-        SELECT question, answer, position,
-          CASE WHEN NOT (model_usage ? 'wholeSelection') AND model_usage->'fields' ? 'clause'
-            AND NOT (model_usage->'fields' ? 'document')
-            AND (model_usage->'fields' ? 'history' OR (clause IS NOT NULL AND NOT EXISTS (
-              SELECT FROM crossclause.contract_revision AS r
-              WHERE (r.organisation_id, r.project_id, r.contract_id, r.revision) = ($1, $2, $3, turn.revision)
-                AND (r.draft->>'version' = '1' OR jsonb_array_length(r.draft->'order') > 1)
-            ))) THEN model_usage->'fields' || '["document"]'::jsonb
-            ELSE model_usage->'fields' END AS fields
-        FROM crossclause.document_conversation_turn AS turn
-        WHERE (organisation_id, project_id, contract_id, actor_id, conversation_id) = ($1, $2, $3, $4, $5)
-          AND legal_research IS NULL AND contract_review IS NULL AND model_usage IS NOT NULL AND model_usage->>'purpose' = $6
-          AND model_usage->>'route' = ANY($8::text[])
-      ) AS eligible
-      WHERE fields <@ to_jsonb($7::text[])
-      ORDER BY position DESC LIMIT 6
-    `, [...keys, input.purpose, permitted, routes])).rows.reverse() : []
+    const previous = input.includeHistory ? await modelHistory(client, keys, input.purpose, permitted, routes) : []
     if (input.field === "question") return { previous, wording: "", passages: [] }
     if (!row.draft) return null
     const savedBasis = { head: row.head_revision, created: row.created }
@@ -111,9 +89,9 @@ async function savedContext(pool: Pool, scope: ContractScope, input: ModelQuesti
     }
     if (input.quotes) {
       const resolved = resolveChatQuotes(draft, input.revision, input.quotes)
-      if (!resolved) return null
+      if (!resolved || (resolved.wholeSelection && !permitted.includes("document"))) return null
       // Bind the actual locations too. Two passages can have identical visible wording.
-      return { previous, wording: "", quotes: resolved.quotes, passages: resolved.passages,
+      return { previous, wording: "", quotes: resolved.quotes, passages: resolved.passages, wholeSelection: resolved.wholeSelection,
         savedBasis: { ...savedBasis, ranges: input.quotes.map(rangeKey) } }
     }
     const outline = clauseOutline(draft)
@@ -362,7 +340,8 @@ export async function runModelQuestion(
     ...(assessment && { review: assessment.review }),
     ...(research && suggestions?.sources && { research: { ...research, sources: suggestions.sources } }),
     usage: { model, provider, depth, route, purpose: input.purpose, field: input.field, fields,
-      ...(used.has("clause") && { wholeSelection: Boolean(wholeSelection) }), historyCount: previous.length, pence, ...tokens },
+      ...(used.has("clause") && { wholeSelection: Boolean(wholeSelection), quoteScopeChecked: true }),
+      historyCount: previous.length, pence, ...tokens },
   }).catch(() => null)
   return conversation ? { status: "answered", conversation } : { status: "withheld" }
 }

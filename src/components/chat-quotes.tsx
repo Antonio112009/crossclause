@@ -18,7 +18,7 @@ type QuoteItem = ChatRange & {
   text: string; label: string; pin?: "included" | "omitted"
   basis?: JSONContent
 }
-export type QuoteSet = { items: QuoteItem[]; revision: number; destination: string; retainedAt?: number }
+export type QuoteSet = { items: QuoteItem[]; revision: number; destination: string; retainedAt?: number; wordingSize?: number }
 export type SelectedPassage = { range: ChatRange; text: string }
 export type QuoteProblem = "quoteUnsaved" | "quoteInvalid" | "quoteDuplicate" | "quoteLimit" | "quoteConflict" |
   "quoteOmitted" | "quotePermission" | "quoteLoadFailed" | "quoteScopeConflict" | "quoteDestination"
@@ -39,7 +39,7 @@ export function includedRanges(set?: QuoteSet) {
 export function nextQuotes(set?: QuoteSet): QuoteSet | undefined {
   if (!set) return
   const items = set.items.filter(item => item.pin).map(item => ({ ...item, pin: "included" as const }))
-  if (items.length) return { items, revision: set.revision, destination: set.destination }
+  if (items.length) return { items, revision: set.revision, destination: set.destination, wordingSize: set.wordingSize }
 }
 
 type QuoteProps = {
@@ -51,12 +51,13 @@ type QuoteProps = {
   saved: boolean
   destination?: string
   disabled: boolean
+  whole?: boolean
   quotes?: QuoteSet
   change: (quotes?: QuoteSet) => void
   browse: (passage: ChatPassage, origin: HTMLButtonElement) => void
 }
 
-export function ChatQuotes({ editor, document, revision, saved, destination, disabled, quotes, change, browse, target, prompt }: QuoteProps) {
+export function ChatQuotes({ editor, document, revision, saved, destination, disabled, quotes, change, browse, target, prompt, whole }: QuoteProps) {
   const t = useTranslations("documentChat")
   const selection = useEditorState({ editor, selector: ({ editor }) => {
     if (!editor || editor.state.selection.empty) return null
@@ -65,7 +66,7 @@ export function ChatQuotes({ editor, document, revision, saved, destination, dis
   const items = quotes?.items ?? []
   const canAdd = destination && (!quotes || (quotes.revision === revision && quotes.destination === destination))
   const review = !!quotes && saved && destination === quotes.destination && revision > quotes.revision &&
-    quotes.retainedAt !== revision && items.some(item => item.pin !== "omitted")
+    (whole || quotes.retainedAt !== revision) && items.some(item => item.pin !== "omitted")
   function check(passage?: SelectedPassage): QuoteProblem | undefined {
     if (!saved) return "quoteUnsaved"
     if (!passage || savedQuote(document, passage.range) !== passage.text) return "quoteInvalid"
@@ -103,12 +104,12 @@ export function ChatQuotes({ editor, document, revision, saved, destination, dis
         <Quote aria-hidden="true" />{t("quoteSelection")}
       </Button>)}
     {quotes && <QuoteList key={review ? [quotes.revision, revision, ...items.map(rangeKey)].join("/") : "attached"}
-      {...{ editor, document, revision, disabled, quotes, change, browse, prompt, review }} selection={selection} />}
+      {...{ editor, document, revision, disabled, quotes, change, browse, prompt, review, whole }} selection={selection} />}
   </>
 }
 
-function QuoteList({ editor, document, revision, disabled, quotes, change, browse, prompt, review, selection }:
-  Pick<QuoteProps, "editor" | "document" | "revision" | "disabled" | "change" | "browse" | "prompt"> & {
+function QuoteList({ editor, document, revision, disabled, quotes, change, browse, prompt, review, selection, whole }:
+  Pick<QuoteProps, "editor" | "document" | "revision" | "disabled" | "change" | "browse" | "prompt" | "whole"> & {
     quotes: QuoteSet; review: boolean; selection: SelectedPassage | { range: null } | null
   }) {
   const t = useTranslations("documentChat")
@@ -184,7 +185,9 @@ function QuoteList({ editor, document, revision, disabled, quotes, change, brows
   }
   function replace(item: QuoteItem, next?: QuoteItem) {
     const remaining = items.flatMap(entry => entry !== item ? [entry] : next ? [next] : [])
-    change(remaining.length ? { ...quotes, items: remaining } : undefined)
+    const changed = (item.pin !== "omitted") !== (!!next && next.pin !== "omitted")
+    const retainedAt = changed && quotes.wordingSize !== undefined ? undefined : quotes.retainedAt
+    change(remaining.length ? { ...quotes, items: remaining, retainedAt } : undefined)
   }
   return <div className="grid min-w-0 gap-1" role="group" aria-label={t("quotedWording")}>
       <p className="document-chat-speaker font-semibold" aria-live="polite">{t("quoteCount", {
@@ -245,11 +248,11 @@ function QuoteList({ editor, document, revision, disabled, quotes, change, brows
           t(Object.values(choices).some(Boolean) ? "checkReplacements" : "quotesUnchanged")}</p>
         <Button type="button" variant="outline" size="sm" className="h-auto min-h-7 whitespace-normal"
           disabled={disabled || !!missing} onClick={confirm}>{t("updateQuotes", { revision })}</Button>
-        <Button type="button" variant="ghost" size="sm" className="h-auto min-h-7 whitespace-normal"
+        {whole ? <p>{t("wholeCurrent")}</p> : <Button type="button" variant="ghost" size="sm" className="h-auto min-h-7 whitespace-normal"
           disabled={disabled} onClick={() => {
             change({ ...quotes, retainedAt: revision })
             prompt.current?.focus()
-          }}>{model("keepRevision", { revision: quotes.revision })}</Button>
+          }}>{model("keepRevision", { revision: quotes.revision })}</Button>}
       </div>}
     </div>
 }

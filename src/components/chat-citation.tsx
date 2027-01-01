@@ -84,7 +84,7 @@ export function useCitationLookup({ source, conversation, revision, document, av
       if (request.signal.aborted) return
       if (!matches(passage, result)) throw Error("citation_mismatch")
       const selection: Selection = result.kind === "quote" ? {
-        passages: { revision: result.revision, items: [...passages?.items ?? [], {
+        passages: { revision: result.revision, wordingSize: usingModel ? result.wordingSize : undefined, items: [...passages?.items ?? [], {
           clause: result.clause, ...result.range, label: result.label, text: result.text,
           basis: result.revision === revision ? document.clauses[result.clause] : undefined,
         }] },
