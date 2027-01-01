@@ -14,6 +14,7 @@ import { ChatTools, type ChatAction } from "./chat-tools"
 import { ChatActivity } from "./chat-activity"
 import { ChatLocalProcessing } from "./chat-local-processing"
 import { ChatWording } from "./chat-wording"
+import { rulesBody, type LoadRules } from "@/lib/chat-rules"
 import { asksForWording, wordingBody, type WordingRequest, type WordingResult } from "@/lib/chat-wording"
 import { lookupBody, localLookup, type ActivityRequest, type ActivityResult, type LocalLookup, type QuestionResult } from "@/lib/chat-activity"
 import { suggestedChatActions } from "@/lib/chat-intent"
@@ -52,6 +53,7 @@ import "./document-chat.css"
 export type { ChatPassage } from "@/lib/document-conversation"
 
 export type DocumentChatSource = {
+  rules: LoadRules
   wording(input: WordingRequest, signal: AbortSignal): Promise<WordingResult>
   lookup(input: ActivityRequest & LocalLookup, signal: AbortSignal): Promise<ActivityResult | QuestionResult>
   list(signal: AbortSignal): Promise<Conversation[]>
@@ -93,6 +95,7 @@ export function documentChatSource(href: string): DocumentChatSource {
     list: signal => post(JSON.stringify({ action: "open" }), signal),
     lookup: (input, signal) => post(lookupBody(input), signal),
     wording: (input, signal) => post(wordingBody(input), signal),
+    rules: (input, signal) => post(rulesBody(input), signal),
     start: (id, name, signal) => post(JSON.stringify({ action: "start", id, name }), signal),
     citation: (input, signal) => post(JSON.stringify({ action: "citation", ...input }), signal),
     send: (input, signal) => post(questionBody(input), signal),
@@ -1096,9 +1099,10 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
               <div className="document-chat-actions">
                 <ProcessingDetails conversation={current.id} {...localQuestion} text={outdated ? "" : text} lookup={directLookup} />
                 <div className="chat-question-actions">
-                  {editor && contractHref && saved && !documentPending && !hidden && !busy && !reuse.loading &&
+                  {editor && contractHref && saved && !documentPending && inspectorOpen && !hidden && !busy && !reuse.loading &&
                     <ChatReferencePicker key={current.id + ":" + revision} editor={editor} draft={confirmed.draft} revision={revision}
                       href={contractHref} prompt={composer} loadRevision={loadRevision}
+                      rules={{ conversation: current.id, load: source.rules }}
                       attached={attachment} passages={passages} attach={addLocalReference} />}
                   <Button size="icon-sm" type="submit" aria-label={t("send")} aria-keyshortcuts="Control+Enter Meta+Enter"
                     title={t(directLookup?.action === "wording" ? "wording.title" : directLookup ? directLookup.action + "." + directLookup.scope : "send") + " (Ctrl/⌘ + Enter)"} disabled={busy || !text || outdated || reuse.loading}>
