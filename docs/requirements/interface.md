@@ -165,13 +165,13 @@ Use stronger type for the active contract tab and the current clause. Retain the
 
 Offer a compact selection toolbar and a full context menu on right-click, keyboard invocation or the touch actions button. Preserve the selection when opening the menu. Group actions by intent and expose only permitted operations.
 
-Put **Quote in chat**, **Ask** and **Compare** next to the selected words. Quote adds a passage to the [current question](assistant.md#ast-006) without taking focus away from the sheet. Ask opens the composer with the selection attached. Compare opens the [clause alternatives](review.md#rev-018) directly, with the selected range marked in the clause. Make the full menu available here too, including editing an existing reference when permitted. Leave a route back to the same passage from an expanded comparison or [map](connections.md#lnk-012).
+Put **Quote in chat**, **Ask about selection** and **Compare** next to the selected words. Quote adds the exact passage to the [current question](assistant.md#ast-006) without taking focus away from the sheet. Ask about selection attaches the passage and focuses the composer. Choosing the highlighted passage from **+** has the same effect. These explicit actions confirm attachment only. Preserve the range while moving focus to the picker and let the user cancel without attaching anything. Compare opens the [clause alternatives](review.md#rev-018) directly, with the selected range marked in the clause. Make the full menu available here too, including editing an existing reference when permitted. Leave a route back to the same passage from an expanded comparison or [map](connections.md#lnk-012).
 
 | Group | Actions |
 | --- | --- |
 | Understand | [Ask AI](assistant.md#ast-005), Explain, [Translate](#ux-002), [Show references](connections.md#lnk-007) |
 | Draft | Rewrite, [Compare alternatives](review.md#rev-018) |
-| Review | [Check legal basis](evidence.md#law-001), [Find contradictions](review.md#rev-017), [Attack this clause](review.md#rev-012) |
+| Review | [Check my intention](assistant.md#ast-009), [Check legal basis](evidence.md#law-001), [Find contradictions](review.md#rev-017), [Attack this clause](review.md#rev-012) |
 | Collaborate | [Add comment or mark for review](drafting.md#doc-013) |
 
 **Acceptance.** Right-click a selected sentence without replacing the selection. Ask AI opens a session anchored to that sentence. Quote three passages in succession, remove the middle one and inspect both remaining passages by keyboard. A clause-wide check labels the wider scope before execution. Opening or dismissing the menu makes no model call or edit. Escape restores focus. Readers cannot rewrite text. Keep standard copy and paste available where permitted.
@@ -201,6 +201,10 @@ From a clause paragraph, /definition opens a term and meaning form. Saving adds 
 
 <a id="ux-013"></a>
 ### UX-013 · M1 · draft · Use natural language in the Command Centre
+
+**Help in context.** Answer “How do I …?” in [chat](#ux-016) from the controls available in this installation, in the user's language. Give the shortest route and offer to open it at the current selection. Use the same authorised actions as the editor. Product guidance works without an external agent, model call or access to contract wording. An explanation, opening a control and confirming an operation are separate actions. Recheck availability at each step.
+
+**Acceptance for help.** Ask how to save a reusable template. Locate the relevant control without saving anything or losing the unsent draft. If the feature is unavailable, say so without inventing a route. If access changes before opening the control, withhold the action and any restricted details.
 
 Extend the [command palette](#ux-004) with English and Russian requests for navigation, search, comparisons and permitted actions. Show interpreted scope, filters, revision selection and proposed operation. Clarify ambiguous terms such as active contracts when status is not recorded. Use [workspace search](connections.md#lnk-009) and current permissions. Link results to evidence and distinguish verified absence from incomplete review. Prefer local lookups for structured queries. Preview changes and require confirmation for writes. Apply [budget controls](models.md#mdl-003) before model calls.
 
@@ -250,7 +254,17 @@ The dark sheet is a screen preference only. Client preview, page thumbnails, pri
 
 ### UX-016 · M1 · draft · Switch the right panel between clause tools and chat
 
-Add **Chat** as a fourth tab beside Clause, Questions and Checks in the [right panel](#ux-007). Chat holds the [scoped chat session](assistant.md#ast-005) alone. Show the switch above the panel content and keep its position the same in every tab. Each tab keeps its scroll position, unfinished input and selection when the user switches. Opening a reference from the sheet switches to Clause and returns to Chat on Back, following [inspector continuity](#ux-007). An author can drag selected wording from the sheet into Chat to attach it as context, with the same scope rules as [selection actions](#ux-011).
+**Assistant preferences.** Let authors choose independently whether the assistant initiates a conversation, shows a brief update on opening chat and highlights a recommended option in a comparison. A briefing is opt-in. Summarise only new, permitted events in the selected period, link to their evidence in [Overview](review.md#rev-019) and omit empty greetings. Keep the composer and draft intact. With recommendations off, retain the alternatives, consequences and mandatory warnings. With them on, explain the fit to the author's goal and when the recommendation would change.
+
+Keep inexpensive local checks available while writing. Treat continuous local model review as a separate option. Let authorised users inspect the active model, relevant memory, data scope, trigger and spending limits on demand. [Automatic checks](assistant.md#ast-001) require separate permission for the destination and cost, including a remote provider charging nothing. A preference for proactive messages never grants that permission.
+
+**Acceptance for preferences.** Disable interruptions and enable a briefing. Save several changes, open chat and follow one update without dispatching a new request. Disable the briefing and confirm the same events remain available in Overview. Compare alternatives with and without a recommendation. Neither switch changes the company limits or permits sending text.
+
+Add **Chat** as a fourth tab beside Clause, Questions and Checks in the [right panel](#ux-007). Chat holds the [scoped chat session](assistant.md#ast-005) alone. Show the switch above the panel content and keep its position the same in every tab. Each tab keeps its scroll position, unfinished input and selection when the user switches. Opening a reference from the sheet switches to Clause and returns to Chat on Back, following [inspector continuity](#ux-007). Dropping wording into Chat offers it for [explicit attachment](#ux-011). Dismissing the offer leaves the question and references intact.
+
+**Interactive answers.** Choose a supported view that fits the question. Use a comparison table for terms, a chart for comparable figures, a map for dependencies or a list for findings. Keep the conclusion readable in text. Each item opens its supporting passage or record at the cited version. Preserve the question and view settings on return. Use application controls and validated data. Never execute code supplied in a model answer.
+
+**Acceptance for answers.** Compare three agreements in chat, sort by payment period and inspect a source clause. Keep a missing deadline distinct from zero days. Return to the sorted comparison without another charge. If a chart cannot be rendered, keep the underlying values and citations available.
 
 **Contract and chat.** In desktop Write view, offer **Contract and chat** beside the open documents and within Chat to temporarily hide both the project menu and the outline. Show the agreement and a wider right panel side by side. Offer a clear return to the previous layout, keeping the original visibility and inspector width preferences intact. Give the divider a visible grip and explain how to resize it. Support dragging, keyboard adjustment and a reset. Remember the preferred focus width separately for the same account. Keep the agreement readable when the viewport narrows. Keep the current clause, selection and unfinished chat message. A reference opened during this task can return to the same chat. Leaving desktop Write restores normal panel behaviour. On smaller screens use the existing overlay, with a route from a highlighted passage back to its explanation.
 
@@ -270,7 +284,7 @@ The panel can move to the left or right edge of the work area. Remember its side
 
 The [local assistant](assistant.md#ast-005) can run without a model provider. When it is switched off and no other chat service is available, keep the conversation tab closed. Give editors a Chat control on the desktop and tablet toolbar that explains the server setting and who can enable it. Opening this explanation must not create a conversation or request its history. Omit it for read-only users and fixed revisions.
 
-**Acceptance.** Type an unsent message in Chat, open a nested reference from the sheet and return to Chat with the message intact. Drag a selected sentence into Chat and see it attached with its clause number. Move the panel to the left, reload and find it there. With chat disabled, open the explanation by keyboard and dismiss it without losing the current selection.
+**Acceptance.** Type an unsent message in Chat, open a nested reference from the sheet and return to Chat with the message intact. Drag a selected sentence into Chat and cancel the offer. Repeat and confirm to see the sentence attached with its clause number. Move the panel to the left, reload and find it there. With chat disabled, open the explanation by keyboard and dismiss it without losing the current selection.
 
 <a id="ux-017"></a>
 

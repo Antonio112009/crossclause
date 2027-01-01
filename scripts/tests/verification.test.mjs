@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {mkdtempSync, mkdirSync, cpSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {spawn, spawnSync} from 'node:child_process'
+import {execFileSync, spawn, spawnSync} from 'node:child_process'
 import {once} from 'node:events'
 import {setTimeout as wait} from 'node:timers/promises'
 import {fileURLToPath} from 'node:url'
@@ -30,6 +30,54 @@ function fixture(t) {
   const suite = body=>put('tests/requirements/ABC-001/unit.test.mjs',"import { test } from 'node:test'\n"+body)
   return {run,spec,put,suite,cwd}
 }
+
+test('Status replays observed evidence only on the same clean tree and rejects stale or incomplete input',t=>{
+  const {cwd,run,put,suite}=fixture(t)
+  const git = (...args)=>execFileSync('git',args,{cwd,encoding:'utf8'})
+  const save = ()=>{
+    git('add','.')
+    git('-c','user.name=Fixture','-c','user.email=test@example.invalid','commit','--quiet','--no-gpg-sign','-m','Fixture')
+  }
+  const status = expected=>{
+    const result=spawnSync(process.execPath,['scripts/verify-cycle.mjs','--status'],{cwd,encoding:'utf8'})
+    assert.equal(result.status,expected,result.stdout+result.stderr)
+    return result.stdout
+  }
+  git('init','-q')
+  put('.gitignore','.verification/\n')
+  suite("test('ABC-001 works',()=>{})")
+  save()
+  status(2)
+  run()
+  assert.match(status(0),/ABC-001 .*partial/)
+  const failed = spawnSync(process.execPath,['scripts/verify-cycle.mjs'],{
+    cwd,env:{...process.env,CROSSCLAUSE_EXPECTED_BUILD_ID:'missing'}
+  })
+  assert.equal(failed.status,2)
+  status(2)
+  run()
+  status(0)
+  put('.verification/cycle.lock','locked')
+  status(2)
+  rmSync(join(cwd,'.verification/cycle.lock'))
+  run(1,'--gate','M0')
+  assert.match(status(1),/Blocking checks · ABC-001/)
+  const report=JSON.parse(readFileSync(join(cwd,'.verification/latest.json')))
+  put('.verification/latest.json',JSON.stringify({...report,rows:[]}))
+  status(2)
+  report.rows[0].confirmed=true
+  put('.verification/latest.json',JSON.stringify(report))
+  status(2)
+  run()
+  status(0)
+  put('new-file','untracked')
+  status(2)
+  save()
+  status(2)
+  run()
+  put('new-file','dirty')
+  status(2)
+})
 
 test('approval, milestone gate, regression, recovery and changed acceptance',t=>{
   const {run,spec,put,suite,cwd}=fixture(t)
@@ -161,13 +209,15 @@ test('grouped notification verification combines every assigned file and rejects
 test('every group count runs each suite file once and separates the longest suites', t => {
   const {cwd, put} = fixture(t)
   const ids = Array.from({length:8}, (_, index) => 'ABC-00' + (index + 1))
-  put('docs/requirements/README.md', '| ABC | [Test](one.md) |\n| COL | [Collaboration](two.md) |')
+  put('docs/requirements/README.md', '| ABC | [Test](one.md) |\n| COL | [Collaboration](two.md) |\n| AST | [Assistant](three.md) |')
   const section = id => `<a id="${id.toLowerCase()}"></a>\n### ${id} · M0 · draft · Example\n\n**Acceptance.** Test\n`
   put('docs/requirements/one.md', ids.map(section).join('\n'))
   put('docs/requirements/two.md', section('COL-005'))
+  put('docs/requirements/three.md', section('AST-001'))
   const expected = []
   // The last requirement has no suite.
   for (const [id, files] of [...ids.slice(0, -1).map(id => [id, ['unit.test.mjs']]),
+    ['AST-001', Array.from({length:9}, (_,i)=>i+'.test.mjs')],
     ['COL-005', ['a.test.mjs', 'b.test.mjs', 'c.test.mjs']]]) {
     mkdirSync(join(cwd, 'tests/requirements', id), {recursive:true})
     for (const file of files) {
@@ -191,11 +241,18 @@ test('every group count runs each suite file once and separates the longest suit
       return JSON.parse(readFileSync(join(cwd, directory, `group-${index + 1}.json`), 'utf8')).observations
     })
     assert.deepEqual(groups.flat().flatMap(({id, files}) => files.map(file => id + '/' + file)).sort(), expected.toSorted())
+    for (const group of groups) {
+      const assistant = group.filter(item=>item.id==='AST-001')
+      assert.equal(assistant.length,1)
+      assert(assistant[0].files.length<=Math.ceil(9/total))
+    }
     assert(!groups.some(group => ['ABC-001', 'ABC-002'].every(id => group.some(row => row.id === id))))
     const together = groups.map(group => group.map(row => row.id)).find(group => group.includes('ABC-003'))
     assert.equal(together.indexOf('ABC-003'), together.indexOf('ABC-004') + 1)
     assert(together.includes('ABC-004'))
     run('--combine-groups', String(total), directory)
+    const report = JSON.parse(readFileSync(join(cwd,'.verification/latest.json'),'utf8'))
+    assert.equal(report.rows.find(row=>row.id==='AST-001').counts.pass,9)
   }
 })
 

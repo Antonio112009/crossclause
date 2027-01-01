@@ -2,6 +2,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { requirementSections, requirementText } from './requirement-sections.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const read = path => readFileSync(join(root, path), 'utf8').replaceAll('\r\n','\n')
@@ -40,7 +41,7 @@ for (const [path,raw] of docs) {
   }
   if (!path.startsWith('docs/requirements/') || path.endsWith('/README.md')) continue
   const prefix = groups.get(path.slice('docs/requirements/'.length))
-  const sections = raw.split(/^### (?=[A-Z]+-\d{3} · )/m).slice(1).map(s => s.replace(/\n<a id="[^"]+"><\/a>\s*$/, '').trim())
+  const sections = requirementSections(raw)
   if (!prefix || !sections.length || sections.length !== anchors.length) errors.push(path+' check catalog and sections')
   for (const [i,section] of sections.entries()) {
     const match = /^([A-Z]+-\d{3}) · (M[012]) · (draft|ready|implemented|verified|retired) · .+$/m.exec(section.split('\n')[0])
@@ -48,8 +49,7 @@ for (const [path,raw] of docs) {
     const [,id,stage,status] = match
     if (ids.has(id) || !id.startsWith(prefix+'-') || anchors[i] !== id.toLowerCase()) errors.push(path+' invalid ID '+id)
     const title = match[0].split(' · ').slice(3).join(' · ')
-    const content = section.slice(section.indexOf('\n')).replace(/^\*\*Evidence\.\*\* .*$/gm,'').trim()
-    requirements.push({id, stage, status, title, path, text: title+'\n'+content})
+    requirements.push({id, stage, status, title, path, text: requirementText(section)})
     ids.add(id)
     counts[stage]++
     if (!/^\*\*Acceptance\.\*\* \S/m.test(section)) errors.push(id+' missing acceptance')

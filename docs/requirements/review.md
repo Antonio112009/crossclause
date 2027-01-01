@@ -106,6 +106,12 @@ Mark topics found, partial, missing, inapplicable or unknown. For services start
 
 Run isolated parallel reviews of one snapshot from author and generic counterparty perspectives. Optionally select individual clients, one run per profile version. Provide only role-authorised facts. Withhold other findings and private author deliberations until completion.
 
+**Client perspective while editing.** Let the author inspect possible objections beside the wording without leaving the editor. Identify the reviewed revision and flag any unsaved differences. Show the selected perspective, proposed evidence and [cost](models.md#mdl-003) before a new run. Distinguish predicted concerns from feedback the client actually supplied. Allow reviewers to hide and restore existing findings without repeating a run. Open [client preview](drafting.md#doc-009) with clean pages. Keep highlights and explanations outside the client document, printed pages and exported files.
+
+**Overlapping findings.** Each objection has its own identity, exact passage, revision, reason and possible consequence. Preserve nested, partially overlapping and identical ranges. Where several objections meet, show a count and let the user choose one by keyboard, touch or pointer. Emphasise only its exact range and show its explanation alongside the page. Keep the other findings reachable. Anchor to the wording across line wraps and zoom changes. A new revision requires a fresh match or an explicit stale state.
+
+**Acceptance for overlap.** In “The supplier may increase prices in 2028 without notice”, flag the year for a possible timing concern and the sentence for the lack of notice. Selecting 2028 offers both reasons. Choosing the notice concern reveals the full sentence. Selecting a word outside the year offers only the broader concern. Hiding either finding leaves the other intact. Neither highlighting nor inspecting attaches a passage to chat. Print and export both produce clean copies.
+
 **Acceptance.** For unilateral termination show effects on both parties, objection, response and compromise. Generic clients lack private goals. Profiles never exchange facts. Disclose use of a single model.
 
 <a id="rev-007"></a>
@@ -118,12 +124,24 @@ Summarise section readiness, critical questions, disputed interpretations, alloc
 <a id="rev-008"></a>
 ### REV-008 · M1 · draft · Edit language
 
-On request suggest natural British English for a selection or entire document. Show clause-level diffs. Check definitions, modality, negatives, parties, references, amounts, deadlines and exceptions. Apply only explicitly accepted edits to the matching version.
+Let authors start writing without selecting a style or setting a company-wide register. On request suggest natural British English for a selection or entire document while the author edits. Show clause-level diffs beside the wording. Check definitions, modality, negatives, parties, references, amounts, deadlines and exceptions. Apply only explicitly accepted edits to the matching version.
+
+**Wording alternatives.** Look up the selected expression in the [wording library](connections.md#lnk-004). Show each candidate in the whole sentence with a plain-language explanation, register, source and any change in scope. Keep the original available. If equivalence is uncertain, flag the difference for substantive review. Never replace every occurrence on the strength of a synonym match.
+
+**Acceptance for alternatives.** Compare “except for” and “save for” in an exception clause. Show what is excluded in each reading. Label any company preference separately from sourced drafting guidance. A change affecting which obligations the exception covers cannot be applied as a stylistic substitution.
 
 **Acceptance.** Changing may to must or 30 to 14 blocks routine style acceptance. Review substantive edits separately and rerun checks. Rejection preserves wording. Make no detector-evasion promises.
 
 <a id="rev-009"></a>
 ### REV-009 · M1 · draft · Compare company policy and deal terms
+
+**Company Intelligence.** Give sole traders and teams one place to inspect the company's position, supporting facts, insurance information, past decisions and reusable rules. Link to the authorised records in their original scope. A private note, playbook or exception remains private unless explicitly shared through a permitted route.
+
+Distinguish five policy instructions. A requirement must be satisfied. A prohibition identifies what must be absent. A preference describes the desired outcome. A permitted concession defines an acceptable fallback. A referral names the approval needed before proceeding. Show the effective instruction and its source when comparing options. A fallback cannot override a requirement or prohibition.
+
+**Learning from decisions.** Repeated choices may prompt a proposed rule. Show the supporting examples, counterexamples, proposed instruction and intended scope. Exclude private or inaccessible decisions from shared suggestions. Let an authorised owner edit, decline or explicitly adopt the proposal as a new policy version. Keep the current policy intact until adoption.
+
+**Acceptance for suggestions.** Accept 30 days for two orders where the preferred term is 14 days. Inspect a proposed fallback limited to that type of work. Declining leaves future checks unchanged. Adopting it preserves stricter applicable limits and does not change previous decisions.
 
 **Company position.** Owners maintain a versioned negotiating profile covering commercial priorities, risk appetite, tone, preferred terms, acceptable concessions, [hard limits](negotiation.md#neg-005) and who may authorise exceptions. Keep policy separate from [company details](workspace.md#org-005) and [remembered facts](assistant.md#ast-003). Chat can suggest a policy change for review. An isolated concession or a personal note never sets a company rule.
 
@@ -349,6 +367,10 @@ For the chosen option, preview every replacement and its reason together. Identi
 <a id="rev-019"></a>
 ### REV-019 · M1 · draft · Inspect a revision in Contract Overview
 
+**Return to work.** When there is unseen activity, show a compact, non-blocking summary beside the agreement with links to new changes, comments and decisions needing attention. Expand it into a view that starts with the outstanding decisions. Keep the document, position and unsent message available. With no new activity, leave the normal editor unobstructed. Dismissing the summary leaves the personal acknowledgement unchanged.
+
+**At a glance.** Extend the [status bar](interface.md#ux-014) with word count, current check findings and the [permitted spending information](models.md#mdl-004) for the active scope. Identify the budget period and distinguish actual spending from estimates. Keep save problems visible first. Offer secondary figures on demand where space is limited. Never show an unchecked document as having zero issues.
+
 Open an existing agreement on the document. Provide a visible control to open Contract Overview and return to the same passage. Also offer it from the project. Show the selected revision, included schedules, governing law, our role and last analysis time. Use [review results](#rev-007) and local document data to populate the overview. Opening it never triggers a paid run. The editor's initial overview uses the saved revision, local integrity findings, open drafting questions and available recheck notices. Identify unsaved changes. Reuse the same actions as chat and link to authorised notes, proposals and history. Never equate an empty list with approval to send.
 
 **Since my last visit.** Show the comparison period for this user and allow a different date, previous session or revision. On a first visit offer a baseline from [history](drafting.md#doc-014). List changed clauses and offer a whole-document comparison with additions, removals and moves. Jump to each difference and highlight the wording before and after. Show the author’s initials or avatar beside it, with the full name, time and initiator of any assisted edit available by keyboard and touch. Include authorised [notes and replies](collaboration.md#col-004) even when the wording stayed the same. Switch between recent and all discussions, including those on removed clauses.
@@ -360,10 +382,15 @@ Open an existing agreement on the document. Provide a visible control to open Co
 | Structure | Clause and definition counts, [topic completeness](#rev-005), unchecked sections and missing schedules |
 | Obligations | Duties by party, financial amounts, currency, due dates or triggers and contingent payments |
 | Attention | Contradictions, open questions, material risks and unresolved decisions |
+| Evidence | Internal consistency, alignment with [agreed terms](#rev-017) and [supporting sources](evidence.md#law-005) |
 | Perspectives | [Balance of interests](#rev-018) and [scenario coverage](#rev-016) with explanations |
 | Review history | Latest run, coverage, status and [permitted cost breakdown](models.md#mdl-004) |
 
-Each indicator opens its filtered supporting list and relevant passages, or the check record for operational measures. Identify missing clauses by the topic or rule that expected them. Keep unavailable, unchecked, stale and zero results distinct. Do not combine different currencies or treat contingent liabilities as payments due.
+Show protection for each side separately and link the assessment to the optional [clause balance overlay](#rev-018). Keep the dimensions independent. Never give an overall percentage of legal safety. Each indicator opens its filtered supporting list and relevant passages, or the check record for operational measures. Identify missing clauses by the topic or rule that expected them. Keep unavailable, unchecked, stale and zero results distinct. Do not combine different currencies or treat contingent liabilities as payments due.
+
+**Accepted risks.** Show who accepted the risk, when, the reason and the evidence on which they relied. Suppress repeat discretionary reminders for the same risk while that basis holds. Reopen the question when a relevant clause, linked term, fact or rule changes, when evidence can no longer be matched or when an exception expires. Explain which change prompted review. Preserve the earlier decision in history. Suppressing a reminder never grants a [policy exception](#rev-009), clears a mandatory warning or transfers approval to a later revision.
+
+**Acceptance for return.** Accept a payment delay with a reason. An unrelated spelling correction leaves the reminder quiet. A change to the linked payment schedule brings the issue back with its previous reason and the new wording. Opening the summary leaves the change unseen until explicitly acknowledged.
 
 **Decisions and rechecks.** Group outstanding [decisions](#rev-020), risks and stale checks. Distinguish mandatory action, a risk accepted with reasons and a concern dismissed as a false positive. Show the source, evidence, responsible person and decision history. Respect [structural triage](#rev-003) and the visibility of private model findings. Show why each check is stale and offer one [recheck of affected items](scenarios.md#sim-006) with scope and cost before confirmation.
 

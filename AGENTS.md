@@ -1,5 +1,7 @@
 # Crossclause
 
+For a time-limited development session, use the [Codex goal and handover loop](GOAL.md) after reading the required project guides below.
+
 Before planning or making changes, read the [contribution workflow](CONTRIBUTING.md) and [requirements index](docs/requirements/README.md). Follow both for every task. For specification-only requests, do not implement the application.
 
 Keep project documentation in British English. Discuss decisions with the user in Russian unless they request another language. Record answers in English in the relevant canonical section.

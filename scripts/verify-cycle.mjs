@@ -4,12 +4,16 @@ import { createHash, randomUUID } from 'node:crypto'
 import { runRequirementSuite } from './run-requirement-suite.mjs'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { requirements } from './check-requirements.mjs'
+import { changedSuites, readBaseline } from './goal-baseline.mjs'
+import { cleanTree, compareRows, goalLines, goalSummary, nextStep } from './goal-tracker.mjs'
+import assert from 'node:assert/strict'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const output = join(root, '.verification')
 const history = join(output, 'history')
+const unfinished = join(output, 'unfinished')
 const suites = join(root, 'tests/requirements')
 const args = process.argv.slice(2)
 const read = path => readFileSync(path, 'utf8').trim()
@@ -66,10 +70,11 @@ async function observe(row) {
   const env = {...process.env, CROSSCLAUSE_REQUIREMENT_ID:row.id}
   delete env.NODE_TEST_CONTEXT
   const orderedNotifications = row.id === 'COL-005' && env.CROSSCLAUSE_EXPECTED_BUILD_ID
-  const retentionSlots = row.id === 'OPS-005' && env.CROSSCLAUSE_EXPECTED_BUILD_ID ? '2' : '1'
+  const parallel = row.id === 'OPS-005' || (row.id === 'AST-001' && !row.assignedFiles)
+  const slots = parallel && env.CROSSCLAUSE_EXPECTED_BUILD_ID ? '2' : '1'
   const runner = orderedNotifications
     ? ['./scripts/run-notification-tests.mjs', '2']
-    : ['--test', '--test-concurrency=' + retentionSlots, '--test-reporter=./scripts/test-results.mjs']
+    : ['--test', '--test-concurrency=' + slots, '--test-reporter=./scripts/test-results.mjs']
   const began = performance.now()
   const result = await runRequirementSuite([
     ...runner, ...files.map(file => join(dir,file)),
@@ -151,18 +156,20 @@ function workflowIdentity() {
 function balancedGroups(rows, total) {
   const {seconds, firstGroupSeconds, unmeasuredSeconds, runsAfter = {}} = JSON.parse(read(join(root, 'scripts/suite-seconds.json')))
   const groups = Array.from({length:total}, (_, index) => ({seconds:index ? 0 : firstGroupSeconds, rows:[]}))
-  const notification = rows.find(row => row.id === 'COL-005')
-  const notificationFiles = notification ? suiteFiles(notification) : []
-  for (const [index, group] of groups.entries()) {
-    const assignedFiles = notificationFiles.filter((_file, position) => position % total === index)
-    if (!assignedFiles.length) continue
-    group.rows.push({...notification, assignedFiles})
-    group.seconds += (seconds['COL-005'] ?? unmeasuredSeconds) * assignedFiles.length / notificationFiles.length
+  const split = new Set(['COL-005','AST-001'])
+  for (const row of rows.filter(row => split.has(row.id))) {
+    const files = suiteFiles(row)
+    for (const [index, group] of groups.entries()) {
+      const assignedFiles = files.filter((_file, position) => position % total === index)
+      if (!assignedFiles.length) continue
+      group.rows.push({...row, assignedFiles})
+      group.seconds += (seconds[row.id] ?? unmeasuredSeconds) * assignedFiles.length / files.length
+    }
   }
   const withSuite = rows.filter(row => suiteFiles(row).length)
   groups[0].rows.push(...rows.filter(row => !withSuite.includes(row)))
   const expected = row => seconds[row.id] ?? unmeasuredSeconds
-  const partitioned = withSuite.filter(row => row !== notification)
+  const partitioned = withSuite.filter(row => !split.has(row.id))
   const follows = row => partitioned.some(earlier => earlier.id === runsAfter[row.id])
   // A suite that reuses another suite's Docker layers stays on the same runner and starts after it.
   const longestFirst = partitioned.filter(row => !follows(row)).map(row => {
@@ -194,7 +201,7 @@ async function writeGroup(rows, group, total, directory) {
   if (observations.some(observation => observation.reason)) process.exitCode = 1
 }
 
-function combineNotificationPartitions(earlier, later) {
+function combinePartitions(earlier, later) {
   const counts = earlier.counts && later.counts && {
     pass:earlier.counts.pass + later.counts.pass,
     fail:earlier.counts.fail + later.counts.fail,
@@ -227,10 +234,10 @@ function readGroups(rows, total, directory) {
       let observation = result.observations[rowIndex]
       checkObservation(row, observation, row.assignedFiles ?? suiteFiles(row))
       if (row.assignedFiles && observation.counts?.pass === 0 && !observation.counts.skipped && !observation.reason) {
-        observation = {...observation, reason:'Notification partition produced no labelled results'}
+        observation = {...observation, reason:row.id+' partition produced no labelled results'}
       }
       const earlier = observations.get(row.id)
-      observations.set(row.id, earlier ? combineNotificationPartitions(earlier, observation) : observation)
+      observations.set(row.id, earlier ? combinePartitions(earlier, observation) : observation)
     }
   }
   return {observations, started, source:{workflowRun, commit}}
@@ -243,24 +250,7 @@ function publish(file, content) {
   renameSync(tmp,target)
 }
 
-async function run(rows, gate, workers, groups) {
-  const prior = readdirSync(history).filter(f=>f.endsWith('.json')).sort().at(-1)
-  const previous = prior ? JSON.parse(read(join(history,prior))) : null
-  const byId = new Map(previous?.rows.map(r=>[r.id,r]))
-  const ids = new Set(rows.map(row => row.id))
-  for (const id of byId.keys()) if (!ids.has(id)) throw Error('Missing historical ID '+id)
-  const started = groups?.started ?? new Date().toISOString()
-  const observations = groups?.observations ?? await observeRows(rows, workers)
-  const runId = started.replaceAll(':','-')+'-'+randomUUID()
-  for (const row of rows) {
-    Object.assign(row, resultFor(row, observations.get(row.id)))
-    row.confirmed = row.status==='verified' && row.state==='passed'
-    const old = byId.get(row.id)
-    row.changes = old ? ['stage','status','state','digest'].filter(k=>old[k]!==row[k]) : ['new']
-    row.regression = Boolean(old && row.state!=='retired' &&
-      ((old.state==='passed' && row.state!=='passed') || (old.confirmed && !row.confirmed)))
-  }
-
+function totals(rows, gate) {
   const active = rows.filter(r=>r.state!=='retired')
   const blocked = active.filter(r=>r.state==='failed' || r.regression ||
     (r.status==='verified' && !r.confirmed) ||
@@ -271,15 +261,63 @@ async function run(rows, gate, workers, groups) {
       partial:group.filter(r=>r.state==='partial').length,untested:group.filter(r=>r.state==='untested').length,
       failed:group.filter(r=>r.state==='failed').length}]
   }))
+  return {summary,blocked:blocked.map(r=>r.id)}
+}
+
+function showStatus(rows, path) {
+  if (existsSync(join(output,'cycle.lock'))) throw Error('Cycle lock present. Check the active run before resuming.')
+  const latest = join(output,'latest.json')
+  if (resolve(path ?? latest)===latest && existsSync(unfinished)) throw Error('Last attempt did not finish. Run a new cycle.')
+  const report = JSON.parse(read(path ?? latest))
+  const tree = cleanTree(root)
+  if (!tree || tree!==report.tree) throw Error('Stale or unknown tree. Use a clean checkout and matching Verify report.')
+  assert(report.runId && report.rows.length===rows.length && [null,'M0','M1','M2','all'].includes(report.gate), 'Invalid report')
+  for (const [index,row] of rows.entries()) {
+    const saved = report.rows[index]
+    const result = resultFor(row,{files:[],...saved})
+    assert(saved.status===row.status && saved.stage===row.stage && saved.workPackage===row.workPackage &&
+      saved.state===result.state && saved.confirmed===(row.status==='verified' && result.state==='passed') &&
+      typeof saved.regression==='boolean', 'Invalid report row '+row.id)
+    Object.assign(row,result,{confirmed:saved.confirmed,regression:saved.regression})
+  }
+  const {summary,blocked} = totals(rows,report.gate)
+  assert.deepEqual(report.summary,summary)
+  assert.deepEqual(report.blocked,blocked)
+  assert.deepEqual(report.goal.regressions,rows.filter(row=>row.regression).map(row=>row.id))
+  assert.deepEqual(report.goal.next,nextStep(rows))
+  console.log('Run',report.runId,'· workflow',report.source?.workflowRun ?? 'local','· tree',tree)
+  console.table(summary)
+  console.log(goalLines(report).join('\n'))
+  if (blocked.length) process.exitCode = 1
+}
+
+async function run(rows, gate, workers, groups, tree) {
+  const prior = readdirSync(history).filter(f=>f.endsWith('.json')).sort().at(-1)
+  const previous = groups && process.env.CROSSCLAUSE_BASE_SHA !== undefined
+    ? readBaseline(root,process.env.CROSSCLAUSE_BASE_SHA)
+    : prior ? JSON.parse(read(join(history,prior))) : null
+  const started = groups?.started ?? new Date().toISOString()
+  const observations = groups?.observations ?? await observeRows(rows, workers)
+  const runId = started.replaceAll(':','-')+'-'+randomUUID()
+  for (const row of rows) {
+    Object.assign(row, resultFor(row, observations.get(row.id)))
+    row.confirmed = row.status==='verified' && row.state==='passed'
+  }
+  compareRows(rows,previous,previous?.commit ? changedSuites(root,previous.commit) : undefined)
+  const {summary,blocked} = totals(rows,gate)
   const report = {runId,started,finished:new Date().toISOString(),previous:previous?.runId ?? null,
-    gate,summary,blocked:blocked.map(r=>r.id),rows,...(groups && {source:groups.source})}
+    gate,summary,blocked,rows,...(groups && {source:groups.source})}
+  report.goal = goalSummary(report,previous)
+  if (tree && tree===cleanTree(root)) report.tree = tree
+  if (previous?.commit && !report.tree) throw Error('Expected a clean checkout for hosted verification.')
   const json = JSON.stringify(report,null,2)+'\n'
   const md = [
     '# Crossclause verification', '', 'Run '+runId, '',
-    (gate ? 'Gate '+gate : 'Development cycle')+' · '+blocked.length+' blocking items · '+summary.all.confirmed+' of '+active.length+' confirmed',
+    (gate ? 'Gate '+gate : 'Development cycle')+' · '+blocked.length+' blocking items · '+summary.all.confirmed+' of '+summary.all.active+' confirmed',
     '', 'A clean development cycle may still have untested requirements. See the [verification guide](../docs/verification.md).','',
     '| Stage | Active | Confirmed | Partial evidence | Untested | Failed |','| --- | ---: | ---: | ---: | ---: | ---: |',
     ...Object.entries(summary).map(([m,s])=>'| '+[m,s.active,s.confirmed,s.partial,s.untested,s.failed].join(' | ')+' |'),
+    '', ...goalLines(report),
     '', '## Requirements', '', '| ID | Action | Stage | Declared | Observed | Confirmed | Changes |',
     '| --- | --- | --- | --- | --- | --- | --- |',
     ...rows.map(r=>'| ['+r.id+'](../'+r.path+'#'+r.id.toLowerCase()+') | '+[
@@ -300,26 +338,30 @@ async function run(rows, gate, workers, groups) {
 async function main() {
   if (process.exitCode) throw Error('Invalid requirements catalogue.')
   const [mode, first, second, third] = args
+  if (mode==='--status' && args.length<=2) return showStatus(currentRows(),first)
   const outputGroup = mode === '--group' && args.length === 4 && /^[1-8]$/.test(first) &&
     /^[2-8]$/.test(second) && Number(first) <= Number(second) && third
   const combineGroups = mode === '--combine-groups' && args.length === 3 && /^[2-8]$/.test(first) && second
   const gate = mode === '--gate' && args.length === 2 && ['M0','M1','M2','all'].includes(first) ? first : null
   if (args.length && !outputGroup && !combineGroups && !gate) {
-    throw Error('Invalid arguments. Use --gate M0|M1|M2|all or no arguments. GitHub Actions may use --group or --combine-groups.')
+    throw Error('Invalid arguments. Use --status [report], --gate M0|M1|M2|all or no arguments. GitHub Actions may use --group or --combine-groups.')
   }
   const rows = currentRows()
   if (outputGroup) return writeGroup(rows, Number(first), Number(second), third)
-  const groups = combineGroups ? readGroups(rows, Number(first), second) : null
-  const workers = groups ? 1 : suiteWorkers()
   mkdirSync(history,{recursive:true})
   const lock = join(output,'cycle.lock')
   writeFileSync(lock,String(process.pid),{flag:'wx'})
   try {
+    publish('unfinished',new Date().toISOString())
+    const groups = combineGroups ? readGroups(rows, Number(first), second) : null
+    const workers = groups ? 1 : suiteWorkers()
+    const tree = cleanTree(root)
     if (!groups) {
       await prepareProductionBuild()
       if (workers > 1 || process.env.CROSSCLAUSE_EXPECTED_BUILD_ID) requireProductionBuild()
     }
-    await run(rows, gate, workers, groups)
+    await run(rows, gate, workers, groups, tree)
+    unlinkSync(unfinished)
   } finally { unlinkSync(lock) }
 }
 process.on('SIGINT', interrupt)
