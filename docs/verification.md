@@ -16,6 +16,10 @@ Run `bash scripts/test-compose.sh --benchmark` to measure production HTTPS reque
 
 ## Commands
 
+For the [development goal](../GOAL.md), compare local runs with their last completed cycle and hosted runs with the first parent of the tested commit. On a pull request this is the base of the merge candidate. Read the parent's catalogue and public checklist as data. Preserve their identity in the report. A missing historical ID or inconsistent baseline must fail comparison. A first local observation establishes a baseline without claiming a change. Record changed text, evidence transitions, gained and lost confirmations, blockers and the recommended next action.
+
+Run `node scripts/verify-cycle.mjs --status [path/to/latest.json]` to inspect a completed report against the current clean Git tree. Exit 0 means the report matches and its selected checks did not block. Exit 1 identifies blocking results. Exit 2 requires fresh evidence or repair of the checkout or input. A matching tree allows the same contents after squash. Check the corresponding workflow outcome separately. Keep the downloaded artifact outside the source tree or under `.verification/`.
+
 Run from the repository root with Node.js 26. No package installation, model or external service is required for the tracker itself. Only run suites from a trusted checkout. Test files execute local code.
 
 ```sh
@@ -98,7 +102,7 @@ On a disposable Linux host with systemd as PID 1, run `sudo bash tests/requireme
 
 ## Records and handover
 
-Each valid run writes a unique JSON record under `.verification/history/`, a machine-readable `.verification/latest.json` and a human-readable `.verification/latest.md`. Compare the previous local run by ID, including changes in declared status, observed result and text. Never commit generated history or customer data. Preserve this directory between iterations on a persistent worker. On ephemeral CI, restore the previous trusted history and archive each new run even after a failed gate. Use separate directories per checkout. A lock prevents overlapping runs. After an interrupted process, verify it is no longer active before clearing its lock. Invalid input or an interrupted run cannot authorise release. Always inspect the current exit status and run ID.
+Each valid run writes a unique JSON record under `.verification/history/`, a machine-readable `.verification/latest.json` and a human-readable `.verification/latest.md`. Compare the previous local run by ID, including changes in declared status, observed result and text. Never commit generated history or customer data. Preserve this directory between iterations on a persistent worker. On ephemeral CI, compare against the first parent and archive each new run even after a failed gate. Use separate directories per checkout. A lock prevents overlapping runs. After an interrupted process, verify it is no longer active before clearing its lock. Invalid input or an interrupted run cannot authorise release. Always inspect the current exit status and run ID.
 
 Use the report to select the next dependency-ready item in the [roadmap](roadmap.md). A failed check takes priority over new scope. Do not retry endlessly, weaken tests, change budgets or mark items verified merely to turn a gate green. Record the blocker and stop the affected work if it cannot be resolved within scope.
 
@@ -108,7 +112,7 @@ Every cycle refreshes the generated sections of the [README](../README.md) and [
 
 The roadmap groups active requirements by package. The milestone table shows confirmed and open totals. Each requirement shows its evidence status, and verification reports break the open totals down by outcome. Independent partial updates can change their own rows without changing the milestone totals. A tick requires a confirmed row under the evidence contract above. A failing, skipped, missing or stale suite clears the tick on the next valid cycle. A package is complete only when all its active requirements are confirmed. A feature count is independent of the milestone release decision. A development workflow badge can be green while the product is unfinished.
 
-GitHub Actions runs the tracker tests and a fresh cycle on pushes to main, pull requests and manual dispatch. It fails on a stale public snapshot, without writing to the repository. Open the run summary for the current results, including failures. On a clean runner the committed checklist is the public comparison point. Local history-based regression flags require retained history. An invalid catalogue cannot refresh the checklist, so check the workflow status before relying on the last committed snapshot.
+GitHub Actions runs the tracker tests and a fresh cycle on pushes to main, pull requests and manual dispatch. It fails on a stale public snapshot, without writing to the repository. Open the run summary for the current results, including failures. On a clean runner the committed checklist is the public comparison point. A previously partial suite becoming absent, incomplete or failed is also a regression. The hosted change list flags edits under each test directory. Local runs compare test files and passing counts. Neither grants credit for editing a test. An invalid catalogue cannot refresh the checklist, so check the workflow status before relying on the last committed snapshot.
 
 ## Release history
 

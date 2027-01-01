@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {mkdtempSync, mkdirSync, cpSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {spawn, spawnSync} from 'node:child_process'
+import {execFileSync, spawn, spawnSync} from 'node:child_process'
 import {once} from 'node:events'
 import {setTimeout as wait} from 'node:timers/promises'
 import {fileURLToPath} from 'node:url'
@@ -30,6 +30,47 @@ function fixture(t) {
   const suite = body=>put('tests/requirements/ABC-001/unit.test.mjs',"import { test } from 'node:test'\n"+body)
   return {run,spec,put,suite,cwd}
 }
+
+test('Status replays observed evidence only on the same clean tree and rejects stale or incomplete input',t=>{
+  const {cwd,run,put,suite}=fixture(t)
+  const git = (...args)=>execFileSync('git',args,{cwd,encoding:'utf8'})
+  const save = ()=>{
+    git('add','.')
+    git('-c','user.name=Fixture','-c','user.email=test@example.invalid','commit','--quiet','--no-gpg-sign','-m','Fixture')
+  }
+  const status = expected=>{
+    const result=spawnSync(process.execPath,['scripts/verify-cycle.mjs','--status'],{cwd,encoding:'utf8'})
+    assert.equal(result.status,expected,result.stdout+result.stderr)
+    return result.stdout
+  }
+  git('init','-q')
+  put('.gitignore','.verification/\n')
+  suite("test('ABC-001 works',()=>{})")
+  save()
+  status(2)
+  run()
+  assert.match(status(0),/ABC-001 .*partial/)
+  put('.verification/cycle.lock','locked')
+  status(2)
+  rmSync(join(cwd,'.verification/cycle.lock'))
+  run(1,'--gate','M0')
+  assert.match(status(1),/Blocking checks · ABC-001/)
+  const report=JSON.parse(readFileSync(join(cwd,'.verification/latest.json')))
+  put('.verification/latest.json',JSON.stringify({...report,rows:[]}))
+  status(2)
+  report.rows[0].confirmed=true
+  put('.verification/latest.json',JSON.stringify(report))
+  status(2)
+  run()
+  status(0)
+  put('new-file','untracked')
+  status(2)
+  save()
+  status(2)
+  run()
+  put('new-file','dirty')
+  status(2)
+})
 
 test('approval, milestone gate, regression, recovery and changed acceptance',t=>{
   const {run,spec,put,suite,cwd}=fixture(t)

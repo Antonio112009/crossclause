@@ -6,6 +6,9 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSyn
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { requirements } from './check-requirements.mjs'
+import { changedSuites, readBaseline } from './goal-baseline.mjs'
+import { cleanTree, compareRows, goalLines, goalSummary } from './goal-tracker.mjs'
+import assert from 'node:assert/strict'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const output = join(root, '.verification')
@@ -243,24 +246,7 @@ function publish(file, content) {
   renameSync(tmp,target)
 }
 
-async function run(rows, gate, workers, groups) {
-  const prior = readdirSync(history).filter(f=>f.endsWith('.json')).sort().at(-1)
-  const previous = prior ? JSON.parse(read(join(history,prior))) : null
-  const byId = new Map(previous?.rows.map(r=>[r.id,r]))
-  const ids = new Set(rows.map(row => row.id))
-  for (const id of byId.keys()) if (!ids.has(id)) throw Error('Missing historical ID '+id)
-  const started = groups?.started ?? new Date().toISOString()
-  const observations = groups?.observations ?? await observeRows(rows, workers)
-  const runId = started.replaceAll(':','-')+'-'+randomUUID()
-  for (const row of rows) {
-    Object.assign(row, resultFor(row, observations.get(row.id)))
-    row.confirmed = row.status==='verified' && row.state==='passed'
-    const old = byId.get(row.id)
-    row.changes = old ? ['stage','status','state','digest'].filter(k=>old[k]!==row[k]) : ['new']
-    row.regression = Boolean(old && row.state!=='retired' &&
-      ((old.state==='passed' && row.state!=='passed') || (old.confirmed && !row.confirmed)))
-  }
-
+function totals(rows, gate) {
   const active = rows.filter(r=>r.state!=='retired')
   const blocked = active.filter(r=>r.state==='failed' || r.regression ||
     (r.status==='verified' && !r.confirmed) ||
@@ -271,15 +257,60 @@ async function run(rows, gate, workers, groups) {
       partial:group.filter(r=>r.state==='partial').length,untested:group.filter(r=>r.state==='untested').length,
       failed:group.filter(r=>r.state==='failed').length}]
   }))
+  return {summary,blocked:blocked.map(r=>r.id)}
+}
+
+function showStatus(rows, path) {
+  if (existsSync(join(output,'cycle.lock'))) throw Error('Cycle lock present. Check the active run before resuming.')
+  const report = JSON.parse(read(path ?? join(output,'latest.json')))
+  const tree = cleanTree(root)
+  if (!tree || tree!==report.tree) throw Error('Stale or unknown tree. Use a clean checkout and matching Verify report.')
+  assert(report.runId && report.rows.length===rows.length && [null,'M0','M1','M2','all'].includes(report.gate), 'Invalid report')
+  for (const [index,row] of rows.entries()) {
+    const saved = report.rows[index]
+    const result = resultFor(row,{files:[],...saved})
+    assert(saved.status===row.status && saved.stage===row.stage && saved.workPackage===row.workPackage &&
+      saved.state===result.state && saved.confirmed===(row.status==='verified' && result.state==='passed') &&
+      typeof saved.regression==='boolean', 'Invalid report row '+row.id)
+    Object.assign(row,result,{confirmed:saved.confirmed,regression:saved.regression})
+  }
+  const {summary,blocked} = totals(rows,report.gate)
+  assert.deepEqual(report.summary,summary)
+  assert.deepEqual(report.blocked,blocked)
+  assert.deepEqual(report.goal.regressions,rows.filter(row=>row.regression).map(row=>row.id))
+  console.log('Run',report.runId,'· workflow',report.source?.workflowRun ?? 'local','· tree',tree)
+  console.table(summary)
+  console.log(goalLines(report).join('\n'))
+  if (blocked.length) process.exitCode = 1
+}
+
+async function run(rows, gate, workers, groups, tree) {
+  const prior = readdirSync(history).filter(f=>f.endsWith('.json')).sort().at(-1)
+  const previous = groups && process.env.CROSSCLAUSE_BASE_SHA !== undefined
+    ? readBaseline(root,process.env.CROSSCLAUSE_BASE_SHA)
+    : prior ? JSON.parse(read(join(history,prior))) : null
+  const started = groups?.started ?? new Date().toISOString()
+  const observations = groups?.observations ?? await observeRows(rows, workers)
+  const runId = started.replaceAll(':','-')+'-'+randomUUID()
+  for (const row of rows) {
+    Object.assign(row, resultFor(row, observations.get(row.id)))
+    row.confirmed = row.status==='verified' && row.state==='passed'
+  }
+  compareRows(rows,previous,previous?.commit ? changedSuites(root,previous.commit) : undefined)
+  const {summary,blocked} = totals(rows,gate)
   const report = {runId,started,finished:new Date().toISOString(),previous:previous?.runId ?? null,
-    gate,summary,blocked:blocked.map(r=>r.id),rows,...(groups && {source:groups.source})}
+    gate,summary,blocked,rows,...(groups && {source:groups.source})}
+  report.goal = goalSummary(report,previous)
+  if (tree && tree===cleanTree(root)) report.tree = tree
+  if (previous?.commit && !report.tree) throw Error('Expected a clean checkout for hosted verification.')
   const json = JSON.stringify(report,null,2)+'\n'
   const md = [
     '# Crossclause verification', '', 'Run '+runId, '',
-    (gate ? 'Gate '+gate : 'Development cycle')+' · '+blocked.length+' blocking items · '+summary.all.confirmed+' of '+active.length+' confirmed',
+    (gate ? 'Gate '+gate : 'Development cycle')+' · '+blocked.length+' blocking items · '+summary.all.confirmed+' of '+summary.all.active+' confirmed',
     '', 'A clean development cycle may still have untested requirements. See the [verification guide](../docs/verification.md).','',
     '| Stage | Active | Confirmed | Partial evidence | Untested | Failed |','| --- | ---: | ---: | ---: | ---: | ---: |',
     ...Object.entries(summary).map(([m,s])=>'| '+[m,s.active,s.confirmed,s.partial,s.untested,s.failed].join(' | ')+' |'),
+    '', ...goalLines(report),
     '', '## Requirements', '', '| ID | Action | Stage | Declared | Observed | Confirmed | Changes |',
     '| --- | --- | --- | --- | --- | --- | --- |',
     ...rows.map(r=>'| ['+r.id+'](../'+r.path+'#'+r.id.toLowerCase()+') | '+[
@@ -300,12 +331,13 @@ async function run(rows, gate, workers, groups) {
 async function main() {
   if (process.exitCode) throw Error('Invalid requirements catalogue.')
   const [mode, first, second, third] = args
+  if (mode==='--status' && args.length<=2) return showStatus(currentRows(),first)
   const outputGroup = mode === '--group' && args.length === 4 && /^[1-8]$/.test(first) &&
     /^[2-8]$/.test(second) && Number(first) <= Number(second) && third
   const combineGroups = mode === '--combine-groups' && args.length === 3 && /^[2-8]$/.test(first) && second
   const gate = mode === '--gate' && args.length === 2 && ['M0','M1','M2','all'].includes(first) ? first : null
   if (args.length && !outputGroup && !combineGroups && !gate) {
-    throw Error('Invalid arguments. Use --gate M0|M1|M2|all or no arguments. GitHub Actions may use --group or --combine-groups.')
+    throw Error('Invalid arguments. Use --status [report], --gate M0|M1|M2|all or no arguments. GitHub Actions may use --group or --combine-groups.')
   }
   const rows = currentRows()
   if (outputGroup) return writeGroup(rows, Number(first), Number(second), third)
@@ -315,11 +347,12 @@ async function main() {
   const lock = join(output,'cycle.lock')
   writeFileSync(lock,String(process.pid),{flag:'wx'})
   try {
+    const tree = cleanTree(root)
     if (!groups) {
       await prepareProductionBuild()
       if (workers > 1 || process.env.CROSSCLAUSE_EXPECTED_BUILD_ID) requireProductionBuild()
     }
-    await run(rows, gate, workers, groups)
+    await run(rows, gate, workers, groups, tree)
   } finally { unlinkSync(lock) }
 }
 process.on('SIGINT', interrupt)

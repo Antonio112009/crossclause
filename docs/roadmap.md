@@ -66,4 +66,6 @@ Run the [integrated walkthrough](acceptance.md#p) before counting the routes as 
 
 ## Iteration handover
 
+Use the [development goal](../GOAL.md) to continue a time-limited session from the last verified result and the last recorded action.
+
 Choose one dependency-ready package and one testable behaviour. Record owned paths and fixture contracts, then update the canonical requirement before product edits. Add evidence, implement, run the affected suites locally and the full cycle in GitHub Actions, inspect regressions and report the run ID, changed IDs, remaining blockers and next dependency. Never count this plan or a completed design as feature evidence.
