@@ -3,6 +3,7 @@ import { writableOrganisationIdentity } from "@/app/_identity"
 import { getTranslations } from "next-intl/server"
 import { draftingQuestionCopy } from "@/lib/drafting-questions"
 import { chatActivity, chatQuestions, isActivityRequest } from "@/server/chat-activity"
+import { chatWording, isWordingRequest } from "@/server/chat-wording"
 import {
   answerDocumentConversation, documentConversationsEnabled, isConversationQuestion, openDocumentConversations, startDocumentConversation,
   isCitationRequest, resolveConversationCitation,
@@ -63,6 +64,10 @@ export async function POST(request: Request, { params }: {
     }
     if (action === "activity" && isActivityRequest(payload)) {
       const result = await chatActivity(pool, scope, payload)
+      return result ? Response.json(result, { headers }) : new Response(null, { status: 404, headers })
+    }
+    if (action === "wording" && isWordingRequest(payload)) {
+      const result = await chatWording(pool, scope, payload)
       return result ? Response.json(result, { headers }) : new Response(null, { status: 404, headers })
     }
     if (action === "questions" && isActivityRequest(payload)) {

@@ -2,8 +2,19 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { suggestedChatActions as suggest } from "../../../src/lib/chat-intent.ts"
+import { asksForWording } from "../../../src/lib/chat-wording.ts"
 import english from "../../../src/i18n/messages/en-GB.json" with { type: "json" }
 import russian from "../../../src/i18n/messages/ru.json" with { type: "json" }
+
+test("AST-001 open the wording picker only for standalone local requests", () => {
+  for (const text of ["Where else did we agree this?", "Где ещё это упоминается?", "Где еще мы так договорились"]) {
+    assert(asksForWording(text))
+    assert.deepEqual(suggest(text), ["search"])
+  }
+  for (const text of ['"Where else did we agree this?"', "Do not search other contracts.", "Где ещё это упоминается? А почему?", "Where else?"]) {
+    assert(!asksForWording(text))
+  }
+})
 
 test("AST-001 recognise the names of editor tools in either language", () => {
   for (const m of [english, russian]) {
