@@ -66,6 +66,10 @@ Highlight wording that differs between the two saved clauses, including amounts 
 
 Owners publish reviewed, anonymised copies to selected projects with topic, purpose, permitted alternatives and review date. Owners select recommended examples. Show exceptional concessions and rejected proposals only through explicit filters with reasons. Insertion creates an independent copy with provenance and terminology checks.
 
+Include preferred terms and expressions alongside complete clauses. Search by wording or intended effect. Distinguish company-approved wording, examples from earlier agreements and external drafting guidance. For external examples show the jurisdiction, context, [source](evidence.md#law-005) and review date. Frequency or formal style alone never establishes a legal requirement or company preference.
+
+**Acceptance for terminology.** Find a preferred expression and a different example used in a previous negotiation. Show their respective origins in [language review](review.md#rev-008). With no supporting source, do not label either expression as standard UK practice.
+
 **Acceptance.** Users without source access see only published material without private metadata. Of standard, exceptional and rejected terms, recommend only the standard one by default. Withdrawal removes search results but preserves inserted text.
 
 <a id="lnk-005"></a>

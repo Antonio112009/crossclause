@@ -106,6 +106,12 @@ Mark topics found, partial, missing, inapplicable or unknown. For services start
 
 Run isolated parallel reviews of one snapshot from author and generic counterparty perspectives. Optionally select individual clients, one run per profile version. Provide only role-authorised facts. Withhold other findings and private author deliberations until completion.
 
+**Client perspective in preview.** Open [client preview](drafting.md#doc-009) with clean pages. Offer an explicit internal action to identify possible objections in the displayed revision. Show the selected perspective, proposed evidence and [cost](models.md#mdl-003) before a new run. Distinguish predicted concerns from feedback the client actually supplied. Allow reviewers to hide and restore existing findings without repeating a run. Keep highlights and explanations outside the client document, printed pages and exported files.
+
+**Overlapping findings.** Each objection has its own identity, exact passage, revision, reason and possible consequence. Preserve nested, partially overlapping and identical ranges. Where several objections meet, show a count and let the user choose one by keyboard, touch or pointer. Emphasise only its exact range and show its explanation alongside the page. Keep the other findings reachable. Anchor to the wording across line wraps and zoom changes. A new revision requires a fresh match or an explicit stale state.
+
+**Acceptance for overlap.** In “The supplier may increase prices in 2028 without notice”, flag the year for a possible timing concern and the sentence for the lack of notice. Selecting 2028 offers both reasons. Choosing the notice concern reveals the full sentence. Selecting a word outside the year offers only the broader concern. Hiding either finding leaves the other intact. Neither highlighting nor inspecting attaches a passage to chat. Print and export both produce clean copies.
+
 **Acceptance.** For unilateral termination show effects on both parties, objection, response and compromise. Generic clients lack private goals. Profiles never exchange facts. Disclose use of a single model.
 
 <a id="rev-007"></a>
@@ -119,6 +125,10 @@ Summarise section readiness, critical questions, disputed interpretations, alloc
 ### REV-008 · M1 · draft · Edit language
 
 On request suggest natural British English for a selection or entire document. Show clause-level diffs. Check definitions, modality, negatives, parties, references, amounts, deadlines and exceptions. Apply only explicitly accepted edits to the matching version.
+
+**Wording alternatives.** Look up the selected expression in the [wording library](connections.md#lnk-004). Show each candidate in the whole sentence with a plain-language explanation, register, source and any change in scope. Keep the original available. If equivalence is uncertain, flag the difference for substantive review. Never replace every occurrence on the strength of a synonym match.
+
+**Acceptance for alternatives.** Compare “except for” and “save for” in an exception clause. Show what is excluded in each reading. Label any company preference separately from sourced drafting guidance. A change affecting which obligations the exception covers cannot be applied as a stylistic substitution.
 
 **Acceptance.** Changing may to must or 30 to 14 blocks routine style acceptance. Review substantive edits separately and rerun checks. Rejection preserves wording. Make no detector-evasion promises.
 

@@ -10,6 +10,8 @@ Crossclause is an internal workspace for templates, drafting, negotiation and re
 
 The current scope excludes a client portal, automatic sending, electronic signing, a dedicated signed-original archive, an obligations calendar and invoicing. Support [external signing records and amendments](requirements/drafting.md#doc-015). Users may import working copies under normal retention rules. Before import, disclose which files will be retained and recommend storing originals externally.
 
+Defer a general tool builder driven by natural language. Users can still describe their requirements for [playbooks](requirements/assistant.md#ast-001) using the existing set of supported operations.
+
 ## Pilot hypothesis
 
 Test whether a first-time author can resolve a payment conflict without knowing the names of the tools. Repeat the task with a colleague returning to a revised agreement. Record the first point where each person needs help, whether they can identify who will see the decision and whether they can distinguish a preview from an applied edit.
@@ -36,6 +38,8 @@ The [index](requirements/README.md) links to the milestone assigned to each requ
 Prioritise accidental cross-company disclosure, confident conclusions from outdated law and silent changes of meaning. Test isolation before search, validate authorities before legal conclusions and compare revisions before applying suggestions.
 
 ## Open editor questions
+
+- Should an author be able to save a selected [interactive answer](requirements/interface.md#ux-016) as a separately versioned report? Keep conversation history and existing exports independent of this proposal. Do not create a standalone document automatically.
 
 - Must [template import](requirements/templates.md#tpl-003) reproduce Word layout exactly? The proposal imports supported styles with visible differences.
 - Should [abbreviations](requirements/drafting.md#doc-010) expand automatically on first use? The current proposal leaves the explanation method to the author.
