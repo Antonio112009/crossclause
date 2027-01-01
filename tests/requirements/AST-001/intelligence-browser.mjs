@@ -107,9 +107,30 @@ try {
   const criteria = ["All bills must be settled within 14 days of receipt.", draft.criteria[1]]
   await book("name").fill(name)
   await ai("criterion").first().fill(criteria[0])
+  // Move on as soon as the rule appears, before the browser paints the next frame.
+  await book("add-rule").evaluate(button => {
+    const fields = button.closest("section")
+    const observer = new MutationObserver(() => {
+      const phrase = fields.querySelector("[data-playbook-rule-phrase]")
+      if (!phrase) return
+      observer.disconnect()
+      phrase.dataset.enteredName = String(document.activeElement === fields.querySelector("[data-playbook-rule-name]"))
+      phrase.focus()
+    })
+    observer.observe(fields, { childList: true, subtree: true })
+  })
   await book("add-rule").click()
+  const focus = await book("rule-phrase").evaluate(async phrase => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    return { enteredName: phrase.dataset.enteredName, keptPhrase: document.activeElement === phrase }
+  })
+  assert.deepEqual(focus, { enteredName: "true", keptPhrase: true })
+  assert(await book("save").isDisabled())
   await book("rule-name").fill(local)
+  assert(await book("save").isDisabled())
   await book("rule-phrase").fill(phrase)
+  assert.equal(await book("rule-name").inputValue(), local)
+  assert.equal(await book("rule-phrase").inputValue(), phrase)
   assert.equal(await stored(), 0)
   await book("save").click()
   await book("detail").waitFor()

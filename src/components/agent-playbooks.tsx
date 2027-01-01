@@ -52,15 +52,21 @@ function Sequence({ input }: { input: PlaybookInput }) {
 
 function RuleFields({ rules, update }: { rules: PlaybookRule[]; update: (rules: PlaybookRule[]) => void }) {
   const t = useTranslations("playbooks")
-  const fields = useRef<HTMLElement>(null)
+  const lastName = useRef<HTMLInputElement>(null)
+  const adding = useRef(false)
+  useLayoutEffect(() => {
+    if (!adding.current) return
+    adding.current = false
+    lastName.current?.focus()
+  }, [rules.length])
   function edit(index: number, change: Partial<PlaybookRule>) {
     update(rules.map((rule, i) => i === index ? { ...rule, ...change } : rule))
   }
   function add() {
+    adding.current = true
     update([...rules, { name: "", mode: "required", phrase: "", severity: "medium" }])
-    requestAnimationFrame(() => fields.current?.querySelectorAll<HTMLInputElement>("[data-playbook-rule-name]")[rules.length]?.focus())
   }
-  return <section className="plan-special" ref={fields}>
+  return <section className="plan-special">
     <h4>{t("rules")} · {rules.length}/10</h4>
     <small>{t("ruleHelp")}</small>
     {rules.map((rule, index) => <fieldset className="pb-rule" key={index}>
@@ -73,7 +79,7 @@ function RuleFields({ rules, update }: { rules: PlaybookRule[]; update: (rules: 
         </Button>
       </div>
       <label>{t("ruleName")}
-        <input data-playbook-rule-name="" value={rule.name} required maxLength={100}
+        <input ref={index === rules.length - 1 ? lastName : undefined} data-playbook-rule-name="" value={rule.name} required maxLength={100}
           onChange={event => edit(index, { name: event.target.value })} />
       </label>
       <div className="pb-columns">
