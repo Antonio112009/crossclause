@@ -43,11 +43,24 @@ try {
     enabled: true, provider: "openai", purposes: ["chat", "drafting"], projectIds: [scope.projectId],
     fields: ["question", "clause"], maxBytes: 16_384, retentionDays: 30, monthlyPence: 1000, runPence: 500,
   }))
-  await page.goto(page.url() + "/projects/" + scope.projectId + "/contracts/" + scope.contractId + "?clause=services#chat")
+  const contracts = page.url() + "/projects/" + scope.projectId + "/contracts/"
+  const single = { ...scope, contractId: randomUUID() }
+  assert(await createContract(pool, single, "Short agreement", undefined, { code: "EW", customName: null }))
+  assert.equal((await saveContract(pool, single, { requestId: randomUUID(), base: 1,
+    draft: { order: ["services"], clauses: { services: draft.clauses.services } } })).status, "saved")
+  assert.equal((await changeContractReviewDates(pool, single, { requestId: randomUUID(), base: 2,
+    dates: { assessment, execution: "2025-07-01" } })).status, "saved")
+  await page.goto(contracts + single.contractId + "?clause=services#chat")
   const chat = page.getByRole("region", { name: "Chat", exact: true })
-  await chat.getByRole("textbox", { name: "Ask about this agreement", exact: true }).fill(question)
+  await chat.getByRole("textbox", { name: "Ask about this agreement", exact: true }).fill("Research the law on liability")
   await chat.locator("[data-plan-open]").click()
   const plan = chat.locator("[data-review-plan]")
+  await plan.getByText(/Researching the only clause requires permission/).waitFor()
+  assert.equal(await plan.locator('[data-plan-step="research"]').count(), 0)
+  assert.deepEqual(requests(), [])
+  await page.goto(contracts + scope.contractId + "?clause=services#chat")
+  await chat.getByRole("textbox", { name: "Ask about this agreement", exact: true }).fill(question)
+  await chat.locator("[data-plan-open]").click()
   await plan.locator('[data-plan-step="integrity"]').check()
   await plan.locator('[data-plan-step="research"]').check()
   await plan.locator("[data-plan-law-clause]").selectOption("services")

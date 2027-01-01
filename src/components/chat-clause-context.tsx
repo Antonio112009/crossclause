@@ -26,6 +26,11 @@ export function includedClauses(set?: ClauseSet) {
   return set?.items.filter(item => item.pin !== "omitted").map(item => item.id)
 }
 
+// Only model attachments carry the clause count of their source revision.
+export function coversAgreement(set?: ClauseSet) {
+  return !!set?.total && includedClauses(set)?.length === set.total
+}
+
 // A skipped turn counts only when the answer arrives. Preserve the original source.
 export function nextAttachment(set?: ClauseSet): ClauseSet | undefined {
   const items = set?.items.filter(item => item.pin).map(item => ({ ...item, pin: "included" as const }))
@@ -33,8 +38,7 @@ export function nextAttachment(set?: ClauseSet): ClauseSet | undefined {
 }
 
 export function needsClauseChoice(attachment: ClauseSet, revision: number) {
-  const whole = attachment.total && attachment.total > 1 && includedClauses(attachment)?.length === attachment.total
-  return attachment.revision !== revision && (attachment.retainedAt !== revision || !!whole)
+  return attachment.revision !== revision && (attachment.retainedAt !== revision || coversAgreement(attachment))
 }
 
 type RevisionProps = {
@@ -66,15 +70,16 @@ function ClauseRevision({ attachment, revision, disabled, change, draft, whole }
     const bottom = notice.current.getBoundingClientRect().bottom - bounds.bottom + 6
     area.scrollTop += Math.min(top, Math.max(0, bottom))
   }, [items, revision])
+  const removed = whole ? "wholeMissing" : items.length === 1 ? "removedSource" : "removedSources"
   return <div ref={notice} role="alert" className="chat-clause-choices grid min-w-0 gap-1">
-    <p className="wrap-anywhere">{current ? model("changedRevision", { revision }) : items.length === 1 ?
-      t("removedSource", { revision }) : t("removedSources", { revision, clauses: missing.map(item => item.label).join(", ") })}</p>
+    <p className="wrap-anywhere">{current ? model("changedRevision", { revision }) :
+      t(removed, { revision, clauses: missing.map(item => item.label).join(", ") })}</p>
     {current && <Button type="button" variant="outline" size="sm" disabled={disabled}
       className="h-auto min-h-7 min-w-0 whitespace-normal wrap-anywhere"
       onClick={() => change({ items: current, revision, destination: attachment.destination })}>
       {current.length === 1 ? t("useLatestClause", { clause: current[0].label }) : t("useLatestSet", { revision })}
     </Button>}
-    {whole ? <p>{t("wholeCurrent")}</p> : <Button type="button" variant="ghost" size="sm" disabled={disabled}
+    {whole ? current && <p>{t("wholeCurrent")}</p> : <Button type="button" variant="ghost" size="sm" disabled={disabled}
       className="h-auto min-h-7 min-w-0 whitespace-normal"
       onClick={() => change({ ...attachment, retainedAt: revision })}>
       {model("keepRevision", { revision: attachment.revision })}
@@ -159,6 +164,6 @@ export function ChatClauseContext({ clause, attachment, revision, disabled, mode
     {!multiple && count === 0 && <p className="document-chat-speaker" role="status">{t(model ? "omittedModel" : "omittedLocal")}</p>}
     {count > 0 && latest && (documentPending ? <p role="status">{t("clausePending")}</p> :
       needsClauseChoice(attachment, revision) && <ClauseRevision draft={latest} attachment={attachment}
-        whole={model && count > 1 && count === attachment.total} revision={revision} disabled={disabled} change={change} />)}
+        whole={coversAgreement(attachment)} revision={revision} disabled={disabled} change={change} />)}
   </>
 }

@@ -69,6 +69,7 @@ export function reviewPriorities(group: ChatMessage[]) {
 
 export type PlanDispatch = { approval: string; index: number; stageApproval?: string; snapshot?: ResearchSnapshot }
 export type PlanCall = {
+  wholeSelection?: true
   provider: string
   model: string
   origin: string

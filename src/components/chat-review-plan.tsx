@@ -97,7 +97,8 @@ export function ChatReviewPlan({ initial, library, hidden, browse, monitor, onRe
   const cost = (value: number) => format.number(value / 100, { currency: "GBP", style: "currency" })
   const time = (date: string) => format.dateTime(new Date(date), { timeStyle: "medium" })
   const preset = modelFor("review", options?.routes)
-  const { kinds, lawReady, review: models, drafting: draftingModels } = catalogue(confirmed, options, !!manageMemory, negotiation)
+  const { kinds, lawReady, researchRestricted, review: models, drafting: draftingModels } =
+    catalogue(confirmed, options, !!manageMemory, negotiation)
   const allowed = kinds.includes("review")
   const [previous, setPrevious] = useState(choice?.previous)
   const [progress, setProgress] = useState<ReviewCheckpoint>()
@@ -539,6 +540,7 @@ export function ChatReviewPlan({ initial, library, hidden, browse, monitor, onRe
         {unavailable.length > 0 && <p className="plan-info" role="status">
           {t("disabledTools", { names: unavailable.map(kind => t("kind." + kind)).join(", ") })}
           {unavailable.includes("research") && !lawReady && " " + t("researchScope")}
+          {unavailable.includes("research") && researchRestricted && " " + t("soleResearch")}
         </p>}
         <PlanSteps steps={steps} available={available} disabled={busy || stale} select={select} advice={advice} />
         {!steps.length && <p>{t("choose")}</p>}

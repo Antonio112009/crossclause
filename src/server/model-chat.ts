@@ -76,22 +76,35 @@ async function savedContext(pool: Pool, scope: ContractScope, input: ModelQuesti
     `, [...keys, revision, input.field !== "question", Boolean(input.agent || input.consistency), Boolean(input.research),
       task?.contractCreated ?? null])
     if (!row) return null
+    // Older turns could record only "clause" for the entire agreement. Check
+    // their original revision, never today's length. Their descendants did
+    // not store parent IDs, so require document access when scope is unknown.
     const previous = input.includeHistory ? (await client.query<PriorTurn>(`
-      SELECT question, answer, model_usage->'fields' AS fields
-      FROM crossclause.document_conversation_turn
-      WHERE (organisation_id, project_id, contract_id, actor_id, conversation_id) = ($1, $2, $3, $4, $5)
-        AND legal_research IS NULL AND contract_review IS NULL AND model_usage IS NOT NULL AND model_usage->>'purpose' = $6
-        AND model_usage->>'route' = ANY($8::text[])
-        AND (model_usage->'fields') <@ to_jsonb($7::text[])
+      SELECT question, answer, fields FROM (
+        SELECT question, answer, position,
+          CASE WHEN NOT (model_usage ? 'wholeSelection') AND model_usage->'fields' ? 'clause'
+            AND NOT (model_usage->'fields' ? 'document')
+            AND (model_usage->'fields' ? 'history' OR (clause IS NOT NULL AND NOT EXISTS (
+              SELECT FROM crossclause.contract_revision AS r
+              WHERE (r.organisation_id, r.project_id, r.contract_id, r.revision) = ($1, $2, $3, turn.revision)
+                AND (r.draft->>'version' = '1' OR jsonb_array_length(r.draft->'order') > 1)
+            ))) THEN model_usage->'fields' || '["document"]'::jsonb
+            ELSE model_usage->'fields' END AS fields
+        FROM crossclause.document_conversation_turn AS turn
+        WHERE (organisation_id, project_id, contract_id, actor_id, conversation_id) = ($1, $2, $3, $4, $5)
+          AND legal_research IS NULL AND contract_review IS NULL AND model_usage IS NOT NULL AND model_usage->>'purpose' = $6
+          AND model_usage->>'route' = ANY($8::text[])
+      ) AS eligible
+      WHERE fields <@ to_jsonb($7::text[])
       ORDER BY position DESC LIMIT 6
     `, [...keys, input.purpose, permitted, routes])).rows.reverse() : []
     if (input.field === "question") return { previous, wording: "", passages: [] }
     if (!row.draft) return null
     const savedBasis = { head: row.head_revision, created: row.created }
     const draft = task?.projected ?? readDraft(row.draft)
+    const wholeSelection = input.field === "clause" && !input.quotes && (input.clauses?.length ?? 1) === draft.order.length
+    if (wholeSelection && (!permitted.includes("document") || input.includeHistory)) return null
     if (input.clauses) {
-      const wholeSelection = input.clauses.length === draft.order.length
-      if (wholeSelection && !permitted.includes("document")) return null
       const selected = resolveChatClauses(draft, input.revision, input.clauses)
       if (!selected) return null
       return { previous, ...selected, wholeSelection, savedBasis: { ...savedBasis, clauses: input.clauses } }
@@ -111,7 +124,7 @@ async function savedContext(pool: Pool, scope: ContractScope, input: ModelQuesti
       clause: String(outline.get(id)!.number), heading: targetTitle(id, draft.clauses), text: excerpt(draft.clauses[id], outline),
     })) : ids.map(id => label(id) + "\n" + excerpt(draft.clauses[id], outline)).join("\n\n")
     const passages = input.field === "clause" ? [{ clause: ids[0], revision: input.revision, label: label(ids[0]) }] : []
-    return { previous, wording, passages, draft, ids, assessment: row.assessment, savedBasis }
+    return { previous, wording, passages, draft, ids, assessment: row.assessment, savedBasis, wholeSelection }
   })
 }
 
@@ -348,7 +361,8 @@ export async function runModelQuestion(
     ...(coordinated && { plan: batch?.plan, contractCreated: coordinated.contractCreated }),
     ...(assessment && { review: assessment.review }),
     ...(research && suggestions?.sources && { research: { ...research, sources: suggestions.sources } }),
-    usage: { model, provider, depth, route, purpose: input.purpose, field: input.field, fields, historyCount: previous.length, pence, ...tokens },
+    usage: { model, provider, depth, route, purpose: input.purpose, field: input.field, fields,
+      ...(used.has("clause") && { wholeSelection: Boolean(wholeSelection) }), historyCount: previous.length, pence, ...tokens },
   }).catch(() => null)
   return conversation ? { status: "answered", conversation } : { status: "withheld" }
 }

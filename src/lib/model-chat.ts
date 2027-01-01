@@ -66,6 +66,8 @@ export type ModelUsage = {
   purpose: AiPurpose
   field: ModelQuestion["field"]
   fields: AiField[]
+  /** Direct selection only. Inherited categories remain in fields. Absent on legacy receipts. */
+  wholeSelection?: boolean
   historyCount: number
   pence: number
   inputTokens: number

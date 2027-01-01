@@ -173,7 +173,7 @@ export async function runChatReviewPlan(pool: Pool, scope: ContractScope, secret
       if (!choice) return { status: "denied" }
       const { model, provider, origin, instructions, input, bytes, approval, research: snapshot } = result
       quote = { kind, maxPence: result.maxPence, ...(snapshot && { snapshot }),
-        call: { model, provider, origin, instructions, input, bytes,
+        call: { model, provider, origin, instructions, input, bytes, ...(result.wholeSelection && { wholeSelection: true }),
           depth: result.depth, maxPence: result.maxPence, retentionDays: choice.retentionDays } }
       calls.set(index, { question, approval, snapshot })
       bindings.push(approval)

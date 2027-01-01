@@ -9,7 +9,7 @@ import { askModel } from "@/app/workspace/model-question"
 import { AttackFields, AttackSummary } from "@/components/contract-attack"
 import { ResearchDisclosure, ResearchEvidence } from "@/components/legal-research"
 import { Button } from "@/components/ui/button"
-import { appendClause, ChatClauseContext, includedClauses, needsClauseChoice, type ClauseSet, type ChatClause } from "./chat-clause-context"
+import { appendClause, ChatClauseContext, coversAgreement, includedClauses, needsClauseChoice, type ClauseSet, type ChatClause } from "./chat-clause-context"
 import { ChatReferencePicker } from "./chat-reference-picker"
 import { ChatQuotes, includedRanges, type QuoteSet, type QuoteTarget } from "./chat-quotes"
 import type { Editor } from "@tiptap/react"
@@ -85,8 +85,9 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   const wrongDestination = field === "clause" && source && source.destination !== destination
   const missingPermission = source && !options.fields.includes("clause")
   const canPick = !agent && !fixedScope && field !== "document" && options.fields.includes("clause")
-  const wholeRestricted = multiple && included?.length === attachment?.total && attachment?.revision === revision &&
-    !options.fields.includes("document")
+  const whole = coversAgreement(attachment)
+  const wholeRestricted = whole && attachment?.revision === revision && !options.fields.includes("document")
+  const allowHistory = !fixedScope && !passages && !multiple && !whole && options.fields.includes("history")
   const waitingForSave = passages && !omitted && (!saved || documentPending)
   const wholeQuestion = field === "document" && !agent && !reviewing
   const needsChoice = !omitted && (passages ? passages.revision !== revision && passages.retainedAt !== revision :
@@ -110,9 +111,10 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   const [last, setLast] = useState<{ input: ModelQuestion; result: ModelResult }>()
   function changeContext(field: ModelQuestion["field"], attachment?: ModelDraft["attachment"]) {
     setLast(undefined)
-    if (attachment && (attachment.items.length > 1 || attachment.items[0].pin === "omitted")) setIncludeHistory(false)
-    update({ ...draft, field, attachment: attachment && { ...attachment, destination: attachment.destination ?? destination,
-      total: attachment.total ?? document.order.length } })
+    const next = attachment && { ...attachment, destination: attachment.destination ?? destination,
+      total: attachment.total ?? document.order.length }
+    if (next && (next.items.length > 1 || next.items[0].pin === "omitted" || coversAgreement(next))) setIncludeHistory(false)
+    update({ ...draft, field, attachment: next })
   }
   function changeQuotes(next?: QuoteSet) {
     setLast(undefined)
@@ -128,7 +130,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
     return prompt.current
   })
   const input: ModelQuestion = {
-    ...request, field, route: selected?.id, depth, conversation, includeHistory: !fixedScope && !omitted && !passages && !multiple && includeHistory,
+    ...request, field, route: selected?.id, depth, conversation, includeHistory: allowHistory && !omitted && includeHistory,
     revision: field === "clause" && source ? source.revision : revision,
     ...(ranges?.length && { quotes: ranges }),
     ...(field === "clause" && !agent && { quoteHead: revision }),
@@ -257,7 +259,9 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
       {missingPermission && <Button type="button" variant="outline" size="sm" disabled={pending}
         onClick={() => changeQuotes(undefined)}>{chat("removeRestricted")}</Button>}
       {waitingForSave && <p role="status">{chat("quoteUnsaved")}</p>}
-      {wholeRestricted && <p role="alert" className="identity-error">{chat("wholeRestricted")}</p>}
+      {wholeRestricted && <p role="alert" className="identity-error">
+        {chat(attachment?.total === 1 ? "soleRestricted" : "wholeRestricted")}
+      </p>}
       {wholeQuestion && documentPending && <p role="status">{t("documentPending")}</p>}
       {wholeQuestion && !documentPending && last?.result.status === "preview" && last.input.revision !== revision &&
         <p role="status">{t("documentChanged")}</p>}
@@ -267,7 +271,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
       {attack && <AttackFields attack={attack} clause={clause} pending={pending}
         update={value => { setLast(undefined); update({ ...draft, attack: value }) }} />}
       {passages && !missingPermission && <p className="document-chat-speaker">{chat(omitted ? "quoteNone" : "quoteScope")}</p>}
-      {!fixedScope && !passages && !multiple && options.fields.includes("history") && <label className="flex items-start gap-2">
+      {allowHistory && <label className="flex items-start gap-2">
         <input type="checkbox" className="size-4 shrink-0 accent-primary" disabled={pending || omitted} checked={includeHistory} onChange={event => setIncludeHistory(event.target.checked)} />
         <span>{t("includeHistory")}{(expanded || includeHistory) && <small className="document-chat-speaker block">{t("historyHelp")}</small>}</span>
       </label>}

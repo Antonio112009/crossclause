@@ -5,9 +5,11 @@ import type { PlanCall } from "@/lib/chat-review-plan"
 export function ExactRequest({ call }: { call: PlanCall }) {
   const t = useTranslations("reviewPlan")
   const model = useTranslations("modelChat")
+  const chat = useTranslations("documentChat")
   return <div className="plan-call">
     <p>{call.provider} · {call.model} · {model(call.depth)}</p>
     <p>{call.origin}</p>
+    {call.wholeSelection && <p className="font-medium">{chat("wholeSelection")}</p>}
     <p>{t("disclosure", { bytes: call.bytes, days: call.retentionDays })}</p>
     <details>
       <summary>{t("preview")}</summary>
