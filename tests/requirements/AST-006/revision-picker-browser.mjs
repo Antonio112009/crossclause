@@ -124,16 +124,24 @@ try {
   assert.equal(await model.inputValue(), "Compare these")
   assert(await approve.isVisible())
 
+  // The editor also polls other actions on this URL. Intercept exactly the
+  // revision read, even if an unrelated request arrives during this test.
+  const lookup = JSON.stringify([scope.organisationId, scope.projectId, scope.contractId, 2, 3])
+  const historicalRead = request => request.url() === contract && request.method() === "POST" &&
+    !!request.headers()["next-action"] && request.postData() === lookup
+
   // Switch back before a slow historical lookup returns. Late wording
   // cannot replace the latest results or invalidate an approved preview.
   const hold = Promise.withResolvers()
-  await page.route(contract, async route => {
+  const delayRead = async route => {
+    if (!historicalRead(route.request())) return route.continue()
     const response = await route.fetch()
     await hold.promise
     await route.fulfill({ response })
-  }, { times: 1 })
+  }
+  await page.route(contract, delayRead)
   await plus.click()
-  const received = page.waitForResponse(response => response.url() === contract && response.request().method() === "POST")
+  const received = page.waitForResponse(response => historicalRead(response.request()))
   await revision.selectOption("2")
   try {
     await picker.getByText(/Loading revision 2/).waitFor()
@@ -142,6 +150,7 @@ try {
     hold.resolve()
   }
   await (await received).finished()
+  await page.unroute(contract, delayRead)
   await inspect("Latest terms")
   assert.match(await source.getAttribute("href"), /revision=3&clause=payment$/)
   await page.keyboard.press("Escape")
@@ -151,9 +160,14 @@ try {
   // Load the old source only on demand. While it is unavailable, never
   // display current results as though they came from revision 2.
   await plus.click()
-  await page.route(contract, route => route.abort("connectionreset"), { times: 1 })
+  const failRead = route => historicalRead(route.request()) ?
+    route.fulfill({ status: 503, contentType: "text/plain", body: "Revision unavailable" }) : route.continue()
+  await page.route(contract, failRead)
+  const failed = page.waitForResponse(response => historicalRead(response.request()))
   await revision.selectOption("2")
+  assert.equal((await failed).status(), 503)
   await picker.getByRole("alert").waitFor()
+  await page.unroute(contract, failRead)
   assert.doesNotMatch(await picker.innerText(), /Latest terms|Dispatch/)
   await picker.getByRole("button", { name: "Retry" }).click()
   await inspect("Dispatch")
