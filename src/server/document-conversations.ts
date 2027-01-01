@@ -13,7 +13,7 @@ import { planMemoryResult, resolvePlanMemory } from "./plan-memory.ts"
 import { localPlanResult } from "./local-plan-result.ts"
 import type { LegalResearch } from "../lib/legal-research.ts"
 import type { ModelQuestion, ModelUsage } from "../lib/model-chat.ts"
-import { checkDraftIntegrity } from "../lib/draft-integrity.ts"
+import { commitmentClarification, localStructuralAnswer } from "./local-structural-answer.ts"
 import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import type { AgentEdit } from "../lib/agent-edits.ts"
@@ -255,8 +255,6 @@ function localAnswer(draft: OrderedDraft, revision: number, question: string, cl
   const text = russian ? {
     replies: "В сохранённом пункте есть ссылки на эти положения.",
     noLinks: "В сохранённом пункте нет ссылок, ведущих к доступным положениям этой редакции.",
-    checked: "Проверка сохранённой редакции",
-    clean: "В проверенных пунктах есть текст, внутренние ссылки открываются.",
     missing: "Прикрепите пункт или укажите его номер в вопросе.",
     notFound: "В этой сохранённой редакции нет пункта с таким номером.",
     shortened: "Откройте ссылку, чтобы прочитать пункт целиком.",
@@ -264,29 +262,21 @@ function localAnswer(draft: OrderedDraft, revision: number, question: string, cl
   } : {
     replies: "The saved clause links to these passages.",
     noLinks: "The saved clause has no outgoing references with a target in this revision.",
-    checked: "Saved revision integrity check",
-    clean: "The checked clauses contain wording and their internal references resolve.",
     missing: "Attach a clause or include its number in your question.",
     notFound: "That clause number is absent from the saved revision.",
     shortened: "Open the link to read the complete saved clause.",
     guidance: "I can show the saved clause, its internal references or the results of a structural check.",
   }
+  const check = localStructuralAnswer(draft, revision, question, clause)
+  if (check) return check
   const outline = clauseOutline(draft)
   const passage = (id: ClauseId): ChatPassage => ({
     clause: id, revision, label: `${outline.get(id)!.number}. ${targetTitle(id, draft.clauses)}`,
   })
-  if (/\b(?:checks?|integrity|findings?)\b|проверк|замечан/iu.test(question)) {
-    const report = checkDraftIntegrity(draft)
-    const findings = report.findings.slice(0, 8)
-    const passages = [...new Set(findings.map(finding => finding.clause))].map(passage)
-    const label = createTranslator({
-      locale: russian ? "ru" : "en-GB", messages: russian ? russianMessages : englishMessages, namespace: "integrityFindings",
-    })
-    const detail = findings.length ? findings.map(item => item.heading + " · " + label(`${item.kind}.label`, {
-      count: "count" in item ? item.count : 1,
-      number: item.kind === "repeated-number" ? item.numbering.number : "",
-    })).join("\n") : text.clean
-    return { answer: [text.checked + " · " + report.findings.length, detail].join("\n\n"), passages }
+  const clarification = commitmentClarification(question, clause ? [passage(clause)] : [])
+  if (clarification) return clarification
+  if (!clause && /^(?:what about (?:this|that)(?: clause)?|(?:а )?что (?:насч[её]т этого|об этом|с этим)(?: пункт(?:а|ом))?)[?!.]?$/iu.test(question)) {
+    return { answer: text.missing, passages: [] }
   }
   const links = /\b(?:links?|references?)\b|ссылк/iu.test(question)
   const wording = /\b(?:show|quote|read)\b|покаж|прочит|цитир/iu.test(question)
