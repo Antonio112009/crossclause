@@ -171,7 +171,7 @@ Put **Quote in chat**, **Ask about selection** and **Compare** next to the selec
 | --- | --- |
 | Understand | [Ask AI](assistant.md#ast-005), Explain, [Translate](#ux-002), [Show references](connections.md#lnk-007) |
 | Draft | Rewrite, [Compare alternatives](review.md#rev-018) |
-| Review | [Check legal basis](evidence.md#law-001), [Find contradictions](review.md#rev-017), [Attack this clause](review.md#rev-012) |
+| Review | [Check my intention](assistant.md#ast-009), [Check legal basis](evidence.md#law-001), [Find contradictions](review.md#rev-017), [Attack this clause](review.md#rev-012) |
 | Collaborate | [Add comment or mark for review](drafting.md#doc-013) |
 
 **Acceptance.** Right-click a selected sentence without replacing the selection. Ask AI opens a session anchored to that sentence. Quote three passages in succession, remove the middle one and inspect both remaining passages by keyboard. A clause-wide check labels the wider scope before execution. Opening or dismissing the menu makes no model call or edit. Escape restores focus. Readers cannot rewrite text. Keep standard copy and paste available where permitted.

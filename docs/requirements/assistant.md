@@ -215,6 +215,12 @@ Give an example of a numbered lookup, such as “Show clause 5.3”, before the 
 
 Show each reference in the unsent message. Opening another object does not change it. Inspecting an object, attaching it and submitting the message are separate actions. Apply the [processing policy](operations.md#ops-008) to each reference and link the answer to supporting passages.
 
+**Pin for follow-ups.** An attachment applies to one message by default. Offer **Pin in this chat** on individual references or the selected set. Keep pinned references visible above the composer for subsequent questions in this conversation. Allow the author to inspect, omit for one message or unpin them without changing earlier turns. Never transfer pins to another conversation or organisation. A pin grants neither [message history](#ast-005) nor permission to send data to a new destination.
+
+Revalidate the exact source versions, access and permitted fields on each turn. Include the references in the request preview and cost estimate. If a source changes, pause for a choice between refreshing it, using its permitted historical version and removing it. Withhold revoked content immediately. A failed send retains the authorised draft and attachments for retry.
+
+**Acceptance for pins.** Attach three clauses and pin two. After sending, only those two appear on the next question. Omit one for a single turn and verify that it returns for the following question. Switch chats and back. Only the original chat has these pins. A change to one clause cannot silently replace the quoted words or reuse the previous approval.
+
 **Quote several passages.** Append successive [selections](interface.md#ux-011) to the same unsent question. Keep each exact range with its document, saved revision and clause identity, even for repeated words or two excerpts from the same clause. Let the author inspect or remove one quote without losing the others or the question. Flag unsaved or superseded wording. Require an explicit choice to use an authorised historical quote or reselect from the current text. Recheck all sources and permitted fields before dispatch and on return. Never silently send a whole document in place of an excerpt.
 
 **Acceptance for quotes.** Accidentally highlight a date in clause 1 and ask an unrelated question. Neither the date nor the focused clause is supplied or used as implied context. Quote parts of clauses 2, 3 and 4, then click elsewhere. Ask whether they work together and what would change without clause 2. Link the answer to the individual passages and label the omission hypothetical. No draft edit follows. If clause 3 changes during preview, invalidate approval and retain the other two authorised quotes for review.
@@ -247,6 +253,12 @@ When asked why a clause reads as it does, answer from its rationale history with
 <a id="ast-009"></a>
 
 ### AST-009 · M1 · draft · Review a contract section by section
+
+**Check the author's intention.** While editing, let the author [attach the wording](#ast-006) and describe the intended outcome in their own words. Show the intent, the apparent effect of the selected revision and the difference side by side. Identify the party, obligation, trigger, deadline, conditions and exceptions that matter to the outcome. Cite the relevant words and explain a concrete situation in which the outcome could differ. Distinguish a match, a mismatch and insufficient evidence. Ask a focused question if the intent is ambiguous or a linked term is outside the authorised scope. Never expand the request silently.
+
+Keep the intention private. It cannot establish an agreed term, company policy or fact about the other party. Offer an [edit or rationale](#ast-008) separately for confirmation. If wording changes, retain the previous comparison against its original revision and offer to check the new wording.
+
+**Acceptance for intention.** The author wants payment within 14 days of invoicing. The clause allows 14 days after acceptance. Identify the different trigger even though the numbers agree. If acceptance depends on an unavailable schedule, ask for that schedule and leave the latest possible payment date unresolved. The check alone changes neither the agreement nor company memory.
 
 **Delegated review.** Offer to review the entire agreement under an [approved plan](#ast-001) and return one list of proposed changes for the selected revision. Group interdependent changes, show their [combined effect](#ast-004) and identify unchecked sections and failed steps. Keep individual decisions available for independent changes. Finishing the review leaves the working draft untouched.
 

@@ -106,7 +106,7 @@ Mark topics found, partial, missing, inapplicable or unknown. For services start
 
 Run isolated parallel reviews of one snapshot from author and generic counterparty perspectives. Optionally select individual clients, one run per profile version. Provide only role-authorised facts. Withhold other findings and private author deliberations until completion.
 
-**Client perspective in preview.** Open [client preview](drafting.md#doc-009) with clean pages. Offer an explicit internal action to identify possible objections in the displayed revision. Show the selected perspective, proposed evidence and [cost](models.md#mdl-003) before a new run. Distinguish predicted concerns from feedback the client actually supplied. Allow reviewers to hide and restore existing findings without repeating a run. Keep highlights and explanations outside the client document, printed pages and exported files.
+**Client perspective while editing.** Let the author inspect possible objections beside the wording without leaving the editor. Identify the reviewed revision and flag any unsaved differences. Show the selected perspective, proposed evidence and [cost](models.md#mdl-003) before a new run. Distinguish predicted concerns from feedback the client actually supplied. Allow reviewers to hide and restore existing findings without repeating a run. Open [client preview](drafting.md#doc-009) with clean pages. Keep highlights and explanations outside the client document, printed pages and exported files.
 
 **Overlapping findings.** Each objection has its own identity, exact passage, revision, reason and possible consequence. Preserve nested, partially overlapping and identical ranges. Where several objections meet, show a count and let the user choose one by keyboard, touch or pointer. Emphasise only its exact range and show its explanation alongside the page. Keep the other findings reachable. Anchor to the wording across line wraps and zoom changes. A new revision requires a fresh match or an explicit stale state.
 
@@ -124,7 +124,7 @@ Summarise section readiness, critical questions, disputed interpretations, alloc
 <a id="rev-008"></a>
 ### REV-008 · M1 · draft · Edit language
 
-On request suggest natural British English for a selection or entire document. Show clause-level diffs. Check definitions, modality, negatives, parties, references, amounts, deadlines and exceptions. Apply only explicitly accepted edits to the matching version.
+Let authors start writing without selecting a style or setting a company-wide register. On request suggest natural British English for a selection or entire document while the author edits. Show clause-level diffs beside the wording. Check definitions, modality, negatives, parties, references, amounts, deadlines and exceptions. Apply only explicitly accepted edits to the matching version.
 
 **Wording alternatives.** Look up the selected expression in the [wording library](connections.md#lnk-004). Show each candidate in the whole sentence with a plain-language explanation, register, source and any change in scope. Keep the original available. If equivalence is uncertain, flag the difference for substantive review. Never replace every occurrence on the strength of a synonym match.
 

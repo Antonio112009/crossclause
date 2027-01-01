@@ -39,7 +39,8 @@ Prioritise accidental cross-company disclosure, confident conclusions from outda
 
 ## Open editor questions
 
+- Should an author be able to [attach](requirements/assistant.md#ast-006) a sample clause or agreement solely to guide [writing style](requirements/review.md#rev-008)? Keep this proposal separate from an [opponent's challenge](requirements/review.md#rev-012).
+- Should [client objections](requirements/review.md#rev-006) also be accessible through a separate internal control alongside the clean preview? Which client roles would offer useful perspectives beyond the existing opponent profiles?
 - Should an author be able to save a selected [interactive answer](requirements/interface.md#ux-016) as a separately versioned report? Keep conversation history and existing exports independent of this proposal. Do not create a standalone document automatically.
-
 - Must [template import](requirements/templates.md#tpl-003) reproduce Word layout exactly? The proposal imports supported styles with visible differences.
 - Should [abbreviations](requirements/drafting.md#doc-010) expand automatically on first use? The current proposal leaves the explanation method to the author.
