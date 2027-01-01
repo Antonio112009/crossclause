@@ -132,6 +132,10 @@ try {
     assert.deepEqual(result.messages[3].passages.map(passage => [passage.revision, passage.clause]), [[2, delivery]])
   }
   assert.equal((await request(editor, { ...input, revision: 3 })).status(), 404)
+  const citationRequest = { action: "citation", id: input.id, conversation: primary.id, index: 0, quoteHead: 3 }
+  assert.equal((await request(editor, citationRequest)).status(), 200)
+  assert.equal((await request(owner, citationRequest)).status(), 404)
+  assert.equal((await request(reader, citationRequest)).status(), 404)
   const links = await request(editor, { ...input, id: randomUUID(), text: "Show links from this clause" })
   const references = (await links.json()).messages.at(-1).passages
   assert.deepEqual(references.map(passage => [passage.revision, passage.clause]), [[2, acceptance]])
@@ -237,6 +241,7 @@ try {
   const grant = (await listProjectAccess(pool, scope)).find(item => item.email === colleague.email)
   assert(grant)
   assert(await revokeProjectAccess(pool, scope, grant.id, grant.grantVersion))
+  assert.equal((await request(editor, { ...citationRequest, quoteHead: 5 })).status(), 404)
   assert.equal((await request(editor, { action: "open" })).status(), 404)
   assert.equal((await request(editor, input)).status(), 404)
   await chat.waitFor({ state: "hidden" })

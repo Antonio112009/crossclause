@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import test from "node:test"
-import { answerDocumentConversation, openDocumentConversations, startDocumentConversation } from "../../../src/server/document-conversations.ts"
+import { answerDocumentConversation, openDocumentConversations, resolveConversationCitation, startDocumentConversation } from "../../../src/server/document-conversations.ts"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
 test("OPS-008 disabled chat and unsupported send fields stop before opening a database connection", async t => {
@@ -13,6 +13,7 @@ test("OPS-008 disabled chat and unsupported send fields stop before opening a da
   })
   const scope = { actorId: randomUUID(), organisationId: randomUUID(), projectId: randomUUID(), contractId: randomUUID() }
   const question = { conversation: randomUUID(), id: randomUUID(), revision: 1, text: "Show the integrity checks" }
+  const citation = { conversation: question.conversation, id: question.id, index: 0, quoteHead: 1 }
   const pool = { connect: t.mock.fn(() => assert.fail("Unexpected database connection")) }
   const outbound = t.mock.method(globalThis, "fetch", () => assert.fail("Unexpected network request"))
   delete process.env.CROSSCLAUSE_LOCAL_CHAT
@@ -21,8 +22,10 @@ test("OPS-008 disabled chat and unsupported send fields stop before opening a da
     assert.deepEqual(await openDocumentConversations(pool, scope), [])
     assert.equal(await startDocumentConversation(pool, scope, randomUUID(), "Delivery"), null)
     assert.equal(await answerDocumentConversation(pool, scope, question), null)
+    assert.equal(await resolveConversationCitation(pool, scope, citation), null)
   }
   process.env.CROSSCLAUSE_LOCAL_CHAT = "1"
+  assert.equal(await resolveConversationCitation(pool, scope, { ...citation, range: {} }), null)
   assert.equal(await answerDocumentConversation(pool, scope, { ...question, provider: "external" }), null)
   assert.equal(pool.connect.mock.callCount(), 0)
   assert.equal(outbound.mock.callCount(), 0)

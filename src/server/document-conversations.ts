@@ -6,7 +6,7 @@ import type { Pool, PoolClient } from "pg"
 import englishMessages from "../i18n/messages/en-GB.json" with { type: "json" }
 import russianMessages from "../i18n/messages/ru.json" with { type: "json" }
 import { excerpt, isClauseId, readDraft, referenceRelationships, targetClause, targetTitle, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
-import type { ChatPassage, Conversation, ConversationQuestion } from "../lib/document-conversation.ts"
+import type { ChatPassage, CitationRequest, Conversation, ConversationQuestion, ResolvedCitation } from "../lib/document-conversation.ts"
 import type { ContractReview } from "../lib/contract-review.ts"
 import type { PlanRecord, ReviewPlanRequest } from "../lib/chat-review-plan.ts"
 import { planMemoryResult, resolvePlanMemory } from "./plan-memory.ts"
@@ -15,10 +15,10 @@ import type { LegalResearch } from "../lib/legal-research.ts"
 import type { ModelQuestion, ModelUsage } from "../lib/model-chat.ts"
 import { checkDraftIntegrity } from "../lib/draft-integrity.ts"
 import type { ContractScope } from "./contracts.ts"
-import { validUuid, withOrganisationWrite } from "./organisations.ts"
+import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import type { AgentEdit } from "../lib/agent-edits.ts"
 import { documentConversationsEnabled } from "./chat-enabled.ts"
-import { rangeKey, validChatRanges } from "../lib/chat-quotes.ts"
+import { rangeKey, resolveChatQuotes, validChatRanges } from "../lib/chat-quotes.ts"
 import { validChatClauses } from "../lib/chat-clauses.ts"
 import { localClauseAnswer, localQuoteAnswer } from "./local-quote-answer.ts"
 import { loadAgentDecisions, researchReferences } from "./agent-decisions.ts"
@@ -28,6 +28,45 @@ export { documentConversationsEnabled }
 
 function keys(scope: ContractScope) {
   return [scope.organisationId, scope.projectId, scope.contractId, scope.actorId]
+}
+
+export function isCitationRequest(input: Record<string, unknown>): input is CitationRequest {
+  return Object.keys(input).length === 4 && typeof input.id === "string" && validUuid(input.id) &&
+    typeof input.conversation === "string" && validUuid(input.conversation) &&
+    typeof input.index === "number" && Number.isInteger(input.index) && input.index >= 0 && input.index <= 2_147_483_647 &&
+    typeof input.quoteHead === "number" && Number.isInteger(input.quoteHead) && input.quoteHead >= 1 && input.quoteHead <= 2_147_483_647
+}
+
+export async function resolveConversationCitation(pool: Pool, scope: ContractScope, input: CitationRequest): Promise<ResolvedCitation | null> {
+  if (!documentConversationsEnabled() || !isCitationRequest(input)) return null
+  return withOrganisationRead(pool, scope, async client => {
+    // A search result may display only part of a conversation. Index into the
+    // saved answer itself, never into the filtered list or the latest draft.
+    const { rows: [row] } = await client.query<{ draft: string; revision: number; passage: ChatPassage }>(`
+      SELECT r.draft::text AS draft, turn.revision, turn.passages -> $7::integer AS passage
+      FROM crossclause.document_conversation_turn AS turn
+      JOIN crossclause.contract AS active USING (organisation_id, project_id, contract_id)
+      JOIN crossclause.contract_revision AS r
+        ON (r.organisation_id, r.project_id, r.contract_id, r.revision)
+          = (turn.organisation_id, turn.project_id, turn.contract_id, turn.revision)
+      WHERE (turn.organisation_id, turn.project_id, turn.contract_id, turn.actor_id, turn.conversation_id, turn.request_id)
+        = ($1, $2, $3, $4, $5, $6)
+        AND active.head_revision = $8 AND jsonb_array_length(turn.passages) > $7::integer
+        AND crossclause.can_edit_project(turn.organisation_id, turn.project_id)
+    `, [...keys(scope), input.conversation, input.id, input.index, input.quoteHead])
+    if (!row?.passage || row.passage.revision !== row.revision || !isClauseId(row.passage.clause)) return null
+    const { clause, revision, range } = row.passage
+    const draft = readDraft(row.draft)
+    if (range !== undefined) {
+      const ranges = [{ ...range, clause }]
+      const result = validChatRanges(ranges) && resolveChatQuotes(draft, revision, ranges)
+      if (!result) return null
+      return { kind: "quote", clause, revision, range, label: result.passages[0].label, text: result.quotes[0].text }
+    }
+    const number = clauseOutline(draft).get(clause)?.number
+    if (!number) return null
+    return { kind: "clause", clause, revision, number: String(number), heading: targetTitle(clause, draft.clauses), total: draft.order.length }
+  })
 }
 
 type Session = Omit<Conversation, "messages">

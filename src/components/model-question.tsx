@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useRef, useState, type RefObject } from "react"
+import { useEffect, useImperativeHandle, useRef, useState, type RefObject } from "react"
+import type { ModelCitationTarget } from "./chat-citation"
 import { useFormatter, useTranslations } from "next-intl"
 import { ArrowUpRight, ChevronDown, Copy, SlidersHorizontal } from "lucide-react"
 import { askModel } from "@/app/workspace/model-question"
@@ -29,7 +30,10 @@ export function reviewDraft(question: string): ModelDraft {
   return { question, purpose: "review", field: "document", consistency: true }
 }
 
-export function ModelQuestionPanel({ options, revision, clause, editor, document, documentPending, browse, quoteTarget, contractHref, canResearch, canReview, localDraft, assessment, conversation, saved, resumed, draft, update, complete, pending, setPending }: {
+export function ModelQuestionPanel({ options, revision, clause, editor, document, documentPending, browse, quoteTarget, citationTarget, loadingCitation,
+  contractHref, canResearch, canReview, localDraft, assessment, conversation, saved, resumed, draft, update, complete, pending, setPending }: {
+  citationTarget: RefObject<ModelCitationTarget | null>
+  loadingCitation: boolean
   contractHref?: string
   quoteTarget: RefObject<QuoteTarget | null>
   options: ModelChatOptions
@@ -115,6 +119,14 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
     setIncludeHistory(false)
     update({ ...draft, field: next ? "clause" : "question", passages: next, attachment: undefined })
   }
+  // Apply to the latest typed question, even when the lookup was slow.
+  useImperativeHandle(citationTarget, () => selection => {
+    if (!canPick || pending || !saved || !prompt.current || !destination || (source && source.destination !== destination)) return
+    setIncludeHistory(false)
+    if ("attachment" in selection) changeContext("clause", selection.attachment)
+    else changeQuotes({ ...selection.passages, destination })
+    return prompt.current
+  })
   const input: ModelQuestion = {
     ...request, field, route: selected?.id, depth, conversation, includeHistory: !fixedScope && !omitted && !passages && !multiple && includeHistory,
     revision: field === "clause" && source ? source.revision : revision,
@@ -134,7 +146,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
     last.input.research === topic && last.input.consistency === reviewing ? last.result : undefined
   const { organisationId, projectId, contractId } = options
   async function run(approval?: string) {
-    if (pending || !selected || blocked || (!approval && result?.status === "preview")) return
+    if (pending || loadingCitation || !selected || blocked || (!approval && result?.status === "preview")) return
     const snapshot = approval && researching && result?.status === "preview" ? result.research : undefined
     if (approval && researching && (!snapshot || snapshot.topic !== topic)) return
     setPending(true)
@@ -302,7 +314,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
               attached={attachment} attach={value => changeContext("clause", appendClause(attachment, value, revision))} />}
           {result?.status !== "preview" && <Button type="submit" size="default"
             aria-label={submitLabel} title={submitLabel}
-            disabled={pending || blocked || !selected || (!selected.reasoning && depth !== "auto") || !question.trim()}>
+            disabled={pending || loadingCitation || blocked || !selected || (!selected.reasoning && depth !== "auto") || !question.trim()}>
             {submitLabel}
           </Button>}
         </div>
@@ -332,7 +344,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
             <p>{result.instructions}</p><p>{result.input}</p>
           </div>
         </details>
-        <Button type="button" className="mt-1 h-auto min-h-9 min-w-0 whitespace-normal wrap-anywhere" onClick={() => void run(result.approval)}>
+        <Button type="button" disabled={loadingCitation} className="mt-1 h-auto min-h-9 min-w-0 whitespace-normal wrap-anywhere" onClick={() => void run(result.approval)}>
           {t("send", { provider: result.provider })}<ArrowUpRight data-icon="inline-end" aria-hidden="true" />
         </Button>
       </div> : result && result.status !== "answered" && <p className="identity-error" role="alert">

@@ -2,6 +2,7 @@
 import { writableOrganisationIdentity } from "@/app/_identity"
 import {
   answerDocumentConversation, documentConversationsEnabled, isConversationQuestion, openDocumentConversations, startDocumentConversation,
+  isCitationRequest, resolveConversationCitation,
 } from "@/server/document-conversations"
 import { validUuid } from "@/server/organisations"
 import { reportFailure } from "@/server/diagnostics"
@@ -61,6 +62,10 @@ export async function POST(request: Request, { params }: {
     if (action === "start" && typeof payload.name === "string" && Object.keys(payload).every(key => key === "id" || key === "name")) {
       const session = await startDocumentConversation(pool, scope, payload.id, payload.name)
       return session ? Response.json(session, { headers }) : new Response(null, { status: 404, headers })
+    }
+    if (action === "citation" && isCitationRequest(payload)) {
+      const citation = await resolveConversationCitation(pool, scope, payload)
+      return citation ? Response.json(citation, { headers }) : new Response(null, { status: 404, headers })
     }
     if (action === "send" && isConversationQuestion(payload)) {
       const session = await answerDocumentConversation(pool, scope, payload)

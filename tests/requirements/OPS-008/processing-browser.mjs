@@ -119,6 +119,18 @@ try {
   const retried = await post({ ...send, quoteHead: 4 })
   assert.deepEqual(await post(send), retried)
   assert.equal(retried.messages.length, 2)
+  const citation = { action: "citation", id: question.id, conversation: session.id, index: 0, quoteHead: 4 }
+  assert.deepEqual(await post(citation), {
+    kind: "clause", revision: 3, clause: "services", heading: "Scope of services", number: "2", total: 6,
+  })
+  await rejectExtras(citation, { provider: "external" })
+  for (const extra of [{ clause: "payment" }, { revision: 2 }, { text: "Untrusted" }, { quotes }, { index: -1 },
+    { index: 0.5 }, { index: 2 ** 31 }, { quoteHead: 0 }, { conversation: "invalid" }]) {
+    await post({ ...citation, ...extra }, 400)
+  }
+  for (const mismatch of [{ index: 1 }, { quoteHead: 3 }, { id: randomUUID() }, { conversation: initial[0].id }]) {
+    await post({ ...citation, ...mismatch }, 404)
+  }
   assert.deepEqual(await post(open), [...initial, retried])
 } finally {
   await Promise.all([browser.close(), pool.end()])
