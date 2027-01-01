@@ -84,6 +84,12 @@ try {
   await rejectExtras(send, { provider: "external" })
   await post({ ...send, endpoint: "https://unapproved.example.test" }, 400)
   await post({ ...send, name: "Unexpected field for a question" }, 400)
+  const quotes = [{ clause: "services", from: 1, to: 9 }]
+  const quoted = { ...send, clause: undefined, quotes, quoteHead: 4 }
+  await post({ ...send, quotes, quoteHead: 4 }, 400)
+  await post({ ...quoted, quotes: [{ ...quotes[0], text: "untrusted" }] }, 400)
+  await post({ ...quoted, quoteHead: 3 }, 404)
+  await post({ ...quoted, provider: "external" }, 400)
   const before = [...initial, session]
   assert.deepEqual(await post(open), before)
 
@@ -92,6 +98,7 @@ try {
     const [foreign] = await openDocumentConversations(pool, other)
     const answer = input => answerDocumentConversation(observedPool, scope, input)
     assert.equal(await answer({ ...question, conversation: foreign.id, revision: 1 }), null)
+    assert.equal(await answer({ ...question, clause: undefined, conversation: foreign.id, quotes, quoteHead: 4 }), null)
     assert.equal(await answer({ ...question, revision: 5 }), null)
     assert.deepEqual(drafts, [])
     assert.deepEqual(await openDocumentConversations(pool, scope), before)

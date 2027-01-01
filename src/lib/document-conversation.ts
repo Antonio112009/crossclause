@@ -2,6 +2,7 @@
 import type { AgentEdit } from "./agent-edits.ts"
 import type { ClauseId } from "./contract.ts"
 import type { ClauseNoteRange } from "./clause-notes.ts"
+import type { ChatRange } from "./chat-quotes.ts"
 import type { ContractReview } from "./contract-review.ts"
 import type { LegalResearch } from "./legal-research.ts"
 import type { ModelUsage } from "./model-chat.ts"
@@ -27,4 +28,6 @@ export type ConversationQuestion = {
   text: string
   revision: number
   clause?: ClauseId
+  quotes?: ChatRange[]
+  quoteHead?: number
 }

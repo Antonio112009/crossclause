@@ -24,7 +24,7 @@ import { SmartMemory } from "@/components/smart-memory"
 import type { RunContractTest } from "@/lib/contract-tests"
 import { ResearchEvidence } from "@/components/legal-research"
 import { ChatClauseContext, nextAttachment, type AttachedClause, type ChatClause } from "./chat-clause-context"
-import { nextQuotes } from "./chat-quotes"
+import { ChatQuotes, includedRanges, nextQuotes, type QuoteSet } from "./chat-quotes"
 import { AgentReview, matchesEdit, ReviewLink } from "@/components/agent-review"
 import { AgreementReview, recordReviewDecision } from "@/components/agreement-review"
 import { DisputeSimulation, type SimulationSeed } from "@/components/dispute-simulation"
@@ -36,7 +36,6 @@ import type { ReviewDecision, ReviewDecisionResult } from "@/lib/contract-review
 import type { ConfirmedDraft, StoredDraft } from "@/lib/draft-save"
 import type { NegotiationFinding } from "@/lib/negotiation"
 import type { ModelChatOptions } from "@/lib/model-chat"
-import type { ClauseId } from "@/lib/contract"
 
 import type { ChatMessage, ChatPassage, Conversation, ConversationQuestion } from "@/lib/document-conversation"
 import "./document-chat.css"
@@ -64,8 +63,8 @@ function taskDestination(hash: string, conversations: Conversation[]): TurnLink 
   return { session: session.id, turn }
 }
 
-function questionBody({ conversation, id, text, revision, clause }: ConversationQuestion) {
-  return JSON.stringify({ action: "send", conversation, id, text, revision, clause })
+function questionBody({ conversation, id, text, revision, clause, quotes, quoteHead }: ConversationQuestion) {
+  return JSON.stringify({ action: "send", conversation, id, text, revision, clause, quotes, quoteHead })
 }
 
 export function documentChatSource(href: string): DocumentChatSource {
@@ -105,7 +104,7 @@ function ProcessingDetails(question: Omit<ConversationQuestion, "id">) {
         <dt>{t("externalProviders")}</dt>
         <dd data-bytes="external">{t("bytes", { count: 0 })}</dd>
       </dl>
-      <p>{t("processingHelp")}</p>
+      <p>{t(question.quotes ? "localQuoteProcessing" : "processingHelp")}</p>
     </div>
   </details>
 }
@@ -181,6 +180,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const [dismissed, setDismissed] = useState<string>()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [attachments, setAttachments] = useState<Record<string, AttachedClause | undefined>>({})
+  const [localQuotes, setLocalQuotes] = useState<Record<string, QuoteSet | undefined>>({})
   const [attempt, setAttempt] = useState(0)
   const [problem, setProblem] = useState<"loadFailed" | "startFailed" | "sendFailed">()
   const [starting, setStarting] = useState(false)
@@ -190,7 +190,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const pendingList = useRef<AbortController>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
   const transcript = useRef<HTMLOListElement>(null)
-  const submissions = useRef(new Map<string, { id: string; text: string; revision: number; clause?: ClauseId }>())
+  const submissions = useRef(new Map<string, { id: string; identity: string }>())
   const current = conversations?.find(conversation => conversation.id === selection)
   const monitor = usePlaybookMonitor(agentTarget, actorId, revision, !!current && !hidden && !restoring)
   const groups = useMemo(() => reviewGroups(current?.messages ?? []), [current?.messages])
@@ -201,9 +201,20 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const draft = current ? drafts[current.id] ?? "" : ""
   const attachment = current && attachments[current.id]
   const included = attachment?.pin === "omitted" ? undefined : attachment
-  const outdated = !!included && included.revision !== revision
+  const passages = current && localQuotes[current.id]
+  const ranges = includedRanges(passages)
+  const quoting = !!passages && !!ranges?.length
+  const confirmEarlier = quoting && passages.revision !== revision && passages.retainedAt !== revision
+  const outdated = (!!included && included.revision !== revision) || (quoting && !saved) || confirmEarlier
   const attachedId = outdated ? undefined : included?.id
   const text = draft.trim()
+  const localQuestion = {
+    text, revision: quoting ? passages.revision : revision, clause: attachedId,
+    ...(quoting && { quotes: ranges, quoteHead: revision }),
+  }
+  function changeLocalQuotes(next?: QuoteSet) {
+    if (current) setLocalQuotes(previous => ({ ...previous, [current.id]: next }))
+  }
   const needle = search.trim().toLocaleLowerCase()
   const visible = current?.messages.filter((message, index, all) =>
     !needle || [message, all[index % 2 ? index - 1 : index + 1]].some(item =>
@@ -414,7 +425,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     .flatMap(key => availableActions.get(key) ?? [])
   const lastLocal = !activeModel && !current?.messages.at(-1)?.plan && !current?.messages.at(-1)?.usage ? current?.messages.at(-2) : undefined
   const input = modelDraft?.question ?? (text || (lastLocal?.role === "user" ? lastLocal.text : ""))
-  const suggested = !busy && !searching && task === "question" && input.trim()
+  const suggested = !busy && !searching && task === "question" && (activeModel || !quoting) && input.trim()
     ? suggestedChatActions(input, new Set(availableActions.keys())) : []
   const suggestionKey = [current?.id, activeModel ? "model" : "local", ...suggested].join(":")
   const suggestions = dismissed === suggestionKey ? [] : suggested.flatMap(key => availableActions.get(key) ?? [])
@@ -508,7 +519,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     const messages = transcript.current
     if (!messages?.getClientRects().length || messages.querySelector(".agent-review")) return
     const last = messages.lastElementChild
-    if (last?.querySelector("[data-agreement-review], [data-plan-answer]")) {
+    if (last?.querySelector("[data-agreement-review], [data-plan-answer], [data-quote-source]")) {
       messages.scrollTop += last.getBoundingClientRect().top - messages.getBoundingClientRect().top - 8
     } else messages.scrollTop = messages.scrollHeight
   }, [current?.messages.length, selection, planOpen])
@@ -622,16 +633,17 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     const request = prepareRequest()
     try {
       const prior = submissions.current.get(current.id)
-      const input = {
-        text, revision, clause: attachedId,
-        id: prior?.text === text && prior.revision === revision && prior.clause === attachedId ? prior.id : crypto.randomUUID(),
-      }
-      submissions.current.set(current.id, input)
-      const updated = await source.send({ conversation: current.id, ...input }, request.signal)
+      // Reconfirming the same historical ranges after a lost reply still refers
+      // to the original turn. The latest head is a guard, not the quoted source.
+      const identity = JSON.stringify([text, localQuestion.revision, attachedId, localQuestion.quotes])
+      const id = prior?.identity === identity ? prior.id : crypto.randomUUID()
+      submissions.current.set(current.id, { id, identity })
+      const updated = await source.send({ conversation: current.id, ...localQuestion, id }, request.signal)
       if (request.signal.aborted) return
       if (updated.id !== current.id) throw Error("unexpected_conversation")
       submissions.current.delete(current.id)
       setAttachments(previous => ({ ...previous, [current.id]: nextAttachment(attachment) }))
+      changeLocalQuotes(nextQuotes(passages))
       setSearch("")
       setSearching(false)
       setReviewTurn(undefined)
@@ -682,6 +694,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
         open={() => setReviewTurn(message.turnId)} />)}
       {message.research && <ResearchEvidence snapshot={message.research} online={Boolean(onlineResearch)} />}
       {message.passages?.map((passage, index) => <Button key={[passage.revision, passage.clause, passage.range?.from, passage.range?.to].join(":")} size="sm" variant="outline"
+        data-quote-source={passage.range && !message.usage ? "" : undefined}
         onClick={event => browse(passage, event.currentTarget)}>
         <ArrowUpRight aria-hidden="true" />{passage.range && t("quoteNumber", { number: index + 1 }) + " · "}
         {passage.label} · {t("revision", { revision: passage.revision })}
@@ -734,7 +747,8 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
       <AgentTaskPane entry={execution} options={modelOptions} target={agentTarget} current={revision}
         saved={saved && !hidden && canRepair} close={closeTask} complete={completeTask} />}
     <div className="document-chat-thread" hidden={showSources || !!memory || planOpen || !!execution}
-      data-empty-review={current && !current.messages.length && (modelDraft?.research || modelDraft?.consistency || modelDraft?.passages) ? true : undefined}>
+      data-empty-review={current && !current.messages.length &&
+        (modelDraft?.research || modelDraft?.consistency || modelDraft?.passages || (!activeModel && quoting)) ? true : undefined}>
       {(!conversations || restoring) && (problem === "loadFailed" ? <div>
         <p role="alert">{t("loadFailed")}</p>
         <Button size="sm" variant="outline" onClick={() => { setProblem(undefined); setAttempt(value => value + 1) }}>{t("retry")}</Button>
@@ -814,7 +828,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
             <Button type="button" variant="outline" size="sm" onClick={() => setInterruption(undefined)}>{taskText("dismiss")}</Button>
           </div>}
           <div className="chat-discussion">
-            {!activeModel && !current.messages.length && !draft && <div role="group" aria-label={t("assistant")} className="grid gap-2">
+            {!activeModel && !current.messages.length && !draft && !quoting && <div role="group" aria-label={t("assistant")} className="grid gap-2">
               <div className="chat-welcome">
                 <h3>{actionText("start")}</h3>
               </div>
@@ -926,11 +940,26 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                 setReviewTurn(answer?.edits?.length ? answer.turnId : undefined)
                 if (!answer?.edits?.length && !answer?.review) requestAnimationFrame(() => transcript.current?.lastElementChild?.scrollIntoView({ block: "nearest" }))
               }} /> : <form className="document-chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
-              <ChatClauseContext clause={clause} revision={revision} attachment={attachment} disabled={busy}
+              {!attachment && <ChatQuotes editor={editor} document={confirmed.draft} revision={revision} saved={saved}
+                destination="local" disabled={busy} quotes={passages} change={changeLocalQuotes} browse={browse} />}
+              {!passages && <ChatClauseContext clause={clause} revision={revision} attachment={attachment} disabled={busy}
                 change={value => {
                   setAttachments(previous => ({ ...previous, [current.id]: value }))
                   composer.current?.focus()
-                }} />
+                }} />}
+              {passages && !quoting && <p className="document-chat-speaker" role="status">{t("quoteNone")}</p>}
+              {quoting && (!saved ? <p role="status">{t("quoteUnsaved")}</p> : confirmEarlier ?
+                <div role="alert" className="grid min-w-0 gap-1">
+                  <p>{t("quoteChanged", { revision })}</p>
+                  <Button type="button" variant="outline" size="sm" disabled={busy}
+                    onClick={() => changeLocalQuotes({ ...passages, retainedAt: revision })}>
+                    {modelT("keepRevision", { revision: passages.revision })}
+                  </Button>
+                </div> :
+                !draft && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => {
+                  setDrafts(previous => ({ ...previous, [current.id]: t(ranges.length === 1 ? "showQuote" : "compareQuotes") }))
+                  composer.current?.focus()
+                }}><TextQuote aria-hidden="true" />{t(ranges.length === 1 ? "showQuote" : "compareQuotes")}</Button>)}
               <label className="sr-only" htmlFor={messageId}>{t("message")}</label>
               <textarea id={messageId} ref={composer} value={draft} rows={3} maxLength={6000}
                 placeholder={current.messages.length ? t("followUp") : t("message")} disabled={busy} onKeyDown={event => {
@@ -943,7 +972,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                   setDrafts(previous => ({ ...previous, [current.id]: value }))
                 }} />
               <div className="document-chat-actions">
-                <ProcessingDetails conversation={current.id} text={outdated ? "" : text} revision={revision} clause={attachedId} />
+                <ProcessingDetails conversation={current.id} {...localQuestion} text={outdated ? "" : text} />
                 <Button size="icon-sm" type="submit" aria-label={t("send")} aria-keyshortcuts="Control+Enter Meta+Enter"
                   title={t("send") + " (Ctrl/⌘ + Enter)"} disabled={busy || !text || outdated}>
                   <ArrowUp aria-hidden="true" />
@@ -953,7 +982,8 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
             </form>}
           </div>
         </>}
-        {problem && problem !== "loadFailed" && <p className="identity-error" role="alert">{t(problem)}</p>}
+        {problem && problem !== "loadFailed" && !(problem === "sendFailed" && (activeModel || outdated)) &&
+          <p className="identity-error" role="alert">{t(problem)}</p>}
       </>}
     </div>
   </section>
