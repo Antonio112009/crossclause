@@ -31,8 +31,11 @@ try {
   await page.waitForURL(/\/workspace\/[a-f0-9-]+$/)
   const workspace = page.url()
   const organisation = { actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID, organisationId: workspace.split("/").at(-1) }
+  // Agreement identifiers are unique within a project. A single selection
+  // must not include a second project with the same agreement identifier.
+  const contractId = randomUUID()
   async function agreement(name, text) {
-    const scope = { ...organisation, projectId: randomUUID(), contractId: randomUUID() }
+    const scope = { ...organisation, projectId: randomUUID(), contractId }
     assert(await createProject(pool, scope, scope.projectId, name))
     assert(await createContract(pool, scope, name + " agreement"))
     const id = "clause-" + randomUUID()
@@ -67,7 +70,7 @@ try {
 
   const pd = key => page.locator("[data-pd-" + key + "]")
   const pe = key => page.locator("[data-pe-" + key + "]")
-  const row = scope => page.locator('[data-pd-row="' + scope.contractId + '"]')
+  const row = scope => page.locator('[data-pd-row="' + scope.contractId + '"][data-project="' + scope.projectId + '"]')
   const filter = key => page.locator('[data-pd-filter="' + key + '"]')
   const list = async () => {
     await page.goto(workspace + "/playbooks")
@@ -80,7 +83,10 @@ try {
   async function check(selection) {
     const before = calls().length
     const maxBefore = await reserved()
-    for (const { scope } of selection) await row(scope).locator("[data-pd-select]").check()
+    for (const [index, { scope }] of selection.entries()) {
+      await row(scope).locator("[data-pd-select]").check()
+      assert.equal(await page.locator("[data-pd-select]:checked").count(), index + 1)
+    }
     await pd("preview").click()
     await pd("confirm").waitFor()
     const ceiling = Number(await pd("cost").getAttribute("data-pence"))
@@ -99,6 +105,12 @@ try {
     assert.equal(await reserved(), maxBefore)
     await pd("confirm").click()
     await pd("finished").waitFor()
+    const receipt = await pd("finished").textContent()
+    const refreshed = page.waitForResponse(response => response.url().includes("/playbooks") && response.request().method() === "POST")
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))
+    await (await refreshed).finished()
+    await page.locator(".pd:not([hidden])").waitFor()
+    assert.equal(await pd("finished").textContent(), receipt)
     const sent = calls().slice(before)
     assert.equal(sent.length, selection.length)
     for (const { parts: [instructions, input] } of previews) {

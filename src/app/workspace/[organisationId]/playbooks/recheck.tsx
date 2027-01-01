@@ -4,7 +4,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { ArrowLeft, CheckCircle2, LoaderCircle, Play } from "lucide-react"
 import { ExactRequest } from "@/components/plan-exact-request"
 import { Button } from "@/components/ui/button"
-import type { Agreement, DashboardBook } from "@/lib/playbook-dashboard"
+import { agreementKey, type Agreement, type DashboardBook } from "@/lib/playbook-dashboard"
 import type { PlaybookBatchRequest, PlaybookBatchResult } from "@/lib/playbook-batch"
 import { checkPlaybooks } from "./actions"
 
@@ -91,7 +91,7 @@ export function BatchReview({ organisationId, actorId, book, selection, close }:
       {selection.map((item, index) => {
         const call = quote?.quotes[index]
         const outcome = outcomes?.[index]
-        return <article className="pd-call pd-pad" key={item.contractId}>
+        return <article className="pd-call pd-pad" key={agreementKey(item)}>
           <div className="pd-line pd-between">
             <div><h3>{item.title}</h3><small>{item.project} · {plan("rev", { revision: item.revision })}</small></div>
             {call && <strong>{t("maximum", { cost: cost(call.maxPence) })}</strong>}

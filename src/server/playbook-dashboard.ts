@@ -5,7 +5,7 @@ import { readDraft } from "../lib/contract.ts"
 import { contractLink } from "../lib/contract-links.ts"
 import type { AiRoutes } from "../lib/ai-policy.ts"
 import { depthFor, modelFor } from "../lib/model-chat.ts"
-import { summarisePlaybook, type Agreement, type AgreementReview, type DashboardBook,
+import { agreementKey, summarisePlaybook, type Agreement, type AgreementReview, type DashboardBook,
   type PlaybookDashboardData, type RecordTarget } from "../lib/playbook-dashboard.ts"
 import { listProjectPlaybooks, selectedPlaybooks } from "./agent-playbooks.ts"
 import { documentConversationsEnabled } from "./chat-enabled.ts"
@@ -59,9 +59,9 @@ export async function readPlaybookDashboard(pool: Pool, scope: OrganisationScope
         books.set(item.id, describe(item))
       }
     }
-    const byId = new Map(agreements.map(item => [item.projectId + "/" + item.contractId, item]))
+    const byId = new Map(agreements.map(item => [agreementKey(item), item]))
     const records = (await readPlaybookRecords(client, scope, secret)).filter(record => {
-      const item = byId.get(record.projectId + "/" + record.contractId)
+      const item = byId.get(agreementKey(record))
       const book = books.get(record.playbook.id)
       return item?.canCheck && book?.version === record.playbook.version &&
         (!book.clientId || item.clientIds.includes(book.clientId))

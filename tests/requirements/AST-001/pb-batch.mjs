@@ -8,6 +8,7 @@ import { readAiPolicy, saveAiPolicy } from "../../../src/server/ai-policy.ts"
 import { createOrganisationClient, linkProjectClient, listProjectClientLinks, unlinkProjectClient } from "../../../src/server/clients.ts"
 import { createContract, readContract, saveContract } from "../../../src/server/contracts.ts"
 import { listOrganisations, withOrganisationRead } from "../../../src/server/organisations.ts"
+import { readOrganisationTwoFactor, updateOrganisationTwoFactor } from "../../../src/server/organisation-two-factor.ts"
 import { runPlaybookBatch } from "../../../src/server/playbook-batch.ts"
 import { readPlaybookRecords } from "../../../src/server/playbook-records.ts"
 import { listProjectAccess, revokeProjectAccess } from "../../../src/server/project-access.ts"
@@ -74,8 +75,8 @@ try {
   async function configure(overrides = {}) {
     assert(await saveAiPolicy(pool, owner, version++, { ...policy, ...overrides }))
   }
-  const run = (options = {}, who = owner) =>
-    runPlaybookBatch(pool, who, secret, { items, playbook: book, locale: "en-GB", ...options })
+  const run = (options = {}, who = owner, confirmed = true) =>
+    runPlaybookBatch(pool, who, secret, { items, playbook: book, locale: "en-GB", ...options }, confirmed)
   const preview = async (options, who) => {
     const result = await run(options, who)
     assert.equal(result.status, "quoted", JSON.stringify(result))
@@ -179,6 +180,20 @@ try {
   const changed = await run({ approval: (await preview()).approval })
   assert.deepEqual(changed.outcomes, [{ status: "assessed", pence: 1 }, { status: "denied" }, { status: "skipped" }])
   assert.equal(sent.length, 7)
+
+  const initial = await readOrganisationTwoFactor(pool, owner)
+  const optional = await updateOrganisationTwoFactor(pool, owner, initial.version, false)
+  assert.equal(optional.required, false)
+  const unconfirmed = await run({}, owner, false)
+  assert.equal(unconfirmed.status, "quoted")
+  duringCall = async () => {
+    assert((await updateOrganisationTwoFactor(pool, owner, optional.version, true)).required)
+  }
+  const withdrawn = await run({ approval: unconfirmed.approval }, owner, false)
+  assert.deepEqual(withdrawn.outcomes, [{ status: "withheld", pence: 1 }, { status: "skipped" }, { status: "skipped" }])
+  assert.equal((await run({}, owner, false)).reason, "denied")
+  assert.equal(sent.length, 8)
+  assert.deepEqual(await records(), [])
 } finally {
   transport.mock.restore()
   await pool.end()

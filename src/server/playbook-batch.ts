@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
-import type { Pool } from "pg"
+import type { Pool, PoolClient } from "pg"
 import type { PlanCall } from "../lib/chat-review-plan.ts"
 import { depthFor, modelFor } from "../lib/model-chat.ts"
 import { playbookBatchLimit, type PlaybookBatchIssue, type PlaybookBatchOutcome, type PlaybookBatchRequest,
@@ -11,6 +11,7 @@ import { exact } from "./agent-suggestions.ts"
 import { prepareAiReservation, readAiPolicy, readProjectAiPolicy } from "./ai-policy.ts"
 import type { ContractScope } from "./contracts.ts"
 import { modelConnection } from "./model-catalogue.ts"
+import { readOrganisationTwoFactor } from "./organisation-two-factor.ts"
 import { validUuid, withOrganisationWrite, type OrganisationScope } from "./organisations.ts"
 import { runPlaybookIntelligence } from "./playbook-intelligence.ts"
 
@@ -46,11 +47,13 @@ function validBatch(request: PlaybookBatchRequest) {
 // Editors may not read the organisation ledger. Trial the whole selection
 // against the normal accounting rules, including other projects' holds.
 // Release every trial reservation before returning or contacting a model.
-async function preflight(pool: Pool, scope: OrganisationScope, secret: string, plans: Plan[]): Promise<Blocked | null> {
+async function preflight(pool: Pool, scope: OrganisationScope, secret: string, plans: Plan[],
+  authorised: (client: PoolClient) => Promise<boolean>): Promise<Blocked | null> {
   return withOrganisationWrite(pool, scope, async client => {
     await client.query("SAVEPOINT playbook_preflight")
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended('organisation-member-revocation:' || $1::uuid::text, 0))",
       [scope.organisationId])
+    if (!await authorised(client)) return blocked("denied")
     let failure: Blocked | null = null
     for (const [index, plan] of plans.entries()) {
       const { projectId, contractId } = plan.scope
@@ -75,7 +78,7 @@ async function preflight(pool: Pool, scope: OrganisationScope, secret: string, p
 }
 
 export async function runPlaybookBatch(pool: Pool, scope: OrganisationScope, secret: string,
-  request: PlaybookBatchRequest): Promise<PlaybookBatchResult> {
+  request: PlaybookBatchRequest, factorConfirmed: boolean): Promise<PlaybookBatchResult> {
   if (!secret || !uuid(scope?.organisationId) || !uuid(scope?.actorId)) return blocked("denied")
   if (!validBatch(request)) return blocked("invalid")
   const { items, playbook, locale, approval } = request
@@ -86,6 +89,15 @@ export async function runPlaybookBatch(pool: Pool, scope: OrganisationScope, sec
   if (!/^\d{13}$/.test(issued) || Number(issued) > Date.now() || Date.now() >= expiry ||
       ids.length !== items.length || !ids.every(uuid) || new Set(ids).size !== ids.length ||
       (approval !== undefined && !/^[\w-]{43}$/.test(signature ?? ""))) return blocked("expired")
+
+  // Several paid calls can outlive the initial session check. Pin the
+  // organisation's factor policy across the quote, admission and storage.
+  const factor = await readOrganisationTwoFactor(pool, scope)
+  if (!factor || (factor.required && !factorConfirmed)) return blocked("denied")
+  const authorised = async (client: PoolClient) => (await client.query(`
+    SELECT FROM crossclause.organisation WHERE organisation_id = $1 AND two_factor_version = $2
+      AND ($3 OR NOT two_factor_required)
+  `, [scope.organisationId, factor.version, factorConfirmed])).rowCount === 1
 
   // Project inclusion is checked for each agreement by the metered preview.
   // All projects in one organisation must use the same active policy version.
@@ -118,7 +130,7 @@ export async function runPlaybookBatch(pool: Pool, scope: OrganisationScope, sec
   // No individual approval leaves this function. Re-create each signature
   // from the original nonce and exact current request before any dispatch.
   const expected = createHmac("sha256", secret).update(JSON.stringify([
-    "playbook-batch-v1", scope.actorId, scope.organisationId, issued, ids, locale, playbook.id, playbook.version,
+    "playbook-batch-v1", scope.actorId, scope.organisationId, factor.version, issued, ids, locale, playbook.id, playbook.version,
     plans.map(plan => [plan.scope.projectId, plan.scope.contractId, plan.request.revision, plan.approval]),
   ])).digest("base64url")
   if (approval !== undefined && (!signature || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected)))) {
@@ -129,7 +141,7 @@ export async function runPlaybookBatch(pool: Pool, scope: OrganisationScope, sec
     availablePence: Math.max(0, monthlyPence - owner.spentPence - owner.reservedPence),
   }) }
   if (maxPence > runPence) return { ...blocked("budget"), ...limits }
-  const refusal = await preflight(pool, scope, secret, plans)
+  const refusal = await preflight(pool, scope, secret, plans, authorised)
   if (refusal) return refusal.reason === "budget" ? { ...refusal, ...limits } : refusal
   if (Date.now() >= expiry) return blocked("expired")
   if (approval === undefined) return {
@@ -145,7 +157,8 @@ export async function runPlaybookBatch(pool: Pool, scope: OrganisationScope, sec
       outcomes[index] = { status: "expired" }
       break
     }
-    const result = await runPlaybookIntelligence(pool, plan.scope, secret, plan.request, plan.approval).catch(() => null)
+    const result = await runPlaybookIntelligence(pool, plan.scope, secret, plan.request, plan.approval,
+      { current: authorised }).catch(() => null)
     if (!result || result.status === "preview" || result.status === "drafted" || result.status === "recommended") {
       outcomes[index] = { status: "uncertain" }
       break

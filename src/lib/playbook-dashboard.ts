@@ -44,6 +44,10 @@ export type AgreementReview = {
   agreement: Agreement
   repair?: { route: string; depth: ReasoningDepth }
 }
+export function agreementKey({ projectId, contractId }: Pick<Agreement, "projectId" | "contractId">) {
+  return projectId + "/" + contractId
+}
+
 const severity = { none: 0, low: 1, medium: 2, high: 3 }
 export function lostProtection(before: Assessment | undefined, now: Assessment) {
   return !!before && now.verdict !== "supported" &&
@@ -68,9 +72,9 @@ export const filters = ["all", "attention", "weaker", "pending", "stale", "unche
 export type Filter = typeof filters[number]
 export function playbookRows(data: PlaybookDashboardData, book: DashboardBook, time: number) {
   const byContract = new Map(data.records.filter(row => row.playbook.id === book.id && row.playbook.version === book.version)
-    .map(row => [row.projectId + "/" + row.contractId, row]))
+    .map(row => [agreementKey(row), row]))
   return data.agreements.filter(row => !book.clientId || row.clientIds.includes(book.clientId)).map(agreement => {
-    const record = byContract.get(agreement.projectId + "/" + agreement.contractId)
+    const record = byContract.get(agreementKey(agreement))
     const checked = record?.revision === agreement.revision
     const attention = checked && !!record?.gaps
     const weaker = checked && !!record?.weaker.length

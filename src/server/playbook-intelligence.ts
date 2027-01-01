@@ -29,9 +29,9 @@ async function permittedSteps(client: PoolClient, policy: AiPolicy, scope: Contr
 
 export async function runPlaybookIntelligence(pool: Pool, scope: ContractScope, secret: string,
   request: IntelligenceRequest, approval?: string,
-  watch?: { current: (client: PoolClient, lock: boolean) => Promise<boolean> },
+  guard?: { current: (client: PoolClient, lock: boolean) => Promise<boolean> },
   issuance?: { id: string; issued: string }): Promise<IntelligenceResult> {
-  if (!validIntelligenceRequest(request) || (watch && request.action !== "assess")) return { status: "invalid" }
+  if (!validIntelligenceRequest(request) || (guard && request.action !== "assess")) return { status: "invalid" }
   const { action, revision, locale } = request
   const refs = action === "assess" ? [request.playbook] : action === "recommend" ? request.candidates : []
   const charge: { pence?: number } = {}
@@ -85,7 +85,7 @@ export async function runPlaybookIntelligence(pool: Pool, scope: ContractScope, 
       const selected = await selectedPlaybooks(client, scope, secret, refs, lock)
       changed = !selected || (action === "assess" &&
         await playbookAssociation(client, scope, selected[0].clientId) !== prepared.association)
-      return !changed && (!watch || await watch.current(client, lock))
+      return !changed && (!guard || await guard.current(client, lock))
     },
   })
   if (result.status === "preview") {
@@ -98,7 +98,7 @@ export async function runPlaybookIntelligence(pool: Pool, scope: ContractScope, 
   if (request.action === "assess" && answer?.status === "assessed") {
     const retained = await recordPlaybookReview(pool, scope, secret,
       { playbook: request.playbook, revision, created: result.created, version: result.version, association: result.data.association },
-      { check: { findings: answer.findings, pence: result.pence } }, watch?.current).catch(() => false)
+      { check: { findings: answer.findings, pence: result.pence } }, guard?.current).catch(() => false)
     if (!retained) return { status: "withheld", pence: result.pence }
   }
   return answer ? { ...answer, pence: result.pence } : { status: "invalidAnswer", pence: result.pence }

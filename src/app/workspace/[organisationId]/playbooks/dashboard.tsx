@@ -7,7 +7,7 @@ import { ArrowUpRight, BookOpen, CheckCircle2, ChevronRight, CircleAlert, Circle
   Layers, LockKeyhole, RefreshCw, Search, SquarePen, TrendingDown } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { playbookBatchLimit } from "@/lib/playbook-batch"
-import { filters, playbookRows, type Agreement, type AgreementReview, type DashboardBook, type Filter,
+import { agreementKey, filters, playbookRows, type Agreement, type AgreementReview, type DashboardBook, type Filter,
   type PlaybookDashboardData, type PlaybookRow } from "@/lib/playbook-dashboard"
 import { inspectAgreement, refreshPlaybooks } from "./actions"
 import { BatchReview } from "./recheck"
@@ -62,7 +62,7 @@ export function PlaybookDashboard({ organisationId, actorId, initial, initialBoo
   const terms = query.trim().toLocaleLowerCase().split(/\s+/)
   const visible = rows.filter(({ agreement: a, flags }) => flags[filter] &&
     terms.every(word => (a.title + " " + a.project).toLocaleLowerCase().includes(word)))
-  const chosen = rows.filter(item => selected.includes(item.agreement.contractId)).map(item => item.agreement)
+  const chosen = rows.filter(item => selected.includes(agreementKey(item.agreement))).map(item => item.agreement)
   const back = () => void load()
   const scope = { organisationId, actorId }
 
@@ -80,7 +80,14 @@ export function PlaybookDashboard({ organisationId, actorId, initial, initialBoo
     try {
       const next = await refreshPlaybooks(organisationId, actorId)
       if (!next || JSON.stringify(next) !== JSON.stringify(data)) {
-        setScreen(undefined)
+        // A batch changes its own summary. Keep its receipt when the author
+        // still has access to the same playbook and selected agreements.
+        const keepBatch = screen?.mode === "batch" && next &&
+          next.books.some(b => b.id === screen.book.id && b.version === screen.book.version) &&
+          screen.selection.every(item => next.agreements.some(row =>
+            agreementKey(row) === agreementKey(item) && row.revision === item.revision && row.canCheck &&
+            (!screen.book.clientId || row.clientIds.includes(screen.book.clientId))))
+        if (!keepBatch) setScreen(undefined)
         setSelected([])
         setData(next)
       }
@@ -108,7 +115,7 @@ export function PlaybookDashboard({ organisationId, actorId, initial, initialBoo
       region.current?.focus({ preventScroll: true })
       region.current?.scrollIntoView({ block: "start" })
     } else if (trigger.current) {
-      const button = region.current?.querySelector<HTMLElement>('[data-pd-row="' + trigger.current.dataset.id + '"] [data-pd-detail]')
+      const button = region.current?.querySelector<HTMLElement>('[data-pd-detail][data-id="' + trigger.current.dataset.id + '"]')
       const focus = button ?? region.current
       focus?.focus()
       trigger.current = null
@@ -209,7 +216,7 @@ export function PlaybookDashboard({ organisationId, actorId, initial, initialBoo
                   </label>
                   <span aria-live="polite">{t("count", { count: visible.length, total: rows.length })}</span>
                   <Button variant="outline" disabled={!!chosen.length || !visible.some(row => row.agreement.canCheck)}
-                    onClick={() => setSelected(visible.filter(row => row.agreement.canCheck).slice(0, playbookBatchLimit).map(row => row.agreement.contractId))}>
+                    onClick={() => setSelected(visible.filter(row => row.agreement.canCheck).slice(0, playbookBatchLimit).map(row => agreementKey(row.agreement)))}>
                     {t("select", { count: Math.min(visible.filter(row => row.agreement.canCheck).length, playbookBatchLimit) })}
                   </Button>
                 </div>
@@ -217,12 +224,13 @@ export function PlaybookDashboard({ organisationId, actorId, initial, initialBoo
                 {!visible.length && <p className="pd-empty">{t("noMatch")}</p>}
                 {visible.map(row => {
                   const { agreement, record } = row
-                  const checked = selected.includes(agreement.contractId)
-                  return <article key={agreement.contractId} className="pd-row" data-pd-row={agreement.contractId} data-selected={checked}>
+                  const key = agreementKey(agreement)
+                  const checked = selected.includes(key)
+                  return <article key={key} className="pd-row" data-pd-row={agreement.contractId} data-project={agreement.projectId} data-selected={checked}>
                     <label className="pd-choice">
                       <input aria-label={t("pick", { name: agreement.title })} data-pd-select="" type="checkbox" checked={checked}
                         disabled={loading || !agreement.canCheck || (!checked && chosen.length >= playbookBatchLimit)}
-                        onChange={() => toggle(agreement.contractId)} />
+                        onChange={() => toggle(key)} />
                     </label>
                     <div className="pd-contract">
                       <FileText size={20} />
@@ -237,7 +245,7 @@ export function PlaybookDashboard({ organisationId, actorId, initial, initialBoo
                       <time dateTime={record.at}>{fmt.dateTime(new Date(record.at), { dateStyle: "medium" })}</time>
                       <small>{plan("rev", { revision: record.revision })}</small>
                     </>}</div>
-                    <Button data-pd-detail="" data-id={agreement.contractId} variant="ghost" size="sm" disabled={loading}
+                    <Button data-pd-detail="" data-id={key} variant="ghost" size="sm" disabled={loading}
                       aria-label={t("detailsFor", { name: agreement.title })} onClick={event => {
                         trigger.current = event.currentTarget
                         void load(agreement)
