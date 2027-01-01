@@ -319,6 +319,12 @@ try {
   const lease = await pool.query(claim)
   assert.equal(lease.rowCount, 1)
   assert.deepEqual(Object.keys(lease.rows[0]).sort(), ["lease", "payload"])
+  // Even a valid worker token cannot be used to stop a lease from a user session.
+  for (const actor of [owner, colleague]) {
+    await withOrganisationWrite(pool, actor, client => client.query(
+      "SELECT crossclause.stop_playbook_automation($1)", [lease.rows[0].lease]))
+    assert.equal((await rule()).state, "running")
+  }
   assert.equal(await tick(), false)
   await withOrganisationWrite(pool, owner, client => client.query(
     "UPDATE crossclause.playbook_automation SET claimed_at = now() - interval '6 minutes' WHERE ticket IS NOT NULL"))
