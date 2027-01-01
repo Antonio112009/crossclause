@@ -28,6 +28,14 @@
 }
 .chat-session-actions select:hover { background: var(--muted); }
 .chat-session-search input { flex: 1; }
+.document-chat-messages [data-search-citation] {
+  background: var(--selection);
+  color: var(--primary);
+  border-color: var(--primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.document-chat-messages [data-search-citation]:focus { outline: 2px solid var(--primary); outline-offset: 2px; }
 .chat-welcome { margin-bottom: 6px; }
 .chat-welcome h3 { font-size: 18px; text-wrap: balance; font-weight: 650; line-height: 1.35; letter-spacing: -.015em; }
 .chat-welcome p { font-size: 13px; color: var(--soft); margin-top: 4px; }
