@@ -27,6 +27,7 @@
   text-overflow: ellipsis;
 }
 .chat-session-actions select:hover { background: var(--muted); }
+.document-chat-thread[data-starting] > :not(.chat-session-form) { display: none; }
 .chat-session-search input { flex: 1; }
 .document-chat-messages [data-search-citation] {
   background: var(--selection);

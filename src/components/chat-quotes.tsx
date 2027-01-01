@@ -16,8 +16,9 @@ export type QuoteSet = { items: QuoteItem[]; revision: number; destination: stri
 export type SelectedPassage = { range: ChatRange; text: string }
 export type QuoteProblem = "quoteUnsaved" | "quoteInvalid" | "quoteDuplicate" | "quoteLimit" | "quoteConflict" |
   "quoteOmitted" | "quotePermission" | "quoteLoadFailed" | "quoteScopeConflict" | "quoteDestination"
-export type SheetQuote = SelectedPassage & { revision: number; ask: boolean; report: (problem?: QuoteProblem) => void }
-export type QuoteTarget = (request: Omit<SheetQuote, "report">) => HTMLTextAreaElement | QuoteProblem
+export type SheetQuote = SelectedPassage & { revision: number; action: "quote" | "ask" | "start"; report: (problem?: QuoteProblem) => void }
+export type QuoteTarget = (request: SelectedPassage & { revision: number; ask: boolean }) => HTMLTextAreaElement | QuoteProblem
+export type SheetResult = ReturnType<QuoteTarget> | "start"
 
 export function selectedPassage(editor: Editor): SelectedPassage | undefined {
   const { selection, doc } = editor.state

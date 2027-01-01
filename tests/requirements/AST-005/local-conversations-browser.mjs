@@ -141,6 +141,7 @@ try {
   assert.deepEqual(references.map(passage => [passage.revision, passage.clause]), [[2, acceptance]])
 
   const creation = { action: "start", name: "Payment discussion", id: randomUUID() }
+  assert.equal((await request(reader, creation)).status(), 404)
   const session = await (await request(editor, creation)).json()
   assert.equal(session.isDefault, false)
   assert.deepEqual(session.messages, [])
@@ -241,6 +242,8 @@ try {
   const grant = (await listProjectAccess(pool, scope)).find(item => item.email === colleague.email)
   assert(grant)
   assert(await revokeProjectAccess(pool, scope, grant.id, grant.grantVersion))
+  assert.equal((await request(editor, creation)).status(), 404)
+  assert.equal((await request(editor, { ...creation, id: randomUUID() })).status(), 404)
   assert.equal((await request(editor, { ...citationRequest, quoteHead: 5 })).status(), 404)
   assert.equal((await request(editor, { action: "open" })).status(), 404)
   assert.equal((await request(editor, input)).status(), 404)

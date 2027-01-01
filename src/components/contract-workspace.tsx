@@ -49,7 +49,7 @@ import { ContractPreview } from "@/components/contract-preview"
 import { CopySubstitutionList } from "@/components/copy-substitution-list"
 import { DocumentChat, documentChatSource, type ChatPassage } from "@/components/document-chat"
 import { SelectionActions } from "./selection-actions"
-import type { SheetQuote, QuoteTarget } from "./chat-quotes"
+import type { SheetQuote, SheetResult } from "./chat-quotes"
 import { ClauseLinkMap } from "@/components/clause-link-map"
 import { ContractStructure } from "@/components/contract-structure"
 import { ContractViewMenu, type ContractView } from "@/components/contract-view-menu"
@@ -831,16 +831,18 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     requestAnimationFrame(() => inspector.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true }))
   }
 
-  function finishQuote(result: ReturnType<QuoteTarget>) {
+  function finishQuote(result: SheetResult) {
     if (!sheetQuote) return
     setSheetQuote(undefined)
-    if (typeof result === "string") return sheetQuote.report(result)
-    if (!sheetQuote.ask) sheetQuote.report()
-    if (!wideInspector && !sheetQuote.ask) return
+    if (typeof result === "string" && result !== "start") return sheetQuote.report(result)
+    if (sheetQuote.action === "quote") {
+      sheetQuote.report()
+      if (!wideInspector) return
+    }
     showTab("chat")
     setInspectorVisible(true)
-    if (sheetQuote.ask) {
-      focusQuestion.current = result
+    if (sheetQuote.action !== "quote") {
+      if (result !== "start") focusQuestion.current = result
       if (!wideInspector) {
         setMobileInspector(true)
         setOutlineVisible(false)
