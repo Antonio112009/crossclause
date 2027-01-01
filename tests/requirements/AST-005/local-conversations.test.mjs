@@ -1,8 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import test from "node:test"
 import assert from "node:assert/strict"
-import { activityScope } from "../../../src/lib/chat-activity.ts"
+import { activityScope, localLookup } from "../../../src/lib/chat-activity.ts"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
+
+test("AST-005 explicit open questions requests stay distinct from recent saves and ordinary questions", () => {
+  for (const question of ["Which questions are still open in this project?", "Что осталось решить в нашем проекте?"]) {
+    assert.deepEqual(localLookup(question), { action: "questions", scope: "project" })
+  }
+  for (const question of ["Show open questions across the organisation", "Какие вопросы ещё открыты в организации?"]) {
+    assert.deepEqual(localLookup(question), { action: "questions", scope: "organisation" })
+  }
+  assert.deepEqual(localLookup("Что изменилось в проекте?"), { action: "activity", scope: "project" })
+  for (const question of ["Open questions", "Don't show open questions in this project", "«Открытые вопросы в проекте»",
+    "Which questions are still open in this project about payment?", "Кто задавал вопросы в организации?"]) {
+    assert.equal(localLookup(question), undefined)
+  }
+})
 
 test("AST-005 only explicit activity requests select a wider local scope", () => {
   for (const question of ["What changed in this project?", "Show project activity", "Что изменилось в проекте?"]) {

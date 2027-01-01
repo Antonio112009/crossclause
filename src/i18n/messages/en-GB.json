@@ -3208,6 +3208,20 @@
     "close": "Close switcher"
   },
   "documentChat": {
+    "questions": {
+      "title": "Open drafting questions",
+      "help": "Find unanswered questions by project or organisation and open the working draft.",
+      "project": "Project questions",
+      "organisation": "Organisation questions",
+      "refresh": "Refresh questions",
+      "loading": "Checking drafting questions…",
+      "failed": "Could not load questions. Check access and the current revision, then refresh.",
+      "total": "{count, plural, one {# open drafting question} other {# open drafting questions}}",
+      "find": "Find a project, agreement or question",
+      "matches": "{count} of {total}",
+      "noMatch": "No matching questions.",
+      "empty": "No open drafting questions in this scope."
+    },
     "activity": {
       "title": "Recent activity",
       "project": "Project activity",
@@ -5079,6 +5093,8 @@
     }
   },
   "draftingQuestions": {
+    "showAll": "All drafting questions",
+    "closed": "This question is no longer open.",
     "title": "Drafting questions",
     "updateDecision": "Update decision",
     "recordDecision": "Record a decision",

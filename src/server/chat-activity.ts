@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
-import type { ActivityRequest, ActivityResult } from "../lib/chat-activity.ts"
+import type { ActivityRequest, ActivityResult, QuestionResult } from "../lib/chat-activity.ts"
+import type { DraftingGuidance } from "../lib/drafting-questions.ts"
 import { documentConversationsEnabled } from "./chat-enabled.ts"
 import type { ContractScope } from "./contracts.ts"
+import { readOpenDraftingQuestions } from "./open-drafting-questions.ts"
 import { validUuid, withOrganisationRead } from "./organisations.ts"
 
 export function isActivityRequest(input: Record<string, unknown>): input is ActivityRequest {
@@ -13,21 +15,45 @@ export function isActivityRequest(input: Record<string, unknown>): input is Acti
 
 type ActivityRow = Omit<ActivityResult["items"][number], "savedAt"> & { name: string; savedAt: Date }
 
+const anchor = `
+  SELECT s.organisation_id, s.project_id, CASE WHEN $7::boolean THEN p.name ELSE o.name END AS name
+  FROM crossclause.document_conversation AS s
+  JOIN crossclause.contract AS c USING (organisation_id, project_id, contract_id)
+  JOIN crossclause.project AS p USING (organisation_id, project_id)
+  JOIN crossclause.organisation AS o USING (organisation_id)
+  WHERE (s.organisation_id, s.project_id, s.contract_id, s.actor_id, s.conversation_id, c.head_revision)
+    = ($1, $2, $3, $4, $5, $6)
+    AND crossclause.can_edit_project(s.organisation_id, s.project_id)
+`
+
+function anchorValues(scope: ContractScope, input: ActivityRequest) {
+  return [scope.organisationId, scope.projectId, scope.contractId, scope.actorId, input.conversation, input.revision,
+    input.scope === "project"]
+}
+
+export async function chatQuestions(pool: Pool, scope: ContractScope, input: ActivityRequest,
+  label: (question: DraftingGuidance["questions"][number]) => string): Promise<QuestionResult | null> {
+  if (!documentConversationsEnabled() || !isActivityRequest(input)) return null
+  return withOrganisationRead(pool, scope, async client => {
+    const { rows: [source] } = await client.query<{ name: string }>(anchor, anchorValues(scope, input))
+    if (!source) return null
+    const drafts = await readOpenDraftingQuestions(client, scope, "workspace", input.scope === "project" ? scope.projectId : undefined)
+    if (!drafts) return null
+    return {
+      name: source.name, scope: input.scope,
+      drafts: drafts.map(({ projectId, project, contractId, title, questions }) => ({
+        projectId, project, contractId, title,
+        questions: questions.map(item => ({ id: item.id, label: label(item), needsReview: item.needsReview })),
+      })),
+    }
+  }, "snapshot")
+}
+
 export async function chatActivity(pool: Pool, scope: ContractScope, input: ActivityRequest): Promise<ActivityResult | null> {
   if (!documentConversationsEnabled() || !isActivityRequest(input)) return null
   return withOrganisationRead(pool, scope, async client => {
-    // Keep the chat's authority and every source in one database snapshot.
     const { rows } = await client.query<ActivityRow>(`
-      WITH anchor AS (
-        SELECT s.organisation_id, s.project_id, CASE WHEN $7::boolean THEN p.name ELSE o.name END AS name
-        FROM crossclause.document_conversation AS s
-        JOIN crossclause.contract AS c USING (organisation_id, project_id, contract_id)
-        JOIN crossclause.project AS p USING (organisation_id, project_id)
-        JOIN crossclause.organisation AS o USING (organisation_id)
-        WHERE (s.organisation_id, s.project_id, s.contract_id, s.actor_id, s.conversation_id, c.head_revision)
-          = ($1, $2, $3, $4, $5, $6)
-          AND crossclause.can_edit_project(s.organisation_id, s.project_id)
-      )
+      WITH anchor AS (${anchor})
       SELECT anchor.name, p.name AS project, p.project_id AS "projectId", c.contract_id AS "contractId",
         c.title, r.revision, r.author_name AS author, r.created_at AS "savedAt",
         r.restored_from AS "restoredFrom", r.undoes_revision AS "undoesRevision"
@@ -39,8 +65,7 @@ export async function chatActivity(pool: Pool, scope: ContractScope, input: Acti
         AND crossclause.can_edit_project(p.organisation_id, p.project_id)
       ORDER BY r.created_at DESC, c.project_id, c.contract_id
       LIMIT 6
-    `, [scope.organisationId, scope.projectId, scope.contractId, scope.actorId, input.conversation, input.revision,
-      input.scope === "project"])
+    `, anchorValues(scope, input))
     if (!rows.length) return null
     return { scope: input.scope, name: rows[0].name,
       items: rows.map(({ name, savedAt, ...item }) => ({ ...item, savedAt: savedAt.toISOString() })) }
