@@ -2,7 +2,7 @@
 
 # Product scope and delivery plan
 
-The **primary user** manages several companies and drafts on behalf of different parties. They need to explain why wording was chosen, which risks remain and what was checked on the decision date. A second user reviews the text without silently rewriting it.
+The **primary user** can be a sole trader writing their own agreement or a member of a team managing several companies. Both start with a document and can describe what they need in ordinary language. A sole trader can draft, check and export alone. Show handover and approval steps when colleagues or applicable policies require them. Preserve the same evidence of why wording was chosen, which risks remain and what was checked on the decision date.
 
 ## Product boundaries
 
@@ -11,6 +11,8 @@ Crossclause is an internal workspace for templates, drafting, negotiation and re
 The current scope excludes a client portal, automatic sending, electronic signing, a dedicated signed-original archive, an obligations calendar and invoicing. Support [external signing records and amendments](requirements/drafting.md#doc-015). Users may import working copies under normal retention rules. Before import, disclose which files will be retained and recommend storing originals externally.
 
 ## Pilot hypothesis
+
+Test whether a first-time author can resolve a payment conflict without knowing the names of the tools. Repeat the task with a colleague returning to a revised agreement. Record the first point where each person needs help, whether they can identify who will see the decision and whether they can distinguish a preview from an applied edit.
 
 Check whether showing dependencies, evidence and both parties’ arguments together helps authors edit faster and more accurately. Compare time to resolve a conflict and missed dependencies against manual review on comparable tasks.
 

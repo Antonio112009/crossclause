@@ -228,6 +228,10 @@ Provide an AI Actions History view over the [shared activity log](integrations.m
 
 ### AST-008 · M1 · draft · Turn discussion into proposals and rationale
 
+**Inspect the result.** For a draft or [reusable template](templates.md#tpl-001) prepared in chat, offer a rendered preview and identify the intended project or library, audience and save state. Let the author inspect the wording, fields and presentation, return to the conversation and confirm or discard the proposal. A saved result links to its actual version. Never copy private conversation or memory into a reusable template by default.
+
+**Acceptance for previews.** Inspect a template, cancel and confirm the library is unchanged. Save a revised version once and reopen it from the conversation. If the save fails, retain the proposal and show that it is still unsaved.
+
 When the assistant suggests wording in chat, present it as a [proposal](drafting.md#doc-018) card with the diff, reason, scenario, effect, sources and affected passages rather than as free text. Add an optional translation and plain-language explanation in the conversation language ([UX-002](interface.md#ux-002)). Offer to record the outcome of a discussion as a [rationale entry](drafting.md#doc-019) or an [open question](review.md#rev-020). Show the draft entry for editing and save it only after confirmation. Never record what the user did not confirm.
 
 When asked why a clause reads as it does, answer from its rationale history with dates and sources first, and label any new reasoning as new. Before proposing a change that contradicts a recorded decision, show that decision and its reason.
@@ -239,6 +243,12 @@ When asked why a clause reads as it does, answer from its rationale history with
 <a id="ast-009"></a>
 
 ### AST-009 · M1 · draft · Review a contract section by section
+
+**Delegated review.** Offer to review the entire agreement under an [approved plan](#ast-001) and return one list of proposed changes for the selected revision. Group interdependent changes, show their [combined effect](#ast-004) and identify unchecked sections and failed steps. Keep individual decisions available for independent changes. Finishing the review leaves the working draft untouched.
+
+**Acceptance for delegation.** Review two conflicting payment periods and a separate obligation. Inspect the payment edits together, decline the independent edit and check that neither action applies an unconfirmed change. If a colleague changes the basis, identify what needs reassessment before applying the affected set.
+
+**Guided review.**
 
 Start a guided review of a contract or contract set in the order the user chooses. For each clause show its wording, a translation and plain-language meaning in the conversation language ([UX-002](interface.md#ux-002)), an assessment of acceptable, gap or problem, and any [proposals](drafting.md#doc-018). Stay on the current section until the user moves on, and ask before skipping a section reviewed earlier. Keep each answer short and let the user expand the details. Record review progress for each clause so a later session resumes where it stopped and shows what changed since.
 

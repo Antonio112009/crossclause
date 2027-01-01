@@ -40,7 +40,9 @@ This sketch illustrates placement. Apply the [visual direction](requirements/int
 <a id="one-question"></a>
 ## One question in the editor
 
-The editor opens on the agreement. An author returning after a break can choose [Overview](requirements/review.md#rev-019) to see changes, comments and outstanding decisions. An author in the middle of drafting can go straight to the passage. Both routes lead back to the same wording and conversation.
+The editor opens on the agreement. A returning author can expand the activity summary into [Overview](requirements/review.md#rev-019) and start with decisions. An author in the middle of drafting can continue alongside [Chat](requirements/interface.md#ux-016). Both routes lead back to the same wording and conversation. Keep the white sheet and white working panels distinct from the pale blue canvas in the [light theme](requirements/interface.md#ux-010).
+
+**Open layout trials.** Compare the current document and chat layout with a focus view that keeps the sheet, minimal formatting controls and a way to restore the previous layout. Test whether authors need to edit two live drafts side by side beyond [comparing saved copies](requirements/interface.md#ux-003). Check whether they can identify the active company, the draft receiving each edit and the scope of an unsent question. Neither trial commits the product to a new default.
 
 Imagine that the customer asks for delivery within ten days of signature. The supplier must wait until day twelve for print approval. The customer may supply the artwork on day fifteen. Quote the relevant passages and ask, “Can we promise this?” The first useful answer is the clash between those dates, with links to the source wording.
 

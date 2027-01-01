@@ -202,6 +202,10 @@ From a clause paragraph, /definition opens a term and meaning form. Saving adds 
 <a id="ux-013"></a>
 ### UX-013 · M1 · draft · Use natural language in the Command Centre
 
+**Help in context.** Answer “How do I …?” in [chat](#ux-016) from the controls available in this installation, in the user's language. Give the shortest route and offer to open it at the current selection. Use the same authorised actions as the editor. Product guidance works without an external agent, model call or access to contract wording. An explanation, opening a control and confirming an operation are separate actions. Recheck availability at each step.
+
+**Acceptance for help.** Ask how to save a reusable template. Locate the relevant control without saving anything or losing the unsent draft. If the feature is unavailable, say so without inventing a route. If access changes before opening the control, withhold the action and any restricted details.
+
 Extend the [command palette](#ux-004) with English and Russian requests for navigation, search, comparisons and permitted actions. Show interpreted scope, filters, revision selection and proposed operation. Clarify ambiguous terms such as active contracts when status is not recorded. Use [workspace search](connections.md#lnk-009) and current permissions. Link results to evidence and distinguish verified absence from incomplete review. Prefer local lookups for structured queries. Preview changes and require confirmation for writes. Apply [budget controls](models.md#mdl-003) before model calls.
 
 **Finding a destination.** Make the active organisation, project and agreement identifiable and switchable from the editor even when both side panels are hidden. Use the same authorised destinations for visible navigation, keyboard commands and [chat requests](assistant.md#ast-001). Qualify duplicate names with their parent. Offer to open a result at its cited revision in another [tab](#ux-003). Preserve the original selection and unfinished question. Changing location never carries private chat context into another agreement.
@@ -249,6 +253,12 @@ The dark sheet is a screen preference only. Client preview, page thumbnails, pri
 <a id="ux-016"></a>
 
 ### UX-016 · M1 · draft · Switch the right panel between clause tools and chat
+
+**Assistant preferences.** Let authors choose independently whether the assistant initiates a conversation, shows a brief update on opening chat and highlights a recommended option in a comparison. A briefing is opt-in. Summarise only new, permitted events in the selected period, link to their evidence in [Overview](review.md#rev-019) and omit empty greetings. Keep the composer and draft intact. With recommendations off, retain the alternatives, consequences and mandatory warnings. With them on, explain the fit to the author's goal and when the recommendation would change.
+
+Keep inexpensive local checks available while writing. Treat continuous local model review as a separate option. Let authorised users inspect the active model, relevant memory, data scope, trigger and spending limits on demand. [Automatic checks](assistant.md#ast-001) require separate permission for the destination and cost, including a remote provider charging nothing. A preference for proactive messages never grants that permission.
+
+**Acceptance for preferences.** Disable interruptions and enable a briefing. Save several changes, open chat and follow one update without dispatching a new request. Disable the briefing and confirm the same events remain available in Overview. Compare alternatives with and without a recommendation. Neither switch changes the company limits or permits sending text.
 
 Add **Chat** as a fourth tab beside Clause, Questions and Checks in the [right panel](#ux-007). Chat holds the [scoped chat session](assistant.md#ast-005) alone. Show the switch above the panel content and keep its position the same in every tab. Each tab keeps its scroll position, unfinished input and selection when the user switches. Opening a reference from the sheet switches to Clause and returns to Chat on Back, following [inspector continuity](#ux-007). An author can drag selected wording from the sheet into Chat to attach it as context, with the same scope rules as [selection actions](#ux-011).
 
