@@ -130,10 +130,20 @@ function currentRows() {
 
 async function observeRows(rows, workers) {
   const observations = new Map()
+  // These suites allocate Compose networks on the same Docker daemon. Queue
+  // them as one job locally, with a fresh timeout and observation per suite.
+  const compose = new Set(['OPS-001', 'OPS-005', 'OPS-007'])
+  const needsComposeWorker = row => workers > 1 && compose.has(row.id)
+  const jobs = rows.filter(row => !needsComposeWorker(row)).map(row => [row])
+  const stacks = rows.filter(needsComposeWorker)
+  if (stacks.length) jobs.unshift(stacks)
   let next = 0
   async function checkRows() {
-    for (let row = rows[next++]; row && !cancellation.signal.aborted; row = rows[next++]) {
-      observations.set(row.id, await observe(row))
+    while (next < jobs.length) {
+      for (const row of jobs[next++]) {
+        if (cancellation.signal.aborted) return
+        observations.set(row.id, await observe(row))
+      }
     }
   }
   const outcomes = await Promise.allSettled(Array.from({length:workers}, checkRows))

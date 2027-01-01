@@ -366,6 +366,43 @@ test('parallel verification requires the production build and publishes every ou
   assert.deepEqual(blocked,['ABC-002'])
 })
 
+test('parallel local verification serialises Compose suites even after a failure', t => {
+  const {cwd,put} = fixture(t)
+  const ids = ['OPS-001','OPS-005','OPS-007','OPS-008']
+  put('docs/requirements/README.md','| ABC | [Test](one.md) |\n| OPS | [Operations](two.md) |')
+  put('docs/requirements/two.md',ids.map(id =>
+    `<a id="${id.toLowerCase()}"></a>\n### ${id} · M0 · draft · Example\n\n**Acceptance.** Test\n`).join('\n'))
+  for (const id of ids) {
+    mkdirSync(join(cwd,'tests/requirements',id))
+    put(`tests/requirements/${id}/unit.test.mjs`,`import {test} from 'node:test'
+      import {appendFileSync, existsSync, writeFileSync} from 'node:fs'
+      import {setTimeout as wait} from 'node:timers/promises'
+      test('${id} runs',async()=>{
+        const id = '${id}'
+        if (id === 'OPS-008') {
+          for (let i=0;i<100&&!existsSync('order');i++) await wait(25)
+          if (!existsSync('order')) throw Error('Compose did not start concurrently')
+          return writeFileSync('independent','')
+        }
+        appendFileSync('order',id+' ')
+        if (id === 'OPS-001') {
+          for (let i=0;i<100&&!existsSync('independent');i++) await wait(25)
+          if (existsSync('independent')) appendFileSync('order','overlap ')
+          throw Error('fixture failure')
+        }
+      })`)
+  }
+  mkdirSync(join(cwd,'.next'))
+  put('.next/BUILD_ID','fixture-build')
+  const result = spawnSync(process.execPath,['scripts/verify-cycle.mjs'],{cwd,encoding:'utf8',
+    env:{...process.env,CROSSCLAUSE_VERIFY_WORKERS:'3',CROSSCLAUSE_EXPECTED_BUILD_ID:'fixture-build'}})
+  assert.equal(result.status,1,result.stdout+result.stderr)
+  assert.equal(readFileSync(join(cwd,'order'),'utf8'),'OPS-001 overlap OPS-005 OPS-007 ')
+  const {rows,blocked} = JSON.parse(readFileSync(join(cwd,'.verification/latest.json'),'utf8'))
+  assert.deepEqual(blocked,['OPS-001'])
+  assert.deepEqual(rows.filter(row=>ids.includes(row.id)).map(row=>row.counts.pass),[0,1,1,1])
+})
+
 test('a local cycle builds once, verifies the bundle and preserves evidence after a failed build',
   {skip: process.platform === 'win32'}, t => {
   const {cwd, put, suite} = fixture(t)
