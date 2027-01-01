@@ -29,7 +29,7 @@ export function reviewDraft(question: string): ModelDraft {
   return { question, purpose: "review", field: "document", consistency: true }
 }
 
-export function ModelQuestionPanel({ options, revision, clause, editor, document, browse, quoteTarget, contractHref, canResearch, canReview, localDraft, assessment, conversation, saved, resumed, draft, update, complete, pending, setPending }: {
+export function ModelQuestionPanel({ options, revision, clause, editor, document, documentPending, browse, quoteTarget, contractHref, canResearch, canReview, localDraft, assessment, conversation, saved, resumed, draft, update, complete, pending, setPending }: {
   contractHref?: string
   quoteTarget: RefObject<QuoteTarget | null>
   options: ModelChatOptions
@@ -37,6 +37,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   clause?: ChatClause
   editor: Editor | null
   document: OrderedDraft
+  documentPending: boolean
   browse: (passage: ChatPassage, origin: HTMLButtonElement) => void
   canResearch: boolean
   canReview: boolean
@@ -79,9 +80,10 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   const missingPermission = source && !options.fields.includes("clause")
   const canQuote = !agent && !fixedScope && !attachment && field !== "document" && options.fields.includes("clause")
   const waitingForSave = passages && !omitted && !saved
+  const wholeQuestion = field === "document" && !agent && !reviewing
   const needsChoice = !omitted && source && source.revision !== revision && (agent || source.retainedAt !== revision)
   const needsClause = field === "clause" && (!options.fields.includes("clause") || !source || needsChoice)
-  const blocked = needsClause || wrongDestination || missingPermission || waitingForSave ||
+  const blocked = needsClause || wrongDestination || missingPermission || waitingForSave || (wholeQuestion && documentPending) ||
     (agent && (!saved || field === "question")) || (researching && (!canResearch || !topic)) ||
     (reviewing && (!canReview || !saved)) || (attack && (!reviewing || !validAttackRoles(attack.protectedParty, attack.opponent) ||
       (attack.focus !== undefined && attack.focus !== clause?.id)))
@@ -233,6 +235,9 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
       {missingPermission && <Button type="button" variant="outline" size="sm" disabled={pending}
         onClick={() => changeQuotes(undefined)}>{chat("removeRestricted")}</Button>}
       {waitingForSave && <p role="status">{chat("quoteUnsaved")}</p>}
+      {wholeQuestion && documentPending && <p role="status">{t("documentPending")}</p>}
+      {wholeQuestion && !documentPending && last?.result.status === "preview" && last.input.revision !== revision &&
+        <p role="status">{t("documentChanged")}</p>}
       {wrongDestination && !missingPermission && <p role="alert" className="identity-error">{chat(passages ? "quoteDestination" : "destinationChanged")}</p>}
       {!wrongDestination && !missingPermission && !waitingForSave && source && needsChoice && (agent ?
         <p role="alert" className="identity-error">{chat("outdatedClause", { revision })}</p> :
@@ -319,7 +324,8 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
         </Button>
       </div> : result && result.status !== "answered" && <p className="identity-error" role="alert">
         {attack && result.status === "invalidReview" ? challenge("invalid") :
-          result.status === "expired" && input.quotes ? chat("quoteExpired") : t(result.status)}
+          result.status === "expired" && input.quotes ? chat("quoteExpired") :
+          result.status === "expired" && wholeQuestion ? t("documentChanged") : t(result.status)}
       </p>}
   </div>
 }

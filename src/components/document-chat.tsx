@@ -111,7 +111,7 @@ function ProcessingDetails(question: Omit<ConversationQuestion, "id">) {
 }
 
 export function DocumentChat({ source, actorId, document: confirmed, negotiation, workspaceActions, hidden, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
-  editor, agentTarget, onRevision, saved, showReview, revealSheet, focusLayout, onlineResearch, sheetQuote, finishQuote }: {
+  editor, agentTarget, onRevision, documentPending, saved, showReview, revealSheet, focusLayout, onlineResearch, sheetQuote, finishQuote }: {
   sheetQuote?: SheetQuote
   finishQuote: (result: ReturnType<QuoteTarget>) => void
   document: ConfirmedDraft
@@ -123,6 +123,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   editor: Editor | null
   agentTarget: StoredDraft["agentTarget"]
   onRevision: (next: ConfirmedDraft) => void
+  documentPending: boolean
   saved: boolean
   showReview: () => void
   revealSheet?: () => void
@@ -934,7 +935,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
             {activeModel && modelDraft ? <ModelQuestionPanel key={current.id + ":" + task}
               contractHref={hidden ? undefined : contractHref}
               localDraft={draft} editor={editor} document={confirmed.draft} browse={browse} quoteTarget={quoteTarget}
-              options={activeModel} revision={revision} clause={clause}
+              options={activeModel} revision={revision} clause={clause} documentPending={documentPending}
               canResearch={canResearch} canReview={canReview} assessment={assessment}
               conversation={current.id} saved={saved} resumed={current.messages.some(message => message.usage)} pending={busy} setPending={setBusy}
               draft={modelDraft} update={value => {

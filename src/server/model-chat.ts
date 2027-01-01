@@ -86,13 +86,14 @@ async function savedContext(pool: Pool, scope: ContractScope, input: ModelQuesti
     `, [...keys, input.purpose, permitted, routes])).rows.reverse() : []
     if (input.field === "question") return { previous, wording: "", passages: [] }
     if (!row.draft) return null
+    const savedBasis = { head: row.head_revision, created: row.created }
     const draft = task?.projected ?? readDraft(row.draft)
     if (input.quotes) {
       const resolved = resolveChatQuotes(draft, input.revision, input.quotes)
       if (!resolved) return null
       // Bind the actual locations too. Two passages can have identical visible wording.
       return { previous, wording: "", quotes: resolved.quotes, passages: resolved.passages,
-        clauseBasis: { head: row.head_revision, created: row.created, ranges: input.quotes.map(rangeKey) } }
+        savedBasis: { ...savedBasis, ranges: input.quotes.map(rangeKey) } }
     }
     const outline = clauseOutline(draft)
     const ids = input.field === "document" ? draft.order : draft.order.filter(id => id === input.clause)
@@ -102,8 +103,7 @@ async function savedContext(pool: Pool, scope: ContractScope, input: ModelQuesti
       clause: String(outline.get(id)!.number), heading: targetTitle(id, draft.clauses), text: excerpt(draft.clauses[id], outline),
     })) : ids.map(id => label(id) + "\n" + excerpt(draft.clauses[id], outline)).join("\n\n")
     const passages = input.field === "clause" ? [{ clause: ids[0], revision: input.revision, label: label(ids[0]) }] : []
-    return { previous, wording, passages, draft, ids, assessment: row.assessment,
-      clauseBasis: input.field === "clause" ? { head: row.head_revision, created: row.created } : undefined }
+    return { previous, wording, passages, draft, ids, assessment: row.assessment, savedBasis }
   })
 }
 
@@ -193,8 +193,11 @@ export async function runModelQuestion(
   if (policy.retentionDays < retentionDays) return { status: "retention" }
   const context = await savedContext(pool, scope, input, policy.fields, compatible ? [route] : openAiModels, task)
   if (!context) return { status: "denied" }
-  if (input.quotes && (input.quoteHead ?? input.revision) !== context.clauseBasis?.head) return { status: "expired" }
-  const { wording, previous, passages } = context
+  const { wording, previous, passages, savedBasis } = context
+  // An ordinary document question always means the latest agreement. Only
+  // a coordinated recheck can price a prospective revision before it exists.
+  if (!coordinated && input.field === "document" && input.revision !== savedBasis?.head) return { status: "expired" }
+  if (input.quotes && (input.quoteHead ?? input.revision) !== savedBasis?.head) return { status: "expired" }
   const drafting = !recheck && policy.purposes.includes("drafting")
   if (input.consistency && (!Array.isArray(wording) || wording.filter(clause => clause.text.trim()).length < 2)) {
     return { status: "reviewScope" }
@@ -250,7 +253,7 @@ export async function runModelQuestion(
   const sign = (id: string, issued: string) => createHmac("sha256", secret).update(JSON.stringify([
     task ? ["agent-task-v1", task.contractCreated, task.binding, task.metadata.kind, recheck?.turn, recheck?.finding, recheck?.revision] :
       batch ? ["chat-plan-step-v1", batch.contractCreated] :
-      context.clauseBasis ? ["clause-chat-v1", context.clauseBasis] : "model-chat-v4",
+      savedBasis ? [input.field === "document" ? "document-chat-v1" : "clause-chat-v1", savedBasis] : "model-chat-v4",
     research, route, choice, id, issued, scope.actorId, scope.organisationId, scope.projectId, scope.contractId,
     input.conversation, Boolean(input.includeHistory), Boolean(input.agent), fields,
     input.revision, input.clause, input.field, input.purpose, grant.version, rate, maxPence, key, body,
@@ -279,7 +282,7 @@ export async function runModelQuestion(
   })
   if (!reserve) return { status: "denied" }
   const outcome = await withOrganisationWrite(pool, scope, async client => {
-    if (coordinated || context.clauseBasis) {
+    if (coordinated || savedBasis) {
       // Changes to the policy and membership acquire the same lock. Check
       // the exact saved agreement again inside the admission transaction.
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended('organisation-member-revocation:' || $1::uuid::text, 0))",
@@ -296,7 +299,7 @@ export async function runModelQuestion(
           ))
         FOR SHARE
       `, [scope.organisationId, scope.projectId, scope.contractId,
-        coordinated ? input.revision : context.clauseBasis?.head, coordinated?.contractCreated ?? context.clauseBasis?.created,
+        coordinated ? input.revision : savedBasis?.head, coordinated?.contractCreated ?? savedBasis?.created,
         Boolean(task), recheck?.finding ?? null, scope.actorId])
       if (!head.rowCount) return coordinated ? "denied" as const : "expired" as const
       if ((task && !await admitCheck(client, id, task.lease)) || (batch?.admit && !await batch.admit(client))) {

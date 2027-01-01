@@ -3008,6 +3008,8 @@
     "changedRevision": "The agreement is now at revision {revision}. Remove the earlier clause or keep its original wording for this question.",
     "keepRevision": "Use revision {revision} for this question",
     "document": "Question and all saved clauses",
+    "documentPending": "Wait for the agreement to save before previewing all clauses.",
+    "documentChanged": "The preview is out of date. Check the latest saved revision and preview again.",
     "revision": "Saved revision {revision}",
     "prompt": "Your request",
     "preview": "Preview request",
