@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useRef, useState, type Ref } from "react"
+import { useEffect, useRef, useState, type RefObject } from "react"
 import { useFormatter, useTranslations } from "next-intl"
 import { ArrowUpRight, ChevronDown, Copy, SlidersHorizontal } from "lucide-react"
 import { askModel } from "@/app/workspace/model-question"
@@ -9,6 +9,7 @@ import { AttackFields, AttackSummary } from "@/components/contract-attack"
 import { ResearchDisclosure, ResearchEvidence } from "@/components/legal-research"
 import { Button } from "@/components/ui/button"
 import { ChatClauseContext, type AttachedClause, type ChatClause } from "./chat-clause-context"
+import { ChatReferencePicker } from "./chat-reference-picker"
 import { ChatQuotes, includedRanges, type QuoteSet, type QuoteTarget } from "./chat-quotes"
 import type { Editor } from "@tiptap/react"
 import type { OrderedDraft } from "@/lib/contract"
@@ -28,8 +29,9 @@ export function reviewDraft(question: string): ModelDraft {
   return { question, purpose: "review", field: "document", consistency: true }
 }
 
-export function ModelQuestionPanel({ options, revision, clause, editor, document, browse, quoteTarget, canResearch, canReview, localDraft, assessment, conversation, saved, resumed, draft, update, complete, pending, setPending }: {
-  quoteTarget: Ref<QuoteTarget>
+export function ModelQuestionPanel({ options, revision, clause, editor, document, browse, quoteTarget, contractHref, canResearch, canReview, localDraft, assessment, conversation, saved, resumed, draft, update, complete, pending, setPending }: {
+  contractHref?: string
+  quoteTarget: RefObject<QuoteTarget | null>
   options: ModelChatOptions
   revision: number
   clause?: ChatClause
@@ -75,6 +77,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   const destination = selected?.id.startsWith("compatible-") ? selected.id : selected?.origin
   const wrongDestination = field === "clause" && source && source.destination !== destination
   const missingPermission = source && !options.fields.includes("clause")
+  const canQuote = !agent && !fixedScope && !attachment && field !== "document" && options.fields.includes("clause")
   const waitingForSave = passages && !omitted && !saved
   const needsChoice = !omitted && source && source.revision !== revision && (agent || source.retainedAt !== revision)
   const needsClause = field === "clause" && (!options.fields.includes("clause") || !source || needsChoice)
@@ -216,7 +219,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
           </select>
         </label>
       </div>
-      {!agent && !fixedScope && !attachment && field !== "document" && options.fields.includes("clause") &&
+      {canQuote &&
         <ChatQuotes editor={editor} document={document} revision={revision} saved={saved} destination={destination} target={quoteTarget} prompt={prompt}
           disabled={pending} quotes={passages} change={changeQuotes} browse={browse} />}
       {passages ? null : field !== "document" && options.fields.includes("clause") ?
@@ -275,11 +278,18 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
           {choice === "auto" && topic && <p className="document-chat-speaker">{research("suggested")}</p>}
           <ResearchDisclosure topic={topic} assessment={assessment} />
         </>}
-        {result?.status !== "preview" && <Button type="submit" size="default"
-          aria-label={submitLabel} title={submitLabel}
-          disabled={pending || blocked || !selected || (!selected.reasoning && depth !== "auto") || !question.trim()}>
-          {submitLabel}
-        </Button>}
+        <div className="chat-question-actions">
+          {editor && contractHref && saved && !pending && canQuote && destination &&
+            (!passages || (passages.revision === revision && passages.destination === destination)) &&
+            <ChatReferencePicker key={revision + ":" + selected?.id} editor={editor} draft={document} revision={revision}
+              href={contractHref} prompt={prompt} target={quoteTarget} quotesOnly={!!passages}
+              attach={value => changeContext("clause", value)} />}
+          {result?.status !== "preview" && <Button type="submit" size="default"
+            aria-label={submitLabel} title={submitLabel}
+            disabled={pending || blocked || !selected || (!selected.reasoning && depth !== "auto") || !question.trim()}>
+            {submitLabel}
+          </Button>}
+        </div>
       </div>
     </form>
     {pending ? <p role="status">{t("working")}</p> : result?.status === "preview" ?

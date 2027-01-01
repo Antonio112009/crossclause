@@ -17,7 +17,7 @@ export type SelectedPassage = { range: ChatRange; text: string }
 export type QuoteProblem = "quoteUnsaved" | "quoteInvalid" | "quoteDuplicate" | "quoteLimit" | "quoteConflict" |
   "quoteOmitted" | "quotePermission" | "quoteLoadFailed" | "quoteScopeConflict" | "quoteDestination"
 export type SheetQuote = SelectedPassage & { revision: number; ask: boolean; report: (problem?: QuoteProblem) => void }
-export type QuoteTarget = (request: SheetQuote) => HTMLTextAreaElement | QuoteProblem
+export type QuoteTarget = (request: Omit<SheetQuote, "report">) => HTMLTextAreaElement | QuoteProblem
 
 export function selectedPassage(editor: Editor): SelectedPassage | undefined {
   const { selection, doc } = editor.state
