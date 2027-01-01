@@ -2,7 +2,7 @@
 "use client"
 
 import { useEditorState, type Editor } from "@tiptap/react"
-import { ArrowUpRight, Pin, Quote, X } from "lucide-react"
+import { ArrowUpRight, CircleMinus, CirclePlus, Pin, Quote, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { quoteLimit, rangeKey, savedQuote, type ChatRange } from "@/lib/chat-quotes"
@@ -76,12 +76,20 @@ export function ChatQuotes({ editor, document, revision, saved, destination, dis
         const number = items.slice(0, index + 1).filter(entry => (entry.pin === "omitted") === omitted).length
         const pin = t(omitted ? "unpinOmitted" : item.pin ? "unpinQuote" : "pinQuote", { number })
         const remove = t(omitted ? "removeOmitted" : "removeQuote", { number })
+        const toggle = t(omitted ? "restoreQuote" : "omitQuote", { number })
+        const ToggleIcon = omitted ? CirclePlus : CircleMinus
         return <div className="chat-quote" key={rangeKey(item)} data-omitted={omitted || undefined}>
           <div className="flex items-center gap-1">
             <Button type="button" variant="ghost" size="sm" className="mr-auto" disabled={disabled}
               onClick={event => browse({ clause, label, revision: quotes.revision, range: { from, to } }, event.currentTarget)}>
               {t(omitted ? "omittedNumber" : "quoteNumber", { number })} · {label}<ArrowUpRight aria-hidden="true" />
             </Button>
+            {item.pin && <Button type="button" variant="ghost" size="sm" className="chat-quote-toggle"
+              disabled={disabled} aria-label={toggle} title={toggle}
+              onClick={() => replace(item, { ...item, pin: omitted ? "included" : "omitted" })}>
+              <ToggleIcon aria-hidden="true" />
+              <span>{t(omitted ? "includeNow" : "omitOnce")}</span>
+            </Button>}
             <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} title={pin} aria-label={pin}
               onClick={() => replace(item, omitted ? undefined : { ...item, pin: item.pin ? undefined : "included" })}>
               <Pin className={item.pin ? "fill-current" : undefined} aria-hidden="true" />
@@ -90,11 +98,6 @@ export function ChatQuotes({ editor, document, revision, saved, destination, dis
               onClick={() => replace(item)}><X aria-hidden="true" /></Button>
           </div>
           <blockquote>{item.text}</blockquote>
-          {item.pin && <Button type="button" variant="ghost" size="sm" disabled={disabled}
-            aria-label={t(omitted ? "restoreQuote" : "omitQuote", { number })}
-            onClick={() => replace(item, { ...item, pin: omitted ? "included" : "omitted" })}>
-            {t(omitted ? "includeNow" : "omitOnce")}
-          </Button>}
         </div>
       })}</div>
     </div>}

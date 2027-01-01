@@ -101,6 +101,9 @@ try {
   assert.deepEqual(await ask(follow, stale.approval), { status: "expired" })
   assert.equal(requests.length, 7)
   assert.deepEqual(await reopen(editor), last.conversation)
+  assert.equal(await answerDocumentConversation(pool, editor, {
+    id: last.conversation.messages.at(-2).id, conversation: delivery, text: seventh.question, revision: 2,
+  }), null, "a provider exchange cannot pass as a local retry")
 
   // The owner can use the same session ID but cannot read this editor's exchanges.
   assert.equal(await reopen(owner), undefined)
@@ -114,13 +117,19 @@ try {
     id: randomUUID(), conversation: delivery, text: "Show clause 1", revision: 2,
   })
   assert.match(local.messages.at(-1).text, /Dispatch in five days/)
+  const quoted = await answerDocumentConversation(pool, editor, {
+    id: randomUUID(), conversation: delivery, text: "Show my private quote", revision: 2,
+    quotes: [{ clause: "payment", from: 1, to: 8 }], quoteHead: 2,
+  })
+  assert.match(quoted.messages.at(-1).text, /Payment/)
   const omitted = await ask(chat)
   assert.equal(omitted.historyCount, 0)
   assert.deepEqual(JSON.parse(omitted.input), { question: chat.question })
   const resumed = await send(follow)
   assert.equal(resumed.plan.historyCount, 6)
   assert.deepEqual(JSON.parse(resumed.plan.input), { question: chat.question, previous: questions.slice(1).map(pair) })
-  assert.deepEqual(resumed.conversation.messages.slice(0, -2), local.messages)
+  assert.deepEqual(resumed.conversation.messages.slice(0, -2), quoted.messages)
+  assert.doesNotMatch(requests.at(-1).body, /Payment|private quote/)
 
   // A colleague's save invalidates approval even while the editor still has the old draft open.
   const original = { ...chat, field: "clause", clause: "services", question: "  Explain delivery  " }

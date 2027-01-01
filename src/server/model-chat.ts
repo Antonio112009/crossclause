@@ -8,8 +8,7 @@ import type { PlanRecord } from "../lib/chat-review-plan.ts"
 import { depthFor, modelFor, openAiModels, reasoningDepths, type ModelChatOptions, type ModelQuestion, type ModelResult } from "../lib/model-chat.ts"
 import { excerpt, isClauseId, readDraft, targetTitle, type OrderedDraft } from "../lib/contract.ts"
 import { clauseOutline } from "../lib/clause-hierarchy.ts"
-import { rangeKey, savedQuote, validChatRanges } from "../lib/chat-quotes.ts"
-import type { ChatPassage } from "../lib/document-conversation.ts"
+import { rangeKey, resolveChatQuotes, validChatRanges } from "../lib/chat-quotes.ts"
 import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import { prepareAiReservation, readProjectAiPolicy, settleAiRun } from "./ai-policy.ts"
@@ -88,22 +87,14 @@ async function savedContext(pool: Pool, scope: ContractScope, input: ModelQuesti
     if (input.field === "question") return { previous, wording: "", passages: [] }
     if (!row.draft) return null
     const draft = task?.projected ?? readDraft(row.draft)
-    const outline = clauseOutline(draft)
     if (input.quotes) {
-      const quotes: { clause: string; text: string }[] = []
-      const passages: ChatPassage[] = []
-      for (const range of input.quotes) {
-        const { clause, from, to } = range
-        const number = outline.get(clause)?.number
-        const text = savedQuote(draft, range)
-        if (!number || !text) return null
-        quotes.push({ clause: String(number), text })
-        passages.push({ clause, revision: input.revision, label: "§ " + number, range: { from, to } })
-      }
+      const resolved = resolveChatQuotes(draft, input.revision, input.quotes)
+      if (!resolved) return null
       // Bind the actual locations too. Two passages can have identical visible wording.
-      return { previous, wording: "", passages, quotes,
+      return { previous, wording: "", quotes: resolved.quotes, passages: resolved.passages,
         clauseBasis: { head: row.head_revision, created: row.created, ranges: input.quotes.map(rangeKey) } }
     }
+    const outline = clauseOutline(draft)
     const ids = input.field === "document" ? draft.order : draft.order.filter(id => id === input.clause)
     if (!ids.length) return null
     const label = (id: typeof ids[number]) => outline.get(id)!.number + ". " + targetTitle(id, draft.clauses)

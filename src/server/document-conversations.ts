@@ -18,6 +18,8 @@ import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationWrite } from "./organisations.ts"
 import type { AgentEdit } from "../lib/agent-edits.ts"
 import { documentConversationsEnabled } from "./chat-enabled.ts"
+import { rangeKey, validChatRanges } from "../lib/chat-quotes.ts"
+import { localQuoteAnswer } from "./local-quote-answer.ts"
 import { loadAgentDecisions, researchReferences } from "./agent-decisions.ts"
 import { loadReviewDecisions, validReviewGroups } from "./review-decisions.ts"
 
@@ -265,18 +267,21 @@ function localAnswer(draft: OrderedDraft, revision: number, question: string, cl
   return { answer: text.guidance, passages: [] }
 }
 
-const questionFields = new Set(["conversation", "id", "revision", "text", "clause"])
+const questionFields = new Set(["conversation", "id", "revision", "text", "clause", "quotes", "quoteHead"])
 
 export function isConversationQuestion(input: Record<string, unknown>): input is ConversationQuestion {
   return input !== null && typeof input === "object" && !Array.isArray(input) &&
     Object.keys(input).every(field => questionFields.has(field)) &&
     typeof input.conversation === "string" && typeof input.id === "string" && typeof input.text === "string" &&
-    typeof input.revision === "number" && (input.clause === undefined || isClauseId(input.clause))
+    typeof input.revision === "number" && (input.quotes === undefined ?
+      input.quoteHead === undefined && (input.clause === undefined || isClauseId(input.clause)) :
+      input.clause === undefined && validChatRanges(input.quotes) && typeof input.quoteHead === "number" &&
+      Number.isInteger(input.quoteHead) && input.quoteHead >= input.revision && input.quoteHead <= 2_147_483_647)
 }
 
 export async function answerDocumentConversation(pool: Pool, scope: ContractScope, input: ConversationQuestion) {
   if (!documentConversationsEnabled() || !isConversationQuestion(input)) return null
-  const { conversation, id, revision, clause } = input
+  const { conversation, id, revision, clause, quotes, quoteHead } = input
   const question = input.text.trim()
   if (![conversation, id].every(validUuid) || !Number.isInteger(revision) || revision < 1 || revision > 2_147_483_647 ||
       !question || question.length > 6000 || question.includes("\0")) return null
@@ -285,17 +290,21 @@ export async function answerDocumentConversation(pool: Pool, scope: ContractScop
     const { rows: [saved] } = await client.query<{ draft: string }>(`
       SELECT r.draft::text AS draft
       FROM crossclause.document_conversation AS session
+      JOIN crossclause.contract AS active USING (organisation_id, project_id, contract_id)
       JOIN crossclause.contract_revision AS r
         ON (r.organisation_id, r.project_id, r.contract_id, r.revision)
           = (session.organisation_id, session.project_id, session.contract_id, $6)
       WHERE (session.organisation_id, session.project_id, session.contract_id, session.actor_id, session.conversation_id)
         = ($1, $2, $3, $4, $5)
         AND crossclause.can_edit_project(session.organisation_id, session.project_id)
-    `, [...sessionKeys, revision])
+        AND ($7::integer IS NULL OR active.head_revision = $7)
+        ${quotes ? "FOR SHARE OF active" : ""}
+    `, [...sessionKeys, revision, quoteHead ?? null])
     if (!saved) return null
     const draft = readDraft(saved.draft)
     if (clause && !draft.order.includes(clause)) return null
-    const result = localAnswer(draft, revision, question, clause)
+    const result = quotes ? localQuoteAnswer(draft, revision, question, quotes) : localAnswer(draft, revision, question, clause)
+    if (!result) return null
 
     const values = [...sessionKeys, id]
     await client.query(`
@@ -310,13 +319,16 @@ export async function answerDocumentConversation(pool: Pool, scope: ContractScop
       ON CONFLICT DO NOTHING
     `, [...values, revision, clause ?? null, question, result.answer, JSON.stringify(result.passages)])
     const { rows } = await client.query<Turn>(`
-      SELECT revision, clause, question
+      SELECT revision, clause, question, passages
       FROM crossclause.document_conversation_turn
       WHERE (organisation_id, project_id, contract_id, actor_id, conversation_id, request_id) = ($1, $2, $3, $4, $5, $6)
+        AND model_usage IS NULL AND review_plan IS NULL
         AND crossclause.can_edit_project(organisation_id, project_id)
     `, values)
     const stored = rows[0]
     if (stored?.revision !== revision || stored.question !== question || stored.clause !== (clause ?? null)) return null
+    const locations = stored.passages.flatMap(({ clause, range }) => range ? [rangeKey({ clause, ...range })] : [])
+    if (locations.length !== (quotes?.length ?? 0) || quotes?.some((range, i) => rangeKey(range) !== locations[i])) return null
     const [session] = await sessions(client, scope, conversation)
     return session ?? null
   })

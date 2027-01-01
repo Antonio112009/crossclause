@@ -7,6 +7,7 @@ import { saveAiPolicy, readAiPolicy } from "../../../src/server/ai-policy.ts"
 import { createContract, saveContract } from "../../../src/server/contracts.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
+import { selectWords } from "../../browser/quote-selection.mjs"
 
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
 const browser = await chromium.launch()
@@ -37,15 +38,7 @@ try {
   const button = name => chat.getByRole("button", { name, exact: true })
   await button("Ask OpenAI").click()
   const editor = page.getByTestId("canvas").locator(".tiptap")
-  const select = (clause, start, length) => editor.evaluate((root, { clause, start, length }) => {
-    const editor = root.editor
-    let from
-    editor.state.doc.forEach((node, offset) => {
-      if (node.attrs.id === clause) from = offset + 2 + start
-    })
-    if (from === undefined) throw Error("Missing fixture clause")
-    editor.chain().focus().setTextSelection({ from, to: from + length }).run()
-  }, { clause, start, length })
+  const select = (clause, start, length) => selectWords(editor, clause, start, length)
   const question = chat.getByRole("textbox", { name: "Your request" })
   const quote = button("Quote selection")
   const preview = button("Preview request")

@@ -2,6 +2,11 @@
 import test from "node:test"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
+test("AST-006 local quotes preserve their original ranges and exact retry identity", () =>
+  runBrowserFixture("tests/requirements/AST-006/local-quotes.mjs", {
+    ...process.env, CROSSCLAUSE_LOCAL_CHAT: "1",
+  }))
+
 test("AST-006 only the exact approved ranges from a permitted revision reach the provider", () =>
   runBrowserFixture("tests/requirements/AST-006/quotes-postgres.mjs", {
     ...process.env, CROSSCLAUSE_LOCAL_CHAT: "1", CROSSCLAUSE_OPENAI_API_KEY: "synthetic-quote-key",
