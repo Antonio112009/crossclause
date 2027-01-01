@@ -133,14 +133,13 @@ async function recheck(pool: Pool, scope: ContractScope, secret: string, basis: 
   const result = await review(pool, scope, secret, basis.request, approval, { basis })
   if (result.status !== "completed") return result
   const { data: { criteria, draft }, text, pence } = result
-  const answer = parseIntelligenceAnswer("assess", text, {
-    allowed: [], clauses: reviewWording(draft), sources: criteria, count: criteria.length,
-  })
+  const clauses = reviewWording(draft)
+  const answer = parseIntelligenceAnswer("assess", text, { allowed: [], clauses, sources: criteria, count: criteria.length })
   if (answer?.status === "assessed") {
     const retained = await recordPlaybookReview(pool, scope, secret,
       { playbook: basis.request.playbook, revision: basis.request.revision + 1, created: result.created,
         version: result.version, association: result.data.association },
-      { check: { findings: answer.findings, pence } }).catch(() => false)
+      { check: { findings: answer.findings, pence }, clauses }).catch(() => false)
     if (!retained) return { status: "withheld", pence }
   }
   return answer ? { ...answer, pence } : { status: "invalidAnswer", pence }

@@ -10,6 +10,7 @@ import {
 
 type CheckNotificationType = "check-completed" | "check-failed" | "check-action-required"
 type AgentNotificationType = "agent-decision" | "agent-stopped" | "agent-completed" | "schedule-approval" | "schedule-blocked"
+  | "playbook-risk"
 export type WorkspaceNotificationType = DiscussionNotificationType | CheckNotificationType | AgentNotificationType |
   "review-request" | "colleague-edit" | "finding-assignment"
 
@@ -28,13 +29,14 @@ const priorities = {
   "agent-completed": "routine",
   "schedule-approval": "attention",
   "schedule-blocked": "attention",
+  "playbook-risk": "attention",
   "review-request": "attention",
   "colleague-edit": "routine",
 } satisfies Record<WorkspaceNotificationType, WorkspaceNotificationPriority>
 
 export function validWorkspaceNotificationType(type: unknown): type is WorkspaceNotificationType {
   return typeof type === "string" && Object.hasOwn(priorities, type) &&
-    (!(type.startsWith("agent-") || type.startsWith("schedule-")) || documentConversationsEnabled())
+    (!(type.startsWith("agent-") || type.startsWith("schedule-") || type === "playbook-risk") || documentConversationsEnabled())
 }
 
 export function validWorkspaceNotificationPriority(value: unknown): value is WorkspaceNotificationPriority {
@@ -57,7 +59,7 @@ export type WorkspaceNotificationKey = {
   contractId: string
   subjectId: string
   eventId: string
-  source: "discussion" | "check" | "review" | "edit" | "finding" | "agent" | "schedule"
+  source: "discussion" | "check" | "review" | "edit" | "finding" | "agent" | "schedule" | "playbook"
 }
 
 type WorkspaceNotification = WorkspaceNotificationKey & {
@@ -71,6 +73,7 @@ type WorkspaceNotification = WorkspaceNotificationKey & {
   actionCount?: number
   findingReference?: { finding: string; rules: number }
   schedule?: { revision: number; reason: ScheduleReason }
+  playbook?: { revision: number; count: number }
 }
 
 type NotificationCursor = WorkspaceNotificationKey & { cursorAt: string }
@@ -85,7 +88,7 @@ export function workspaceNotificationCursor(value: unknown): NotificationCursor 
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(cursorAt) ||
     ![projectId, contractId, subjectId, eventId].every(validUuid) ||
     (source !== "discussion" && source !== "check" && source !== "review" && source !== "edit" &&
-      source !== "finding" && source !== "agent" && source !== "schedule")) return null
+      source !== "finding" && source !== "agent" && source !== "schedule" && source !== "playbook")) return null
   const milliseconds = cursorAt.slice(0, 23) + "Z"
   const date = new Date(milliseconds)
   if (!Number.isFinite(date.getTime()) || date.toISOString() !== milliseconds || cursorAt.startsWith("0000")) return null
@@ -100,6 +103,14 @@ const agentEvent = `CASE WHEN state = 'stopped' THEN 'agent-stopped'
 const scheduleEvent = `CASE WHEN pending_reason IN ('permission', 'threshold') THEN 'schedule-approval'
                            ELSE 'schedule-blocked' END`
 const scheduleNotice = "pending_id IS NOT NULL AND notice_at IS NOT NULL"
+// An earlier assessment stays available for comparison but its warning
+// must disappear from all inbox views as soon as the agreement changes.
+const playbookNotice = `r.risk_event_id IS NOT NULL AND r.risk_at IS NOT NULL AND r.risk_count > 0
+  AND EXISTS (
+    SELECT FROM crossclause.contract c
+    WHERE (c.organisation_id, c.project_id, c.contract_id, c.head_revision) =
+          (r.organisation_id, r.project_id, r.contract_id, r.latest_revision)
+  )`
 
 export function unreadAgentAlerts(pool: Pool, scope: OrganisationScope) {
   if (!documentConversationsEnabled()) return Promise.resolve(0)
@@ -110,7 +121,9 @@ export function unreadAgentAlerts(pool: Pool, scope: OrganisationScope) {
          WHERE organisation_id = $1 AND actor_id = $2 AND notice_at IS NOT NULL
            AND read_at IS NULL AND (attention OR state = 'stopped')) +
         (SELECT count(*) FROM crossclause.agent_schedule
-         WHERE organisation_id = $1 AND actor_id = $2 AND ${scheduleNotice} AND read_at IS NULL)
+         WHERE organisation_id = $1 AND actor_id = $2 AND ${scheduleNotice} AND read_at IS NULL) +
+        (SELECT count(*) FROM crossclause.playbook_record r
+         WHERE organisation_id = $1 AND actor_id = $2 AND ${playbookNotice} AND risk_read_at IS NULL)
       )::int AS total
     `, [scope.organisationId, scope.actorId])
     return rows[0].total
@@ -127,7 +140,7 @@ export function listWorkspaceNotifications(pool: Pool, scope: OrganisationScope,
     const { rows } = await client.query<InboxRow>(`
       WITH candidates AS (
         SELECT discussion.*, 'discussion' AS source, NULL::jsonb AS edit_group, NULL::integer AS action_count,
-          NULL::jsonb AS finding_reference, NULL::jsonb AS schedule_info FROM (${discussionInboxRows}) AS discussion
+          NULL::jsonb AS finding_reference, NULL::jsonb AS agent_info FROM (${discussionInboxRows}) AS discussion
         UNION ALL
         SELECT organisation_id, project_id, contract_id, snapshot_id, run_id, NULL::text, event_type,
           occurred_at, receipt.read_at, 'check', NULL::jsonb, nullif(run.action_count, 0), NULL::jsonb, NULL::jsonb
@@ -165,10 +178,16 @@ export function listWorkspaceNotifications(pool: Pool, scope: OrganisationScope,
           jsonb_build_object('revision', pending_revision, 'reason', pending_reason)
         FROM crossclause.agent_schedule
         WHERE $12::boolean AND organisation_id = $1 AND actor_id = $13 AND ${scheduleNotice}
+        UNION ALL
+        SELECT organisation_id, project_id, contract_id, playbook_id, risk_event_id, NULL::text, 'playbook-risk',
+          risk_at, risk_read_at, 'playbook', NULL::jsonb, NULL::integer, NULL::jsonb,
+          jsonb_build_object('revision', latest_revision, 'count', risk_count)
+        FROM crossclause.playbook_record r
+        WHERE $12::boolean AND organisation_id = $1 AND actor_id = $13 AND ${playbookNotice}
       ), filtered AS (
         SELECT project_id, contract_id, subject_id, event_id, contract.title AS contract_title,
           project.name AS project_title, author, source, occurred_at, event_type, read_at, edit_group, action_count,
-          finding_reference, schedule_info
+          finding_reference, agent_info
         FROM candidates
         JOIN crossclause.contract AS contract USING (organisation_id, project_id, contract_id)
         JOIN crossclause.project AS project USING (organisation_id, project_id)
@@ -184,7 +203,8 @@ export function listWorkspaceNotifications(pool: Pool, scope: OrganisationScope,
       SELECT project_id AS "projectId", contract_id AS "contractId", subject_id AS "subjectId", event_id AS "eventId",
         contract_title AS "contractTitle", project_title AS "projectTitle", author, source, occurred_at AS at,
         event_type AS type, read_at IS NOT NULL AS read, edit_group AS "editGroup", action_count AS "actionCount",
-        finding_reference AS "findingReference", schedule_info AS schedule, unread,
+        finding_reference AS "findingReference", CASE WHEN source = 'schedule' THEN agent_info END AS schedule,
+        CASE WHEN source = 'playbook' THEN agent_info END AS playbook, unread,
         to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorAt"
       FROM (SELECT count(*) FILTER (WHERE read_at IS NULL)::integer AS unread FROM filtered) AS totals
       LEFT JOIN page ON TRUE
@@ -197,9 +217,9 @@ export function listWorkspaceNotifications(pool: Pool, scope: OrganisationScope,
     const last = page.length > recentNotificationLimit ? page[recentNotificationLimit - 1] : undefined
     const next = last && [last.cursorAt, last.projectId, last.contractId, last.subjectId, last.eventId, last.source].join(",")
     const notifications: (WorkspaceNotification & { unread: number })[] = page.slice(0, recentNotificationLimit)
-      .map(({ cursorAt: _cursorAt, editGroup, actionCount, findingReference, schedule, ...row }) => ({
+      .map(({ cursorAt: _cursorAt, editGroup, actionCount, findingReference, schedule, playbook, ...row }) => ({
         ...row, ...(editGroup && { editGroup }), ...(actionCount && { actionCount }), ...(findingReference && { findingReference }),
-        ...(schedule && { schedule }),
+        ...(schedule && { schedule }), ...(playbook && { playbook }),
       }))
     return { notifications, unread: rows[0]?.unread ?? 0, more: next !== undefined, ...(next ? { next } : {}) }
   })
@@ -245,6 +265,18 @@ export function setWorkspaceNotificationRead(pool: Pool, scope: OrganisationScop
     projectId, contractId, noteId: subjectId, activityId: eventId,
   }, read)
   if (source === "edit") return setEditNotificationRead(pool, scope, key, read, observedRevision)
+  if (source === "playbook") {
+    if (!documentConversationsEnabled()) return Promise.resolve(false)
+    return withOrganisationWrite(pool, scope, async client => {
+      const result = await client.query(`
+        UPDATE crossclause.playbook_record r
+        SET risk_read_at = CASE WHEN $7::boolean THEN coalesce(risk_read_at, clock_timestamp()) END
+        WHERE (organisation_id, project_id, contract_id, actor_id, playbook_id, risk_event_id) = ($1, $2, $3, $4, $5, $6)
+          AND ${playbookNotice}
+      `, [scope.organisationId, projectId, contractId, scope.actorId, subjectId, eventId, read])
+      return result.rowCount === 1
+    })
+  }
   if (source === "agent" || source === "schedule") {
     if (!documentConversationsEnabled()) return Promise.resolve(false)
     return withOrganisationWrite(pool, scope, async client => {
@@ -307,6 +339,12 @@ export function markWorkspaceNotificationsRead(pool: Pool, scope: OrganisationSc
         WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
           AND ($3::text[] IS NULL OR ${scheduleEvent} = ANY($3))
           AND actor_id = $4 AND ${scheduleNotice} AND read_at IS NULL
+      `, [...values, scope.actorId])
+      await client.query(`
+        UPDATE crossclause.playbook_record r SET risk_read_at = clock_timestamp()
+        WHERE organisation_id = $1 AND ($2::uuid IS NULL OR project_id = $2)
+          AND ($3::text[] IS NULL OR 'playbook-risk' = ANY($3))
+          AND actor_id = $4 AND ${playbookNotice} AND risk_read_at IS NULL
       `, [...values, scope.actorId])
     }
     await client.query(`

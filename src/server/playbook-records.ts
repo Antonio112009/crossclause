@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool, PoolClient } from "pg"
+import { checkPlaybook } from "../lib/agent-playbooks.ts"
 import type { PendingRepair, PlaybookCheck, PlaybookRecord, RecordTarget } from "../lib/playbook-dashboard.ts"
 import type { PlaybookRef } from "../lib/playbook-intelligence.ts"
 import { openEnvelope, sealEnvelope } from "./agent-envelope.ts"
@@ -15,7 +16,8 @@ type Basis = {
   created: string
   version: number
 }
-type Evidence = { check: Pick<PlaybookCheck, "findings" | "pence"> } | { pending: PendingRepair }
+type Evidence = { check: Pick<PlaybookCheck, "findings" | "pence">; clauses: { clause: string; text: string }[]; alert?: boolean }
+  | { pending: PendingRepair }
 type Row = {
   projectId: string; contractId: string; created: string; revision: number
   id: string; version: number; clientId: string | null; policy: number
@@ -76,7 +78,12 @@ export async function recordPlaybookReview(pool: Pool, scope: ContractScope, sec
     const { clientId } = books[0]
     if (clientId && (!basis.association || await playbookAssociation(client, scope, clientId) !== basis.association)) return false
     const id = identity(scope, basis, clientId)
-    const assessment = "check" in evidence && { ...evidence.check, revision, at: new Date().toISOString() }
+    // Literal checks run here, after the model call. Only save flagged
+    // rules and a bounded set of links inside the encrypted assessment.
+    const local = "check" in evidence ? checkPlaybook(books[0].rules,
+      evidence.clauses.map(({ clause, text }) => ({ label: clause, text })))
+      .filter(check => check.flagged).map(({ rule, matches }) => ({ rule, matches: matches.slice(0, 20) })) : []
+    const assessment = "check" in evidence && { ...evidence.check, revision, at: new Date().toISOString(), local }
     const latest = assessment ? sealEnvelope(secret, "playbook-assessment", { id, value: assessment }) : null
     const pending = "pending" in evidence ? sealEnvelope(secret, "playbook-pending", { id, value: evidence.pending }) : null
 
@@ -95,7 +102,26 @@ export async function recordPlaybookReview(pool: Pool, scope: ContractScope, sec
       WHERE r.playbook_version = excluded.playbook_version AND r.policy_version = excluded.policy_version
         AND r.client_id IS NOT DISTINCT FROM excluded.client_id
     `, [...keys, playbook.id, playbook.version, version, clientId, latest ? revision : null, latest, pending])
-    return saved.rowCount === 1
+    if (!saved.rowCount) return false
+    if ("check" in evidence) {
+      // A new revision clears the old notice. Rechecking the same revision
+      // keeps the existing read receipt unless the high risks have gone.
+      const count = evidence.check.findings.filter(item => item.verdict !== "supported" && item.severity === "high").length +
+        local.filter(item => item.rule.severity === "high").length
+      await client.query(`
+        UPDATE crossclause.playbook_record SET
+          risk_event_id = CASE WHEN $5 > 0 THEN coalesce(risk_event_id, gen_random_uuid()) END,
+          risk_at = CASE WHEN $5 > 0 THEN coalesce(risk_at, clock_timestamp()) END,
+          risk_count = nullif($5, 0), risk_read_at = CASE WHEN $5 > 0 THEN risk_read_at END
+        WHERE (organisation_id, project_id, contract_id, playbook_id) = ($1,$2,$3,$4)
+          AND (risk_event_id IS NOT NULL OR $6 OR EXISTS (
+            SELECT FROM crossclause.playbook_automation a
+            WHERE (a.organisation_id,a.project_id,a.playbook_id,a.actor_id,a.playbook_version) = ($1,$2,$4,$7,$8)
+              AND a.enabled
+          ))
+      `, [...keys, playbook.id, count, !!evidence.alert, scope.actorId, playbook.version])
+    }
+    return true
   })
 }
 

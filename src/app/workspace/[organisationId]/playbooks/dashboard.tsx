@@ -4,12 +4,13 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react"
 import { useFormatter, useTranslations } from "next-intl"
 import { ArrowUpRight, BookOpen, CheckCircle2, ChevronRight, CircleAlert, CircleDashed, Clock3, FileText,
-  Layers, LockKeyhole, RefreshCw, Search, SquarePen, TrendingDown } from "lucide-react"
+  Layers, LockKeyhole, RefreshCw, Search, SquarePen, TrendingDown, Workflow } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { playbookBatchLimit } from "@/lib/playbook-batch"
 import { agreementKey, filters, playbookRows, type Agreement, type AgreementReview, type DashboardBook, type Filter,
   type PlaybookDashboardData, type PlaybookRow } from "@/lib/playbook-dashboard"
 import { inspectAgreement, refreshPlaybooks } from "./actions"
+import { AutomationPanel } from "./automation"
 import { BatchReview } from "./recheck"
 import { AgreementPanel } from "./review"
 import "@/components/chat-review-plan.css"
@@ -19,6 +20,7 @@ import "./dashboard.css"
 const icons = { all: Layers, attention: CircleAlert, weaker: TrendingDown, pending: SquarePen, stale: Clock3, unchecked: CircleDashed }
 type Scope = { organisationId: string; actorId: string }
 type Screen = { mode: "review"; detail: AgreementReview } | { mode: "batch"; selection: Agreement[]; book: DashboardBook }
+  | { mode: "automation"; book: DashboardBook }
 
 function State({ row }: { row: PlaybookRow }) {
   const t = useTranslations("playbooks.dashboard")
@@ -29,7 +31,7 @@ function State({ row }: { row: PlaybookRow }) {
   return <div className="pd-state">
     <strong data-state={state}><Icon size={15} />{t("state." + state)}</strong>
     {flags.pending && <strong data-state="pending"><SquarePen size={15} />{t("state.pending")}</strong>}
-    {record && flags.attention && <small>{(["conflicts", "unclear", "missing"] as const)
+    {record && flags.attention && <small>{(["conflicts", "unclear", "missing", "local"] as const)
       .filter(kind => record[kind]).map(kind => t(kind, { count: record[kind] })).join(" · ")}</small>}
   </div>
 }
@@ -38,10 +40,11 @@ function contractPath(organisationId: string, agreement: Agreement) {
   return `/workspace/${organisationId}/projects/${agreement.projectId}/contracts/${agreement.contractId}`
 }
 
-export function PlaybookDashboard({ organisationId, actorId, initial, initialBook }: Scope & {
-  initial: PlaybookDashboardData; initialBook?: string
+export function PlaybookDashboard({ organisationId, actorId, initial, initialBook, initialDetail }: Scope & {
+  initial: PlaybookDashboardData; initialBook?: string; initialDetail?: AgreementReview
 }) {
   const t = useTranslations("playbooks.dashboard")
+  const automation = useTranslations("playbooks.automation")
   const plan = useTranslations("reviewPlan")
   const role = useTranslations("contractAttack")
   const fmt = useFormatter()
@@ -50,7 +53,7 @@ export function PlaybookDashboard({ organisationId, actorId, initial, initialBoo
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState<Filter>("all")
   const [selected, setSelected] = useState<string[]>([])
-  const [screen, setScreen] = useState<Screen>()
+  const [screen, setScreen] = useState<Screen | undefined>(initialDetail ? { mode: "review", detail: initialDetail } : undefined)
   const [time, setTime] = useState(0)
   const [loading, setLoading] = useState(false)
   const [concealed, conceal] = useState(false)
@@ -115,7 +118,8 @@ export function PlaybookDashboard({ organisationId, actorId, initial, initialBoo
       region.current?.focus({ preventScroll: true })
       region.current?.scrollIntoView({ block: "start" })
     } else if (trigger.current) {
-      const button = region.current?.querySelector<HTMLElement>('[data-pd-detail][data-id="' + trigger.current.dataset.id + '"]')
+      const button = region.current?.querySelector<HTMLElement>(trigger.current.hasAttribute("data-pa-open")
+        ? "[data-pa-open]" : '[data-pd-detail][data-id="' + trigger.current.dataset.id + '"]')
       const focus = button ?? region.current
       focus?.focus()
       trigger.current = null
@@ -159,6 +163,8 @@ export function PlaybookDashboard({ organisationId, actorId, initial, initialBoo
 
   return <div className="pd" ref={region} tabIndex={-1} aria-busy={loading || concealed} hidden={concealed}>
     {screen?.mode === "batch" ? <BatchReview {...scope} {...screen} close={back} /> :
+      screen?.mode === "automation" ? <AutomationPanel {...scope} book={screen.book} close={back}
+        agreements={rows.filter(row => row.agreement.canCheck).map(row => row.agreement)} /> :
       screen?.mode === "review" ? <AgreementPanel {...scope} detail={screen.detail} close={back}
         href={contractPath(organisationId, screen.detail.agreement)}
         check={() => setScreen({ mode: "batch", book: screen.detail.book, selection: [screen.detail.agreement] })} /> :
@@ -197,6 +203,10 @@ export function PlaybookDashboard({ organisationId, actorId, initial, initialBoo
                       <ol>{(book.criteria ?? [book.goal]).map((criterion, i) => <li key={i} dir="auto">{criterion}</li>)}</ol>
                     </details>
                   </div>}
+                  {book && <Button variant="outline" data-pa-open="" disabled={loading} onClick={event => {
+                    trigger.current = event.currentTarget
+                    setScreen({ mode: "automation", book })
+                  }}><Workflow data-icon="inline-start" />{automation("open")}</Button>}
                 </div>
                 {book && <div className="pd-counts" role="group" aria-label={t("filter")}>
                   {filters.map(value => {

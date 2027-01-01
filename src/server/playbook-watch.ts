@@ -33,6 +33,10 @@ const clear = "due_at = NULL, next_revision = NULL, ticket = NULL, claimed_at = 
 // author twice for applying this playbook to the same successor revision.
 export async function suppressPlaybookWatch(client: PoolClient, scope: ContractScope, playbook: PlaybookRef, revision: number) {
   await client.query(`
+    DELETE FROM crossclause.playbook_queue
+    WHERE ${where} AND playbook_id = $5 AND revision = $6
+  `, [...ids(scope), playbook.id, revision])
+  await client.query(`
     UPDATE crossclause.playbook_watch SET due_at = NULL, next_revision = NULL, outcome = 'skipped'
     WHERE ${where} AND enabled AND playbook_id = $5 AND playbook_version = $6 AND next_revision = $7
   `, [...ids(scope), playbook.id, playbook.version, revision])
@@ -187,6 +191,7 @@ async function assess(pool: Pool, secret: string, claim: Lease, grant: Grant): P
   if (sample.maxPence > runPence) return { state: "budget" }
 
   const answer = await runPlaybookIntelligence(pool, scope, secret, request, sample.approval, {
+    alert: true,
     async current(client, lock) {
       const now = await basis(client, scope, secret, factorConfirmed, request, false)
       if (!now || now.pin !== grant.pin) return false
