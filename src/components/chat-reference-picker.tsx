@@ -4,7 +4,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { Popover } from "@base-ui/react/popover"
 import type { Editor } from "@tiptap/react"
-import { ArrowLeft, ArrowUpRight, BookOpenCheck, FileText, Plus, Quote, Search, X } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, BookOpenCheck, Files, FileText, Plus, Quote, Search, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { editorDocument, type ClauseId, type OrderedDraft } from "@/lib/contract"
@@ -18,6 +18,9 @@ import { appendClause, type ClauseSet } from "./chat-clause-context"
 import { quoteProblem, selectedPassage, type QuoteProblem, type QuoteSet, type SelectedPassage } from "./chat-quotes"
 import { ChatRevisionChoice, useChatRevision } from "./chat-revision-choice"
 import { ChatRulePicker } from "./chat-rule-picker"
+import { ChatSchedulePicker } from "./chat-schedule-picker"
+import type { LoadSchedules } from "@/lib/chat-schedules"
+import type { StoredDraft } from "@/lib/draft-save"
 import { navigatePicker } from "./chat-picker-navigation"
 import type { LoadRules } from "@/lib/chat-rules"
 import type { ChatSelection } from "./chat-citation"
@@ -29,7 +32,10 @@ type Props = {
   href: string
   prompt: RefObject<HTMLTextAreaElement | null>
   loadRevision?: LoadScenarioBasis
-  rules?: { conversation: string; load: LoadRules }
+  local?: {
+    conversation: string; rules: LoadRules; schedules: LoadSchedules
+    target: StoredDraft["agentTarget"]; agreementLabel: string
+  }
   model?: boolean
   passages?: QuoteSet
   attached?: ClauseSet
@@ -97,7 +103,7 @@ export function ChatReferencePicker(props: Props) {
   </Popover.Root>
 }
 
-function PickerContents({ editor, draft: latest, revision: head, href, prompt, loadRevision, rules, model, passages, attached, attach, search }:
+function PickerContents({ editor, draft: latest, revision: head, href, prompt, loadRevision, local, model, passages, attached, attach, search }:
   Props & { search: RefObject<HTMLInputElement | null> }) {
   const t = useTranslations("documentChat.picker")
   const chat = useTranslations("documentChat")
@@ -109,7 +115,7 @@ function PickerContents({ editor, draft: latest, revision: head, href, prompt, l
   const { draft, revision, choose, failed } = useChatRevision(latest, head, locked, loadRevision)
   const quotesOnly = !!passages
   const [query, setQuery] = useState("")
-  const [rulesOpen, setRulesOpen] = useState(false)
+  const [lookup, setLookup] = useState<"rules" | "schedules">()
   const [choice, setChoice] = useState<Choice>()
   const [problem, setProblem] = useState<QuoteProblem>()
   const [selection] = useState(() => {
@@ -138,7 +144,7 @@ function PickerContents({ editor, draft: latest, revision: head, href, prompt, l
         preview.scrollTop = Math.max(0, first.getBoundingClientRect().bottom - preview.getBoundingClientRect().bottom + 8)
       }
     } else search.current?.focus()
-  }, [choice, search, rulesOpen])
+  }, [choice, search, lookup])
 
   function show(next?: Choice) {
     setChoice(next)
@@ -164,10 +170,14 @@ function PickerContents({ editor, draft: latest, revision: head, href, prompt, l
     prompt.current?.focus()
   }
 
-  if (rules && !model && rulesOpen) return <ChatRulePicker {...rules} revision={head} href={href}
-    back={() => setRulesOpen(false)} inspect={revision === head ? id => {
+  if (local?.target && !model && lookup === "schedules" && draft) return <ChatSchedulePicker
+    key={revision} conversation={local.conversation} load={local.schedules} target={local.target} agreementLabel={local.agreementLabel}
+    head={head} revision={revision} draft={draft} back={() => setLookup(undefined)} />
+
+  if (local && !model && lookup === "rules") return <ChatRulePicker conversation={local.conversation} load={local.rules}
+    revision={head} href={href} back={() => setLookup(undefined)} inspect={revision === head ? id => {
       if (!rows.some(row => row.id === id)) return
-      setRulesOpen(false)
+      setLookup(undefined)
       show({ id })
     } : undefined} />
 
@@ -191,10 +201,15 @@ function PickerContents({ editor, draft: latest, revision: head, href, prompt, l
       </div>
       {!choice && <div className="flex flex-wrap items-center justify-between">
         {!locked && loadRevision && head > 1 && <ChatRevisionChoice head={head} revision={revision} choose={choose} />}
-        {rules && !model && revision > 0 && <Button type="button" variant="ghost" size="sm" className="m-1 text-primary"
-          onClick={() => setRulesOpen(true)}>
-          <BookOpenCheck aria-hidden="true" data-icon="inline-start" />{chat("rules.title")}
-        </Button>}
+        {local && !model && revision > 0 && <div className="flex flex-wrap gap-1 p-1">
+          {local.target && <Button type="button" variant="ghost" size="sm" className="text-primary" disabled={!draft}
+            onClick={() => setLookup("schedules")}>
+            <Files aria-hidden="true" data-icon="inline-start" />{chat("schedules.title")}
+          </Button>}
+          <Button type="button" variant="ghost" size="sm" className="text-primary" onClick={() => setLookup("rules")}>
+            <BookOpenCheck aria-hidden="true" data-icon="inline-start" />{chat("rules.title")}
+          </Button>
+        </div>}
       </div>}
     </div>
     {row ? <div className="chat-picker-preview">

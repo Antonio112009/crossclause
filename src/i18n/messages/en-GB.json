@@ -3208,6 +3208,22 @@
     "close": "Close switcher"
   },
   "documentChat": {
+    "schedules": {
+      "title": "Schedules",
+      "list": "Back to schedules",
+      "find": "Find a linked schedule",
+      "working": "Working revision {revision}",
+      "linked": "Linked revision {revision}",
+      "agreement": "Agreement revision {revision}",
+      "via": "Linked from {names}",
+      "open": "Open schedule",
+      "plain": "Plain text. Check the saved wording for formatting and deletions.",
+      "empty": "No schedules are linked to this revision.",
+      "none": "No matching schedules.",
+      "loading": "Loading linked schedules…",
+      "error": "Could not open this source. The link, access or agreement may have changed.",
+      "reload": "Reload schedules"
+    },
     "rules": {
       "title": "Company rules",
       "back": "Back to clauses",
