@@ -15,7 +15,7 @@ Use one [conversation](interface.md#ux-016) to ask a question, request ideas, al
 
 Keep the local search available during autosave. Never turn a standalone lookup into a saved message or consume an omitted pin because the full workspace page is temporarily unavailable. When the question includes references, retain the ordinary send action and offer search through the tools.
 
-Show up to 20 matching clauses from other agreements with the project, title, heading, saved revision and a short excerpt. Explain the limit when more match. Let the author open a cited clause or select two results to [compare complete clauses](connections.md#lnk-003) in a new tab. Clear results and choices on a changed query, scope, revision or retry. Returning to chat preserves the draft, references and history.
+Show up to 20 matching clauses from other agreements with the project, title, heading, saved revision and a short excerpt. Explain the limit when more match. Let the author open a cited clause, [compare it with this agreement](#ast-006) or select two results to [compare complete clauses](connections.md#lnk-003) in a new tab. Clear results and choices on a changed query, scope, revision or retry. Returning to chat preserves the draft, references and history.
 
 **Acceptance for wording search.** Search for five days in a printing project. Include another project, then try "five days" to exclude “five business days”. Save a different deadline in a result and check the previous link and comparison still show the cited text. Withdraw project access and repeat the search. Check that the result disappears and a failed search leaves no stale choices.
 
@@ -242,6 +242,12 @@ Give an example of a numbered lookup, such as “Show clause 5.3”, before the 
 ### AST-006 · M1 · draft · Mention sources with @
 
 **Explicit context.** Highlighting text, moving the caret, viewing a record or opening chat never selects a subject for a local or model answer. Add a reference only through a deliberate [attachment action](interface.md#ux-011). A direct request such as “Show clause 5.3” identifies the target for that turn. For “What about this?” with no clear reference, ask the author to identify it. Never guess from the screen. Keep the scope of any wider task, such as reviewing a whole agreement, explicit and separate from attached excerpts.
+
+**Compare with this agreement.** From any [wording match](#ast-001), including a single result, choose a clause of the open agreement by printed number, heading or text. Search its saved revision in the browser. Identify both projects, agreements and revisions and exclude pending edits. Keep the matched clause visible while choosing. Open the [comparison](connections.md#lnk-003) on explicit selection with the open agreement on the left. Include only the two source identities in the link. This choice never attaches context, submits a question or changes a pin.
+
+Back or Escape restores the results, query, existing comparison choices and keyboard focus. A new saved revision dismisses the choice and clears stale results. Recheck both sources on opening the comparison.
+
+**Acceptance for a single match.** Find one previous delivery clause. Filter this agreement by wording, inspect the matching numbers and open a comparison by keyboard. Check the exact texts even when both clauses have the same identifier. Change a source and reopen the original link, then withdraw access and confirm that neither passage is returned. Return to the draft with its pinned quote intact.
 
 **Reference picker.** The composer’s **+** and **@** open the same keyboard-accessible picker. Offer the current selection as an option alongside permitted passages, clauses, agreements, revisions, schedules, projects, companies, clients, templates, policies, facts, legal sources, comments, decisions and earlier analyses. Distinguish similar names by type, parent and version. Show the exact excerpt or fields to be used, with a stable link to the source version. Attaching a client does not attach every linked agreement or private note. A reference never grants access or silently broadens the [session scope](#ast-005).
 

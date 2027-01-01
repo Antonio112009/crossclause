@@ -7,13 +7,12 @@ import type { Editor } from "@tiptap/react"
 import { ArrowLeft, ArrowUpRight, FileText, Plus, Quote, Search, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
-import { editorDocument, excerpt, targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
+import { editorDocument, type ClauseId, type OrderedDraft } from "@/lib/contract"
 import type { LoadScenarioBasis } from "@/lib/scenarios"
-import { clauseOutline } from "@/lib/clause-hierarchy"
 import { contractLink } from "@/lib/contract-links"
 import { savedQuote, wordingSize } from "@/lib/chat-quotes"
 import { validClauseNoteRange } from "@/lib/clause-notes"
-import { useTargetLabel } from "./use-target-label"
+import { clauseSnippet, useChatClauseSearch } from "./use-chat-clause-search"
 import { chatClauseLimit } from "@/lib/chat-clauses"
 import { appendClause, type ClauseSet } from "./chat-clause-context"
 import { quoteProblem, selectedPassage, type QuoteProblem, type QuoteSet, type SelectedPassage } from "./chat-quotes"
@@ -34,14 +33,6 @@ type Props = {
 }
 
 type Choice = { id: ClauseId; passage?: SelectedPassage; paragraph?: number }
-
-function snippet(text: string, words: string[]) {
-  const lower = text.toLowerCase()
-  const word = words.find(part => lower.includes(part))
-  const start = word ? Math.max(0, lower.indexOf(word) - 20) : 0
-  const end = start + 140
-  return (start ? "…" : "") + text.slice(start, end) + (text.length > end ? "…" : "")
-}
 
 // Positions are relative to the clause content. A string search would lose
 // repeated words, paragraph boundaries and the positions of inline objects.
@@ -106,7 +97,6 @@ function PickerContents({ editor, draft: latest, revision: head, href, prompt, l
   Props & { search: RefObject<HTMLInputElement | null> }) {
   const t = useTranslations("documentChat.picker")
   const chat = useTranslations("documentChat")
-  const label = useTargetLabel()
   const description = useId()
   const close = useRef<HTMLButtonElement>(null)
   const results = useRef<HTMLDivElement>(null)
@@ -121,20 +111,7 @@ function PickerContents({ editor, draft: latest, revision: head, href, prompt, l
     const passage = selectedPassage(editor)
     return passage && savedQuote(latest, passage.range) === passage.text ? passage : undefined
   })
-  const outline = useMemo(() => clauseOutline(draft ?? latest), [draft, latest])
-  const rows = useMemo(() => draft ? draft.order.map(id => ({
-    id, heading: targetTitle(id, draft.clauses), text: excerpt(draft.clauses[id], outline),
-    number: String(outline.get(id)!.number),
-  })) : [], [draft, outline])
-  const term = query.trim().toLowerCase().replace(/^§\s*/, "")
-  const words = term.split(/\s+/)
-  const matches = rows.filter(row => {
-    const text = [row.number, label(row.id, outline), row.heading, row.text].join(" ").toLowerCase()
-    return words.every(word => text.includes(word))
-  })
-  // An amount or date in an earlier clause may contain the requested number.
-  const numbered = matches.findIndex(item => item.number === term)
-  if (numbered > 0) matches.unshift(...matches.splice(numbered, 1))
+  const { label, outline, rows, words, matches } = useChatClauseSearch(query, latest, { draft })
   const row = choice && rows.find(item => item.id === choice.id)
   const passage = choice?.passage
   const parts = useMemo(() => draft && row && !passage && !attached ? paragraphs(editor, draft, row.id) : [],
@@ -249,7 +226,7 @@ function PickerContents({ editor, draft: latest, revision: head, href, prompt, l
             aria-describedby={description + number}
             onClick={() => show({ id: row.id, passage, paragraph: number })}>
             <strong>{t("paragraph", { number })}</strong>
-            <small id={description + number}>{snippet(passage.text, words)}</small>
+            <small id={description + number}>{clauseSnippet(passage.text, words)}</small>
           </button>)}
         </> : <p>{chat("quoteInvalid")}</p>)}
       </div>
@@ -267,7 +244,7 @@ function PickerContents({ editor, draft: latest, revision: head, href, prompt, l
       {matches.map(({ id, heading, text, number }) => <button type="button" key={id}
         onClick={() => show({ id })}>
         <FileText aria-hidden="true" size={16} />
-        <span>{number}. {heading}<small>{snippet(text, words)}</small></span>
+        <span>{number}. {heading}<small>{clauseSnippet(text, words)}</small></span>
       </button>)}
       {draft && !matches.length && <p role="status">{t("none")}</p>}
     </div>}
