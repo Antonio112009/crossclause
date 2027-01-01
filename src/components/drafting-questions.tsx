@@ -14,7 +14,7 @@ import { appendDraftingWording, clauseStart, isClauseId, references, selectionFo
 import { contractLink, draftingAnswerProposalLink, draftingAnswerRationaleLink } from "@/lib/contract-links"
 import {
   conditionalDraftingQuestions, draftingQuestionCopy, draftingQuestionIsOpen, draftingQuestions, inspectionPeriodQuestion,
-  projectTemplateDraftingQuestions, schedulePrecedenceQuestion,
+  openWorkspaceDraftingQuestions, projectTemplateDraftingQuestions, schedulePrecedenceQuestion,
   type DraftingDecision, type DraftingGuidance, type DraftingScheduleEvidence,
 } from "@/lib/drafting-questions"
 import { sameClauseWording } from "@/lib/draft-merge"
@@ -155,8 +155,10 @@ function DraftingAnswerProposal({ editor, target, heading, decision, revision, s
   </>
 }
 
-function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past, absent, editor, saved, scheduleEvidence, refreshSchedules, holdOrder }: {
+function QuestionCard({ question, draft, decision, action, revision, contractHref, goToClause, inspect, hidden, past, absent,
+  editor, saved, scheduleEvidence, refreshSchedules, holdOrder, keepOpen }: {
   question: Question
+  keepOpen: boolean
   editor: Editor | null
   saved: boolean
   draft: OrderedDraft
@@ -225,7 +227,7 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
       {decision.body && <p className="clause-note-body">{decision.body}</p>}
       {absent && <p><strong>{t("absentTitle")}</strong> · {t("absentHelp")}</p>}
       <div className="flex flex-wrap gap-x-3">
-        <a className="stored-project-link" href={contractLink(contractHref, {
+        <a className="stored-project-link" target={keepOpen ? "_blank" : undefined} rel="noopener noreferrer" href={contractLink(contractHref, {
           revision: decision.revision, clause: decision.clause ?? undefined,
         })}>{t("history.recordedRevision", { revision: decision.revision })}</a>
         <a className="stored-project-link" href={contractHref + "/decisions?" + new URLSearchParams({ question: question.id })}
@@ -247,7 +249,10 @@ function QuestionCard({ question, draft, decision, action, revision, contractHre
   </div>
 }
 
-export function DraftingQuestions({ guidance, draft, active, goToClause, inspect, contractHref, revision, editor, saved }: {
+export function DraftingQuestions({ guidance, draft, active, goToClause, inspect, contractHref, revision, editor, saved,
+  linkedQuestion, showAllQuestions }: {
+  linkedQuestion?: string
+  showAllQuestions: () => void
   editor: Editor | null
   saved: boolean
   guidance: DraftingGuidance
@@ -341,12 +346,25 @@ export function DraftingQuestions({ guidance, draft, active, goToClause, inspect
   const showAll = level === "Thorough" || level === "Deep Review"
   const card = (question: Question, { hidden, past }: { hidden?: boolean; past?: boolean } = {}) => (
     <QuestionCard key={question.id} question={question} draft={draft} hidden={hidden} inspect={inspect} past={past}
-      absent={!past && absent.has(question.id)}
+      absent={!past && absent.has(question.id)} keepOpen={!!linkedQuestion || !!held}
       decision={decisions.get(question.id)} action={guidance.actions?.[question.id]}
       scheduleEvidence={guidance.scheduleEvidence?.agreementRevision === revision ? guidance.scheduleEvidence : undefined}
       refreshSchedules={() => router.refresh()} holdOrder={holdOrder}
       revision={revision} contractHref={contractHref} goToClause={goToClause} editor={editor} saved={saved} />
   )
+  if (linkedQuestion) {
+    const available = openWorkspaceDraftingQuestions(guidance.questions, guidance.decisions)
+      .some(item => item.id === linkedQuestion)
+    const selected = available && ranked.find(item => item.id === linkedQuestion)
+    return <section className="drafting-questions" aria-labelledby={heading}>
+      <h3 id={heading}>{label("title")}</h3>
+      <Button type="button" size="sm" variant="outline" onClick={showAllQuestions} disabled={!!held}>
+        {label("showAll")}
+      </Button>
+      {!guidance.actions ? <p role="alert">{label("storageUnavailable")}</p> :
+        selected ? card(selected) : <p role="status">{label("closed")}</p>}
+    </section>
+  }
   return <section className="drafting-questions" aria-labelledby={heading}>
     <h3 id={heading}>{label("title")}</h3>
     {interview ? <div className="drafting-question-settings">

@@ -234,6 +234,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     return suggestTopic(excerpt(clauses[active], chatOutline)) ?? suggestTopic(targetTitle(active, clauses))
   }, [active, chatOutline, remote.confirmed.draft, stored?.modelChat?.research])
   const [positionReady, setPositionReady] = useState(false)
+  const [linkedQuestion, setLinkedQuestion] = useState<string>()
   const positionKey = stored?.positionKey
   const [trail, setTrail] = useState<Target[]>([])
   const [documentReference, setDocumentReference] = useState<HTMLButtonElement | null>(null)
@@ -651,7 +652,13 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       const previous = stored && takeTabView(stored.tabs, remote.confirmed.draft.order)
       const openChecks = stored?.contractTests && canWrite && window.location.hash === "#checks"
       const openChat = chat && isChatFragment(window.location.hash)
-      const view = stored?.linkedClause || openChecks || openChat ? undefined : previous
+      // A question opens in a new tab. Never replace an in-progress decision on a later hash change.
+      const question = stored?.draftingGuidance && canWrite && /^#questions\?id=([a-z0-9][a-z0-9-]{0,80})$/.exec(window.location.hash)?.[1]
+      const view = stored?.linkedClause || openChecks || openChat || question ? undefined : previous
+      if (question) {
+        setLinkedQuestion(question)
+        openTab("questions")
+      }
       if (openChat) openTab("chat")
       if (openChecks) openTab("checks")
       if (view) {
@@ -1803,6 +1810,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </div></InspectorPanel>
         {canWrite && stored?.draftingGuidance && <InspectorPanel id={inspectorId} tab="questions" labelled hidden={shownTab !== "questions"}>
           <DraftingQuestions guidance={stored.draftingGuidance} draft={draft}
+            linkedQuestion={linkedQuestion} showAllQuestions={() => setLinkedQuestion(undefined)}
             active={active} goToClause={selectClause} inspect={openTarget} editor={editor}
             contractHref={stored.contractHref} saved={!unsaved} revision={remote.confirmed.revision} />
         </InspectorPanel>}

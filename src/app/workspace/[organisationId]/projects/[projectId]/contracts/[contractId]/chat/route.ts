@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { writableOrganisationIdentity } from "@/app/_identity"
-import { chatActivity, isActivityRequest } from "@/server/chat-activity"
+import { getTranslations } from "next-intl/server"
+import { draftingQuestionCopy } from "@/lib/drafting-questions"
+import { chatActivity, chatQuestions, isActivityRequest } from "@/server/chat-activity"
 import {
   answerDocumentConversation, documentConversationsEnabled, isConversationQuestion, openDocumentConversations, startDocumentConversation,
   isCitationRequest, resolveConversationCitation,
@@ -61,6 +63,11 @@ export async function POST(request: Request, { params }: {
     }
     if (action === "activity" && isActivityRequest(payload)) {
       const result = await chatActivity(pool, scope, payload)
+      return result ? Response.json(result, { headers }) : new Response(null, { status: 404, headers })
+    }
+    if (action === "questions" && isActivityRequest(payload)) {
+      const [t, catalogue] = await Promise.all([getTranslations("draftingDecisions"), getTranslations("questionCatalogue")])
+      const result = await chatQuestions(pool, scope, payload, question => draftingQuestionCopy(question, "text", t, catalogue))
       return result ? Response.json(result, { headers }) : new Response(null, { status: 404, headers })
     }
     if (typeof payload.id !== "string" || !validUuid(payload.id)) return new Response(null, { status: 400, headers })

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import test from "node:test"
-import { chatActivity } from "../../../src/server/chat-activity.ts"
+import { chatActivity, chatQuestions } from "../../../src/server/chat-activity.ts"
 import { answerDocumentConversation, openDocumentConversations, resolveConversationCitation, startDocumentConversation } from "../../../src/server/document-conversations.ts"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
@@ -26,10 +26,12 @@ test("OPS-008 disabled chat and unsupported send fields stop before opening a da
     assert.equal(await answerDocumentConversation(pool, scope, question), null)
     assert.equal(await resolveConversationCitation(pool, scope, citation), null)
     assert.equal(await chatActivity(pool, scope, lookup), null)
+    assert.equal(await chatQuestions(pool, scope, lookup, () => assert.fail("Unexpected question")), null)
   }
   process.env.CROSSCLAUSE_LOCAL_CHAT = "1"
   for (const extra of [{ text: "draft" }, { revision: 0 }, { revision: 1.1 }, { conversation: [] }, { scope: "workspace" }]) {
     assert.equal(await chatActivity(pool, scope, { ...lookup, ...extra }), null)
+    assert.equal(await chatQuestions(pool, scope, { ...lookup, ...extra }, () => assert.fail("Unexpected question")), null)
   }
   assert.equal(await resolveConversationCitation(pool, scope, { ...citation, range: {} }), null)
   assert.equal(await answerDocumentConversation(pool, scope, { ...question, provider: "external" }), null)
