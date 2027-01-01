@@ -48,6 +48,8 @@ import dynamic from "next/dynamic"
 import { ContractPreview } from "@/components/contract-preview"
 import { CopySubstitutionList } from "@/components/copy-substitution-list"
 import { DocumentChat, documentChatSource, type ChatPassage } from "@/components/document-chat"
+import { SelectionActions } from "./selection-actions"
+import type { SheetQuote, QuoteTarget } from "./chat-quotes"
 import { ClauseLinkMap } from "@/components/clause-link-map"
 import { ContractStructure } from "@/components/contract-structure"
 import { ContractViewMenu, type ContractView } from "@/components/contract-view-menu"
@@ -256,6 +258,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   const [chosenTab, setChosenTab] = useState<InspectorTab>("clause")
   const [expandedLinks, setExpandedLinks] = useState<ClauseId>()
   const [chatOpened, setChatOpened] = useState(false)
+  const [sheetQuote, setSheetQuote] = useState<SheetQuote>()
+  const focusQuestion = useRef<HTMLTextAreaElement>(null)
   const [wideOutline, setWideOutline] = useState(false)
   const [wideInspector, setWideInspector] = useState(false)
   useEffect(() => {
@@ -826,6 +830,31 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     requestAnimationFrame(() => inspector.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true }))
   }
 
+  function finishQuote(result: ReturnType<QuoteTarget>) {
+    if (!sheetQuote) return
+    setSheetQuote(undefined)
+    if (typeof result === "string") return sheetQuote.report(result)
+    if (!sheetQuote.ask) sheetQuote.report()
+    if (!wideInspector && !sheetQuote.ask) return
+    showTab("chat")
+    setInspectorVisible(true)
+    if (sheetQuote.ask) {
+      focusQuestion.current = result
+      if (!wideInspector) {
+        setMobileInspector(true)
+        setOutlineVisible(false)
+      }
+    }
+  }
+
+  useLayoutEffect(() => {
+    if (sheetQuote && (!chat || !editable)) setSheetQuote(undefined)
+    if (!sheetQuote && focusQuestion.current) {
+      focusQuestion.current.focus()
+      focusQuestion.current = null
+    }
+  }, [sheetQuote, chat, editable])
+
   function openTarget(target: Target, origin?: HTMLElement, fromDocument = false) {
     rememberTabScroll()
     setHint(null)
@@ -1315,11 +1344,19 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     data-chat-focus={chatFocus || undefined}
     data-menu={stored?.menu && !visibleMenu.collapsed ? "shown" : undefined} data-menu-open={visibleMenu.open || undefined}
     data-appearance={darkAppearance ? "dark" : "light"}
+    onFocusCapture={event => {
+      if (sheetQuote && !canvas.current?.contains(event.target)) setSheetQuote(undefined)
+    }}
     onPointerDown={event => {
+      if (sheetQuote && !canvas.current?.contains(event.target as Node)) setSheetQuote(undefined)
       if (menu.open && !(event.target as Element).closest(".workspace-menu, .workspace-menu-toggle")) menu.setOpen(false)
     }}
     onKeyDown={event => {
       if (event.key !== "Escape" || (chatFocus && (event.defaultPrevented || event.nativeEvent.isComposing))) return
+      if (sheetQuote) {
+        setSheetQuote(undefined)
+        return
+      }
       if (menu.open) {
         menu.setOpen(false)
         event.currentTarget.querySelector<HTMLElement>(".workspace-menu-toggle:not([data-wide])")?.focus()
@@ -1663,6 +1700,13 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
               <ol>{footnotes.map((text, index) => <li key={index}>{text}</li>)}</ol>
             </section>}
           </article>
+          {chat && editor && editable && positionReady && <SelectionActions editor={editor} canvas={canvas}
+            revision={remote.confirmed.revision} saved={!unsaved} pending={!!sheetQuote}
+            covered={!wideInspector && mobileInspector}
+            request={next => {
+              if (next) setChatOpened(true)
+              setSheetQuote(next)
+            }} />}
         </div>
       </main>
 
@@ -1787,6 +1831,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             focusLayout={canFocusChat ? { active: chatFocus, toggle: () => changeChatFocus(!chatFocus) } : undefined}
             editor={editor} agentTarget={stored?.agentTarget} onlineResearch={stored?.onlineResearch} onRevision={followRevision}
             saved={!unsaved && !cover && positionReady && canWrite && !reading}
+            sheetQuote={sheetQuote} finishQuote={finishQuote}
             showReview={() => { setInspectorVisible(true); setMobileInspector(true) }}
             revealSheet={wideInspector ? undefined : () => closeInspector()}
             revision={remote.confirmed.revision} assessment={assessment} clause={chatOutline?.has(active)

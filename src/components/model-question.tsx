@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type Ref } from "react"
 import { useFormatter, useTranslations } from "next-intl"
 import { ArrowUpRight, ChevronDown, Copy, SlidersHorizontal } from "lucide-react"
 import { askModel } from "@/app/workspace/model-question"
@@ -9,7 +9,7 @@ import { AttackFields, AttackSummary } from "@/components/contract-attack"
 import { ResearchDisclosure, ResearchEvidence } from "@/components/legal-research"
 import { Button } from "@/components/ui/button"
 import { ChatClauseContext, type AttachedClause, type ChatClause } from "./chat-clause-context"
-import { ChatQuotes, includedRanges, type QuoteSet } from "./chat-quotes"
+import { ChatQuotes, includedRanges, type QuoteSet, type QuoteTarget } from "./chat-quotes"
 import type { Editor } from "@tiptap/react"
 import type { OrderedDraft } from "@/lib/contract"
 import { validAttackRoles } from "@/lib/contract-attack"
@@ -28,7 +28,8 @@ export function reviewDraft(question: string): ModelDraft {
   return { question, purpose: "review", field: "document", consistency: true }
 }
 
-export function ModelQuestionPanel({ options, revision, clause, editor, document, browse, canResearch, canReview, localDraft, assessment, conversation, saved, resumed, draft, update, complete, pending, setPending }: {
+export function ModelQuestionPanel({ options, revision, clause, editor, document, browse, quoteTarget, canResearch, canReview, localDraft, assessment, conversation, saved, resumed, draft, update, complete, pending, setPending }: {
+  quoteTarget: Ref<QuoteTarget>
   options: ModelChatOptions
   revision: number
   clause?: ChatClause
@@ -216,7 +217,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
         </label>
       </div>
       {!agent && !fixedScope && !attachment && field !== "document" && options.fields.includes("clause") &&
-        <ChatQuotes editor={editor} document={document} revision={revision} saved={saved} destination={destination}
+        <ChatQuotes editor={editor} document={document} revision={revision} saved={saved} destination={destination} target={quoteTarget} prompt={prompt}
           disabled={pending} quotes={passages} change={changeQuotes} browse={browse} />}
       {passages ? null : field !== "document" && options.fields.includes("clause") ?
         <ChatClauseContext model revision={revision} clause={clause} attachment={attachment} disabled={pending} canPin={!agent}

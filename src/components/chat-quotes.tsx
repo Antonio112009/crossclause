@@ -2,6 +2,7 @@
 "use client"
 
 import { useEditorState, type Editor } from "@tiptap/react"
+import { useImperativeHandle, type Ref, type RefObject } from "react"
 import { ArrowUpRight, CircleMinus, CirclePlus, Pin, Quote, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
@@ -12,6 +13,17 @@ import type { ChatPassage } from "@/lib/document-conversation"
 
 type QuoteItem = ChatRange & { text: string; label: string; pin?: "included" | "omitted" }
 export type QuoteSet = { items: QuoteItem[]; revision: number; destination: string; retainedAt?: number }
+export type SelectedPassage = { range: ChatRange; text: string }
+export type QuoteProblem = "quoteUnsaved" | "quoteInvalid" | "quoteDuplicate" | "quoteLimit" | "quoteConflict" |
+  "quoteOmitted" | "quotePermission" | "quoteLoadFailed" | "quoteScopeConflict" | "quoteDestination"
+export type SheetQuote = SelectedPassage & { revision: number; ask: boolean; report: (problem?: QuoteProblem) => void }
+export type QuoteTarget = (request: SheetQuote) => HTMLTextAreaElement | QuoteProblem
+
+export function selectedPassage(editor: Editor): SelectedPassage | undefined {
+  const { selection, doc } = editor.state
+  const range = selectionForNote(selection)
+  if (range) return { range, text: doc.textBetween(selection.from, selection.to) }
+}
 
 export function includedRanges(set?: QuoteSet) {
   return set?.items.filter(item => item.pin !== "omitted").map(({ clause, from, to }) => ({ clause, from, to }))
@@ -23,7 +35,9 @@ export function nextQuotes(set?: QuoteSet): QuoteSet | undefined {
   if (items.length) return { items, revision: set.revision, destination: set.destination }
 }
 
-export function ChatQuotes({ editor, document, revision, saved, destination, disabled, quotes, change, browse }: {
+export function ChatQuotes({ editor, document, revision, saved, destination, disabled, quotes, change, browse, target, prompt }: {
+  target: Ref<QuoteTarget>
+  prompt: RefObject<HTMLTextAreaElement | null>
   editor: Editor | null
   document: OrderedDraft
   revision: number
@@ -37,23 +51,39 @@ export function ChatQuotes({ editor, document, revision, saved, destination, dis
   const t = useTranslations("documentChat")
   const selection = useEditorState({ editor, selector: ({ editor }) => {
     if (!editor || editor.state.selection.empty) return null
-    const range = selectionForNote(editor.state.selection)
-    if (!range) return { range: null }
-    const { from, to } = editor.state.selection
-    return { range, text: editor.state.doc.textBetween(from, to) }
+    return selectedPassage(editor) ?? { range: null }
   } })
-  const candidate = selection?.range
-  const selected = candidate && saved && savedQuote(document, candidate)
   const items = quotes?.items ?? []
-  const unavailable = !saved ? "quoteUnsaved" : !candidate || !selected || selected !== selection?.text ? "quoteInvalid" :
-    items.some(item => rangeKey(item) === rangeKey(candidate)) ? "quoteDuplicate" : items.length >= quoteLimit ? "quoteLimit" : undefined
   const canAdd = destination && (!quotes || (quotes.revision === revision && quotes.destination === destination))
+  function check(passage?: SelectedPassage): QuoteProblem | undefined {
+    if (!saved) return "quoteUnsaved"
+    if (!passage || savedQuote(document, passage.range) !== passage.text) return "quoteInvalid"
+    if (items.some(item => rangeKey(item) === rangeKey(passage.range))) return "quoteDuplicate"
+    if (items.length >= quoteLimit) return "quoteLimit"
+  }
+  const unavailable = selection && check(selection.range ? selection : undefined)
+  function append({ range, text }: SelectedPassage) {
+    if (!destination || !canAdd || disabled) return
+    const label = "§ " + clauseOutline(document).get(range.clause)!.number
+    change({ revision, destination, items: [...items, { ...range, label, text }] })
+  }
+  // Only the mounted composer can accept a sheet action. Use its existing
+  // update path so model previews and history choices expire together.
+  useImperativeHandle(target, () => request => {
+    if (quotes && quotes.destination !== destination) return "quoteDestination"
+    if (disabled || !canAdd || request.revision !== revision || !prompt.current) return "quoteConflict"
+    const problem = check(request)
+    if (problem === "quoteDuplicate" && request.ask) {
+      const item = items.find(item => rangeKey(item) === rangeKey(request.range))
+      if (item?.pin === "omitted") return "quoteOmitted"
+    } else if (problem) return problem
+    else append(request)
+    return prompt.current
+  })
   function add() {
-    if (!candidate || !selected || unavailable || !canAdd || !destination || !editor) return
-    const current = selectionForNote(editor.state.selection)
-    if (!current || rangeKey(current) !== rangeKey(candidate)) return
-    const label = "§ " + clauseOutline(document).get(candidate.clause)!.number
-    change({ revision, destination, items: [...items, { ...candidate, label, text: selected }] })
+    if (!selection?.range || unavailable || !editor) return
+    const current = selectedPassage(editor)
+    if (current && rangeKey(current.range) === rangeKey(selection.range) && current.text === selection.text) append(current)
   }
   function replace(item: QuoteItem, next?: QuoteItem) {
     if (!quotes) return

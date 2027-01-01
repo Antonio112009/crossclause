@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { AgentTaskPane, TaskFollowUp, TaskOutcome, TaskProgress, taskErrors, type TaskEntry, type TaskStart, type TaskCompletion } from "./agent-task"
 import { usePlaybookMonitor, WatchShortcut } from "./playbook-monitor"
@@ -24,7 +24,7 @@ import { SmartMemory } from "@/components/smart-memory"
 import type { RunContractTest } from "@/lib/contract-tests"
 import { ResearchEvidence } from "@/components/legal-research"
 import { ChatClauseContext, nextAttachment, type AttachedClause, type ChatClause } from "./chat-clause-context"
-import { ChatQuotes, includedRanges, nextQuotes, type QuoteSet } from "./chat-quotes"
+import { ChatQuotes, includedRanges, nextQuotes, type QuoteSet, type QuoteTarget, type SheetQuote } from "./chat-quotes"
 import { AgentReview, matchesEdit, ReviewLink } from "@/components/agent-review"
 import { AgreementReview, recordReviewDecision } from "@/components/agreement-review"
 import { DisputeSimulation, type SimulationSeed } from "@/components/dispute-simulation"
@@ -110,7 +110,9 @@ function ProcessingDetails(question: Omit<ConversationQuestion, "id">) {
 }
 
 export function DocumentChat({ source, actorId, document: confirmed, negotiation, workspaceActions, hidden, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
-  editor, agentTarget, onRevision, saved, showReview, revealSheet, focusLayout, onlineResearch }: {
+  editor, agentTarget, onRevision, saved, showReview, revealSheet, focusLayout, onlineResearch, sheetQuote, finishQuote }: {
+  sheetQuote?: SheetQuote
+  finishQuote: (result: ReturnType<QuoteTarget>) => void
   document: ConfirmedDraft
   actorId: string
   negotiation: boolean
@@ -410,6 +412,25 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     setPlanning({ session: current.id, initial: modelDraft?.question ?? draft, fromModel: !!activeModel, library })
   }
   const planOpen = !!(agentTarget && planning && current?.id === planning.session && !restoring)
+  const quoteTarget = useRef<QuoteTarget>(null)
+  const handled = useRef<SheetQuote>(null)
+  useLayoutEffect(() => {
+    if (!sheetQuote) {
+      handled.current = null
+      return
+    }
+    if (handled.current === sheetQuote) return
+    // Only the initial load may defer an action. Never replay it after a
+    // failed load, a history restoration or navigation to a different task.
+    if (!conversations && !restoring && problem !== "loadFailed" && saved && sheetQuote.revision === revision) return
+    handled.current = sheetQuote
+    if (problem === "loadFailed") return finishQuote("quoteLoadFailed")
+    if (activeModel && !activeModel.fields.includes("clause")) return finishQuote("quotePermission")
+    if (activeModel ? modelDraft?.attachment || modelDraft?.field === "document" : attachment) return finishQuote("quoteScopeConflict")
+    const available = current && saved && !restoring && !busy && !starting && !searching && !planOpen &&
+      !execution && !simulation && !showSources && !memory && task === "question"
+    finishQuote(available && quoteTarget.current ? quoteTarget.current(sheetQuote) : "quoteConflict")
+  })
   if (agentTarget && current) actions.push({
     id: "plan", icon: ListOrdered, group: actionText("reviewGroup"), label: planText("open"),
     description: planText("description"), keywords: "review plan orchestrator cost план проверки оркестратор цена",
@@ -910,7 +931,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
             </div>
             {task !== "question" && <div className="chat-current-task">{taskLabel[task]}</div>}
             {activeModel && modelDraft ? <ModelQuestionPanel key={current.id + ":" + task}
-              localDraft={draft} editor={editor} document={confirmed.draft} browse={browse}
+              localDraft={draft} editor={editor} document={confirmed.draft} browse={browse} quoteTarget={quoteTarget}
               options={activeModel} revision={revision} clause={clause}
               canResearch={canResearch} canReview={canReview} assessment={assessment}
               conversation={current.id} saved={saved} resumed={current.messages.some(message => message.usage)} pending={busy} setPending={setBusy}
@@ -941,7 +962,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                 if (!answer?.edits?.length && !answer?.review) requestAnimationFrame(() => transcript.current?.lastElementChild?.scrollIntoView({ block: "nearest" }))
               }} /> : <form className="document-chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
               {!attachment && <ChatQuotes editor={editor} document={confirmed.draft} revision={revision} saved={saved}
-                destination="local" disabled={busy} quotes={passages} change={changeLocalQuotes} browse={browse} />}
+                destination="local" disabled={busy} quotes={passages} change={changeLocalQuotes} browse={browse} target={quoteTarget} prompt={composer} />}
               {!passages && <ChatClauseContext clause={clause} revision={revision} attachment={attachment} disabled={busy}
                 change={value => {
                   setAttachments(previous => ({ ...previous, [current.id]: value }))
