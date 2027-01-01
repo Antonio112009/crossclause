@@ -23,7 +23,7 @@ import { ChatSources } from "@/components/chat-sources"
 import { SmartMemory } from "@/components/smart-memory"
 import type { RunContractTest } from "@/lib/contract-tests"
 import { ResearchEvidence } from "@/components/legal-research"
-import { ChatClauseContext, nextAttachment, type AttachedClause, type ChatClause } from "./chat-clause-context"
+import { ChatClauseContext, needsClauseChoice, nextAttachment, type AttachedClause, type ChatClause } from "./chat-clause-context"
 import { ChatReferencePicker } from "./chat-reference-picker"
 import { ChatQuotes, includedRanges, nextQuotes, type QuoteSet, type QuoteTarget, type SheetQuote } from "./chat-quotes"
 import { AgentReview, matchesEdit, ReviewLink } from "@/components/agent-review"
@@ -209,12 +209,12 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const ranges = includedRanges(passages)
   const quoting = !!passages && !!ranges?.length
   const confirmEarlier = quoting && passages.revision !== revision && passages.retainedAt !== revision
-  const outdated = (!!included && included.revision !== revision) || (quoting && !saved) || confirmEarlier
+  const outdated = (!!included && (documentPending || needsClauseChoice(included, revision))) || (quoting && !saved) || confirmEarlier
   const attachedId = outdated ? undefined : included?.id
   const text = draft.trim()
   const localQuestion = {
-    text, revision: quoting ? passages.revision : revision, clause: attachedId,
-    ...(quoting && { quotes: ranges, quoteHead: revision }),
+    text, revision: quoting ? passages.revision : included?.revision ?? revision, clause: attachedId,
+    ...(quoting && { quotes: ranges }), ...((quoting || attachedId) && { quoteHead: revision }),
   }
   function changeLocalQuotes(next?: QuoteSet) {
     if (current) setLocalQuotes(previous => ({ ...previous, [current.id]: next }))
@@ -954,7 +954,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                   const passages = nextQuotes(modelDraft.passages)
                   const next: ModelDraft = resumeQuestion(session.id) ?? {
                     question: "", purpose: modelDraft.purpose, field: pin || passages ? "clause" : "question", passages,
-                    attachment: pin && { ...pin, retainedAt: undefined },
+                    attachment: pin,
                   }
                   setModelDrafts(previous => ({ ...previous, [session.id]: next }))
                 }
@@ -967,6 +967,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
               {!attachment && <ChatQuotes editor={editor} document={confirmed.draft} revision={revision} saved={saved}
                 destination="local" disabled={busy} quotes={passages} change={changeLocalQuotes} browse={browse} target={quoteTarget} prompt={composer} />}
               {!passages && <ChatClauseContext clause={clause} revision={revision} attachment={attachment} disabled={busy}
+                browse={browse} latest={confirmed.draft} documentPending={documentPending}
                 change={value => {
                   setAttachments(previous => ({ ...previous, [current.id]: value }))
                   composer.current?.focus()

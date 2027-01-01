@@ -84,6 +84,9 @@ try {
   await rejectExtras(send, { provider: "external" })
   await post({ ...send, endpoint: "https://unapproved.example.test" }, 400)
   await post({ ...send, name: "Unexpected field for a question" }, 400)
+  await post({ ...send, quoteHead: 3 }, 404)
+  await post({ ...send, quoteHead: 2 }, 400)
+  await post({ ...send, clause: undefined, quoteHead: 4 }, 400)
   const quotes = [{ clause: "services", from: 1, to: 9 }]
   const quoted = { ...send, clause: undefined, quotes, quoteHead: 4 }
   await post({ ...send, quotes, quoteHead: 4 }, 400)
@@ -113,7 +116,8 @@ try {
   } finally {
     outbound.mock.restore()
   }
-  const retried = await post(send)
+  const retried = await post({ ...send, quoteHead: 4 })
+  assert.deepEqual(await post(send), retried)
   assert.equal(retried.messages.length, 2)
   assert.deepEqual(await post(open), [...initial, retried])
 } finally {

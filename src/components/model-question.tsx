@@ -8,7 +8,7 @@ import { askModel } from "@/app/workspace/model-question"
 import { AttackFields, AttackSummary } from "@/components/contract-attack"
 import { ResearchDisclosure, ResearchEvidence } from "@/components/legal-research"
 import { Button } from "@/components/ui/button"
-import { ChatClauseContext, type AttachedClause, type ChatClause } from "./chat-clause-context"
+import { ChatClauseContext, needsClauseChoice, type AttachedClause, type ChatClause } from "./chat-clause-context"
 import { ChatReferencePicker } from "./chat-reference-picker"
 import { ChatQuotes, includedRanges, type QuoteSet, type QuoteTarget } from "./chat-quotes"
 import type { Editor } from "@tiptap/react"
@@ -21,7 +21,7 @@ import { researchTopics, suggestTopic, type ResearchTopic } from "@/lib/legal-re
 
 export type ModelDraft = Pick<ModelQuestion, "question" | "purpose" | "field" | "route" | "depth" | "agent" | "consistency" | "attack"> & {
   research?: ResearchTopic | "auto"
-  attachment?: AttachedClause & { retainedAt?: number; destination?: string }
+  attachment?: AttachedClause & { destination?: string }
   passages?: QuoteSet
 }
 
@@ -81,7 +81,8 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   const canQuote = !agent && !fixedScope && !attachment && field !== "document" && options.fields.includes("clause")
   const waitingForSave = passages && !omitted && !saved
   const wholeQuestion = field === "document" && !agent && !reviewing
-  const needsChoice = !omitted && source && source.revision !== revision && (agent || source.retainedAt !== revision)
+  const needsChoice = !omitted && (passages ? passages.revision !== revision && passages.retainedAt !== revision :
+    attachment && (agent ? attachment.revision !== revision : documentPending || needsClauseChoice(attachment, revision)))
   const needsClause = field === "clause" && (!options.fields.includes("clause") || !source || needsChoice)
   const blocked = needsClause || wrongDestination || missingPermission || waitingForSave || (wholeQuestion && documentPending) ||
     (agent && (!saved || field === "question")) || (researching && (!canResearch || !topic)) ||
@@ -112,7 +113,8 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   const input: ModelQuestion = {
     ...request, field, route: selected?.id, depth, conversation, includeHistory: !fixedScope && !omitted && !passages && includeHistory,
     revision: field === "clause" && source ? source.revision : revision,
-    ...(ranges?.length && { quotes: ranges, quoteHead: revision }),
+    ...(ranges?.length && { quotes: ranges }),
+    ...(field === "clause" && !agent && { quoteHead: revision }),
     clause: field === "clause" ? attachment?.id : undefined, ...(topic && { research: topic }),
     ...(attack && { attack: {
       profile: attack.profile, protectedParty: attack.protectedParty.trim(), opponent: attack.opponent.trim(),
@@ -226,6 +228,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
           disabled={pending} quotes={passages} change={changeQuotes} browse={browse} />}
       {passages ? null : field !== "document" && options.fields.includes("clause") ?
         <ChatClauseContext model revision={revision} clause={clause} attachment={attachment} disabled={pending} canPin={!agent}
+          browse={browse} documentPending={documentPending} latest={agent || wrongDestination || missingPermission ? undefined : document}
           change={value => {
             changeContext(value || agent ? "clause" : "question", value)
             prompt.current?.focus()
@@ -239,16 +242,16 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
       {wholeQuestion && !documentPending && last?.result.status === "preview" && last.input.revision !== revision &&
         <p role="status">{t("documentChanged")}</p>}
       {wrongDestination && !missingPermission && <p role="alert" className="identity-error">{chat(passages ? "quoteDestination" : "destinationChanged")}</p>}
-      {!wrongDestination && !missingPermission && !waitingForSave && source && needsChoice && (agent ?
-        <p role="alert" className="identity-error">{chat("outdatedClause", { revision })}</p> :
+      {!wrongDestination && !missingPermission && needsChoice && agent &&
+        <p role="alert" className="identity-error">{chat("outdatedClause", { revision })}</p>}
+      {!wrongDestination && !missingPermission && !waitingForSave && needsChoice && passages &&
         <div role="alert" className="grid min-w-0 gap-1">
-          <p>{passages ? chat("quoteChanged", { revision }) : t("changedRevision", { revision })}</p>
+          <p>{chat("quoteChanged", { revision })}</p>
           <Button variant="outline" type="button" size="sm" disabled={pending}
-            onClick={() => passages ? changeQuotes({ ...passages, retainedAt: revision }) :
-              changeContext("clause", { ...attachment!, retainedAt: revision })}>
-            {t("keepRevision", { revision: source.revision })}
+            onClick={() => changeQuotes({ ...passages, retainedAt: revision })}>
+            {t("keepRevision", { revision: passages.revision })}
           </Button>
-        </div>)}
+        </div>}
       {attack && <AttackFields attack={attack} clause={clause} pending={pending}
         update={value => { setLast(undefined); update({ ...draft, attack: value }) }} />}
       {passages && !missingPermission && <p className="document-chat-speaker">{chat(omitted ? "quoteNone" : "quoteScope")}</p>}
@@ -324,7 +327,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
         </Button>
       </div> : result && result.status !== "answered" && <p className="identity-error" role="alert">
         {attack && result.status === "invalidReview" ? challenge("invalid") :
-          result.status === "expired" && input.quotes ? chat("quoteExpired") :
+          result.status === "expired" && input.quoteHead !== undefined ? chat("quoteExpired") :
           result.status === "expired" && wholeQuestion ? t("documentChanged") : t(result.status)}
       </p>}
   </div>

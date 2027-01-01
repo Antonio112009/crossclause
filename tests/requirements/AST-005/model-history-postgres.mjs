@@ -167,7 +167,15 @@ try {
   }
   await saveAtAdmission(original, beforeSave.approval, ["payment", "services"])
   assert.deepEqual(await ask(original, beforeSave.approval), { status: "expired" })
-  const historical = await ask(original)
+  assert.deepEqual(await ask(original), { status: "expired" }, "the editor has yet to see the new revision")
+  assert.deepEqual(await ask({ ...original, quoteHead: 2 }), { status: "expired" })
+  for (const quoteHead of ["3", 1, 3.5, null, 2_147_483_648]) {
+    assert.deepEqual(await ask({ ...original, quoteHead }), { status: "denied" })
+  }
+  assert.deepEqual(await ask({ ...chat, quoteHead: 3 }), { status: "denied" })
+  assert.deepEqual(await ask({ ...whole, quoteHead: 3 }), { status: "denied" })
+  const retained = { ...original, quoteHead: 3 }
+  const historical = await ask(retained)
   assert.equal(historical.status, "preview")
   assert.equal(historical.input, beforeSave.input, "keep the original clause number after reordering")
   // MDL-001 The whole agreement always refers to the latest saved revision.
@@ -179,7 +187,9 @@ try {
   assert.match(JSON.parse(reordered.input).agreement, /^1\. Fees and payment/)
   await saveAtAdmission(updated, reordered.approval, ["services", "payment"])
   // Restoring exactly the same wording must not restore an earlier approval.
-  assert.deepEqual(await ask(original, historical.approval), { status: "expired" })
+  assert.deepEqual(await ask(retained), { status: "expired" })
+  assert.deepEqual(await ask(retained, historical.approval), { status: "expired" })
+  assert.deepEqual(await ask({ ...original, quoteHead: 4 }, historical.approval), { status: "expired" })
   assert.deepEqual(await ask(whole, earlier.approval), { status: "expired" })
   assert.equal(requests.length, sentBeforeSave)
   assert.deepEqual(await costs(), beforeCosts)
@@ -189,7 +199,7 @@ try {
   assert.equal(fresh.plan.input, earlier.input)
   assert.equal(fresh.reply.usage.revision, 4)
   // A fresh preview of the historical clause still uses its original wording and number.
-  const clause = await send(original)
+  const clause = await send({ ...original, quoteHead: 4 })
   assert.deepEqual(JSON.parse(clause.plan.input), {
     question: "Explain delivery", agreement: "1. Scope of services\nDispatch in five days.",
   })

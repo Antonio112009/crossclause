@@ -273,9 +273,11 @@ export function isConversationQuestion(input: Record<string, unknown>): input is
   return input !== null && typeof input === "object" && !Array.isArray(input) &&
     Object.keys(input).every(field => questionFields.has(field)) &&
     typeof input.conversation === "string" && typeof input.id === "string" && typeof input.text === "string" &&
-    typeof input.revision === "number" && (input.quotes === undefined ?
-      input.quoteHead === undefined && (input.clause === undefined || isClauseId(input.clause)) :
-      input.clause === undefined && validChatRanges(input.quotes) && typeof input.quoteHead === "number" &&
+    typeof input.revision === "number" &&
+    (input.quotes === undefined ? input.clause === undefined || isClauseId(input.clause) :
+      input.clause === undefined && validChatRanges(input.quotes)) &&
+    (input.quoteHead === undefined ? input.quotes === undefined :
+      (input.clause !== undefined || input.quotes !== undefined) && typeof input.quoteHead === "number" &&
       Number.isInteger(input.quoteHead) && input.quoteHead >= input.revision && input.quoteHead <= 2_147_483_647)
 }
 
@@ -298,7 +300,7 @@ export async function answerDocumentConversation(pool: Pool, scope: ContractScop
         = ($1, $2, $3, $4, $5)
         AND crossclause.can_edit_project(session.organisation_id, session.project_id)
         AND ($7::integer IS NULL OR active.head_revision = $7)
-        ${quotes ? "FOR SHARE OF active" : ""}
+        ${quoteHead !== undefined ? "FOR SHARE OF active" : ""}
     `, [...sessionKeys, revision, quoteHead ?? null])
     if (!saved) return null
     const draft = readDraft(saved.draft)

@@ -116,7 +116,7 @@ Set `CROSSCLAUSE_PDF_IMAGE` in your private Compose environment to use a separat
 
 Set `CROSSCLAUSE_LOCAL_CHAT=1` in the Compose environment to enable private document chat for editors. This mode handles questions about saved clauses, internal references and the saved structural checks inside the installation. It makes no requests to a model provider. Recreate the web service after changing this setting.
 
-Ask “Show clause 2” directly, or go to a clause and choose **Attach** beside the revision in the composer. Check its number and heading before sending. Moving around the document leaves that choice intact. Use the cross to remove it. Each local conversation keeps its own unsent choice. A successful send clears a one-off attachment. If the agreement changes first, remove the old attachment and check the new wording before attaching it again.
+Ask “Show clause 2” directly, or go to a clause and choose **Attach** beside the revision in the composer. Select its label to read the saved text. Moving around the document leaves that choice intact. Use the cross to remove it. Each local conversation keeps its own unsent choice. A successful send clears a one-off attachment. After another save, choose the current clause or keep the earlier wording for one question. See [revised attachments](../requirements/assistant.md#ast-006).
 
 For several related questions, choose **Pin in this chat** beside a saved clause. **Omit once** skips the clause until a question succeeds. Choose **Include now** to undo the omission. **Unpin clause** keeps an included clause for the current message only. Pins belong to the open editor and clear on reload. Local questions and model questions have separate pins. In a model question, omitting the clause also excludes history. Preview the input and cost again for each send. If you change provider, remove the clause and attach it again to use it with the new provider.
 
@@ -132,9 +132,9 @@ The contract's `/chat` endpoint accepts same-origin JSON POST requests. Each act
 | --- | --- |
 | `open` | None |
 | `start` | `id`, `name` |
-| `send` | `id`, `conversation`, `text`, `revision` and optionally either `clause` or the pair `quotes` and `quoteHead` |
+| `send` | `id`, `conversation`, `text`, `revision` and optionally either `clause` with optional `quoteHead` or the pair `quotes` and `quoteHead` |
 
-For local quotes, `revision` identifies the source and `quoteHead` is the latest saved revision known to the editor. Each entry in `quotes` carries only `clause`, `from` and `to` in the order shown. The positions are relative to the clause in that source revision. Omit both fields when no quotes are included.
+For local references, `revision` identifies the source and `quoteHead` is the latest saved revision known to the editor. The editor supplies both for a whole clause or a set of quotes. A stale `quoteHead` prevents submission. Existing local clients that omit it for a whole clause still address the source revision directly. Each entry in `quotes` carries only `clause`, `from` and `to` in the order shown. The positions are relative to the clause in that source revision. Omit `quoteHead` when there is no reference.
 
 When chat is off the endpoint returns `404`. With chat enabled, an editor receives `400` for query parameters or unexpected fields, including provider and destination overrides. See [processing controls](../requirements/operations.md#ops-008).
 
