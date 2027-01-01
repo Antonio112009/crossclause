@@ -71,4 +71,6 @@
 .pe-change { display: grid; gap: 3px; }
 .pe-change[data-pe-change="new"] { color: var(--destructive); }
 .pe-change[data-pe-change="resolved"], .pe-after strong { color: var(--primary); }
-.pi-panel > footer > button { white-space: normal; height: auto; min-height: 32px; }
+.pi-panel > footer > button, .pi-panel .pe-actions > button { white-space: normal; height: auto; min-height: 32px; }
+.pi-panel > footer .pe-actions { flex-wrap: nowrap; align-items: stretch; }
+.pi-panel .pe-actions > button { min-width: 0; overflow-wrap: anywhere; }

@@ -39,13 +39,13 @@ export function PlaybookRepair({ access, item, request, selected, before, close 
   const [busy, setBusy] = useState(false)
   const locked = useRef(false)
   const panel = useRef<HTMLDivElement>(null)
+  const disclosure = useRef<HTMLDivElement>(null)
   const current = access.saved && access.revision === request.revision
   const criteria = item.criteria ?? [item.goal]
   const preview = result?.status === "preview" ? result : undefined
   const proposal = result?.status === "proposed" ? result : undefined
   const saved = decision?.status === "saved" ? decision : undefined
   const checked = saved?.replay
-  const price = preview ?? (!reject && !decision ? proposal?.replay : undefined)
 
   useEffect(() => {
     let cancelled = false
@@ -151,36 +151,45 @@ export function PlaybookRepair({ access, item, request, selected, before, close 
             <textarea autoFocus rows={3} maxLength={2000} disabled={busy} value={reason}
               onChange={event => setReason(event.target.value)} />
           </label> : <>
-            {proposal.replay ? <>
-              <label className="plan-pause">
-                <input type="checkbox" data-pe-replay="" checked={replay} disabled={busy || !current || (expired && !replay)}
-                  onChange={event => setReplay(event.target.checked)} />
-                {t("recheck", { cost: cost(proposal.replay.maxPence) })}
-              </label>
+            {proposal.replay ? <div ref={disclosure} className="pb-summary">
+              <strong>{t("optional")}</strong>
               {expired ? <p role="alert">{t("expired")}</p> :
                 <small>{t("until", { time: fmt.dateTime(new Date(proposal.replay.expires), { timeStyle: "medium" }) })}</small>}
               <ExactRequest call={proposal.replay} />
-            </> : <small>{t("noQuote")}</small>}
+            </div> : <small>{t("noQuote")}</small>}
             <small>{t("automatic")}</small>
           </>}
         </>}
       </>}
     </div>
     <footer>
-      {price && <div className="plan-total">
-        <span>{preview ? ai("maximum") : t("optional")}</span>
-        <strong data-pe-price="" data-pence={price.maxPence}>{cost(price.maxPence)}</strong>
+      {preview && <div className="plan-total">
+        <span>{ai("maximum")}</span>
+        <strong data-pe-price="" data-pence={preview.maxPence}>{cost(preview.maxPence)}</strong>
       </div>}
       {preview ? <Button type="button" size="sm" data-pe-approve="" disabled={busy || !current} onClick={approve}>
         <Pencil data-icon="inline-start" />{t("approve")}
       </Button> : proposal?.ticket && !decision ? <>
-        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setReject(!reject)}>
-          {t(reject ? "cancel" : "reject")}
-        </Button>
-        <Button type="button" size="sm" data-pe-accept={reject ? undefined : ""} onClick={decide}
-          disabled={busy || !current || (reject ? !reason.trim() : replay && expired)} variant={reject ? "destructive" : "default"}>
-          {t(reject ? "confirmReject" : replay ? "acceptRecheck" : "accept")}
-        </Button>
+        <small>{t("decision", { edits: proposal.edits.length, clauses: new Set(proposal.edits.map(edit => edit.clause)).size })}</small>
+        {!reject && proposal.replay && <label className="plan-pause">
+          <input type="checkbox" data-pe-replay="" checked={replay} disabled={busy || !current || (expired && !replay)}
+            onChange={event => {
+              setReplay(event.target.checked)
+              if (event.target.checked) disclosure.current?.scrollIntoView({ block: "nearest" })
+            }} />
+          <span data-pe-price="" data-pence={proposal.replay.maxPence}>
+            {expired ? t("quoteEnded") : t("recheck", { cost: cost(proposal.replay.maxPence) })}
+          </span>
+        </label>}
+        <div className="plan-actions pe-actions">
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => setReject(!reject)}>
+            {t(reject ? "cancel" : "reject")}
+          </Button>
+          <Button type="button" size="sm" data-pe-accept={reject ? undefined : ""} onClick={decide}
+            disabled={busy || !current || (reject ? !reason.trim() : replay && expired)} variant={reject ? "destructive" : "default"}>
+            {t(reject ? "confirmReject" : replay ? "acceptRecheck" : "accept")}
+          </Button>
+        </div>
       </> : <Button type="button" size="sm" variant="outline" disabled={busy} onClick={leave}>{pb("back")}</Button>}
     </footer>
   </section>

@@ -137,6 +137,7 @@ try {
     for (const part of [edit.replacement, edit.reason, edit.expectedEffect]) assert(text.includes(part))
   }
   assert.equal((await readContract(pool, scope)).revision, 2)
+  assert.match(await chat.locator(".pi-panel footer").innerText(), /2 edits across 2 clauses/)
   assert(!await pe("replay").isChecked())
   await pe("replay").check()
   const checked = await confirm(2, pe("price"), pe("accept"), pe("saved"))
