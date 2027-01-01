@@ -25,6 +25,7 @@ import type { RunContractTest } from "@/lib/contract-tests"
 import { ResearchEvidence } from "@/components/legal-research"
 import { appendClause, ChatClauseContext, includedClauses, needsClauseChoice, nextAttachment, type ClauseSet, type ChatClause } from "./chat-clause-context"
 import { ChatReferencePicker } from "./chat-reference-picker"
+import { ChatSessionSearch, useChatCitations } from "./chat-session-search"
 import { ChatQuotes, includedRanges, nextQuotes, type QuoteSet, type QuoteTarget, type SheetQuote } from "./chat-quotes"
 import { AgentReview, matchesEdit, ReviewLink } from "@/components/agent-review"
 import { AgreementReview, recordReviewDecision } from "@/components/agreement-review"
@@ -181,6 +182,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const [search, setSearch] = useState("")
   const [searching, setSearching] = useState(false)
   const searchButton = useRef<HTMLButtonElement>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
   const [dismissed, setDismissed] = useState<string>()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [attachments, setAttachments] = useState<Record<string, ClauseSet | undefined>>({})
@@ -227,9 +229,11 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     if (current) setLocalQuotes(previous => ({ ...previous, [current.id]: next }))
   }
   const needle = search.trim().toLocaleLowerCase()
+  const citations = useChatCitations(current?.messages, search)
   const visible = current?.messages.filter((message, index, all) =>
     !needle || [message, all[index % 2 ? index - 1 : index + 1]].some(item =>
-      item?.text.toLocaleLowerCase().includes(needle) || item?.edits?.some(edit => matchesEdit(edit, needle)) ||
+      item?.text.toLocaleLowerCase().includes(needle) || item?.passages?.some(source => citations.hits.has(source)) ||
+      item?.edits?.some(edit => matchesEdit(edit, needle)) ||
       item?.review?.findings.some(finding => finding.edits.some(edit => matchesEdit(edit, needle)) ||
         [finding.title, finding.party, finding.risk, finding.question, ...Object.values(finding.dispute ?? {}),
           ...finding.evidence.map(item => item.quote), item.review?.attack?.opponent ?? ""]
@@ -725,11 +729,17 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
         }}
         open={() => setReviewTurn(message.turnId)} />)}
       {message.research && <ResearchEvidence snapshot={message.research} online={Boolean(onlineResearch)} />}
-      {message.passages?.map((passage, index) => <Button key={[passage.revision, passage.clause, passage.range?.from, passage.range?.to].join(":")} size="sm" variant="outline"
+      {message.passages?.map(passage => <Button key={[passage.revision, passage.clause, passage.range?.from, passage.range?.to].join(":")} size="sm" variant="outline"
         data-quote-source={passage.range && !message.usage ? "" : undefined}
+        data-search-citation={citations.hits.has(passage) ? "" : undefined}
+        onKeyDown={event => {
+          if (event.key !== "Escape" || !searchInput.current) return
+          event.preventDefault()
+          event.stopPropagation()
+          searchInput.current.focus()
+        }}
         onClick={event => browse(passage, event.currentTarget)}>
-        <ArrowUpRight aria-hidden="true" />{passage.range && t("quoteNumber", { number: index + 1 }) + " · "}
-        {passage.label} · {t("revision", { revision: passage.revision })}
+        <ArrowUpRight aria-hidden="true" /><span className="min-w-0 text-balance wrap-anywhere">{citations.labels.get(passage)}</span>
       </Button>)}
       {message.usage && <RequestDetails label={t("details")}>
         <p>{message.usage.provider} · {message.review?.attack ? attackT("action") : message.review ? reviewT("action") :
@@ -837,15 +847,8 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                 <Columns2 aria-hidden="true" />}
             </Button>}
           </div>
-          {searching && <div className="chat-session-search">
-            <input type="search" autoFocus placeholder={t("search")} aria-label={t("search")}
-              value={search} onKeyDown={event => {
-                if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeSearch() }
-              }} onChange={event => { setSearch(event.target.value); setReviewTurn(undefined) }} />
-            <Button type="button" size="icon-sm" variant="ghost" aria-label={t("closeSearch")} onClick={closeSearch}>
-              <X aria-hidden="true" />
-            </Button>
-          </div>}
+          {searching && <ChatSessionSearch query={search} input={searchInput} transcript={transcript}
+            change={value => { setSearch(value); setReviewTurn(undefined) }} close={closeSearch} count={citations.hits.size} />}
         </div>
         {destination === null && <p role="status" data-task-unavailable="">{centre("unavailableTurn")}</p>}
         {starting && <form className="grid gap-2" onSubmit={event => {
