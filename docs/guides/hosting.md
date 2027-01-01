@@ -126,6 +126,8 @@ To discuss several whole clauses, choose **+** or type **@** again. Find each cl
 
 Attaching the only clause sends the entire agreement. To use a model for this, the owner must allow both saved clauses and the whole document. Use the latest saved revision. To share less, remove the clause and quote just the words you need in an ordinary question. You can also ask a local question without sending anything to a provider.
 
+Check the quotes together. If they include all the wording, even across several overlapping fragments, the same permissions apply. Omit or remove a quote to narrow the selection. After a save, choose **Update all quotes** to use the latest wording. The preview shows the individual quotes in your chosen order.
+
 To compare passages locally, start without a whole clause attached. Select words in the saved document and choose **Quote selection** in chat. Repeat for each passage, including separate phrases in one clause. Check the words, pin any you need for follow-ups and ask “Compare these quotes”. The local reply compares the wording. Select a numbered quote to open the highlighted text in its original revision in another tab. See [quotation limits](../requirements/assistant.md#ast-006).
 
 After a save, check the new clause numbers in chat. If the quoted clauses are unchanged, choose **Update all quotes**. For each marked passage, select the right words in the saved document and choose **Use selection** on that quote. Check the replacements before updating the set. Pins and omissions stay in place. To discuss the original wording instead, choose the earlier revision for this question.

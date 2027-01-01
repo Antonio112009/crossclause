@@ -12,7 +12,7 @@ export type ChatPassage = { clause: ClauseId; revision: number; label: string; r
 export type CitationRequest = { conversation: string; id: string; index: number; quoteHead: number }
 export type ResolvedCitation = Pick<ChatPassage, "clause" | "revision"> & (
   { kind: "clause"; number: string; heading: string; total: number } |
-  { kind: "quote"; range: ClauseNoteRange; label: string; text: string }
+  { kind: "quote"; range: ClauseNoteRange; label: string; text: string; wordingSize: number }
 )
 export type ChatMessage = {
   id: string

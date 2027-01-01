@@ -68,6 +68,8 @@ export type ModelUsage = {
   fields: AiField[]
   /** Direct selection only. Inherited categories remain in fields. Absent on legacy receipts. */
   wholeSelection?: boolean
+  /** Combined quote coverage was checked for this turn and its inherited data. */
+  quoteScopeChecked?: true
   historyCount: number
   pence: number
   inputTokens: number

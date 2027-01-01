@@ -160,7 +160,7 @@ try {
   assert.equal(request.index, 1)
   assert.equal(request.quoteHead, 3)
   assert.deepEqual(await result.json(), {
-    kind: "quote", clause: "services", revision: 2, text: "five days", label: "§ 1", range: { from: 12, to: 21 },
+    kind: "quote", clause: "services", revision: 2, text: "five days", label: "§ 1", range: { from: 12, to: 21 }, wordingSize: 53,
   })
   await keep.waitFor()
   assert.equal(await local.inputValue(), "Show this quote")
@@ -196,6 +196,79 @@ try {
   assert.deepEqual(JSON.parse(await payload.locator("p").last().textContent()), {
     question: "Check only these words", quotes: [{ clause: "1", text: "five days" }],
   })
+
+  const short = { ...scope, contractId: randomUUID() }
+  assert(await createContract(pool, short, "Short order"))
+  const terms = { services: paragraph("five days five days"), payment: paragraph("ten days") }
+  const save = (base, clauses) => saveContract(pool, short, {
+    base, requestId: randomUUID(), draft: { order: Object.keys(clauses), clauses },
+  })
+  assert.equal((await save(1, terms)).status, "saved")
+  const openShort = async () => {
+    await page.goto(home + "/projects/" + short.projectId + "/contracts/" + short.contractId)
+    await openChat()
+    await button("Ask OpenAI").click()
+    await question.fill("Compare these")
+  }
+  const attachAll = async () => {
+    for (const [clause, start, length] of [["services", 0, 9], ["services", 10, 9], ["payment", 0, 8]]) {
+      await select(clause, start, length)
+      await quote.click()
+    }
+    await button("Pin quote 3").click()
+  }
+  await openShort()
+  await attachAll()
+  const restricted = chat.getByText(/These quotes cover the whole agreement/)
+  await restricted.waitFor()
+  assert(await preview.isDisabled())
+  await button("Omit quote 3 once").click()
+  await preview.click()
+  await approve.waitFor()
+  await button("Include quote 1 now").click()
+  assert.equal(await approve.count(), 0)
+  assert(await preview.isDisabled())
+  const { policy, version } = await readAiPolicy(pool, short)
+  assert(await saveAiPolicy(pool, short, version, { ...policy, fields: [...policy.fields, "document"] }))
+  await openShort()
+  await attachAll()
+  await preview.click()
+  const whole = "The selection includes the entire agreement."
+  await chat.getByText(whole).waitFor()
+  await approve.click()
+  await chat.getByText("Three passages received.").waitFor()
+  await button("Request details").click()
+  await chat.getByText(whole).waitFor()
+
+  // An older source can be partial in today's agreement but complete in its
+  // own revision. Restoring an omitted quote must revoke the historical choice.
+  assert.equal((await save(2, { ...terms, acceptance: paragraph("Proof required.") })).status, "saved")
+  await openShort()
+  const cite = chat.getByRole("button", { name: "Attach cited quote" })
+  for (let i = 0; i < 3; i++) {
+    await cite.nth(i).click()
+    await attached.locator("blockquote").nth(i).waitFor()
+  }
+  const refresh = chat.getByText(/Sending the entire agreement requires the latest revision/)
+  await refresh.waitFor()
+  assert.equal(await keep.count(), 0)
+  assert(await preview.isDisabled())
+  await button("Pin quote 3").click()
+  await button("Omit quote 3 once").click()
+  await keep.click()
+  await preview.click()
+  await approve.waitFor()
+  await button("Include quote 1 now").click()
+  await refresh.waitFor()
+  assert.equal(await keep.count(), 0)
+  assert.equal(await approve.count(), 0)
+  assert(await preview.isDisabled())
+  await button("Pin quote 1").click()
+  await button("Omit quote 1 once").click()
+  await keep.waitFor()
+  assert(await preview.isDisabled())
+  await keep.click()
+  assert(await preview.isEnabled())
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

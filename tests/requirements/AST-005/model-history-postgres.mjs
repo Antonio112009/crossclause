@@ -208,7 +208,7 @@ try {
   assert.equal(new Date(createdAt).toISOString(), createdAt)
   assert.deepEqual(metadata, {
     provider: "OpenAI", route: "gpt-6.2-sol", model: "gpt-6.2-sol", depth: "auto",
-    purpose: "chat", field: "clause", fields: ["question", "clause"], wholeSelection: false, historyCount: 0,
+    purpose: "chat", field: "clause", fields: ["question", "clause"], wholeSelection: false, quoteScopeChecked: true, historyCount: 0,
     revision: 2, inputTokens: 75, cachedTokens: 10, outputTokens: 20, pence: 1,
   })
   const child = await send({ ...follow, question: "Repeat delivery terms" })

@@ -61,7 +61,8 @@ export async function resolveConversationCitation(pool: Pool, scope: ContractSco
       const ranges = [{ ...range, clause }]
       const result = validChatRanges(ranges) && resolveChatQuotes(draft, revision, ranges)
       if (!result) return null
-      return { kind: "quote", clause, revision, range, label: result.passages[0].label, text: result.quotes[0].text }
+      return { kind: "quote", clause, revision, range, label: result.passages[0].label,
+        text: result.quotes[0].text, wordingSize: result.wordingSize }
     }
     const number = clauseOutline(draft).get(clause)?.number
     if (!number) return null

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { appendClause, ChatClauseContext, coversAgreement, includedClauses, needsClauseChoice, type ClauseSet, type ChatClause } from "./chat-clause-context"
 import { ChatReferencePicker } from "./chat-reference-picker"
 import { ChatQuotes, includedRanges, type QuoteSet, type QuoteTarget } from "./chat-quotes"
+import { quotesCoverBody, wordingSize } from "@/lib/chat-quotes"
 import type { Editor } from "@tiptap/react"
 import type { OrderedDraft } from "@/lib/contract"
 import { validAttackRoles } from "@/lib/contract-attack"
@@ -85,12 +86,13 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   const wrongDestination = field === "clause" && source && source.destination !== destination
   const missingPermission = source && !options.fields.includes("clause")
   const canPick = !agent && !fixedScope && field !== "document" && options.fields.includes("clause")
-  const whole = coversAgreement(attachment)
-  const wholeRestricted = whole && attachment?.revision === revision && !options.fields.includes("document")
+  const whole = passages ? quotesCoverBody(passages.wordingSize ?? 0, passages.items.filter(item => item.pin !== "omitted")) :
+    coversAgreement(attachment)
+  const wholeRestricted = whole && source?.revision === revision && !options.fields.includes("document")
   const allowHistory = !fixedScope && !passages && !multiple && !whole && options.fields.includes("history")
   const waitingForSave = passages && !omitted && (!saved || documentPending)
   const wholeQuestion = field === "document" && !agent && !reviewing
-  const needsChoice = !omitted && (passages ? passages.revision !== revision && passages.retainedAt !== revision :
+  const needsChoice = !omitted && (passages ? passages.revision !== revision && (whole || passages.retainedAt !== revision) :
     attachment && (agent ? attachment.revision !== revision : documentPending || needsClauseChoice(attachment, revision)))
   const needsClause = field === "clause" && (!options.fields.includes("clause") || !source || needsChoice)
   const blocked = needsClause || wrongDestination || missingPermission || wholeRestricted || waitingForSave || (wholeQuestion && documentPending) ||
@@ -119,7 +121,8 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   function changeQuotes(next?: QuoteSet) {
     setLast(undefined)
     setIncludeHistory(false)
-    update({ ...draft, field: next ? "clause" : "question", passages: next, attachment: undefined })
+    const passages = next && { ...next, wordingSize: next.wordingSize ?? wordingSize(document) }
+    update({ ...draft, field: next ? "clause" : "question", passages, attachment: undefined })
   }
   // Apply to the latest typed question, even when the lookup was slow.
   useImperativeHandle(citationTarget, () => selection => {
@@ -246,7 +249,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
       </div>
       {canPick && !attachment &&
         <ChatQuotes editor={editor} document={document} revision={revision} saved={saved && !documentPending} destination={destination} target={quoteTarget} prompt={prompt}
-          disabled={pending} quotes={passages} change={changeQuotes} browse={browse} />}
+          disabled={pending} quotes={passages} whole={whole} change={changeQuotes} browse={browse} />}
       {passages ? null : field !== "document" && options.fields.includes("clause") ?
         <ChatClauseContext model revision={revision} clause={clause} attachment={attachment} disabled={pending} canPin={!agent}
           browse={browse} documentPending={documentPending} latest={agent || wrongDestination || missingPermission ? undefined : document}
@@ -260,7 +263,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
         onClick={() => changeQuotes(undefined)}>{chat("removeRestricted")}</Button>}
       {waitingForSave && <p role="status">{chat("quoteUnsaved")}</p>}
       {wholeRestricted && <p role="alert" className="identity-error">
-        {chat(attachment?.total === 1 ? "soleRestricted" : "wholeRestricted")}
+        {chat(passages ? "quotesRestricted" : attachment?.total === 1 ? "soleRestricted" : "wholeRestricted")}
       </p>}
       {wholeQuestion && documentPending && <p role="status">{t("documentPending")}</p>}
       {wholeQuestion && !documentPending && last?.result.status === "preview" && last.input.revision !== revision &&
