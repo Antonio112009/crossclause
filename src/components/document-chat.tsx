@@ -23,12 +23,12 @@ import { ChatSources } from "@/components/chat-sources"
 import { SmartMemory } from "@/components/smart-memory"
 import type { RunContractTest } from "@/lib/contract-tests"
 import { ResearchEvidence } from "@/components/legal-research"
-import { appendClause, ChatClauseContext, includedClauses, needsClauseChoice, nextAttachment, type ClauseSet, type ChatClause } from "./chat-clause-context"
+import { ChatClauseContext, includedClauses, needsClauseChoice, nextAttachment, type ClauseSet, type ChatClause } from "./chat-clause-context"
 import { ChatReferencePicker } from "./chat-reference-picker"
 import { ChatSessionSearch, useChatCitations } from "./chat-session-search"
 import { ChatSessionForm } from "./chat-session-form"
 import { resolveChatQuotes } from "@/lib/chat-quotes"
-import { useCitationLookup } from "./chat-citation"
+import { useCitationLookup, type ChatSelection } from "./chat-citation"
 import { ChatQuotes, includedRanges, nextQuotes, type QuoteSet, type QuoteTarget, type SheetQuote, type SheetResult } from "./chat-quotes"
 import { AgentReview, matchesEdit, ReviewLink } from "@/components/agent-review"
 import { AgreementReview, recordReviewDecision } from "@/components/agreement-review"
@@ -117,7 +117,8 @@ function ProcessingDetails(question: Omit<ConversationQuestion, "id">) {
 }
 
 export function DocumentChat({ source, actorId, document: confirmed, negotiation, workspaceActions, hidden, inspectorOpen, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
-  editor, agentTarget, onRevision, documentPending, saved, showReview, revealSheet, focusLayout, onlineResearch, sheetQuote, finishQuote }: {
+  editor, agentTarget, loadRevision, onRevision, documentPending, saved, showReview, revealSheet, focusLayout, onlineResearch, sheetQuote, finishQuote }: {
+  loadRevision?: StoredDraft["loadScenarioBasis"]
   sheetQuote?: SheetQuote
   finishQuote: (result: SheetResult) => void
   document: ConfirmedDraft
@@ -236,6 +237,10 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   }
   function changeLocalQuotes(next?: QuoteSet) {
     if (current) setLocalQuotes(previous => ({ ...previous, [current.id]: next }))
+  }
+  function addLocalReference(selection: ChatSelection) {
+    if ("attachment" in selection) changeAttachment(selection.attachment)
+    else changeLocalQuotes({ ...selection.passages, destination: "local" })
   }
   const needle = search.trim().toLocaleLowerCase()
   const citations = useChatCitations(current?.messages, search)
@@ -444,10 +449,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
       (!activeModel || (activeModel.fields.includes("clause") && modelDraft?.field !== "document")),
     attachment: activeModel ? modelDraft?.attachment : attachment,
     passages: activeModel ? modelDraft?.passages : passages,
-    local: selection => {
-      if ("attachment" in selection) changeAttachment(selection.attachment)
-      else changeLocalQuotes({ ...selection.passages, destination: "local" })
-    },
+    local: addLocalReference,
   })
   const quoteTarget = useRef<QuoteTarget>(null)
   const handled = useRef<SheetQuote>(null)
@@ -983,7 +985,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
             </div>
             {task !== "question" && <div className="chat-current-task">{taskLabel[task]}</div>}
             {activeModel && modelDraft ? <ModelQuestionPanel key={current.id + ":" + task}
-              citationTarget={reuse.modelTarget} loadingCitation={reuse.loading}
+              citationTarget={reuse.modelTarget} loadingCitation={reuse.loading} loadRevision={loadRevision}
               contractHref={hidden ? undefined : contractHref}
               localDraft={draft} editor={editor} document={confirmed.draft} browse={browse} quoteTarget={quoteTarget}
               options={activeModel} revision={revision} clause={clause} documentPending={documentPending}
@@ -1048,11 +1050,10 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
               <div className="document-chat-actions">
                 <ProcessingDetails conversation={current.id} {...localQuestion} text={outdated ? "" : text} />
                 <div className="chat-question-actions">
-                  {editor && contractHref && saved && !hidden && !busy && (!attachment || attachment.revision === revision) &&
-                    (!passages || passages.revision === revision) &&
+                  {editor && contractHref && saved && !documentPending && !hidden && !busy && !reuse.loading &&
                     <ChatReferencePicker key={current.id + ":" + revision} editor={editor} draft={confirmed.draft} revision={revision}
-                      href={contractHref} prompt={composer} target={quoteTarget} quotesOnly={!!passages}
-                      attached={attachment} attach={value => changeAttachment(appendClause(attachment, value, revision))} />}
+                      href={contractHref} prompt={composer} loadRevision={loadRevision}
+                      attached={attachment} passages={passages} attach={addLocalReference} />}
                   <Button size="icon-sm" type="submit" aria-label={t("send")} aria-keyshortcuts="Control+Enter Meta+Enter"
                     title={t("send") + " (Ctrl/⌘ + Enter)"} disabled={busy || !text || outdated || reuse.loading}>
                     <ArrowUp aria-hidden="true" />

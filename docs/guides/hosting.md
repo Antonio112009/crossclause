@@ -124,6 +124,8 @@ To revisit a source, choose **Search this conversation** and enter its saved hea
 
 To discuss several whole clauses, choose **+** or type **@** again. Find each clause and choose **Attach whole clause**. For example, attach payment, delivery and acceptance, pin delivery and acceptance, then ask “Compare these clauses”. The next question starts with just the two pins. See [selection limits](../requirements/assistant.md#ast-006) and [processing permissions](../requirements/operations.md#ops-008).
 
+To ask about deleted or changed wording, open **+** and choose a saved revision above the results. For older entries choose **Another revision…**, enter the number and select **Load**. Search by the original wording, open the source to check it and attach the clause or a paragraph. Add any other references from that revision, then choose whether to keep the old wording for this question or update it. To switch revisions, remove all attachments, including omitted pins.
+
 Attaching the only clause sends the entire agreement. To use a model for this, the owner must allow both saved clauses and the whole document. Use the latest saved revision. To share less, remove the clause and quote just the words you need in an ordinary question. You can also ask a local question without sending anything to a provider.
 
 Check the quotes together. If they include all the wording, even across several overlapping fragments, the same permissions apply. Omit or remove a quote to narrow the selection. After a save, choose **Update all quotes** to use the latest wording. The preview shows the individual quotes in your chosen order.

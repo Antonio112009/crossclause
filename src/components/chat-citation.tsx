@@ -14,8 +14,8 @@ import type { DocumentChatSource } from "./document-chat"
 import type { ModelDraft } from "./model-question"
 import type { QuoteSet } from "./chat-quotes"
 
-type Selection = { attachment: ClauseSet } | { passages: Omit<QuoteSet, "destination"> }
-export type ModelCitationTarget = (selection: Selection) => HTMLTextAreaElement | undefined
+export type ChatSelection = { attachment: ClauseSet } | { passages: Omit<QuoteSet, "destination"> }
+export type ModelCitationTarget = (selection: ChatSelection) => HTMLTextAreaElement | undefined
 
 function matches(passage: ChatPassage, result: ResolvedCitation) {
   if (result.clause !== passage.clause || result.revision !== passage.revision) return false
@@ -33,7 +33,7 @@ export function useCitationLookup({ source, conversation, revision, document, av
   passages?: QuoteSet
   model?: ModelDraft
   prompt: RefObject<HTMLTextAreaElement | null>
-  local: (selection: Selection) => void
+  local: (selection: ChatSelection) => void
 }) {
   const t = useTranslations("documentChat")
   const editor = useTranslations("contractEditor")
@@ -83,7 +83,7 @@ export function useCitationLookup({ source, conversation, revision, document, av
       const result = await source.citation({ conversation, id: answer.replace(/-answer$/, ""), index, quoteHead: revision }, request.signal)
       if (request.signal.aborted) return
       if (!matches(passage, result)) throw Error("citation_mismatch")
-      const selection: Selection = result.kind === "quote" ? {
+      const selection: ChatSelection = result.kind === "quote" ? {
         passages: { revision: result.revision, wordingSize: usingModel ? result.wordingSize : undefined, items: [...passages?.items ?? [], {
           clause: result.clause, ...result.range, label: result.label, text: result.text,
           basis: result.revision === revision ? document.clauses[result.clause] : undefined,

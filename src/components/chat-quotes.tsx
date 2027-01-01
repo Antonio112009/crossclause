@@ -32,6 +32,12 @@ export function selectedPassage(editor: Editor): SelectedPassage | undefined {
   if (range) return { range, text: doc.textBetween(selection.from, selection.to) }
 }
 
+export function quoteProblem(document: OrderedDraft, quotes?: QuoteSet, passage?: SelectedPassage): QuoteProblem | undefined {
+  if (!passage || savedQuote(document, passage.range) !== passage.text) return "quoteInvalid"
+  if (quotes?.items.some(item => rangeKey(item) === rangeKey(passage.range))) return "quoteDuplicate"
+  if (quotes && quotes.items.length >= quoteLimit) return "quoteLimit"
+}
+
 export function includedRanges(set?: QuoteSet) {
   return set?.items.filter(item => item.pin !== "omitted").map(({ clause, from, to }) => ({ clause, from, to }))
 }
@@ -69,9 +75,7 @@ export function ChatQuotes({ editor, document, revision, saved, destination, dis
     (whole || quotes.retainedAt !== revision) && items.some(item => item.pin !== "omitted")
   function check(passage?: SelectedPassage): QuoteProblem | undefined {
     if (!saved) return "quoteUnsaved"
-    if (!passage || savedQuote(document, passage.range) !== passage.text) return "quoteInvalid"
-    if (items.some(item => rangeKey(item) === rangeKey(passage.range))) return "quoteDuplicate"
-    if (items.length >= quoteLimit) return "quoteLimit"
+    return quoteProblem(document, quotes, passage)
   }
   const unavailable = selection && check(selection.range ? selection : undefined)
   function append({ range, text }: SelectedPassage) {
@@ -186,7 +190,7 @@ function QuoteList({ editor, document, revision, disabled, quotes, change, brows
   function replace(item: QuoteItem, next?: QuoteItem) {
     const remaining = items.flatMap(entry => entry !== item ? [entry] : next ? [next] : [])
     const changed = (item.pin !== "omitted") !== (!!next && next.pin !== "omitted")
-    const retainedAt = changed && quotes.wordingSize !== undefined ? undefined : quotes.retainedAt
+    const retainedAt = changed ? undefined : quotes.retainedAt
     change(remaining.length ? { ...quotes, items: remaining, retainedAt } : undefined)
   }
   return <div className="grid min-w-0 gap-1" role="group" aria-label={t("quotedWording")}>
