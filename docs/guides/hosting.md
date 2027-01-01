@@ -136,9 +136,12 @@ The contract's `/chat` endpoint accepts same-origin JSON POST requests. Each act
 | --- | --- |
 | `open` | None |
 | `start` | `id`, `name` |
+| `citation` | `id` of the original request, `conversation`, zero-based passage `index`, `quoteHead` |
 | `send` | `id`, `conversation`, `text`, `revision` and at most one reference form. Use `clause` with optional `quoteHead`, or `clauses` or `quotes` with required `quoteHead`. |
 
 For local references, `revision` identifies the source and `quoteHead` is the latest saved revision known to the editor. The editor supplies both. A stale `quoteHead` prevents submission. Use `clauses` for an ordered array of two to eight distinct clause identifiers. Use `clause` when only one is included. Existing local clients that omit `quoteHead` for a single clause still address the source revision directly. Each entry in `quotes` carries only `clause`, `from` and `to` in the order shown. The positions are relative to the clause in that source revision. Omit `quoteHead` when there is no reference.
+
+Use the paperclip beside an answer source to attach it to another question. The `citation` lookup checks the current saved revision (`quoteHead`) and returns the original clause number, heading and clause count or the exact cited words and range. It returns `400` for malformed input, `404` for stale or inaccessible sources and `503` on a service failure. Reopen the saved agreement after a revision change.
 
 When chat is off the endpoint returns `404`. With chat enabled, an editor receives `400` for query parameters or unexpected fields, including provider and destination overrides. See [processing controls](../requirements/operations.md#ops-008).
 

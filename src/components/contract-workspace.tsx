@@ -310,6 +310,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
     ...canWrite && stored ? ["checks" as const] : [], ...chat ? ["chat" as const] : []]
   const tab = inspectorTabs.includes(chosenTab) ? chosenTab : "clause"
   const shownTab = inspecting ? "clause" : tab
+  const inspectorOpen = wideInspector && !reading ? inspectorVisible : mobileInspector
   // Inspecting a reference replaces the visible tools temporarily. The underlying tab stays put.
   const canFocusChat = Boolean(chat && wideInspector && editable && inspectorVisible && tab === "chat")
   const chatFocus = focusRequested && canFocusChat
@@ -1434,7 +1435,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             open: wideOutline && !reading ? !hideOutline : outlineVisible,
             toggle: () => (wideOutline && !reading ? desktopOutlineToggle : outlineControl).current?.click(),
           }}
-          inspector={{ open: wideInspector && !reading ? inspectorVisible : mobileInspector, toggle: () => inspectorToggle.current?.click() }}
+          inspector={{ open: inspectorOpen, toggle: () => inspectorToggle.current?.click() }}
           compact={stored && {
             revision: remote.confirmed.revision, versionsHref: stored.versionsHref, clause: currentClause, questions: displayQuestions, openQuestions: () => openTab("questions"),
             colleagues: live.colleagues, showCursors, changeCursors: setShowCursors,
@@ -1512,7 +1513,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           }}><ListTree /></Button>
         {chat && <Button className="chat-trigger" variant="outline" disabled={mapped} aria-label={chatText("tab")}
           title={chatText("tab")} aria-controls={inspectorId}
-          aria-pressed={shownTab === "chat" && (wideInspector && !reading ? inspectorVisible : mobileInspector)}
+          aria-pressed={shownTab === "chat" && inspectorOpen}
           onClick={() => openTab("chat")}>
           <MessageSquare data-icon="inline-start" aria-hidden="true" /><span>{chatText("tab")}</span>
         </Button>}
@@ -1825,7 +1826,9 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             unsaved={unsaved} onNotice={setExperienceNotice} />}
         </InspectorPanel>}
         {chat && stored && <InspectorPanel id={inspectorId} tab="chat" labelled hidden={shownTab !== "chat"}>
-          {chatOpened && <DocumentChat document={remote.confirmed} negotiation={!!stored?.negotiationHref} workspaceActions={actions} source={chat} hidden={shownTab !== "chat" || (wideInspector && !reading && !inspectorVisible)} modelOptions={stored?.modelChat}
+          {chatOpened && <DocumentChat document={remote.confirmed} negotiation={!!stored?.negotiationHref} workspaceActions={actions} source={chat}
+            hidden={shownTab !== "chat" || (wideInspector && !reading && !inspectorVisible)}
+            inspectorOpen={inspectorOpen} modelOptions={stored?.modelChat}
             manageMemory={stored?.contractTests} extractMemory={stored?.extractMemory} memoryChanged={() => setMemoryRevision(value => value + 1)}
             contractHref={stored.contractHref} actorId={stored.actorId}
             focusLayout={canFocusChat ? { active: chatFocus, toggle: () => changeChatFocus(!chatFocus) } : undefined}

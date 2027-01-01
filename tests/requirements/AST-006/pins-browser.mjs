@@ -242,6 +242,20 @@ try {
   await chat.getByText(/This clause is absent/).waitFor()
   assert.equal(await chat.getByRole("button", { name: /Use latest/ }).count(), 0)
   await button("Use revision 4 for this question").waitFor()
+  // The answer can restore the removed source, never its former neighbour.
+  await button("Remove attached clause").click()
+  await editor.fill("Show this clause")
+  const oldReply = chat.locator('[data-author="assistant"]').filter({ hasText: /Shipment insured/ })
+  await oldReply.getByRole("button", { name: "Attach cited clause" }).click()
+  await chat.getByText(/This clause is absent/).waitFor()
+  assert.equal(await chat.getByRole("button", { name: /Use latest/ }).count(), 0)
+  assert(await send.isDisabled())
+  await button("Use revision 4 for this question").click()
+  await send.click()
+  await oldReply.nth(1).waitFor()
+  assert.equal(posts.at(-1).clause, "services")
+  assert.equal(posts.at(-1).revision, 4)
+  assert.equal(posts.at(-1).quoteHead, 5)
 } finally {
   await Promise.all([browser.close(), pool.end()])
 }

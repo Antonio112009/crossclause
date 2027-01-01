@@ -9,6 +9,11 @@ import type { ModelUsage } from "./model-chat.ts"
 import type { PlanRecord } from "./chat-review-plan.ts"
 
 export type ChatPassage = { clause: ClauseId; revision: number; label: string; range?: ClauseNoteRange; selection?: true }
+export type CitationRequest = { conversation: string; id: string; index: number; quoteHead: number }
+export type ResolvedCitation = Pick<ChatPassage, "clause" | "revision"> & (
+  { kind: "clause"; number: string; heading: string; total: number } |
+  { kind: "quote"; range: ClauseNoteRange; label: string; text: string }
+)
 export type ChatMessage = {
   id: string
   role: "user" | "assistant"

@@ -26,6 +26,7 @@ import { ResearchEvidence } from "@/components/legal-research"
 import { appendClause, ChatClauseContext, includedClauses, needsClauseChoice, nextAttachment, type ClauseSet, type ChatClause } from "./chat-clause-context"
 import { ChatReferencePicker } from "./chat-reference-picker"
 import { ChatSessionSearch, useChatCitations } from "./chat-session-search"
+import { useCitationLookup } from "./chat-citation"
 import { ChatQuotes, includedRanges, nextQuotes, type QuoteSet, type QuoteTarget, type SheetQuote } from "./chat-quotes"
 import { AgentReview, matchesEdit, ReviewLink } from "@/components/agent-review"
 import { AgreementReview, recordReviewDecision } from "@/components/agreement-review"
@@ -39,13 +40,14 @@ import type { ConfirmedDraft, StoredDraft } from "@/lib/draft-save"
 import type { NegotiationFinding } from "@/lib/negotiation"
 import type { ModelChatOptions } from "@/lib/model-chat"
 
-import type { ChatMessage, ChatPassage, Conversation, ConversationQuestion } from "@/lib/document-conversation"
+import type { ChatMessage, ChatPassage, CitationRequest, Conversation, ConversationQuestion, ResolvedCitation } from "@/lib/document-conversation"
 import "./document-chat.css"
 export type { ChatPassage } from "@/lib/document-conversation"
 
 export type DocumentChatSource = {
   list(signal: AbortSignal): Promise<Conversation[]>
   start(name: string, signal: AbortSignal): Promise<Conversation>
+  citation(input: CitationRequest, signal: AbortSignal): Promise<ResolvedCitation>
   send(input: ConversationQuestion, signal: AbortSignal): Promise<Conversation>
 }
 
@@ -81,6 +83,7 @@ export function documentChatSource(href: string): DocumentChatSource {
   return {
     list: signal => post(JSON.stringify({ action: "open" }), signal),
     start: (name, signal) => post(JSON.stringify({ action: "start", name, id: crypto.randomUUID() }), signal),
+    citation: (input, signal) => post(JSON.stringify({ action: "citation", ...input }), signal),
     send: (input, signal) => post(questionBody(input), signal),
   }
 }
@@ -111,7 +114,7 @@ function ProcessingDetails(question: Omit<ConversationQuestion, "id">) {
   </details>
 }
 
-export function DocumentChat({ source, actorId, document: confirmed, negotiation, workspaceActions, hidden, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
+export function DocumentChat({ source, actorId, document: confirmed, negotiation, workspaceActions, hidden, inspectorOpen, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
   editor, agentTarget, onRevision, documentPending, saved, showReview, revealSheet, focusLayout, onlineResearch, sheetQuote, finishQuote }: {
   sheetQuote?: SheetQuote
   finishQuote: (result: ReturnType<QuoteTarget>) => void
@@ -135,6 +138,8 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   memoryChanged: () => void
   contractHref?: string
   hidden: boolean
+  // A tablet can reveal a highlighted edit on the sheet while its chat remains active.
+  inspectorOpen: boolean
   revision: number
   clause?: ChatClause
   assessment?: string | null
@@ -427,6 +432,18 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     setPlanning({ session: current.id, initial: modelDraft?.question ?? draft, fromModel: !!activeModel, library })
   }
   const planOpen = !!(agentTarget && planning && current?.id === planning.session && !restoring)
+  const reuse = useCitationLookup({
+    source, conversation: current?.id, revision, model: modelDraft, prompt: composer,
+    available: inspectorOpen && saved && !documentPending && !hidden && !restoring && !starting && !busy && !planOpen &&
+      !execution && !showSources && !simulation && !memory && task === "question" &&
+      (!activeModel || (activeModel.fields.includes("clause") && modelDraft?.field !== "document")),
+    attachment: activeModel ? modelDraft?.attachment : attachment,
+    passages: activeModel ? modelDraft?.passages : passages,
+    local: selection => {
+      if ("attachment" in selection) changeAttachment(selection.attachment)
+      else changeLocalQuotes({ ...selection.passages, destination: "local" })
+    },
+  })
   const quoteTarget = useRef<QuoteTarget>(null)
   const handled = useRef<SheetQuote>(null)
   useLayoutEffect(() => {
@@ -665,7 +682,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   }
 
   async function send() {
-    if (!current || !text || outdated || pending.current) return
+    if (!current || !text || outdated || pending.current || reuse.loading) return
     const request = prepareRequest()
     try {
       const prior = submissions.current.get(current.id)
@@ -729,18 +746,22 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
         }}
         open={() => setReviewTurn(message.turnId)} />)}
       {message.research && <ResearchEvidence snapshot={message.research} online={Boolean(onlineResearch)} />}
-      {message.passages?.map(passage => <Button key={[passage.revision, passage.clause, passage.range?.from, passage.range?.to].join(":")} size="sm" variant="outline"
-        data-quote-source={passage.range && !message.usage ? "" : undefined}
-        data-search-citation={citations.hits.has(passage) ? "" : undefined}
+      {message.passages?.map((passage, index) => <div key={[passage.revision, passage.clause, passage.range?.from, passage.range?.to].join(":")}
+        role="group" aria-label={citations.labels.get(passage)} className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-1"
         onKeyDown={event => {
           if (event.key !== "Escape" || !searchInput.current) return
           event.preventDefault()
           event.stopPropagation()
           searchInput.current.focus()
-        }}
-        onClick={event => browse(passage, event.currentTarget)}>
-        <ArrowUpRight aria-hidden="true" /><span className="min-w-0 text-balance wrap-anywhere">{citations.labels.get(passage)}</span>
-      </Button>)}
+        }}>
+        <Button type="button" size="sm" variant="outline" className="min-w-0"
+          data-quote-source={passage.range && !message.usage ? "" : undefined}
+          data-search-citation={citations.hits.has(passage) ? "" : undefined}
+          onClick={event => browse(passage, event.currentTarget)}>
+          <ArrowUpRight aria-hidden="true" /><span className="min-w-0 text-balance wrap-anywhere">{citations.labels.get(passage)}</span>
+        </Button>
+        {reuse.control(message.id, passage, index)}
+      </div>)}
       {message.usage && <RequestDetails label={t("details")}>
         <p>{message.usage.provider} · {message.review?.attack ? attackT("action") : message.review ? reviewT("action") :
           message.research ? researchT("action") : message.edits ? modelT("agent") : modelT(message.usage.purpose)} · {modelT(message.usage.depth)}</p>
@@ -948,6 +969,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
             </div>
             {task !== "question" && <div className="chat-current-task">{taskLabel[task]}</div>}
             {activeModel && modelDraft ? <ModelQuestionPanel key={current.id + ":" + task}
+              citationTarget={reuse.modelTarget} loadingCitation={reuse.loading}
               contractHref={hidden ? undefined : contractHref}
               localDraft={draft} editor={editor} document={confirmed.draft} browse={browse} quoteTarget={quoteTarget}
               options={activeModel} revision={revision} clause={clause} documentPending={documentPending}
@@ -1021,7 +1043,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                       href={contractHref} prompt={composer} target={quoteTarget} quotesOnly={!!passages}
                       attached={attachment} attach={value => changeAttachment(appendClause(attachment, value, revision))} />}
                   <Button size="icon-sm" type="submit" aria-label={t("send")} aria-keyshortcuts="Control+Enter Meta+Enter"
-                    title={t("send") + " (Ctrl/⌘ + Enter)"} disabled={busy || !text || outdated}>
+                    title={t("send") + " (Ctrl/⌘ + Enter)"} disabled={busy || !text || outdated || reuse.loading}>
                     <ArrowUp aria-hidden="true" />
                   </Button>
                 </div>
