@@ -167,6 +167,10 @@ Offer a compact selection toolbar and a full context menu on right-click, keyboa
 
 Put **Quote in chat**, **Ask about selection** and **Compare** next to the selected words. Quote adds the exact passage to the [current question](assistant.md#ast-006) without taking focus away from the sheet. Ask about selection attaches the passage and focuses the composer. Choosing the highlighted passage from **+** has the same effect. These explicit actions confirm attachment only. Preserve the range while moving focus to the picker and let the user cancel without attaching anything. Compare opens the [clause alternatives](review.md#rev-018) directly, with the selected range marked in the clause. Make the full menu available here too, including editing an existing reference when permitted. Leave a route back to the same passage from an expanded comparison or [map](connections.md#lnk-012).
 
+**From the sheet to a question.** Offer the two chat actions to an editor with chat access. Use Alt+F10 to focus the actions and Escape to dismiss them. On a tablet, confirm a quote beside the passage and leave the sheet visible. Open the overlapping panel only for Ask. On a wide screen show the question alongside the sheet. Keep the author's draft and the current conversation and destination. Use the local question on first opening. Neither action submits a question or requests a model preview.
+
+Capture the passage at activation. If the conversation is still loading, finish that one request against the same saved revision or explain why it could not be attached. Never replay it after a failed load, cancellation or loss of access. Ask may focus a question that already includes the passage once. Preserve omissions, whole-clause attachments and specialist tasks. Explain any conflict and leave the previous scope intact. Adding a new passage invalidates any earlier model preview.
+
 | Group | Actions |
 | --- | --- |
 | Understand | [Ask AI](assistant.md#ast-005), Explain, [Translate](#ux-002), [Show references](connections.md#lnk-007) |
@@ -175,6 +179,8 @@ Put **Quote in chat**, **Ask about selection** and **Compare** next to the selec
 | Collaborate | [Add comment or mark for review](drafting.md#doc-013) |
 
 **Acceptance.** Right-click a selected sentence without replacing the selection. Ask AI opens a session anchored to that sentence. Quote three passages in succession, remove the middle one and inspect both remaining passages by keyboard. A clause-wide check labels the wider scope before execution. Opening or dismissing the menu makes no model call or edit. Escape restores focus. Readers cannot rewrite text. Keep standard copy and paste available where permitted.
+
+**Selection checks.** Delay the first chat load, quote a deadline and move the caret before the response. Only the captured deadline appears. Ask about another passage and type directly into the question. Repeat on a tablet and with a model preview open. Verify no submission, no change of destination and no change to the contract.
 
 <a id="ux-012"></a>
 ### UX-012 · M0 · verified · Insert structured content with slash commands
