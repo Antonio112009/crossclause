@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useTranslations } from "next-intl"
 import { CheckCircle2, ChevronRight, CircleHelp, TriangleAlert } from "lucide-react"
+import { lostProtection } from "@/lib/playbook-dashboard"
 import type { Assessment, PlaybookEvidence } from "@/lib/playbook-intelligence"
 import type { IntelligenceAccess } from "./playbook-intelligence"
 import { Button } from "./ui/button"
@@ -40,8 +41,8 @@ export function PlaybookFindings({ findings, criteria, browse, selection, before
         (finding.verdict === "supported" ? "resolved" : "remaining")
       return <article key={finding.criterion} className="pi-finding" data-pi-finding={finding.verdict}>
         {old && <div data-pe-change={change} className="pe-change">
-          <strong>{repair("change." + change)}</strong>
-          <small>{t("verdict." + old.verdict)} → {t("verdict." + finding.verdict)}</small>
+          <strong>{lostProtection(old, finding) ? pb("dashboard.loss") : repair("change." + change)}</strong>
+          <small>{t("verdict." + old.verdict)}{old.severity !== "none" && " · " + pb("severity." + old.severity)} → {t("verdict." + finding.verdict)}{finding.severity !== "none" && " · " + pb("severity." + finding.severity)}</small>
         </div>}
         <strong className="pb-step"><Icon size={16} aria-hidden="true" />{t("verdict." + finding.verdict)}
           {finding.severity !== "none" && " · " + pb("severity." + finding.severity)}</strong>
