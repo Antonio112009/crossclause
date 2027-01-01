@@ -23,7 +23,7 @@ import { ChatSources } from "@/components/chat-sources"
 import { SmartMemory } from "@/components/smart-memory"
 import type { RunContractTest } from "@/lib/contract-tests"
 import { ResearchEvidence } from "@/components/legal-research"
-import { ChatClauseContext, type AttachedClause, type ChatClause } from "./chat-clause-context"
+import { ChatClauseContext, nextAttachment, type AttachedClause, type ChatClause } from "./chat-clause-context"
 import { AgentReview, matchesEdit, ReviewLink } from "@/components/agent-review"
 import { AgreementReview, recordReviewDecision } from "@/components/agreement-review"
 import { DisputeSimulation, type SimulationSeed } from "@/components/dispute-simulation"
@@ -171,6 +171,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const [decisionProblem, setDecisionProblem] = useState<{ id: string; status: "invalid" | "stale" | "unavailable" }>()
   const [modelMode, setModelMode] = useState(false)
   const [modelDrafts, setModelDrafts] = useState<Record<string, ModelDraft>>({})
+  const parkedQuestions = useRef(new Map<string, ModelDraft>())
   const [attackSession, setAttackSession] = useState<string>()
   const [attackDrafts, setAttackDrafts] = useState<Record<string, ModelDraft | undefined>>({})
   const [search, setSearch] = useState("")
@@ -198,8 +199,9 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const canSimulate = Boolean(modelOptions?.simulation && contractHref && current && !restoring)
   const draft = current ? drafts[current.id] ?? "" : ""
   const attachment = current && attachments[current.id]
-  const outdated = !!attachment && attachment.revision !== revision
-  const attachedId = outdated ? undefined : attachment?.id
+  const included = attachment?.pin === "omitted" ? undefined : attachment
+  const outdated = !!included && included.revision !== revision
+  const attachedId = outdated ? undefined : included?.id
   const text = draft.trim()
   const needle = search.trim().toLocaleLowerCase()
   const visible = current?.messages.filter((message, index, all) =>
@@ -265,10 +267,17 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     modelDraft?.agent ? "edit" : "question"
   const taskLabel = { attack: attackT("action"), review: reviewT("action"), research: researchT("action"),
     edit: modelT("agent"), question: questionLabel }
+  function resumeQuestion(session: string) {
+    const parked = parkedQuestions.current.get(session)
+    parkedQuestions.current.delete(session)
+    return parked
+  }
   function chooseTask(next: typeof task) {
     if (!current || !modelOptions || busy) return
     if (next === "attack") return startAttack()
     const previous = modelDrafts[current.id]
+    // Specialist tasks never inherit a pin or consume a pending omission.
+    if (next !== "question" && previous?.attachment?.pin) parkedQuestions.current.set(current.id, previous)
     const question = draftQuestion(previous)
     let value: ModelDraft
     if (next === "review") {
@@ -278,8 +287,8 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     } else if (next === "edit" && agentField) {
       value = { question, purpose: "drafting", agent: true, field: agentField }
     } else {
-      value = previous && !previous.agent && !previous.consistency ? previous :
-        { question, purpose: modelOptions.purposes[0], field: "question" }
+      value = resumeQuestion(current.id) ?? (previous && !previous.agent && !previous.consistency ? previous :
+        { question, purpose: modelOptions.purposes[0], field: "question" })
     }
     setAttackSession(undefined)
     setModelDrafts(previous => ({ ...previous, [current.id]: value }))
@@ -621,7 +630,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
       if (request.signal.aborted) return
       if (updated.id !== current.id) throw Error("unexpected_conversation")
       submissions.current.delete(current.id)
-      setAttachments(previous => ({ ...previous, [current.id]: undefined }))
+      setAttachments(previous => ({ ...previous, [current.id]: nextAttachment(attachment) }))
       setSearch("")
       setSearching(false)
       setReviewTurn(undefined)
@@ -900,7 +909,14 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                 if (attacking) {
                   setAttackDrafts(previous => ({ ...previous, [session.id]: undefined }))
                   setAttackSession(undefined)
-                } else setModelDrafts(previous => ({ ...previous, [session.id]: { question: "", purpose: modelDraft.purpose, field: "question" } }))
+                } else {
+                  const pin = nextAttachment(modelDraft.attachment)
+                  const next: ModelDraft = resumeQuestion(session.id) ?? {
+                    question: "", purpose: modelDraft.purpose, field: pin ? "clause" : "question",
+                    attachment: pin && { ...pin, retainedAt: undefined },
+                  }
+                  setModelDrafts(previous => ({ ...previous, [session.id]: next }))
+                }
                 setSearch("")
                 setSearching(false)
                 const answer = session.messages.at(-1)
