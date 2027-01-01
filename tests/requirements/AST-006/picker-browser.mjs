@@ -108,6 +108,7 @@ try {
   await model.evaluate(el => el.setSelectionRange(0, 0))
   await model.press("@")
   await search.fill("2")
+  assert.equal(await picker.getByRole("button", { name: "Company rules", exact: true }).count(), 0)
   await page.keyboard.down("Enter")
   await source.waitFor()
   assert.match(await source.getAttribute("href"), /clause=payment$/)

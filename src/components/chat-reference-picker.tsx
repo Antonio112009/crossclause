@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react"
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { Popover } from "@base-ui/react/popover"
 import type { Editor } from "@tiptap/react"
-import { ArrowLeft, ArrowUpRight, FileText, Plus, Quote, Search, X } from "lucide-react"
+import { ArrowLeft, ArrowUpRight, BookOpenCheck, FileText, Plus, Quote, Search, X } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { editorDocument, type ClauseId, type OrderedDraft } from "@/lib/contract"
@@ -17,6 +17,9 @@ import { chatClauseLimit } from "@/lib/chat-clauses"
 import { appendClause, type ClauseSet } from "./chat-clause-context"
 import { quoteProblem, selectedPassage, type QuoteProblem, type QuoteSet, type SelectedPassage } from "./chat-quotes"
 import { ChatRevisionChoice, useChatRevision } from "./chat-revision-choice"
+import { ChatRulePicker } from "./chat-rule-picker"
+import { navigatePicker } from "./chat-picker-navigation"
+import type { LoadRules } from "@/lib/chat-rules"
 import type { ChatSelection } from "./chat-citation"
 
 type Props = {
@@ -26,6 +29,7 @@ type Props = {
   href: string
   prompt: RefObject<HTMLTextAreaElement | null>
   loadRevision?: LoadScenarioBasis
+  rules?: { conversation: string; load: LoadRules }
   model?: boolean
   passages?: QuoteSet
   attached?: ClauseSet
@@ -93,7 +97,7 @@ export function ChatReferencePicker(props: Props) {
   </Popover.Root>
 }
 
-function PickerContents({ editor, draft: latest, revision: head, href, prompt, loadRevision, model, passages, attached, attach, search }:
+function PickerContents({ editor, draft: latest, revision: head, href, prompt, loadRevision, rules, model, passages, attached, attach, search }:
   Props & { search: RefObject<HTMLInputElement | null> }) {
   const t = useTranslations("documentChat.picker")
   const chat = useTranslations("documentChat")
@@ -105,6 +109,7 @@ function PickerContents({ editor, draft: latest, revision: head, href, prompt, l
   const { draft, revision, choose, failed } = useChatRevision(latest, head, locked, loadRevision)
   const quotesOnly = !!passages
   const [query, setQuery] = useState("")
+  const [rulesOpen, setRulesOpen] = useState(false)
   const [choice, setChoice] = useState<Choice>()
   const [problem, setProblem] = useState<QuoteProblem>()
   const [selection] = useState(() => {
@@ -133,7 +138,7 @@ function PickerContents({ editor, draft: latest, revision: head, href, prompt, l
         preview.scrollTop = Math.max(0, first.getBoundingClientRect().bottom - preview.getBoundingClientRect().bottom + 8)
       }
     } else search.current?.focus()
-  }, [choice, search])
+  }, [choice, search, rulesOpen])
 
   function show(next?: Choice) {
     setChoice(next)
@@ -159,34 +164,14 @@ function PickerContents({ editor, draft: latest, revision: head, href, prompt, l
     prompt.current?.focus()
   }
 
-  function navigate(event: KeyboardEvent) {
-    if (event.nativeEvent.isComposing) return
-    if (event.key === "Enter" && event.repeat) {
-      event.preventDefault()
-      return
-    }
-    if (event.key === "Escape") {
-      event.preventDefault()
-      event.stopPropagation()
-      close.current?.click()
-      return
-    }
-    if (choice || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
-    if (event.target !== search.current && !results.current?.contains(event.target as Node)) return
-    const items = [...(results.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])]
-    const index = items.indexOf(event.target as HTMLButtonElement)
-    if (event.key === "Enter" && event.target === search.current) {
-      event.preventDefault()
-      items[0]?.click()
-    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault()
-      const next = event.key === "ArrowDown" ? items[index + 1] : index === -1 ? items.at(-1) : items[index - 1]
-      if (next) next.focus()
-      else search.current?.focus()
-    }
-  }
+  if (rules && !model && rulesOpen) return <ChatRulePicker {...rules} revision={head} href={href}
+    back={() => setRulesOpen(false)} inspect={revision === head ? id => {
+      if (!rows.some(row => row.id === id)) return
+      setRulesOpen(false)
+      show({ id })
+    } : undefined} />
 
-  return <div className="chat-picker-body" onKeyDown={navigate}>
+  return <div className="chat-picker-body" onKeyDown={event => navigatePicker(event, search, results, close)}>
     <div>
       <div className="chat-tool-search">
         {choice ? <Button type="button" size="sm" variant="ghost" className="justify-self-start"
@@ -204,7 +189,13 @@ function PickerContents({ editor, draft: latest, revision: head, href, prompt, l
           <X aria-hidden="true" />
         </Popover.Close>
       </div>
-      {!choice && !locked && loadRevision && head > 1 && <ChatRevisionChoice head={head} revision={revision} choose={choose} />}
+      {!choice && <div className="flex flex-wrap items-center justify-between">
+        {!locked && loadRevision && head > 1 && <ChatRevisionChoice head={head} revision={revision} choose={choose} />}
+        {rules && !model && revision > 0 && <Button type="button" variant="ghost" size="sm" className="m-1 text-primary"
+          onClick={() => setRulesOpen(true)}>
+          <BookOpenCheck aria-hidden="true" data-icon="inline-start" />{chat("rules.title")}
+        </Button>}
+      </div>}
     </div>
     {row ? <div className="chat-picker-preview">
       <div className="chat-picker-meta">

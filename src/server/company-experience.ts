@@ -43,6 +43,10 @@ async function latestRules(client: PoolClient, organisationId: string, activeOnl
   return rows.map(row => row.rule)
 }
 
+export function activeExperienceRules(client: PoolClient, organisationId: string) {
+  return latestRules(client, organisationId, true)
+}
+
 async function appendRule(
   client: PoolClient, scope: ContractScope, command: Exclude<ExperienceCommand, { action: "read" }>,
 ): Promise<boolean> {
@@ -119,7 +123,7 @@ export async function recordCompanyChecks(
 ): Promise<void> {
   await client.query("SELECT pg_advisory_xact_lock_shared(hashtextextended('company-experience:' || $1::uuid::text, 0))",
     [scope.organisationId])
-  const rules = await latestRules(client, scope.organisationId, true)
+  const rules = await activeExperienceRules(client, scope.organisationId)
   if (!rules.length) return
   const evaluate = prepareExperience(draft)
   const records = rules.map(rule => ({ rule_id: rule.id, version: rule.version, ...evaluate(rule) }))

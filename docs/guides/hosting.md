@@ -124,6 +124,8 @@ Ask “Where else did we agree this?” or choose **Project search** in chat. En
 
 To compare a single match with your draft, choose **Compare with this agreement** below the result. Find your clause by number, heading or words. Select it to see both saved passages in a new tab. Press Escape in the picker to return to the same results.
 
+In local chat, open **+** or type **@**, then choose **Company rules**. Select an active rule to inspect the check recorded for the latest saved revision. Follow a clause link or inspect its wording before attaching it. A rule added or revised since the last save will have no result until the next save.
+
 Ask “Show clause 2” directly, or go to a clause and choose **Attach** beside the revision in the composer. Select its label to read the saved text. Moving around the document leaves that choice intact. Use the cross to remove it. Each local conversation keeps its own unsent choice. A successful send clears a one-off attachment. After another save, choose the current clause or keep the earlier wording for one question. See [revised attachments](../requirements/assistant.md#ast-006).
 
 For several related questions, choose **Pin in this chat** beside a saved clause. **Omit once** skips the clause until a question succeeds. Choose **Include now** to undo the omission. **Unpin clause** keeps an included clause for the current message only. Pins belong to the open editor and clear on reload. Local questions and model questions have separate pins. In a model question, omitting the clause also excludes history. Preview the input and cost again for each send. If you change provider, remove the clause and attach it again to use it with the new provider.

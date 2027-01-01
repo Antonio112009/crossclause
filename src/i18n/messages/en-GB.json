@@ -3208,6 +3208,18 @@
     "close": "Close switcher"
   },
   "documentChat": {
+    "rules": {
+      "title": "Company rules",
+      "back": "Back to clauses",
+      "list": "Back to rules",
+      "find": "Find an active rule",
+      "none": "No matching rules.",
+      "empty": "There are no active company rules.",
+      "loading": "Loading company rules…",
+      "error": "Could not load the current rules. Check your access and the saved revision.",
+      "unchecked": "This rule version has not run on this revision.",
+      "inspect": "Inspect clause {label}"
+    },
     "wording": {
       "title": "Wording in other agreements",
       "here": "Compare with this agreement",
