@@ -209,13 +209,15 @@ test('grouped notification verification combines every assigned file and rejects
 test('every group count runs each suite file once and separates the longest suites', t => {
   const {cwd, put} = fixture(t)
   const ids = Array.from({length:8}, (_, index) => 'ABC-00' + (index + 1))
-  put('docs/requirements/README.md', '| ABC | [Test](one.md) |\n| COL | [Collaboration](two.md) |')
+  put('docs/requirements/README.md', '| ABC | [Test](one.md) |\n| COL | [Collaboration](two.md) |\n| AST | [Assistant](three.md) |')
   const section = id => `<a id="${id.toLowerCase()}"></a>\n### ${id} · M0 · draft · Example\n\n**Acceptance.** Test\n`
   put('docs/requirements/one.md', ids.map(section).join('\n'))
   put('docs/requirements/two.md', section('COL-005'))
+  put('docs/requirements/three.md', section('AST-001'))
   const expected = []
   // The last requirement has no suite.
   for (const [id, files] of [...ids.slice(0, -1).map(id => [id, ['unit.test.mjs']]),
+    ['AST-001', Array.from({length:9}, (_,i)=>i+'.test.mjs')],
     ['COL-005', ['a.test.mjs', 'b.test.mjs', 'c.test.mjs']]]) {
     mkdirSync(join(cwd, 'tests/requirements', id), {recursive:true})
     for (const file of files) {
@@ -239,11 +241,18 @@ test('every group count runs each suite file once and separates the longest suit
       return JSON.parse(readFileSync(join(cwd, directory, `group-${index + 1}.json`), 'utf8')).observations
     })
     assert.deepEqual(groups.flat().flatMap(({id, files}) => files.map(file => id + '/' + file)).sort(), expected.toSorted())
+    for (const group of groups) {
+      const assistant = group.filter(item=>item.id==='AST-001')
+      assert.equal(assistant.length,1)
+      assert(assistant[0].files.length<=Math.ceil(9/total))
+    }
     assert(!groups.some(group => ['ABC-001', 'ABC-002'].every(id => group.some(row => row.id === id))))
     const together = groups.map(group => group.map(row => row.id)).find(group => group.includes('ABC-003'))
     assert.equal(together.indexOf('ABC-003'), together.indexOf('ABC-004') + 1)
     assert(together.includes('ABC-004'))
     run('--combine-groups', String(total), directory)
+    const report = JSON.parse(readFileSync(join(cwd,'.verification/latest.json'),'utf8'))
+    assert.equal(report.rows.find(row=>row.id==='AST-001').counts.pass,9)
   }
 })
 

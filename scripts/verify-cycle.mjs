@@ -70,10 +70,11 @@ async function observe(row) {
   const env = {...process.env, CROSSCLAUSE_REQUIREMENT_ID:row.id}
   delete env.NODE_TEST_CONTEXT
   const orderedNotifications = row.id === 'COL-005' && env.CROSSCLAUSE_EXPECTED_BUILD_ID
-  const retentionSlots = row.id === 'OPS-005' && env.CROSSCLAUSE_EXPECTED_BUILD_ID ? '2' : '1'
+  const parallel = row.id === 'OPS-005' || (row.id === 'AST-001' && !row.assignedFiles)
+  const slots = parallel && env.CROSSCLAUSE_EXPECTED_BUILD_ID ? '2' : '1'
   const runner = orderedNotifications
     ? ['./scripts/run-notification-tests.mjs', '2']
-    : ['--test', '--test-concurrency=' + retentionSlots, '--test-reporter=./scripts/test-results.mjs']
+    : ['--test', '--test-concurrency=' + slots, '--test-reporter=./scripts/test-results.mjs']
   const began = performance.now()
   const result = await runRequirementSuite([
     ...runner, ...files.map(file => join(dir,file)),
@@ -155,18 +156,20 @@ function workflowIdentity() {
 function balancedGroups(rows, total) {
   const {seconds, firstGroupSeconds, unmeasuredSeconds, runsAfter = {}} = JSON.parse(read(join(root, 'scripts/suite-seconds.json')))
   const groups = Array.from({length:total}, (_, index) => ({seconds:index ? 0 : firstGroupSeconds, rows:[]}))
-  const notification = rows.find(row => row.id === 'COL-005')
-  const notificationFiles = notification ? suiteFiles(notification) : []
-  for (const [index, group] of groups.entries()) {
-    const assignedFiles = notificationFiles.filter((_file, position) => position % total === index)
-    if (!assignedFiles.length) continue
-    group.rows.push({...notification, assignedFiles})
-    group.seconds += (seconds['COL-005'] ?? unmeasuredSeconds) * assignedFiles.length / notificationFiles.length
+  const split = new Set(['COL-005','AST-001'])
+  for (const row of rows.filter(row => split.has(row.id))) {
+    const files = suiteFiles(row)
+    for (const [index, group] of groups.entries()) {
+      const assignedFiles = files.filter((_file, position) => position % total === index)
+      if (!assignedFiles.length) continue
+      group.rows.push({...row, assignedFiles})
+      group.seconds += (seconds[row.id] ?? unmeasuredSeconds) * assignedFiles.length / files.length
+    }
   }
   const withSuite = rows.filter(row => suiteFiles(row).length)
   groups[0].rows.push(...rows.filter(row => !withSuite.includes(row)))
   const expected = row => seconds[row.id] ?? unmeasuredSeconds
-  const partitioned = withSuite.filter(row => row !== notification)
+  const partitioned = withSuite.filter(row => !split.has(row.id))
   const follows = row => partitioned.some(earlier => earlier.id === runsAfter[row.id])
   // A suite that reuses another suite's Docker layers stays on the same runner and starts after it.
   const longestFirst = partitioned.filter(row => !follows(row)).map(row => {
@@ -198,7 +201,7 @@ async function writeGroup(rows, group, total, directory) {
   if (observations.some(observation => observation.reason)) process.exitCode = 1
 }
 
-function combineNotificationPartitions(earlier, later) {
+function combinePartitions(earlier, later) {
   const counts = earlier.counts && later.counts && {
     pass:earlier.counts.pass + later.counts.pass,
     fail:earlier.counts.fail + later.counts.fail,
@@ -231,10 +234,10 @@ function readGroups(rows, total, directory) {
       let observation = result.observations[rowIndex]
       checkObservation(row, observation, row.assignedFiles ?? suiteFiles(row))
       if (row.assignedFiles && observation.counts?.pass === 0 && !observation.counts.skipped && !observation.reason) {
-        observation = {...observation, reason:'Notification partition produced no labelled results'}
+        observation = {...observation, reason:row.id+' partition produced no labelled results'}
       }
       const earlier = observations.get(row.id)
-      observations.set(row.id, earlier ? combineNotificationPartitions(earlier, observation) : observation)
+      observations.set(row.id, earlier ? combinePartitions(earlier, observation) : observation)
     }
   }
   return {observations, started, source:{workflowRun, commit}}
