@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { diffClauseWording } from "../lib/clause-wording-diff.ts"
 import { resolveChatQuotes, type ChatRange } from "../lib/chat-quotes.ts"
-import type { OrderedDraft } from "../lib/contract.ts"
+import { resolveChatClauses } from "../lib/chat-clauses.ts"
+import type { ChatPassage } from "../lib/document-conversation.ts"
+import type { ClauseId, OrderedDraft } from "../lib/contract.ts"
 
 function differences(before: string, after: string) {
   const changes = diffClauseWording(before, after)
@@ -23,19 +25,31 @@ function differences(before: string, after: string) {
 
 export function localQuoteAnswer(draft: OrderedDraft, revision: number, question: string, ranges: ChatRange[]) {
   const resolved = resolveChatQuotes(draft, revision, ranges)
-  if (!resolved) return null
-  const { quotes, passages } = resolved
+  return resolved && describeWording(question, resolved.quotes, resolved.passages, false)
+}
+
+export function localClauseAnswer(draft: OrderedDraft, revision: number, question: string, clauses: ClauseId[]) {
+  const resolved = resolveChatClauses(draft, revision, clauses)
+  return resolved && describeWording(question, resolved.wording, resolved.passages, true)
+}
+
+function describeWording(question: string, quotes: { text: string }[], passages: ChatPassage[], wholeClauses: boolean) {
   const ru = /\p{Script=Cyrillic}/u.test(question)
   const compare = /\b(?:compare|differences?|different|same|match|changed)\b|сравн|отлич|разниц|совпада/iu.test(question)
   const show = /\b(?:show|quote|read)\b|покаж|прочит|цитир/iu.test(question)
   const header: string[] = []
   if (compare && quotes.length > 1) {
     const groups = Map.groupBy(quotes.keys(), index => quotes[index].text)
-    if (groups.size === 1) header.push(ru ? "Текст цитат совпадает." : "The wording is identical.")
+    const subject = wholeClauses ? "пунктов" : "цитат"
+    if (groups.size === 1) header.push(ru ? "Текст " + subject + " совпадает." : "The wording is identical.")
     else {
-      header.push(ru ? "Текст цитат различается." : "The wording differs.")
+      header.push(ru ? "Текст " + subject + " различается." : "The wording differs.")
       for (const group of groups.values()) {
-        if (group.length > 1) header.push((ru ? "Совпадают цитаты " : "Identical quotes ") + group.map(i => i + 1).join(", "))
+        if (group.length > 1) {
+          const prefix = wholeClauses ? (ru ? "Совпадают вложения " : "Identical attachments ") :
+            (ru ? "Совпадают цитаты " : "Identical quotes ")
+          header.push(prefix + group.map(i => i + 1).join(", "))
+        }
       }
       if (quotes.length === 2) {
         const diff = differences(quotes[0].text, quotes[1].text)
@@ -43,7 +57,10 @@ export function localQuoteAnswer(draft: OrderedDraft, revision: number, question
       }
     }
   } else if (compare) header.push(ru ? "Для сравнения добавьте вторую цитату." : "Attach a second quote to compare wording.")
-  else if (!show || /\b(?:clause|checks?|links?)\b|пункт|проверк|ссылк/iu.test(question)) {
+  else if (wholeClauses) {
+    if (!show) header.push(ru ? "Локально я могу показать и сравнить текст выбранных пунктов." :
+      "I can show and compare the selected clauses locally.")
+  } else if (!show || /\b(?:clause|checks?|links?)\b|пункт|проверк|ссылк/iu.test(question)) {
     header.push(ru ? "Локально я могу показать и сравнить только текст прикреплённых цитат." :
       "With quotes attached I can only show and compare their wording locally.")
   }
@@ -61,10 +78,13 @@ export function localQuoteAnswer(draft: OrderedDraft, revision: number, question
     return (i + 1) + ". " + passages[i].label + " · " + excerpt
   }).join("\n\n")
   const compose = (body: string) => [...header, body].join("\n\n")
-  let answer = compose(lines(500))
+  const initial = wholeClauses ? 4000 : 500
+  let answer = compose(lines(initial))
   if (Array.from(answer).length > 4000) {
-    header.push(ru ? "Цитаты сокращены. Откройте ссылки, чтобы увидеть полный текст." :
-      "Quotes shortened. Open the links for the full wording.")
+    header.push(wholeClauses ? (ru ? "Пункты сокращены. Откройте ссылки, чтобы увидеть полный текст." :
+      "Clauses shortened. Open the links for the full wording.") :
+      (ru ? "Цитаты сокращены. Откройте ссылки, чтобы увидеть полный текст." :
+        "Quotes shortened. Open the links for the full wording."))
     const available = 4000 - Array.from(compose(lines(0))).length
     answer = compose(lines(Math.floor(available / quotes.length)))
   }

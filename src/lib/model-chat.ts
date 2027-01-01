@@ -4,6 +4,7 @@ import type { AiField, AiPurpose, AiRoutes } from "./ai-policy.ts"
 import type { ResearchSnapshot, ResearchTopic } from "./legal-research.ts"
 import type { Conversation } from "./document-conversation.ts"
 import type { ChatRange } from "./chat-quotes.ts"
+import type { ClauseId } from "./contract.ts"
 
 export const openAiModels = ["gpt-6.2-sol", "gpt-6.3-astra"] as const
 export const reasoningDepths = ["auto", "low", "medium", "high"] as const
@@ -52,6 +53,7 @@ export type ModelQuestion = {
   field: Exclude<AiField, "history" | "negotiation" | "deal">
   revision: number
   clause?: string
+  clauses?: ClauseId[]
   quotes?: ChatRange[]
   quoteHead?: number
   question: string
@@ -72,6 +74,7 @@ export type ModelUsage = {
 }
 export type ModelResult =
   | { status: "preview"; model: string; provider: string; origin: string; depth: ReasoningDepth; bytes: number; input: string; instructions: string
-      maxPence: number; pencePerDollar: number; approval: string; historyCount: number; research?: ResearchSnapshot; clauseCount?: number }
+      maxPence: number; pencePerDollar: number; approval: string; historyCount: number; research?: ResearchSnapshot; clauseCount?: number
+      wholeSelection?: true }
   | { status: "answered"; conversation: Conversation }
   | { status: "denied" | "budget" | "size" | "retention" | "expired" | "duplicate" | "unavailable" | "uncertain" | "withheld" | "invalidEdits" | "researchScope" | "researchUnavailable" | "invalidResearch" | "reviewScope" | "invalidReview" }

@@ -9,6 +9,7 @@ import { depthFor, modelFor, openAiModels, reasoningDepths, type ModelChatOption
 import { excerpt, isClauseId, readDraft, targetTitle, type OrderedDraft } from "../lib/contract.ts"
 import { clauseOutline } from "../lib/clause-hierarchy.ts"
 import { rangeKey, resolveChatQuotes, validChatRanges } from "../lib/chat-quotes.ts"
+import { resolveChatClauses, validChatClauses } from "../lib/chat-clauses.ts"
 import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import { prepareAiReservation, readProjectAiPolicy, settleAiRun } from "./ai-policy.ts"
@@ -88,6 +89,13 @@ async function savedContext(pool: Pool, scope: ContractScope, input: ModelQuesti
     if (!row.draft) return null
     const savedBasis = { head: row.head_revision, created: row.created }
     const draft = task?.projected ?? readDraft(row.draft)
+    if (input.clauses) {
+      const wholeSelection = input.clauses.length === draft.order.length
+      if (wholeSelection && !permitted.includes("document")) return null
+      const selected = resolveChatClauses(draft, input.revision, input.clauses)
+      if (!selected) return null
+      return { previous, ...selected, wholeSelection, savedBasis: { ...savedBasis, clauses: input.clauses } }
+    }
     if (input.quotes) {
       const resolved = resolveChatQuotes(draft, input.revision, input.quotes)
       if (!resolved) return null
@@ -109,7 +117,7 @@ async function savedContext(pool: Pool, scope: ContractScope, input: ModelQuesti
 
 function isQuestion(input: ModelQuestion) {
   return input && typeof input === "object" && !Array.isArray(input) &&
-    Object.keys(input).every(key => ["conversation", "includeHistory", "agent", "research", "consistency", "attack", "route", "depth", "purpose", "field", "clause", "quotes", "quoteHead", "question", "revision"].includes(key)) &&
+    Object.keys(input).every(key => ["conversation", "includeHistory", "agent", "research", "consistency", "attack", "route", "depth", "purpose", "field", "clause", "clauses", "quotes", "quoteHead", "question", "revision"].includes(key)) &&
     typeof input.conversation === "string" && validUuid(input.conversation) &&
     (input.attack === undefined || (input.consistency === true && validAttack(input.attack))) &&
     (input.consistency === undefined || (input.consistency === true && input.purpose === "review" &&
@@ -124,8 +132,11 @@ function isQuestion(input: ModelQuestion) {
     aiPurposes.includes(input.purpose) && ["question", "clause", "document"].includes(input.field) &&
     (input.quoteHead === undefined || (input.field === "clause" && !input.agent && Number.isSafeInteger(input.quoteHead) &&
       input.quoteHead >= input.revision && input.quoteHead <= 2_147_483_647)) &&
-    (input.quotes === undefined ? (input.field === "clause" ? isClauseId(input.clause) : input.clause === undefined) :
-      input.field === "clause" && input.clause === undefined && !input.agent && !input.includeHistory && validChatRanges(input.quotes)) &&
+    (input.clauses === undefined && input.quotes === undefined ?
+      (input.field === "clause" ? isClauseId(input.clause) : input.clause === undefined) :
+      input.field === "clause" && input.clause === undefined && !input.agent && !input.includeHistory &&
+      (input.clauses === undefined ? validChatRanges(input.quotes) :
+        input.quotes === undefined && input.quoteHead !== undefined && validChatClauses(input.clauses))) &&
     Number.isSafeInteger(input.revision) && input.revision >= 1 && input.revision <= 2_147_483_647 &&
     typeof input.question === "string" && input.question.trim() && !input.question.includes("\0") && input.question.length <= 6000
 }
@@ -194,9 +205,10 @@ export async function runModelQuestion(
   const context = await savedContext(pool, scope, input, policy.fields, compatible ? [route] : openAiModels, task)
   if (!context) return { status: "denied" }
   const { wording, previous, passages, savedBasis } = context
+  const wholeSelection = "wholeSelection" in context && context.wholeSelection
   // An ordinary document question always means the latest agreement. Only
   // a coordinated recheck can price a prospective revision before it exists.
-  if (!coordinated && input.field === "document" && input.revision !== savedBasis?.head) return { status: "expired" }
+  if (!coordinated && (input.field === "document" || wholeSelection) && input.revision !== savedBasis?.head) return { status: "expired" }
   if (input.field === "clause" && (input.quoteHead ?? input.revision) !== savedBasis?.head) return { status: "expired" }
   const drafting = !recheck && policy.purposes.includes("drafting")
   if (input.consistency && (!Array.isArray(wording) || wording.filter(clause => clause.text.trim()).length < 2)) {
@@ -241,6 +253,7 @@ export async function runModelQuestion(
   })
   // Track inherited categories too. Narrowing a grant also excludes descendants of an earlier broad exchange.
   const used = new Set<AiField>(["question", input.field])
+  if (wholeSelection) used.add("document")
   if (previous.length) used.add("history")
   for (const turn of previous) for (const field of turn.fields) used.add(field)
   const fields = [...used]
@@ -267,6 +280,7 @@ export async function runModelQuestion(
     const { id, issued } = coordinated?.issuance ?? { id: randomUUID(), issued: String(Date.now()) }
     return { status: "preview", model, provider, origin, depth, instructions, input: content, bytes, maxPence, pencePerDollar: rate, historyCount: previous.length,
       ...(input.consistency && { clauseCount: context.ids?.length }),
+      ...(wholeSelection && { wholeSelection: true }),
       ...(research && { research }), approval: [id, issued, sign(id, issued)].join(".") }
   }
   if (typeof approval !== "string" || approval.length > 120) return { status: "expired" }

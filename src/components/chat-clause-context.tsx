@@ -7,36 +7,53 @@ import { useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { targetTitle, type ClauseId, type OrderedDraft } from "@/lib/contract"
 import { clauseOutline } from "@/lib/clause-hierarchy"
+import { chatClauseLimit } from "@/lib/chat-clauses"
 import type { ChatPassage } from "@/lib/document-conversation"
 import type { ResearchTopic } from "@/lib/legal-research"
 import { useTargetLabel } from "./use-target-label"
 
 export type ChatClause = { id: ClauseId; label: string; topic?: ResearchTopic }
-export type AttachedClause = ChatClause & { revision: number; pin?: "included" | "omitted"; retainedAt?: number }
+type ClauseItem = ChatClause & { pin?: "included" | "omitted" }
+export type ClauseSet = { items: ClauseItem[]; revision: number; retainedAt?: number; destination?: string; total?: number }
 
-// A skipped turn counts only when the answer arrives. Preserve the original source.
-export function nextAttachment<T extends AttachedClause>(attachment?: T): T | undefined {
-  return attachment?.pin ? { ...attachment, pin: "included", retainedAt: undefined } : undefined
+export function appendClause(set: ClauseSet | undefined, clause: ChatClause, revision: number): ClauseSet {
+  if (!set) return { items: [clause], revision }
+  if (revision !== set.revision || set.items.length >= chatClauseLimit || set.items.some(item => item.id === clause.id)) return set
+  return { ...set, items: [...set.items, clause] }
 }
 
-export function needsClauseChoice(attachment: AttachedClause, revision: number) {
-  return attachment.revision !== revision && attachment.retainedAt !== revision
+export function includedClauses(set?: ClauseSet) {
+  return set?.items.filter(item => item.pin !== "omitted").map(item => item.id)
+}
+
+// A skipped turn counts only when the answer arrives. Preserve the original source.
+export function nextAttachment(set?: ClauseSet): ClauseSet | undefined {
+  const items = set?.items.filter(item => item.pin).map(item => ({ ...item, pin: "included" as const }))
+  return set && items?.length ? { ...set, items, retainedAt: undefined } : undefined
+}
+
+export function needsClauseChoice(attachment: ClauseSet, revision: number) {
+  const whole = attachment.total && attachment.total > 1 && includedClauses(attachment)?.length === attachment.total
+  return attachment.revision !== revision && (attachment.retainedAt !== revision || !!whole)
 }
 
 type RevisionProps = {
-  attachment: AttachedClause
+  attachment: ClauseSet
   revision: number
   disabled: boolean
-  change: (value?: AttachedClause) => void
+  change: (value?: ClauseSet) => void
 }
 
-function ClauseRevision({ attachment, revision, disabled, change, draft }: RevisionProps & { draft: OrderedDraft }) {
+function ClauseRevision({ attachment, revision, disabled, change, draft, whole }: RevisionProps & { draft: OrderedDraft; whole?: boolean }) {
   const t = useTranslations("documentChat")
   const model = useTranslations("modelChat")
   const label = useTargetLabel()
-  const { id, pin } = attachment
+  const { items } = attachment
   const outline = useMemo(() => clauseOutline(draft), [draft])
-  const current = outline.has(id) ? label(id, outline) + " · " + targetTitle(id, draft.clauses) : undefined
+  const missing = items.filter(({ id }) => !outline.has(id))
+  const current = missing.length ? undefined : items.map(({ id, pin }) => ({
+    id, pin, label: label(id, outline) + " · " + targetTitle(id, draft.clauses),
+  }))
   const notice = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     // A dismissed preview can leave the composer scrolled past the pin.
@@ -48,26 +65,27 @@ function ClauseRevision({ attachment, revision, disabled, change, draft }: Revis
     const top = source.getBoundingClientRect().top - bounds.top - 6
     const bottom = notice.current.getBoundingClientRect().bottom - bounds.bottom + 6
     area.scrollTop += Math.min(top, Math.max(0, bottom))
-  }, [id, revision])
+  }, [items, revision])
   return <div ref={notice} role="alert" className="chat-clause-choices grid min-w-0 gap-1">
-    <p>{current ? model("changedRevision", { revision }) : t("removedSource", { revision })}</p>
+    <p className="wrap-anywhere">{current ? model("changedRevision", { revision }) : items.length === 1 ?
+      t("removedSource", { revision }) : t("removedSources", { revision, clauses: missing.map(item => item.label).join(", ") })}</p>
     {current && <Button type="button" variant="outline" size="sm" disabled={disabled}
       className="h-auto min-h-7 min-w-0 whitespace-normal wrap-anywhere"
-      onClick={() => change({ id, pin, label: current, revision })}>
-      {t("useLatestClause", { clause: current })}
+      onClick={() => change({ items: current, revision, destination: attachment.destination })}>
+      {current.length === 1 ? t("useLatestClause", { clause: current[0].label }) : t("useLatestSet", { revision })}
     </Button>}
-    <Button type="button" variant="ghost" size="sm" disabled={disabled}
+    {whole ? <p>{t("wholeCurrent")}</p> : <Button type="button" variant="ghost" size="sm" disabled={disabled}
       className="h-auto min-h-7 min-w-0 whitespace-normal"
       onClick={() => change({ ...attachment, retainedAt: revision })}>
       {model("keepRevision", { revision: attachment.revision })}
-    </Button>
+    </Button>}
   </div>
 }
 
 // Focus is only a candidate. Local and provider drafts own independent attachments.
 export function ChatClauseContext({ clause, attachment, revision, disabled, model, canPin = true, change, browse, latest, documentPending }: {
   clause?: ChatClause
-  attachment?: AttachedClause
+  attachment?: ClauseSet
   revision: number
   disabled: boolean
   model?: boolean
@@ -75,47 +93,72 @@ export function ChatClauseContext({ clause, attachment, revision, disabled, mode
   browse: (passage: ChatPassage, origin: HTMLButtonElement) => void
   latest?: OrderedDraft
   documentPending: boolean
-  change: (value?: AttachedClause) => void
+  change: (value?: ClauseSet) => void
 }) {
   const t = useTranslations("documentChat")
   const provider = useTranslations("modelChat")
   const label = model ? provider("revision", { revision: attachment?.revision ?? revision }) :
     t("revision", { revision: attachment?.revision ?? revision })
   const attach = clause && t("attachClause", { clause: clause.label })
-  const inspect = attachment && t("openAttachment", { clause: attachment.label, revision: attachment.revision })
-  const omitted = attachment?.pin === "omitted"
-  const pinLabel = t(attachment?.pin ? "unpinClause" : "pinClause")
-  return <>
-    <div className="chat-clause-context" data-attached={attachment ? "" : undefined} data-pin={attachment?.pin}>
-      <p className={model ? "document-chat-speaker chat-model-scope" : "document-chat-scope"} title={attachment?.label}>
-        {attachment ? <Button type="button" variant="link" size="xs" disabled={disabled}
+  const scope = model ? "document-chat-speaker chat-model-scope" : "document-chat-scope"
+  const list = useRef<HTMLDivElement>(null)
+  const last = attachment?.items.at(-1)?.id
+  useLayoutEffect(() => {
+    // Keep a newly added item visible without moving the agreement or chat.
+    if (list.current) list.current.scrollTop = list.current.scrollHeight
+  }, [last])
+  if (!attachment) return <div className="chat-clause-context">
+    <p className={scope}>{label}</p>
+    {clause && <Button type="button" size="sm" variant="ghost" disabled={disabled}
+      title={attach} onClick={() => change({ items: [clause], revision })}>
+      <Paperclip data-icon="inline-start" aria-hidden="true" />
+      <span className="truncate">{attach}</span>
+    </Button>}
+  </div>
+  const count = attachment.items.filter(item => item.pin !== "omitted").length
+  const multiple = attachment.items.length > 1
+  const rows = attachment.items.map(item => {
+    const inspect = t("openAttachment", { clause: item.label, revision: attachment.revision })
+    const omitted = item.pin === "omitted"
+    const pinLabel = t(item.pin ? "unpinClause" : "pinClause")
+    const replace = (next?: ClauseItem) => {
+      const items = attachment.items.flatMap(entry => entry !== item ? [entry] : next ? [next] : [])
+      change(items.length ? { ...attachment, items } : undefined)
+    }
+    return <div className="chat-clause-context" key={item.id} data-attached="" data-pin={item.pin}
+      role="group" aria-label={item.label} data-clause-id={item.id}>
+      <p className={scope} title={item.label}>
+        <Button type="button" variant="link" size="xs" disabled={disabled}
           aria-label={inspect} title={inspect} className="h-auto min-h-6 max-w-full px-0 text-start whitespace-normal"
-          onClick={event => browse({ clause: attachment.id, label: attachment.label, revision: attachment.revision }, event.currentTarget)}>
-          <span className="line-clamp-2 min-w-0 wrap-anywhere">{label} · {attachment.label}</span>
+          onClick={event => browse({ clause: item.id, label: item.label, revision: attachment.revision }, event.currentTarget)}>
+          <span className="line-clamp-2 min-w-0 wrap-anywhere">{!multiple && label + " · "}{item.label}</span>
           <ArrowUpRight aria-hidden="true" />
-        </Button> : label}
+        </Button>
       </p>
-      {attachment?.pin && <Button type="button" size="sm" variant="ghost" className="chat-clause-toggle" disabled={disabled}
-        onClick={() => change({ ...attachment, pin: omitted ? "included" : "omitted" })}>
+      {item.pin && <Button type="button" size="sm" variant="ghost" className="chat-clause-toggle" disabled={disabled}
+        onClick={() => replace({ ...item, pin: omitted ? "included" : "omitted" })}>
         {t(omitted ? "includeNow" : "omitOnce")}
       </Button>}
-      {attachment && canPin && <Button type="button" size="icon-sm" variant="ghost" disabled={disabled}
-        aria-label={pinLabel} title={pinLabel} className={attachment.pin ? "bg-background" : undefined}
-        onClick={() => change(omitted ? undefined : { ...attachment, pin: attachment.pin ? undefined : "included" })}>
-        {attachment.pin ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}
+      {canPin && <Button type="button" size="icon-sm" variant="ghost" disabled={disabled}
+        aria-label={pinLabel} title={pinLabel} className={item.pin ? "bg-background" : undefined}
+        onClick={() => replace(omitted ? undefined : { ...item, pin: item.pin ? undefined : "included" })}>
+        {item.pin ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}
       </Button>}
-      {attachment ? <Button type="button" size="icon-sm" variant="ghost" disabled={disabled}
-        aria-label={t("removeClause")} title={t("removeClause")} onClick={() => change()}>
+      <Button type="button" size="icon-sm" variant="ghost" disabled={disabled}
+        aria-label={t("removeClause")} title={t("removeClause")} onClick={() => replace()}>
         <X aria-hidden="true" />
-      </Button> : clause && <Button type="button" size="sm" variant="ghost" disabled={disabled}
-        title={attach} onClick={() => change({ ...clause, revision })}>
-        <Paperclip data-icon="inline-start" aria-hidden="true" />
-        <span className="truncate">{attach}</span>
-      </Button>}
+      </Button>
     </div>
-    {omitted && <p className="document-chat-speaker" role="status">{t(model ? "omittedModel" : "omittedLocal")}</p>}
-    {!omitted && attachment && latest && (documentPending ? <p role="status">{t("clausePending")}</p> :
+  })
+  return <>
+    {multiple ? <>
+      <p className="document-chat-speaker" role="status">{label} · {count === 0 ? t("omittedSet") :
+        t(model ? "selectedModel" : "selectedLocal", { count, total: rows.length })}</p>
+      <div className="chat-clause-set" ref={list}>{rows}</div>
+    </> : rows}
+    {!multiple && count === 0 && <p className="document-chat-speaker" role="status">{t(model ? "omittedModel" : "omittedLocal")}</p>}
+    {count > 0 && latest && (documentPending ? <p role="status">{t("clausePending")}</p> :
       needsClauseChoice(attachment, revision) && <ClauseRevision draft={latest} attachment={attachment}
-        revision={revision} disabled={disabled} change={change} />)}
+        whole={model && count > 1 && count === attachment.total} revision={revision} disabled={disabled} change={change} />)}
   </>
 }

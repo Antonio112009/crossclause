@@ -13,7 +13,8 @@ import { contractLink } from "@/lib/contract-links"
 import { savedQuote } from "@/lib/chat-quotes"
 import { validClauseNoteRange } from "@/lib/clause-notes"
 import { useTargetLabel } from "./use-target-label"
-import type { AttachedClause } from "./chat-clause-context"
+import { chatClauseLimit } from "@/lib/chat-clauses"
+import type { ChatClause, ClauseSet } from "./chat-clause-context"
 import { selectedPassage, type QuoteProblem, type QuoteTarget, type SelectedPassage } from "./chat-quotes"
 
 type Props = {
@@ -24,7 +25,8 @@ type Props = {
   prompt: RefObject<HTMLTextAreaElement | null>
   target: RefObject<QuoteTarget | null>
   quotesOnly: boolean
-  attach: (clause: AttachedClause) => void
+  attached?: ClauseSet
+  attach: (clause: ChatClause) => void
 }
 
 type Choice = { id: ClauseId; passage?: SelectedPassage; paragraph?: number }
@@ -96,7 +98,7 @@ export function ChatReferencePicker(props: Props) {
   </Popover.Root>
 }
 
-function PickerContents({ editor, draft, revision, href, prompt, target, quotesOnly, attach, search }:
+function PickerContents({ editor, draft, revision, href, prompt, target, quotesOnly, attached, attach, search }:
   Props & { search: RefObject<HTMLInputElement | null> }) {
   const t = useTranslations("documentChat.picker")
   const chat = useTranslations("documentChat")
@@ -128,14 +130,20 @@ function PickerContents({ editor, draft, revision, href, prompt, target, quotesO
   if (numbered > 0) matches.unshift(...matches.splice(numbered, 1))
   const row = choice && rows.find(item => item.id === choice.id)
   const passage = choice?.passage
-  const parts = row && !passage ? paragraphs(editor, row.id) : []
+  const parts = row && !passage && !attached ? paragraphs(editor, row.id) : []
+  const unavailable = attached?.items.some(item => item.id === row?.id) ? t("already") :
+    attached && attached.items.length >= chatClauseLimit ? t("limit", { count: chatClauseLimit }) : undefined
 
   useLayoutEffect(() => {
     if (choice) {
-      const first = controls.current?.querySelector("button") ?? close.current
+      // After confirmation the attached item becomes a duplicate while the
+      // picker closes. Only a new choice should move focus into the popup.
+      const control = controls.current?.querySelector<HTMLButtonElement>("button:enabled")
+      const first = control ?? close.current
       first?.focus({ preventScroll: true })
       const preview = controls.current?.parentElement
-      if (preview && first) {
+      if (preview && !control) preview.scrollTop = preview.scrollHeight
+      else if (preview && first) {
         preview.scrollTop = 0
         preview.scrollTop = Math.max(0, first.getBoundingClientRect().bottom - preview.getBoundingClientRect().bottom + 8)
       }
@@ -148,13 +156,13 @@ function PickerContents({ editor, draft, revision, href, prompt, target, quotesO
   }
 
   function confirm() {
-    if (!row) return
+    if (!row || unavailable) return
     if (passage) {
       const result = target.current?.({ ...passage, ask: false, revision })
       if (!result || typeof result === "string") return setProblem(result ?? "quoteConflict")
     } else {
       if (quotesOnly) return
-      attach({ id: row.id, label: label(row.id, outline) + " · " + row.heading, revision })
+      attach({ id: row.id, label: label(row.id, outline) + " · " + row.heading })
     }
     close.current?.click()
     prompt.current?.focus()
@@ -214,9 +222,10 @@ function PickerContents({ editor, draft, revision, href, prompt, target, quotesO
       {passage && <p>{choice.paragraph ? t("paragraph", { number: choice.paragraph }) : t("selection")}</p>}
       {(!quotesOnly || passage) && <blockquote>{passage?.text ?? row.text}</blockquote>}
       <div ref={controls} className="grid min-w-0 gap-2">
-        {(!quotesOnly || passage) && <Button type="button" onClick={confirm}>{t(passage ? "quote" : "clause")}</Button>}
+        {unavailable && <p role="status">{unavailable}</p>}
+        {(!quotesOnly || passage) && <Button type="button" disabled={!!unavailable} onClick={confirm}>{t(passage ? "quote" : "clause")}</Button>}
         {problem && <p role="alert">{chat(problem)}</p>}
-        {!passage && (parts.length ? <>
+        {!attached && !passage && (parts.length ? <>
           <p>{t("paragraphs")}</p>
           {parts.map(({ number, passage }) => <button type="button" key={number} aria-label={t("paragraph", { number })}
             aria-describedby={description + number}
@@ -228,7 +237,7 @@ function PickerContents({ editor, draft, revision, href, prompt, target, quotesO
       </div>
     </div> : <div ref={results} className="chat-picker-list">
       <p className="chat-tool-heading">{chat("revision", { revision })}</p>
-      {selection && !query.trim() && <button type="button" aria-label={t("selection")} aria-describedby={description}
+      {!attached && selection && !query.trim() && <button type="button" aria-label={t("selection")} aria-describedby={description}
         onClick={() => show({ id: selection.range.clause, passage: selection })}>
         <Quote aria-hidden="true" size={16} />
         <span>{t("selection")}<small id={description}>{selection.text}</small></span>
