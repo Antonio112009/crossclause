@@ -155,7 +155,7 @@
   overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
-.document-chat .document-chat-actions > button { border-radius: 50%; }
+.document-chat .document-chat-actions .chat-question-actions > button { border-radius: 50%; }
 .chat-model, .chat-model-input, .chat-model-question { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
 .chat-model-question > button:first-child { padding: 4px 7px; }
 .chat-model-question > button:first-child > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

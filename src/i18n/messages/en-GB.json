@@ -3201,6 +3201,20 @@
     "close": "Close switcher"
   },
   "documentChat": {
+    "picker": {
+      "title": "Add reference",
+      "shortcut": "Add reference (@)",
+      "find": "Find a clause or phrase",
+      "selection": "Selected wording",
+      "none": "No matching clauses.",
+      "source": "Open saved wording",
+      "clause": "Attach whole clause",
+      "quote": "Add quote",
+      "paragraphs": "Quote a paragraph",
+      "paragraph": "Paragraph {number}",
+      "close": "Close reference picker",
+      "back": "Back"
+    },
     "tools": "Tools",
     "closeSearch": "Close search",
     "copyDraft": "Copy my local question",

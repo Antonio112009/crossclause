@@ -24,6 +24,7 @@ import { SmartMemory } from "@/components/smart-memory"
 import type { RunContractTest } from "@/lib/contract-tests"
 import { ResearchEvidence } from "@/components/legal-research"
 import { ChatClauseContext, nextAttachment, type AttachedClause, type ChatClause } from "./chat-clause-context"
+import { ChatReferencePicker } from "./chat-reference-picker"
 import { ChatQuotes, includedRanges, nextQuotes, type QuoteSet, type QuoteTarget, type SheetQuote } from "./chat-quotes"
 import { AgentReview, matchesEdit, ReviewLink } from "@/components/agent-review"
 import { AgreementReview, recordReviewDecision } from "@/components/agreement-review"
@@ -931,6 +932,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
             </div>
             {task !== "question" && <div className="chat-current-task">{taskLabel[task]}</div>}
             {activeModel && modelDraft ? <ModelQuestionPanel key={current.id + ":" + task}
+              contractHref={hidden ? undefined : contractHref}
               localDraft={draft} editor={editor} document={confirmed.draft} browse={browse} quoteTarget={quoteTarget}
               options={activeModel} revision={revision} clause={clause}
               canResearch={canResearch} canReview={canReview} assessment={assessment}
@@ -994,10 +996,16 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                 }} />
               <div className="document-chat-actions">
                 <ProcessingDetails conversation={current.id} {...localQuestion} text={outdated ? "" : text} />
-                <Button size="icon-sm" type="submit" aria-label={t("send")} aria-keyshortcuts="Control+Enter Meta+Enter"
-                  title={t("send") + " (Ctrl/⌘ + Enter)"} disabled={busy || !text || outdated}>
-                  <ArrowUp aria-hidden="true" />
-                </Button>
+                <div className="chat-question-actions">
+                  {editor && contractHref && saved && !hidden && !busy && !attachment && (!passages || passages.revision === revision) &&
+                    <ChatReferencePicker key={current.id + ":" + revision} editor={editor} draft={confirmed.draft} revision={revision}
+                      href={contractHref} prompt={composer} target={quoteTarget} quotesOnly={!!passages}
+                      attach={value => setAttachments(previous => ({ ...previous, [current.id]: value }))} />}
+                  <Button size="icon-sm" type="submit" aria-label={t("send")} aria-keyshortcuts="Control+Enter Meta+Enter"
+                    title={t("send") + " (Ctrl/⌘ + Enter)"} disabled={busy || !text || outdated}>
+                    <ArrowUp aria-hidden="true" />
+                  </Button>
+                </div>
               </div>
               {busy && <p role="status">{t("working")}</p>}
             </form>}
