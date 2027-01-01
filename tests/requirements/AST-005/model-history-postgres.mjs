@@ -50,7 +50,7 @@ try {
   const editor = { ...owner, actorId: person.id }
   const grant = {
     enabled: true, provider: "openai", purposes: ["chat", "translation"], projectIds: [owner.projectId],
-    fields: ["question", "clause"], maxBytes: 16384, retentionDays: 30, monthlyPence: 1000, runPence: 50,
+    fields: ["question", "clause", "document"], maxBytes: 16384, retentionDays: 30, monthlyPence: 1000, runPence: 50,
   }
   assert(await saveAiPolicy(pool, owner, 0, grant))
   const delivery = randomUUID()
@@ -135,6 +135,10 @@ try {
   const original = { ...chat, field: "clause", clause: "services", question: "  Explain delivery  " }
   const beforeSave = await ask(original)
   assert.equal(beforeSave.status, "preview")
+  const whole = { ...chat, field: "document", conversation: billing }
+  const earlier = await ask(whole)
+  assert.equal(earlier.status, "preview")
+  const billingBefore = (await openDocumentConversations(pool, editor)).find(item => item.id === billing)
   const sentBeforeSave = requests.length
   const costs = async () => {
     const { spentPence, reservedPence } = await readAiPolicy(pool, owner)
@@ -142,27 +146,48 @@ try {
   }
   const beforeCosts = await costs()
   // Also reproduce a save after the server has rebuilt the payload but before it admits the call.
-  let changed = false
-  const interleaved = { async connect() {
-    const client = await pool.connect()
-    return {
-      release: destroy => client.release(destroy),
-      async query(sql, ...args) {
-        if (!changed && sql === "BEGIN READ WRITE") {
-          assert.equal((await save(2, ["payment", "services"])).status, "saved")
-          changed = true
-        }
-        return client.query(sql, ...args)
-      },
-    }
-  } }
-  const racing = await runModelQuestion(interleaved, editor, "synthetic-history-secret", original, beforeSave.approval)
-  assert(changed)
-  assert.deepEqual(racing, { status: "expired" })
+  async function saveAtAdmission(input, approval, order) {
+    let changed = false
+    const interleaved = { async connect() {
+      const client = await pool.connect()
+      return {
+        release: destroy => client.release(destroy),
+        async query(sql, ...args) {
+          if (!changed && sql === "BEGIN READ WRITE") {
+            assert.equal((await save(input.revision, order)).status, "saved")
+            changed = true
+          }
+          return client.query(sql, ...args)
+        },
+      }
+    } }
+    const racing = await runModelQuestion(interleaved, editor, "synthetic-history-secret", input, approval)
+    assert(changed)
+    assert.deepEqual(racing, { status: "expired" })
+  }
+  await saveAtAdmission(original, beforeSave.approval, ["payment", "services"])
   assert.deepEqual(await ask(original, beforeSave.approval), { status: "expired" })
+  const historical = await ask(original)
+  assert.equal(historical.status, "preview")
+  assert.equal(historical.input, beforeSave.input, "keep the original clause number after reordering")
+  // MDL-001 The whole agreement always refers to the latest saved revision.
+  assert.deepEqual(await ask(whole, earlier.approval), { status: "expired" })
+  assert.deepEqual(await ask(whole), { status: "expired" })
+  const updated = { ...whole, revision: 3 }
+  const reordered = await ask(updated)
+  assert.equal(reordered.status, "preview")
+  assert.match(JSON.parse(reordered.input).agreement, /^1\. Fees and payment/)
+  await saveAtAdmission(updated, reordered.approval, ["services", "payment"])
+  // Restoring exactly the same wording must not restore an earlier approval.
+  assert.deepEqual(await ask(original, historical.approval), { status: "expired" })
+  assert.deepEqual(await ask(whole, earlier.approval), { status: "expired" })
   assert.equal(requests.length, sentBeforeSave)
   assert.deepEqual(await costs(), beforeCosts)
   assert.deepEqual(await reopen(editor), resumed.conversation)
+  assert.deepEqual((await openDocumentConversations(pool, editor)).find(item => item.id === billing), billingBefore)
+  const fresh = await send({ ...whole, revision: 4 })
+  assert.equal(fresh.plan.input, earlier.input)
+  assert.equal(fresh.reply.usage.revision, 4)
   // A fresh preview of the historical clause still uses its original wording and number.
   const clause = await send(original)
   assert.deepEqual(JSON.parse(clause.plan.input), {
@@ -183,7 +208,7 @@ try {
   const narrowed = await send({ ...follow, question: "Narrow request" })
   assert.deepEqual(JSON.parse(narrowed.plan.input).previous, [...questions.slice(2), chat.question].map(pair))
   assert(!narrowed.reply.usage.fields.includes("clause"))
-  assert.equal((await readContract(pool, owner)).revision, 3)
+  assert.equal((await readContract(pool, owner)).revision, 4)
   const incomplete = { ...chat, question: "Incomplete request" }
   const preview = await ask(incomplete)
   assert.equal(preview.status, "preview")

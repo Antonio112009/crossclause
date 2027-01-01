@@ -1830,7 +1830,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
             contractHref={stored.contractHref} actorId={stored.actorId}
             focusLayout={canFocusChat ? { active: chatFocus, toggle: () => changeChatFocus(!chatFocus) } : undefined}
             editor={editor} agentTarget={stored?.agentTarget} onlineResearch={stored?.onlineResearch} onRevision={followRevision}
-            saved={!unsaved && !cover && positionReady && canWrite && !reading}
+            documentPending={remote.status !== "saved"} saved={!unsaved && !cover && positionReady && canWrite && !reading}
             sheetQuote={sheetQuote} finishQuote={finishQuote}
             showReview={() => { setInspectorVisible(true); setMobileInspector(true) }}
             revealSheet={wideInspector ? undefined : () => closeInspector()}

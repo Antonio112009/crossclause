@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto"
 import { Pool } from "pg"
 import { chromium } from "playwright"
 import { createContract, changeContractDraftingBrief } from "../../../src/server/contracts.ts"
-import { readAiPolicy } from "../../../src/server/ai-policy.ts"
+import { readAiPolicy, saveAiPolicy } from "../../../src/server/ai-policy.ts"
 import { createProject } from "../../../src/server/projects.ts"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
@@ -195,6 +195,52 @@ try {
   await chat.getByRole("textbox").waitFor()
   assert.equal(await button(chat, "Ask OpenAI").count(), 0)
   await chat.getByText("Synthetic review <b>only</b>", { exact: true }).waitFor()
+  assert.equal(await chat.getByRole("listitem").count(), 2)
+
+  // A whole-document question cannot use an old preview during an autosave.
+  assert(await saveAiPolicy(pool, scope, 2, {
+    enabled: true, provider: "openai", purposes: ["chat"], projectIds: [scope.projectId],
+    fields: ["question", "document"], maxBytes: 16_384, retentionDays: 30, monthlyPence: 1000, runPence: 50,
+  }))
+  await page.reload()
+  await button(page.locator(".document-actions"), "Chat").click()
+  await button(chat, "Ask OpenAI").click()
+  await chat.getByRole("button", { name: /gpt-6.2-sol/ }).click()
+  const include = chat.getByRole("combobox", { name: "What to include" })
+  await include.selectOption("document")
+  const prompt = chat.getByRole("textbox", { name: "Your request" })
+  await prompt.fill("Explain all clauses")
+  const preview = button(chat, "Preview request")
+  const approve = button(chat, "Send to OpenAI")
+  await preview.click()
+  await approve.waitFor()
+  const held = Promise.withResolvers()
+  await page.route(target, async route => {
+    if (route.request().method() === "POST") await held.promise
+    await route.continue()
+  })
+  try {
+    await page.getByTestId("canvas").locator(".tiptap .clause-body p").first().click()
+    await Promise.all([
+      page.waitForRequest(request => request.url() === target && request.method() === "POST"),
+      page.keyboard.insertText("Revised delivery."),
+    ])
+    assert.equal(await approve.count(), 0)
+    assert(await preview.isDisabled())
+    assert(await chat.getByText(/Wait for the agreement to save/).isVisible())
+  } finally {
+    held.resolve()
+  }
+  await chat.getByText(/Check the latest saved revision/).waitFor()
+  assert.equal(await approve.count(), 0)
+  assert.equal(await prompt.inputValue(), "Explain all clauses")
+  await preview.click()
+  await approve.waitFor()
+  await chat.locator("summary").click()
+  assert.match(await chat.locator("details").innerText(), /Revised delivery\./)
+  const final = await readAiPolicy(pool, scope)
+  assert.equal(final.spentPence, revoked.spentPence)
+  assert.equal(final.reservedPence, 0)
   assert.equal(await chat.getByRole("listitem").count(), 2)
 } finally {
   await Promise.all([browser.close(), pool.end()])
