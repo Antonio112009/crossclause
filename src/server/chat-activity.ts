@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { Pool } from "pg"
+import type { Pool, PoolClient } from "pg"
 import type { ActivityRequest, ActivityResult, QuestionResult } from "../lib/chat-activity.ts"
 import type { DraftingGuidance } from "../lib/drafting-questions.ts"
 import { documentConversationsEnabled } from "./chat-enabled.ts"
@@ -31,11 +31,16 @@ function anchorValues(scope: ContractScope, input: ActivityRequest) {
     input.scope === "project"]
 }
 
+export async function readChatScope(client: PoolClient, scope: ContractScope, input: ActivityRequest) {
+  const { rows: [source] } = await client.query<{ name: string }>(anchor, anchorValues(scope, input))
+  return source
+}
+
 export async function chatQuestions(pool: Pool, scope: ContractScope, input: ActivityRequest,
   label: (question: DraftingGuidance["questions"][number]) => string): Promise<QuestionResult | null> {
   if (!documentConversationsEnabled() || !isActivityRequest(input)) return null
   return withOrganisationRead(pool, scope, async client => {
-    const { rows: [source] } = await client.query<{ name: string }>(anchor, anchorValues(scope, input))
+    const source = await readChatScope(client, scope, input)
     if (!source) return null
     const drafts = await readOpenDraftingQuestions(client, scope, "workspace", input.scope === "project" ? scope.projectId : undefined)
     if (!drafts) return null

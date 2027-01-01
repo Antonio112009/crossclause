@@ -12,10 +12,13 @@ import { ChatPlanAnswer, groupPlanTurns } from "./chat-plan-answer"
 import { protectedRole } from "@/lib/scenario-regression"
 import { ChatTools, type ChatAction } from "./chat-tools"
 import { ChatActivity } from "./chat-activity"
+import { ChatLocalProcessing } from "./chat-local-processing"
+import { ChatWording } from "./chat-wording"
+import { asksForWording, wordingBody, type WordingRequest, type WordingResult } from "@/lib/chat-wording"
 import { lookupBody, localLookup, type ActivityRequest, type ActivityResult, type LocalLookup, type QuestionResult } from "@/lib/chat-activity"
 import { suggestedChatActions } from "@/lib/chat-intent"
 import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, Brain, Building2, ChevronDown, ChevronRight, ClipboardList, Columns2, FileCheck2, FileSearch, FolderClock, Link2,
-  ListChecks, ListOrdered, MessageSquare, MessageSquarePlus, MessagesSquare, PanelsLeftBottom, Scale, Search, Server, ShieldAlert,
+  ListChecks, ListOrdered, MessageSquare, MessageSquarePlus, MessagesSquare, PanelsLeftBottom, Scale, Search, ShieldAlert,
   TextQuote, WandSparkles, X } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -49,6 +52,7 @@ import "./document-chat.css"
 export type { ChatPassage } from "@/lib/document-conversation"
 
 export type DocumentChatSource = {
+  wording(input: WordingRequest, signal: AbortSignal): Promise<WordingResult>
   lookup(input: ActivityRequest & LocalLookup, signal: AbortSignal): Promise<ActivityResult | QuestionResult>
   list(signal: AbortSignal): Promise<Conversation[]>
   start(id: string, name: string, signal: AbortSignal): Promise<Conversation>
@@ -88,37 +92,23 @@ export function documentChatSource(href: string): DocumentChatSource {
   return {
     list: signal => post(JSON.stringify({ action: "open" }), signal),
     lookup: (input, signal) => post(lookupBody(input), signal),
+    wording: (input, signal) => post(wordingBody(input), signal),
     start: (id, name, signal) => post(JSON.stringify({ action: "start", id, name }), signal),
     citation: (input, signal) => post(JSON.stringify({ action: "citation", ...input }), signal),
     send: (input, signal) => post(questionBody(input), signal),
   }
 }
 
-function ProcessingDetails({ lookup, ...question }: Omit<ConversationQuestion, "id"> & { lookup?: LocalLookup }) {
+type ChatLookup = LocalLookup | { action: "wording" }
+
+function ProcessingDetails({ lookup, ...question }: Omit<ConversationQuestion, "id"> & { lookup?: ChatLookup }) {
   const t = useTranslations("documentChat")
-  const encoder = new TextEncoder()
+  if (lookup?.action === "wording") return <ChatLocalProcessing text="" body="" help={t("wording.open")} />
   // The submission UUID is generated on send. Every UUID occupies the same 36 ASCII bytes.
   const body = lookup ? lookupBody({ ...question, ...lookup }) :
     question.text ? questionBody({ ...question, id: "00000000-0000-4000-8000-000000000000" }) : ""
-  return <details className="document-chat-processing">
-    <summary>
-      <Server className="size-4" aria-hidden="true" />
-      {t("localProcessing")}
-      <ChevronDown className="size-3.5" aria-hidden="true" />
-    </summary>
-    <div>
-      <p className="font-medium">{window.location.origin}</p>
-      <dl>
-        <dt>{t("questionSize")}</dt>
-        <dd data-bytes="message">{t("bytes", { count: lookup ? 0 : encoder.encode(question.text).byteLength })}</dd>
-        <dt>{t("requestSize")}</dt>
-        <dd data-bytes="request">{t("bytes", { count: encoder.encode(body).byteLength })}</dd>
-        <dt>{t("externalProviders")}</dt>
-        <dd data-bytes="external">{t("bytes", { count: 0 })}</dd>
-      </dl>
-      <p>{t(lookup ? "activity.processing" : question.quotes ? "localQuoteProcessing" : question.clauses ? "localSetProcessing" : "processingHelp")}</p>
-    </div>
-  </details>
+  return <ChatLocalProcessing body={body} text={lookup ? "" : question.text}
+    help={t(lookup ? "activity.processing" : question.quotes ? "localQuoteProcessing" : question.clauses ? "localSetProcessing" : "processingHelp")} />
 }
 
 export function DocumentChat({ source, actorId, document: confirmed, negotiation, workspaceActions, hidden, inspectorOpen, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
@@ -183,7 +173,11 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const sourcesButton = useRef<HTMLButtonElement>(null)
   const memoryButton = useRef<HTMLButtonElement>(null)
   const [memory, setMemory] = useState<{ session: string; message: string }>()
-  const [activity, setActivity] = useState<LocalLookup & { session: string }>()
+  const [activity, setActivity] = useState<ChatLookup & { session: string }>()
+  function closeLookup() {
+    setActivity(undefined)
+    requestAnimationFrame(() => composerArea.current?.querySelector("textarea")?.focus({ preventScroll: true }))
+  }
   const memoryT = useTranslations("smartMemory")
   const sourcesT = useTranslations("chatSources")
   const reviewLinks = useRef(new Map<string, HTMLButtonElement>())
@@ -515,14 +509,24 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     description: playbookText("tool"), keywords: "playbook reusable review rules сценарии агента правила риска",
     disabled: !saved, hint: actionText("unsaved"), run: () => openPlan(true),
   })
-  actions.push(...workspaceActions.filter(action => action.id !== "chat"))
+  const fullSearch = workspaceActions.find(action => action.id === "search")
+  for (const action of workspaceActions) {
+    if (action.id === "chat") continue
+    // Only the full-page destination needs to wait for autosave. The local
+    // picker searches other agreements and must never fall back to a chat send.
+    actions.push(action.id === "search" && current && agentTarget
+      ? { ...action, disabled: false, hint: undefined, run: () => setActivity({ session: current.id, action: "wording" }) }
+      : action)
+  }
   const availableActions = new Map(actions.filter(action => !action.disabled).map(action => [action.id, action]))
   const shortcuts = [canReview ? "review" : "overview", "repair", "map", canEdit ? "edit" : "checks"]
     .flatMap(key => availableActions.get(key) ?? [])
   const lastLocal = !activeModel && !current?.messages.at(-1)?.plan && !current?.messages.at(-1)?.usage ? current?.messages.at(-2) : undefined
   const input = modelDraft?.question ?? (text || (lastLocal?.role === "user" ? lastLocal.text : ""))
   const lookup = agentTarget && localLookup(input)
-  const directLookup = !activeModel && !included?.length && !quoting && text ? lookup : undefined
+  const directLookup: ChatLookup | undefined = !activeModel && !included?.length && !quoting && text
+    ? agentTarget && availableActions.has("search") && asksForWording(text) ? { action: "wording" } : lookup
+    : undefined
   const questionTool = availableActions.get("draftingQuestions")
   if (lookup?.action === "questions" && questionTool && current) {
     availableActions.set(lookup.scope + "Questions", {
@@ -871,12 +875,12 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     {execution && execution.conversation === current?.id && agentTarget && modelOptions && !restoring &&
       <AgentTaskPane entry={execution} options={modelOptions} target={agentTarget} current={revision}
         saved={saved && !hidden && canRepair} close={closeTask} complete={completeTask} />}
-    {activityOpen && activity && agentTarget && <ChatActivity key={activity.session} load={source.lookup} action={activity.action}
+    {activityOpen && activity?.action === "wording" && agentTarget && <ChatWording key={activity.session + ":" + revision}
+      load={source.wording} organisationId={agentTarget.organisationId} conversation={activity.session} revision={revision}
+      quotes={activeModel || outdated ? undefined : passages} close={closeLookup} fullSearch={fullSearch} />}
+    {activityOpen && activity && activity.action !== "wording" && agentTarget && <ChatActivity key={activity.session} load={source.lookup} action={activity.action}
       organisationId={agentTarget.organisationId} conversation={activity.session} scope={activity.scope} revision={revision}
-      close={() => {
-        setActivity(undefined)
-        requestAnimationFrame(() => composerArea.current?.querySelector("textarea")?.focus({ preventScroll: true }))
-      }} />}
+      close={closeLookup} />}
     <div className="document-chat-thread" hidden={showSources || !!memory || planOpen || !!execution || activityOpen} data-starting={starting ? "" : undefined}
       data-empty-review={current && !current.messages.length &&
         (modelDraft?.research || modelDraft?.consistency || modelDraft?.passages || (!activeModel && quoting) ||
@@ -1095,7 +1099,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                       href={contractHref} prompt={composer} loadRevision={loadRevision}
                       attached={attachment} passages={passages} attach={addLocalReference} />}
                   <Button size="icon-sm" type="submit" aria-label={t("send")} aria-keyshortcuts="Control+Enter Meta+Enter"
-                    title={t(directLookup ? directLookup.action + "." + directLookup.scope : "send") + " (Ctrl/⌘ + Enter)"} disabled={busy || !text || outdated || reuse.loading}>
+                    title={t(directLookup?.action === "wording" ? "wording.title" : directLookup ? directLookup.action + "." + directLookup.scope : "send") + " (Ctrl/⌘ + Enter)"} disabled={busy || !text || outdated || reuse.loading}>
                     <ArrowUp aria-hidden="true" />
                   </Button>
                 </div>

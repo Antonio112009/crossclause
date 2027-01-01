@@ -3208,6 +3208,26 @@
     "close": "Close switcher"
   },
   "documentChat": {
+    "wording": {
+      "title": "Wording in other agreements",
+      "open": "Review the wording and scope before searching. Opening search sends nothing.",
+      "full": "Full search",
+      "scope": "Search within",
+      "query": "Words or quoted phrase",
+      "hint": "Use quotes for a phrase, e.g. \"five days\".",
+      "quote": "Use quote {number}",
+      "submit": "Search clauses",
+      "querySize": "Search text",
+      "processing": "Only the search words and lookup details go to this server. The search stays out of chat history.",
+      "loading": "Searching other agreements…",
+      "failed": "Search unavailable. Try again or reopen the agreement to check access.",
+      "empty": "No matching clauses.",
+      "count": "{count, plural, one {# matching clause} other {# matching clauses}}",
+      "limited": "First {count} matches. Narrow your search for more detail.",
+      "pick": "Select two clauses to compare · {count}/2",
+      "select": "Compare {heading} from {title}",
+      "compare": "Compare selected clauses"
+    },
     "questions": {
       "title": "Open drafting questions",
       "help": "Find unanswered questions by project or organisation and open the working draft.",
