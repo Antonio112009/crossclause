@@ -3210,6 +3210,11 @@
   "documentChat": {
     "wording": {
       "title": "Wording in other agreements",
+      "here": "Compare with this agreement",
+      "results": "Back to results",
+      "choose": "Choose a clause here · Revision {revision}",
+      "pending": "Unsaved edits are excluded.",
+      "openPair": "Select a clause to compare both versions in a new tab.",
       "open": "Review the wording and scope before searching. Opening search sends nothing.",
       "full": "Full search",
       "scope": "Search within",

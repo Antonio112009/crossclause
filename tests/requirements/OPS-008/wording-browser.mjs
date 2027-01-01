@@ -36,11 +36,17 @@ try {
   const grant = (await listProjectAccess(pool, other)).find(member => member.id === id)
   const sibling = { ...current, contractId: randomUUID() }
   assert(await createContract(pool, sibling, "Proof approval"))
+  const evidence = "clause-" + randomUUID()
   const save = async (target, text, base = 1, count = 1) => {
     const services = { type: "doc", attrs: { title: "Delivery" },
       content: [{ type: "paragraph", content: [{ type: "text", text }] }] }
     const order = Array.from({ length: count }, (_, i) => i ? "clause-" + randomUUID() : "services")
     const draft = { order, clauses: Object.fromEntries(order.map(key => [key, services])) }
+    if (target === current) {
+      draft.order.push(evidence)
+      draft.clauses[evidence] = { type: "doc", attrs: { title: "Evidence" },
+        content: [{ type: "paragraph", content: [{ type: "text", text: "Retain a signed receipt." }] }] }
+    }
     assert.equal((await saveContract(pool, target, { base, requestId: randomUUID(), draft })).status, "saved")
   }
   await save(current, "Pay within five days.")
@@ -96,6 +102,31 @@ try {
   await proof.waitFor()
   assert.deepEqual(sent, [request])
   assert.equal(await delivery.count(), 0)
+  const withCurrent = button("Compare with this agreement")
+  const picker = chat.getByRole("region", { name: "Compare with this agreement", exact: true })
+  const filter = picker.getByRole("searchbox")
+  const pay = picker.getByRole("link", { name: /1\. Delivery/ })
+  assert.equal(await withCurrent.count(), 1)
+  await withCurrent.press("Enter")
+  await filter.waitFor()
+  assert(await filter.evaluate(el => el === document.activeElement))
+  assert.equal(await filter.inputValue(), "")
+  assert.match(await picker.innerText(), /Proof approval/)
+  assert.match(await picker.innerText(), /Printing · Print order/)
+  await filter.fill("missing")
+  await picker.getByText("No matching clauses.").waitFor()
+  for (const term of ["§ 2", "evidence", "signed receipt"]) {
+    await filter.fill(term)
+    assert.equal(await pay.count(), 0)
+    const receipt = picker.getByRole("link", { name: /2\. Evidence/ })
+    const params = new URL(await receipt.getAttribute("href"), origin).searchParams
+    assert.equal(params.get("left"), [current.projectId, current.contractId, 2, evidence].join("/"))
+  }
+  await page.keyboard.press("Escape")
+  await field.waitFor()
+  assert(await withCurrent.evaluate(el => el === document.activeElement))
+  assert.equal(await field.inputValue(), "  five days  ")
+  assert.deepEqual(sent, [request])
   await button("Organisation").click()
   assert.equal(await proof.count(), 0)
   await submit.click()
@@ -111,7 +142,32 @@ try {
   assert.equal(await compare.count(), 0)
   await selection.last().check()
   await compare.waitFor()
+  const selectedPair = await compare.getAttribute("href")
+  const compareDelivery = panel.getByRole("listitem").filter({ hasText: "Delivery schedule" })
+    .getByRole("button", { name: "Compare with this agreement" })
+  await compareDelivery.click()
+  await filter.fill("pay")
+  await pay.waitFor()
+  const currentComparison = new URL(await pay.getAttribute("href"), origin)
+  assert.deepEqual([...currentComparison.searchParams], [
+    ["left", [current.projectId, current.contractId, 2, "services"].join("/")],
+    ["right", [other.projectId, other.contractId, 2, "services"].join("/")],
+  ])
+  if (process.env.CROSSCLAUSE_TEST_PANEL_CAPTURE) await chat.screenshot({
+    path: process.env.CROSSCLAUSE_TEST_PANEL_CAPTURE + "compare-current.png",
+  })
   await save(other, "Delivery within five days of payment.", 2)
+  const opened = page.waitForEvent("popup")
+  await pay.press("Enter")
+  const sideBySide = await opened
+  await sideBySide.getByRole("heading", { name: "Compare clauses", exact: true }).waitFor()
+  assert.equal(sideBySide.url(), currentComparison.href)
+  assert.deepEqual(await sideBySide.locator(".passage p").allTextContents(),
+    ["Pay within five days.", "Delivery within five days."])
+  await sideBySide.close()
+  await button("Back to results").click()
+  assert.equal(await compare.getAttribute("href"), selectedPair)
+  assert(await compareDelivery.evaluate(el => el === document.activeElement))
   const pop = async link => {
     const opened = page.waitForEvent("popup")
     await link.click()
@@ -148,6 +204,9 @@ try {
   await submit.click()
   await delivery.waitFor()
   assert(await revokeProjectAccess(pool, other, id, grant.grantVersion))
+  const denied = await page.request.get(currentComparison.href)
+  assert.equal(denied.status(), 404)
+  assert.doesNotMatch(await denied.text(), /Pay within five days|Delivery within five days/)
   await submit.click()
   await empty.waitFor()
   await page.keyboard.press("Escape")
@@ -168,6 +227,11 @@ try {
   assert.equal(await field.inputValue(), "")
   await button("Use quote 1").click()
   assert.equal(await field.inputValue(), "five days")
+  await submit.click()
+  await withCurrent.click()
+  await filter.fill("receipt")
+  assert.equal(await pay.count(), 0)
+  await button("Back to results").click()
   await button("Back to chat").click()
   await button("Omit quote 1 once").click()
   await tool()
@@ -201,11 +265,21 @@ try {
     await button("Include quote 1 now").waitFor()
     assert.equal(await composer.inputValue(), question)
     assert.deepEqual(await sessions(), before)
+    await tool()
+    await field.fill("five days")
+    await submit.click()
+    await withCurrent.click()
+    await picker.getByText("Unsaved edits are excluded.").waitFor()
+    assert.doesNotMatch(await picker.innerText(), /Updated\./)
   } finally {
     const saved = page.waitForResponse(r => r.url() === draft(current) && r.request().method() === "POST")
     held.resolve()
     assert((await saved).ok())
   }
+  await field.waitFor()
+  assert.equal(await field.inputValue(), "")
+  assert.equal(await picker.count(), 0)
+  assert.equal(await proof.count(), 0)
 
   await page.goto(origin + "/workspace")
   await chooseLanguage(page, "ru")
@@ -218,6 +292,9 @@ try {
   await russian.getByRole("searchbox").fill("Delivery")
   await russian.getByRole("button", { name: "Найти пункты", exact: true }).click()
   await russian.getByRole("link", { name: /Proof approval/ }).waitFor()
+  await russian.getByRole("button", { name: "Сравнить с этим договором", exact: true }).click()
+  await russian.getByRole("searchbox").fill("пункт 2")
+  await russian.getByRole("link", { name: /2\. Evidence/ }).waitFor()
 
   await save(sibling, "New deadline for proofs.", 2, 21)
   const latest = { ...request, revision: 3 }

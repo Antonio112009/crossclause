@@ -112,7 +112,8 @@ function ProcessingDetails({ lookup, ...question }: Omit<ConversationQuestion, "
 }
 
 export function DocumentChat({ source, actorId, document: confirmed, negotiation, workspaceActions, hidden, inspectorOpen, revision, clause, assessment, browse, modelOptions, contractHref, manageMemory, extractMemory, memoryChanged,
-  editor, agentTarget, loadRevision, onRevision, documentPending, saved, showReview, revealSheet, focusLayout, onlineResearch, sheetQuote, finishQuote }: {
+  editor, agentTarget, agreementLabel, loadRevision, onRevision, documentPending, saved, showReview, revealSheet, focusLayout, onlineResearch, sheetQuote, finishQuote }: {
+  agreementLabel: string
   loadRevision?: StoredDraft["loadScenarioBasis"]
   sheetQuote?: SheetQuote
   finishQuote: (result: SheetResult) => void
@@ -876,7 +877,8 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
       <AgentTaskPane entry={execution} options={modelOptions} target={agentTarget} current={revision}
         saved={saved && !hidden && canRepair} close={closeTask} complete={completeTask} />}
     {activityOpen && activity?.action === "wording" && agentTarget && <ChatWording key={activity.session + ":" + revision}
-      load={source.wording} organisationId={agentTarget.organisationId} conversation={activity.session} revision={revision}
+      load={source.wording} target={agentTarget} conversation={activity.session} current={confirmed} documentPending={documentPending}
+      agreementLabel={agreementLabel}
       quotes={activeModel || outdated ? undefined : passages} close={closeLookup} fullSearch={fullSearch} />}
     {activityOpen && activity && activity.action !== "wording" && agentTarget && <ChatActivity key={activity.session} load={source.lookup} action={activity.action}
       organisationId={agentTarget.organisationId} conversation={activity.session} scope={activity.scope} revision={revision}

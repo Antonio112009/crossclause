@@ -1837,6 +1837,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
         </InspectorPanel>}
         {chat && stored && <InspectorPanel id={inspectorId} tab="chat" labelled hidden={shownTab !== "chat"}>
           {chatOpened && <DocumentChat document={remote.confirmed} negotiation={!!stored?.negotiationHref} workspaceActions={actions} source={chat}
+            agreementLabel={stored.project + " · " + stored.title}
             hidden={shownTab !== "chat" || (wideInspector && !reading && !inspectorVisible)}
             inspectorOpen={inspectorOpen} modelOptions={stored?.modelChat} loadRevision={stored.loadScenarioBasis}
             manageMemory={stored?.contractTests} extractMemory={stored?.extractMemory} memoryChanged={() => setMemoryRevision(value => value + 1)}
