@@ -45,3 +45,14 @@ test('Repair failures first. Stop for manual review at the pilot boundary', () =
   assert.equal(plan([row('A-003'),{...extension,state:'failed'}]).next.id,'A-004')
   assert.equal(plan([row('OPS-008'),row('A-003',{stage:'M0'})]).next.id,'A-003')
 })
+
+test('Repeated runs retain lost evidence until the original level returns or the item retires', () => {
+  let previous = {rows:[row('A-001',verified),row('A-002'),row('A-003',{state:'passed'})]}
+  for (let i=0;i<3;i++) {
+    const rows = [row('A-001',{state:'passed'}),row('A-002',{state:'untested'}),row('A-003')]
+    assert.deepEqual(plan(rows,previous).regressions,['A-001','A-002','A-003'])
+    previous = {rows}
+  }
+  const rows = [row('A-001',verified),row('A-002'),row('A-003',{status:'retired',state:'retired'})]
+  assert.deepEqual(plan(rows,previous).regressions,[])
+})

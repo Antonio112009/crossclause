@@ -13,6 +13,12 @@ export function cleanTree(root) {
 }
 
 const differenceKeys = ['stage','status','state','digest']
+const levels = ['none','partial','passed','confirmed']
+function evidenceLevel(row) {
+  if (row?.confirmed) return 'confirmed'
+  return ['partial','passed'].includes(row?.state) ? row.state : 'none'
+}
+
 export function compareRows(rows, previous, touchedSuites = new Set()) {
   const byId = new Map(previous?.rows.map(r=>[r.id,r]))
   if (byId.size !== (previous?.rows.length ?? 0)) throw Error('Duplicate historical ID')
@@ -22,9 +28,10 @@ export function compareRows(rows, previous, touchedSuites = new Set()) {
     row.changes = old ? differenceKeys.filter(k=>old[k]!==row[k]) : previous ? ['new'] : []
     if (old && (touchedSuites.has(row.id) || (!previous.commit &&
       (JSON.stringify(old.files)!==JSON.stringify(row.files) || old.counts?.pass!==row.counts?.pass)))) row.changes.push('tests')
-    row.regression = Boolean(old && row.state!=='retired' &&
-      ((old.state==='passed' && row.state!=='passed') || (old.confirmed && !row.confirmed) ||
-       (old.state==='partial' && ['untested','incomplete','failed'].includes(row.state))))
+    const expected = old?.restore ?? evidenceLevel(old)
+    row.regression = row.state!=='retired' && levels.indexOf(evidenceLevel(row)) < levels.indexOf(expected)
+    if (row.regression) row.restore = expected
+    else delete row.restore
   }
   if (byId.size) throw Error('Missing historical ID '+byId.keys().next().value)
 }
@@ -36,7 +43,7 @@ function priority(row) {
   return 3
 }
 
-function nextStep(rows) {
+export function nextStep(rows) {
   const candidates = rows.filter(r=>!r.confirmed && r.state!=='retired' && (r.stage<='M1' || priority(r)<3))
   // The processing policy in G is a prerequisite for scoped chat in H.
   const order = r => [priority(r),r.stage,r.workPackage,r.id==='OPS-008' ? 0 : 1,r.id].join('|')

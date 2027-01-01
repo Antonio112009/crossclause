@@ -16,6 +16,8 @@ Run `bash scripts/test-compose.sh --benchmark` to measure production HTTPS reque
 
 ## Commands
 
+Keep lost evidence blocking across repeated runs until the original level returns or the requirement is formally retired. Record the required level in the affected row. A cycle that acquires the lock leaves an unfinished marker until a new report is published. A failed build or interruption therefore preserves history but prevents resuming from the previous local result.
+
 For the [development goal](../GOAL.md), compare local runs with their last completed cycle and hosted runs with the first parent of the tested commit. On a pull request this is the base of the merge candidate. Read the parent's catalogue and public checklist as data. Preserve their identity in the report. A missing historical ID or inconsistent baseline must fail comparison. A first local observation establishes a baseline without claiming a change. Record changed text, evidence transitions, gained and lost confirmations, blockers and the recommended next action.
 
 Run `node scripts/verify-cycle.mjs --status [path/to/latest.json]` to inspect a completed report against the current clean Git tree. Exit 0 means the report matches and its selected checks did not block. Exit 1 identifies blocking results. Exit 2 requires fresh evidence or repair of the checkout or input. A matching tree allows the same contents after squash. Check the corresponding workflow outcome separately. Keep the downloaded artifact outside the source tree or under `.verification/`.

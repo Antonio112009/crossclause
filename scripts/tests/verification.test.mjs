@@ -50,6 +50,13 @@ test('Status replays observed evidence only on the same clean tree and rejects s
   status(2)
   run()
   assert.match(status(0),/ABC-001 .*partial/)
+  const failed = spawnSync(process.execPath,['scripts/verify-cycle.mjs'],{
+    cwd,env:{...process.env,CROSSCLAUSE_EXPECTED_BUILD_ID:'missing'}
+  })
+  assert.equal(failed.status,2)
+  status(2)
+  run()
+  status(0)
   put('.verification/cycle.lock','locked')
   status(2)
   rmSync(join(cwd,'.verification/cycle.lock'))

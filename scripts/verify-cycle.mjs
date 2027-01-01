@@ -4,15 +4,16 @@ import { createHash, randomUUID } from 'node:crypto'
 import { runRequirementSuite } from './run-requirement-suite.mjs'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { requirements } from './check-requirements.mjs'
 import { changedSuites, readBaseline } from './goal-baseline.mjs'
-import { cleanTree, compareRows, goalLines, goalSummary } from './goal-tracker.mjs'
+import { cleanTree, compareRows, goalLines, goalSummary, nextStep } from './goal-tracker.mjs'
 import assert from 'node:assert/strict'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const output = join(root, '.verification')
 const history = join(output, 'history')
+const unfinished = join(output, 'unfinished')
 const suites = join(root, 'tests/requirements')
 const args = process.argv.slice(2)
 const read = path => readFileSync(path, 'utf8').trim()
@@ -262,7 +263,9 @@ function totals(rows, gate) {
 
 function showStatus(rows, path) {
   if (existsSync(join(output,'cycle.lock'))) throw Error('Cycle lock present. Check the active run before resuming.')
-  const report = JSON.parse(read(path ?? join(output,'latest.json')))
+  const latest = join(output,'latest.json')
+  if (resolve(path ?? latest)===latest && existsSync(unfinished)) throw Error('Last attempt did not finish. Run a new cycle.')
+  const report = JSON.parse(read(path ?? latest))
   const tree = cleanTree(root)
   if (!tree || tree!==report.tree) throw Error('Stale or unknown tree. Use a clean checkout and matching Verify report.')
   assert(report.runId && report.rows.length===rows.length && [null,'M0','M1','M2','all'].includes(report.gate), 'Invalid report')
@@ -278,6 +281,7 @@ function showStatus(rows, path) {
   assert.deepEqual(report.summary,summary)
   assert.deepEqual(report.blocked,blocked)
   assert.deepEqual(report.goal.regressions,rows.filter(row=>row.regression).map(row=>row.id))
+  assert.deepEqual(report.goal.next,nextStep(rows))
   console.log('Run',report.runId,'· workflow',report.source?.workflowRun ?? 'local','· tree',tree)
   console.table(summary)
   console.log(goalLines(report).join('\n'))
@@ -341,18 +345,20 @@ async function main() {
   }
   const rows = currentRows()
   if (outputGroup) return writeGroup(rows, Number(first), Number(second), third)
-  const groups = combineGroups ? readGroups(rows, Number(first), second) : null
-  const workers = groups ? 1 : suiteWorkers()
   mkdirSync(history,{recursive:true})
   const lock = join(output,'cycle.lock')
   writeFileSync(lock,String(process.pid),{flag:'wx'})
   try {
+    publish('unfinished',new Date().toISOString())
+    const groups = combineGroups ? readGroups(rows, Number(first), second) : null
+    const workers = groups ? 1 : suiteWorkers()
     const tree = cleanTree(root)
     if (!groups) {
       await prepareProductionBuild()
       if (workers > 1 || process.env.CROSSCLAUSE_EXPECTED_BUILD_ID) requireProductionBuild()
     }
     await run(rows, gate, workers, groups, tree)
+    unlinkSync(unfinished)
   } finally { unlinkSync(lock) }
 }
 process.on('SIGINT', interrupt)
