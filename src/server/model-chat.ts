@@ -55,20 +55,21 @@ async function savedContext(pool: Pool, scope: ContractScope, input: ModelQuesti
     // Only the prospective quote uses N to price N+1. Dispatch reads N+1 from
     // storage, so a different saved agreement cannot reproduce this approval.
     const revision = task?.projected ? input.revision - 1 : input.revision
-    const { rows: [row] } = await client.query<{ draft: string | null; assessment: string | null }>(`
+    const { rows: [row] } = await client.query<{
+      draft: string | null; assessment: string | null; head_revision: number; created: string
+    }>(`
       SELECT CASE WHEN $7 THEN r.draft::text END AS draft,
+        active.head_revision, extract(epoch FROM active.created_at)::text AS created,
         CASE WHEN $9 AND r.governing_law_code = 'EW' AND r.intended_execution_date IS NOT NULL
           THEN to_char(r.assessment_date, 'YYYY-MM-DD') END AS assessment
       FROM crossclause.contract_revision AS r
+      JOIN crossclause.contract AS active USING (organisation_id, project_id, contract_id)
       JOIN crossclause.document_conversation AS c USING (organisation_id, project_id, contract_id)
       WHERE (c.organisation_id, c.project_id, c.contract_id, c.actor_id, c.conversation_id) = ($1, $2, $3, $4, $5)
         AND r.revision = $6
-        AND (NOT $8::boolean OR EXISTS (
-          SELECT FROM crossclause.contract AS active
-          WHERE (active.organisation_id, active.project_id, active.contract_id, active.head_revision) = ($1, $2, $3, $6)
-            AND ($10::text IS NULL OR (extract(epoch FROM active.created_at)::text = $10
-              AND crossclause.can_discuss_contract($1, $2, $3)))
-        ))
+        AND (NOT $8::boolean OR active.head_revision = $6)
+        AND ($10::text IS NULL OR (extract(epoch FROM active.created_at)::text = $10
+          AND crossclause.can_discuss_contract($1, $2, $3)))
         AND crossclause.can_edit_project(r.organisation_id, r.project_id)
     `, [...keys, revision, input.field !== "question", Boolean(input.agent || input.consistency), Boolean(input.research),
       task?.contractCreated ?? null])
@@ -93,7 +94,8 @@ async function savedContext(pool: Pool, scope: ContractScope, input: ModelQuesti
       clause: String(outline.get(id)!.number), heading: targetTitle(id, draft.clauses), text: excerpt(draft.clauses[id], outline),
     })) : ids.map(id => label(id) + "\n" + excerpt(draft.clauses[id], outline)).join("\n\n")
     const passages = input.field === "clause" ? [{ clause: ids[0], revision: input.revision, label: label(ids[0]) }] : []
-    return { previous, wording, passages, draft, ids, assessment: row.assessment }
+    return { previous, wording, passages, draft, ids, assessment: row.assessment,
+      clauseBasis: input.field === "clause" ? { head: row.head_revision, created: row.created } : undefined }
   })
 }
 
@@ -234,7 +236,8 @@ export async function runModelQuestion(
   if (maxPence > policy.runPence) return { status: "budget" }
   const sign = (id: string, issued: string) => createHmac("sha256", secret).update(JSON.stringify([
     task ? ["agent-task-v1", task.contractCreated, task.binding, task.metadata.kind, recheck?.turn, recheck?.finding, recheck?.revision] :
-      batch ? ["chat-plan-step-v1", batch.contractCreated] : "model-chat-v4",
+      batch ? ["chat-plan-step-v1", batch.contractCreated] :
+      context.clauseBasis ? ["clause-chat-v1", context.clauseBasis] : "model-chat-v4",
     research, route, choice, id, issued, scope.actorId, scope.organisationId, scope.projectId, scope.contractId,
     input.conversation, Boolean(input.includeHistory), Boolean(input.agent), fields,
     input.revision, input.clause, input.field, input.purpose, grant.version, rate, maxPence, key, body,
@@ -263,7 +266,7 @@ export async function runModelQuestion(
   })
   if (!reserve) return { status: "denied" }
   const outcome = await withOrganisationWrite(pool, scope, async client => {
-    if (coordinated) {
+    if (coordinated || context.clauseBasis) {
       // Changes to the policy and membership acquire the same lock. Check
       // the exact saved agreement again inside the admission transaction.
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended('organisation-member-revocation:' || $1::uuid::text, 0))",
@@ -279,9 +282,10 @@ export async function runModelQuestion(
               AND proposal_batch
           ))
         FOR SHARE
-      `, [scope.organisationId, scope.projectId, scope.contractId, input.revision, coordinated.contractCreated,
+      `, [scope.organisationId, scope.projectId, scope.contractId,
+        coordinated ? input.revision : context.clauseBasis?.head, coordinated?.contractCreated ?? context.clauseBasis?.created,
         Boolean(task), recheck?.finding ?? null, scope.actorId])
-      if (!head.rowCount) return "denied" as const
+      if (!head.rowCount) return coordinated ? "denied" as const : "expired" as const
       if ((task && !await admitCheck(client, id, task.lease)) || (batch?.admit && !await batch.admit(client))) {
         return "duplicate" as const
       }

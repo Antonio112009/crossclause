@@ -14,7 +14,7 @@ import { ChatTools, type ChatAction } from "./chat-tools"
 import { suggestedChatActions } from "@/lib/chat-intent"
 import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, Brain, ChevronDown, ChevronRight, ClipboardList, Columns2, FileCheck2, FileSearch, Link2,
   ListChecks, ListOrdered, MessageSquare, MessageSquarePlus, MessagesSquare, PanelsLeftBottom, Scale, Search, Server, ShieldAlert,
-  Paperclip, TextQuote, WandSparkles, X } from "lucide-react"
+  TextQuote, WandSparkles, X } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { ModelQuestionPanel, reviewDraft, type ModelDraft } from "@/components/model-question"
@@ -23,7 +23,7 @@ import { ChatSources } from "@/components/chat-sources"
 import { SmartMemory } from "@/components/smart-memory"
 import type { RunContractTest } from "@/lib/contract-tests"
 import { ResearchEvidence } from "@/components/legal-research"
-import type { ResearchTopic } from "@/lib/legal-research"
+import { ChatClauseContext, type AttachedClause, type ChatClause } from "./chat-clause-context"
 import { AgentReview, matchesEdit, ReviewLink } from "@/components/agent-review"
 import { AgreementReview, recordReviewDecision } from "@/components/agreement-review"
 import { DisputeSimulation, type SimulationSeed } from "@/components/dispute-simulation"
@@ -131,7 +131,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   contractHref?: string
   hidden: boolean
   revision: number
-  clause?: { id: ClauseId; label: string; topic?: ResearchTopic }
+  clause?: ChatClause
   assessment?: string | null
   browse: (passage: ChatPassage, origin: HTMLButtonElement) => void
 }) {
@@ -178,7 +178,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const searchButton = useRef<HTMLButtonElement>(null)
   const [dismissed, setDismissed] = useState<string>()
   const [drafts, setDrafts] = useState<Record<string, string>>({})
-  const [attachments, setAttachments] = useState<Record<string, { id: ClauseId; revision: number; label: string } | undefined>>({})
+  const [attachments, setAttachments] = useState<Record<string, AttachedClause | undefined>>({})
   const [attempt, setAttempt] = useState(0)
   const [problem, setProblem] = useState<"loadFailed" | "startFailed" | "sendFailed">()
   const [starting, setStarting] = useState(false)
@@ -233,7 +233,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   useEffect(() => {
     setDecisionProblem(undefined)
   }, [selection, reviewTurn, revision, canDecide])
-  const agentField = modelOptions?.fields.includes("clause") && clause ? "clause" :
+  const agentField = modelOptions?.fields.includes("clause") ? "clause" :
     modelOptions?.fields.includes("document") ? "document" : undefined
   const canResearch = Boolean(onlineResearch && modelOptions?.research && modelOptions.purposes.includes("drafting") &&
     modelOptions.fields.includes("clause") && modelOptions.fields.includes("question"))
@@ -907,26 +907,11 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                 setReviewTurn(answer?.edits?.length ? answer.turnId : undefined)
                 if (!answer?.edits?.length && !answer?.review) requestAnimationFrame(() => transcript.current?.lastElementChild?.scrollIntoView({ block: "nearest" }))
               }} /> : <form className="document-chat-composer" onSubmit={event => { event.preventDefault(); void send() }}>
-              <div className="chat-local-context" data-attached={attachment ? "" : undefined}>
-                <p className="document-chat-scope" title={attachment?.label}>
-                  {t("revision", { revision: attachment?.revision ?? revision })}{attachment && " · " + attachment.label}
-                </p>
-                {attachment ? <Button type="button" size="icon-sm" variant="ghost" disabled={busy}
-                  aria-label={t("removeClause")} title={t("removeClause")} onClick={() => {
-                    setAttachments(previous => ({ ...previous, [current.id]: undefined }))
-                    composer.current?.focus()
-                  }}>
-                  <X aria-hidden="true" />
-                </Button> : clause && <Button type="button" size="sm" variant="ghost" disabled={busy}
-                  title={t("attachClause", { clause: clause.label })} onClick={() => {
-                    setAttachments(previous => ({ ...previous, [current.id]: { id: clause.id, label: clause.label, revision } }))
-                    composer.current?.focus()
-                  }}>
-                  <Paperclip data-icon="inline-start" aria-hidden="true" />
-                  <span className="truncate">{t("attachClause", { clause: clause.label })}</span>
-                </Button>}
-              </div>
-              {outdated && <p role="alert" className="identity-error">{t("outdatedClause", { revision })}</p>}
+              <ChatClauseContext clause={clause} revision={revision} attachment={attachment} disabled={busy}
+                change={value => {
+                  setAttachments(previous => ({ ...previous, [current.id]: value }))
+                  composer.current?.focus()
+                }} />
               <label className="sr-only" htmlFor={messageId}>{t("message")}</label>
               <textarea id={messageId} ref={composer} value={draft} rows={3} maxLength={6000}
                 placeholder={current.messages.length ? t("followUp") : t("message")} disabled={busy} onKeyDown={event => {
