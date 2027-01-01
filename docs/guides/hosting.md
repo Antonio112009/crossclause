@@ -120,6 +120,8 @@ Ask “Show clause 2” directly, or go to a clause and choose **Attach** beside
 
 For several related questions, choose **Pin in this chat** beside a saved clause. **Omit once** skips the clause until a question succeeds. Choose **Include now** to undo the omission. **Unpin clause** keeps an included clause for the current message only. Pins belong to the open editor and clear on reload. Local questions and model questions have separate pins. In a model question, omitting the clause also excludes history. Preview the input and cost again for each send. If you change provider, remove the clause and attach it again to use it with the new provider.
 
+To compare individual passages, enable saved clause access for the model and open an ordinary model question without a whole clause attached. Select words in the saved document and choose **Quote selection** in chat. Repeat for each passage, including separate phrases in one clause. Check the words and pin any you need for follow-ups. Preview the exact request and price before sending. Earlier exchanges stay out of the request. Select a numbered quote to open the highlighted wording in its original revision in another tab. See [quotation limits](../requirements/assistant.md#ast-006).
+
 Open **On this server** below the message box to see the installation address and the proposed transfer. The first figure measures the trimmed question in UTF-8. The second includes the question and identifiers in the JSON body, excluding HTTP headers and cookies. Both are zero until there is a question to send. The server reads the saved revision from its own database. External providers receive zero bytes.
 
 The contract's `/chat` endpoint accepts same-origin JSON POST requests. Each action accepts only the fields below.

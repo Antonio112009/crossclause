@@ -3,6 +3,7 @@ import type { AttackSetup } from "./contract-attack.ts"
 import type { AiField, AiPurpose, AiRoutes } from "./ai-policy.ts"
 import type { ResearchSnapshot, ResearchTopic } from "./legal-research.ts"
 import type { Conversation } from "./document-conversation.ts"
+import type { ChatRange } from "./chat-quotes.ts"
 
 export const openAiModels = ["gpt-6.2-sol", "gpt-6.3-astra"] as const
 export const reasoningDepths = ["auto", "low", "medium", "high"] as const
@@ -51,6 +52,8 @@ export type ModelQuestion = {
   field: Exclude<AiField, "history" | "negotiation" | "deal">
   revision: number
   clause?: string
+  quotes?: ChatRange[]
+  quoteHead?: number
   question: string
 }
 export type ModelUsage = {

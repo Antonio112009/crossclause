@@ -72,6 +72,7 @@ export type StoredDraft = {
   savedAt: string
   fixed: boolean
   linkedClause?: ClauseId
+  quoteAnnotation?: ClauseNoteRange
   noteAnnotation?: ClauseNoteRange & { reason: NoteReason; href: string }
   markerAnnotation?: UnfilledMarker
   referenceAnnotation?: ClauseId

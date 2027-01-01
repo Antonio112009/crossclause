@@ -12,9 +12,13 @@ globalThis.fetch = async (input, init) => {
   const { question, agreement } = JSON.parse(content)
   const included = question === "What is promised?" && agreement?.includes("Dispatch in five days.") && !content.includes("Payment on acceptance.")
   const omitted = content === JSON.stringify({ question: "New topic" })
-  if (!included && !omitted) return new Response(null, { status: 422 })
+  const quoted = content === JSON.stringify({ question: "Compare these", quotes: [
+    { clause: "1", text: "five days" }, { clause: "1", text: "five days" }, { clause: "2", text: "ten days" },
+  ] })
+  if (!included && !omitted && !quoted) return new Response(null, { status: 422 })
+  const reply = quoted ? "Three passages received." : included ? "Private reply about dispatch." : "Only the new question arrived."
   return Response.json({
     model, status: "completed", usage: { input_tokens: 75, output_tokens: 20 },
-    output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: included ? "Private reply about dispatch." : "Only the new question arrived." }] }],
+    output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: reply }] }],
   })
 }

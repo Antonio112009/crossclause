@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { AgentEdit } from "./agent-edits.ts"
 import type { ClauseId } from "./contract.ts"
+import type { ClauseNoteRange } from "./clause-notes.ts"
 import type { ContractReview } from "./contract-review.ts"
 import type { LegalResearch } from "./legal-research.ts"
 import type { ModelUsage } from "./model-chat.ts"
 import type { PlanRecord } from "./chat-review-plan.ts"
 
-export type ChatPassage = { clause: ClauseId; revision: number; label: string }
+export type ChatPassage = { clause: ClauseId; revision: number; label: string; range?: ClauseNoteRange }
 export type ChatMessage = {
   id: string
   role: "user" | "assistant"

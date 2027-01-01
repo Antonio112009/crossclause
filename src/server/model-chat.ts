@@ -8,6 +8,8 @@ import type { PlanRecord } from "../lib/chat-review-plan.ts"
 import { depthFor, modelFor, openAiModels, reasoningDepths, type ModelChatOptions, type ModelQuestion, type ModelResult } from "../lib/model-chat.ts"
 import { excerpt, isClauseId, readDraft, targetTitle, type OrderedDraft } from "../lib/contract.ts"
 import { clauseOutline } from "../lib/clause-hierarchy.ts"
+import { rangeKey, savedQuote, validChatRanges } from "../lib/chat-quotes.ts"
+import type { ChatPassage } from "../lib/document-conversation.ts"
 import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import { prepareAiReservation, readProjectAiPolicy, settleAiRun } from "./ai-policy.ts"
@@ -87,6 +89,21 @@ async function savedContext(pool: Pool, scope: ContractScope, input: ModelQuesti
     if (!row.draft) return null
     const draft = task?.projected ?? readDraft(row.draft)
     const outline = clauseOutline(draft)
+    if (input.quotes) {
+      const quotes: { clause: string; text: string }[] = []
+      const passages: ChatPassage[] = []
+      for (const range of input.quotes) {
+        const { clause, from, to } = range
+        const number = outline.get(clause)?.number
+        const text = savedQuote(draft, range)
+        if (!number || !text) return null
+        quotes.push({ clause: String(number), text })
+        passages.push({ clause, revision: input.revision, label: "§ " + number, range: { from, to } })
+      }
+      // Bind the actual locations too. Two passages can have identical visible wording.
+      return { previous, wording: "", passages, quotes,
+        clauseBasis: { head: row.head_revision, created: row.created, ranges: input.quotes.map(rangeKey) } }
+    }
     const ids = input.field === "document" ? draft.order : draft.order.filter(id => id === input.clause)
     if (!ids.length) return null
     const label = (id: typeof ids[number]) => outline.get(id)!.number + ". " + targetTitle(id, draft.clauses)
@@ -101,7 +118,7 @@ async function savedContext(pool: Pool, scope: ContractScope, input: ModelQuesti
 
 function isQuestion(input: ModelQuestion) {
   return input && typeof input === "object" && !Array.isArray(input) &&
-    Object.keys(input).every(key => ["conversation", "includeHistory", "agent", "research", "consistency", "attack", "route", "depth", "purpose", "field", "clause", "question", "revision"].includes(key)) &&
+    Object.keys(input).every(key => ["conversation", "includeHistory", "agent", "research", "consistency", "attack", "route", "depth", "purpose", "field", "clause", "quotes", "quoteHead", "question", "revision"].includes(key)) &&
     typeof input.conversation === "string" && validUuid(input.conversation) &&
     (input.attack === undefined || (input.consistency === true && validAttack(input.attack))) &&
     (input.consistency === undefined || (input.consistency === true && input.purpose === "review" &&
@@ -114,7 +131,10 @@ function isQuestion(input: ModelQuestion) {
     (input.route === undefined || (typeof input.route === "string" && input.route.length <= 80)) &&
     (input.depth === undefined || reasoningDepths.includes(input.depth)) &&
     aiPurposes.includes(input.purpose) && ["question", "clause", "document"].includes(input.field) &&
-    (input.field === "clause" ? isClauseId(input.clause) : input.clause === undefined) &&
+    (input.quoteHead === undefined || (input.quotes !== undefined && Number.isSafeInteger(input.quoteHead) &&
+      input.quoteHead >= input.revision && input.quoteHead <= 2_147_483_647)) &&
+    (input.quotes === undefined ? (input.field === "clause" ? isClauseId(input.clause) : input.clause === undefined) :
+      input.field === "clause" && input.clause === undefined && !input.agent && !input.includeHistory && validChatRanges(input.quotes)) &&
     Number.isSafeInteger(input.revision) && input.revision >= 1 && input.revision <= 2_147_483_647 &&
     typeof input.question === "string" && input.question.trim() && !input.question.includes("\0") && input.question.length <= 6000
 }
@@ -182,6 +202,7 @@ export async function runModelQuestion(
   if (policy.retentionDays < retentionDays) return { status: "retention" }
   const context = await savedContext(pool, scope, input, policy.fields, compatible ? [route] : openAiModels, task)
   if (!context) return { status: "denied" }
+  if (input.quotes && (input.quoteHead ?? input.revision) !== context.clauseBasis?.head) return { status: "expired" }
   const { wording, previous, passages } = context
   const drafting = !recheck && policy.purposes.includes("drafting")
   if (input.consistency && (!Array.isArray(wording) || wording.filter(clause => clause.text.trim()).length < 2)) {
@@ -219,6 +240,7 @@ export async function runModelQuestion(
     "Use the question's language unless asked to translate. Flag uncertainty and avoid unsupported legal claims."
   const content = JSON.stringify({
     question: input.question.trim(), ...(wording && { agreement: wording }), ...(attack && { attack }),
+    ...(context.quotes && { quotes: context.quotes }),
     ...(batch && input.consistency && !attack && { protectedParty: batch.role === "supplier" ? "Supplier" : "Client" }),
     ...(research && { statutes: research.statutes.map(({ id, title, text, outstanding }) => ({ id, title, text, outstanding })) }),
     ...(previous.length > 0 && { previous: previous.map(({ question, answer }) => ({ question, answer })) }),
