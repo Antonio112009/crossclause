@@ -134,6 +134,8 @@ After a save, check the new clause numbers in chat. If the quoted clauses are un
 
 For interpretation by a model, enable saved clause access and attach the passages separately in an ordinary model question. Preview the exact request and price before sending. Earlier exchanges and local attachments stay out of the request.
 
+If permission changes, chat can clear attached sources while keeping your question. Check the warning. If the provider received the request, check the recorded cost before trying again. Attach the permitted wording again or choose **Continue without attachments** for a question on its own. Review a fresh preview before sending. Clause edits and legal research still need a source.
+
 Open **On this server** below the message box to see the installation address and the proposed transfer. The first figure measures the trimmed question in UTF-8. The second includes the question and identifiers in the JSON body, excluding HTTP headers and cookies. Both are zero until there is a question to send. The server reads the saved revision from its own database. External providers receive zero bytes.
 
 To keep a question separate, select saved words on the sheet and choose **New conversation with selection**. Check the quote and revision, enter a name and choose **Start conversation**. The new local question includes just that quote. Send it to save the exchange. Unsent quotes only stay in the open editor. Use the conversation list to return to the earlier draft.
