@@ -120,6 +120,8 @@ Ask “Show clause 2” directly, or go to a clause and choose **Attach** beside
 
 For several related questions, choose **Pin in this chat** beside a saved clause. **Omit once** skips the clause until a question succeeds. Choose **Include now** to undo the omission. **Unpin clause** keeps an included clause for the current message only. Pins belong to the open editor and clear on reload. Local questions and model questions have separate pins. In a model question, omitting the clause also excludes history. Preview the input and cost again for each send. If you change provider, remove the clause and attach it again to use it with the new provider.
 
+To discuss several whole clauses, choose **+** or type **@** again. Find each clause and choose **Attach whole clause**. For example, attach payment, delivery and acceptance, pin delivery and acceptance, then ask “Compare these clauses”. The next question starts with just the two pins. See [selection limits](../requirements/assistant.md#ast-006) and [processing permissions](../requirements/operations.md#ops-008).
+
 To compare passages locally, start without a whole clause attached. Select words in the saved document and choose **Quote selection** in chat. Repeat for each passage, including separate phrases in one clause. Check the words, pin any you need for follow-ups and ask “Compare these quotes”. The local reply compares the wording. Select a numbered quote to open the highlighted text in its original revision in another tab. See [quotation limits](../requirements/assistant.md#ast-006).
 
 For interpretation by a model, enable saved clause access and attach the passages separately in an ordinary model question. Preview the exact request and price before sending. Earlier exchanges and local attachments stay out of the request.
@@ -132,9 +134,9 @@ The contract's `/chat` endpoint accepts same-origin JSON POST requests. Each act
 | --- | --- |
 | `open` | None |
 | `start` | `id`, `name` |
-| `send` | `id`, `conversation`, `text`, `revision` and optionally either `clause` with optional `quoteHead` or the pair `quotes` and `quoteHead` |
+| `send` | `id`, `conversation`, `text`, `revision` and at most one reference form. Use `clause` with optional `quoteHead`, or `clauses` or `quotes` with required `quoteHead`. |
 
-For local references, `revision` identifies the source and `quoteHead` is the latest saved revision known to the editor. The editor supplies both for a whole clause or a set of quotes. A stale `quoteHead` prevents submission. Existing local clients that omit it for a whole clause still address the source revision directly. Each entry in `quotes` carries only `clause`, `from` and `to` in the order shown. The positions are relative to the clause in that source revision. Omit `quoteHead` when there is no reference.
+For local references, `revision` identifies the source and `quoteHead` is the latest saved revision known to the editor. The editor supplies both. A stale `quoteHead` prevents submission. Use `clauses` for an ordered array of two to eight distinct clause identifiers. Use `clause` when only one is included. Existing local clients that omit `quoteHead` for a single clause still address the source revision directly. Each entry in `quotes` carries only `clause`, `from` and `to` in the order shown. The positions are relative to the clause in that source revision. Omit `quoteHead` when there is no reference.
 
 When chat is off the endpoint returns `404`. With chat enabled, an editor receives `400` for query parameters or unexpected fields, including provider and destination overrides. See [processing controls](../requirements/operations.md#ops-008).
 

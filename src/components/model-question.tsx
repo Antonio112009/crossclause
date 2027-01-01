@@ -8,7 +8,7 @@ import { askModel } from "@/app/workspace/model-question"
 import { AttackFields, AttackSummary } from "@/components/contract-attack"
 import { ResearchDisclosure, ResearchEvidence } from "@/components/legal-research"
 import { Button } from "@/components/ui/button"
-import { ChatClauseContext, needsClauseChoice, type AttachedClause, type ChatClause } from "./chat-clause-context"
+import { appendClause, ChatClauseContext, includedClauses, needsClauseChoice, type ClauseSet, type ChatClause } from "./chat-clause-context"
 import { ChatReferencePicker } from "./chat-reference-picker"
 import { ChatQuotes, includedRanges, type QuoteSet, type QuoteTarget } from "./chat-quotes"
 import type { Editor } from "@tiptap/react"
@@ -21,7 +21,7 @@ import { researchTopics, suggestTopic, type ResearchTopic } from "@/lib/legal-re
 
 export type ModelDraft = Pick<ModelQuestion, "question" | "purpose" | "field" | "route" | "depth" | "agent" | "consistency" | "attack"> & {
   research?: ResearchTopic | "auto"
-  attachment?: AttachedClause & { destination?: string }
+  attachment?: ClauseSet
   passages?: QuoteSet
 }
 
@@ -63,13 +63,15 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   const { purpose, question, agent, consistency: reviewing } = request
   const ranges = includedRanges(passages)
   const source = passages ?? attachment
-  const omitted = attachment?.pin === "omitted" || ranges?.length === 0
+  const included = includedClauses(attachment)
+  const multiple = (attachment?.items.length ?? 0) > 1
+  const omitted = included?.length === 0 || ranges?.length === 0
   const field = omitted ? "question" : request.field
   const replaceDraft = Boolean(question.trim() && !(attack && question === challenge("prompt")) &&
     !(reviewing && question === review("prompt")))
   const researching = choice !== undefined
   const fixedScope = researching || reviewing
-  const topic = choice === "auto" ? suggestTopic(question) ?? attachment?.topic : choice
+  const topic = choice === "auto" ? suggestTopic(question) ?? attachment?.items[0]?.topic : choice
   const submitLabel = researching ? research("lookup") : t("preview")
   const preset = modelFor(purpose, options.routes)
   const available = options.models.filter(model => model.id === preset || options.routes?.choices?.includes(model.id))
@@ -78,13 +80,15 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   const destination = selected?.id.startsWith("compatible-") ? selected.id : selected?.origin
   const wrongDestination = field === "clause" && source && source.destination !== destination
   const missingPermission = source && !options.fields.includes("clause")
-  const canQuote = !agent && !fixedScope && !attachment && field !== "document" && options.fields.includes("clause")
+  const canPick = !agent && !fixedScope && field !== "document" && options.fields.includes("clause")
+  const wholeRestricted = multiple && included?.length === attachment?.total && attachment?.revision === revision &&
+    !options.fields.includes("document")
   const waitingForSave = passages && !omitted && !saved
   const wholeQuestion = field === "document" && !agent && !reviewing
   const needsChoice = !omitted && (passages ? passages.revision !== revision && passages.retainedAt !== revision :
     attachment && (agent ? attachment.revision !== revision : documentPending || needsClauseChoice(attachment, revision)))
   const needsClause = field === "clause" && (!options.fields.includes("clause") || !source || needsChoice)
-  const blocked = needsClause || wrongDestination || missingPermission || waitingForSave || (wholeQuestion && documentPending) ||
+  const blocked = needsClause || wrongDestination || missingPermission || wholeRestricted || waitingForSave || (wholeQuestion && documentPending) ||
     (agent && (!saved || field === "question")) || (researching && (!canResearch || !topic)) ||
     (reviewing && (!canReview || !saved)) || (attack && (!reviewing || !validAttackRoles(attack.protectedParty, attack.opponent) ||
       (attack.focus !== undefined && attack.focus !== clause?.id)))
@@ -102,8 +106,9 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   const [last, setLast] = useState<{ input: ModelQuestion; result: ModelResult }>()
   function changeContext(field: ModelQuestion["field"], attachment?: ModelDraft["attachment"]) {
     setLast(undefined)
-    if (attachment?.pin === "omitted") setIncludeHistory(false)
-    update({ ...draft, field, attachment: attachment && { ...attachment, destination: attachment.destination ?? destination } })
+    if (attachment && (attachment.items.length > 1 || attachment.items[0].pin === "omitted")) setIncludeHistory(false)
+    update({ ...draft, field, attachment: attachment && { ...attachment, destination: attachment.destination ?? destination,
+      total: attachment.total ?? document.order.length } })
   }
   function changeQuotes(next?: QuoteSet) {
     setLast(undefined)
@@ -111,17 +116,19 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
     update({ ...draft, field: next ? "clause" : "question", passages: next, attachment: undefined })
   }
   const input: ModelQuestion = {
-    ...request, field, route: selected?.id, depth, conversation, includeHistory: !fixedScope && !omitted && !passages && includeHistory,
+    ...request, field, route: selected?.id, depth, conversation, includeHistory: !fixedScope && !omitted && !passages && !multiple && includeHistory,
     revision: field === "clause" && source ? source.revision : revision,
     ...(ranges?.length && { quotes: ranges }),
     ...(field === "clause" && !agent && { quoteHead: revision }),
-    clause: field === "clause" ? attachment?.id : undefined, ...(topic && { research: topic }),
+    clause: field === "clause" && included?.length === 1 ? included[0] : undefined,
+    ...(field === "clause" && included && included.length > 1 && { clauses: included }), ...(topic && { research: topic }),
     ...(attack && { attack: {
       profile: attack.profile, protectedParty: attack.protectedParty.trim(), opponent: attack.opponent.trim(),
       ...(attack.focus && { focus: attack.focus }),
     } }),
   }
   const result = !blocked && last && last.input.revision === input.revision && last.input.clause === input.clause &&
+    JSON.stringify(last.input.clauses) === JSON.stringify(input.clauses) &&
     last.input.quoteHead === input.quoteHead && JSON.stringify(last.input.quotes) === JSON.stringify(input.quotes) &&
     last.input.route === input.route && last.input.includeHistory === input.includeHistory &&
     last.input.research === topic && last.input.consistency === reviewing ? last.result : undefined
@@ -140,10 +147,10 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
         setLast(undefined)
         setExpanded(false)
         complete(answer.conversation)
-      } else if ((attachment?.pin || passages) && (answer.status === "denied" || answer.status === "withheld")) {
+      } else if ((multiple || attachment?.items[0].pin || passages) && (answer.status === "denied" || answer.status === "withheld")) {
         setIncludeHistory(false)
         update({ ...draft, field: "question", attachment: undefined, passages: undefined })
-        setLast({ input: { ...input, field: "question", clause: undefined, quotes: undefined, quoteHead: undefined, revision, includeHistory: false }, result: answer })
+        setLast({ input: { ...input, field: "question", clause: undefined, clauses: undefined, quotes: undefined, quoteHead: undefined, revision, includeHistory: false }, result: answer })
       } else {
         const inconsistent = researching && answer.status === "preview" && answer.research?.topic !== topic
         setLast({ input, result: inconsistent ? { status: "researchUnavailable" } : answer })
@@ -211,11 +218,11 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
             update({ ...draft, route: undefined, depth: undefined })
           }}>{t("reset")}</Button>}
       </div>
-      <div hidden={fixedScope || !!passages || (!expanded && !agent)}>
+      <div hidden={fixedScope || !!passages || multiple || (!expanded && !agent)}>
         <label className="grid gap-1"><span className={expanded ? undefined : "sr-only"}>{t("context")}</span>
           <select value={field === "clause" && !attachment ? "" : field} disabled={pending || omitted} onChange={event => {
             const next = event.target.value as ModelQuestion["field"]
-            changeContext(next, next === "clause" && clause ? { ...clause, revision } : undefined)
+            changeContext(next, next === "clause" && clause ? { items: [clause], revision } : undefined)
           }}>
             {field === "clause" && !attachment && <option value="" disabled>{t("context")}</option>}
             {options.fields.filter(item => item !== "history" && item !== "negotiation" && item !== "deal" && !(agent && item === "question")).map(item =>
@@ -223,7 +230,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
           </select>
         </label>
       </div>
-      {canQuote &&
+      {canPick && !attachment &&
         <ChatQuotes editor={editor} document={document} revision={revision} saved={saved} destination={destination} target={quoteTarget} prompt={prompt}
           disabled={pending} quotes={passages} change={changeQuotes} browse={browse} />}
       {passages ? null : field !== "document" && options.fields.includes("clause") ?
@@ -238,6 +245,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
       {missingPermission && <Button type="button" variant="outline" size="sm" disabled={pending}
         onClick={() => changeQuotes(undefined)}>{chat("removeRestricted")}</Button>}
       {waitingForSave && <p role="status">{chat("quoteUnsaved")}</p>}
+      {wholeRestricted && <p role="alert" className="identity-error">{chat("wholeRestricted")}</p>}
       {wholeQuestion && documentPending && <p role="status">{t("documentPending")}</p>}
       {wholeQuestion && !documentPending && last?.result.status === "preview" && last.input.revision !== revision &&
         <p role="status">{t("documentChanged")}</p>}
@@ -255,7 +263,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
       {attack && <AttackFields attack={attack} clause={clause} pending={pending}
         update={value => { setLast(undefined); update({ ...draft, attack: value }) }} />}
       {passages && !missingPermission && <p className="document-chat-speaker">{chat(omitted ? "quoteNone" : "quoteScope")}</p>}
-      {!fixedScope && !passages && options.fields.includes("history") && <label className="flex items-start gap-2">
+      {!fixedScope && !passages && !multiple && options.fields.includes("history") && <label className="flex items-start gap-2">
         <input type="checkbox" className="size-4 shrink-0 accent-primary" disabled={pending || omitted} checked={includeHistory} onChange={event => setIncludeHistory(event.target.checked)} />
         <span>{t("includeHistory")}{(expanded || includeHistory) && <small className="document-chat-speaker block">{t("historyHelp")}</small>}</span>
       </label>}
@@ -287,11 +295,11 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
           <ResearchDisclosure topic={topic} assessment={assessment} />
         </>}
         <div className="chat-question-actions">
-          {editor && contractHref && saved && !pending && canQuote && destination &&
-            (!passages || (passages.revision === revision && passages.destination === destination)) &&
+          {editor && contractHref && saved && !pending && canPick && destination &&
+            (!source || (source.revision === revision && source.destination === destination)) &&
             <ChatReferencePicker key={revision + ":" + selected?.id} editor={editor} draft={document} revision={revision}
               href={contractHref} prompt={prompt} target={quoteTarget} quotesOnly={!!passages}
-              attach={value => changeContext("clause", value)} />}
+              attached={attachment} attach={value => changeContext("clause", appendClause(attachment, value, revision))} />}
           {result?.status !== "preview" && <Button type="submit" size="default"
             aria-label={submitLabel} title={submitLabel}
             disabled={pending || blocked || !selected || (!selected.reasoning && depth !== "auto") || !question.trim()}>
@@ -313,7 +321,9 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
         </>}
         {reviewing && result.clauseCount !== undefined && <p>{review("preview", { count: result.clauseCount, revision })}</p>}
         {result.research && <ResearchEvidence snapshot={result.research} online={canResearch} />}
-        {includeHistory && <p>{t("historyCount", { count: result.historyCount })}</p>}
+        {input.clauses && <p>{chat("selectionCount", { count: input.clauses.length })}</p>}
+        {result.wholeSelection && <p className="font-medium">{chat("wholeSelection")}</p>}
+        {input.includeHistory && <p>{t("historyCount", { count: result.historyCount })}</p>}
         <p className="document-chat-speaker">{t("estimate", { rate: result.pencePerDollar })}</p>
         <p>{selected?.id.startsWith("compatible-") ? t("providerRetention", { days: selected.retentionDays }) : t("retentionHelp")}</p>
         <details>

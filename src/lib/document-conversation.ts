@@ -8,7 +8,7 @@ import type { LegalResearch } from "./legal-research.ts"
 import type { ModelUsage } from "./model-chat.ts"
 import type { PlanRecord } from "./chat-review-plan.ts"
 
-export type ChatPassage = { clause: ClauseId; revision: number; label: string; range?: ClauseNoteRange }
+export type ChatPassage = { clause: ClauseId; revision: number; label: string; range?: ClauseNoteRange; selection?: true }
 export type ChatMessage = {
   id: string
   role: "user" | "assistant"
@@ -28,6 +28,7 @@ export type ConversationQuestion = {
   text: string
   revision: number
   clause?: ClauseId
+  clauses?: ClauseId[]
   quotes?: ChatRange[]
   quoteHead?: number
 }

@@ -19,7 +19,8 @@ import { validUuid, withOrganisationWrite } from "./organisations.ts"
 import type { AgentEdit } from "../lib/agent-edits.ts"
 import { documentConversationsEnabled } from "./chat-enabled.ts"
 import { rangeKey, validChatRanges } from "../lib/chat-quotes.ts"
-import { localQuoteAnswer } from "./local-quote-answer.ts"
+import { validChatClauses } from "../lib/chat-clauses.ts"
+import { localClauseAnswer, localQuoteAnswer } from "./local-quote-answer.ts"
 import { loadAgentDecisions, researchReferences } from "./agent-decisions.ts"
 import { loadReviewDecisions, validReviewGroups } from "./review-decisions.ts"
 
@@ -267,23 +268,24 @@ function localAnswer(draft: OrderedDraft, revision: number, question: string, cl
   return { answer: text.guidance, passages: [] }
 }
 
-const questionFields = new Set(["conversation", "id", "revision", "text", "clause", "quotes", "quoteHead"])
+const questionFields = new Set(["conversation", "id", "revision", "text", "clause", "clauses", "quotes", "quoteHead"])
 
 export function isConversationQuestion(input: Record<string, unknown>): input is ConversationQuestion {
   return input !== null && typeof input === "object" && !Array.isArray(input) &&
     Object.keys(input).every(field => questionFields.has(field)) &&
     typeof input.conversation === "string" && typeof input.id === "string" && typeof input.text === "string" &&
     typeof input.revision === "number" &&
-    (input.quotes === undefined ? input.clause === undefined || isClauseId(input.clause) :
-      input.clause === undefined && validChatRanges(input.quotes)) &&
-    (input.quoteHead === undefined ? input.quotes === undefined :
-      (input.clause !== undefined || input.quotes !== undefined) && typeof input.quoteHead === "number" &&
+    (input.clauses !== undefined ? input.clause === undefined && input.quotes === undefined && validChatClauses(input.clauses) :
+      input.quotes !== undefined ? input.clause === undefined && validChatRanges(input.quotes) :
+        input.clause === undefined || isClauseId(input.clause)) &&
+    (input.quoteHead === undefined ? input.quotes === undefined && input.clauses === undefined :
+      (input.clause !== undefined || input.clauses !== undefined || input.quotes !== undefined) && typeof input.quoteHead === "number" &&
       Number.isInteger(input.quoteHead) && input.quoteHead >= input.revision && input.quoteHead <= 2_147_483_647)
 }
 
 export async function answerDocumentConversation(pool: Pool, scope: ContractScope, input: ConversationQuestion) {
   if (!documentConversationsEnabled() || !isConversationQuestion(input)) return null
-  const { conversation, id, revision, clause, quotes, quoteHead } = input
+  const { conversation, id, revision, clause, clauses, quotes, quoteHead } = input
   const question = input.text.trim()
   if (![conversation, id].every(validUuid) || !Number.isInteger(revision) || revision < 1 || revision > 2_147_483_647 ||
       !question || question.length > 6000 || question.includes("\0")) return null
@@ -305,7 +307,8 @@ export async function answerDocumentConversation(pool: Pool, scope: ContractScop
     if (!saved) return null
     const draft = readDraft(saved.draft)
     if (clause && !draft.order.includes(clause)) return null
-    const result = quotes ? localQuoteAnswer(draft, revision, question, quotes) : localAnswer(draft, revision, question, clause)
+    const result = clauses ? localClauseAnswer(draft, revision, question, clauses) :
+      quotes ? localQuoteAnswer(draft, revision, question, quotes) : localAnswer(draft, revision, question, clause)
     if (!result) return null
 
     const values = [...sessionKeys, id]
@@ -329,6 +332,9 @@ export async function answerDocumentConversation(pool: Pool, scope: ContractScop
     `, values)
     const stored = rows[0]
     if (stored?.revision !== revision || stored.question !== question || stored.clause !== (clause ?? null)) return null
+    // Numbered lookups and integrity checks can cite the same clauses without an attachment.
+    const selection = stored.passages.filter(item => item.selection)
+    if (selection.length !== (clauses?.length ?? 0) || clauses?.some((id, i) => id !== selection[i].clause)) return null
     const locations = stored.passages.flatMap(({ clause, range }) => range ? [rangeKey({ clause, ...range })] : [])
     if (locations.length !== (quotes?.length ?? 0) || quotes?.some((range, i) => rangeKey(range) !== locations[i])) return null
     const [session] = await sessions(client, scope, conversation)

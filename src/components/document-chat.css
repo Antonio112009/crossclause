@@ -118,13 +118,13 @@
 .chat-clause-context[data-pin="omitted"] { background: var(--muted); }
 .chat-clause-context[data-pin="omitted"] > p span { text-decoration: line-through; }
 .chat-clause-context .chat-clause-toggle { font-size: 12px; padding-inline: 5px; }
-.chat-quote-set { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; max-height: 165px; overflow-y: auto; padding: 2px; }
-.document-chat-thread[data-empty-review] .chat-quote-set { max-height: min(40vh, 360px); }
-.document-chat-thread:not([data-empty-review]) .chat-compose-area:has(.chat-quote-set, .chat-clause-choices) {
+.chat-quote-set, .chat-clause-set { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; max-height: 165px; overflow-y: auto; padding: 2px; }
+.document-chat-thread[data-empty-review] :is(.chat-quote-set, .chat-clause-set) { max-height: min(40vh, 360px); }
+.document-chat-thread:not([data-empty-review]) .chat-compose-area:has(.chat-quote-set, .chat-clause-set, .chat-clause-choices) {
   max-height: max(62%, min(400px, 72%));
 }
 .document-chat-composer > [role="alert"] { font-size: 12px; line-height: 1.4; }
-.document-chat-composer .chat-quote-set { max-height: 132px; }
+.document-chat-composer :is(.chat-quote-set, .chat-clause-set) { max-height: 132px; }
 .chat-quote { min-width: 0; border-radius: 7px; padding: 2px 4px; background: var(--selection); }
 .chat-quote button { color: var(--primary); font-size: 12px; }
 .chat-quote button:first-child { min-width: 0; padding-inline: 5px; white-space: normal; height: auto; min-height: 28px; overflow-wrap: anywhere; }

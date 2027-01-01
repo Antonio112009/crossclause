@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from "node:assert/strict"
+import { randomUUID } from "node:crypto"
+import { chromium } from "playwright"
+import { Pool } from "pg"
+import { readAiPolicy, saveAiPolicy } from "../../../src/server/ai-policy.ts"
+import { createContract, saveContract } from "../../../src/server/contracts.ts"
+import { createProject } from "../../../src/server/projects.ts"
+import { enrolFirstSession } from "../../browser/first-session.mjs"
+
+const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
+const browser = await chromium.launch()
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 950 } })
+  const errors = []
+  page.on("pageerror", error => errors.push(error.message))
+  await enrolFirstSession(page, { origin: process.env.CROSSCLAUSE_URL, email: "owner@example.test", password: process.env.CROSSCLAUSE_FIXTURE_PASSWORD })
+  await page.getByRole("link", { name: /Browser Fixture Studio/ }).click()
+  await page.waitForURL(/\/workspace\/[a-f0-9-]+$/)
+  const home = page.url()
+  const scope = { organisationId: home.split("/").at(-1), actorId: process.env.CROSSCLAUSE_FIXTURE_ACTOR_ID,
+    projectId: randomUUID(), contractId: randomUUID() }
+  assert(await createProject(pool, scope, scope.projectId, "Compare terms"))
+  assert(await createContract(pool, scope, "Printing agreement"))
+  const paragraph = text => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] })
+  const clauses = { services: paragraph("Dispatch in five days."), acceptance: paragraph("Review in two days."),
+    payment: paragraph("Pay in ten days."), confidentiality: paragraph("Keep this private.") }
+  assert.equal((await saveContract(pool, scope, {
+    base: 1, requestId: randomUUID(), draft: { order: Object.keys(clauses), clauses },
+  })).status, "saved")
+  assert(await saveAiPolicy(pool, scope, 0, {
+    enabled: true, provider: "openai", projectIds: [scope.projectId], purposes: ["chat"],
+    fields: ["question", "clause", "history"], maxBytes: 8192, retentionDays: 30, monthlyPence: 500, runPence: 50,
+  }))
+  const contract = home + "/projects/" + scope.projectId + "/contracts/" + scope.contractId
+  page.setDefaultTimeout(8000)
+  const posts = []
+  await page.route(contract + "/chat", async route => {
+    const request = route.request()
+    if (request.postDataJSON().action !== "send") return route.continue()
+    posts.push(request.postDataBuffer())
+    if (posts.length !== 1) return route.continue()
+    const receipt = await route.fetch({ maxRedirects: 0 })
+    assert.equal(receipt.status(), 200)
+    return route.abort()
+  })
+  await page.goto(contract)
+  await page.locator(".document-actions").getByRole("button", { name: "Chat", exact: true }).click()
+  const chat = page.getByRole("region", { name: "Chat", exact: true })
+  const button = name => chat.getByRole("button", { name, exact: true })
+  const local = chat.getByRole("textbox", { name: "Ask about this agreement" })
+  const send = button("Send message")
+  const picker = page.getByRole("dialog", { name: "Add reference" })
+  const search = picker.getByRole("searchbox")
+  const rows = chat.locator(".chat-clause-context[data-attached]")
+  const ids = () => rows.evaluateAll(nodes => nodes.map(node => node.dataset.clauseId))
+  const action = (id, name) => chat.locator('[data-clause-id="' + id + '"]').getByRole("button", { name, exact: true })
+  const selected = ["payment", "services", "acceptance"]
+  const pins = ["payment", "acceptance"]
+  async function add(number, viaKeyboard = false, duplicate = false) {
+    if (viaKeyboard) await local.press("@")
+    else await button("Add reference").click()
+    await search.fill(String(number))
+    await search.press("Enter")
+    const confirm = picker.getByRole("button", { name: "Attach whole clause" })
+    await confirm.waitFor()
+    if (await rows.count()) assert.equal(await picker.getByRole("button", { name: /Paragraph [0-9]/ }).count(), 0)
+    if (duplicate) {
+      assert(await confirm.isDisabled())
+      await picker.getByText("This clause is already attached.").waitFor()
+      await page.keyboard.press("Escape")
+    } else await confirm.click()
+    await picker.waitFor({ state: "hidden" })
+    assert(await chat.evaluate(region => document.activeElement instanceof HTMLTextAreaElement && region.contains(document.activeElement)))
+  }
+  await add(3)
+  await add(1, true)
+  await add(2)
+  await add(1, false, true)
+  assert.deepEqual(await ids(), selected)
+  for (const id of pins) await action(id, "Pin in this chat").click()
+  await page.getByRole("separator", { name: "Resize reference inspector" }).press("Home")
+  assert(await rows.evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth)))
+  const panel = page.getByRole("complementary", { name: "Reference inspector", exact: true })
+  if (process.env.CROSSCLAUSE_TEST_PANEL_CAPTURE) await panel.screenshot({ path: process.env.CROSSCLAUSE_TEST_PANEL_CAPTURE + "clauses.png" })
+  await button("Compare these clauses").click()
+  assert.equal(await local.inputValue(), "Compare these clauses")
+  const details = chat.locator("details.document-chat-processing")
+  await details.locator("summary").click()
+  const bytes = Number((await details.locator('[data-bytes="request"]').innerText()).replace(/\D/g, ""))
+  await details.locator("summary").click()
+  await send.click()
+  await chat.getByText(/Could not send this message/).waitFor()
+  assert.deepEqual(await ids(), selected)
+  assert.equal(posts[0].length, bytes)
+  assert.deepEqual(JSON.parse(posts[0]).clauses, selected)
+  assert.doesNotMatch(String(posts[0]), /Dispatch|Pay in ten days|private/)
+  await send.click()
+  const replies = chat.locator('[data-author="assistant"]')
+  await replies.first().waitFor()
+  assert.deepEqual(posts[0], posts[1])
+  assert.equal(await replies.count(), 1)
+  assert.deepEqual(await ids(), pins)
+  const linked = replies.first().getByRole("button").filter({ hasText: /revision 2/i })
+  assert.deepEqual((await linked.allTextContents()).map(text => text.trim().split(".")[0]), ["3", "1", "2"])
+  await action("payment", "Omit once").click()
+  await local.fill("Show this clause")
+  await send.click()
+  await replies.nth(1).waitFor()
+  assert.equal(JSON.parse(posts[2]).clause, "acceptance")
+  assert.doesNotMatch(String(posts[2]), /payment|clauses/)
+  await action("payment", "Omit once").waitFor()
+  await button("New conversation").click()
+  await chat.getByLabel("Conversation name", { exact: true }).fill("Separate")
+  await button("Start conversation").click()
+  const sessions = chat.getByRole("combobox", { name: "Conversation", exact: true })
+  await sessions.locator("option:checked").filter({ hasText: "Separate" }).waitFor({ state: "attached" })
+  assert.deepEqual(await ids(), [])
+  await sessions.selectOption({ label: "Agreement conversation" })
+  await rows.first().waitFor()
+  assert.deepEqual(await ids(), pins)
+
+  await button("Ask OpenAI").click()
+  const model = chat.getByRole("textbox", { name: "Your request" })
+  const history = chat.getByRole("checkbox", { name: /Include history/ })
+  const preview = button("Preview request")
+  const approve = button("Send to OpenAI")
+  const payload = chat.locator(".chat-model details")
+  await model.fill("Compare the selected clauses")
+  assert.deepEqual(await ids(), [])
+  await add(3)
+  await history.check()
+  await add(1)
+  await add(2)
+  await add(4)
+  await chat.getByText(/can’t send the entire agreement/).waitFor()
+  assert(await preview.isDisabled())
+  await action("confidentiality", "Remove attached clause").click()
+  assert.equal(await history.count(), 0)
+  for (const id of pins) await action(id, "Pin in this chat").click()
+  await preview.click()
+  await approve.waitFor()
+  assert.equal((await readAiPolicy(pool, scope)).spentPence, 0)
+  await approve.click()
+  await chat.getByText("Three clauses received.").waitFor()
+  assert.deepEqual(await ids(), pins)
+  await model.fill("What happens next?")
+  await preview.click()
+  await approve.waitFor()
+  await action("payment", "Omit once").click()
+  assert.equal(await approve.count(), 0)
+  await preview.click()
+  await approve.waitFor()
+  await payload.locator("summary").click()
+  assert.deepEqual(JSON.parse(await payload.locator("p").last().textContent()), {
+    question: "What happens next?", agreement: "2. Delivery and acceptance\nReview in two days.",
+  })
+  await action("acceptance", "Omit once").click()
+  assert.equal(await approve.count(), 0)
+  await model.fill("New topic")
+  await preview.click()
+  await approve.click()
+  await chat.getByText("Only the new question arrived.").waitFor()
+  for (const id of pins) await action(id, "Omit once").waitFor()
+
+  // Refresh both by identity, even the omitted pin, after renumbering.
+  await model.fill("What changed?")
+  await action("payment", "Omit once").click()
+  const outline = page.getByRole("navigation", { name: "Document outline", exact: true })
+  await outline.getByRole("button", { name: /Fees and payment$/ }).click()
+  await outline.getByRole("button", { name: "Move selected clause up" }).click()
+  const update = button("Update all attachments to revision 3")
+  await update.waitFor()
+  assert(await preview.isDisabled())
+  await update.click()
+  await action("payment", "Include now").waitFor()
+  assert.match(await rows.nth(0).innerText(), /Clause 2 .*Fees and payment/i)
+  assert.match(await rows.nth(1).innerText(), /Clause 3 .*Delivery and acceptance/i)
+  await preview.click()
+  await approve.waitFor()
+  await payload.locator("summary").click()
+  assert.match(await payload.innerText(), /3\. Delivery and acceptance/)
+  assert.doesNotMatch(await payload.innerText(), /Pay in ten days/)
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+  await pool.end()
+}
