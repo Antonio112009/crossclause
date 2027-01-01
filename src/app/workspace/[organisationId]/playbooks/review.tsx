@@ -5,7 +5,23 @@ import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { PlaybookFindings } from "@/components/playbook-findings"
 import { PlaybookRepair } from "@/components/playbook-repair"
 import { Button, buttonVariants } from "@/components/ui/button"
-import type { AgreementReview } from "@/lib/playbook-dashboard"
+import type { AgreementReview, PlaybookCheck } from "@/lib/playbook-dashboard"
+
+function LocalFindings({ check, browse }: { check: PlaybookCheck; browse: (number: string) => void }) {
+  const t = useTranslations("playbooks")
+  const ai = useTranslations("playbooks.ai")
+  if (!check.local?.length) return null
+  return <section className="pd-box" data-pa-local="">
+    <h3>{t("localRules", { revision: check.revision })}</h3>
+    <small>{t("limits")}</small>
+    {check.local.map(({ rule, matches }, i) => <article className="pi-finding" key={i}>
+      <strong><bdi>{rule.name}</bdi> · {t("severity." + rule.severity)}</strong>
+      <p>{t(rule.mode === "required" ? "expected" : "avoid", { phrase: rule.phrase })}</p>
+      {!matches.length ? <small>{t("missing")}</small> : matches.map(number =>
+        <Button key={number} variant="link" size="xs" onClick={() => browse(number)}>{ai("clause", { number })}</Button>)}
+    </article>)}
+  </section>
+}
 
 export function AgreementPanel({ organisationId, actorId, detail, close, check, href }: {
   organisationId: string; actorId: string; detail: AgreementReview; close: () => void; check: () => void; href: string
@@ -77,9 +93,11 @@ export function AgreementPanel({ organisationId, actorId, detail, close, check, 
         {!current && <p className="pd-caution">{t("outdated")}</p>}
         {previous && <details className="pb-library">
           <summary>{t("baseline", { revision: previous.revision })}</summary>
+          <LocalFindings check={previous} browse={source(previous.revision)} />
           <PlaybookFindings criteria={criteria} findings={previous.findings} browse={source(previous.revision)} />
         </details>}
         <div className="pb-library" data-pd-findings="">
+          <LocalFindings check={latest} browse={source(latest.revision)} />
           <PlaybookFindings criteria={criteria} findings={latest.findings} before={previous?.findings}
             browse={source(latest.revision)} selection={canOffer ? {
               chosen, toggle: index => setChosen(values => values.includes(index)

@@ -219,6 +219,14 @@ BEGIN
   IF to_regclass('crossclause.playbook_record') IS NOT NULL THEN
     UPDATE crossclause.playbook_record SET pending = NULL WHERE pending IS NOT NULL;
   END IF;
+  IF to_regclass('crossclause.playbook_automation') IS NOT NULL THEN
+    UPDATE crossclause.playbook_automation SET enabled = false, outcome = 'disabled', version = version + 1,
+      ticket = NULL, claimed_at = NULL, claimed_contract_id = NULL, claimed_revision = NULL
+      WHERE enabled OR ticket IS NOT NULL;
+    DELETE FROM crossclause.playbook_queue;
+    UPDATE crossclause.playbook_record SET risk_event_id = NULL, risk_at = NULL, risk_read_at = NULL,
+      risk_count = NULL WHERE risk_event_id IS NOT NULL;
+  END IF;
   IF to_regclass('crossclause.playbook_watch') IS NOT NULL THEN
     UPDATE crossclause.playbook_watch SET enabled = false, outcome = 'disabled', version = version + 1,
       ticket = NULL, claimed_at = NULL, claimed_revision = NULL, due_at = NULL, next_revision = NULL

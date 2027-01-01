@@ -88,6 +88,22 @@
 .pd-call + .pd-call { border-top: 1px solid var(--border); }
 .pd .plan-call { margin-top: 10px; font-size: 13px; }
 .pd-result { margin-top: 8px; color: var(--soft); }
+.pa-explain { display: grid; grid-template-columns: auto 1fr; gap: 12px; font-size: 14px; line-height: 1.55; }
+.pa-explain svg, .pa-panel h2 svg { color: var(--primary); margin-top: 2px; }
+.pa-panel .pd-book { flex: none; }
+.pa-panel p, .pa-panel ol { font-size: 14px; line-height: 1.6; }
+.pa-limits, .pa-stats { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+.pa-stats { grid-template-columns: repeat(4, minmax(0,1fr)); background: var(--muted); border-radius: 10px; padding: 16px; }
+.pa-stats dt { font-size: 13px; color: var(--soft); }
+.pa-stats dd { font-size: 19px; font-weight: 640; }
+.pa-limits input { background: var(--background); border: 1px solid var(--border); border-radius: 8px;
+  height: 40px; padding-inline: 12px; color: var(--foreground); font-size: 15px; }
+.pa-limits input[aria-invalid=true] { border-color: var(--destructive); }
+.pa-panel h2[tabindex] { scroll-margin-block-start: 80px; }
+@container (max-width: 600px) {
+  .pa-limits { grid-template-columns: minmax(0,1fr); }
+  .pa-stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
 @container (max-width: 900px) {
   .pd-counts { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .pd-counts button:first-child { border-radius: 0; }

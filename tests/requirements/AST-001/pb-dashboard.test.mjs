@@ -8,13 +8,15 @@ import { playbookRows, summarisePlaybook } from "../../../src/lib/playbook-dashb
 test("AST-001 company playbook links survive sign-in with only one private book identifier", () => {
   const path = "/workspace/" + randomUUID() + "/playbooks"
   const selected = path + "?book=" + randomUUID()
+  const review = selected + "&project=" + randomUUID() + "&agreement=" + randomUUID()
   for (const page of ["sign-in", "sign-in/second-factor"]) {
-    for (const dest of [path, selected]) {
+    for (const dest of [path, selected, review]) {
       const next = new URL(signInLocation(page, dest), "https://example.test").searchParams.get("next")
       assert.equal(workspaceContinuation(next), dest)
     }
   }
-  for (const other of ["https://example.test" + selected, path + "?book=x", selected + "#chat", selected + "&book=" + randomUUID()]) {
+  for (const other of ["https://example.test" + selected, path + "?book=x", selected + "#chat",
+    selected + "&book=" + randomUUID(), selected + "&project=" + randomUUID(), review + "&next=other"]) {
     assert.equal(workspaceContinuation(other), undefined)
   }
 })

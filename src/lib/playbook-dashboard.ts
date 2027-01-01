@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { Playbook } from "./agent-playbooks.ts"
+import type { Playbook, PlaybookRule } from "./agent-playbooks.ts"
 import type { ReasoningDepth } from "./model-chat.ts"
 import type { RepairProposal, RepairRequest } from "./playbook-enforcement.ts"
 import type { Assessment, PlaybookRef } from "./playbook-intelligence.ts"
 
-export type PlaybookCheck = { revision: number; findings: Assessment[]; pence: number; at: string }
+export type PlaybookCheck = {
+  revision: number; findings: Assessment[]; pence: number; at: string
+  local?: { rule: PlaybookRule; matches: string[] }[]
+}
 export type PendingRepair = { proposal: RepairProposal; request: RepairRequest; expires: number }
 export type RecordTarget = { projectId: string; contractId: string; playbook: PlaybookRef }
 export type PlaybookRecord = RecordTarget & {
@@ -27,6 +30,7 @@ export type RecordSummary = RecordTarget & {
   at?: string
   pendingUntil?: number
   gaps: number
+  local: number
   conflicts: number
   unclear: number
   missing: number
@@ -60,7 +64,8 @@ export function summarisePlaybook({ projectId, contractId, playbook, latest, pre
   const weaker = findings.filter(now => lostProtection(prior.find(old => old.criterion === now.criterion), now))
   return {
     projectId, contractId, playbook, revision: latest?.revision, at: latest?.at, pendingUntil: pending?.expires,
-    gaps: findings.filter(row => row.verdict !== "supported").length,
+    local: latest?.local?.length ?? 0,
+    gaps: findings.filter(row => row.verdict !== "supported").length + (latest?.local?.length ?? 0),
     conflicts: findings.filter(row => row.verdict === "conflict").length,
     unclear: findings.filter(row => row.verdict === "unclear").length,
     missing: findings.filter(row => row.verdict === "missing").length,

@@ -29,7 +29,7 @@ async function permittedSteps(client: PoolClient, policy: AiPolicy, scope: Contr
 
 export async function runPlaybookIntelligence(pool: Pool, scope: ContractScope, secret: string,
   request: IntelligenceRequest, approval?: string,
-  guard?: { current: (client: PoolClient, lock: boolean) => Promise<boolean> },
+  guard?: { current: (client: PoolClient, lock: boolean) => Promise<boolean>; alert?: boolean },
   issuance?: { id: string; issued: string }): Promise<IntelligenceResult> {
   if (!validIntelligenceRequest(request) || (guard && request.action !== "assess")) return { status: "invalid" }
   const { action, revision, locale } = request
@@ -98,7 +98,8 @@ export async function runPlaybookIntelligence(pool: Pool, scope: ContractScope, 
   if (request.action === "assess" && answer?.status === "assessed") {
     const retained = await recordPlaybookReview(pool, scope, secret,
       { playbook: request.playbook, revision, created: result.created, version: result.version, association: result.data.association },
-      { check: { findings: answer.findings, pence: result.pence } }, guard?.current).catch(() => false)
+      { check: { findings: answer.findings, pence: result.pence }, clauses: result.data.clauses,
+        alert: guard?.alert }, guard?.current).catch(() => false)
     if (!retained) return { status: "withheld", pence: result.pence }
   }
   return answer ? { ...answer, pence: result.pence } : { status: "invalidAnswer", pence: result.pence }

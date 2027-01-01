@@ -2,6 +2,8 @@
 "use server"
 
 import { writableOrganisationIdentity } from "@/app/_identity"
+import type { AutomationCommand, AutomationResult } from "@/lib/playbook-automation"
+import { managePlaybookAutomation } from "@/server/playbook-automation"
 import type { PlaybookBatchRequest, PlaybookBatchResult } from "@/lib/playbook-batch"
 import type { RecordTarget } from "@/lib/playbook-dashboard"
 import { validUuid } from "@/server/organisations"
@@ -18,6 +20,15 @@ async function authorise(organisationId: string, actorId: string) {
 export async function refreshPlaybooks(organisationId: string, actorId: string) {
   const runtime = (await authorise(organisationId, actorId))?.runtime
   return runtime ? readPlaybookDashboard(runtime.applicationPool, { organisationId, actorId }, runtime.secret) : null
+}
+
+export async function automatePlaybook(organisationId: string, actorId: string,
+  command: AutomationCommand): Promise<AutomationResult> {
+  const identity = await authorise(organisationId, actorId)
+  if (!identity) return { status: "denied" }
+  const { runtime, factorConfirmed } = identity
+  return managePlaybookAutomation(runtime.applicationPool, { organisationId, actorId }, runtime.secret,
+    factorConfirmed, command).catch(() => ({ status: "unavailable" as const }))
 }
 
 export async function inspectAgreement(organisationId: string, actorId: string, target: RecordTarget) {

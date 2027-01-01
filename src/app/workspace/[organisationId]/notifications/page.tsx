@@ -119,6 +119,7 @@ export default async function NotificationPage({ params, searchParams }: {
                 <option value="agent-completed">{t("agentCompleted")}</option>
                 <option value="schedule-approval">{t("scheduleApprovals")}</option>
                 <option value="schedule-blocked">{t("scheduleBlocked")}</option>
+                <option value="playbook-risk">{t("playbookRisks")}</option>
               </>}
             </select>
           </div>
@@ -128,7 +129,7 @@ export default async function NotificationPage({ params, searchParams }: {
           action={markAllNotificationsRead.bind(null, organisationId, projectId, type, priority)} />}
       </div>
       {inbox.notifications.length > 0 ? <ol className="organisation-list">
-        {inbox.notifications.map(({ projectId, contractId, subjectId, eventId, source, contractTitle, projectTitle, author, at, read, type, editGroup, actionCount, findingReference, schedule }) => {
+        {inbox.notifications.map(({ projectId, contractId, subjectId, eventId, source, contractTitle, projectTitle, author, at, read, type, editGroup, actionCount, findingReference, schedule, playbook }) => {
           const key = { projectId, contractId, subjectId, eventId, source }
           const contract = `${workspace}/projects/${projectId}/contracts/${contractId}`
           const check = source === "check"
@@ -136,6 +137,7 @@ export default async function NotificationPage({ params, searchParams }: {
           const agent = source === "agent"
           const destination = agent ? `${workspace}/tasks?job=${eventId}`
             : schedule ? `${workspace}/tasks?schedule=${subjectId}`
+            : playbook ? `${workspace}/playbooks?book=${subjectId}&project=${projectId}&agreement=${contractId}`
             : editGroup ? `${contract}?revision=${editGroup.revision}`
             : findingReference ? `${contract}/checks?${new URLSearchParams({
               snapshot: subjectId, rules: String(findingReference.rules),
@@ -143,9 +145,11 @@ export default async function NotificationPage({ params, searchParams }: {
             : review ? `${contract}/versions#snapshot-${subjectId}`
             : check ? `${contract}/checks?snapshot=${subjectId}#check-run-${eventId}` : `${contract}/notes#note-${subjectId}`
           const message = t(`event.${type}`, {
-            author: author ?? "", count: editGroup?.count ?? actionCount ?? 1, revision: schedule?.revision ?? "",
+            author: author ?? "", count: editGroup?.count ?? actionCount ?? playbook?.count ?? 1,
+            revision: schedule?.revision ?? playbook?.revision ?? "",
           })
-          const openLabel = t(agent ? "openAgentTask" : schedule ? "openSchedule" : editGroup ? "openRevision" : findingReference ? "openFinding" :
+          const openLabel = t(agent ? "openAgentTask" : schedule ? "openSchedule" : playbook ? "openPlaybook" :
+            editGroup ? "openRevision" : findingReference ? "openFinding" :
             review ? "openReview" : check ? "openCheck" : "openDiscussion")
           const needsAttention = workspaceNotificationPriority(type) === "attention"
           return <li key={`${source}/${projectId}/${contractId}/${subjectId}/${eventId}`} className="version-row">
@@ -156,7 +160,7 @@ export default async function NotificationPage({ params, searchParams }: {
               {schedule && <span>{t(`scheduleReason.${schedule.reason}`)}</span>}
               {actionCount && <span>{t("reviewCheckIssues")}</span>}
               {read || <span className="role-label">{t("unread")}</span>}
-              <Link href={destination} prefetch={agent || schedule ? false : null}>{openLabel}</Link>
+              <Link href={destination} prefetch={agent || schedule || playbook ? false : null}>{openLabel}</Link>
             </div>
             <NotificationForm key={String(read)} label={t(read ? "markUnread" : "markRead")} pendingLabel={t("saving")}
               action={saveNotification.bind(null, organisationId, key, !read, editGroup?.revision)} />
