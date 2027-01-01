@@ -17,7 +17,7 @@ import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, Brain, ChevronDown, Chevron
   TextQuote, WandSparkles, X } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { ModelQuestionPanel, reviewDraft, type ModelDraft } from "@/components/model-question"
+import { clearModelSources, ModelQuestionPanel, reviewDraft, type ModelDraft } from "@/components/model-question"
 import type { Editor } from "@tiptap/react"
 import { ChatSources } from "@/components/chat-sources"
 import { SmartMemory } from "@/components/smart-memory"
@@ -313,20 +313,21 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     if (next === "attack") return startAttack()
     const previous = modelDrafts[current.id]
     // Specialist tasks never inherit a pin or consume a pending omission.
-    if (next !== "question" && previous && !previous.agent && (previous.attachment || previous.passages)) {
+    if (next !== "question" && previous && !previous.agent && (previous.attachment || previous.passages || previous.interruption)) {
       parkedQuestions.current.set(current.id, previous)
     }
     const question = draftQuestion(previous)
+    const interruption = previous?.agent ? previous.interruption : undefined
     let value: ModelDraft
     if (next === "review") {
       value = previous?.consistency ? previous : reviewDraft(question.trim() ? question : reviewT("prompt"))
     } else if (next === "research") {
-      value = { question, purpose: "drafting", agent: true, field: "clause", research: "auto" }
+      value = { question, purpose: "drafting", agent: true, field: "clause", research: "auto", interruption }
     } else if (next === "edit" && agentField) {
-      value = { question, purpose: "drafting", agent: true, field: agentField }
+      value = { question, purpose: "drafting", agent: true, field: agentField, interruption }
     } else {
       value = resumeQuestion(current.id) ?? (previous && !previous.agent && !previous.consistency ? previous :
-        { question, purpose: modelOptions.purposes[0], field: "question" })
+        { question, purpose: modelOptions.purposes[0], field: "question", interruption })
     }
     setAttackSession(undefined)
     setModelDrafts(previous => ({ ...previous, [current.id]: value }))
@@ -990,6 +991,10 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
               conversation={current.id} saved={saved} resumed={current.messages.some(message => message.usage)} pending={busy} setPending={setBusy}
               draft={modelDraft} update={value => {
                 setDismissed(undefined)
+                if (value.agent && value.interruption) {
+                  const parked = parkedQuestions.current.get(current.id)
+                  if (parked?.attachment || parked?.passages) parkedQuestions.current.set(current.id, clearModelSources(parked, "parked"))
+                }
                 if (attacking) setAttackDrafts(previous => ({ ...previous, [current.id]: value }))
                 else setModelDrafts(previous => ({ ...previous, [current.id]: value }))
               }}

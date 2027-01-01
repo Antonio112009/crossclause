@@ -19,3 +19,6 @@ test("AST-006 a saved clause pin survives follow-ups but never supplies an omitt
 
 test("AST-006 refresh a set of quotes together after renumbering or replacing words", () =>
   withTwoProviders("quote-refresh-browser.mjs"))
+
+test("AST-006 and OPS-008 require a new source decision after denial or a withheld reply", () =>
+  withTwoProviders("revoked-browser.mjs"))

@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { existsSync, writeFileSync } from "node:fs"
+import { setTimeout as delay } from "node:timers/promises"
+
 const original = globalThis.fetch
 globalThis.fetch = async (input, init) => {
   const request = new Request(input, init)
@@ -10,7 +13,16 @@ globalThis.fetch = async (input, init) => {
   }
   const { model, input: content } = await request.json()
   const { question, agreement } = JSON.parse(content)
-  const included = question === "What is promised?" && agreement?.includes("Dispatch in five days.") && !content.includes("Payment on acceptance.")
+  const included = ["What is promised?", "Hold this reply"].includes(question) && agreement?.includes("Dispatch in five days.") && !content.includes("Payment on acceptance.")
+  if (included && question === "Hold this reply") {
+    const gate = process.env.CROSSCLAUSE_FIXTURE_SERVER_LOG
+    writeFileSync(gate + ".holding", "")
+    const deadline = Date.now() + 20_000
+    while (!existsSync(gate + ".resume")) {
+      if (Date.now() >= deadline) throw Error("The test did not release the synthetic reply")
+      await delay(50)
+    }
+  }
   const omitted = content === JSON.stringify({ question: "New topic" })
   const quoted = content === JSON.stringify({ question: "Compare these", quotes: [
     { clause: "1", text: "five days" }, { clause: "1", text: "five days" }, { clause: "2", text: "ten days" },

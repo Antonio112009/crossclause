@@ -25,6 +25,11 @@ export type ModelDraft = Pick<ModelQuestion, "question" | "purpose" | "field" | 
   research?: ResearchTopic | "auto"
   attachment?: ClauseSet
   passages?: QuoteSet
+  interruption?: "denied" | "withheld" | "parked"
+}
+
+export function clearModelSources(draft: ModelDraft, interruption: NonNullable<ModelDraft["interruption"]>): ModelDraft {
+  return { ...draft, field: draft.agent ? "clause" : "question", attachment: undefined, passages: undefined, interruption }
 }
 
 export function reviewDraft(question: string): ModelDraft {
@@ -64,7 +69,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   const challenge = useTranslations("contractAttack")
   const format = useFormatter()
   const pounds = (pence: number) => format.number(pence / 100, { style: "currency", currency: "GBP" })
-  const { research: choice, attack, attachment, passages, ...request } = draft
+  const { research: choice, attack, attachment, passages, interruption, ...request } = draft
   const { purpose, question, agent, consistency: reviewing } = request
   const ranges = includedRanges(passages)
   const source = passages ?? attachment
@@ -89,13 +94,13 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   const whole = passages ? quotesCoverBody(passages.wordingSize ?? 0, passages.items.filter(item => item.pin !== "omitted")) :
     coversAgreement(attachment)
   const wholeRestricted = whole && source?.revision === revision && !options.fields.includes("document")
-  const allowHistory = !fixedScope && !passages && !multiple && !whole && options.fields.includes("history")
+  const allowHistory = !interruption && !fixedScope && !passages && !multiple && !whole && options.fields.includes("history")
   const waitingForSave = passages && !omitted && (!saved || documentPending)
   const wholeQuestion = field === "document" && !agent && !reviewing
   const needsChoice = !omitted && (passages ? passages.revision !== revision && (whole || passages.retainedAt !== revision) :
     attachment && (agent ? attachment.revision !== revision : documentPending || needsClauseChoice(attachment, revision)))
   const needsClause = field === "clause" && (!options.fields.includes("clause") || !source || needsChoice)
-  const blocked = needsClause || wrongDestination || missingPermission || wholeRestricted || waitingForSave || (wholeQuestion && documentPending) ||
+  const blocked = !!interruption || needsClause || wrongDestination || missingPermission || wholeRestricted || waitingForSave || (wholeQuestion && documentPending) ||
     (agent && (!saved || field === "question")) || (researching && (!canResearch || !topic)) ||
     (reviewing && (!canReview || !saved)) || (attack && (!reviewing || !validAttackRoles(attack.protectedParty, attack.opponent) ||
       (attack.focus !== undefined && attack.focus !== clause?.id)))
@@ -116,13 +121,13 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
     const next = attachment && { ...attachment, destination: attachment.destination ?? destination,
       total: attachment.total ?? document.order.length }
     if (next && (next.items.length > 1 || next.items[0].pin === "omitted" || coversAgreement(next))) setIncludeHistory(false)
-    update({ ...draft, field, attachment: next })
+    update({ ...draft, field, attachment: next, interruption: undefined })
   }
   function changeQuotes(next?: QuoteSet) {
     setLast(undefined)
     setIncludeHistory(false)
     const passages = next && { ...next, wordingSize: next.wordingSize ?? wordingSize(document) }
-    update({ ...draft, field: next ? "clause" : "question", passages, attachment: undefined })
+    update({ ...draft, field: next ? "clause" : "question", passages, attachment: undefined, interruption: undefined })
   }
   // Apply to the latest typed question, even when the lookup was slow.
   useImperativeHandle(citationTarget, () => selection => {
@@ -164,10 +169,10 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
         setLast(undefined)
         setExpanded(false)
         complete(answer.conversation)
-      } else if ((multiple || attachment?.items[0].pin || passages) && (answer.status === "denied" || answer.status === "withheld")) {
+      } else if (source && (answer.status === "denied" || answer.status === "withheld")) {
         setIncludeHistory(false)
-        update({ ...draft, field: "question", attachment: undefined, passages: undefined })
-        setLast({ input: { ...input, field: "question", clause: undefined, clauses: undefined, quotes: undefined, quoteHead: undefined, revision, includeHistory: false }, result: answer })
+        setLast(undefined)
+        update(clearModelSources(draft, answer.status))
       } else {
         const inconsistent = researching && answer.status === "preview" && answer.research?.topic !== topic
         setLast({ input, result: inconsistent ? { status: "researchUnavailable" } : answer })
@@ -261,6 +266,16 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
           (reviewing || (!expanded && !agent)) && t(field) + " · "}{t("revision", { revision })}</p>}
       {missingPermission && <Button type="button" variant="outline" size="sm" disabled={pending}
         onClick={() => changeQuotes(undefined)}>{chat("removeRestricted")}</Button>}
+      {interruption && <>
+        <p role="alert" className="identity-error">
+          {interruption === "withheld" ? t("withheld") : interruption === "denied" ? t("attachmentDenied") : t("parkedSources")} {t("chooseSources")}
+        </p>
+        {!agent && !fixedScope && <Button type="button" variant="outline" size="sm" disabled={pending}
+          className="h-auto min-h-8 whitespace-normal" onClick={() => {
+            changeContext("question")
+            prompt.current?.focus()
+          }}>{t("withoutAttachments")}</Button>}
+      </>}
       {waitingForSave && <p role="status">{chat("quoteUnsaved")}</p>}
       {wholeRestricted && <p role="alert" className="identity-error">
         {chat(passages ? "quotesRestricted" : attachment?.total === 1 ? "soleRestricted" : "wholeRestricted")}
