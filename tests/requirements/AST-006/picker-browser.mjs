@@ -104,6 +104,7 @@ try {
   const approve = button("Send to OpenAI")
   await approve.waitFor()
   await selectWords(editor, "services", 12, 9)
+  assert(await focus(editor))
   await model.evaluate(el => el.setSelectionRange(0, 0))
   await model.press("@")
   await search.fill("2")

@@ -7,6 +7,7 @@ import { LoaderCircle, Paperclip } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { chatClauseLimit } from "@/lib/chat-clauses"
 import { quoteLimit, rangeKey } from "@/lib/chat-quotes"
+import type { OrderedDraft } from "@/lib/contract"
 import type { ChatPassage, ResolvedCitation } from "@/lib/document-conversation"
 import { appendClause, type ClauseSet } from "./chat-clause-context"
 import type { DocumentChatSource } from "./document-chat"
@@ -22,10 +23,11 @@ function matches(passage: ChatPassage, result: ResolvedCitation) {
     result.kind === "clause"
 }
 
-export function useCitationLookup({ source, conversation, revision, available, attachment, passages, model, prompt, local }: {
+export function useCitationLookup({ source, conversation, revision, document, available, attachment, passages, model, prompt, local }: {
   source: DocumentChatSource
   conversation?: string
   revision: number
+  document: OrderedDraft
   available: boolean
   attachment?: ClauseSet
   passages?: QuoteSet
@@ -84,6 +86,7 @@ export function useCitationLookup({ source, conversation, revision, available, a
       const selection: Selection = result.kind === "quote" ? {
         passages: { revision: result.revision, items: [...passages?.items ?? [], {
           clause: result.clause, ...result.range, label: result.label, text: result.text,
+          basis: result.revision === revision ? document.clauses[result.clause] : undefined,
         }] },
       } : {
         attachment: {

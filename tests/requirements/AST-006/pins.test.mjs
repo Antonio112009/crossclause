@@ -2,8 +2,8 @@
 import test from "node:test"
 import { runBrowserFixture } from "../../browser/run-fixture.mjs"
 
-test("AST-006 a saved clause pin survives follow-ups but never supplies an omitted question, another chat or a different destination", () =>
-  runBrowserFixture("tests/requirements/AST-006/pins-browser.mjs", {
+function withTwoProviders(fixture) {
+  return runBrowserFixture("tests/requirements/AST-006/" + fixture, {
     ...process.env, CROSSCLAUSE_LOCAL_CHAT: "1", CROSSCLAUSE_OPENAI_API_KEY: "synthetic-model-key",
     CROSSCLAUSE_OPENAI_PENCE_PER_USD: "100", CROSSCLAUSE_CHAT_KEY_FIXTURE: "synthetic-alternative",
     CROSSCLAUSE_CHAT_MODELS: JSON.stringify([{
@@ -11,4 +11,11 @@ test("AST-006 a saved clause pin survives follow-ups but never supplies an omitt
       keyRef: "CROSSCLAUSE_CHAT_KEY_FIXTURE", inputCents: 100, outputCents: 200, retentionDays: 3,
     }]),
     NODE_OPTIONS: [process.env.NODE_OPTIONS, "--import=" + new URL("./transport.mjs", import.meta.url).href].filter(Boolean).join(" "),
-  }))
+  })
+}
+
+test("AST-006 a saved clause pin survives follow-ups but never supplies an omitted question, another chat or a different destination", () =>
+  withTwoProviders("pins-browser.mjs"))
+
+test("AST-006 refresh a set of quotes together after renumbering or replacing words", () =>
+  withTwoProviders("quote-refresh-browser.mjs"))

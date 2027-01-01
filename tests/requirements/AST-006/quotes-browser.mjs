@@ -168,7 +168,15 @@ try {
   assert(await button("Send message").isDisabled())
   await reuse.click()
   await chat.getByText("This passage is already attached.").waitFor()
+  // A historical citation supplies no surrounding clause for comparison.
+  // Choosing the old revision must discard any tentative replacement.
+  const update = button("Update all quotes to revision 3")
+  assert(await update.isDisabled())
+  await select("payment", 6, 8)
+  await button("Use selection").click()
+  assert(await update.isEnabled())
   await keep.click()
+  assert.equal(await button("Undo replacement").count(), 0)
   const send = page.waitForRequest(request => request.url() === contract + "/chat" && request.postDataJSON().action === "send")
   await button("Send message").click()
   const sent = (await send).postDataJSON()

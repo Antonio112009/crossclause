@@ -87,7 +87,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   const canPick = !agent && !fixedScope && field !== "document" && options.fields.includes("clause")
   const wholeRestricted = multiple && included?.length === attachment?.total && attachment?.revision === revision &&
     !options.fields.includes("document")
-  const waitingForSave = passages && !omitted && !saved
+  const waitingForSave = passages && !omitted && (!saved || documentPending)
   const wholeQuestion = field === "document" && !agent && !reviewing
   const needsChoice = !omitted && (passages ? passages.revision !== revision && passages.retainedAt !== revision :
     attachment && (agent ? attachment.revision !== revision : documentPending || needsClauseChoice(attachment, revision)))
@@ -243,7 +243,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
         </label>
       </div>
       {canPick && !attachment &&
-        <ChatQuotes editor={editor} document={document} revision={revision} saved={saved} destination={destination} target={quoteTarget} prompt={prompt}
+        <ChatQuotes editor={editor} document={document} revision={revision} saved={saved && !documentPending} destination={destination} target={quoteTarget} prompt={prompt}
           disabled={pending} quotes={passages} change={changeQuotes} browse={browse} />}
       {passages ? null : field !== "document" && options.fields.includes("clause") ?
         <ChatClauseContext model revision={revision} clause={clause} attachment={attachment} disabled={pending} canPin={!agent}
@@ -264,14 +264,6 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
       {wrongDestination && !missingPermission && <p role="alert" className="identity-error">{chat(passages ? "quoteDestination" : "destinationChanged")}</p>}
       {!wrongDestination && !missingPermission && needsChoice && agent &&
         <p role="alert" className="identity-error">{chat("outdatedClause", { revision })}</p>}
-      {!wrongDestination && !missingPermission && !waitingForSave && needsChoice && passages &&
-        <div role="alert" className="grid min-w-0 gap-1">
-          <p>{chat("quoteChanged", { revision })}</p>
-          <Button variant="outline" type="button" size="sm" disabled={pending}
-            onClick={() => changeQuotes({ ...passages, retainedAt: revision })}>
-            {t("keepRevision", { revision: passages.revision })}
-          </Button>
-        </div>}
       {attack && <AttackFields attack={attack} clause={clause} pending={pending}
         update={value => { setLast(undefined); update({ ...draft, attack: value }) }} />}
       {passages && !missingPermission && <p className="document-chat-speaker">{chat(omitted ? "quoteNone" : "quoteScope")}</p>}
