@@ -50,7 +50,7 @@ try {
     fields: ["question", "history"], maxBytes: 8192, retentionDays: 30, monthlyPence: 1000, runPence: 50,
   }
   const ask = (input, approval) => runModelQuestion(pool, scope, "synthetic-secret", input, approval)
-  const input = { conversation: session.id, purpose: "chat", question: "Explain it", field: "question", revision: 1 }
+  const input = { conversation: session.id, purpose: "chat", question: "Explain a delivery deadline", field: "question", revision: 1 }
   const other = { ...input, route: custom.id, depth: "high" }
   assert(await saveAiPolicy(pool, scope, 0, grant))
   assert.equal((await ask(other)).status, "denied")
@@ -62,6 +62,9 @@ try {
   for (const change of [{ route: astra.id }, { route: limited.id }, { depth: "infinite" }, { endpoint: profile.endpoint }]) {
     assert.equal((await ask({ ...other, ...change })).status, "denied")
   }
+  const followUp = { ...other, question: "Explain it", includeHistory: true }
+  const missing = { status: "denied", needsReference: true }
+  assert.deepEqual(await ask(followUp), missing)
   const preview = await ask(other)
   assert.equal(preview.depth, "high")
   assert.equal(preview.model, profile.model)
@@ -85,6 +88,9 @@ try {
   })
   assert.equal((await ask({ ...input, includeHistory: true })).historyCount, 0)
   assert.equal((await ask({ ...other, includeHistory: true })).historyCount, 1)
+  assert.deepEqual(await ask({ ...input, question: followUp.question, includeHistory: true }), missing)
+  assert.equal((await ask(followUp)).historyCount, 1)
+  assert.equal(requests.length, 1)
   const [run] = (await readAiUsage(pool, scope)).runs
   assert.deepEqual([run.providerLabel, run.requestedModel, run.returnedModel, run.reasoningDepth, run.spentPence],
     [profile.provider, profile.model, profile.model, "high", 3])

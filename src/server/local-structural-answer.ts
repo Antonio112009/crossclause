@@ -3,6 +3,7 @@ import { createTranslator } from "next-intl"
 import englishMessages from "../i18n/messages/en-GB.json" with { type: "json" }
 import russianMessages from "../i18n/messages/ru.json" with { type: "json" }
 import { chatClauseLimit } from "../lib/chat-clauses.ts"
+import { referenceQuestion } from "../lib/chat-reference-question.ts"
 import { clauseOutline } from "../lib/clause-hierarchy.ts"
 import { targetTitle, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
 import type { ChatPassage } from "../lib/document-conversation.ts"
@@ -14,9 +15,8 @@ function normalise(question: string) {
 }
 
 export function commitmentClarification(question: string, passages: ChatPassage[]) {
-  const text = normalise(question)
-  const ru = /^(?:можем(?: ли)?(?: мы)?|мы можем|можно(?: ли)?(?: нам)?)(?: это)? (?:пообещать|обещать|гарантировать)(?: это)?$/u.test(text)
-  if (!ru && !/^(?:can|could|should) we (?:promise|guarantee|commit to) (?:this|that|it)$/u.test(text)) return
+  if (referenceQuestion(question) !== "commitment") return
+  const ru = /\p{Script=Cyrillic}/u.test(question)
   const answer = passages.length
     ? ru ? "Какой срок и какие условия нужно подтвердить? Структурная проверка не определяет, сможем ли мы выполнить обязательство."
       : "What deadline and conditions need confirming? A structural check cannot tell us whether we can deliver."

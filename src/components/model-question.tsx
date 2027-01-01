@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useImperativeHandle, useRef, useState, type RefObject } from "react"
+import { useEffect, useId, useImperativeHandle, useRef, useState, type RefObject } from "react"
 import type { ChatSelection, ModelCitationTarget } from "./chat-citation"
 import type { LoadScenarioBasis } from "@/lib/scenarios"
 import { useFormatter, useTranslations } from "next-intl"
@@ -14,6 +14,7 @@ import { ChatClauseContext, coversAgreement, includedClauses, needsClauseChoice,
 import { ChatReferencePicker } from "./chat-reference-picker"
 import { ChatQuotes, includedRanges, type QuoteSet, type QuoteTarget } from "./chat-quotes"
 import { quotesCoverBody, wordingSize } from "@/lib/chat-quotes"
+import { missingModelSubject } from "@/lib/chat-reference-question"
 import type { Editor } from "@tiptap/react"
 import type { OrderedDraft } from "@/lib/contract"
 import { validAttackRoles } from "@/lib/contract-attack"
@@ -97,12 +98,17 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
     coversAgreement(attachment)
   const wholeRestricted = whole && source?.revision === revision && !options.fields.includes("document")
   const allowHistory = !interruption && !fixedScope && !passages && !multiple && !whole && options.fields.includes("history")
+  const [includeHistory, setIncludeHistory] = useState(false)
+  const historyIncluded = allowHistory && !omitted && includeHistory
+  const subject = missingModelSubject({ field, purpose, question })
+  const needsReference = !!subject && !historyIncluded
+  const hintId = useId()
   const waitingForSave = passages && !omitted && (!saved || documentPending)
   const wholeQuestion = field === "document" && !agent && !reviewing
   const needsChoice = !omitted && (passages ? passages.revision !== revision && (whole || passages.retainedAt !== revision) :
     attachment && (agent ? attachment.revision !== revision : documentPending || needsClauseChoice(attachment, revision)))
   const needsClause = field === "clause" && (!options.fields.includes("clause") || !source || needsChoice)
-  const blocked = !!interruption || needsClause || wrongDestination || missingPermission || wholeRestricted || waitingForSave || (wholeQuestion && documentPending) ||
+  const blocked = needsReference || !!interruption || needsClause || wrongDestination || missingPermission || wholeRestricted || waitingForSave || (wholeQuestion && documentPending) ||
     (agent && (!saved || field === "question")) || (researching && (!canResearch || !topic)) ||
     (reviewing && (!canReview || !saved)) || (attack && (!reviewing || !validAttackRoles(attack.protectedParty, attack.opponent) ||
       (attack.focus !== undefined && attack.focus !== clause?.id)))
@@ -116,7 +122,6 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
     active.current = true
     return () => { active.current = false }
   }, [])
-  const [includeHistory, setIncludeHistory] = useState(false)
   const [last, setLast] = useState<{ input: ModelQuestion; result: ModelResult }>()
   function changeContext(field: ModelQuestion["field"], attachment?: ModelDraft["attachment"]) {
     setLast(undefined)
@@ -141,7 +146,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   }
   useImperativeHandle(citationTarget, () => addModelReference)
   const input: ModelQuestion = {
-    ...request, field, route: selected?.id, depth, conversation, includeHistory: allowHistory && !omitted && includeHistory,
+    ...request, field, route: selected?.id, depth, conversation, includeHistory: historyIncluded,
     revision: field === "clause" && source ? source.revision : revision,
     ...(ranges?.length && { quotes: ranges }),
     ...(field === "clause" && !agent && { quoteHead: revision }),
@@ -152,14 +157,26 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
       ...(attack.focus && { focus: attack.focus }),
     } }),
   }
-  const result = !blocked && last && last.input.revision === input.revision && last.input.clause === input.clause &&
+  const result = !blocked && last && last.input.question === input.question && last.input.purpose === input.purpose &&
+    last.input.revision === input.revision && last.input.clause === input.clause &&
     JSON.stringify(last.input.clauses) === JSON.stringify(input.clauses) &&
     last.input.quoteHead === input.quoteHead && JSON.stringify(last.input.quotes) === JSON.stringify(input.quotes) &&
     last.input.route === input.route && last.input.includeHistory === input.includeHistory &&
     last.input.research === topic && last.input.consistency === reviewing ? last.result : undefined
+  const emptyHistory = result?.status === "denied" && result.needsReference
+  const canAddSource = canPick && editor && contractHref && saved && !documentPending && destination
+  function referenceHint() {
+    if (interruption || missingPermission) return
+    if (emptyHistory) return t("noEligibleHistory")
+    if (!needsReference) return
+    if (omitted) return t("restoreReference")
+    if (subject === "commitment") return t(canAddSource ? "attachCommitment" : "describeCommitment")
+    return t(canAddSource ? "attachSubject" : "describeSubject")
+  }
+  const hint = referenceHint()
   const { organisationId, projectId, contractId } = options
   async function run(approval?: string) {
-    if (pending || loadingCitation || !selected || blocked || (!approval && result?.status === "preview")) return
+    if (pending || loadingCitation || !selected || blocked || emptyHistory || (!approval && result?.status === "preview")) return
     const snapshot = approval && researching && result?.status === "preview" ? result.research : undefined
     if (approval && researching && (!snapshot || snapshot.topic !== topic)) return
     setPending(true)
@@ -308,9 +325,11 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
         <label className="grid min-w-0 gap-1">
           <span className={attack ? undefined : "sr-only"}>{t("prompt")}</span>
           <textarea ref={prompt} placeholder={attack ? challenge("scenario") : researching ? research("prompt") : agent ? t("agentPrompt") : resumed ? chat("followUp") : chat("modelExample")}
+            aria-describedby={hint ? hintId : undefined}
             value={question} onChange={event => update({ ...draft, question: event.target.value })} disabled={pending}
             rows={reviewing ? 4 : 2} maxLength={6000} required />
         </label>
+        {hint && <p id={hintId} role="status" className="document-chat-speaker">{hint}</p>}
         {researching && <>
           <label className="grid gap-1">{research("topic")}
             <select value={topic ?? ""} disabled={pending} onChange={event => update({ ...draft,
@@ -331,7 +350,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
               attached={attachment} passages={passages} attach={addModelReference} />}
           {result?.status !== "preview" && <Button type="submit" size="default"
             aria-label={submitLabel} title={submitLabel}
-            disabled={pending || loadingCitation || blocked || !selected || (!selected.reasoning && depth !== "auto") || !question.trim()}>
+            disabled={pending || loadingCitation || blocked || emptyHistory || !selected || (!selected.reasoning && depth !== "auto") || !question.trim()}>
             {submitLabel}
           </Button>}
         </div>
@@ -364,7 +383,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
         <Button type="button" disabled={loadingCitation} className="mt-1 h-auto min-h-9 min-w-0 whitespace-normal wrap-anywhere" onClick={() => void run(result.approval)}>
           {t("send", { provider: result.provider })}<ArrowUpRight data-icon="inline-end" aria-hidden="true" />
         </Button>
-      </div> : result && result.status !== "answered" && <p className="identity-error" role="alert">
+      </div> : result && !emptyHistory && result.status !== "answered" && <p className="identity-error" role="alert">
         {attack && result.status === "invalidReview" ? challenge("invalid") :
           result.status === "expired" && input.quoteHead !== undefined ? chat("quoteExpired") :
           result.status === "expired" && wholeQuestion ? t("documentChanged") : t(result.status)}

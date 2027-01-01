@@ -108,6 +108,10 @@ try {
   await button("Ask OpenAI").click()
   const model = chat.getByRole("textbox", { name: "Your request" })
   await model.fill("Compare these")
+  assert(await preview.isDisabled(), "an earlier local reply cannot supply the model's subject")
+  await chat.getByText(/Which wording do you mean/).waitFor()
+  const standalone = "Compare dispatch on payment and on approval"
+  await model.fill(standalone)
   await preview.click()
   await approve.waitFor()
   await selectWords(editor, "payment", 0, 6)
@@ -121,7 +125,7 @@ try {
   await picker.waitFor({ state: "hidden" })
   assert(await focus(model))
   assert.equal(await model.evaluate(el => el.selectionStart), 8)
-  assert.equal(await model.inputValue(), "Compare these")
+  assert.equal(await model.inputValue(), standalone)
   assert(await approve.isVisible())
 
   // The editor also polls other actions on this URL. Intercept exactly the
@@ -174,6 +178,7 @@ try {
   await addClause.click()
   await keep.waitFor()
   assert.equal(await approve.count(), 0)
+  await model.fill("Compare these")
   assert(await preview.isDisabled())
   await keep.click()
   await preview.click()

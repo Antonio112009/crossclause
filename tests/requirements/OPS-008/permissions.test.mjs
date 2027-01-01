@@ -3,6 +3,29 @@ import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
 import test from "node:test"
 import { disabledAiPolicy, parseAiPolicy } from "../../../src/lib/ai-policy.ts"
+import { missingModelSubject } from "../../../src/lib/chat-reference-question.ts"
+
+test("OPS-008 only a complete, unresolved reference pauses a question-only model request", () => {
+  const missing = (question, purpose = "chat", field = "question") =>
+    missingModelSubject({ question, purpose, field })
+  for (const text of ["Can we promise this?", "  Could we   guarantee that?! ", "Можно ли это гарантировать?",
+    "Can we promise this ?", "Could I promise that?", "Могу ли я это обещать?", "Можем ли мы это пообещать ?",
+    "Можем ли мы пообещать это?", "Мы можем это обещать?"]) {
+    assert.equal(missing(text), "commitment")
+    assert.equal(missing(text, "translation"), undefined)
+    assert.equal(missing(text, "chat", "clause"), undefined)
+    assert.equal(missing(text, "review", "document"), undefined)
+  }
+  for (const text of ["What about this?", "What about this quote?", "Please check this clause.",
+    "А что насчёт этого?", "Что насчёт этой цитаты?", "Сравни эти пункты"]) {
+    assert.equal(missing(text, "drafting"), "reference")
+  }
+  for (const text of ["Can we promise this? Dispatch five days after approval.", "What about this deadline of 15 May?",
+    "Can we promise delivery in 5 days?", "Проверь пункт 5.3", "Compare these terms “ten days” and “five days”",
+    "Translate this", "Check again", "New topic", "Что насчёт этого пункта 3?", "«Можем ли мы это обещать?»"]) {
+    assert.equal(missing(text), undefined)
+  }
+})
 
 test("OPS-008 a grant names its projects, provider, uses and fields without implicit extra access", () => {
   const off = disabledAiPolicy()

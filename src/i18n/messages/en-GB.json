@@ -3046,6 +3046,12 @@
     "reset": "Restore task settings",
     "missingModel": "Task model unavailable",
     "includeHistory": "Include history",
+    "attachCommitment": "Which commitment do you mean? Describe it or use + to attach the wording.",
+    "describeCommitment": "Describe the commitment in your question.",
+    "attachSubject": "Which wording do you mean? Use + to attach it or describe it in your question.",
+    "describeSubject": "Describe the wording or situation in your question.",
+    "restoreReference": "Restore a pinned source or describe what you mean in your question.",
+    "noEligibleHistory": "No earlier exchanges can be included. Describe what you mean in your question.",
     "historyHelp": "Up to six recent exchanges for the same task and provider in this conversation. Check the exact text before sending.",
     "historyCount": "Earlier exchanges included · {count}",
     "providerRetention": "Configured retention in days · {days}"

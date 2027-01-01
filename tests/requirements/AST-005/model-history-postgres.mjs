@@ -86,6 +86,20 @@ try {
   assert.deepEqual(await ask(chat, undefined, owner), { status: "denied" })
   const first = await ask(chat)
   assert.equal(first.status, "preview")
+  const unresolved = { ...chat, question: "Can we promise this?" }
+  const clarify = { status: "denied", needsReference: true }
+  const before = await readAiPolicy(pool, owner)
+  assert.deepEqual(await ask(unresolved), clarify)
+  assert.deepEqual(await ask(unresolved, first.approval), clarify)
+  assert.deepEqual(await ask({ ...follow, question: "А что насчёт этого?" }), clarify)
+  assert.deepEqual(await ask(unresolved, undefined, owner), { status: "denied" })
+  const after = await readAiPolicy(pool, owner)
+  assert.equal(after.spentPence, before.spentPence)
+  assert.equal(after.reservedPence, before.reservedPence)
+  for (const specific of [
+    { field: "clause", clause: "services", quoteHead: 2 }, { field: "document" },
+    { question: "Can we promise delivery in five days?" }, { purpose: "translation" },
+  ]) assert.equal((await ask({ ...unresolved, ...specific })).status, "preview")
   assert.deepEqual(await ask({ ...chat, conversation: billing }, first.approval), { status: "expired" })
   assert.deepEqual(await ask(follow, first.approval), { status: "expired" })
   assert.deepEqual((await reopen(editor)).messages, [])
@@ -95,6 +109,13 @@ try {
   for (const question of questions.slice(0, 6)) await send({ ...chat, question })
   const stale = await ask(follow)
   assert.equal(stale.historyCount, 6)
+  assert.deepEqual(await ask(unresolved), clarify)
+  const withHistory = await ask({ ...unresolved, includeHistory: true })
+  assert.equal(withHistory.status, "preview")
+  assert.deepEqual(JSON.parse(withHistory.input).previous, questions.slice(0, 6).map(pair))
+  assert.deepEqual(await ask({ ...unresolved, includeHistory: true, conversation: billing }), clarify)
+  assert.deepEqual(await ask(unresolved, withHistory.approval), clarify)
+  assert.equal(requests.length, 6)
   const seventh = { ...chat, question: questions[6] }
   const last = await send(seventh)
   assert.deepEqual(await ask(seventh, last.plan.approval), { status: "duplicate" })
@@ -214,7 +235,22 @@ try {
   const child = await send({ ...follow, question: "Repeat delivery terms" })
   assert.deepEqual(JSON.parse(child.plan.input).previous.at(-1), pair("Explain delivery"))
   assert(child.reply.usage.fields.includes("clause"))
+  // A previous question can be visible in chat but no longer eligible to supply context.
+  const restricted = randomUUID()
+  assert(await startDocumentConversation(pool, editor, restricted, "Printing terms"))
+  await send({ ...original, revision: 4, conversation: restricted })
+  const next = { ...unresolved, conversation: restricted, revision: 4, includeHistory: true }
+  const allowed = await ask(next)
+  assert.equal(allowed.status, "preview")
+  assert.equal(allowed.historyCount, 1)
+  const beforeWithdrawal = await costs()
+  const beforeRequests = requests.length
   assert(await saveAiPolicy(pool, owner, 2, { ...grant, fields: ["question", "history"] }))
+  assert.deepEqual(await ask(next), clarify)
+  assert.deepEqual(await ask(next, allowed.approval), clarify)
+  assert.deepEqual(await costs(), beforeWithdrawal)
+  assert.equal(requests.length, beforeRequests)
+  assert.equal((await openDocumentConversations(pool, editor)).find(item => item.id === restricted).messages.length, 2)
   const narrowed = await send({ ...follow, question: "Narrow request" })
   assert.deepEqual(JSON.parse(narrowed.plan.input).previous, [...questions.slice(2), chat.question].map(pair))
   assert(!narrowed.reply.usage.fields.includes("clause"))
