@@ -108,6 +108,13 @@ async function visible(client: PoolClient, secret: string, ids?: string[], lock 
   return items
 }
 
+// Project links are common to its agreements. An editable agreement still
+// establishes the database context for each project in the dashboard.
+export async function listProjectPlaybooks(client: PoolClient, scope: ContractScope, secret: string) {
+  if (!await context(client, scope, false)) return []
+  return visible(client, secret)
+}
+
 // A review may use only the exact versions selected in this editor. Resolve
 // them in request order under RLS and pin both links and rows at reservation.
 export async function selectedPlaybooks(client: PoolClient, scope: ContractScope, secret: string,

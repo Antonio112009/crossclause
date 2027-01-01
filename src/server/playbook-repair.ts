@@ -13,6 +13,7 @@ import { runMeteredReview } from "./metered-review.ts"
 import { validUuid, withOrganisationWrite } from "./organisations.ts"
 import { intelligenceInstructions, parseIntelligenceAnswer } from "./playbook-evidence.ts"
 import { parsePlaybookRepair, repairInstructions, type RepairCriterion } from "./playbook-repair-evidence.ts"
+import { clearPlaybookRepair, currentPlaybookRepair, playbookAssociation, recordPlaybookReview } from "./playbook-records.ts"
 import { suppressPlaybookWatch } from "./playbook-watch.ts"
 import { commitReviewSet } from "./review-proposal-set.ts"
 import { reviewTickets } from "./review-ticket.ts"
@@ -26,7 +27,7 @@ type Batch = {
   version: number
   replayApproval?: string
 }
-type Context = { draft: OrderedDraft; selected: RepairCriterion[]; criteria: string[] }
+type Context = { draft: OrderedDraft; selected: RepairCriterion[]; criteria: string[]; association?: string }
 const tickets = reviewTickets<Batch>("playbook-repair-v1")
 
 function validRequest(request: RepairRequest) {
@@ -53,6 +54,7 @@ async function review(pool: Pool, scope: ContractScope, secret: string, request:
     previewNext: !!replay?.projection,
     binding: ["playbook-repair-v1", locale, playbook.id, playbook.version, ...request.criteria,
       ...(replay ? ["replay", replay.basis.batch] : [])],
+    sourceBinding: data => data.association ?? "",
     fields: ["question", "document"],
     enabled: policy => documentConversationsEnabled() && policy.enabled && policy.purposes.includes("review") &&
       policy.purposes.includes("drafting") && policy.fields.includes("question") && policy.fields.includes("document"),
@@ -63,7 +65,9 @@ async function review(pool: Pool, scope: ContractScope, secret: string, request:
         failure.status = "changed"
         return null
       }
-      const { criteria = [items[0].goal], role } = items[0]
+      const { criteria = [items[0].goal], role, clientId } = items[0]
+      const association = await playbookAssociation(client, scope, clientId)
+      if (clientId && !association) return null
       if (request.criteria.some(number => number > criteria.length)) {
         failure.status = "invalid"
         return null
@@ -81,11 +85,12 @@ async function review(pool: Pool, scope: ContractScope, secret: string, request:
       const clauses = reviewWording(draft)
       if (!clauses.some(row => row.text.trim())) return "empty"
       const input = JSON.stringify({ criteria: replay ? criteria : selected, role, clauses })
-      return { input, data: { draft, selected, criteria } }
+      return { input, data: { draft, selected, criteria, association } }
     },
-    current: async (client, lock) => {
+    current: async (client, lock, prepared) => {
       if (!(await client.query("SELECT WHERE crossclause.can_discuss_contract($1, $2, $3)", keys)).rowCount) return false
-      if (await selectedPlaybooks(client, scope, secret, [playbook], lock)) return true
+      const selected = await selectedPlaybooks(client, scope, secret, [playbook], lock)
+      if (selected && await playbookAssociation(client, scope, selected[0].clientId) === prepared.association) return true
       failure.status = "changed"
       return false
     },
@@ -115,8 +120,13 @@ export async function runPlaybookRepair(pool: Pool, scope: ContractScope, secret
   const next = await review(pool, scope, secret, request, undefined, { basis, projection: projected.draft }).catch(() => null)
   if (next?.status === "denied" || next?.status === "changed") return { status: "withheld", pence }
   const replay = next?.status === "preview" ? { ...next, expires: Number(next.approval.split(".")[1]) + 300_000 } : undefined
+  const expires = Date.now() + 30 * 60_000
   const ticket = tickets.issue(secret, scope, { ...basis, replayApproval: replay?.approval })
-  return { ...proposal, ticket, replay }
+  const offer = { ...proposal, ticket, replay }
+  const retained = await recordPlaybookReview(pool, scope, secret,
+    { playbook: request.playbook, revision: request.revision, created, version, association: result.data.association },
+    { pending: { proposal: offer, request, expires } }).catch(() => false)
+  return retained ? offer : { status: "withheld", pence }
 }
 
 async function recheck(pool: Pool, scope: ContractScope, secret: string, basis: Batch, approval: string): Promise<IntelligenceResult> {
@@ -126,6 +136,13 @@ async function recheck(pool: Pool, scope: ContractScope, secret: string, basis: 
   const answer = parseIntelligenceAnswer("assess", text, {
     allowed: [], clauses: reviewWording(draft), sources: criteria, count: criteria.length,
   })
+  if (answer?.status === "assessed") {
+    const retained = await recordPlaybookReview(pool, scope, secret,
+      { playbook: basis.request.playbook, revision: basis.request.revision + 1, created: result.created,
+        version: result.version, association: result.data.association },
+      { check: { findings: answer.findings, pence } }).catch(() => false)
+    if (!retained) return { status: "withheld", pence }
+  }
   return answer ? { ...answer, pence } : { status: "invalidAnswer", pence }
 }
 
@@ -155,11 +172,14 @@ export async function decidePlaybookRepair(pool: Pool, scope: ContractScope, sec
       current: async retry => {
         if (!await selectedPlaybooks(client, scope, secret, [playbook], true)) return false
         expired = !retry && !!approval && Date.now() >= Number(approval.split(".")[1]) + 300_000
-        return !expired
+        return retry || (!expired && await currentPlaybookRepair(client, scope, secret, playbook, input.ticket))
       },
     })
-    if (approval && result.status === "saved" && result.revision && !result.retry) {
-      await suppressPlaybookWatch(client, scope, playbook, result.revision)
+    if (result.status === "saved" && !result.retry) {
+      // A save retires every pending offer on the old revision via trigger.
+      // Rejection only retires this one. A retry must never clear a later set.
+      if (!result.revision) await clearPlaybookRepair(client, scope, playbook)
+      else if (approval) await suppressPlaybookWatch(client, scope, playbook, result.revision)
     }
     return result
   })

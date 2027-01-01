@@ -11,7 +11,7 @@ import { candidateLimit } from "@/lib/playbook-intelligence"
 import { PlaybookIntelligence, type IntelligenceAccess, type IntelligenceTask } from "./playbook-intelligence"
 import { WatchEditor, WatchSummary, type Monitor } from "./playbook-monitor"
 import { PlanSteps } from "./plan-steps"
-import { Button } from "./ui/button"
+import { Button, buttonVariants } from "./ui/button"
 import "./agent-playbooks.css"
 
 type Props = {
@@ -350,6 +350,10 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
       <Button type="button" size="icon-sm" variant="ghost" data-playbook-back="" disabled={busy} onClick={back}
         aria-label={draft || selected ? t("back") : plan("title")}><ArrowLeft /></Button>
       <h3>{t(title)}</h3>
+      {!draft && <a href={`/workspace/${organisationId}/playbooks` + (selected ? "?book=" + selected.id : "")}
+        target="_blank" rel="noopener noreferrer" className={buttonVariants({ size: "sm", variant: "link" })}>
+        {t("dashboard.link")}
+      </a>}
       {busy && <LoaderCircle size={15} className="motion-safe:animate-spin" aria-hidden="true" />}
     </header>
     <div ref={body} className="plan-body" tabIndex={-1}>

@@ -215,6 +215,10 @@ replay_result=$(
 -- A recovered queue cannot know what the original installation already dispatched.
 DO $restore$
 BEGIN
+  -- Keep private evidence but never reinstate an undecided offer from a backup.
+  IF to_regclass('crossclause.playbook_record') IS NOT NULL THEN
+    UPDATE crossclause.playbook_record SET pending = NULL WHERE pending IS NOT NULL;
+  END IF;
   IF to_regclass('crossclause.playbook_watch') IS NOT NULL THEN
     UPDATE crossclause.playbook_watch SET enabled = false, outcome = 'disabled', version = version + 1,
       ticket = NULL, claimed_at = NULL, claimed_revision = NULL, due_at = NULL, next_revision = NULL

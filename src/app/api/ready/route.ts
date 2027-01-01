@@ -23,6 +23,7 @@ export async function GET() {
       applicationPool.query("SELECT schedule_id, version, pending_id FROM crossclause.agent_schedule LIMIT 0"),
       applicationPool.query("SELECT playbook_id, version, sealed FROM crossclause.agent_playbook LIMIT 0"),
       applicationPool.query("SELECT playbook_id, version, due_at, ticket FROM crossclause.playbook_watch LIMIT 0"),
+      applicationPool.query("SELECT latest, previous, pending FROM crossclause.playbook_record LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.document_conversation_turn LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.project LIMIT 0"),
       applicationPool.query("SELECT FROM crossclause.project_client_link_event LIMIT 0"),

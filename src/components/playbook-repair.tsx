@@ -3,17 +3,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useFormatter, useTranslations } from "next-intl"
 import { ArrowLeft, LoaderCircle, Pencil } from "lucide-react"
 import { decidePlaybookRepair, playbookRepair } from "@/app/workspace/playbook-repair"
-import type { Playbook } from "@/lib/agent-playbooks"
-import type { AssessRequest, RepairDecisionResult, RepairRequest, RepairResult } from "@/lib/playbook-enforcement"
+import type { DashboardBook } from "@/lib/playbook-dashboard"
+import type { AssessRequest, RepairDecisionResult, RepairProposal, RepairRequest, RepairResult } from "@/lib/playbook-enforcement"
 import type { Assessment } from "@/lib/playbook-intelligence"
 import type { IntelligenceAccess } from "./playbook-intelligence"
 import { PlaybookFindings } from "./playbook-findings"
 import { ExactRequest } from "./plan-exact-request"
 import { Button } from "./ui/button"
 
-export function PlaybookRepair({ access, item, request, selected, before, close }: {
-  access: IntelligenceAccess
-  item: Playbook
+export function PlaybookRepair({ access, item, request, selected, before, close, existing }: {
+  access: Pick<IntelligenceAccess, "target" | "actorId" | "saved" | "revision"> &
+    Partial<Pick<IntelligenceAccess, "onRevision" | "browse">>
+  item: DashboardBook
+  existing?: RepairProposal
   request: AssessRequest
   selected: number[]
   before: Assessment[]
@@ -30,7 +32,7 @@ export function PlaybookRepair({ access, item, request, selected, before, close 
     return { ...settings, criteria: selected }
   })
   const { target, actorId } = access
-  const [result, setResult] = useState<RepairResult>()
+  const [result, setResult] = useState<RepairResult | undefined>(existing)
   const [decision, setDecision] = useState<RepairDecisionResult>()
   const [replay, setReplay] = useState(false)
   const [expired, setExpired] = useState(false)
@@ -48,12 +50,13 @@ export function PlaybookRepair({ access, item, request, selected, before, close 
   const checked = saved?.replay
 
   useEffect(() => {
+    if (existing) return
     let cancelled = false
     playbookRepair(target, actorId, input).then(response => {
       if (!cancelled) setResult(response)
     }).catch(() => { if (!cancelled) setResult({ status: "unavailable" }) })
     return () => { cancelled = true }
-  }, [target.organisationId, target.projectId, target.contractId, actorId, input])
+  }, [target.organisationId, target.projectId, target.contractId, actorId, input, existing])
   const deadline = proposal?.replay?.expires
   useEffect(() => {
     if (!deadline) return
@@ -88,7 +91,7 @@ export function PlaybookRepair({ access, item, request, selected, before, close 
     setDecision(outcome)
     setBusy(false)
     locked.current = false
-    if (outcome.status === "saved" && outcome.update) access.onRevision(outcome.update)
+    if (outcome.status === "saved" && outcome.update) access.onRevision?.(outcome.update)
   }
   function failure(status: string) {
     if (["budget", "size", "retention", "expired", "denied", "unavailable", "uncertain"].includes(status)) return plan(status)

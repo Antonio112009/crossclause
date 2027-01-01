@@ -11,6 +11,7 @@ import type { ContractScope } from "./contracts.ts"
 import { reviewWording } from "./contract-review.ts"
 import { runMeteredReview } from "./metered-review.ts"
 import { intelligenceInstructions, parseIntelligenceAnswer } from "./playbook-evidence.ts"
+import { playbookAssociation, recordPlaybookReview } from "./playbook-records.ts"
 import { catalogue, tools } from "./review-planner.ts"
 
 // Playbook drafting needs no wording. Only inspect the eligibility flag for
@@ -28,17 +29,19 @@ async function permittedSteps(client: PoolClient, policy: AiPolicy, scope: Contr
 
 export async function runPlaybookIntelligence(pool: Pool, scope: ContractScope, secret: string,
   request: IntelligenceRequest, approval?: string,
-  watch?: { current: (client: PoolClient, lock: boolean) => Promise<boolean> }): Promise<IntelligenceResult> {
+  watch?: { current: (client: PoolClient, lock: boolean) => Promise<boolean> },
+  issuance?: { id: string; issued: string }): Promise<IntelligenceResult> {
   if (!validIntelligenceRequest(request) || (watch && request.action !== "assess")) return { status: "invalid" }
   const { action, revision, locale } = request
   const refs = action === "assess" ? [request.playbook] : action === "recommend" ? request.candidates : []
   const charge: { pence?: number } = {}
   let changed = false
-  const result = await runMeteredReview<IntelligenceContext>(pool, scope, secret, request, approval, {
-    batch: { settled: pence => { charge.pence = pence } },
+  const result = await runMeteredReview<IntelligenceContext & { association?: string }>(pool, scope, secret, request, approval, {
+    batch: { issuance, settled: pence => { charge.pence = pence } },
     // Two versions can have identical model-visible content. Pin the ordered
     // private identities separately, without sending them to the provider.
     binding: ["playbook-intelligence-v1", action, locale, ...refs.flatMap(ref => [ref.id, ref.version])],
+    sourceBinding: action === "assess" ? data => data.association ?? "" : undefined,
     fields: action === "draft" ? ["question"] : ["question", "document"],
     enabled: policy => documentConversationsEnabled() && policy.enabled && policy.purposes.includes("review") &&
       policy.fields.includes("question") && (action === "draft" || policy.fields.includes("document")),
@@ -70,14 +73,18 @@ export async function runPlaybookIntelligence(pool: Pool, scope: ContractScope, 
         const sources = candidates.map(item => [item.name, item.goal, item.contractType, ...item.criteria].join("\n"))
         return { input: JSON.stringify({ candidates, clauses }), data: { allowed: [], clauses, sources, count: items.length } }
       }
-      const { criteria = [items[0].goal], role } = items[0]
+      const { criteria = [items[0].goal], role, clientId } = items[0]
+      const association = await playbookAssociation(client, scope, clientId)
+      if (clientId && !association) return null
       return { input: JSON.stringify({ criteria, role, clauses }),
-        data: { allowed: [], clauses, sources: criteria, count: criteria.length } }
+        data: { allowed: [], clauses, sources: criteria, count: criteria.length, association } }
     },
-    current: async (client, lock) => {
+    current: async (client, lock, prepared) => {
       if (!documentConversationsEnabled()) return false
       if (!refs.length) return true
-      changed = !await selectedPlaybooks(client, scope, secret, refs, lock)
+      const selected = await selectedPlaybooks(client, scope, secret, refs, lock)
+      changed = !selected || (action === "assess" &&
+        await playbookAssociation(client, scope, selected[0].clientId) !== prepared.association)
       return !changed && (!watch || await watch.current(client, lock))
     },
   })
@@ -88,5 +95,11 @@ export async function runPlaybookIntelligence(pool: Pool, scope: ContractScope, 
   if (result.status === "denied" && changed) return { status: "changed" }
   if (result.status !== "completed") return { ...result, ...charge }
   const answer = parseIntelligenceAnswer(action, result.text, result.data)
+  if (request.action === "assess" && answer?.status === "assessed") {
+    const retained = await recordPlaybookReview(pool, scope, secret,
+      { playbook: request.playbook, revision, created: result.created, version: result.version, association: result.data.association },
+      { check: { findings: answer.findings, pence: result.pence } }, watch?.current).catch(() => false)
+    if (!retained) return { status: "withheld", pence: result.pence }
+  }
   return answer ? { ...answer, pence: result.pence } : { status: "invalidAnswer", pence: result.pence }
 }
