@@ -3005,6 +3005,8 @@
     "context": "What to include",
     "question": "Question only",
     "clause": "Question and selected clause",
+    "changedRevision": "The agreement is now at revision {revision}. Remove the earlier clause or keep its original wording for this question.",
+    "keepRevision": "Use revision {revision} for this question",
     "document": "Question and all saved clauses",
     "revision": "Saved revision {revision}",
     "prompt": "Your request",

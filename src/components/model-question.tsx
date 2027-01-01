@@ -8,6 +8,7 @@ import { askModel } from "@/app/workspace/model-question"
 import { AttackFields, AttackSummary } from "@/components/contract-attack"
 import { ResearchDisclosure, ResearchEvidence } from "@/components/legal-research"
 import { Button } from "@/components/ui/button"
+import { ChatClauseContext, type AttachedClause, type ChatClause } from "./chat-clause-context"
 import { validAttackRoles } from "@/lib/contract-attack"
 import type { Conversation } from "@/lib/document-conversation"
 import { depthFor, modelFor, reasoningDepths, type ReasoningDepth, type ModelChatOptions, type ModelQuestion, type ModelResult } from "@/lib/model-chat"
@@ -16,6 +17,7 @@ import { researchTopics, suggestTopic, type ResearchTopic } from "@/lib/legal-re
 
 export type ModelDraft = Pick<ModelQuestion, "question" | "purpose" | "field" | "route" | "depth" | "agent" | "consistency" | "attack"> & {
   research?: ResearchTopic | "auto"
+  attachment?: AttachedClause & { retainedAt?: number }
 }
 
 export function reviewDraft(question: string): ModelDraft {
@@ -25,7 +27,7 @@ export function reviewDraft(question: string): ModelDraft {
 export function ModelQuestionPanel({ options, revision, clause, canResearch, canReview, localDraft, assessment, conversation, saved, resumed, draft, update, complete, pending, setPending }: {
   options: ModelChatOptions
   revision: number
-  clause?: { id: string; label: string; topic?: ResearchTopic }
+  clause?: ChatClause
   canResearch: boolean
   canReview: boolean
   localDraft: string
@@ -46,15 +48,18 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
   const challenge = useTranslations("contractAttack")
   const format = useFormatter()
   const pounds = (pence: number) => format.number(pence / 100, { style: "currency", currency: "GBP" })
-  const { research: choice, attack, ...request } = draft
+  const { research: choice, attack, attachment, ...request } = draft
   const { purpose, field, question, agent, consistency: reviewing } = request
   const replaceDraft = Boolean(question.trim() && !(attack && question === challenge("prompt")) &&
     !(reviewing && question === review("prompt")))
   const researching = choice !== undefined
   const fixedScope = researching || reviewing
-  const topic = choice === "auto" ? suggestTopic(question) ?? clause?.topic : choice
+  const topic = choice === "auto" ? suggestTopic(question) ?? attachment?.topic : choice
   const submitLabel = researching ? research("lookup") : t("preview")
-  const blocked = (agent && (!saved || field === "question")) || (researching && (!canResearch || !clause || !topic)) ||
+  const historical = attachment && attachment.revision !== revision
+  const needsChoice = historical && (agent || attachment.retainedAt !== revision)
+  const needsClause = field === "clause" && (!options.fields.includes("clause") || !attachment || needsChoice)
+  const blocked = needsClause || (agent && (!saved || field === "question")) || (researching && (!canResearch || !topic)) ||
     (reviewing && (!canReview || !saved)) || (attack && (!reviewing || !validAttackRoles(attack.protectedParty, attack.opponent) ||
       (attack.focus !== undefined && attack.focus !== clause?.id)))
   const preset = modelFor(purpose, options.routes)
@@ -72,15 +77,20 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
   }, [])
   const [includeHistory, setIncludeHistory] = useState(false)
   const [last, setLast] = useState<{ input: ModelQuestion; result: ModelResult }>()
+  function changeContext(field: ModelQuestion["field"], attachment?: ModelDraft["attachment"]) {
+    setLast(undefined)
+    update({ ...draft, field, attachment })
+  }
   const input: ModelQuestion = {
-    ...request, route: selected?.id, depth, conversation, includeHistory: !fixedScope && includeHistory, revision,
-    clause: field === "clause" ? clause?.id : undefined, ...(topic && { research: topic }),
+    ...request, route: selected?.id, depth, conversation, includeHistory: !fixedScope && includeHistory,
+    revision: field === "clause" && attachment ? attachment.revision : revision,
+    clause: field === "clause" ? attachment?.id : undefined, ...(topic && { research: topic }),
     ...(attack && { attack: {
       profile: attack.profile, protectedParty: attack.protectedParty.trim(), opponent: attack.opponent.trim(),
       ...(attack.focus && { focus: attack.focus }),
     } }),
   }
-  const result = !blocked && last && last.input.revision === revision && last.input.clause === input.clause &&
+  const result = !blocked && last && last.input.revision === input.revision && last.input.clause === input.clause &&
     last.input.research === topic && last.input.consistency === reviewing ? last.result : undefined
   const { organisationId, projectId, contractId } = options
   async function run(approval?: string) {
@@ -166,14 +176,33 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
       </div>
       <div hidden={fixedScope || (!expanded && !agent)}>
         <label className="grid gap-1"><span className={expanded ? undefined : "sr-only"}>{t("context")}</span>
-          <select value={field} disabled={pending} onChange={event => update({ ...draft, field: event.target.value as ModelQuestion["field"] })}>
+          <select value={field === "clause" && !attachment ? "" : field} disabled={pending} onChange={event => {
+            const next = event.target.value as ModelQuestion["field"]
+            changeContext(next, next === "clause" && clause ? { ...clause, revision } : undefined)
+          }}>
+            {field === "clause" && !attachment && <option value="" disabled>{t("context")}</option>}
             {options.fields.filter(item => item !== "history" && item !== "negotiation" && item !== "deal" && !(agent && item === "question")).map(item =>
               <option key={item} value={item} disabled={item === "clause" && !clause}>{t(item)}</option>)}
           </select>
         </label>
       </div>
-      <p className="document-chat-speaker chat-model-scope" title={field === "clause" ? clause?.label : undefined}>{attack ? challenge("scope") + " · " :
-        (reviewing || (!expanded && !agent)) && t(field) + " · "}{t("revision", { revision })}{field === "clause" && clause && " · " + clause.label}</p>
+      {field !== "document" && options.fields.includes("clause") ?
+        <ChatClauseContext model revision={revision} clause={clause} attachment={attachment} disabled={pending}
+          change={value => {
+            changeContext(value || agent ? "clause" : "question", value)
+            prompt.current?.focus()
+          }} /> :
+        <p className="document-chat-speaker chat-model-scope">{attack ? challenge("scope") + " · " :
+          (reviewing || (!expanded && !agent)) && t(field) + " · "}{t("revision", { revision })}</p>}
+      {attachment && needsChoice && (agent ?
+        <p role="alert" className="identity-error">{chat("outdatedClause", { revision })}</p> :
+        <div role="alert" className="grid min-w-0 gap-1">
+          <p>{t("changedRevision", { revision })}</p>
+          <Button variant="outline" type="button" size="sm" disabled={pending}
+            onClick={() => changeContext("clause", { ...attachment, retainedAt: revision })}>
+            {t("keepRevision", { revision: attachment.revision })}
+          </Button>
+        </div>)}
       {attack && <AttackFields attack={attack} clause={clause} pending={pending}
         update={value => { setLast(undefined); update({ ...draft, attack: value }) }} />}
       {!fixedScope && options.fields.includes("history") && <label className="flex items-start gap-2">
@@ -209,7 +238,7 @@ export function ModelQuestionPanel({ options, revision, clause, canResearch, can
         </>}
         {result?.status !== "preview" && <Button type="submit" size="default"
           aria-label={submitLabel} title={submitLabel}
-          disabled={pending || blocked || !selected || (!selected.reasoning && depth !== "auto") || !question.trim() || (field === "clause" && !clause)}>
+          disabled={pending || blocked || !selected || (!selected.reasoning && depth !== "auto") || !question.trim()}>
           {submitLabel}
         </Button>}
       </div>
