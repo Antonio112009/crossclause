@@ -106,7 +106,7 @@ try {
   assert(await button(chat, "Send to OpenAI").isVisible())
   await page.getByTestId("canvas").locator(".tiptap .clause-body p").first().click()
   await page.keyboard.insertText("New wording.")
-  await chat.getByRole("alert").filter({ hasText: /Remove the earlier clause/ }).waitFor()
+  await chat.getByRole("alert").filter({ hasText: /Choose which wording to use/ }).waitFor()
   assert.equal(await button(chat, "Send to OpenAI").count(), 0)
   assert(await button(chat, "Preview request").isDisabled())
   await button(chat, "Use revision 2 for this question").click()

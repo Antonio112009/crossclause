@@ -122,7 +122,7 @@ function isQuestion(input: ModelQuestion) {
     (input.route === undefined || (typeof input.route === "string" && input.route.length <= 80)) &&
     (input.depth === undefined || reasoningDepths.includes(input.depth)) &&
     aiPurposes.includes(input.purpose) && ["question", "clause", "document"].includes(input.field) &&
-    (input.quoteHead === undefined || (input.quotes !== undefined && Number.isSafeInteger(input.quoteHead) &&
+    (input.quoteHead === undefined || (input.field === "clause" && !input.agent && Number.isSafeInteger(input.quoteHead) &&
       input.quoteHead >= input.revision && input.quoteHead <= 2_147_483_647)) &&
     (input.quotes === undefined ? (input.field === "clause" ? isClauseId(input.clause) : input.clause === undefined) :
       input.field === "clause" && input.clause === undefined && !input.agent && !input.includeHistory && validChatRanges(input.quotes)) &&
@@ -197,7 +197,7 @@ export async function runModelQuestion(
   // An ordinary document question always means the latest agreement. Only
   // a coordinated recheck can price a prospective revision before it exists.
   if (!coordinated && input.field === "document" && input.revision !== savedBasis?.head) return { status: "expired" }
-  if (input.quotes && (input.quoteHead ?? input.revision) !== savedBasis?.head) return { status: "expired" }
+  if (input.field === "clause" && (input.quoteHead ?? input.revision) !== savedBasis?.head) return { status: "expired" }
   const drafting = !recheck && policy.purposes.includes("drafting")
   if (input.consistency && (!Array.isArray(wording) || wording.filter(clause => clause.text.trim()).length < 2)) {
     return { status: "reviewScope" }
