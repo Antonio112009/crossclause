@@ -4,6 +4,7 @@ import { processSchedule } from "./agent-schedule.ts"
 import { processBackgroundStep } from "./background-task.ts"
 import { authSettings } from "./config.ts"
 import { reportFailure } from "./diagnostics.ts"
+import { processPlaybookWatch } from "./playbook-watch.ts"
 
 // One step at a time per long-lived Node server. Competing instances take
 // separate tickets. Never depend on a page request or an open browser.
@@ -15,6 +16,11 @@ export function startBackgroundWorker() {
     let delay = 1500
     try {
       if (await processSchedule(pool, settings.secret)) delay = 400
+    } catch (error) {
+      reportFailure("database", error)
+    }
+    try {
+      if (await processPlaybookWatch(pool, settings.secret)) delay = 400
     } catch (error) {
       reportFailure("database", error)
     }

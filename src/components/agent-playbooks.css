@@ -14,7 +14,7 @@
   position: absolute; inset-inline-start: 10px; top: 50%; transform: translateY(-50%);
   color: var(--soft); pointer-events: none;
 }
-.pb-library input {
+.pb-library input:not([type="checkbox"]) {
   background: var(--background); color: var(--foreground); border: 1px solid var(--border);
   border-radius: 8px; min-width: 0; width: 100%; padding: 7px 8px; font-weight: 400;
 }
@@ -57,3 +57,18 @@
 .pi-finding [data-pi-match] { justify-content: space-between; text-align: start; }
 .pi-panel ol, .pi-list { list-style: decimal; padding-inline-start: 1.4em; }
 .pi-panel li + li, .pi-list li + li { margin-top: 5px; }
+.pb-library .plan-pause input[type="checkbox"] {
+  flex: none; width: 15px; height: 15px; min-height: 0; margin: 0; align-self: start; margin-block-start: 2px;
+}
+.pe-before, .pe-after {
+  white-space: pre-wrap; border-inline-start: 3px solid var(--soft);
+  background: var(--muted); padding: 8px 10px;
+}
+.pe-after {
+  background: color-mix(in srgb, var(--selection) 50%, var(--background));
+  border-color: var(--primary);
+}
+.pe-change { display: grid; gap: 3px; }
+.pe-change[data-pe-change="new"] { color: var(--destructive); }
+.pe-change[data-pe-change="resolved"], .pe-after strong { color: var(--primary); }
+.pi-panel > footer > button { white-space: normal; height: auto; min-height: 32px; }

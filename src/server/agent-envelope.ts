@@ -2,6 +2,7 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto"
 
 type Purpose = "background-task" | "agent-schedule" | "schedule-decision" | "agent-playbook"
+  | "playbook-watch" | "playbook-watch-result"
 
 // Preserve the original key order of signed nested inputs (JSONB would not).
 // Separate keys keep reusable instructions, one-off decisions and queue entries distinct.

@@ -4,6 +4,7 @@
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { AgentTaskPane, TaskFollowUp, TaskOutcome, TaskProgress, taskErrors, type TaskEntry, type TaskStart, type TaskCompletion } from "./agent-task"
+import { usePlaybookMonitor, WatchShortcut } from "./playbook-monitor"
 import { ChatReviewPlan } from "./chat-review-plan"
 import { ReviewFollowUp } from "./review-follow-up"
 import { catalogue, checkpoint, reviewGroups, type RevisionChoice } from "@/lib/review-continuation"
@@ -188,6 +189,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const transcript = useRef<HTMLOListElement>(null)
   const submissions = useRef(new Map<string, { id: string; text: string; revision: number; clause?: ClauseId }>())
   const current = conversations?.find(conversation => conversation.id === selection)
+  const monitor = usePlaybookMonitor(agentTarget, actorId, revision, !!current && !hidden && !restoring)
   const groups = useMemo(() => reviewGroups(current?.messages ?? []), [current?.messages])
   const latest = useMemo(() => current && checkpoint(current.messages, revision,
     catalogue(confirmed, modelOptions, !!manageMemory, negotiation).kinds, locale, groups),
@@ -697,7 +699,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
           requestAnimationFrame(() => memoryButton.current?.focus({ preventScroll: true }))
         }} />}
     {planOpen && planning && agentTarget && current &&
-      <ChatReviewPlan key={current.id} browse={browse} hidden={hidden} initial={planning.initial} library={planning.library} target={agentTarget} revision={revision}
+      <ChatReviewPlan key={current.id} browse={browse} monitor={monitor} onRevision={onRevision} hidden={hidden} initial={planning.initial} library={planning.library} target={agentTarget} revision={revision}
         actorId={actorId} session={current.isDefault ? t("defaultSession") : current.name}
         conversation={current.id} options={modelOptions} initialRole={protectedRole(confirmed.briefRole)} saved={saved}
         document={confirmed} clauseId={clause?.id} manageMemory={manageMemory} negotiation={negotiation} choice={planning.choice}
@@ -850,6 +852,8 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                 onClick={() => setDismissed(suggestionKey)}><X aria-hidden="true" /></Button>
             </div>}
             <div className="chat-mode-bar">
+              {monitor.watch && <WatchShortcut watch={monitor.watch} revision={revision} disabled={busy || !saved}
+                open={() => openPlan(true)} />}
               {agentTarget && <Button ref={planButton} size="sm" variant="ghost" data-plan-open="" type="button"
                 disabled={busy || !saved} aria-label={planText("open")} title={saved ? planText("open") : actionText("unsaved")}
                 onClick={() => openPlan()}>

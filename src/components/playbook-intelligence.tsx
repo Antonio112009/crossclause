@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { ArrowLeft, CheckCircle2, ChevronRight, CircleHelp, LoaderCircle, Pencil, Sparkles, TriangleAlert } from "lucide-react"
+import { ArrowLeft, ChevronRight, LoaderCircle, Pencil, Sparkles } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
 import { playbookIntelligence } from "@/app/workspace/playbook-intelligence"
 import type { Playbook, PlaybookInput } from "@/lib/agent-playbooks"
 import type { PlanTarget } from "@/lib/chat-review-plan"
 import type { ReasoningDepth } from "@/lib/model-chat"
-import type { IntelligenceRequest, IntelligenceResult, PlaybookEvidence } from "@/lib/playbook-intelligence"
+import type { IntelligenceRequest, IntelligenceResult } from "@/lib/playbook-intelligence"
 import { Button } from "./ui/button"
+import type { ConfirmedDraft } from "@/lib/draft-save"
+import { Citations, PlaybookFindings } from "./playbook-findings"
+import { PlaybookRepair } from "./playbook-repair"
 import { ExactRequest } from "./plan-exact-request"
 
 export type IntelligenceAccess = {
@@ -16,28 +19,21 @@ export type IntelligenceAccess = {
   revision: number
   route: string
   depth: ReasoningDepth
+  saved: boolean
+  onRevision: (next: ConfirmedDraft) => void
+  canRepair: boolean
+  setRepairing: (active: boolean) => void
   browse: (number: string, trigger: HTMLButtonElement) => void
 }
 type Shortlist = Extract<IntelligenceResult, { status: "recommended" }>
 export type IntelligenceTask = { action: "draft"; initial: string } |
-  { action: "recommend"; items: Playbook[]; saved?: Shortlist } | { action: "assess"; item: Playbook }
-
-function Citations({ evidence, browse }: { evidence: PlaybookEvidence[]; browse: IntelligenceAccess["browse"] }) {
-  const t = useTranslations("playbooks.ai")
-  return evidence.map(({ clause, quote }, i) => <blockquote key={i}>
-    <Button size="xs" variant="link" type="button" onClick={event => browse(clause, event.currentTarget)}>
-      {t("clause", { number: clause })}<ChevronRight data-icon="inline-end" />
-    </Button>
-    <p dir="auto">{quote}</p>
-  </blockquote>)
-}
+  { action: "recommend"; items: Playbook[]; saved?: Shortlist } | { action: "assess"; item: Playbook; saved?: Extract<IntelligenceResult, { status: "assessed" }> }
 
 const reference = ({ id, version }: Playbook) => ({ id, version })
 const failures = {
   denied: "denied", withheld: "denied", size: "size", budget: "budget", retention: "retention",
   uncertain: "uncertain", expired: "expired", unavailable: "unavailable",
 } as const
-const icons = { supported: CheckCircle2, conflict: TriangleAlert, unclear: CircleHelp, missing: CircleHelp }
 
 export function PlaybookIntelligence({ access, task, close, edit, inspect }: {
   access: IntelligenceAccess
@@ -54,7 +50,9 @@ export function PlaybookIntelligence({ access, task, close, edit, inspect }: {
   const fmt = useFormatter()
   const cost = (value: number) => fmt.number(value / 100, { currency: "GBP", style: "currency" })
   const [description, setDescription] = useState(task.action === "draft" ? task.initial : "")
-  const shortlist = task.action === "recommend" ? task.saved : undefined
+  const shortlist = task.action === "draft" ? undefined : task.saved
+  const [repair, setRepair] = useState<number[]>()
+  const [exclude, setExclude] = useState<number[]>([])
   const [result, setResult] = useState<IntelligenceResult | undefined>(shortlist)
   const [busy, setBusy] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
@@ -86,7 +84,7 @@ export function PlaybookIntelligence({ access, task, close, edit, inspect }: {
     if (panel.current) panel.current.scrollTop = 0
     if (task.action === "draft" && !request) panel.current?.querySelector("textarea")?.focus()
     else panel.current?.focus({ preventScroll: true })
-  }, [result, request, task.action])
+  }, [result, request, task.action, repair])
 
   async function approve() {
     if (busy || locked.current || !request || result?.status !== "preview") return
@@ -103,6 +101,16 @@ export function PlaybookIntelligence({ access, task, close, edit, inspect }: {
     }
   }
 
+  const outstanding = result?.status === "assessed" ? result.findings.filter(row => row.verdict !== "supported") : []
+  const chosen = outstanding.map(row => row.criterion).filter(index => !exclude.includes(index))
+  if (repair && task.action === "assess" && result?.status === "assessed" && request?.action === "assess") {
+    return <PlaybookRepair access={access} item={task.item} request={request} selected={repair} before={result.findings}
+      close={decided => {
+        setRepair(undefined)
+        access.setRepairing(false)
+        if (decided) close()
+      }} />
+  }
   const preview = result?.status === "preview" ? result : undefined
   const charged = result && "pence" in result ? result.pence : undefined
   const criteria = task.action === "assess" ? task.item.criteria ?? [task.item.goal] : []
@@ -173,25 +181,16 @@ export function PlaybookIntelligence({ access, task, close, edit, inspect }: {
           </article>
         })}
       </>}
-      {result?.status === "assessed" && <>
-        <p className="plan-history" role="status">{t("attention", {
-          count: result.findings.filter(item => item.verdict !== "supported").length, total: criteria.length,
-        })}</p>
-        <small>{t("limits")}</small>
-        {result.findings.map(finding => {
-          const Icon = icons[finding.verdict]
-          return <article key={finding.criterion} className="pi-finding" data-pi-finding={finding.verdict}>
-            <strong className="pb-step"><Icon size={16} aria-hidden="true" />{t("verdict." + finding.verdict)}
-              {finding.severity !== "none" && " · " + pb("severity." + finding.severity)}</strong>
-            <h4 dir="auto">{criteria[finding.criterion - 1]}</h4>
-            <p dir="auto">{finding.reason}</p>
-            <Citations evidence={finding.evidence} browse={browse} />
-            <div><strong>{t("next")}</strong><p dir="auto">{finding.next}</p></div>
-          </article>
-        })}
-      </>}
+      {result?.status === "assessed" && <PlaybookFindings findings={result.findings} criteria={criteria} browse={browse}
+        selection={access.canRepair ? { chosen, toggle: index => setExclude(previous =>
+          previous.includes(index) ? previous.filter(i => i !== index) : [...previous, index]) } : undefined} />}
     </div>
     <footer>
+      {outstanding.length > 0 && (access.canRepair ?
+        <Button size="sm" type="button" disabled={!chosen.length || !access.saved} data-pe-repair=""
+          onClick={() => { access.setRepairing(true); setRepair(chosen) }}>
+          <Pencil data-icon="inline-start" />{pb("repair.open", { count: chosen.length })}
+        </Button> : <small>{pb("repair.permission")}</small>)}
       {!request ? <Button type="button" size="sm" data-pi-preview="" disabled={!description.trim()} onClick={() =>
         setRequest({ action: "draft", revision, route, depth, locale, description: description.trim() })}>
         {t("preview")}

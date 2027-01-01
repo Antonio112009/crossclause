@@ -27,8 +27,9 @@ async function permittedSteps(client: PoolClient, policy: AiPolicy, scope: Contr
 }
 
 export async function runPlaybookIntelligence(pool: Pool, scope: ContractScope, secret: string,
-  request: IntelligenceRequest, approval?: string): Promise<IntelligenceResult> {
-  if (!validIntelligenceRequest(request)) return { status: "invalid" }
+  request: IntelligenceRequest, approval?: string,
+  watch?: { current: (client: PoolClient, lock: boolean) => Promise<boolean> }): Promise<IntelligenceResult> {
+  if (!validIntelligenceRequest(request) || (watch && request.action !== "assess")) return { status: "invalid" }
   const { action, revision, locale } = request
   const refs = action === "assess" ? [request.playbook] : action === "recommend" ? request.candidates : []
   const charge: { pence?: number } = {}
@@ -77,7 +78,7 @@ export async function runPlaybookIntelligence(pool: Pool, scope: ContractScope, 
       if (!documentConversationsEnabled()) return false
       if (!refs.length) return true
       changed = !await selectedPlaybooks(client, scope, secret, refs, lock)
-      return !changed
+      return !changed && (!watch || await watch.current(client, lock))
     },
   })
   if (result.status === "preview") {

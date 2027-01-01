@@ -130,7 +130,7 @@ When chat is off the endpoint returns `404`. With chat enabled, an editor receiv
 
 ### Plan checks from a private conversation
 
-Back up the database and run the normal Compose migration through `0144` before switching web images. Migration `0138` groups completed steps under the existing private conversation policies. Migration `0139` allows up to eight checks in a group. To roll back, stop active plans and restore the previous web image. Leave the wider constraint in place. Older versions may not display specialist results correctly. Restoring a database backup would lose later work.
+Back up the database and run the normal Compose migration through `0145` before switching web images. Migration `0138` groups completed steps under the existing private conversation policies. Migration `0139` allows up to eight checks in a group. To roll back, stop active plans and restore the previous web image. Leave the wider constraint in place. Older versions may not display specialist results correctly. Restoring a database backup would lose later work.
 
 1. In **Chat**, type a goal such as “Review the agreement and attack my contract”. Choose **Plan review** beside the composer or in **Tools**. **Suggest locally** uses the words in the goal and incurs no model charge. Structure and scenario checks work even with model access off.
 2. To use **Ask AI to plan**, enable review for the project and allow the question and document fields. Inspect the separate maximum charge, instructions and request before approving. The planner receives the goal and descriptions of eligible tools. Anything pasted into the goal goes with it. Planning does not send the saved document or run any checks.
@@ -191,7 +191,25 @@ Use **Chat → Tools → Playbooks** on a saved agreement. Enable a review model
 
 Each operation uses the normal project permissions and spending limits. The cost of running the ordered plan is separate. Approving a check does not authorise drafting changes, background work or scheduling. If a response cannot be verified, check usage before starting again.
 
-The existing encrypted playbook can hold up to six requirements. No new migration is needed after `0144`. On rollback, previous images can still use older playbooks but cannot list ones carrying the new field. Keep the database and server secret. Reinstall a compatible image to recover access.
+The encrypted playbook format from migration `0144` can hold up to six requirements. On rollback, previous images can still use older playbooks but cannot list ones carrying the new field. Keep the database and server secret. Reinstall a compatible image to recover access.
+
+### Monitor a playbook after edits
+
+Back up the database and the server secret, then run the normal Compose migration through `0145`. Use the same secret and model configuration on all web instances. The existing background worker runs these checks when document chat is enabled. Each author can enable one private monitor per agreement.
+
+1. In **Chat → Tools → Playbooks**, open the saved playbook and choose **Check after edits**. Set a maximum of 1, 3, 5 or 10 checks and a ceiling in pence per check. Zero allows free calls only. Review the total limit, the protected party and the sample request for the current wording. Previewing and enabling make no model calls.
+2. **Allow automatic checks** grants permission for that model to read those requirements and all future saved clauses, including colleagues’ edits, within the limits. A new grant replaces the previous monitor and its stored result. A save starts a 60-second wait. Further saves restart it. The worker prices the latest revision again and checks the project permissions, playbook version, client link, model settings and budget before sending anything.
+3. Return to the chat or playbook library to see the status, remaining allowance, last charge and latest result. **View findings** reopens a current result without a call. **Stop checks** prevents further dispatch. A request already sent may still be billed. A changed policy, playbook or loss of access can invalidate the grant. Inspect usage before enabling again after an uncertain outcome. An interrupted worker claim expires after five minutes and stops the monitor without a retry.
+
+Keep the secret available to decrypt private settings and results. Restoring with the supplied script disables active monitors. Review them individually before enabling again. Before rolling back, stop checks and drain in-flight work. Restore the previous web image and leave the additive migration in place. An older image cannot process pending checks.
+
+### Review a coordinated repair
+
+With review and drafting allowed, select the findings to address in a current playbook check. Inspect the exact request and price before **Propose changes**. The model receives all saved clauses, the protected role and the selected requirements. If it needs a business decision, clarify the requirement before requesting another proposal.
+
+Review every affected passage, its replacement, reason and expected effect. Check for private details before recording either decision. A rejection with a reason records the set without changing the agreement. **Apply all changes** saves one attributed revision. Both decisions share the proposed changes and explanations with the project. The playbook and assessment stay private.
+
+Select **Recheck all requirements after saving** to inspect and approve a separate call against the projected wording. The proposal is valid for 30 minutes and the recheck price for five minutes. The server verifies the actual saved revision before dispatch. The result compares every requirement with its previous assessment. If the price has expired, clear the recheck option to save alone. A failure after the save leaves the new revision intact. This choice suppresses a second automatic check by your monitor for this playbook and revision. Other monitors and schedules remain independent.
 
 ### Run approved checks in the background
 

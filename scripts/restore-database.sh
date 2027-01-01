@@ -215,6 +215,11 @@ replay_result=$(
 -- A recovered queue cannot know what the original installation already dispatched.
 DO $restore$
 BEGIN
+  IF to_regclass('crossclause.playbook_watch') IS NOT NULL THEN
+    UPDATE crossclause.playbook_watch SET enabled = false, outcome = 'disabled', version = version + 1,
+      ticket = NULL, claimed_at = NULL, claimed_revision = NULL, due_at = NULL, next_revision = NULL
+      WHERE enabled;
+  END IF;
   IF to_regclass('crossclause.agent_schedule') IS NOT NULL THEN
     UPDATE crossclause.agent_schedule SET enabled = false, outcome = 'disabled', version = version + 1,
       ticket = NULL, claimed_at = NULL, edit_due = NULL, next_run = NULL, pending_id = NULL,
