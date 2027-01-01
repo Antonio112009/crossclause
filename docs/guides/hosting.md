@@ -116,6 +116,8 @@ Set `CROSSCLAUSE_PDF_IMAGE` in your private Compose environment to use a separat
 
 Set `CROSSCLAUSE_LOCAL_CHAT=1` in the Compose environment to enable private document chat for editors. This mode handles questions about saved clauses, internal references and the saved structural checks inside the installation. It makes no requests to a model provider. Recreate the web service after changing this setting.
 
+Ask “Check clauses 2 and 5.3” or attach whole clauses and ask “Check these clauses”. Follow the links to the checked wording even if there are no findings. For the full saved revision, clear attachments and choose **Show the integrity checks**. [Scoped checks](../requirements/assistant.md#ast-005) cover structure. Confirm delivery capacity and other practical constraints with the people responsible.
+
 Ask “What changed in this project?” without attachments, or select **Organisation activity** in the chat tools to see recent saves across active projects you can edit. Open a revision in a new tab or refresh to check for newer saves. Returning to chat restores your draft. The activity list stays out of the conversation history.
 
 Ask “Which questions are still open in this project?” or choose **Open drafting questions** in the chat tools. Switch to **Organisation** to include other active projects you can edit. Filter the list by agreement or wording, open a question to record a decision, then refresh the list in the original tab.

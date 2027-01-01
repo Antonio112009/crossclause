@@ -4,6 +4,9 @@ import { resolveChatQuotes, type ChatRange } from "../lib/chat-quotes.ts"
 import { resolveChatClauses } from "../lib/chat-clauses.ts"
 import type { ChatPassage } from "../lib/document-conversation.ts"
 import type { ClauseId, OrderedDraft } from "../lib/contract.ts"
+import { commitmentClarification, localStructuralAnswer } from "./local-structural-answer.ts"
+
+const comparison = /\b(?:compare|differences?|different|same|match|changed)\b|сравн|отлич|разниц|совпада/iu
 
 function differences(before: string, after: string) {
   const changes = diffClauseWording(before, after)
@@ -30,12 +33,19 @@ export function localQuoteAnswer(draft: OrderedDraft, revision: number, question
 
 export function localClauseAnswer(draft: OrderedDraft, revision: number, question: string, clauses: ClauseId[]) {
   const resolved = resolveChatClauses(draft, revision, clauses)
-  return resolved && describeWording(question, resolved.wording, resolved.passages, true)
+  if (!resolved) return null
+  if (!comparison.test(question)) {
+    const checked = localStructuralAnswer(draft, revision, question, resolved.passages)
+    if (checked) return checked
+  }
+  return describeWording(question, resolved.wording, resolved.passages, true)
 }
 
 function describeWording(question: string, quotes: { text: string }[], passages: ChatPassage[], wholeClauses: boolean) {
+  const clarification = commitmentClarification(question, passages)
+  if (clarification) return clarification
   const ru = /\p{Script=Cyrillic}/u.test(question)
-  const compare = /\b(?:compare|differences?|different|same|match|changed)\b|сравн|отлич|разниц|совпада/iu.test(question)
+  const compare = comparison.test(question)
   const show = /\b(?:show|quote|read)\b|покаж|прочит|цитир/iu.test(question)
   const header: string[] = []
   if (compare && quotes.length > 1) {
