@@ -5,7 +5,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import type { ClauseNoteRange } from "@/lib/clause-notes"
 
 type HighlightRange = ClauseNoteRange & { descriptionId: string } & (
-  { kind: "note" | "marker" | "reference" } |
+  { kind: "note" | "marker" | "reference" | "quote" } |
   { kind: "proposal"; number: number; replacement: string; proposedLabel: string }
 )
 type AgentMarks = {

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { isClauseId, type ClauseId } from "./contract.ts"
+import type { ClauseNoteRange } from "./clause-notes.ts"
+import { proposalRange } from "./clause-proposals.ts"
 
-export type ContractLinkTarget = { revision?: number; clause?: ClauseId; note?: string; marker?: number; missingReference?: ClauseId }
-const contractQueryKeys = ["revision", "clause", "note", "marker", "missingReference"] as const
+export type ContractLinkTarget = { revision?: number; clause?: ClauseId; note?: string; marker?: number; missingReference?: ClauseId; range?: ClauseNoteRange }
+const contractQueryKeys = ["revision", "clause", "note", "marker", "missingReference", "from", "to"] as const
 export type ContractLinkQuery = Partial<Record<typeof contractQueryKeys[number], string | string[]>>
 
 const uuid = "[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"
@@ -26,6 +28,11 @@ export function parseContractLink(query: ContractLinkQuery): ContractLinkTarget 
   if (marker === null || (marker !== undefined && (!revision || !query.clause || note))) return null
   const missingReference = query.missingReference
   if (missingReference !== undefined && (!revision || !query.clause || note || marker || !isClauseId(missingReference))) return null
+  if (query.from !== undefined || query.to !== undefined) {
+    const range = proposalRange(query.from, query.to)
+    if (!range || !revision || !query.clause || note || marker || missingReference) return null
+    return { revision, clause: query.clause, range }
+  }
   return { revision, clause: query.clause, ...(note && { note }), ...(marker !== undefined && { marker }),
     ...(missingReference && { missingReference }) }
 }
@@ -37,6 +44,10 @@ export function contractLink(path: string, target: ContractLinkTarget = {}) {
   if (target.note !== undefined) query.set("note", target.note)
   if (target.marker !== undefined) query.set("marker", String(target.marker))
   if (target.missingReference !== undefined) query.set("missingReference", target.missingReference)
+  if (target.range) {
+    query.set("from", String(target.range.from))
+    query.set("to", String(target.range.to))
+  }
   return query.size ? path + "?" + query.toString() : path
 }
 

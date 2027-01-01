@@ -679,14 +679,14 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
           if (cursor.bottom > bounds.bottom) canvas.current.scrollTop += cursor.top - bounds.top - 24
         }
         const selection = editor.state.doc.resolve(position)
-        const passage = stored?.noteAnnotation ??
+        const passage = stored?.quoteAnnotation ?? stored?.noteAnnotation ??
           (stored?.markerAnnotation && unfilledMarkerRange(selection.node(1), stored.markerAnnotation)) ??
           (stored?.referenceAnnotation && unresolvedReferenceRange(selection.node(1), stored.referenceAnnotation))
         if (passage) {
           const start = selection.start(1)
           const { from, to } = passage
           const textPosition = start + from
-          const kind = stored?.referenceAnnotation ? "reference" : stored?.noteAnnotation ? "note" : "marker"
+          const kind = stored?.quoteAnnotation ? "quote" : stored?.referenceAnnotation ? "reference" : stored?.noteAnnotation ? "note" : "marker"
           showSavedPassageHighlight(editor, {
             from: textPosition, to: start + to, descriptionId: passageDescriptionId,
             kind,
@@ -702,7 +702,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
       setPositionReady(true)
     })
     return () => cancelAnimationFrame(frame)
-  }, [editor, passageDescriptionId, positionKey, stored?.linkedClause, stored?.noteAnnotation, stored?.markerAnnotation, stored?.referenceAnnotation])
+  }, [editor, passageDescriptionId, positionKey, stored?.linkedClause, stored?.quoteAnnotation, stored?.noteAnnotation, stored?.markerAnnotation, stored?.referenceAnnotation])
 
   useEffect(() => {
     if (!positionKey || !positionReady || live.status === "unavailable" || !remote.confirmed.draft.order.includes(active)) return
@@ -886,8 +886,8 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
 
   function browseChatPassage(passage: ChatPassage, origin: HTMLButtonElement) {
     const current = passage.revision === remote.confirmed.revision && !unsaved && draft.order.includes(passage.clause)
-    if (stored && !current) {
-      window.open(contractLink(stored.contractHref, { revision: passage.revision, clause: passage.clause }), "_blank", "noopener,noreferrer")
+    if (stored && (!current || passage.range)) {
+      window.open(contractLink(stored.contractHref, { revision: passage.revision, clause: passage.clause, range: passage.range }), "_blank", "noopener,noreferrer")
       return
     }
     openTarget(passage.clause, origin)
@@ -1625,6 +1625,7 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
                 date: assessment, time: date => <time dateTime={assessment}>{date}</time>,
               })}</>}
               {canWrite && <>{" · "}<a className="stored-project-link" href={stored.contractHref + "/settings"}>{appearance("changeLaw")}</a></>}
+              {stored.quoteAnnotation && <>{" · "}<span id={passageDescriptionId}>{chatText("quotedWording")}</span></>}
               {stored.noteAnnotation && <>{" · "}<a id={passageDescriptionId} className="stored-project-link" href={stored.noteAnnotation.href}>
                 {inspectorText("flaggedWording", { reason: inspectorText(`noteReasons.${stored.noteAnnotation.reason}`) })}
               </a></>}

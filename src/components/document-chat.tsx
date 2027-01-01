@@ -24,6 +24,7 @@ import { SmartMemory } from "@/components/smart-memory"
 import type { RunContractTest } from "@/lib/contract-tests"
 import { ResearchEvidence } from "@/components/legal-research"
 import { ChatClauseContext, nextAttachment, type AttachedClause, type ChatClause } from "./chat-clause-context"
+import { nextQuotes } from "./chat-quotes"
 import { AgentReview, matchesEdit, ReviewLink } from "@/components/agent-review"
 import { AgreementReview, recordReviewDecision } from "@/components/agreement-review"
 import { DisputeSimulation, type SimulationSeed } from "@/components/dispute-simulation"
@@ -277,7 +278,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     if (next === "attack") return startAttack()
     const previous = modelDrafts[current.id]
     // Specialist tasks never inherit a pin or consume a pending omission.
-    if (next !== "question" && previous?.attachment?.pin) parkedQuestions.current.set(current.id, previous)
+    if (next !== "question" && (previous?.attachment?.pin || previous?.passages)) parkedQuestions.current.set(current.id, previous)
     const question = draftQuestion(previous)
     let value: ModelDraft
     if (next === "review") {
@@ -680,16 +681,17 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
         }}
         open={() => setReviewTurn(message.turnId)} />)}
       {message.research && <ResearchEvidence snapshot={message.research} online={Boolean(onlineResearch)} />}
-      {message.passages?.map(passage => <Button key={passage.revision + ":" + passage.clause} size="sm" variant="outline"
+      {message.passages?.map((passage, index) => <Button key={[passage.revision, passage.clause, passage.range?.from, passage.range?.to].join(":")} size="sm" variant="outline"
         onClick={event => browse(passage, event.currentTarget)}>
-        <ArrowUpRight aria-hidden="true" />{passage.label} · {t("revision", { revision: passage.revision })}
+        <ArrowUpRight aria-hidden="true" />{passage.range && t("quoteNumber", { number: index + 1 }) + " · "}
+        {passage.label} · {t("revision", { revision: passage.revision })}
       </Button>)}
       {message.usage && <RequestDetails label={t("details")}>
         <p>{message.usage.provider} · {message.review?.attack ? attackT("action") : message.review ? reviewT("action") :
           message.research ? researchT("action") : message.edits ? modelT("agent") : modelT(message.usage.purpose)} · {modelT(message.usage.depth)}</p>
         <time dateTime={message.usage.createdAt}>{format.dateTime(new Date(message.usage.createdAt),
           { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" })} UTC</time>
-        <p>{modelT(message.usage.field)}{message.usage.historyCount > 0 &&
+        <p>{message.passages?.some(item => item.range) ? t("quotedWording") : modelT(message.usage.field)}{message.usage.historyCount > 0 &&
           " · " + modelT("historyCount", { count: message.usage.historyCount })}</p>
         <p>{modelT("usage", { input: message.usage.inputTokens, output: message.usage.outputTokens,
           cost: format.number(message.usage.pence / 100, { style: "currency", currency: "GBP" }) })}</p>
@@ -732,7 +734,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
       <AgentTaskPane entry={execution} options={modelOptions} target={agentTarget} current={revision}
         saved={saved && !hidden && canRepair} close={closeTask} complete={completeTask} />}
     <div className="document-chat-thread" hidden={showSources || !!memory || planOpen || !!execution}
-      data-empty-review={current && !current.messages.length && (modelDraft?.research || modelDraft?.consistency) ? true : undefined}>
+      data-empty-review={current && !current.messages.length && (modelDraft?.research || modelDraft?.consistency || modelDraft?.passages) ? true : undefined}>
       {(!conversations || restoring) && (problem === "loadFailed" ? <div>
         <p role="alert">{t("loadFailed")}</p>
         <Button size="sm" variant="outline" onClick={() => { setProblem(undefined); setAttempt(value => value + 1) }}>{t("retry")}</Button>
@@ -894,7 +896,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
             </div>
             {task !== "question" && <div className="chat-current-task">{taskLabel[task]}</div>}
             {activeModel && modelDraft ? <ModelQuestionPanel key={current.id + ":" + task}
-              localDraft={draft}
+              localDraft={draft} editor={editor} document={confirmed.draft} browse={browse}
               options={activeModel} revision={revision} clause={clause}
               canResearch={canResearch} canReview={canReview} assessment={assessment}
               conversation={current.id} saved={saved} resumed={current.messages.some(message => message.usage)} pending={busy} setPending={setBusy}
@@ -911,8 +913,9 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                   setAttackSession(undefined)
                 } else {
                   const pin = nextAttachment(modelDraft.attachment)
+                  const passages = nextQuotes(modelDraft.passages)
                   const next: ModelDraft = resumeQuestion(session.id) ?? {
-                    question: "", purpose: modelDraft.purpose, field: pin ? "clause" : "question",
+                    question: "", purpose: modelDraft.purpose, field: pin || passages ? "clause" : "question", passages,
                     attachment: pin && { ...pin, retainedAt: undefined },
                   }
                   setModelDrafts(previous => ({ ...previous, [session.id]: next }))

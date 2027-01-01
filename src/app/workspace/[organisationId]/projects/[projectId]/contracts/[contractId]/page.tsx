@@ -16,6 +16,7 @@ import { ContractWorkspace } from "@/components/contract-workspace"
 import { governingLawName } from "@/lib/governing-law"
 import { unfilledMarkerEvidence } from "@/lib/draft-integrity"
 import { references, targetClause } from "@/lib/contract"
+import { savedQuote } from "@/lib/chat-quotes"
 import { IdentityShell, IdentityUnavailable } from "@/components/identity-shell"
 import { contractLink, parseContractLink, type ContractLinkQuery } from "@/lib/contract-links"
 import { contractTabStorageKey, readContractTab } from "@/lib/contract-tabs"
@@ -72,6 +73,7 @@ export default async function ContractPage({ params, searchParams }: {
       </section>
     </IdentityShell>
   }
+  if (target.range && (!target.clause || !savedQuote(contract.draft, { clause: target.clause, ...target.range }))) notFound()
   const note = target.note ? await readClauseNote(pool, scope, target.note).catch(() => undefined) : null
   if (note === undefined) return <IdentityUnavailable />
   const annotation = note?.selection && note.revision === target.revision && note.clause === target.clause ? {
@@ -170,6 +172,7 @@ export default async function ContractPage({ params, searchParams }: {
     fixed,
     linkedClause: target.clause,
     noteAnnotation: annotation,
+    quoteAnnotation: target.range,
     markerAnnotation,
     referenceAnnotation,
     canEdit,

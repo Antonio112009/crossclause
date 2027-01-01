@@ -118,6 +118,14 @@
 .chat-clause-context[data-pin="omitted"] { background: var(--muted); }
 .chat-clause-context[data-pin="omitted"] > p { text-decoration: line-through; }
 .chat-clause-context .chat-clause-toggle { font-size: 12px; padding-inline: 5px; }
+.chat-quote-set { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; max-height: 165px; overflow-y: auto; padding: 2px; }
+.document-chat-thread[data-empty-review] .chat-quote-set { max-height: min(40vh, 360px); }
+.chat-quote { min-width: 0; border-radius: 7px; padding: 2px 4px; background: var(--selection); }
+.chat-quote button { color: var(--primary); font-size: 12px; }
+.chat-quote button:first-child { min-width: 0; padding-inline: 5px; white-space: normal; height: auto; min-height: 28px; overflow-wrap: anywhere; }
+.chat-quote blockquote { margin: 0 6px 4px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.chat-quote[data-omitted] { background: var(--muted); }
+.chat-quote[data-omitted] blockquote { text-decoration: line-through; }
 .document-chat .document-chat-composer textarea {
   padding: 4px 0;
   border: 0;

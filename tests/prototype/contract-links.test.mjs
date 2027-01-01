@@ -31,3 +31,15 @@ test("COL-001 sign-in continuation accepts only canonical internal contract dest
   assert.equal(contractContinuation(draft + "#services"), undefined)
   assert.equal(contractContinuation([draft, draft]), undefined)
 })
+
+test("COL-001 passage links preserve both positions in one saved clause through sign-in", () => {
+  const base = draft + "?revision=2&clause=services"
+  const link = contractLink(draft, { revision: 2, clause: "services", range: { from: 11, to: 20 } })
+  assert.equal(link, base + "&from=11&to=20")
+  assert.equal(contractContinuation(link), link)
+  for (const suffix of ["&from=1", "&to=1", "&from=11&to=11", "&from=0&to=3", "&from=1&to=502",
+    "&from=1&to=2&marker=1", "&from=1&to=2&from=3", "&from=1&to=20&note=" + id]) {
+    assert.equal(contractContinuation(base + suffix), undefined)
+  }
+  assert.equal(contractContinuation(draft + "?clause=services&from=1&to=2"), undefined)
+})
