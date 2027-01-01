@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
+import { isDeepStrictEqual } from "node:util"
 import { chromium } from "playwright"
 import { Pool } from "pg"
 import { saveAiPolicy, readAiPolicy } from "../../../src/server/ai-policy.ts"
@@ -37,13 +38,23 @@ try {
   const firstLoad = Promise.withResolvers()
   const posts = []
   const unexpected = []
-  page.on("request", request => {
+  // Both reads can race session creation. Check their complete arguments so
+  // even an extra field on a background read fails the privacy assertion.
+  const { organisationId, projectId, contractId, actorId } = scope
+  const reads = [
+    [{ organisationId, projectId, contractId }, actorId, { action: "read" }],
+    [organisationId, projectId, contractId, actorId, { action: "impact", revision: 2 }],
+  ]
+  const inspectAction = request => {
     if (request.url() !== contract || request.method() !== "POST") return
-    // Opening the chat checks the playbook watch. No other server action,
-    // including a model preview, should run during session creation.
-    const body = request.postData()
-    if (!body?.endsWith(',{"action":"read"}]') || /five days|ten days|question|quotes/.test(body)) unexpected.push(request.url())
-  })
+    const action = request.headers()["next-action"]
+    try {
+      const args = request.postDataJSON()
+      if (action && reads.some(read => isDeepStrictEqual(args, read))) return
+    } catch { /* Unexpected non-JSON body. Keep private text out of the log. */ }
+    unexpected.push(action ?? "unknown POST")
+  }
+  page.on("request", inspectAction)
   let loseReply = true
   await page.route(contract + "/chat", async route => {
     const data = route.request().postDataJSON()
@@ -201,6 +212,8 @@ try {
   assert.equal(await selected.count(), 0)
   assert.equal(await sessions.locator("option:checked").innerText(), "Agreement conversation")
   assert.deepEqual((await openDocumentConversations(pool, scope)).find(row => row.name === "Delayed receipt").messages, [])
+  page.off("request", inspectAction)
+  assert.deepEqual(unexpected, [])
   await page.setViewportSize({ width: 1440, height: 950 })
   await begin()
   await title.fill("Stale deadline")
@@ -239,7 +252,9 @@ try {
   await button("Remove attached clause").waitFor()
   assert.equal(await selected.count(), 0)
   assert.equal(posts.filter(post => post.action === "send").length, 1)
-  assert.equal((await readAiPolicy(pool, scope)).spentPence, 0)
+  const policy = await readAiPolicy(pool, scope)
+  assert.equal(policy.spentPence, 0)
+  assert.equal(policy.reservedPence, 0)
   assert.deepEqual(errors, [])
 } finally {
   await Promise.all([browser.close(), pool.end()])
