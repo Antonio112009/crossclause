@@ -32,7 +32,7 @@ function compareHref(organisationId: string, left: string, right: string) {
   return "/workspace/" + organisationId + "/search/compare?" + new URLSearchParams({ left, right })
 }
 
-function CompareCurrent({ item, target, current, agreementLabel, documentPending, back }: Current & { item: Match; back: () => void }) {
+export function CompareCurrent({ item, target, current, agreementLabel, documentPending, back }: Current & { item: Match; back?: () => void }) {
   const t = useTranslations("documentChat.wording")
   const shared = useTranslations("documentChat.activity")
   const picker = useTranslations("documentChat.picker")
@@ -44,14 +44,14 @@ function CompareCurrent({ item, target, current, agreementLabel, documentPending
 
   return <section aria-label={t("here")} className="flex min-h-0 flex-col gap-3 overflow-y-auto p-[var(--chat-inset)]"
     onKeyDown={event => {
-      if (event.key !== "Escape" || event.nativeEvent.isComposing) return
+      if (!back || event.key !== "Escape" || event.nativeEvent.isComposing) return
       event.preventDefault()
       event.stopPropagation()
       back()
     }}>
-    <Button type="button" size="sm" variant="ghost" className="self-start" onClick={back}>
+    {back && <Button type="button" size="sm" variant="ghost" className="self-start" onClick={back}>
       <ArrowLeft data-icon="inline-start" aria-hidden="true" />{t("results")}
-    </Button>
+    </Button>}
     <div className="grid gap-1 rounded-lg bg-muted p-3 text-xs [overflow-wrap:anywhere]">
       <p className="text-[var(--soft)]">{item.project} · {item.title}</p>
       <strong className="text-sm">{item.heading} · {shared("revision", { revision: item.revision })}</strong>
