@@ -32,7 +32,7 @@ export function resolutionInstructions(locale: "en-GB" | "ru") {
 // The shared parser has already proved unique, non-overlapping anchors.
 // Check boundaries after combining all edits too. Two individually valid
 // replacements could otherwise turn two agreed figures into a third one.
-function wholeNumbers(text: string, edits: { original: string; replacement: string }[]) {
+export function wholeNumbers(text: string, edits: { original: string; replacement: string }[]) {
   const before = numberInteriors(text)
   const boundaries: number[] = []
   let cursor = 0
@@ -51,18 +51,18 @@ function wholeNumbers(text: string, edits: { original: string; replacement: stri
 }
 
 const words = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[\p{P}\p{S}\p{Cf}\s]+/gu, " ").trim()
-const unsafe = (value: string) => /https?:|www\.|\p{Bidi_Control}|\]\(|\x60{3}/iu.test(value)
+export const unsafe = (value: string) => /https?:|www\.|\p{Bidi_Control}|\]\(|\x60{3}/iu.test(value)
 
 // Catch copied passages in shared explanations even with changes to case
 // and punctuation. A human still needs to check for paraphrases before saving.
-function phrases(value: string) {
+export function phrases(value: string) {
   const tokens = words(value).split(" ")
   const result: string[] = []
   for (let i = 0; i + 6 <= tokens.length; i++) result.push(tokens.slice(i, i + 6).join(" "))
   return result
 }
 
-function shortSentences(value: string) {
+export function shortSentences(value: string) {
   return value.split(/[.!?](?=\s|$)|[\r\n]/u).map(words).filter(sentence => {
     const length = sentence.split(" ").length
     return length >= 3 && length < 6

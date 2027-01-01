@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useFormatter, useTranslations } from "next-intl"
-import { ArrowLeft, ArrowRight, Check, Sparkles, ChevronRight, Copy, LoaderCircle, LockKeyhole, Pencil, Plus, RotateCw, Save, Search, Trash2 } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check, Clock, Sparkles, ChevronRight, Copy, LoaderCircle, LockKeyhole, Pencil, Plus, RotateCw, Save, Search, Trash2 } from "lucide-react"
 import { playbooks } from "@/app/workspace/agent-playbooks"
 import { playbookPauses, validPlaybookInput, type Playbook, type PlaybookCommand, type PlaybookData,
   type PlaybookInput, type PlaybookResult, type PlaybookRule } from "@/lib/agent-playbooks"
@@ -9,11 +9,14 @@ import type { PlanKind, PlanTarget } from "@/lib/chat-review-plan"
 import { attackProfiles } from "@/lib/contract-attack"
 import { candidateLimit } from "@/lib/playbook-intelligence"
 import { PlaybookIntelligence, type IntelligenceAccess, type IntelligenceTask } from "./playbook-intelligence"
+import { WatchEditor, WatchSummary, type Monitor } from "./playbook-monitor"
 import { PlanSteps } from "./plan-steps"
 import { Button } from "./ui/button"
 import "./agent-playbooks.css"
 
 type Props = {
+  monitor: Monitor
+  revision: number
   intelligence?: IntelligenceAccess
   initial: string
   target: PlanTarget
@@ -187,13 +190,14 @@ function Editor({ data, input, update, locked, available }: {
   </fieldset>
 }
 
-export function AgentPlaybooks({ target, actorId, current, origin, available, onApply, close, intelligence, initial }: Props) {
+export function AgentPlaybooks({ target, actorId, current, origin, available, onApply, close, intelligence, initial, monitor, revision }: Props) {
   const t = useTranslations("playbooks")
   const plan = useTranslations("reviewPlan")
   const fmt = useFormatter()
   const [data, setData] = useState<PlaybookData>()
   const [error, setError] = useState<Failure>()
   const [query, setQuery] = useState("")
+  const [watching, setWatching] = useState(false)
   const [task, setTask] = useState<IntelligenceTask>()
   const [shortlist, setShortlist] = useState<Extract<IntelligenceTask, { action: "recommend" }>>()
   const canRead = !!intelligence && available.includes("review")
@@ -255,7 +259,7 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
     if (body.current) body.current.scrollTop = 0
     if (draft) body.current?.querySelector<HTMLInputElement>("[data-playbook-name]")?.focus()
     else body.current?.focus({ preventScroll: true })
-  }, [draft?.title, selected?.id, error, task])
+  }, [draft?.title, selected?.id, error, task, watching])
 
   async function send(command: PlaybookCommand) {
     if (lock.current) return
@@ -266,6 +270,7 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
       if (!live.current) return
       if (result.status !== "ok") return fail(result.status)
       setData(result.data)
+      if (command.action !== "load" && monitor.watch) void monitor.send({ action: "read" })
       setShortlist(undefined)
       setError(undefined)
       if (command.action === "list" && draft) {
@@ -322,6 +327,11 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
   const missing = selected?.steps.filter(kind => !available.includes(kind)) ?? []
   const original = origin && data?.items.find(item => item.id === origin.id && item.version === origin.version)
   const replacing = confirm === "replace" ? draft?.base : selected
+  if (watching && selected && intelligence) return <WatchEditor monitor={monitor} item={selected} access={intelligence}
+    close={() => setWatching(false)} />
+  const summary = <WatchSummary monitor={monitor} revision={revision} items={data?.items ?? []}
+    show={canRead ? (item, last) => setTask({ action: "assess", item,
+      saved: { status: "assessed", pence: last.pence, findings: last.findings } }) : undefined} />
   if (task && intelligence) return <PlaybookIntelligence access={intelligence} task={task}
     close={() => setTask(undefined)}
     inspect={(item, saved) => {
@@ -366,6 +376,11 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
               <Sparkles data-icon="inline-start" />{t("ai.assess")}
             </Button>}
           </section>
+          {canRead && <Button size="sm" type="button" variant="outline" disabled={busy || !!confirm || monitor.watch === undefined}
+            data-pe-watch="" onClick={() => setWatching(true)}>
+            <Clock data-icon="inline-start" />{t("watch.title")}
+          </Button>}
+          {!confirm && summary}
           <Sequence input={selected} />
           {missing.length > 0 && <p role="alert" data-playbook-unavailable="">
             {plan("disabledTools", { names: missing.map(kind => plan("kind." + kind)).join(", ") })}
@@ -390,6 +405,7 @@ export function AgentPlaybooks({ target, actorId, current, origin, available, on
           </div>
         </article> : <>
           <p className="pb-step plan-info"><LockKeyhole size={14} aria-hidden="true" />{t("private")}</p>
+          {summary}
           {!intelligence && <small>{t("ai.missingModel")}</small>}
           {intelligence && !canRead && <small>{t("ai.needsDocument")}</small>}
           {intelligence && <Button type="button" size="sm" data-pi-draft="" disabled={busy}

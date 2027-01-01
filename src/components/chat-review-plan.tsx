@@ -10,6 +10,7 @@ import { BackgroundReceipt, BackgroundStart } from "./background-task"
 import { scheduleEligible } from "@/lib/agent-schedule"
 import { checkPlaybook, pauseAfterStep, type Playbook, type PlaybookInput } from "@/lib/agent-playbooks"
 import { PlanSteps } from "./plan-steps"
+import type { Monitor } from "./playbook-monitor"
 import { PlaybookIntelligence, type IntelligenceAccess } from "./playbook-intelligence"
 import type { ChatPassage } from "@/lib/document-conversation"
 import { AgentPlaybooks } from "./agent-playbooks"
@@ -42,6 +43,8 @@ import "./chat-review-plan.css"
 
 type Props = {
   initial: string
+  monitor: Monitor
+  onRevision: (next: ConfirmedDraft) => void
   library?: boolean
   browse: (passage: ChatPassage, trigger: HTMLButtonElement) => void
   hidden: boolean
@@ -73,11 +76,12 @@ const messages = {
 } as const
 const local = (kind: PlanKind) => kind === "integrity" || kind === "scenarios" || kind === "memory"
 
-export function ChatReviewPlan({ initial, library, hidden, browse, choice, target, revision, conversation, actorId, session, options, saved, initialRole, update, close: finish,
+export function ChatReviewPlan({ initial, library, hidden, browse, monitor, onRevision, choice, target, revision, conversation, actorId, session, options, saved, initialRole, update, close: finish,
   document: confirmed, clauseId, manageMemory, negotiation, onNegotiation }: Props) {
   const locale = useLocale() === "ru" ? "ru" : "en-GB"
   const t = useTranslations("reviewPlan")
   const pb = useTranslations("playbooks")
+  const [repairing, setRepairing] = useState(false)
   const [assessing, setAssessing] = useState(false)
   const [browsing, setBrowsing] = useState(!!library)
   const [origin, setOrigin] = useState<Playbook>()
@@ -418,20 +422,25 @@ export function ChatReviewPlan({ initial, library, hidden, browse, choice, targe
   }
   const intelligence: IntelligenceAccess | undefined = options?.purposes.includes("review") &&
     options.fields.includes("question") && model && (depth === "auto" || model.reasoning) ? {
-      target, actorId, revision, route, depth, browse: (number, trigger) => {
+      target, actorId, revision, route, depth, saved, onRevision, canRepair: options.purposes.includes("drafting"),
+      setRepairing: active => {
+        setRepairing(active)
+        if (!active && stale) finish(false)
+      },
+      browse: (number, trigger) => {
         const row = clauses.find(item => item.number === number)
         if (row) browse({ revision, label: row.label, clause: row.id }, trigger)
       },
     } : undefined
-  if (assessing && origin && intelligence && allowed && !stale) return <PlaybookIntelligence
+  if (assessing && origin && intelligence && allowed && (!stale || repairing)) return <PlaybookIntelligence
     access={intelligence} task={{ action: "assess", item: origin }} close={() => setAssessing(false)} />
-  if (browsing && !previous && !stale && !quote && !busy) {
+  if (browsing && !previous && (!stale || repairing) && !quote && !busy) {
     const current: PlaybookInput = {
       name: origin?.name ?? "", contractType: origin?.contractType ?? "", clientId: origin?.clientId ?? null,
       pause: origin?.pause ?? "none", rules: origin?.rules ?? [], goal, steps, role, profile,
       ...(origin?.criteria && { criteria: origin.criteria }),
     }
-    return <AgentPlaybooks intelligence={intelligence} initial={initial} target={target} actorId={actorId} current={current} origin={origin} available={kinds}
+    return <AgentPlaybooks monitor={monitor} revision={revision} intelligence={intelligence} initial={initial} target={target} actorId={actorId} current={current} origin={origin} available={kinds}
       close={() => setBrowsing(false)} onApply={applyPlaybook} />
   }
   if (scheduling && quote && !failure && !stale) return <ScheduleFromPlan

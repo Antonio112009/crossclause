@@ -1309,4 +1309,13 @@ SELECT NOT EXISTS (
   INSERT INTO crossclause.schema_migration (version) VALUES (144);
 \endif
 
+SELECT NOT EXISTS (
+  SELECT FROM crossclause.schema_migration WHERE version = 145
+) AS apply_playbook_watch \gset
+
+\if :apply_playbook_watch
+  \ir migrations/0145_playbook_watch.sql
+  INSERT INTO crossclause.schema_migration (version) VALUES (145);
+\endif
+
 COMMIT;

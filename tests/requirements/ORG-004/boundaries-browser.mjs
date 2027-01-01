@@ -510,7 +510,8 @@ try {
     revoke_project_access: ["$1, $2, $3, $4", [organisationId, kept.projectId, twin, twinGrant.grantVersion]],
   }
   // These depend on a secret, a worker's lease or nobody's records, or are checked below.
-  const others = ["claim_agent_schedule", "stop_schedule_ticket", "claim_background_task", "stop_background_ticket", "claim_integrity_run", "claim_integrity_run_versions", "create_isolated_organisation", "discussion_colleagues",
+  const others = ["claim_playbook_watch", "stop_playbook_watch", "claim_agent_schedule", "stop_schedule_ticket",
+    "claim_background_task", "stop_background_ticket", "claim_integrity_run", "claim_integrity_run_versions", "create_isolated_organisation", "discussion_colleagues",
     "finish_integrity_run", "invitation_allows_signup", "redeem_project_invitation", "visible_organisations"]
   const { rows: privileged } = await admin.query(`
     SELECT DISTINCT proname::text AS name FROM pg_proc WHERE pronamespace = 'crossclause'::regnamespace AND prosecdef
