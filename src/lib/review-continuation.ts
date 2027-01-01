@@ -37,15 +37,16 @@ export function catalogue(document: ConfirmedDraft, options: ModelChatOptions | 
     item.id === modelFor(purpose, options.routes) || options.routes?.choices?.includes(item.id)) ?? []
   const review = models("review")
   const drafting = models("drafting")
+  const researchRestricted = !!options?.research && document.draft.order.length === 1 && !options.fields.includes("document")
   if (options?.fields.includes("question")) {
     if (options.purposes.includes("review") && options.fields.includes("document") && review.length) {
       kinds.push("review", "attack")
       if (options.simulation) kinds.push("simulation")
       if (negotiation && options.purposes.includes("drafting")) kinds.push("negotiation")
     }
-    if (lawReady && options.research && drafting.length) kinds.push("research")
+    if (lawReady && options.research && !researchRestricted && drafting.length) kinds.push("research")
   }
-  return { kinds, lawReady, review, drafting }
+  return { kinds, lawReady, researchRestricted, review, drafting }
 }
 
 export type ReviewCheckpoint = {

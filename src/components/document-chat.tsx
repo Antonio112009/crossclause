@@ -792,7 +792,8 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
         <p>{message.passages?.[0]?.selection ? t("selectionCount", { count: message.passages.length }) :
           message.passages?.some(item => item.range) ? t("quotedWording") : modelT(message.usage.field)}{message.usage.historyCount > 0 &&
           " · " + modelT("historyCount", { count: message.usage.historyCount })}</p>
-        {message.passages?.[0]?.selection && message.usage.fields.includes("document") && <p>{t("wholeSelection")}</p>}
+        {(message.usage.wholeSelection ?? (message.passages?.[0]?.selection && message.usage.fields.includes("document"))) &&
+          <p>{t("wholeSelection")}</p>}
         <p>{modelT("usage", { input: message.usage.inputTokens, output: message.usage.outputTokens,
           cost: format.number(message.usage.pence / 100, { style: "currency", currency: "GBP" }) })}</p>
       </RequestDetails>}
