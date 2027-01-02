@@ -17,11 +17,18 @@ test("OPS-008 only a complete, unresolved reference pauses a question-only model
     assert.equal(missing(text, "review", "document"), undefined)
   }
   for (const text of ["What about this?", "What about this quote?", "Please check this clause.",
-    "А что насчёт этого?", "Что насчёт этой цитаты?", "Сравни эти пункты"]) {
+    "What about it?", "How about this one?", "What about them?", "Compare those fragments", "Explain this sentence.",
+    "А что насчёт этого?", "Что насчёт этой цитаты?", "Сравни эти пункты", "Сравни эти фрагменты",
+    "Прочитайте этот фрагмент", "Что насчёт этих фрагментов?", "А что с этой цитатой?", "Что об этих предложениях?"]) {
     assert.equal(missing(text, "drafting"), "reference")
+    assert.equal(missing(text, "translation"), undefined)
+    assert.equal(missing(text, "chat", "clause"), undefined)
+    assert.equal(missing(text, "chat", "document"), undefined)
   }
   for (const text of ["Can we promise this? Dispatch five days after approval.", "What about this deadline of 15 May?",
     "Can we promise delivery in 5 days?", "Проверь пункт 5.3", "Compare these terms “ten days” and “five days”",
+    "What about its renewal date?", "How about this one: pay within seven days?", "Check this sentence in clause 3",
+    "Сравни эти фрагменты «пять дней» и «три дня»", "А что с этой цитатой из пункта 4?", "Объясни этот фрагмент 2.1",
     "Translate this", "Check again", "New topic", "Что насчёт этого пункта 3?", "«Можем ли мы это обещать?»"]) {
     assert.equal(missing(text), undefined)
   }

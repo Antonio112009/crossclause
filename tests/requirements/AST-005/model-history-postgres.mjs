@@ -92,6 +92,11 @@ try {
   assert.deepEqual(await ask(unresolved), clarify)
   assert.deepEqual(await ask(unresolved, first.approval), clarify)
   assert.deepEqual(await ask({ ...follow, question: "А что насчёт этого?" }), clarify)
+  for (const question of ["What about it?", "Сравни эти фрагменты", "А что с этой цитатой?"]) {
+    assert.deepEqual(await ask({ ...chat, question }), clarify)
+    assert.deepEqual(await ask({ ...chat, question }, first.approval), clarify)
+    assert.deepEqual(await ask({ ...follow, question }), clarify)
+  }
   assert.deepEqual(await ask(unresolved, undefined, owner), { status: "denied" })
   const after = await readAiPolicy(pool, owner)
   assert.equal(after.spentPence, before.spentPence)
@@ -112,6 +117,7 @@ try {
   assert.deepEqual(await ask(unresolved), clarify)
   const withHistory = await ask({ ...unresolved, includeHistory: true })
   assert.equal(withHistory.status, "preview")
+  assert.equal((await ask({ ...follow, question: "What about it?" })).status, "preview")
   assert.deepEqual(JSON.parse(withHistory.input).previous, questions.slice(0, 6).map(pair))
   assert.deepEqual(await ask({ ...unresolved, includeHistory: true, conversation: billing }), clarify)
   assert.deepEqual(await ask(unresolved, withHistory.approval), clarify)

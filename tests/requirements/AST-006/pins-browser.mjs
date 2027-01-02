@@ -137,6 +137,13 @@ try {
     if (request.headers()["next-action"] && !backgroundRead(request)) prompts.push(request)
   }
   page.on("request", inspectAction)
+  for (const text of ["What about it?", "Сравни эти фрагменты"]) {
+    await question.fill(text)
+    assert(await preview.isDisabled())
+    await question.press("Control+Enter")
+    assert.equal(await question.inputValue(), text)
+    assert(await question.evaluate(el => el === document.activeElement))
+  }
   await question.fill("Can we promise this?")
   assert(await preview.isDisabled())
   assert.match(await question.evaluate(el => document.getElementById(el.getAttribute("aria-describedby"))?.textContent),
@@ -168,6 +175,13 @@ try {
   assert.equal(await approve.count(), 0)
   await chat.getByText(/Restore a pinned source/).waitFor()
   assert.equal(await question.inputValue(), "Can we promise this?")
+  await question.fill("А что с этой цитатой?")
+  assert(await preview.isDisabled())
+  await chat.getByText(/Restore a pinned source/).waitFor()
+  await question.fill("Сравни эти фрагменты «пять дней» и «три дня»")
+  assert(await preview.isEnabled())
+  await restore.waitFor()
+  await question.fill("А что с этой цитатой?")
   await restore.click()
   assert.equal(await approve.count(), 0)
   assert(await preview.isEnabled())
