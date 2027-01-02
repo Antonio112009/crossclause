@@ -222,6 +222,22 @@ try {
   await find.fill("§ 1.1")
   await chat.getByText("No matching exchanges.").waitFor()
 
+  // A saved pin must never win over an explicit number, even if it cannot be resolved.
+  assert.deepEqual((await ask("Show #2")).passages, root.passages)
+  assert.deepEqual((await ask("Read #2.", 3)).passages.map(p => [p.clause, p.revision]), [[acceptance, 3]])
+  assert.deepEqual((await ask("Покажи № 1.1")).passages, nested.passages)
+  assert.deepEqual((await ask("Покажи ссылки из § 1.1")).passages, root.passages)
+  assert.deepEqual((await ask("Show links from clause §1.1?")).passages, root.passages)
+  assert.deepEqual((await ask("Покажи №99")).passages, [])
+  for (const query of ["Show clause 2a", "Read #1..1", "Show §", "Show clauses 2 and 1", "Show links from #2–3",
+    "Покажи пункт 1.1а", "Покажи ссылки из § 1 и № 2"]) {
+    const reply = await ask(query)
+    assert.deepEqual(reply.passages, [], query)
+    assert.match(reply.text, query.startsWith("Покажи") ? /один номер/ : /one clause number/)
+  }
+  assert.deepEqual((await ask("Show this clause.")).passages.map(p => p.clause), [delivery])
+  assert.deepEqual((await ask("Show clause 2 of the agreement")).passages, root.passages)
+
   const checked = await ask("Check clause 2", 4, acceptance)
   assert.deepEqual(checked.passages, root.passages)
   assert.match(checked.text, /Clause 2 · Structural check · 0/)
