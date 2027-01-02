@@ -20,7 +20,7 @@ import { schedulesBody, type LoadSchedules } from "@/lib/chat-schedules"
 import { asksForWording, wordingBody, type WordingRequest, type WordingResult } from "@/lib/chat-wording"
 import { chatRecordBody, lookupBody, localLookup, type ActivityRequest, type ActivityResult, type LocalLookup, type QuestionResult } from "@/lib/chat-activity"
 import { suggestedChatActions } from "@/lib/chat-intent"
-import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, Brain, Building2, ChevronDown, ChevronRight, ClipboardList, Columns2, FileCheck2, FileSearch, FolderClock, Link2,
+import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, BookOpenCheck, Brain, Building2, ChevronDown, ChevronRight, ClipboardList, Columns2, FileCheck2, FileSearch, FolderClock, Link2, NotebookText,
   ListChecks, ListOrdered, MessageSquare, MessageSquarePlus, MessagesSquare, PanelsLeftBottom, Scale, Search, ShieldAlert,
   TextQuote, WandSparkles, X } from "lucide-react"
 import { useFormatter, useLocale, useTranslations } from "next-intl"
@@ -32,7 +32,7 @@ import { SmartMemory } from "@/components/smart-memory"
 import type { RunContractTest } from "@/lib/contract-tests"
 import { ResearchEvidence } from "@/components/legal-research"
 import { ChatClauseContext, includedClauses, needsClauseChoice, nextAttachment, type ClauseSet, type ChatClause } from "./chat-clause-context"
-import { ChatReferencePicker } from "./chat-reference-picker"
+import { ChatReferencePicker, type OpenLocalLookup } from "./chat-reference-picker"
 import { ChatSessionSearch, useChatCitations } from "./chat-session-search"
 import { ChatSessionForm } from "./chat-session-form"
 import { resolveChatQuotes } from "@/lib/chat-quotes"
@@ -214,6 +214,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
   const pending = useRef<AbortController>(null)
   const pendingList = useRef<AbortController>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
+  const openLocalLookup = useRef<OpenLocalLookup>(null)
   const composerArea = useRef<HTMLDivElement>(null)
   const transcript = useRef<HTMLOListElement>(null)
   const submissions = useRef(new Map<string, { id: string; identity: string }>())
@@ -546,9 +547,18 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
       ...questionTool, label: t("questions." + lookup.scope), run: () => setActivity({ session: current.id, ...lookup }),
     })
   }
-  const suggested = !busy && !searching && task === "question" && (activeModel || !quoting) && input.trim()
-    ? lookup ? [lookup.scope + (lookup.action === "activity" ? "Activity" : "Questions")] :
-      suggestedChatActions(input, new Set(availableActions.keys())) : []
+  const localPicker = !activeModel && editor && contractHref && saved && !documentPending && inspectorOpen && !hidden && !busy && !reuse.loading
+  if (localPicker) {
+    for (const id of ["facts", "rules"] as const) {
+      const label = t(id + ".title")
+      availableActions.set(id, { id, label, description: label, group: t("picker.title"),
+        icon: id === "facts" ? NotebookText : BookOpenCheck, run: () => openLocalLookup.current?.(id) })
+    }
+  }
+  const suggested = !busy && !searching && task === "question" && input.trim()
+    ? !activeModel && quoting ? suggestedChatActions(input, new Set(["facts", "rules"])) :
+      lookup ? [lookup.scope + (lookup.action === "activity" ? "Activity" : "Questions")] :
+        suggestedChatActions(input, new Set(availableActions.keys())) : []
   const suggestionKey = [current?.id, activeModel ? "model" : "local", ...suggested].join(":")
   const suggestions = dismissed === suggestionKey ? [] : suggested.flatMap(key => availableActions.get(key) ?? [])
   const prompts = [
@@ -1109,8 +1119,8 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
               <div className="document-chat-actions">
                 <ProcessingDetails conversation={current.id} {...localQuestion} text={outdated ? "" : text} lookup={directLookup} />
                 <div className="chat-question-actions">
-                  {editor && contractHref && saved && !documentPending && inspectorOpen && !hidden && !busy && !reuse.loading &&
-                    <ChatReferencePicker key={current.id + ":" + revision} editor={editor} draft={confirmed.draft} revision={revision}
+                  {localPicker && <ChatReferencePicker key={current.id + ":" + revision} lookupRef={openLocalLookup}
+                      editor={editor} draft={confirmed.draft} revision={revision}
                       href={contractHref} prompt={composer} loadRevision={loadRevision}
                       local={{ conversation: current.id, facts: source.facts, rules: source.rules, schedules: source.schedules,
                         target: agentTarget, agreementLabel }}

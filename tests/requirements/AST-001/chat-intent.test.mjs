@@ -24,9 +24,21 @@ test("AST-001 recognise the names of editor tools in either language", () => {
     }
     for (const key of ["overview", "map", "compare", "checks", "questions", "tests", "scenarios", "experience", "preview",
       "negotiation", "deal", "changes", "notes", "proposals", "search", "rationale"]) labels[key] = m.editorActions[key]
+    for (const key of ["facts", "rules"]) labels[key] = m.documentChat[key].title
     for (const [id, name] of Object.entries(labels)) assert.deepEqual(suggest(name), [id], name)
     for (const key of ["showChecks", "showLinks", "quoteClause"]) assert.deepEqual(suggest(m.documentChat[key]), [])
   }
+})
+
+test("AST-001 suggest looking up local records separately from saving new facts", () => {
+  assert.deepEqual(suggest("Show my facts and open company rules"), ["facts", "rules"])
+  assert.deepEqual(suggest("Покажи правила компании и открой мои факты"), ["rules", "facts"])
+  assert.deepEqual(suggest("Find saved facts", new Set(["memory"])), [])
+  assert.deepEqual(suggest("Save these facts"), ["memory"])
+  assert.deepEqual(suggest("Не открывай правила компании"), [])
+  assert.deepEqual(suggest("Don't show my facts"), [])
+  assert.deepEqual(suggest("«Покажи мои факты»"), [])
+  assert.deepEqual(suggest("The company rules apply"), [])
 })
 
 test("AST-001 recognise explicit English and Russian requests for editor tools", () => {

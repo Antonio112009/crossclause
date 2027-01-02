@@ -130,6 +130,16 @@ try {
   assert.equal(await question.inputValue(), prompt)
   assert.equal(await question.evaluate(el => el.selectionStart), 6)
 
+  await question.fill("Show company rules")
+  assert.deepEqual(sent, [list, detail, list])
+  await chat.getByRole("button", { name: "Company rules", exact: true }).press("Enter")
+  await late.waitFor()
+  assert.deepEqual(sent, [list, detail, list, list])
+  await page.keyboard.press("Escape")
+  await picker.waitFor({ state: "hidden" })
+  assert.equal(await question.inputValue(), "Show company rules")
+  await question.fill(prompt)
+
   // A check on the head must never look like evidence for older wording.
   await plus.click()
   const revision = picker.getByRole("combobox", { name: "Saved revision" })

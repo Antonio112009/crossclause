@@ -99,6 +99,9 @@ try {
 
   await button("Ask OpenAI").click()
   const model = chat.getByRole("textbox", { name: "Your request" })
+  await model.fill("Show my facts and open company rules")
+  assert.equal(await button("My facts").count(), 0)
+  assert.equal(await button("Company rules").count(), 0)
   await model.fill("What is promised?")
   await button("Preview request").click()
   const approve = button("Send to OpenAI")

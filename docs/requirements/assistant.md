@@ -25,6 +25,10 @@ For “What if we delete this?”, [test the assumption](review.md#rev-014). For
 
 **Acceptance for suggestions.** Type a request to challenge a clause and model a dispute. Verify that both permitted actions appear without a request leaving the browser. Dismiss the suggestion or open the map, return and check the original draft. Withdraw review permission and verify the restricted actions disappear.
 
+**Find saved facts and rules.** In local chat, offer the matching [reference picker](#ast-006) section for requests such as “Show my facts” and “Open company rules”. Show it only when the picker is available, including with attached quotes. Listing saved facts is distinct from asking to remember something new. Load records only when the author chooses the suggestion. Opening the list never sends the question, adds a reference or starts a check.
+
+**Acceptance for local lookups.** Type “Покажи мои факты” and dismiss the suggestion without a request. Choose it on a second attempt and check that only the permitted list loads. Repeat with “Show company rules”. Escape restores the draft and caret with pins and omissions unchanged. The next **+** or **@** starts at the clause list. A model question must not offer either private lookup.
+
 **Delegation.** Turn a combined request into a finite plan. Clarify ambiguous intent. Suggest relevant checks under the [question preferences](review.md#rev-010). Show the purpose, inputs, [model choice](models.md#mdl-002), estimated charge and decisions for each step. Choosing a task locally sends nothing to a provider.
 
 Start with **Guided** review, pausing at each step. Let the author choose **Run approved plan** for this run. Continue through local checks and explicitly approved requests without further prompts within that plan. One confirmation may cover the exact calls in a previewed batch where the operation allows it. Honour separate confirmations, including each new [dispute round](scenarios.md#sim-001) and a [Deal Resolution recheck](#ast-004). A later request using a newly generated answer needs a fresh preview.
