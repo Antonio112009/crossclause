@@ -230,6 +230,13 @@ export function ChatReviewPlan({ initial, library, hidden, browse, monitor, onRe
     setQuote(undefined)
     setAdviceQuote(undefined)
   }, [hidden, busy, finished.length, stage, job, finish])
+  // Stop can see the previous busy render after perform() has returned.
+  // In that case no request is left to close the plan on settlement.
+  useLayoutEffect(() => {
+    if (stopping && !busy && !failure && !stale && !hidden && (finished.length || stage)) {
+      finish(finished.length > 0, usedPlaybook.current)
+    }
+  }, [stopping, busy, failure, stale, hidden, finished.length, stage, finish])
   useLayoutEffect(() => {
     if (stale) {
       halted.current = true

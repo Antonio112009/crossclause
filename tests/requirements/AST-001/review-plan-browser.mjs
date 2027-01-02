@@ -125,19 +125,59 @@ try {
   await checkAnswer()
   assert.deepEqual(requests(), sent)
 
-  // The same approved sequence can be advanced one step at a time. Stop cannot dispatch the next call.
-  await start(goal)
-  await step("integrity").uncheck()
-  await step("scenarios").uncheck()
-  assert.equal(await preview(), total)
-  await plan.locator("[data-plan-next]").click()
-  await plan.locator("[data-plan-stop]").click()
-  await answer.nth(1).waitFor()
-  assert.equal(requests().length, 4)
-  assert(!JSON.parse(requests().at(-1).input).attack)
-  const stopped = await readAiPolicy(pool, scope)
-  assert(stopped.spentPence > charged.spentPence && stopped.spentPence <= charged.spentPence + review)
-  assert.equal(stopped.reservedPence, 0)
+  // Deliver the real server action result at a controlled boundary. Queue
+  // Stop on the next browser task to catch the gap between receipt and paint.
+  let stopped = charged
+  for (const timing of ["after", "before", "arrival", "lost"]) {
+    const count = await answer.count()
+    const calls = requests().length
+    await start(goal)
+    await step("integrity").uncheck()
+    await step("scenarios").uncheck()
+    assert.equal(await preview(), total)
+    if (timing !== "after") await page.evaluate(timing => {
+      const original = window.fetch
+      window.fetch = async (...args) => {
+        const response = await original(...args)
+        if (!String(args[1]?.body).includes('"index":0')) return response
+        window.fetch = original
+        const bytes = await response.arrayBuffer()
+        const stop = () => document.querySelector("[data-plan-stop]").click()
+        if (timing === "arrival") {
+          const channel = new MessageChannel()
+          channel.port1.onmessage = () => {
+            channel.port1.close()
+            channel.port2.close()
+            stop()
+          }
+          channel.port2.postMessage(null)
+        } else {
+          stop()
+          if (timing === "lost") throw new Error("Synthetic lost response")
+        }
+        return new Response(bytes, response)
+      }
+    }, timing)
+    const next = plan.locator("[data-plan-next]")
+    await next.click()
+    if (timing === "after") {
+      await plan.locator("[data-plan-stop]").waitFor()
+      await next.waitFor()
+      await plan.locator("[data-plan-stop]").click()
+    }
+    if (timing === "lost") {
+      await plan.getByRole("alert").filter({ hasText: /final charge is unknown/i }).waitFor()
+      await page.reload()
+    }
+    await answer.nth(count).waitFor()
+    assert.equal(await answer.count(), count + 1)
+    assert.equal(requests().length, calls + 1)
+    assert(!JSON.parse(requests().at(-1).input).attack)
+    const before = stopped
+    stopped = await readAiPolicy(pool, scope)
+    assert(stopped.spentPence > before.spentPence && stopped.spentPence <= before.spentPence + review)
+    assert.equal(stopped.reservedPence, 0)
+  }
 
   // With model permission removed, the same entry point can still run both local checks.
   assert(await saveAiPolicy(pool, scope, stopped.version, disabledAiPolicy()))
@@ -160,8 +200,8 @@ try {
   assert(await link.evaluate(node => document.activeElement === node && node.closest("details").open))
   await link.press("Escape")
   await find.press("Escape")
-  assert.equal(await answer.count(), 3)
-  assert.equal(requests().length, 4)
+  assert.equal(await answer.count(), 6)
+  assert.equal(requests().length, 7)
   assert.equal((await readAiPolicy(pool, scope)).spentPence, stopped.spentPence)
   assert.equal((await readContract(pool, scope)).revision, 2)
   assert.deepEqual(external, [])
