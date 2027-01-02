@@ -109,6 +109,7 @@ try {
   await model.press("@")
   await search.fill("2")
   assert.equal(await picker.getByRole("button", { name: "Company rules", exact: true }).count(), 0)
+  assert.equal(await picker.getByRole("button", { name: "My facts", exact: true }).count(), 0)
   assert.equal(await picker.getByRole("button", { name: "Schedules", exact: true }).count(), 0)
   await page.keyboard.down("Enter")
   await source.waitFor()

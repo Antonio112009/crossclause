@@ -14,10 +14,11 @@ import { ChatTools, type ChatAction } from "./chat-tools"
 import { ChatActivity } from "./chat-activity"
 import { ChatLocalProcessing } from "./chat-local-processing"
 import { ChatWording } from "./chat-wording"
-import { rulesBody, type LoadRules } from "@/lib/chat-rules"
+import type { LoadRules } from "@/lib/chat-rules"
+import type { LoadFacts } from "@/lib/chat-facts"
 import { schedulesBody, type LoadSchedules } from "@/lib/chat-schedules"
 import { asksForWording, wordingBody, type WordingRequest, type WordingResult } from "@/lib/chat-wording"
-import { lookupBody, localLookup, type ActivityRequest, type ActivityResult, type LocalLookup, type QuestionResult } from "@/lib/chat-activity"
+import { chatRecordBody, lookupBody, localLookup, type ActivityRequest, type ActivityResult, type LocalLookup, type QuestionResult } from "@/lib/chat-activity"
 import { suggestedChatActions } from "@/lib/chat-intent"
 import { ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, Brain, Building2, ChevronDown, ChevronRight, ClipboardList, Columns2, FileCheck2, FileSearch, FolderClock, Link2,
   ListChecks, ListOrdered, MessageSquare, MessageSquarePlus, MessagesSquare, PanelsLeftBottom, Scale, Search, ShieldAlert,
@@ -54,6 +55,7 @@ import "./document-chat.css"
 export type { ChatPassage } from "@/lib/document-conversation"
 
 export type DocumentChatSource = {
+  facts: LoadFacts
   rules: LoadRules
   schedules: LoadSchedules
   wording(input: WordingRequest, signal: AbortSignal): Promise<WordingResult>
@@ -97,7 +99,8 @@ export function documentChatSource(href: string): DocumentChatSource {
     list: signal => post(JSON.stringify({ action: "open" }), signal),
     lookup: (input, signal) => post(lookupBody(input), signal),
     wording: (input, signal) => post(wordingBody(input), signal),
-    rules: (input, signal) => post(rulesBody(input), signal),
+    facts: (input, signal) => post(chatRecordBody("facts", input), signal),
+    rules: (input, signal) => post(chatRecordBody("rules", input), signal),
     schedules: (input, signal) => post(schedulesBody(input), signal),
     start: (id, name, signal) => post(JSON.stringify({ action: "start", id, name }), signal),
     citation: (input, signal) => post(JSON.stringify({ action: "citation", ...input }), signal),
@@ -1109,7 +1112,8 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
                   {editor && contractHref && saved && !documentPending && inspectorOpen && !hidden && !busy && !reuse.loading &&
                     <ChatReferencePicker key={current.id + ":" + revision} editor={editor} draft={confirmed.draft} revision={revision}
                       href={contractHref} prompt={composer} loadRevision={loadRevision}
-                      local={{ conversation: current.id, rules: source.rules, schedules: source.schedules, target: agentTarget, agreementLabel }}
+                      local={{ conversation: current.id, facts: source.facts, rules: source.rules, schedules: source.schedules,
+                        target: agentTarget, agreementLabel }}
                       attached={attachment} passages={passages} attach={addLocalReference} />}
                   <Button size="icon-sm" type="submit" aria-label={t("send")} aria-keyshortcuts="Control+Enter Meta+Enter"
                     title={t(directLookup?.action === "wording" ? "wording.title" : directLookup ? directLookup.action + "." + directLookup.scope : "send") + " (Ctrl/⌘ + Enter)"} disabled={busy || !text || outdated || reuse.loading}>

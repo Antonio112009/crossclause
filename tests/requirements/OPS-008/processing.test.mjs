@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto"
 import test from "node:test"
 import { chatActivity, chatQuestions } from "../../../src/server/chat-activity.ts"
 import { chatRules } from "../../../src/server/chat-rules.ts"
+import { chatFacts } from "../../../src/server/chat-facts.ts"
 import { chatSchedules } from "../../../src/server/chat-schedules.ts"
 import { chatWording } from "../../../src/server/chat-wording.ts"
 import { answerDocumentConversation, openDocumentConversations, resolveConversationCitation, startDocumentConversation } from "../../../src/server/document-conversations.ts"
@@ -30,12 +31,14 @@ test("OPS-008 disabled chat and unsupported send fields stop before opening a da
     assert.equal(await resolveConversationCitation(pool, scope, citation), null)
     assert.equal(await chatActivity(pool, scope, lookup), null)
     assert.equal(await chatRules(pool, scope, { conversation: question.conversation, revision: 1 }), null)
+    assert.equal(await chatFacts(pool, scope, { conversation: question.conversation, revision: 1 }), null)
     assert.equal(await chatSchedules(pool, scope, { conversation: question.conversation, revision: 1, agreementRevision: 1 }), null)
     assert.equal(await chatWording(pool, scope, { ...lookup, query: "five days" }), null)
     assert.equal(await chatQuestions(pool, scope, lookup, () => assert.fail("Unexpected question")), null)
   }
   process.env.CROSSCLAUSE_LOCAL_CHAT = "1"
   assert.equal(await chatRules(pool, scope, lookup), null)
+  assert.equal(await chatFacts(pool, scope, lookup), null)
   assert.equal(await chatSchedules(pool, scope, { ...lookup, agreementRevision: 1 }), null)
   for (const extra of [{ text: "draft" }, { revision: 0 }, { revision: 1.1 }, { conversation: [] }, { scope: "workspace" }]) {
     assert.equal(await chatActivity(pool, scope, { ...lookup, ...extra }), null)
@@ -47,6 +50,11 @@ test("OPS-008 disabled chat and unsupported send fields stop before opening a da
   assert.equal(pool.connect.mock.callCount(), 0)
   assert.equal(outbound.mock.callCount(), 0)
 })
+
+test("OPS-008 and AST-006 inspect private facts in the local picker without disclosing sources or changing the draft", () =>
+  runBrowserFixture("tests/requirements/OPS-008/facts-browser.mjs", {
+    ...process.env, CROSSCLAUSE_LOCAL_CHAT: "1",
+  }))
 
 test("OPS-008 local chat rejects extra parameters without changing history and reads only the authorised revision", () =>
   runBrowserFixture("tests/requirements/OPS-008/processing-browser.mjs", {

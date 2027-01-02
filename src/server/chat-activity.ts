@@ -1,16 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool, PoolClient } from "pg"
-import type { ActivityRequest, ActivityResult, QuestionResult } from "../lib/chat-activity.ts"
+import type { ActivityRequest, ActivityResult, ChatRecordRequest, QuestionResult } from "../lib/chat-activity.ts"
 import type { DraftingGuidance } from "../lib/drafting-questions.ts"
 import { documentConversationsEnabled } from "./chat-enabled.ts"
 import type { ContractScope } from "./contracts.ts"
 import { readOpenDraftingQuestions } from "./open-drafting-questions.ts"
 import { validUuid, withOrganisationRead } from "./organisations.ts"
 
+function version(value: unknown) {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 2_147_483_647
+}
+
+export function isChatRecordRequest(input: Record<string, unknown>): input is ChatRecordRequest {
+  const count = Object.keys(input).length
+  return typeof input.conversation === "string" && validUuid(input.conversation) && version(input.revision) &&
+    (count === 2 || (count === 4 && typeof input.id === "string" && validUuid(input.id) && version(input.version)))
+}
+
 export function isActivityRequest(input: Record<string, unknown>): input is ActivityRequest {
   return Object.keys(input).length === 3 && typeof input.conversation === "string" && validUuid(input.conversation) &&
-    (input.scope === "project" || input.scope === "organisation") && typeof input.revision === "number" &&
-    Number.isInteger(input.revision) && input.revision >= 1 && input.revision <= 2_147_483_647
+    (input.scope === "project" || input.scope === "organisation") && version(input.revision)
 }
 
 type ActivityRow = Omit<ActivityResult["items"][number], "savedAt"> & { name: string; savedAt: Date }

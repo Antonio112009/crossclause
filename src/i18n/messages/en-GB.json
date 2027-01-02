@@ -3214,6 +3214,19 @@
     "close": "Close switcher"
   },
   "documentChat": {
+    "facts": {
+      "title": "My facts",
+      "back": "Back to clauses",
+      "list": "Back to facts",
+      "find": "Find a fact, profile or status",
+      "none": "No matching facts.",
+      "empty": "You have no saved facts for this company or its clients on this project.",
+      "loading": "Loading your facts…",
+      "error": "Could not open the latest facts. The record or your access may have changed.",
+      "reload": "Reload facts",
+      "current": "Current private facts",
+      "private": "This is your current record, even when viewing an earlier agreement. Viewing it leaves your question unchanged and sends nothing to a model."
+    },
     "schedules": {
       "title": "Schedules",
       "list": "Back to schedules",

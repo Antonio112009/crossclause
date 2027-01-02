@@ -1,30 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Pool } from "pg"
-import type { RuleRequest, RuleResult, RuleSummary } from "../lib/chat-rules.ts"
+import type { RuleResult, RuleSummary } from "../lib/chat-rules.ts"
+import type { ChatRecordRequest } from "../lib/chat-activity.ts"
 import type { ExperienceOutcome, ExperienceRule } from "../lib/company-experience.ts"
-import { readChatScope } from "./chat-activity.ts"
+import { isChatRecordRequest, readChatScope } from "./chat-activity.ts"
 import { documentConversationsEnabled } from "./chat-enabled.ts"
 import { activeExperienceRule, activeExperienceRules } from "./company-experience.ts"
 import type { ContractScope } from "./contracts.ts"
-import { validUuid, withOrganisationRead } from "./organisations.ts"
-
-function version(value: unknown) {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 2_147_483_647
-}
-
-export function isRuleRequest(input: Record<string, unknown>): input is RuleRequest {
-  const count = Object.keys(input).length
-  return typeof input.conversation === "string" && validUuid(input.conversation) && version(input.revision) &&
-    (count === 2 || (count === 4 && typeof input.id === "string" && validUuid(input.id) && version(input.version)))
-}
+import { withOrganisationRead } from "./organisations.ts"
 
 function summary(rule: ExperienceRule): RuleSummary {
   const { id, version, topic, scope } = rule
   return { id, version, topic, scope, title: rule.topic === "custom" ? rule.custom.title : null }
 }
 
-export async function chatRules(pool: Pool, scope: ContractScope, input: RuleRequest): Promise<RuleResult | null> {
-  if (!documentConversationsEnabled() || !isRuleRequest(input)) return null
+export async function chatRules(pool: Pool, scope: ContractScope, input: ChatRecordRequest): Promise<RuleResult | null> {
+  if (!documentConversationsEnabled() || !isChatRecordRequest(input)) return null
   return withOrganisationRead(pool, scope, async client => {
     const { conversation, revision } = input
     const anchor = await readChatScope(client, scope, { conversation, revision, scope: "organisation" })

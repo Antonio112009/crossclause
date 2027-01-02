@@ -5,6 +5,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 import { BookOpen, Check, Link2Off, LockKeyhole, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { memoryClientLabel } from "@/lib/contract-tests"
 import type {
   MemoryData, MemoryFact, MemoryInput, MemoryOperation, PartyFact, RunContractTest, SavedTest, TestRef,
 } from "@/lib/contract-tests"
@@ -12,11 +13,6 @@ import type {
 type Target = { draft?: PartyFact; facts?: PartyFact[]; use?: (facts: PartyFact[]) => void }
 type Draft = { ref?: TestRef; kind: PartyFact["kind"]; text: string; source: string }
 type Problem = "stale" | "invalid" | "limit" | "denied" | "unavailable"
-
-function clientLabel(client: MemoryData["clients"][number], clients: MemoryData["clients"]) {
-  return clients.some(entry => entry.id !== client.id && entry.name === client.name)
-    ? client.name + " · " + client.id.slice(0, 8) : client.name
-}
 
 function snapshot({ id, version, text, kind, source, clientId }: MemoryFact): PartyFact {
   return { memory: { id, version }, party: clientId ? "client" : "company", text, kind, source }
@@ -49,7 +45,7 @@ export function MemoryLink({ refData, data, detach, apply }: {
   return <div className="ct-memory-link" data-memory-link="">
     <div className="ct-row">
       <p className="ct-hint"><BookOpen aria-hidden="true" />{t("memory.link", { version: refData.version })}
-        {profile && data && <> · <bdi>{clientLabel(profile, data.clients)}</bdi></>}
+        {profile && data && <> · <bdi>{memoryClientLabel(profile, data.clients)}</bdi></>}
       </p>
       {detach && <Button type="button" data-memory-detach="" variant="ghost" size="sm" onClick={detach}>
         <Link2Off data-icon="inline-start" aria-hidden="true" />{t("memory.detach")}
@@ -210,7 +206,7 @@ function PartyMemory({ target, manage, update, changed, close }: {
               onChange={e => { choose(e.target.value); filter(""); notify(undefined) }}>
               {!profile && <option value="" disabled>{t("memory.pickClient")}</option>}
               <option value="company">{t("company")}</option>
-              {data.clients.map(client => <option key={client.id} value={client.id}>{clientLabel(client, data.clients)}</option>)}
+              {data.clients.map(client => <option key={client.id} value={client.id}>{memoryClientLabel(client, data.clients)}</option>)}
             </select>
           </label>
           {!draft && !removing && <Button type="button" variant="outline" data-memory-new="" disabled={!profile}
