@@ -831,11 +831,17 @@ function Workspace({ initial, recovered, stored }: { initial: OrderedDraft; reco
   }
 
   function openTab(next: InspectorTab) {
+    const origin = document.activeElement
     showTab(next)
     setInspectorVisible(true)
     setMobileInspector(true)
     setOutlineVisible(false)
-    requestAnimationFrame(() => inspector.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true }))
+    requestAnimationFrame(() => {
+      // The author may already have moved to the divider or the composer.
+      if (document.activeElement !== origin && document.activeElement !== document.body) return
+      const selected = inspector.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      if (selected?.id === `${inspectorId}-${next}`) selected.focus({ preventScroll: true })
+    })
   }
 
   function finishQuote(result: SheetResult) {

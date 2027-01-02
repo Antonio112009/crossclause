@@ -268,6 +268,10 @@ Keep inexpensive local checks available while writing. Treat continuous local mo
 
 Add **Chat** as a fourth tab beside Clause, Questions and Checks in the [right panel](#ux-007). Chat holds the [scoped chat session](assistant.md#ast-005) alone. Show the switch above the panel content and keep its position the same in every tab. Each tab keeps its scroll position, unfinished input and selection when the user switches. Opening a reference from the sheet switches to Clause and returns to Chat on Back, following [inspector continuity](#ux-007). Dropping wording into Chat offers it for [explicit attachment](#ux-011). Dismissing the offer leaves the question and references intact.
 
+**Focus on opening Chat.** When the author opens Chat from the toolbar, focus its tab for keyboard navigation. If the author moves to the divider, message field or another control before the panel finishes opening, leave focus on that control.
+
+**Acceptance for keyboard focus.** With a question in progress, reopen Chat and immediately focus the divider. Home sets the panel to its minimum width and keeps the question visible. With focus on the Chat tab, Home still selects Clause. Returning to Chat restores the same draft.
+
 **Interactive answers.** Choose a supported view that fits the question. Use a comparison table for terms, a chart for comparable figures, a map for dependencies or a list for findings. Keep the conclusion readable in text. Each item opens its supporting passage or record at the cited version. Preserve the question and view settings on return. Use application controls and validated data. Never execute code supplied in a model answer.
 
 **Acceptance for answers.** Compare three agreements in chat, sort by payment period and inspect a source clause. Keep a missing deadline distinct from zero days. Return to the sorted comparison without another charge. If a chart cannot be rendered, keep the underlying values and citations available.
