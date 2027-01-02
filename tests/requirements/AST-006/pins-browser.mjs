@@ -54,7 +54,7 @@ try {
   const fits = () => chat.locator(".chat-clause-context").evaluate(element =>
     element.scrollWidth <= element.clientWidth && element.querySelector("p").scrollHeight <= element.querySelector("p").clientHeight + 1)
   assert(await fits())
-  await editor.fill("Show clause 2")
+  await editor.fill("Show #2")
   await send.click()
   await chat.getByText(/Payment on acceptance\./).first().waitFor()
   await omit.click()

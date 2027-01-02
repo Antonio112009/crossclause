@@ -251,12 +251,22 @@ export function startDocumentConversation(pool: Pool, scope: ContractScope, id: 
   })
 }
 
+// Only a request without a numbered target can fall back to a pinned clause.
+function lookupNumber(question: string) {
+  const prefix = /(?<![\p{L}\p{N}])(?:clauses?|пункт(?:а|е|у|ы|ов)?)\s*(?=[\d§#№]|[.+-]\d)|(?=[§#№])/iu.exec(question)
+  if (!prefix) return
+  const target = question.slice(prefix.index + prefix[0].length).replace(/^[§#№]\s*/u, "")
+  const number = /^(\d+(?:\.\d+)*)(?:,?\s+\p{L}[^\p{N}§#№]*)?[.?!]?$/u.exec(target)?.[1]
+  return number && number.length <= 120 ? number : "clarify"
+}
+
 function localAnswer(draft: OrderedDraft, revision: number, question: string, clause?: ClauseId) {
   const russian = /\p{Script=Cyrillic}/u.test(question)
   const text = russian ? {
     replies: "В сохранённом пункте есть ссылки на эти положения.",
     noLinks: "В сохранённом пункте нет ссылок, ведущих к доступным положениям этой редакции.",
     missing: "Прикрепите пункт или укажите его номер в вопросе.",
+    clarify: "Укажите один номер пункта из оглавления, например «§ 1.1».",
     notFound: "В этой сохранённой редакции нет пункта с таким номером.",
     shortened: "Откройте ссылку, чтобы прочитать пункт целиком.",
     guidance: "Я могу показать сохранённый пункт, его внутренние ссылки или результаты структурной проверки.",
@@ -264,6 +274,7 @@ function localAnswer(draft: OrderedDraft, revision: number, question: string, cl
     replies: "The saved clause links to these passages.",
     noLinks: "The saved clause has no outgoing references with a target in this revision.",
     missing: "Attach a clause or include its number in your question.",
+    clarify: "Give one clause number from the outline, such as § 1.1.",
     notFound: "That clause number is absent from the saved revision.",
     shortened: "Open the link to read the complete saved clause.",
     guidance: "I can show the saved clause, its internal references or the results of a structural check.",
@@ -282,7 +293,8 @@ function localAnswer(draft: OrderedDraft, revision: number, question: string, cl
   const links = /\b(?:links?|references?)\b|ссылк/iu.test(question)
   const wording = /\b(?:show|quote|read)\b|покаж|прочит|цитир/iu.test(question)
   if (links || wording) {
-    const number = question.match(/(?<!\p{L})(?:clause|пункт[аеу]?)\s*(?:[№#]\s*)?(\d+(?:\.\d+)*)/iu)?.[1]
+    const number = lookupNumber(question)
+    if (number === "clarify") return { answer: text.clarify, passages: [] }
     const requested = number ? outline.values().find(entry => String(entry.number) === number)?.id : clause
     if (!requested) return { answer: number ? text.notFound : text.missing, passages: [] }
     if (links) {
