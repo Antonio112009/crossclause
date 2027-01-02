@@ -5,8 +5,9 @@ import { resolveChatClauses } from "../lib/chat-clauses.ts"
 import type { ChatPassage } from "../lib/document-conversation.ts"
 import type { ClauseId, OrderedDraft } from "../lib/contract.ts"
 import { commitmentClarification, localStructuralAnswer } from "./local-structural-answer.ts"
+import { clauseNumberList, numberedSubject } from "./local-clause-numbers.ts"
 
-const comparison = /\b(?:compare|differences?|different|same|match|changed)\b|сравн|отлич|разниц|совпада/iu
+const comparison = /\b(?:compare|differences?|different|same|identical|match|changed)\b|сравн|отлич|разниц|совпада|одинаков|различаются/iu
 
 function differences(before: string, after: string) {
   const changes = diffClauseWording(before, after)
@@ -41,12 +42,28 @@ export function localClauseAnswer(draft: OrderedDraft, revision: number, questio
   return describeWording(question, resolved.wording, resolved.passages, true)
 }
 
-function describeWording(question: string, quotes: { text: string }[], passages: ChatPassage[], wholeClauses: boolean) {
+function numbersMatch(question: string, sources: { clause: string }[]) {
+  const subject = numberedSubject(question.toLowerCase().replace(/\s+/gu, " ").replace(/[.?!]$/u, ""))
+  if (subject === undefined) return true
+  const numbers = clauseNumberList(subject.replace(/ (?:match|the same|identical|different|совпадают|одинаковы|различаются)$/u, "")
+    .replace(/ (?:with|с|со|vs\.?|&|match) /gu, " and "))
+  const attached = new Set(sources.map(source => source.clause))
+  return numbers !== "clarify" && numbers.length === attached.size && numbers.every(number => attached.has(number))
+}
+
+function describeWording(question: string, quotes: { text: string; clause: string }[], passages: ChatPassage[], wholeClauses: boolean) {
   const clarification = commitmentClarification(question, passages)
   if (clarification) return clarification
   const ru = /\p{Script=Cyrillic}/u.test(question)
   const compare = comparison.test(question)
   const show = /\b(?:show|quote|read)\b|покаж|прочит|цитир/iu.test(question)
+  if ((compare || show) && !numbersMatch(question, quotes)) {
+    return {
+      answer: ru ? "Проверьте номера пунктов в вопросе. Уточните их или измените набор вложений." :
+        "Check the clause numbers in your question. Correct the numbers or change the attached sources.",
+      passages,
+    }
+  }
   const header: string[] = []
   if (compare && quotes.length > 1) {
     const groups = Map.groupBy(quotes.keys(), index => quotes[index].text)
@@ -75,7 +92,10 @@ function describeWording(question: string, quotes: { text: string }[], passages:
       "With quotes attached I can only show and compare their wording locally.")
   }
 
-  if (compare || /\b(?:legal|law|valid|enforceable|rights?)\b|закон|правов|юридич/iu.test(question)) {
+  if (compare && !wholeClauses) {
+    header.push(ru ? "Сравнение касается только прикреплённых цитат. Юридические последствия не оценивались." :
+      "This compares only the attached quotes. Legal effect has not been assessed.")
+  } else if (compare || /\b(?:legal|law|valid|enforceable|rights?)\b|закон|правов|юридич/iu.test(question)) {
     header.push(ru ? "Я сравниваю только текст. Юридические последствия не оценивались." :
       "This compares wording only. Legal effect has not been assessed.")
   }

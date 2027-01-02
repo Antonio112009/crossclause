@@ -36,6 +36,21 @@ test("AST-005 scope counts and evidence before limiting findings, including the 
   assert.doesNotMatch(full.answer, /Term 13/)
 })
 
+test("AST-005 and AST-006 comparisons check nested numbers against the exact included sources", () => {
+  const draft = contract(3)
+  const [one, nested, two] = draft.order
+  draft.clauses[nested].attrs.parent = one
+  const ask = text => localClauseAnswer(draft, 5, text, [two, nested])
+  for (const text of ["Does clause 1.1 match clause 2?", "Are clauses 1.1 and 2 identical?", "Сравни § 1.1 с пунктом 2"]) {
+    const reply = ask(text)
+    assert.match(reply.answer, /identical|совпадает/)
+    assert.deepEqual(reply.passages.map(p => p.clause), [two, nested])
+  }
+  for (const text of ["Compare clauses 1.1 and 2a", "Compare clause 2 with clause 1", "Пункты 1 и 2 одинаковы?"]) {
+    assert.match(ask(text).answer, /clause numbers|номера пунктов/)
+  }
+})
+
 test("AST-005 incomplete requests never fall back to a pin or a whole revision", () => {
   const draft = contract(10)
   for (const text of ["Check clause 2a", "Check clause 1.3.2", "Check clauses 1, 11", "Check clause 2-3",

@@ -51,6 +51,21 @@ try {
   const plain = { id: randomUUID(), text: "Show clause 1", clauses: undefined, quoteHead: undefined }
   assert(await ask(plain))
   assert.equal(await ask({ id: plain.id, text: plain.text }), null)
+  const wrong = { id: randomUUID(), text: "Сравни пункты 1, 2 и 4" }
+  const clarify = await ask(wrong)
+  const clarification = clarify.messages.at(-1)
+  assert.match(clarification.text, /номера пунктов/)
+  assert.doesNotMatch(clarification.text, /различается|совпадает|Pay in|Accept in|private/)
+  assert.deepEqual(clarification.passages, answer.passages)
+  assert.deepEqual(await ask(wrong), clarify)
+  assert.equal(await ask({ ...wrong, clauses: selected.toReversed() }), null)
+  for (const text of ["Compare clauses 1, 2, 3a", "Compare #1 and #2", "Compare clauses 1, 2 and 99", "Compare §1–3"]) {
+    const result = (await ask({ text, id: randomUUID() })).messages.at(-1)
+    assert.match(result.text, /clause numbers/)
+    assert.deepEqual(result.passages, answer.passages)
+  }
+  const aligned = (await ask({ id: randomUUID(), text: "Compare clauses 1, 2 and 3" })).messages.at(-1)
+  assert.match(aligned.text, /differs[\s\S]*Pay in ten days\.[\s\S]*Supply in two days\.[\s\S]*Accept in five days\./)
   const before = await reopen()
 
   const grant = {

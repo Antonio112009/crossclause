@@ -2,7 +2,7 @@
 import { createTranslator } from "next-intl"
 import englishMessages from "../i18n/messages/en-GB.json" with { type: "json" }
 import russianMessages from "../i18n/messages/ru.json" with { type: "json" }
-import { chatClauseLimit } from "../lib/chat-clauses.ts"
+import { clauseNumberList } from "./local-clause-numbers.ts"
 import { referenceQuestion } from "../lib/chat-reference-question.ts"
 import { clauseOutline } from "../lib/clause-hierarchy.ts"
 import { targetTitle, type ClauseId, type OrderedDraft } from "../lib/contract.ts"
@@ -36,15 +36,7 @@ function checkTarget(text: string) {
   if (/^(?:this|it|(?:this|the|(?:the )?(?:attached|selected)) clause|это|этот пункт)$/u.test(subject)) return "single"
   if (/^(?:these|them|(?:these|the|(?:the )?(?:attached|selected)) clauses|их|(?:эти|выбранные|прикрепл[её]нные) пункты)$/u.test(subject)) return "attached"
   if (!/^(?:clauses?|пункт(?:а|е|у|ы|ов)?|[§#№])/u.test(subject)) return "clarify"
-  const parts = subject.split(/, ?(?:(?:and|и) )?| (?:and|и) /u)
-  if (parts.length > chatClauseLimit) return "clarify"
-  const numbers = new Set<string>()
-  for (const part of parts) {
-    const number = /^(?:(?:clauses?|пункт(?:а|е|у|ы|ов)?) ?)?(?:[§#№] ?)?(\d+(?:\.\d+)*)$/u.exec(part)?.[1]
-    if (!number || number.length > 120) return "clarify"
-    numbers.add(number)
-  }
-  return [...numbers]
+  return clauseNumberList(subject)
 }
 
 export function localStructuralAnswer(draft: OrderedDraft, revision: number, question: string, attached?: ClauseId | ChatPassage[]) {

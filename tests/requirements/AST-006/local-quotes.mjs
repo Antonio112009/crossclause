@@ -48,11 +48,31 @@ try {
   ]) assert.equal(await ask({ id: randomUUID(), ...overrides }), null)
   assert.deepEqual(await reopen(), initial)
 
+  const mismatched = { id: randomUUID(), text: "Compare clauses 1 and 2" }
+  const problem = await ask(mismatched)
+  const clarification = problem.messages.at(-1)
+  assert.match(clarification.text, /clause numbers/)
+  assert.doesNotMatch(clarification.text, /identical|five days|ten days|Private|Confidential/)
+  assert.deepEqual(clarification.passages, answer.passages)
+  assert.deepEqual(await ask(mismatched), problem)
+  assert.equal(await ask({ ...mismatched, quotes: [first, fee] }), null)
+  for (const text of ["Compare clauses: 1 and 2", "Сравни пункты: 1 и 2"]) {
+    const reply = (await ask({ id: randomUUID(), text })).messages.at(-1)
+    assert.match(reply.text, /clause numbers|номера пунктов/)
+    assert.deepEqual(reply.passages, answer.passages)
+  }
+  const correct = (await ask({ id: randomUUID(), quotes: [first, fee], text: "Compare §2 with clause 1" })).messages.at(-1)
+  assert.match(correct.text, /attached quotes/)
+  assert.match(correct.text, /five.*→.*ten/)
+  assert.doesNotMatch(correct.text, /Private|Confidential/)
+  assert.deepEqual(correct.passages.map(p => p.clause), ["services", "payment"])
+
   const plain = { id: randomUUID(), quotes: undefined, quoteHead: undefined, text: "Show clause 2" }
   const ordinary = await ask(plain)
   assert.match(ordinary.messages.at(-1).text, /Confidential/)
   assert.equal(await ask({ id: plain.id, text: plain.text }), null)
   const limited = await ask({ id: randomUUID(), text: plain.text })
+  assert.match(limited.messages.at(-1).text, /clause numbers/)
   assert.doesNotMatch(limited.messages.at(-1).text, /Confidential/)
   assert.equal(limited.messages.at(-1).passages.length, 2)
 
@@ -72,7 +92,7 @@ try {
   assert.equal(await duringSave, null, "stale quote request following a concurrent save")
   assert.deepEqual(await reopen(), limited)
   assert.equal(await ask({ id: randomUUID() }), null)
-  const original = await ask({ id: randomUUID(), quotes: [first, fee], quoteHead: 3, text: "Сравни формулировки" })
+  const original = await ask({ id: randomUUID(), quotes: [first, fee], quoteHead: 3, text: "Сравни формулировки из пунктов № 2 и 1" })
   assert.match(original.messages.at(-1).text, /five.*→.*ten/)
   assert.deepEqual(original.messages.at(-1).passages.map(item => item.revision), [2, 2])
   const quotes = Array.from({ length: 8 }, (_, i) => ({ clause: "services", from: 1 + i * 500, to: 501 + i * 500 }))
