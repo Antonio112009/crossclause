@@ -70,6 +70,8 @@ export type ModelUsage = {
   wholeSelection?: boolean
   /** Combined quote coverage was checked for this turn and its inherited data. */
   quoteScopeChecked?: true
+  /** Inherited drafting messages were restricted to the same editing task. */
+  draftingHistoryChecked?: true
   historyCount: number
   pence: number
   inputTokens: number
