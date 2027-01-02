@@ -15,6 +15,7 @@ import { localPlanResult } from "./local-plan-result.ts"
 import type { LegalResearch } from "../lib/legal-research.ts"
 import type { ModelQuestion, ModelUsage } from "../lib/model-chat.ts"
 import { commitmentClarification, localStructuralAnswer } from "./local-structural-answer.ts"
+import { numberedSubject } from "./local-clause-numbers.ts"
 import type { ContractScope } from "./contracts.ts"
 import { validUuid, withOrganisationRead, withOrganisationWrite } from "./organisations.ts"
 import type { AgentEdit } from "../lib/agent-edits.ts"
@@ -253,9 +254,9 @@ export function startDocumentConversation(pool: Pool, scope: ContractScope, id: 
 
 // Only a request without a numbered target can fall back to a pinned clause.
 function lookupNumber(question: string) {
-  const prefix = /(?<![\p{L}\p{N}])(?:clauses?|пункт(?:а|е|у|ы|ов)?)\s*(?=[\d§#№]|[.+-]\d)|(?=[§#№])/iu.exec(question)
-  if (!prefix) return
-  const target = question.slice(prefix.index + prefix[0].length).replace(/^[§#№]\s*/u, "")
+  const subject = numberedSubject(question)
+  if (subject === undefined) return
+  const target = subject.replace(/^[§#№]\s*/u, "")
   const number = /^(\d+(?:\.\d+)*)(?:,?\s+\p{L}[^\p{N}§#№]*)?[.?!]?$/u.exec(target)?.[1]
   return number && number.length <= 120 ? number : "clarify"
 }
