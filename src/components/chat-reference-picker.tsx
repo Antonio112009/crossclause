@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 "use client"
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react"
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react"
 import { Popover } from "@base-ui/react/popover"
 import type { Editor } from "@tiptap/react"
 import { ArrowLeft, ArrowUpRight, BookOpenCheck, Files, FileText, NotebookText, Plus, Quote, Search, X } from "lucide-react"
@@ -27,7 +27,11 @@ import type { LoadFacts } from "@/lib/chat-facts"
 import { ChatFactPicker } from "./chat-fact-picker"
 import type { ChatSelection } from "./chat-citation"
 
+type LocalLookup = "facts" | "rules"
+export type OpenLocalLookup = (section: LocalLookup) => void
+
 type Props = {
+  lookupRef?: RefObject<OpenLocalLookup | null>
   editor: Editor
   draft: OrderedDraft
   revision: number
@@ -71,6 +75,11 @@ export function ChatReferencePicker(props: Props) {
   const trigger = useRef<HTMLButtonElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const [host, setHost] = useState<HTMLElement>()
+  const [initialLookup, setInitialLookup] = useState<LocalLookup>()
+  useImperativeHandle(props.lookupRef, () => (section: LocalLookup) => {
+    setInitialLookup(section)
+    trigger.current?.click()
+  }, [])
   const { prompt } = props
   useEffect(() => {
     const field = prompt.current
@@ -89,6 +98,7 @@ export function ChatReferencePicker(props: Props) {
 
   return <Popover.Root onOpenChange={open => {
     if (open) setHost(trigger.current?.closest<HTMLElement>(".document-chat") ?? undefined)
+    else setInitialLookup(undefined)
   }}>
     <Popover.Trigger ref={trigger} aria-label={t("title")} title={t("shortcut")}
       render={<Button type="button" variant="outline" size="icon-sm" />}>
@@ -96,17 +106,17 @@ export function ChatReferencePicker(props: Props) {
     </Popover.Trigger>
     <Popover.Portal container={host}>
       <Popover.Positioner side="top" align="start" sideOffset={6} collisionPadding={6} collisionBoundary={host}>
-        <Popover.Popup className="chat-tool-menu chat-picker" aria-label={t("title")} initialFocus={search}
+        <Popover.Popup className="chat-tool-menu chat-picker" aria-label={t("title")} initialFocus={initialLookup ? false : search}
           finalFocus={prompt} onChange={event => event.stopPropagation()}>
-          {host && <PickerContents {...props} search={search} />}
+          {host && <PickerContents {...props} search={search} initialLookup={initialLookup} />}
         </Popover.Popup>
       </Popover.Positioner>
     </Popover.Portal>
   </Popover.Root>
 }
 
-function PickerContents({ editor, draft: latest, revision: head, href, prompt, loadRevision, local, model, passages, attached, attach, search }:
-  Props & { search: RefObject<HTMLInputElement | null> }) {
+function PickerContents({ editor, draft: latest, revision: head, href, prompt, loadRevision, local, model, passages, attached, attach, search, initialLookup }:
+  Props & { search: RefObject<HTMLInputElement | null>; initialLookup?: LocalLookup }) {
   const t = useTranslations("documentChat.picker")
   const chat = useTranslations("documentChat")
   const description = useId()
@@ -117,7 +127,7 @@ function PickerContents({ editor, draft: latest, revision: head, href, prompt, l
   const { draft, revision, choose, failed } = useChatRevision(latest, head, locked, loadRevision)
   const quotesOnly = !!passages
   const [query, setQuery] = useState("")
-  const [lookup, setLookup] = useState<"rules" | "schedules" | "facts">()
+  const [lookup, setLookup] = useState<LocalLookup | "schedules" | undefined>(initialLookup)
   const [choice, setChoice] = useState<Choice>()
   const [problem, setProblem] = useState<QuoteProblem>()
   const [selection] = useState(() => {

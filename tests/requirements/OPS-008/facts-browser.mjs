@@ -129,6 +129,26 @@ try {
   assert.equal(await question.evaluate(el => el.selectionStart), 5)
   await button("Include now").waitFor()
 
+  const previousRequests = [list, detail, list] // Back to facts reloads the list.
+  const request = "Покажи мои факты"
+  await question.fill(request)
+  await button("My facts").waitFor()
+  await button("Dismiss suggestions").click()
+  assert.equal(await button("My facts").count(), 0)
+  await question.fill(request + "?")
+  await question.evaluate(el => el.setSelectionRange(7, 7))
+  assert.deepEqual(sent, previousRequests)
+  await button("My facts").click()
+  await first.waitFor()
+  assert.deepEqual(sent, [...previousRequests, list])
+  assert(await search.evaluate(el => el === document.activeElement))
+  await page.keyboard.press("Escape")
+  await picker.waitFor({ state: "hidden" })
+  assert.equal(await question.inputValue(), request + "?")
+  assert.equal(await question.evaluate(el => el.selectionStart), 7)
+  assert(await question.evaluate(el => el === document.activeElement))
+  await button("Include now").waitFor()
+
   await button("Add reference").click()
   await facts.click()
   await first.waitFor()
