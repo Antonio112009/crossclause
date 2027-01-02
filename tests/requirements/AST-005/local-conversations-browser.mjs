@@ -288,12 +288,58 @@ try {
   await russian.getByRole("button", { name: /Dependencies · Редакция 5/ }).waitFor()
   await lookup.fill("Редакция 4")
   await russian.getByText("Совпадений в беседе нет.").waitFor()
+
+  const targets = Array.from({ length: 9 }, () => "clause-" + randomUUID())
+  for (const [i, id] of targets.entries()) {
+    draft.order.push(id)
+    draft.clauses[id] = { type: "doc", attrs: { title: "Deadline " + (i + 1) },
+      content: [{ type: "paragraph", content: [{ type: "text", text: "Delivery window " + (i + 1) }] }] }
+  }
+  draft.clauses[delivery].content[0].content = [targets[0], "clause-" + randomUUID(), ...targets]
+    .map(target => ({ type: "reference", attrs: { target } }))
+  assert.equal((await saveContract(pool, scope, { base: 5, requestId: randomUUID(), draft })).status, "saved")
+  const many = { ...input, id: randomUUID(), text: "Show links from #1", revision: 6, quoteHead: 6 }
+  const saved = await (await request(editor, many)).json()
+  const reply = saved.messages.at(-1)
+  assert.match(reply.text, /8 of 9/)
+  assert.deepEqual(reply.passages.map(p => p.clause), [...targets.slice(0, 8), delivery])
+  assert.deepEqual(await (await request(editor, many)).json(), saved)
+  assert.match((await ask("Покажи ссылки из пункта 1", 6)).text, /8 из 9/)
+  await editor.reload()
+  await toolbar.getByRole("button", { name: "Chat", exact: true }).click()
+  const allLinks = chat.getByRole("button", { name: /All links · Revision 6$/ })
+  await composer.fill("Which deadline comes first?")
+  await allLinks.click()
+  const inspector = editor.getByRole("complementary", { name: "Reference inspector" })
+  await inspector.locator(".passage .inline-reference").last().click()
+  await inspector.getByText("Delivery window 9", { exact: true }).waitFor()
+  await openPanelTab(editor, "Chat")
+  assert.equal(await composer.inputValue(), "Which deadline comes first?")
+
+  // If the source refers to itself it already has a button. Keep a single citation for it.
+  draft.clauses[delivery].content[0].content[0].attrs.target = delivery
+  draft.order.push(draft.order.shift())
+  assert.equal((await saveContract(pool, scope, { base: 6, requestId: randomUUID(), draft })).status, "saved")
+  const self = await ask("Show links from this clause", 7)
+  assert.match(self.text, /8 of 10/)
+  assert.deepEqual(self.passages.map(p => p.clause), [delivery, ...targets.slice(0, 7)])
+  assert.match(self.passages[0].label, /All links$/)
+  await editor.reload()
+  await toolbar.getByRole("button", { name: "Chat", exact: true }).click()
+  const [original] = await Promise.all([editor.context().waitForEvent("page"), allLinks.click()])
+  await original.waitForURL(contract + "?revision=6&clause=" + delivery)
+  await original.getByTestId("canvas").locator('[data-reference="' + targets[8] + '"]').waitFor()
+  await original.close()
+  const reuseSource = { ...citationRequest, id: many.id, index: 8, quoteHead: 7 }
+  const reused = await (await request(editor, reuseSource)).json()
+  assert.deepEqual([reused.clause, reused.number, reused.revision], [delivery, "1", 6])
   const grant = (await listProjectAccess(pool, scope)).find(item => item.email === colleague.email)
   assert(grant)
   assert(await revokeProjectAccess(pool, scope, grant.id, grant.grantVersion))
   assert.equal((await request(editor, creation)).status(), 404)
   assert.equal((await request(editor, { ...creation, id: randomUUID() })).status(), 404)
   assert.equal((await request(editor, { ...citationRequest, quoteHead: 5 })).status(), 404)
+  assert.equal((await request(editor, reuseSource)).status(), 404)
   assert.equal((await request(editor, { action: "open" })).status(), 404)
   assert.equal((await request(editor, input)).status(), 404)
   await chat.waitFor({ state: "hidden" })
