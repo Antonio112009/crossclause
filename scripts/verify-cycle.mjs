@@ -166,7 +166,7 @@ function workflowIdentity() {
 function balancedGroups(rows, total) {
   const {seconds, firstGroupSeconds, unmeasuredSeconds, runsAfter = {}} = JSON.parse(read(join(root, 'scripts/suite-seconds.json')))
   const groups = Array.from({length:total}, (_, index) => ({seconds:index ? 0 : firstGroupSeconds, rows:[]}))
-  const split = new Set(['COL-005','AST-001'])
+  const split = new Set(['COL-005','AST-001','AST-005','AST-006'])
   for (const row of rows.filter(row => split.has(row.id))) {
     const files = suiteFiles(row)
     for (const [index, group] of groups.entries()) {
