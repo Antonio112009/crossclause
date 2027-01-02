@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export type ActivityScope = "project" | "organisation"
 export type ActivityRequest = { conversation: string; scope: ActivityScope; revision: number }
+export type ChatRecordChoice = { id: string; version: number }
+export type ChatRecordRequest = Omit<ActivityRequest, "scope"> & (ChatRecordChoice | { id?: never; version?: never })
+export type LoadChatRecords<Result> = (input: ChatRecordRequest, signal: AbortSignal) => Promise<Result>
+
+export function chatRecordBody(action: "rules" | "facts", { conversation, revision, id, version }: ChatRecordRequest) {
+  return JSON.stringify({ action, conversation, revision, id, version })
+}
+
 export type LocalLookup = { action: "activity" | "questions"; scope: ActivityScope }
 export type QuestionResult = {
   name: string

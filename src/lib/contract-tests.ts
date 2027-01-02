@@ -66,6 +66,14 @@ export type TestAssessment = { summary: string; findings: TestFinding[]; conditi
 export type MemoryInput = Pick<PartyFact, "kind" | "text" | "source"> & { clientId: string | null }
 export type MemoryFact = MemoryInput & TestRef & { updated: string }
 export type MemoryData = { facts: MemoryFact[]; clients: { id: string; name: string }[] }
+export function memoryClientLabel(client: MemoryData["clients"][number], clients: MemoryData["clients"]) {
+  const namesakes = clients.filter(entry => entry.id !== client.id && entry.name === client.name)
+  if (!namesakes.length) return client.name
+  let length = 8
+  while (length < client.id.length && namesakes.some(entry => entry.id.startsWith(client.id.slice(0, length)))) length++
+  return client.name + " · " + client.id.slice(0, length)
+}
+
 export type MemoryOperation =
   | { action: "memory"; targets?: { projectId: string; contractId: string; clientId: string | null }[] }
   | { action: "remember"; fact: MemoryInput; ref?: TestRef; conflicts?: TestRef[] }

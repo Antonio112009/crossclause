@@ -2,8 +2,9 @@
 import { writableOrganisationIdentity } from "@/app/_identity"
 import { getTranslations } from "next-intl/server"
 import { draftingQuestionCopy } from "@/lib/drafting-questions"
-import { chatActivity, chatQuestions, isActivityRequest } from "@/server/chat-activity"
-import { chatRules, isRuleRequest } from "@/server/chat-rules"
+import { chatActivity, chatQuestions, isActivityRequest, isChatRecordRequest } from "@/server/chat-activity"
+import { chatRules } from "@/server/chat-rules"
+import { chatFacts } from "@/server/chat-facts"
 import { chatSchedules, isScheduleLookup } from "@/server/chat-schedules"
 import { chatWording, isWordingRequest } from "@/server/chat-wording"
 import {
@@ -72,8 +73,8 @@ export async function POST(request: Request, { params }: {
       const result = await chatSchedules(pool, scope, payload)
       return result ? Response.json(result, { headers }) : new Response(null, { status: 404, headers })
     }
-    if (action === "rules" && isRuleRequest(payload)) {
-      const result = await chatRules(pool, scope, payload)
+    if ((action === "rules" || action === "facts") && isChatRecordRequest(payload)) {
+      const result = await (action === "rules" ? chatRules : chatFacts)(pool, scope, payload)
       return result ? Response.json(result, { headers }) : new Response(null, { status: 404, headers })
     }
     if (action === "wording" && isWordingRequest(payload)) {
