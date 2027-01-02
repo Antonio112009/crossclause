@@ -109,7 +109,7 @@ Use [Smart Memory Extraction](assistant.md#ast-003) to propose individual statem
 
 Open [Memory Impact Analysis](review.md#rev-016) from a fact or after correcting it. Keep earlier versions and the source notes visible only to their author. Return to the fact without losing the active search or profile.
 
-**Acceptance for the dashboard.** One client linked to two projects appears once, two clients with the same name remain distinct and a revoked or archived last project hides its private profile. After an edit, compare the original with the current source. No failed update creates a history entry.
+**Acceptance for the dashboard.** One client linked to two projects appears once. If two accessible clients have the same name, append enough of each directory identifier to distinguish them in the profile filter and on each fact, even when the first eight characters match. Filtering by either client shows only that client's facts. A revoked or archived last project hides its private profile. After an edit, compare the original with the current source. No failed update creates a history entry.
 
 **Acceptance.** From “Our client supplies US customers. We have no insurance for this project”, let the editor save the first statement for the client and the second for this engagement alone. Missing proof of cover must leave cover unknown. Profile updates leave old reports intact. Offer to confirm the new version before rerunning. Analysis cannot reveal a restricted profile.
 
