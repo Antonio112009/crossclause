@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from "node:assert/strict"
 import { randomUUID } from "node:crypto"
-import { isDeepStrictEqual } from "node:util"
+import { isEditorRefresh } from "../../browser/contract-page.mjs"
 import { chromium } from "playwright"
 import { Pool } from "pg"
 import { saveAiPolicy, readAiPolicy } from "../../../src/server/ai-policy.ts"
@@ -38,21 +38,9 @@ try {
   const firstLoad = Promise.withResolvers()
   const posts = []
   const unexpected = []
-  // Both reads can race session creation. Check their complete arguments so
-  // even an extra field on a background read fails the privacy assertion.
-  const { organisationId, projectId, contractId, actorId } = scope
-  const reads = [
-    [{ organisationId, projectId, contractId }, actorId, { action: "read" }],
-    [organisationId, projectId, contractId, actorId, { action: "impact", revision: 2 }],
-  ]
   const inspectAction = request => {
     if (request.url() !== contract || request.method() !== "POST") return
-    const action = request.headers()["next-action"]
-    try {
-      const args = request.postDataJSON()
-      if (action && reads.some(read => isDeepStrictEqual(args, read))) return
-    } catch { /* Unexpected non-JSON body. Keep private text out of the log. */ }
-    unexpected.push(action ?? "unknown POST")
+    if (!isEditorRefresh(request, scope, 2)) unexpected.push(request.headers()["next-action"] ?? "unknown POST")
   }
   page.on("request", inspectAction)
   let loseReply = true

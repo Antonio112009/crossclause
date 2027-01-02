@@ -35,7 +35,7 @@ function originalScope({ clause, revision, passages }: SavedTurn, draft?: Ordere
   return resolveChatQuotes(draft, revision, ranges)?.wholeSelection ?? null
 }
 
-export async function modelHistory(client: PoolClient, keys: string[], purpose: ModelQuestion["purpose"],
+export async function modelHistory(client: PoolClient, keys: string[], { purpose, agent }: Pick<ModelQuestion, "purpose" | "agent">,
   permitted: AiField[], routes: readonly string[]) {
   const history: PriorTurn[] = []
   let before: string | null = null
@@ -43,16 +43,21 @@ export async function modelHistory(client: PoolClient, keys: string[], purpose: 
   // used to describe whole clauses only, even on replies to a set of quotes.
   // Read past excluded replies in small batches, bounding legacy rechecks.
   for (let page = 0; page < 4 && history.length < 6; page++) {
+    // An empty edit list is still an agent reply. Older drafting follow-ups
+    // could have inherited either task, even with the right direct source.
     const { rows }: { rows: SavedTurn[] } = await client.query(`
       SELECT question, answer, position, revision, clause, passages, model_usage AS usage
       FROM crossclause.document_conversation_turn
       WHERE (organisation_id, project_id, contract_id, actor_id, conversation_id) = ($1, $2, $3, $4, $5)
         AND legal_research IS NULL AND contract_review IS NULL AND model_usage IS NOT NULL AND model_usage->>'purpose' = $6
+        AND (agent_edits IS NOT NULL) = $10::boolean
+        AND ($6 <> 'drafting' OR model_usage @> '{"draftingHistoryChecked":true}'
+          OR (NOT (model_usage->'fields' ? 'history') AND coalesce(model_usage->>'historyCount', '0') = '0'))
         AND model_usage->>'route' = ANY($8::text[])
         AND model_usage->'fields' <@ to_jsonb($7::text[])
         AND ($9::bigint IS NULL OR position < $9)
       ORDER BY position DESC LIMIT 6
-    `, [...keys, purpose, permitted, routes, before])
+    `, [...keys, purpose, permitted, routes, before, Boolean(agent)])
     const drafts = new Map<number, OrderedDraft>()
     const revisions = rows.filter(row => needsCheck(row) && !row.usage.fields.includes("history")).map(row => row.revision)
     if (revisions.length) {

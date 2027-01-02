@@ -76,7 +76,7 @@ async function savedContext(pool: Pool, scope: ContractScope, input: ModelQuesti
     `, [...keys, revision, input.field !== "question", Boolean(input.agent || input.consistency), Boolean(input.research),
       task?.contractCreated ?? null])
     if (!row) return null
-    const previous = input.includeHistory ? await modelHistory(client, keys, input.purpose, permitted, routes) : []
+    const previous = input.includeHistory ? await modelHistory(client, keys, input, permitted, routes) : []
     if (input.field === "question") return { previous, wording: "", passages: [] }
     if (!row.draft) return null
     const savedBasis = { head: row.head_revision, created: row.created }
@@ -345,6 +345,7 @@ export async function runModelQuestion(
     ...(research && suggestions?.sources && { research: { ...research, sources: suggestions.sources } }),
     usage: { model, provider, depth, route, purpose: input.purpose, field: input.field, fields,
       ...(used.has("clause") && { wholeSelection: Boolean(wholeSelection), quoteScopeChecked: true }),
+      ...(input.purpose === "drafting" && previous.length > 0 && { draftingHistoryChecked: true }),
       historyCount: previous.length, pence, ...tokens },
   }).catch(() => null)
   return conversation ? { status: "answered", conversation } : { status: "withheld" }

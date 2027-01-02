@@ -8,6 +8,7 @@ import { saveAiPolicy, readAiPolicy } from "../../../src/server/ai-policy.ts"
 import { createContract, saveContract } from "../../../src/server/contracts.ts"
 import { modelCatalogue } from "../../../src/server/model-catalogue.ts"
 import { createProject } from "../../../src/server/projects.ts"
+import { isEditorRefresh } from "../../browser/contract-page.mjs"
 import { enrolFirstSession } from "../../browser/first-session.mjs"
 
 const pool = new Pool({ connectionString: process.env.CROSSCLAUSE_FIXTURE_APP_DATABASE_URL })
@@ -131,9 +132,11 @@ try {
   const approve = button("Send to OpenAI")
   const history = chat.getByRole("checkbox", { name: /Include history/ })
   const prompts = []
-  page.on("request", request => {
-    if (request.headers()["next-action"]) prompts.push(request.url())
-  })
+  const backgroundRead = request => request.url() === contract && isEditorRefresh(request, scope, 2)
+  const inspectAction = request => {
+    if (request.headers()["next-action"] && !backgroundRead(request)) prompts.push(request)
+  }
+  page.on("request", inspectAction)
   await question.fill("Can we promise this?")
   assert(await preview.isDisabled())
   assert.match(await question.evaluate(el => document.getElementById(el.getAttribute("aria-describedby"))?.textContent),
@@ -141,10 +144,18 @@ try {
   assert(await question.evaluate(el => el === document.activeElement))
   await question.evaluate(el => el.form.requestSubmit())
   await question.press("Control+Enter")
-  assert.deepEqual(prompts, [])
+  const refreshed = page.waitForRequest(backgroundRead)
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+  await refreshed
+  assert.equal(prompts.length, 0)
   await history.check()
   await preview.click()
   await chat.getByText(/No earlier exchanges can be included/).waitFor()
+  page.off("request", inspectAction)
+  assert.equal(prompts.length, 1)
+  const [, request] = prompts[0].postDataJSON()
+  assert.equal(request.question, "Can we promise this?")
+  assert.equal(request.includeHistory, true)
   assert.equal(await approve.count(), 0)
   assert.equal(await question.inputValue(), "Can we promise this?")
   await history.uncheck()
