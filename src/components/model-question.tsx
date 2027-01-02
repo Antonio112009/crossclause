@@ -39,7 +39,7 @@ export function reviewDraft(question: string): ModelDraft {
 }
 
 export function ModelQuestionPanel({ options, revision, clause, editor, document, documentPending, browse, quoteTarget, citationTarget, loadingCitation,
-  contractHref, loadRevision, canResearch, canReview, localDraft, assessment, conversation, saved, resumed, draft, update, complete, pending, setPending }: {
+  contractHref, loadRevision, canResearch, canReview, localDraft, assessment, conversation, saved, resumed, draft, returnToQuestion, update, complete, pending, setPending }: {
   loadRevision?: LoadScenarioBasis
   citationTarget: RefObject<ModelCitationTarget | null>
   loadingCitation: boolean
@@ -60,6 +60,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
   saved: boolean
   resumed: boolean
   draft: ModelDraft
+  returnToQuestion: (purpose: AiPurpose) => void
   update: (draft: ModelDraft) => void
   complete: (conversation: Conversation) => void
   pending: boolean
@@ -189,7 +190,7 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
         setLast(undefined)
         setExpanded(false)
         complete(answer.conversation)
-      } else if (source && (answer.status === "denied" || answer.status === "withheld")) {
+      } else if ((source || agent) && (answer.status === "denied" || answer.status === "withheld")) {
         setIncludeHistory(false)
         setLast(undefined)
         update(clearModelSources(draft, answer.status))
@@ -225,10 +226,14 @@ export function ModelQuestionPanel({ options, revision, clause, editor, document
       <div hidden={!expanded} className="grid min-w-0 gap-2">
         {!fixedScope && <p className="document-chat-speaker">{t("privateHistory")}</p>}
         {!fixedScope && <label className="grid gap-1">{t("task")}
-          <select value={purpose} disabled={pending} onChange={event => {
+          <select value={agent ? "agent" : purpose} disabled={pending} onChange={event => {
+            const next = options.purposes.find(item => item === event.target.value)
+            if (!next) return
+            if (agent) return returnToQuestion(next)
             setIncludeHistory(false)
-            update({ ...draft, agent: false, purpose: event.target.value as AiPurpose, route: undefined, depth: undefined })
+            update({ ...draft, purpose: next, route: undefined, depth: undefined })
           }}>
+            {agent && <option value="agent">{t("agent")}</option>}
             {options.purposes.map(item => <option key={item} value={item}>{t(item)}</option>)}
           </select>
         </label>}

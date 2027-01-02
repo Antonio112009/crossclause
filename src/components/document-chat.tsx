@@ -324,7 +324,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     parkedQuestions.current.delete(session)
     return parked
   }
-  function chooseTask(next: typeof task) {
+  function chooseTask(next: typeof task, purpose?: ModelDraft["purpose"]) {
     if (!current || !modelOptions || busy) return
     if (next === "attack") return startAttack()
     const previous = modelDrafts[current.id]
@@ -344,6 +344,9 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
     } else {
       value = resumeQuestion(current.id) ?? (previous && !previous.agent && !previous.consistency ? previous :
         { question, purpose: modelOptions.purposes[0], field: "question", interruption })
+      if (purpose && value.purpose !== purpose) {
+        value = { ...value, purpose, route: undefined, depth: undefined }
+      }
     }
     setAttackSession(undefined)
     setModelDrafts(previous => ({ ...previous, [current.id]: value }))
@@ -1043,6 +1046,7 @@ export function DocumentChat({ source, actorId, document: confirmed, negotiation
               options={activeModel} revision={revision} clause={clause} documentPending={documentPending}
               canResearch={canResearch} canReview={canReview} assessment={assessment}
               conversation={current.id} saved={saved} resumed={current.messages.some(message => message.usage)} pending={busy} setPending={setBusy}
+              returnToQuestion={purpose => chooseTask("question", purpose)}
               draft={modelDraft} update={value => {
                 setDismissed(undefined)
                 if (value.agent && value.interruption) {
