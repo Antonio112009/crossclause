@@ -213,11 +213,14 @@ test('every group count runs each suite file once and separates the longest suit
   const section = id => `<a id="${id.toLowerCase()}"></a>\n### ${id} · M0 · draft · Example\n\n**Acceptance.** Test\n`
   put('docs/requirements/one.md', ids.map(section).join('\n'))
   put('docs/requirements/two.md', section('COL-005'))
-  put('docs/requirements/three.md', section('AST-001'))
+  const assistantSuites = [['AST-001', 9], ['AST-005', 12], ['AST-006', 4]].map(([id, count]) => [
+    id, Array.from({length:count}, (_, index) => String(index).padStart(2, '0') + '.test.mjs')
+  ])
+  put('docs/requirements/three.md', assistantSuites.map(([id]) => section(id)).join('\n'))
   const expected = []
   // The last requirement has no suite.
   for (const [id, files] of [...ids.slice(0, -1).map(id => [id, ['unit.test.mjs']]),
-    ['AST-001', Array.from({length:9}, (_,i)=>i+'.test.mjs')],
+    ...assistantSuites,
     ['COL-005', ['a.test.mjs', 'b.test.mjs', 'c.test.mjs']]]) {
     mkdirSync(join(cwd, 'tests/requirements', id), {recursive:true})
     for (const file of files) {
@@ -241,10 +244,12 @@ test('every group count runs each suite file once and separates the longest suit
       return JSON.parse(readFileSync(join(cwd, directory, `group-${index + 1}.json`), 'utf8')).observations
     })
     assert.deepEqual(groups.flat().flatMap(({id, files}) => files.map(file => id + '/' + file)).sort(), expected.toSorted())
-    for (const group of groups) {
-      const assistant = group.filter(item=>item.id==='AST-001')
-      assert.equal(assistant.length,1)
-      assert(assistant[0].files.length<=Math.ceil(9/total))
+    for (const [index, group] of groups.entries()) {
+      for (const [id, files] of assistantSuites) {
+        const assigned = files.filter((_, position) => position % total === index)
+        const observed = group.filter(item => item.id === id).map(item => item.files)
+        assert.deepEqual(observed, assigned.length ? [assigned] : [], `${id} in group ${index + 1} of ${total}`)
+      }
     }
     assert(!groups.some(group => ['ABC-001', 'ABC-002'].every(id => group.some(row => row.id === id))))
     const together = groups.map(group => group.map(row => row.id)).find(group => group.includes('ABC-003'))
@@ -252,7 +257,9 @@ test('every group count runs each suite file once and separates the longest suit
     assert(together.includes('ABC-004'))
     run('--combine-groups', String(total), directory)
     const report = JSON.parse(readFileSync(join(cwd,'.verification/latest.json'),'utf8'))
-    assert.equal(report.rows.find(row=>row.id==='AST-001').counts.pass,9)
+    for (const [id, files] of assistantSuites) {
+      assert.equal(report.rows.find(row => row.id === id).counts.pass, files.length)
+    }
   }
 })
 
