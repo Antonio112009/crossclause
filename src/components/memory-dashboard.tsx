@@ -9,6 +9,7 @@ import { contractTest } from "@/app/workspace/contract-test"
 import { checkImpact, recheck, reloadDashboard } from "@/app/workspace/[organisationId]/memory/actions"
 import { MemoryImpact, impactTarget, matchCount } from "./memory-impact"
 import { ProposalScope } from "./proposal-impact"
+import { memoryClientLabel } from "@/lib/contract-tests"
 import type { ImpactScan, RunImpact } from "@/lib/memory-impact"
 import type { DashboardData, ProfileFact, RunBatch } from "@/lib/memory-dashboard"
 import { FactCard, type ChangeMemory } from "./memory-facts"
@@ -148,8 +149,7 @@ export function MemoryDashboard({ initial, organisationId, editorId }: {
   </div>
 
   const { facts, conflicts, clients, agreements } = data
-  const names = new Map(clients.map(({ id, name }) => [id, clients.some(other => other.id !== id && other.name === name)
-    ? name + " · " + id.slice(0, 8) : name]))
+  const names = new Map(clients.map(client => [client.id, memoryClientLabel(client, clients)]))
   const nameOf = (fact: ProfileFact) => fact.clientId ? names.get(fact.clientId) ?? ct("client") : ct("company")
   const needle = query.trim().toLowerCase()
   const matches = (fact: ProfileFact) => (!profile || (fact.clientId ?? "company") === profile) &&

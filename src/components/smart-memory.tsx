@@ -7,7 +7,7 @@ import { useLocale, useTranslations } from "next-intl"
 import { Button } from "@/components/ui/button"
 import { MemorySuggestion } from "./memory-suggestion"
 import { depthFor, modelFor, reasoningDepths, type ModelChatOptions, type ReasoningDepth } from "@/lib/model-chat"
-import type { MemoryData, RunContractTest } from "@/lib/contract-tests"
+import { memoryClientLabel, type MemoryData, type RunContractTest } from "@/lib/contract-tests"
 import type { ExtractMemory, ExtractionPreview, ExtractionRequest, ExtractionResponse, ExtractionResult } from "@/lib/memory-extraction"
 import "./smart-memory.css"
 
@@ -49,7 +49,8 @@ export function SmartMemory({ options, revision, saved, initial, manage, extract
   const body = useRef<HTMLDivElement>(null)
   const editor = useRef<HTMLTextAreaElement>(null)
   const [rechecking, recheck] = useState(false)
-  const clientName = data?.clients.find(item => item.id === client)?.name
+  const selectedClient = data?.clients.find(item => item.id === client)
+  const clientLabel = selectedClient && data ? memoryClientLabel(selectedClient, data.clients) : undefined
   const facts = data?.facts.filter(fact => !fact.clientId || fact.clientId === client) ?? []
   const stale = preview && preview.request.revision !== revision
 
@@ -70,7 +71,7 @@ export function SmartMemory({ options, revision, saved, initial, manage, extract
       ({ projectId, contractId, clientId: item.party === "client" ? client : null }))) ?? []
     const latest = await manage({ action: "memory", targets }).catch(() => null)
     if (latest?.status !== "memory") return invalidate(latest ? "denied" : "unavailable")
-    if ((client && !latest.clients.some(entry => entry.id === client && entry.name === clientName)) ||
+    if ((client && !latest.clients.some(entry => entry.id === client && entry.name === selectedClient?.name)) ||
         selected.some(id => !latest.facts.some(item => item.id === id &&
           item.version === data.facts.find(previous => previous.id === id)?.version))) return invalidate("stale")
     setData(latest)
@@ -143,7 +144,7 @@ export function SmartMemory({ options, revision, saved, initial, manage, extract
   }
 
   const receipt = preview?.receipt
-  const privateContext = clientName ? ct("company") + " · " + clientName : ct("company")
+  const privateContext = clientLabel ? ct("company") + " · " + clientLabel : ct("company")
   const anyPending = !!result && decided.length < result.suggestions.length
   function leave() {
     if (busy === "saving") return
@@ -186,7 +187,7 @@ export function SmartMemory({ options, revision, saved, initial, manage, extract
           {!decided.length && <p className="smem-meta">{result.suggestions.length ? t("reviewHint") : t("empty")}</p>}
           <details className="smem-original"><summary>{t("original")}</summary><p dir="auto">{message}</p></details>
           {result.suggestions.map((suggestion, index) =>
-            <MemorySuggestion key={index} suggestion={suggestion} clientId={client || null} clientName={clientName}
+            <MemorySuggestion key={index} suggestion={suggestion} clientId={client || null} clientName={clientLabel}
               data={data} manage={manage} disabled={!!busy || !saved} pending={value => setBusy(value ? "saving" : undefined)}
               invalidate={invalidate}
               complete={next => {
@@ -226,8 +227,8 @@ export function SmartMemory({ options, revision, saved, initial, manage, extract
               select(selected.filter(id => facts.some(fact => fact.id === id && !fact.clientId)))
             }}>
               <option value="">{t("ourOnly")}</option>
-              {data.clients.map(item => <option value={item.id} key={item.id}>{ct("company")} + {item.name}
-                {data.clients.some(other => other.id !== item.id && item.name === other.name) && " · " + item.id.slice(0, 8)}
+              {data.clients.map(item => <option value={item.id} key={item.id}>
+                {ct("company")} + {memoryClientLabel(item, data.clients)}
               </option>)}
             </select>
           </label>
@@ -244,7 +245,7 @@ export function SmartMemory({ options, revision, saved, initial, manage, extract
               {facts.map(fact => <label key={fact.id}>
                 <input type="checkbox" data-smart-compare="" checked={selected.includes(fact.id)}
                   onChange={e => select(e.target.checked ? [...selected, fact.id] : selected.filter(id => id !== fact.id))} />
-                <span><span className="smem-meta">{fact.clientId ? clientName : ct("company")} · {ct(fact.kind)}</span>
+                <span><span className="smem-meta">{fact.clientId ? clientLabel : ct("company")} · {ct(fact.kind)}</span>
                   <bdi>{fact.text}</bdi></span>
               </label>)}
             </div>

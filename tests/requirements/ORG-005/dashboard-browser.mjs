@@ -47,9 +47,12 @@ try {
     projectId: randomUUID(), contractId: randomUUID() }
   const second = { ...first, contractId: randomUUID() }
   const clientId = randomUUID()
+  const namesake = clientId.slice(0, 9) + (clientId[9] === "a" ? "b" : "a") + clientId.slice(10)
   assert(await createProject(pool, first, first.projectId, "Studio launch"))
-  assert(await createOrganisationClient(pool, first, clientId, "Northbank"))
-  assert(await linkProjectClient(pool, first, clientId))
+  for (const id of [clientId, namesake]) {
+    assert(await createOrganisationClient(pool, first, id, "Northbank"))
+    assert(await linkProjectClient(pool, first, id))
+  }
   for (const [scope, title] of [[first, "Services agreement"], [second, "Support agreement"]]) {
     assert(await createContract(pool, scope, title))
     const payment = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Pay within 14 days." }] }] }
@@ -59,6 +62,7 @@ try {
   const original = await remember(first, null, "Payment is due in 14 days.", "Private board minute")
   const alternative = await remember(first, null, "Payment is due in 45 days.", "Private sales record")
   const customer = await remember(second, clientId, "Two directors must approve payment.", "Private client call")
+  const other = await remember(first, namesake, "Use a purchase order.", "Procurement meeting")
   const primary = await save(first, "Payment deadline", original)
   const secondary = await save(second, "Payment approvals", customer)
 
@@ -67,8 +71,13 @@ try {
   await tab("facts")
   const card = md("fact", original.id)
   await card.waitFor()
-  assert.equal(await md("fact").count(), 3)
-  assert.match(await md("fact", customer.id).innerText(), /Northbank/)
+  assert.equal(await md("fact").count(), 4)
+  const filter = page.locator(".memory-dashboard select")
+  for (const fact of [customer, other]) {
+    const label = "Northbank · " + fact.clientId.slice(0, 10)
+    assert.equal(await filter.locator(`option[value="${fact.clientId}"]`).textContent(), label)
+    assert((await md("fact", fact.id).innerText()).includes(label))
+  }
   await capture("dashboard-facts")
   await md("search").fill(customer.source)
   await card.waitFor({ state: "hidden" })
@@ -76,12 +85,13 @@ try {
   assert((await md("fact", customer.id).innerText()).includes(customer.text))
   await md("search").clear()
   await card.waitFor()
-  const filter = page.locator(".memory-dashboard select")
   await filter.selectOption("company")
   assert.equal(await md("fact").count(), 2)
-  await filter.selectOption(clientId)
-  assert.equal(await md("fact").count(), 1)
-  assert(await md("fact", customer.id).isVisible())
+  for (const fact of [customer, other]) {
+    await filter.selectOption(fact.clientId)
+    assert.equal(await md("fact").count(), 1)
+    assert(await md("fact", fact.id).isVisible())
+  }
   await filter.selectOption("")
   await tab("conflicts")
   const pair = md("conflict", "quantity")

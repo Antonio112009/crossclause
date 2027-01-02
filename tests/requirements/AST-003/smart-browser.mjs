@@ -34,9 +34,14 @@ try {
     projectId: randomUUID(), contractId: randomUUID() }
   const href = page.url() + "/projects/" + scope.projectId + "/contracts/" + scope.contractId
   const clientId = randomUUID()
+  const namesake = clientId.slice(0, 9) + (clientId[9] === "a" ? "b" : "a") + clientId.slice(10)
+  const clientName = "Private directory client"
+  const label = id => clientName + " · " + id.slice(0, 10)
   assert(await createProject(pool, scope, scope.projectId, "Launch"))
-  assert(await createOrganisationClient(pool, scope, clientId, "Private directory client"))
-  assert(await linkProjectClient(pool, scope, clientId))
+  for (const id of [clientId, namesake]) {
+    assert(await createOrganisationClient(pool, scope, id, clientName))
+    assert(await linkProjectClient(pool, scope, id))
+  }
   assert(await createContract(pool, scope, "Development agreement"))
   const clause = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Confidential terms." }] }] }
   const draft = { order: ["services"], clauses: { services: clause } }
@@ -72,6 +77,10 @@ try {
   await smart("open").click()
   await smart("profile").selectOption(clientId)
   assert.equal(await smart("compare").count(), 2)
+  for (const id of [clientId, namesake]) {
+    assert((await smart("profile").locator(`option[value="${id}"]`).textContent()).endsWith(label(id)))
+  }
+  assert((await smart("memory").locator("label").filter({ hasText: clientText }).innerText()).includes(label(clientId)))
   assert.equal(await page.locator("[data-smart-compare]:checked").count(), 0)
   const select = text => smart("memory").locator("label").filter({ hasText: text }).locator("[data-smart-compare]")
   await select(clientText).check()
@@ -84,6 +93,8 @@ try {
   await smart("inspect").click()
   await smart("preview").waitFor()
   const receipt = await smart("preview").innerText()
+  assert((await smart("memory").locator(".smem-heading").innerText()).includes(label(clientId)))
+  for (const local of [clientName, clientId.slice(0, 10), namesake.slice(0, 10)]) assert(!receipt.includes(local))
   assert.match(receipt, /gpt-6\.3-astra/)
   assert.match(receipt, /https:\/\/api\.openai\.com/)
   assert.match(receipt, /bytes.*30 days.*£/)
@@ -99,6 +110,7 @@ try {
   assert((await conflict.innerText()).includes(previous))
   assert((await conflict.innerText()).includes(fact.source))
   assert((await tentative.innerText()).includes(request))
+  assert((await tentative.innerText()).includes(label(clientId)))
   const linked = conflict.locator('[data-smart-target="linked"]')
   assert.equal(await linked.evaluate(link => link.href), href + "?clause=services#checks")
   await tentative.locator('[data-smart-target="client"]').waitFor()
@@ -115,6 +127,7 @@ try {
   await destination.close()
   await page.bringToFront()
   await conflict.waitFor()
+  assert((await tentative.innerText()).includes(label(clientId)))
 
   await tentative.locator("[data-smart-review]").click()
   assert.equal(await smart("kind").inputValue(), "hypothetical")
@@ -158,14 +171,21 @@ try {
   await smart("inspect").click()
   await smart("preview").waitFor()
   await smart("send").click()
-  await tentative.locator("[data-smart-skip]").click()
+  await tentative.locator("[data-smart-review]").click()
+  await tentative.getByRole("checkbox").check()
+  await tentative.locator("[data-smart-save]").click()
+  const saved = tentative.locator("[data-smart-saved]")
+  assert((await saved.innerText()).includes(label(clientId)))
+  const updated = await run({ action: "memory" })
+  assert.deepEqual(updated.facts.filter(item => item.text === request).map(item => item.clientId), [clientId])
+  assert(!updated.facts.some(item => item.clientId === namesake))
   await conflict.locator("[data-smart-review]").click()
   await smart("replace").selectOption("")
   assert.equal(await smart("source").inputValue(), "")
   const alternative = "The policy excludes our most recent projects."
   await smart("text").fill(alternative)
   await smart("save").click()
-  await smart("saved").waitFor()
+  await conflict.locator("[data-smart-saved]").waitFor()
   const [dashboard] = await Promise.all([
     context.waitForEvent("page"), smart("memory").locator('a[href$="/memory"]').click(),
   ])
