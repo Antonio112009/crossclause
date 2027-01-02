@@ -299,8 +299,19 @@ function localAnswer(draft: OrderedDraft, revision: number, question: string, cl
     if (!requested) return { answer: number ? text.notFound : text.missing, passages: [] }
     if (links) {
       const ids = [...new Set([...referenceRelationships(draft.clauses[requested]).keys()].map(targetClause))]
-        .filter(id => draft.order.includes(id)).slice(0, 8)
-      return { answer: ids.length ? text.replies : text.noLinks, passages: ids.map(passage) }
+        .filter(id => outline.has(id))
+      const passages = ids.slice(0, 8).map(passage)
+      if (ids.length <= passages.length) return { answer: ids.length ? text.replies : text.noLinks, passages }
+
+      // Preserve the source revision for following every inline reference, including after renumbering.
+      const shown = passages.length
+      const source = passages.find(item => item.clause === requested) ?? passage(requested)
+      source.label += russian ? " · Все ссылки" : " · All links"
+      if (!passages.includes(source)) passages.push(source)
+      const answer = russian
+        ? `Показано ${shown} из ${ids.length} связанных пунктов. Откройте «Все ссылки», чтобы посмотреть остальные в исходном пункте.`
+        : `Showing ${shown} of ${ids.length} linked clauses. Open “All links” to follow the remaining references in the source clause.`
+      return { answer, passages }
     }
     const title = targetTitle(requested, draft.clauses)
     const letters = Array.from(excerpt(draft.clauses[requested], outline))
