@@ -55,11 +55,26 @@ try {
   await page.waitForFunction(node => !node.editor.state.selection.empty, await editor.elementHandle())
   const before = await selection()
   await open.click()
+  await inspector.locator('[role="tab"][aria-selected="true"]:focus').waitFor()
+  assert(await chat.isVisible())
   const draft = "What does the payment deadline depend on?"
   await composer.fill(draft)
   assert.equal(await toggle.getAttribute("aria-pressed"), "false")
-  await divider.press("Home")
+  await inspector.getByRole("tab", { name: "Chat", exact: true }).press("Home")
+  await inspector.getByRole("tab", { name: "Clause", selected: true }).waitFor()
+
+  // Move to the divider in the same frame as the toolbar action. Waiting
+  // between these two inputs would hide a late focus transfer to the tab.
+  await open.evaluate(async (button, handle) => {
+    button.focus()
+    button.click()
+    handle.focus()
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  }, await divider.elementHandle())
+  assert(await divider.evaluate(handle => handle === document.activeElement), "opening Chat stole focus from the divider")
+  await page.keyboard.press("Home")
   await width(256)
+  assert.equal(await composer.inputValue(), draft)
   const tabs = inspector.getByRole("tablist")
   assert.equal(await tabs.getByRole("tab").count(), 4)
   assert(await tabs.evaluate(row => row.scrollWidth <= row.clientWidth))
